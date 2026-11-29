@@ -112,6 +112,10 @@
     "docs/studio-ide.md": {
       "kind": "ai_assisted",
       "note": "Documentazione del pilota IDE, limiti e scelte architetturali redatti con assistenza IA."
+    },
+    "docs/core-library.md": {
+      "kind": "ai_assisted",
+      "note": "Roadmap Core Library e contratto della cardinalità, redatti durante lo sviluppo assistito."
     }
   },
   "generatedSections": {

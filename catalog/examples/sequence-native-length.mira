@@ -1,0 +1,3 @@
+xs = [1,2,3];
+expanded = append: 4, to: xs;
+result = {original: (length of: xs), expanded: (length of: expanded), empty: (length of: [])};
