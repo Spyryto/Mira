@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
+import {expectEditorSource,replaceEditorSource} from './studio-editor-input.mjs';
 const packageDir=resolve('dist/windows-portable');
 const base=await mkdtemp(join(tmpdir(),'mira-package-'));
 const root=join(base,'Progetto con spazi è');await mkdir(root);
@@ -33,17 +34,33 @@ try{
  await status.filter({hasText:'Verificato'}).waitFor();await page.locator('#save-disk:enabled').waitFor();
  assert.match(await editor.textContent(),/result = 1;/);
  const edited=app.replace('1;','2;');
- await editor.fill(edited);await editor.press('Control+s');await persist.filter({hasText:'Scritto su disco'}).waitFor();
+ await replaceEditorSource(page,'App.mira',app,edited);await editor.press('Control+s');await persist.filter({hasText:'Scritto su disco: App.mira'}).waitFor();
  assert.equal(await readFile(join(root,'App.mira'),'utf8'),edited);
  page.once('dialog',d=>d.accept('Music/Intervals.mira'));await page.locator('#new-file').click();
  const lib='module Music / Intervals;\ninterface\noctave;\nimplementation\noctave = 12;';
- await editor.fill(lib);await page.locator('#save-disk').click();await persist.filter({hasText:'Scritto su disco'}).waitFor();
+ await replaceEditorSource(page,'Music/Intervals.mira','module Music / Intervals;\ninterface\nimplementation\n',lib);
+ await status.filter({hasText:'Verificato'}).waitFor();await page.locator('#save-disk').click();await persist.filter({hasText:'Scritto su disco: Music/Intervals.mira'}).waitFor();
  assert.equal(await readFile(join(root,'Music','Intervals.mira'),'utf8'),lib);
  await page.locator('#files button',{hasText:'App.mira'}).click();
  const imported='module App;\ninterface\nresult;\nimport Music / Intervals { octave; };\nimplementation\nresult = octave;';
- await editor.fill(imported);await status.filter({hasText:'Verificato'}).waitFor();
+ await replaceEditorSource(page,'App.mira',edited,imported);await status.filter({hasText:'Verificato'}).waitFor();
  await page.locator('#save-disk').click();await persist.filter({hasText:'Scritto su disco'}).waitFor();
  assert.equal(await readFile(join(root,'App.mira'),'utf8'),imported);
+ // Stress the previous failure path: immediately replace after switching,
+ // then compare both files on disk and the restored editor state.
+ let previous=lib;
+ for(let i=0;i<6;i++){
+  await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
+  const next=lib.replace('12;',String(13+i)+';');
+  await replaceEditorSource(page,'Music/Intervals.mira',previous,next);
+  await page.locator('#save-disk').click();
+  await persist.filter({hasText:'Scritto su disco: Music/Intervals.mira'}).waitFor();
+  assert.equal(await readFile(join(root,'Music','Intervals.mira'),'utf8'),next);
+  await page.locator('#files button',{hasText:'App.mira'}).click();
+  await expectEditorSource(page,'App.mira',imported);
+  assert.equal(await readFile(join(root,'App.mira'),'utf8'),imported);
+  previous=next;
+ }
  await page.screenshot({path:resolve('dist/windows-desktop.png'),fullPage:true});
  await page.close();await stop();
  url=await start();const reopened=await browser.newPage({serviceWorkers:'block'});
@@ -51,7 +68,7 @@ try{
  assert.match(await reopened.locator('.cm-content').textContent(),/result = octave;/);
  assert.equal(await reopened.locator('#files button',{hasText:'Music/Intervals.mira'}).count(),1);
  await writeFile(join(root,'App.mira'),edited);
- await reopened.locator('.cm-content').fill(app);await reopened.locator('#save-disk').click();
+ await replaceEditorSource(reopened,'App.mira',imported,app);await reopened.locator('#save-disk').click();
  await reopened.locator('#persistence').filter({hasText:'File modificato su disco'}).waitFor();
  assert.equal(await readFile(join(root,'App.mira'),'utf8'),edited);
  console.log('Windows package: bundled runtime, launcher, real file creation and edits, imports, restart persistence and conflict protection verified.');
