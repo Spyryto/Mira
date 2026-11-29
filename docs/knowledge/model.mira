@@ -2,14 +2,14 @@
 Version Info :: {number: Text, description: Text};
 Merged PR Info :: {number: Integer, title: Text, mergedAt: Text, url: Text};
 Proposal Info :: {code: Text, title: Text, description: Text, source: Text};
-Knowledge Entity :: KVersion (Version Info) | KMerged (Merged PR Info) | KProposal (Proposal Info);
+Knowledge Entity :: Version (Version Info) | Merged (Merged PR Info) | Proposal (Proposal Info);
 Knowledge Relation :: Narrative | Implements | Documents | Resumes | Successor;
 
 knowledge title: e (Knowledge Entity) -> Text =
   match: e {
-    kversion: {v | v ~ description},
-    kmerged: {p | p ~ title},
-    kproposal: {p | p ~ title}
+    version: {v | v ~ description},
+    merged: {p | p ~ title},
+    proposal: {p | p ~ title}
   };
 
 narrative relation: r (Knowledge Relation) -> Boolean =

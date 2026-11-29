@@ -29,7 +29,7 @@ test('type system rejects mistaken identities, payloads and endpoint types befor
     assert.notEqual(r.status,0,name+' must be rejected');
   }
   for(const target of ['js','php']){
-    const r=compile(library+knowledgeModel+'p (Proposal Info) = {code:"p",title:"P",description:"d",source:"s"}; bad = KMerged: p;',target,'proposal-as-pr-'+target);
+    const r=compile(library+knowledgeModel+'p (Proposal Info) = {code:"p",title:"P",description:"d",source:"s"}; bad = Merged: p;',target,'proposal-as-pr-'+target);
     assert.notEqual(r.status,0,r.stderr);
   }
 });
