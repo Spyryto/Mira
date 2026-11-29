@@ -1,0 +1,752 @@
+{
+  "schemaVersion": 1,
+  "lingua": "it",
+  "fotografia": "2026-11-29",
+  "titolo": "Mira — Percorsi di sviluppo",
+  "nota": "Ricostruzione della sequenza progettuale dalle discussioni recuperabili, PR e registro storico. Ordine narrativo, non asse temporale; i passi ipotizzati non hanno data. Le PR sono unità di lavoro effettive, non singoli commit Git. Le collocazioni dedotte dal registro sono esplicitamente editoriali. Il ritorno al tronco è narrativo, non un merge Git. Le proposte del registro possono essere parzialmente superate: stato storico, non audit attuale.",
+  "percorsi": [
+    {
+      "id": "phx",
+      "titolo": "Backend sperimentale PHX-VM",
+      "dopo": 5,
+      "pr": [],
+      "esito": "rinviato",
+      "ordine": "chat",
+      "fonte": "Discussione del 22 novembre: Mira → PHX-VM, tre fasi; senza alterare la roadmap principale.",
+      "passi": [
+        {
+          "id": "phx-backend",
+          "titolo": "Emitter per funzioni statiche, interi, chiamate dirette e binario PHX v1",
+          "questioni": [
+            "COMP-05"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "phx-test",
+          "titolo": "Suite differenziale JS/PHP/PHX-VM (T0/T2)",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "phx-values",
+          "titolo": "Usare closure e sezioni non compilabili per progettare il modello dei valori VM",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "atlas",
+      "titolo": "Atlas e dogfooding",
+      "dopo": 11,
+      "pr": [
+        12,
+        13,
+        14
+      ],
+      "esito": "concluso-nel-perimetro",
+      "ordine": "chat",
+      "fonte": "Discussione del 22 novembre: Atlas → PWA → test → benchmark Mira/JS; accessor e predicati motivati dal dogfooding.",
+      "passi": []
+    },
+    {
+      "id": "functions",
+      "titolo": "Applicazione funzionale",
+      "dopo": 24,
+      "pr": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
+      ],
+      "esito": "sospeso",
+      "ordine": "registro",
+      "fonte": "Registro SYN-05/06: origine 0.2–0.14; posizione editoriale dopo i blocchi.",
+      "passi": [
+        {
+          "id": "currying",
+          "titolo": "Currying, applicazione parziale e applicazione n-aria uniforme",
+          "questioni": [
+            "SYN-05"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "holes",
+          "titolo": "Sezioni complesse e placeholder annidati",
+          "questioni": [
+            "SYN-06"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "specialization",
+      "titolo": "Specializzazione GUI",
+      "dopo": 37,
+      "pr": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "esito": "sospeso",
+      "ordine": "chat",
+      "fonte": "Discussione del 25 novembre: testi/layout → record/stili → binding → componenti → rendering ibrido → confini automatici → anteprima. I limiti successivi provengono dal registro, non da una scaletta chat verificata.",
+      "passi": [
+        {
+          "id": "compiler-updater",
+          "titolo": "Trasferire la specializzazione e gli updater nel compilatore",
+          "questioni": [
+            "GUI-02"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "recursive-regions",
+          "titolo": "Estendere stato annidato, liste keyed e partizione ricorsiva",
+          "questioni": [
+            "GUI-03",
+            "GUI-05"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "dom",
+      "titolo": "Esperimenti DOM e costo di rendering",
+      "dopo": 47,
+      "pr": [
+        48,
+        49,
+        50,
+        51,
+        52
+      ],
+      "esito": "rinviato",
+      "ordine": "chat",
+      "fonte": "Discussione del 25 novembre: Text.data → batching → containment → ottimizzazione di Studio. Le misure e la virtualizzazione sono limiti registrati.",
+      "passi": [
+        {
+          "id": "device-measures",
+          "titolo": "Misurare Text.data, layout/paint, memoria e virtualizzazione su dispositivi reali",
+          "questioni": [
+            "GUI-04",
+            "GUI-07"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "immutability",
+      "titolo": "Collezioni immutabili",
+      "dopo": 53,
+      "pr": [
+        54,
+        55,
+        56,
+        57,
+        58
+      ],
+      "esito": "rinviato",
+      "ordine": "registro",
+      "fonte": "Registro DATA-01–03, 0.31–0.34. Sequenza dei passi ipotetici editoriale.",
+      "passi": [
+        {
+          "id": "collections-more",
+          "titolo": "Collezioni portabili più ricche e semantica dell’immutabilità",
+          "questioni": [
+            "DATA-01",
+            "DATA-02"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "collections-bench",
+          "titolo": "Benchmark, builder e structural sharing, solo dopo misure",
+          "questioni": [
+            "DATA-03"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "apps",
+      "titolo": "Registro lezioni, servizi e remoting",
+      "dopo": 58,
+      "pr": [
+        59,
+        60,
+        61,
+        62
+      ],
+      "esito": "sospeso",
+      "ordine": "registro",
+      "fonte": "docs/decisions.md, roadmap applicativa; registro APP-01/02 e HOST-02/03. La transizione verso il type checker è documentata.",
+      "passi": [
+        {
+          "id": "app-forms",
+          "titolo": "Registro lezioni realmente utilizzabile: form, validazione, calendario e pagamenti",
+          "questioni": [
+            "APP-01"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "app-deploy",
+          "titolo": "Deploy PHP reale con staging e configurazione",
+          "questioni": [
+            "APP-02"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "app-effects",
+          "titolo": "Contratti per effetti e risposte tipizzati",
+          "questioni": [
+            "HOST-02",
+            "HOST-03"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "checker",
+      "titolo": "Inferenza e type checker",
+      "dopo": 62,
+      "pr": [
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72
+      ],
+      "esito": "sospeso",
+      "ordine": "chat",
+      "fonte": "Discussione 25 novembre: inferenza → robustezza → diagnostica → tipi espliciti → interoperabilità tipizzata → effetti tipizzati. L’ordine dettagliato degli incrementi effettivi viene dalle PR.",
+      "passi": [
+        {
+          "id": "checker-default",
+          "titolo": "Maturità Checked, verifica delle garanzie e diagnostica più completa",
+          "questioni": [
+            "TYPE-01",
+            "TYPE-02",
+            "TYPE-03",
+            "TYPE-04"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "checker-effects",
+          "titolo": "Effetti tipizzati (ripresi come obiettivo nella roadmap 0.93)",
+          "questioni": [
+            "HOST-02"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "go",
+      "titolo": "Possibile backend Go",
+      "dopo": 72,
+      "pr": [],
+      "esito": "rinviato",
+      "ordine": "registro",
+      "fonte": "Discussione del 25 novembre e COMP-04; aggancio alla 0.48 indicativo.",
+      "passi": [
+        {
+          "id": "go-target",
+          "titolo": "Definire semantica, rappresentazioni e interoperabilità Go",
+          "questioni": [
+            "COMP-04"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "go-tests",
+          "titolo": "Suite differenziale JS/PHP/Go e packaging",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "refinements",
+      "titolo": "Refinement e prove statiche",
+      "dopo": 72,
+      "pr": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ],
+      "esito": "sospeso",
+      "ordine": "registro",
+      "fonte": "Registro TYPE-05–07; proposte su operatori in SYN-03. I passi residui sono ordinati editorialmente.",
+      "passi": [
+        {
+          "id": "refinement-general",
+          "titolo": "Refinement generali e relazioni fra campi",
+          "questioni": [
+            "TYPE-05"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "refinement-proofs",
+          "titolo": "Prove di divisibilità, modulo e intervalli avanzati",
+          "questioni": [
+            "TYPE-06"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "refinement-validation",
+          "titolo": "Validazione ricorsiva con accumulo degli errori",
+          "questioni": [
+            "TYPE-07"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "operators",
+          "titolo": "Operatori personalizzati e precedenza dichiarativa",
+          "questioni": [
+            "SYN-03"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "sums",
+      "titolo": "Tipi algebrici e generici",
+      "dopo": 84,
+      "pr": [
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94
+      ],
+      "esito": "sospeso",
+      "ordine": "chat",
+      "fonte": "Discussione del 26 novembre: tipi somma → match → parametrici → ricorsivi. I limiti residui sono documentati nel registro.",
+      "passi": [
+        {
+          "id": "sums-patterns",
+          "titolo": "Pattern annidati e ricorsione mutua",
+          "questioni": [
+            "TYPE-08",
+            "SYN-08"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "sums-generics",
+          "titolo": "Vincoli sui generici, alias e refinement parametrici",
+          "questioni": [
+            "TYPE-09"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "modules",
+      "titolo": "Moduli, contratti e provider",
+      "dopo": 94,
+      "pr": [
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110
+      ],
+      "esito": "sospeso",
+      "ordine": "chat",
+      "fonte": "Discussione del 26 novembre: isolamento → interface/implementation → import/alias → contratti → tipi opachi → riesportazione/tree shaking → Explorer. Poi contratti indipendenti e provider.",
+      "passi": [
+        {
+          "id": "module-compose",
+          "titolo": "Composizione avanzata, cicli, inizializzazione e contratti",
+          "questioni": [
+            "MOD-01",
+            "MOD-02",
+            "MOD-03"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "packages",
+          "titolo": "Pacchetti, versioni e lockfile (non prerequisito della 0.90)",
+          "questioni": [
+            "MOD-06"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "incremental",
+      "titolo": "Compilazione incrementale",
+      "dopo": 110,
+      "pr": [
+        111,
+        112,
+        113,
+        114
+      ],
+      "esito": "sospeso",
+      "ordine": "registro",
+      "fonte": "MOD-04/05, COMP-03, TOOL-07; ordine dei residui editoriale, non una roadmap datata.",
+      "passi": [
+        {
+          "id": "cache",
+          "titolo": "Cache delle interfacce e invalidazione",
+          "questioni": [
+            "MOD-04"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "incremental-build",
+          "titolo": "Riuso dei risultati e compilazione separata",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "emission",
+          "titolo": "Misurare e migliorare emissione e tree shaking",
+          "questioni": [
+            "COMP-03",
+            "MOD-05",
+            "TOOL-07"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "native-services",
+      "titolo": "Servizi nativi e applicazione Checked",
+      "dopo": 114,
+      "pr": [
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127
+      ],
+      "esito": "ripreso-altrove",
+      "ordine": "chat",
+      "fonte": "Direzione discussa il 26 novembre: contratti → interop host → GUI checked; consolidamento 0.89.3. Le estensioni dei singoli servizi sono nel registro.",
+      "passi": [
+        {
+          "id": "native-extensions",
+          "titolo": "Estendere Text, Date, Storage e HTTP solo quando necessari",
+          "questioni": [
+            "HOST-05",
+            "HOST-06",
+            "HOST-07",
+            "HOST-08"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "native-codec",
+          "titolo": "Codec indipendenti e Option/Result comuni",
+          "questioni": [
+            "HOST-04",
+            "TYPE-10"
+          ],
+          "realizzatoPiuTardi": [
+            128,
+            129,
+            130,
+            131,
+            133
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan089",
+      "titolo": "Roadmap originale dopo la 0.89.3",
+      "dopo": 127,
+      "pr": [
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134
+      ],
+      "esito": "sospeso",
+      "ordine": "chat-documentata",
+      "fonte": "Discussione del 27 novembre 05:33 UTC e docs/design-notes.md: 0.89.4 Option/Result → 0.90 multifile → 0.91 codec → 0.92 GUI Checked → 0.93 effetti tipizzati → 0.94 workspace.",
+      "passi": [
+        {
+          "id": "plan093",
+          "titolo": "0.93 prevista — effetti tipizzati",
+          "questioni": [
+            "HOST-02"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "plan094",
+          "titolo": "0.94 prevista — workspace Studio",
+          "questioni": [
+            "TOOL-01"
+          ],
+          "realizzatoPiuTardi": [
+            173
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contracts-gui",
+      "titolo": "GUI Checked e contratti dichiarativi",
+      "dopo": 134,
+      "pr": [
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152
+      ],
+      "esito": "sospeso",
+      "ordine": "chat",
+      "fonte": "Discussioni del 27 novembre: 0.93 style layers → 0.94 style safety → 0.95 widget safety → contratti; poi varianti e grammatiche. La PR #152 è un tentativo non integrato.",
+      "passi": [
+        {
+          "id": "gui-contract-rest",
+          "titolo": "Completare la migrazione dei contratti GUI e dei controlli",
+          "questioni": [
+            "GUI-01",
+            "GUI-06",
+            "GUI-08"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "grammar-general",
+          "titolo": "Catture, produzione di AST, Unicode e ricorsione grammaticale",
+          "questioni": [
+            "SYN-01",
+            "SYN-02",
+            "SYN-04"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "theme",
+      "titolo": "Theme Lab e Cozy Widget Kit",
+      "dopo": 152,
+      "pr": [
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159
+      ],
+      "esito": "sospeso",
+      "ordine": "pr",
+      "fonte": "Sequenza PR #153–159; alternative aperte distinte da incrementi integrati.",
+      "passi": []
+    },
+    {
+      "id": "projection",
+      "titolo": "Projection Lab",
+      "dopo": 159,
+      "pr": [
+        160,
+        161,
+        162,
+        163,
+        164,
+        165
+      ],
+      "esito": "sospeso",
+      "ordine": "registro",
+      "fonte": "PR #160–165; registro TOOL-04 e docs/projection-editor.md.",
+      "passi": [
+        {
+          "id": "projection-moldable",
+          "titolo": "Editor strutturale completo e ispezione contestuale",
+          "questioni": [
+            "TOOL-04"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "studio-cozy",
+      "titolo": "Studio Cozy, reference e archivio",
+      "dopo": 165,
+      "pr": [
+        166,
+        167,
+        168
+      ],
+      "esito": "concluso-nel-perimetro",
+      "ordine": "chat",
+      "fonte": "Discussione del 27 novembre: Workbench prima dei laboratori, reference delle API native e archivio storico.",
+      "passi": []
+    },
+    {
+      "id": "ide",
+      "titolo": "IDE semantico e workspace",
+      "dopo": 168,
+      "pr": [
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175
+      ],
+      "esito": "sospeso",
+      "ordine": "chat",
+      "fonte": "Discussioni del 26–28 novembre: CodeMirror e analisi semantica, completamento, firme, workspace; LSP, inspector e Source Browser. #175 aperta nella fotografia.",
+      "passi": [
+        {
+          "id": "source-browser",
+          "titolo": "Sorgenti reali e indice semantico; definizioni e cronologia",
+          "questioni": [
+            "TOOL-02"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "source-references",
+          "titolo": "Riferimenti, chiamanti, dipendenze, tipi e AST",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "source-graphs",
+          "titolo": "Grafi, ispezione Cozy, modifica e ricompilazione",
+          "questioni": [
+            "TOOL-04"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "ide-lsp",
+          "titolo": "Language Server per VS Code e strumenti di debug/refactoring",
+          "questioni": [
+            "TOOL-03"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "sdk",
+      "titolo": "Applicazioni autonome e MiraHost",
+      "dopo": 175,
+      "pr": [
+        176
+      ],
+      "esito": "sospeso",
+      "ordine": "registro",
+      "fonte": "PR #176, bootstrap SDK e discussione MiraHost; APP-03/04. I residui non costituiscono una roadmap numerata.",
+      "passi": [
+        {
+          "id": "host-webview",
+          "titolo": "WebView leggera e accesso alle API native",
+          "questioni": [
+            "APP-03"
+          ],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "host-gui",
+          "titolo": "GUI desktop nativa o altri target se motivati",
+          "questioni": [
+            "APP-04"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    }
+  ]
+}
