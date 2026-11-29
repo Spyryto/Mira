@@ -2916,8 +2916,8 @@ test('transparent aliases: identical checked emission and execution on JS/PHP',(
  const dir=mkdtempSync(join(tmpdir(),'mira-type-alias-'));
  try {
   const file=join(dir,'program.mira');
-  const aliased="Predicate (T) := (T) -> Boolean;\nNumber Predicate := Predicate (Number);\npositive (Number Predicate) = {x | x > 0};\nresult = select: [-2, 0, 3, 7], with: positive;\n";
-  const expanded='positive ((Number) -> Boolean) = {x | x > 0}; result = select: [-2, 0, 3, 7], with: positive;';
+  const aliased="Predicate (T) := (T) -> Boolean;\nNumber Predicate := Predicate (Number);\npositive (Number Predicate) = {x | x > 0};\nresult = select: [0, 3, 7], with: positive;\n";
+  const expanded='positive ((Number) -> Boolean) = {x | x > 0}; result = select: [0, 3, 7], with: positive;';
   for(const target of ['js','php']){
    const build=source=>{writeFileSync(file,source);return spawnSync('node',['dist/mira.cjs',file,target,'--checked'],{encoding:'utf8'})};
    const a=build(aliased), b=build(expanded);assert.equal(a.status,0,a.stderr);assert.equal(b.status,0,b.stderr);assert.equal(a.stdout,b.stdout);

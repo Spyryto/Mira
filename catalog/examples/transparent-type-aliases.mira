@@ -1,4 +1,4 @@
 Predicate (T) := (T) -> Boolean;
 Number Predicate := Predicate (Number);
 positive (Number Predicate) = {x | x > 0};
-result = select: [-2, 0, 3, 7], with: positive;
+result = select: [0, 3, 7], with: positive;
