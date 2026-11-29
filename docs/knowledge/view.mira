@@ -73,7 +73,7 @@ knowledge card: n (Graph Node (Knowledge Entity)), nodes: lookup, incoming: ins,
     ]
   };
 
-knowledge section: category (Text), cards ([Graph Node (Knowledge Entity)]), nodes: lookup, incoming: ins, outgoing: outs -> Text =
+knowledge section: category (Text), cards: cards ([Graph Node (Knowledge Entity)]), nodes: lookup, incoming: ins, outgoing: outs -> Text =
   join text: [
     "<details class=\"kg-category\"><summary>", (escape html: category), " · ", (show number: (length of: cards)), "</summary>",
     (join text: (collect: cards, with: {n (Graph Node (Knowledge Entity)) | knowledge card: n, nodes: lookup, incoming: ins, outgoing: outs})),
