@@ -1,0 +1,81 @@
+# Semantic projection of the Usage Index into the historical Knowledge Graph.
+# Original snippets and full provenance stay in usage/data.json, keyed by occurrenceId.
+# Prefixes separate node namespaces from the historical pilot and each other.
+source identity: file (Text) -> Node Id = node id: (join text: ["source:", file]);
+symbol identity: symbol (Text) -> Node Id = node id: (join text: ["symbol:", symbol]);
+occurrence identity: key (Text) -> Node Id = node id: (join text: ["occurrence:", key]);
+feature identity: key (Text) -> Node Id = node id: (join text: ["feature:", key]);
+
+source node: row ({file: Text, sha256: Text, revision: Text}) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Source Info) = {file: (row ~ file), sha256: (row ~ sha256), revision: (row ~ revision)};
+    make node: (source identity: (row ~ file)), value: (Source: payload)
+  };
+symbol node: row ({occurrenceId: Text, file: Text, symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, line: Number, column: Number, features: [Text]}) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Symbol Info) = {identity: (row ~ symbolId), selector: (row ~ symbol), category: (row ~ category)};
+    make node: (symbol identity: (row ~ symbolId)), value: (Symbol: payload)
+  };
+occurrence node: row ({occurrenceId: Text, file: Text, symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, line: Number, column: Number, features: [Text]}) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Occurrence Info) = {identity: (row ~ occurrenceId), file: (row ~ file), symbolId: (row ~ symbolId), kind: (row ~ kind), caller: (row ~ caller), line: (row ~ line), column: (row ~ column)};
+    make node: (occurrence identity: (row ~ occurrenceId)), value: (Occurrence: payload)
+  };
+feature node: row ({id: Text, title: Text, selectors: [Text]}) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Feature Info) = {identity: (row ~ id), title: (row ~ title)};
+    make node: (feature identity: (row ~ id)), value: (Feature: payload)
+  };
+
+# Stable unique symbol nodes; repeated references never create duplicate symbols.
+symbol nodes: rows ([{occurrenceId: Text, file: Text, symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, line: Number, column: Number, features: [Text]}]) -> [Graph Node (Knowledge Entity)] =
+  (fold: rows, with: {state ({ids: [Text], nodes: [Graph Node (Knowledge Entity)]}), row ({occurrenceId: Text, file: Text, symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, line: Number, column: Number, features: [Text]}) |
+    id = row ~ symbolId;
+    if (any: (state ~ ids), satisfies: (_ == id)) then state else
+      {ids: (append: id, to: (state ~ ids)), nodes: (append: (symbol node: row), to: (state ~ nodes))}
+  }, from: {ids: [], nodes: []}) ~ nodes;
+
+append knowledge nodes: initial ([Graph Node (Knowledge Entity)]), with: added ([Graph Node (Knowledge Entity)]) -> [Graph Node (Knowledge Entity)] =
+  fold: added, with: {xs ([Graph Node (Knowledge Entity)]), n (Graph Node (Knowledge Entity)) | append: n, to: xs}, from: initial;
+append knowledge edges: initial ([Graph Edge (Knowledge Relation)]), with: added ([Graph Edge (Knowledge Relation)]) -> [Graph Edge (Knowledge Relation)] =
+  fold: added, with: {xs ([Graph Edge (Knowledge Relation)]), e (Graph Edge (Knowledge Relation)) | append: e, to: xs}, from: initial;
+
+# Contains describes a source location; References includes both calls and sections.
+# Illustrates is catalog provenance, not a proof of which feature a call implements.
+occurrence edges: row ({occurrenceId: Text, file: Text, symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, line: Number, column: Number, features: [Text]}) -> [Graph Edge (Knowledge Relation)] =
+  () >> {|
+    key = row ~ occurrenceId;
+    id = occurrence identity: key;
+    initial ([Graph Edge (Knowledge Relation)]) = [
+      (make edge: (edge id: (join text: ["contains:", key])), source: (source identity: (row ~ file)), target: id, relation: Contains),
+      (make edge: (edge id: (join text: ["references:", key])), source: id, target: (symbol identity: (row ~ symbolId)), relation: References)
+    ];
+    fold: (row ~ features), with: {edges ([Graph Edge (Knowledge Relation)]), feature (Text) |
+      append: (make edge: (edge id: (join text: ["illustrates:", key, ":", feature])), source: id, target: (feature identity: feature), relation: Illustrates), to: edges
+    }, from: initial
+  };
+
+# Only explicit feature-to-selector associations are Exposes edges.
+feature edges: row ({id: Text, title: Text, selectors: [Text]}) -> [Graph Edge (Knowledge Relation)] =
+  collect: (row ~ selectors), with: {selector (Text) |
+    make edge: (edge id: (join text: ["exposes:", (row ~ id), ":", selector])), source: (feature identity: (row ~ id)), target: (symbol identity: (join text: ["native:", selector])), relation: Exposes
+  };
+
+usage knowledge graph: historical (Graph (Knowledge Entity, Knowledge Relation)), files: files ([{file: Text, sha256: Text, revision: Text}]), occurrences: rows ([{occurrenceId: Text, file: Text, symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, line: Number, column: Number, features: [Text]}]), features: features ([{id: Text, title: Text, selectors: [Text]}]) -> Graph (Knowledge Entity, Knowledge Relation) =
+  () >> {|
+    with files = append knowledge nodes: (historical ~ nodes), with: (collect: files, with: (source node: _));
+    with symbols = append knowledge nodes: with files, with: (symbol nodes: rows);
+    with occurrences = append knowledge nodes: with symbols, with: (collect: rows, with: (occurrence node: _));
+    nodes = append knowledge nodes: with occurrences, with: (collect: features, with: (feature node: _));
+    edges = fold: rows, with: {es ([Graph Edge (Knowledge Relation)]), row ({occurrenceId: Text, file: Text, symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, line: Number, column: Number, features: [Text]}) |
+      append knowledge edges: es, with: (occurrence edges: row)
+    }, from: (historical ~ edges);
+    all edges = fold: features, with: {es ([Graph Edge (Knowledge Relation)]), row ({id: Text, title: Text, selectors: [Text]}) |
+      append knowledge edges: es, with: (feature edges: row)
+    }, from: edges;
+    make graph: nodes, edges: all edges
+  };
+
+combined knowledge = usage knowledge graph: knowledge, files: indexed files, occurrences: indexed occurrences, features: indexed features;
+combined audit = audit graph indexed: combined knowledge;
+combined result = {graph: combined knowledge, audit: combined audit, valid: (audit valid: combined audit)};

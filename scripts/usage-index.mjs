@@ -66,7 +66,7 @@ export function buildUsageIndex(root,compiler){
     continue;
    }
    data.occurrences++;
-   occurrences.set(key,{...row,file,line,endLine:line+(row.endLine-row.line),declaration,symbolId,revision:pinned,sha256,contextStart,contextEnd,
+   occurrences.set(key,{...row,occurrenceId:key,file,line,endLine:line+(row.endLine-row.line),declaration,symbolId,revision:pinned,sha256,contextStart,contextEnd,
     source:lines.slice(contextStart-1,contextEnd).join('\n'),
     url:pinned?'https://github.com/Spyryto/Mira/blob/'+pinned+'/'+file+'#L'+contextStart+'-L'+contextEnd:null,
     units:[unit.id],features:feature?[feature]:[]});

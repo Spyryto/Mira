@@ -1,0 +1,34 @@
+// I/O and typed boundary only. Graph entities, edges, uniqueness and audit
+// are implemented in Mira and run on either target.
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {runInNewContext} from 'node:vm';
+import {spawnSync} from 'node:child_process';
+export function buildKnowledgeGraph(root,compiler,index,target='js'){
+ const read=path=>readFileSync(resolve(root,path),'utf8');
+ const source=['lib/graph/graph.mira','docs/knowledge/model.mira','docs/knowledge/pilot.mira','docs/knowledge/usage.mira'].map(read).join('\n');
+ const manifest=JSON.parse(read('catalog/manifest.json'));
+ const input={
+  'indexed files':index.files.map(f=>({file:f.file,sha256:f.sha256,revision:f.revision??''})),
+  'indexed occurrences':index.occurrences.map(r=>({occurrenceId:r.occurrenceId,file:r.file,symbolId:r.symbolId,symbol:r.symbol,category:r.category,kind:r.kind,caller:r.caller??'',line:r.line,column:r.column,features:r.features})),
+  'indexed features':manifest.features.map(f=>({id:f.id,title:f.title,selectors:f.usageSelectors??[]}))
+ };
+ const compiled=compiler.compile(source,target,read('docs/knowledge/usage-host.json'),false,null,true);
+ if(!compiled.ok)throw Error('Knowledge graph '+target+': '+compiled.message);
+ let report;
+ if(target==='php'){
+  const prefix=String.raw`$GLOBALS["__miraHost"] = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+$GLOBALS["__miraHost"]["join text:"] = static fn($parts) => implode("", $parts);`;
+  const header=/^<\?php\s*declare\(strict_types=1\);/;
+  if(!header.test(compiled.output))throw Error('Missing generated PHP strict-types header');
+  const code=compiled.output.replace(header,'declare(strict_types=1);\n'+prefix)+'\necho json_encode($combinedResult, JSON_THROW_ON_ERROR);';
+  const run=spawnSync('php',['-r',code],{input:JSON.stringify(input),encoding:'utf8',maxBuffer:32*1024*1024,timeout:60000});
+  if(run.error||run.status!==0)throw Error('Knowledge PHP: '+[run.error?.message,run.stderr].filter(Boolean).join('\n'));
+  report=JSON.parse(run.stdout);
+ }else{
+  const context={__miraHost:{...input,'join text:':parts=>parts.join('')}};
+  report=JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(combinedResult)',context,{timeout:30000}));
+ }
+ if(!report.valid)throw Error('Knowledge graph integrity: '+JSON.stringify(report.audit));
+ return {schemaVersion:1,revision:index.revision,...report};
+}

@@ -71,3 +71,10 @@ test('indexed reachability: isolated graph and nominal root type',()=>{
     assert.notEqual(bad.status,0);assert.match(bad.stderr,/Type check:/);
   }
 });
+
+
+test('indexed audit preserves duplicate order and missing endpoints',()=>{
+ const source=library+ns+es+'bad = make edge: (edge id: "missing"), source: (node id: "absent"), target: a, relation: "r"; g = make graph: [n2,n1,n2,n1], edges: [e1,bad,e1]; result = {scan: (audit graph: g), indexed: (audit graph indexed: g)};';
+ const r=run(source,'graph-indexed-audit');assert.deepEqual(r.indexed,r.scan);
+ assert.deepEqual(r.indexed.duplicateNodes,['b','a']);assert.deepEqual(r.indexed.duplicateEdges,['ab']);
+});
