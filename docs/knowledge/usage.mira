@@ -78,4 +78,5 @@ usage knowledge graph: historical (Graph (Knowledge Entity, Knowledge Relation))
 
 combined knowledge = usage knowledge graph: knowledge, files: indexed files, occurrences: indexed occurrences, features: indexed features;
 combined audit = audit graph indexed: combined knowledge;
-combined result = {graph: combined knowledge, audit: combined audit, valid: (audit valid: combined audit)};
+combined invalid relations = invalid knowledge relations: combined knowledge;
+combined result = {graph: combined knowledge, audit: combined audit, invalidRelations: combined invalid relations, valid: ((audit valid: combined audit) AND ((length of: combined invalid relations) <= 0))};

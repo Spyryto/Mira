@@ -2674,6 +2674,7 @@ test('Knowledge Graph joins current code evidence and historical pilot with JS/P
  const usage=JSON.parse(read('docs/usage/data.json')),report=JSON.parse(read('docs/knowledge/graph.json'));
  assert.deepEqual(buildKnowledgeGraph(root,bridge,usage,'php'),report);
  assert.equal(report.valid,true);
+ assert.deepEqual(report.invalidRelations,[]);
  const nodes=new Map(report.graph.nodes.map(n=>[n.id,n]));
  assert.equal(nodes.size,report.graph.nodes.length);
  const edges=report.graph.edges;

@@ -78,3 +78,33 @@ test('indexed audit preserves duplicate order and missing endpoints',()=>{
  const r=run(source,'graph-indexed-audit');assert.deepEqual(r.indexed,r.scan);
  assert.deepEqual(r.indexed.duplicateNodes,['b','a']);assert.deepEqual(r.indexed.duplicateEdges,['ab']);
 });
+
+
+test('knowledge semantic audit: rejects reversed, incompatible, missing and ambiguous endpoints on both targets',()=>{
+ const source=library+knowledgeModel+`
+   file info (Source Info) = {file:"a.mira",sha256:"hash",revision:"rev"};
+   sym info (Symbol Info) = {identity:"native:x:",selector:"x:",category:"native"};
+   occ info (Occurrence Info) = {identity:"o",file:"a.mira",symbolId:"native:x:",kind:"call",caller:"f",line:1,column:1};
+   feat info (Feature Info) = {identity:"f",title:"Feature"};
+   f = make node: (node id: "f"), value: (Source: file info);
+   s = make node: (node id: "s"), value: (Symbol: sym info);
+   o = make node: (node id: "o"), value: (Occurrence: occ info);
+   k = make node: (node id: "k"), value: (Feature: feat info);
+   edges ([Graph Edge (Knowledge Relation)]) = [
+     (make edge: (edge id: "contains"), source: (node id: "f"), target: (node id: "o"), relation: Contains),
+     (make edge: (edge id: "references"), source: (node id: "o"), target: (node id: "s"), relation: References),
+     (make edge: (edge id: "exposes"), source: (node id: "k"), target: (node id: "s"), relation: Exposes),
+     (make edge: (edge id: "illustrates"), source: (node id: "o"), target: (node id: "k"), relation: Illustrates),
+     (make edge: (edge id: "reverse"), source: (node id: "o"), target: (node id: "f"), relation: Contains),
+     (make edge: (edge id: "wrong"), source: (node id: "f"), target: (node id: "s"), relation: Exposes),
+     (make edge: (edge id: "missing"), source: (node id: "absent"), target: (node id: "s"), relation: References)
+   ];
+   g = make graph: [f,s,o,k], edges: edges;
+   ambiguous = make graph: [f,f,s,o,k], edges: edges;
+   result = {semantic: (invalid knowledge relations: g), ambiguous: (invalid knowledge relations: ambiguous), structural: (audit graph indexed: g)};
+ `;
+ const r=run(source,'knowledge-semantic-audit');
+ assert.deepEqual(r.semantic,['reverse','wrong','missing']);
+ assert.deepEqual(r.ambiguous,['contains','reverse','wrong','missing']);
+ assert.deepEqual(r.structural.danglingEdges,['missing']);
+});
