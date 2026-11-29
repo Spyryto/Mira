@@ -108,3 +108,30 @@ test('knowledge semantic audit: rejects reversed, incompatible, missing and ambi
  assert.deepEqual(r.ambiguous,['contains','reverse','wrong','missing']);
  assert.deepEqual(r.structural.danglingEdges,['missing']);
 });
+
+test('typed graph lookup factories preserve bucket order, duplicates and missing keys on JS/PHP',()=>{
+ const source=library+ns+es+'g = make graph: [n1,n2,n1,n3], edges: [e3,e1,e2,e1]; nodes = index nodes: g; ins = index incoming: g; outs = index outgoing: g; missing = node id: "missing"; text node = make node: a, value: "text"; number edge = make edge: (edge id: "number"), source: a, target: b, relation: 7; other graph = make graph: [text node], edges: [number edge]; other nodes = index nodes: other graph; other outs = index outgoing: other graph; result = {nodes: (a >> nodes), scanNodes: (find nodes: g, by: a), incoming: (a >> ins), scanIncoming: (incoming: g, to: a), outgoing: (a >> outs), scanOutgoing: (outgoing: g, from: a), missing: [(missing >> nodes)], missingEdges: (missing >> outs), otherNodes: (a >> other nodes), otherEdges: (a >> other outs)};';
+ const r=run(source,'graph-typed-lookups');
+ assert.deepEqual(r.nodes,r.scanNodes);assert.deepEqual(r.nodes.map(n=>n.value),[1,1]);
+ assert.deepEqual(r.incoming,r.scanIncoming);assert.deepEqual(r.outgoing,r.scanOutgoing);
+ assert.deepEqual(r.outgoing.map(e=>e.id),['ab','ab']);
+ assert.deepEqual(r.missing,[[]]);assert.deepEqual(r.missingEdges,[]);
+ assert.deepEqual(r.otherNodes.map(n=>n.value),['text']);
+ assert.deepEqual(r.otherEdges.map(e=>e.relation),[7]);
+});
+
+test('typed graph lookup factories reject sibling identity and incompatible payload contracts',()=>{
+ const source=library+ns+es+'g = make graph: [n1,n2], edges: [e1]; lookup = index nodes: g; ';
+ for(const target of ['js','php']){
+  const ok=compile(source+'result = a >> lookup;',target,'graph-lookup-positive-'+target);
+  assert.equal(ok.status,0,ok.stderr);
+  for(const [name,bad] of [
+   ['wrong-key','result = (edge id: "a") >> lookup;'],
+   ['wrong-node-type','wrong ((Node Id) -> [Graph Node (Text)]) = lookup;'],
+   ['wrong-edge-type','wrong ((Node Id) -> [Graph Edge (Number)]) = index outgoing: g;']
+  ]){
+   const r=compile(source+bad,target,'graph-lookup-'+name+'-'+target);
+   assert.notEqual(r.status,0,name);assert.match(r.stderr,/Type check:/);
+  }
+ }
+});

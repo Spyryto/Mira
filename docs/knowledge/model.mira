@@ -87,7 +87,7 @@ knowledge endpoints valid: r (Knowledge Relation), source: sources ([Graph Node 
 
 invalid knowledge relations: g (Graph (Knowledge Entity, Knowledge Relation)) -> [Edge Id] =
   () >> {|
-    lookup = index: (g ~ nodes), by: (node identifier: _);
+    lookup = index nodes: g;
     invalid = select: (g ~ edges), with: {e (Graph Edge (Knowledge Relation)) |
       NOT (knowledge endpoints valid: (e ~ relation), source: ((edge source: e) >> lookup), target: ((edge target: e) >> lookup))
     };

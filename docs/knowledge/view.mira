@@ -83,9 +83,9 @@ knowledge page: g (Graph (Knowledge Entity, Knowledge Relation)) -> Text =
   () >> {|
     nodes = g ~ nodes;
     edges = g ~ edges;
-    lookup = index: nodes, by: (node identifier: _);
-    ins = index: edges, by: (edge target: _);
-    outs = index: edges, by: (edge source: _);
+    lookup = index nodes: g;
+    ins = index incoming: g;
+    outs = index outgoing: g;
     groups = index: nodes, by: (knowledge node category: _);
     join text: [
       "<p class=\"eyebrow\">MIRA / DOCUMENTAZIONE / KNOWLEDGE GRAPH</p><h1>Knowledge Graph</h1>",
