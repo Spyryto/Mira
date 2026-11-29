@@ -2828,3 +2828,62 @@ test('Core index: lookup preserves nominal text key and value identity',()=>{
  const t=check('lookup = index: ["a","b"], by: {x | x}; result = "a" >> lookup;');
  assert.equal(t.result,'[Text]');
 });
+
+
+test('explicit function types: value, higher-order parameter, returned closure, nullary and multiple parameters',()=>{
+ const source="apply twice: value (Number), with: f ((Number) -> Number) -> Number =\n  (value >> f) >> f;\ndouble ((Number) -> Number) = {x | x * 2};\nresult = apply twice: 3, with: double;\n"+' make adder: n (Number) -> (Number) -> Number = {x | x + n}; add three = make adder: 3; a = 4 >> add three; zero (() -> Number) = {| 7}; b = () >> zero; pair ((Number, Number) -> Number) = {x,y | x + y}; c = fold: [1,2], with: pair, from: 0; nested ([(Number) -> Number]) = [double,add three]; d = {f: double};';
+ const t=check(source);
+ for(const key of ['result','a','b','c'])assert.equal(t[key],'Number');
+ assert.equal(t.double,'(Number) -> Number');
+ assert.match(t['make adder:'],/Number.*->.*Number.*->.*Number/);
+ assert.match(t.nested,/Number.*->.*Number/);
+ assert.doesNotThrow(()=>check('transform (T,U): value (T), with: f ((T) -> U) -> U = value >> f; result = transform: 2, with: {n | n > 0};'));
+ assert.doesNotThrow(()=>check('f ({run: (Number) -> Number}) = {run: {x | x + 1}}; result = 2 >> (f ~ run);'));
+ assert.doesNotThrow(()=>check('result = 2 >> {x | local ((Number) -> Number) = {y | y + x}; 3 >> local};'));
+});
+
+test('explicit function types reject incompatible arity, input, output and nominal identity',()=>{
+ const pre='Node Id :: Text; Edge Id :: Text; node (Node Id) = "n"; edge (Edge Id) = "n"; f ((Node Id) -> Node Id) = {x | x}; ';
+ for(const bad of [
+  'bad ((Number) -> Text) = {x | x + 1};',
+  'bad ((Number) -> Number) = {x,y | x+y};',
+  'bad (() -> Number) = {x | x};',
+  'bad ((Number) -> Number) = {x (Text) | 1};',
+  pre+'result = edge >> f;',
+  pre+'bad ((Edge Id) -> Node Id) = f;',
+  'bad ((Number, ) -> Number) = {x | x};',
+  'bad ((Number)) = {x | x};',
+  'bad ((Number) ->) = {x | x};'
+ ])assert.throws(()=>check(bad),undefined,bad);
+});
+
+test('explicit function annotation erasure and execution on JS/PHP',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-function-annotations-'));
+ try{
+  const input=join(dir,'program.mira');
+  const typed="apply twice: value (Number), with: f ((Number) -> Number) -> Number =\n  (value >> f) >> f;\ndouble ((Number) -> Number) = {x | x * 2};\nresult = apply twice: 3, with: double;\n";
+  const inferred='apply twice: value, with: f = (value >> f) >> f; double = {x | x * 2}; result = apply twice: 3, with: double;';
+  for(const target of ['js','php']){
+   const build=source=>{writeFileSync(input,source);return spawnSync('node',['dist/mira.cjs',input,target,'--checked'],{encoding:'utf8'})};
+   const a=build(typed),b=build(inferred);assert.equal(a.status,0,a.stderr);assert.equal(b.status,0,b.stderr);assert.equal(a.stdout,b.stdout);
+   const r=target==='js'?spawnSync('node',['-e',a.stdout+'\nconsole.log(JSON.stringify(result));'],{encoding:'utf8'}):spawnSync('php',['-r',a.stdout.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+   assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout),12);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('public contracts support nested function signatures and reject conflicting implementation',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-function-contract-'));
+ try{
+  const file=join(dir,'Transform.mira'),app=join(dir,'App.mira');
+  const prefix='module Transform; interface apply: with: :: (Number, (Number) -> Number) -> Number; implementation ';
+  writeFileSync(app,'module App; import Transform {apply: with:;}; result = apply: 4, with: {x | x * 2};');
+  for(const target of ['js','php']){
+   writeFileSync(file,prefix+'apply: n (Number), with: f ((Number) -> Number) -> Number = n >> f;');
+   const compile=()=>spawnSync('node',['dist/mira.cjs',app,target,'--checked'],{encoding:'utf8'});
+   const ok=compile();assert.equal(ok.status,0,ok.stderr);
+   writeFileSync(file,prefix+'apply: n (Number), with: f ((Text) -> Number) -> Number = 1;');
+   const bad=compile();assert.notEqual(bad.status,0);assert.match(bad.stderr,/conflicts with public signature/);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

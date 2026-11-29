@@ -29,11 +29,12 @@
       "id": "functions",
       "title": "Funzioni con parametri",
       "summary": "Definizioni di funzioni con argomenti leggibili.",
-      "details": "La sintassi `label: parametro` dichiara una funzione; i suoi parametri possono avere più parole.",
+      "details": "La sintassi `label: parametro` dichiara una funzione; i suoi parametri possono avere più parole. Le annotazioni esplicite dei tipi funzione usano (T1, T2, ...) -> R, anche per callback e risultati; il binding mantiene le parentesi esterne. L'inferenza rimane disponibile.",
       "api": "mira.syntax.DefinitionParser.parse",
       "examples": [
         "cash-discount",
-        "scale-estimate"
+        "scale-estimate",
+        "function-type-annotations"
       ],
       "since": "0.1"
     },
@@ -1787,6 +1788,17 @@
       },
       "feature": "native-sequences",
       "path": "catalog/examples/sequence-native-index.mira"
+    },
+    {
+      "feature": "functions",
+      "id": "function-type-annotations",
+      "title": "Callback con firma esplicita",
+      "description": "Una funzione di ordine superiore applica due volte una callback tipizzata.",
+      "expect": {
+        "kind": "result",
+        "value": 12
+      },
+      "path": "catalog/examples/function-type-annotations.mira"
     }
   ],
   "additionalCapabilities": [
