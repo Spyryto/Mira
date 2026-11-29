@@ -1752,6 +1752,94 @@
         "fonte": "https://github.com/Spyryto/Mira/blob/main/docs/design-notes.md",
         "tipo": "piano-numerato",
         "nota": "La 0.94 effettiva riguarda la sicurezza degli stili; un primo workspace multifile è stato integrato più tardi nella PR #173. È una deviazione di calendario, non una funzionalità del tutto mancante."
+      },
+      {
+        "id": "ramo-funzioni",
+        "origine": "0.2",
+        "titolo": "Applicazione funzionale e sezioni",
+        "stato": "pianificata",
+        "ancoraggio": "editoriale",
+        "versioneIpotizzata": null,
+        "destinazione": "v-0.2",
+        "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+        "tipo": "registro"
+      },
+      {
+        "id": "ramo-sintassi",
+        "origine": "0.4",
+        "titolo": "Sintassi, template e rappresentazione dei nomi",
+        "stato": "parziale",
+        "ancoraggio": "editoriale",
+        "versioneIpotizzata": null,
+        "destinazione": "v-0.4",
+        "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+        "tipo": "registro"
+      },
+      {
+        "id": "ramo-checker",
+        "origine": "0.39",
+        "titolo": "Maturità del checker e diagnostica",
+        "stato": "parziale",
+        "ancoraggio": "editoriale",
+        "versioneIpotizzata": null,
+        "destinazione": "v-0.39",
+        "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+        "tipo": "registro"
+      },
+      {
+        "id": "ramo-numeri",
+        "origine": "0.42",
+        "titolo": "Semantica numerica e correttezza",
+        "stato": "parziale",
+        "ancoraggio": "editoriale",
+        "versioneIpotizzata": null,
+        "destinazione": "v-0.42",
+        "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+        "tipo": "registro"
+      },
+      {
+        "id": "ramo-moduli",
+        "origine": "0.65",
+        "titolo": "Composizione avanzata dei moduli",
+        "stato": "parziale",
+        "ancoraggio": "editoriale",
+        "versioneIpotizzata": null,
+        "destinazione": "v-0.65",
+        "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+        "tipo": "registro"
+      },
+      {
+        "id": "ramo-controlli",
+        "origine": "0.15",
+        "titolo": "Controlli GUI e ciclo di vita",
+        "stato": "parziale",
+        "ancoraggio": "editoriale",
+        "versioneIpotizzata": null,
+        "destinazione": "v-0.15",
+        "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+        "tipo": "registro"
+      },
+      {
+        "id": "ramo-docs",
+        "origine": "0.1",
+        "titolo": "Manuale vivo, strumenti e consolidamento",
+        "stato": "parziale",
+        "ancoraggio": "editoriale",
+        "versioneIpotizzata": null,
+        "destinazione": "v-0.1",
+        "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+        "tipo": "registro"
+      },
+      {
+        "id": "ramo-interop",
+        "origine": "0.44",
+        "titolo": "Interop host e RPC",
+        "stato": "parziale",
+        "ancoraggio": "editoriale",
+        "versioneIpotizzata": null,
+        "destinazione": "v-0.44",
+        "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+        "tipo": "registro"
       }
     ]
   }

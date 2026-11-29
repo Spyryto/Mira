@@ -19,3 +19,10 @@ function updateTree(){
   const out=document.querySelector('#tree-count');if(out)out.textContent=count+' versioni · '+visibleBranches+' diramazioni';
 }
 if(treeStatus){for(const b of treeMode)b.addEventListener('click',()=>{treeView=b.dataset.treeMode;updateTree()});treeStatus.addEventListener('change',updateTree);updateTree()}
+
+// Native details also work without JS. Bulk controls affect only tree nodes.
+const treeExpand=[...document.querySelectorAll('[data-tree-expand]')];
+document.querySelector('#tree-expand-all')?.addEventListener('click',()=>treeExpand.filter(n=>!n.closest('[hidden]')).forEach(n=>n.open=true));
+document.querySelector('#tree-collapse-all')?.addEventListener('click',()=>treeExpand.forEach(n=>n.open=false));
+function revealTree(){const el=document.getElementById(location.hash.slice(1));if(el?.matches('[data-tree-expand]')){treeView='tutte';treeStatus.value='tutti';updateTree();el.open=true;el.scrollIntoView()}}
+window.addEventListener('hashchange',revealTree);revealTree();
