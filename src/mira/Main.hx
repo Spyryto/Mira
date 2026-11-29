@@ -109,7 +109,7 @@ class Main {
             };
             if (checkedFlag >= 0 && args[1] != "js" && args[1] != "php")
                 throw new MiraError("--checked requires a js or php target");
-            if (providers != null && checkedFlag < 0 && args[1] != "--check" && args[1] != "--check-json" && args[1] != "--interfaces")
+            if (providers != null && checkedFlag < 0 && args[1] != "--check" && args[1] != "--check-json" && args[1] != "--interfaces" && args[1] != "--usages")
                 throw new MiraError("--bindings requires --checked or --check/--check-json");
             var output:String;
             if (profileFlag >= 0) {
@@ -119,6 +119,9 @@ class Main {
                 final report:Dynamic = {output:code,profile:profile.report()};
                 if (locations != null) Reflect.setField(report,"locations",locations);
                 output = haxe.Json.stringify(report,null,"  ") + "\n";
+            } else if (args[1] == "--usages") {
+                if (locationFlag >= 0) throw new MiraError("--locations is not applicable to --usages");
+                output = haxe.Json.stringify(Compiler.usages(source,host,readModule,entry,providers),null,"  ") + "\n";
             } else if (args[1] == "--interfaces") {
                 if (locationFlag >= 0) throw new MiraError("--locations is not applicable to --interfaces");
                 output = haxe.Json.stringify(Compiler.interfaces(source,host,readModule,entry,providers),null,"  ") + "\n";
@@ -164,7 +167,7 @@ class Main {
 
     static function usage():Void {
         writeError(
-            "Usage: node dist/mira.cjs <source.mira> <js|php|--tokens|--check|--check-json|--interfaces> [output] [--host manifest.json] [--locations] [--checked] [--tree-shake] [--profile] [--bindings bindings.json] [--module-root directory]...\n"
+            "Usage: node dist/mira.cjs <source.mira> <js|php|--tokens|--check|--check-json|--interfaces|--usages> [output] [--host manifest.json] [--locations] [--checked] [--tree-shake] [--profile] [--bindings bindings.json] [--module-root directory]...\n"
         );
     }
     static function readText(path:String):String {

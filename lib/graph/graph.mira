@@ -44,6 +44,7 @@ outgoing (T, R): g (Graph (T, R)), from: id (Node Id) -> [Graph Edge (R)] =
 incoming (T, R): g (Graph (T, R)), to: id (Node Id) -> [Graph Edge (R)] =
   select: (g ~ edges), with: {e | same node id: (edge target: e), as: id};
 
+# Report each duplicate once, in first-occurrence order; this scan is quadratic.
 duplicate node ids: ids ([Node Id]) -> [Node Id] =
   fold: ids, with: {duplicates ([Node Id]), id (Node Id) |
     matches = select: ids, with: {other (Node Id) | same node id: other, as: id};
@@ -57,6 +58,7 @@ duplicate edge ids: ids ([Edge Id]) -> [Edge Id] =
     then (append: id, to: duplicates) else duplicates
   }, from: [];
 
+# Audit identity uniqueness and referential integrity; no graph mutation.
 audit graph (T, R): g (Graph (T, R)) -> Graph Audit =
   () >> {|
     ids = node ids: g;
@@ -101,6 +103,7 @@ extend frontier (R): current ({seen: [Node Id], frontier: [Node Id]}), across: e
        frontier: (append: (edge target: e), to: (state ~ frontier))}
   }, from: current;
 
+# Expand each level with one prebuilt lookup; seen prevents duplicate enqueue.
 reachable indexed (T, R): g (Graph (T, R)), from: start (Node Id) -> [Node Id] =
   if (has node id: (node ids: g), value: start) then
     (() >> {|

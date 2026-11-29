@@ -120,6 +120,10 @@
     "docs/knowledge/README.md": {
       "kind": "ai_assisted",
       "note": "Documentazione del pilot Knowledge Graph redatta durante lo sviluppo assistito."
+    },
+    "docs/usage-index.md": {
+      "kind": "ai_assisted",
+      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
     }
   },
   "generatedSections": {
