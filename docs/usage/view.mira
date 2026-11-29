@@ -55,7 +55,7 @@ usage page: rows ([{symbolId: Text, symbol: Text, category: Text, kind: Text, ca
       "<h1>Utilizzi reali del codice</h1><p>Selettori risolti dal compilatore. Apri un simbolo per consultare i frammenti sorgente.</p>",
       "<div class=\"stats\"><div><strong>", (show number: (length of: ids)), "</strong>simboli</div><div><strong>",
       (show number: (length of: rows)), "</strong>riferimenti statici</div></div>",
-      "<p class=\"meta\">Corpus pilota, non misura di esecuzione o copertura completa. Le sezioni indicano creazione di funzioni, non necessariamente invocazione.</p>",
+      "<p class=\"meta\">Catalogo e programmi reali selezionati, non misura di esecuzione o copertura completa. Le sezioni indicano creazione di funzioni, non necessariamente invocazione.</p>",
       (join text: (collect: ids, with: {id (Text) | usage group: id, from: (id >> lookup)}))
     ]
   };
