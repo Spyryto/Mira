@@ -836,6 +836,8 @@ class TypeChecker {
         final item = fresh();
         final result = fresh();
         switch (selector) {
+            case "length of:":
+                unify(ListType(item),collectionInput(args[0])); return IntegerType;
             case "append:to:":
                 unify(item,args[0]); unify(ListType(item),collectionInput(args[1])); return ListType(item);
             case "map:with:" | "collect:with:":
@@ -1051,6 +1053,9 @@ class TypeChecker {
         if (presence != null && presence.length > 0) presentFields.set(expr,presence);
         final fact:Null<NumericRange> = switch (expr) {
             case Numeric(value): NumericRange.literal(value);
+            case Call("length of:",args) if (args.length == 1):
+                final length = lengthFacts.get(args[0]);
+                length == null ? ListLengths.domain() : length;
             case Name(name) if (scope.exists(name) && scope.get(name).narrowed != null):
                 final narrowed = scope.get(name).narrowed;
                 narrowed.portable() ? narrowed : null;

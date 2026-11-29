@@ -12,7 +12,7 @@ class Symbols {
     // Legacy collection capabilities may be explicitly supplied by a host
     // (the AST inspector folds trees). Ordinary programs use native lists.
     public static function collectionSelectors():Array<String> {
-        return ["append:to:", "remove:if:", "map:with:", "collect:with:",
+        return ["length of:", "append:to:", "remove:if:", "map:with:", "collect:with:",
             "filter:with:", "select:with:", "select:if:", "fold:with:from:"];
     }
 
@@ -36,7 +36,7 @@ class Symbols {
         // Native selector participates in the ordinary selector resolver.
         for (selector in nativeSelectors()) {
             // Only pre-existing host collection signatures can override.
-            if (selector != RECORD_UPDATE && selector != "append:to:" && selector != "remove:if:"
+            if (selector != RECORD_UPDATE && selector != "append:to:" && selector != "remove:if:" && selector != "length of:"
                 && this.environment.selectors.indexOf(selector) >= 0) continue;
             seenSelectors.set(selector, true);
             final labels = selector.substr(0, selector.length - 1).split(":");

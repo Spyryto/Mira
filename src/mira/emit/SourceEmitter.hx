@@ -585,6 +585,13 @@ class SourceEmitter {
 
 
     static function collectionCall(selector:String, arguments:Array<String>, target:Target):String {
+        if (selector == "length of:") {
+            final value = arguments[0];
+            return switch (target) {
+                case JavaScript: '((items) => { if (!Array.isArray(items)) throw new Error("length of: expects a list"); return items.length; })(' + value + ')';
+                case Php: "((static function($items) { if (!is_array($items) || !array_is_list($items)) throw new \\RuntimeException('length of: expects a list'); return count($items); }))(" + value + ")";
+            };
+        }
         final append = selector == "append:to:";
         final fold = selector == "fold:with:from:";
         final map = selector == "map:with:" || selector == "collect:with:";
