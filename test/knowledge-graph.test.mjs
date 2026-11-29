@@ -53,3 +53,21 @@ test('graph membership: typed identities, empty, absent and repeated ids',()=>{
   const result=run(library+'a = node id: "a"; b = node id: "b"; e = edge id: "e"; f = edge id: "f"; result = [(has node id: [a,b,a], value: a), (has node id: [a], value: b), (has node id: [], value: a), (has edge id: [e,e], value: e), (has edge id: [e], value: f), (has edge id: [], value: e)];','graph-membership');
   assert.deepEqual(result,[true,false,false,true,false,false]);
 });
+
+
+test('indexed reachability: deterministic breadth-first, parallel edges, self-loop, cycle and missing root',()=>{
+  const source=library+ns+es+'e4 = make edge: (edge id: "az"), source: a, target: z, relation: "r"; e5 = make edge: (edge id: "aa"), source: a, target: a, relation: "r"; e6 = make edge: (edge id: "ab2"), source: a, target: b, relation: "r"; g = make graph: [n1,n2,n3,n4], edges: [e2,e3,e1,e4,e5,e6]; result = {indexed: (reachable indexed: g, from: a), scan: (reachable: g, from: a), leaf: (reachable indexed: g, from: z), missing: (reachable indexed: g, from: (node id: "absent"))};';
+  const r=run(source,'graph-indexed-bfs');
+  assert.deepEqual(r.indexed,['a','b','z','c']);
+  assert.deepEqual([...r.indexed].sort(),[...r.scan].sort());
+  assert.deepEqual(r.leaf,['z']);assert.deepEqual(r.missing,[]);
+});
+
+test('indexed reachability: isolated graph and nominal root type',()=>{
+  const source=library+ns+'edges ([Graph Edge (Text)]) = []; g = make graph: [n1,n2,n3,n4], edges: edges; ';
+  assert.deepEqual(run(source+'result = reachable indexed: g, from: b;','graph-indexed-isolated'),['b']);
+  for(const target of ['js','php']){
+    const bad=compile(source+'result = reachable indexed: g, from: (edge id: "b");',target,'graph-indexed-wrong-id-'+target);
+    assert.notEqual(bad.status,0);assert.match(bad.stderr,/Type check:/);
+  }
+});
