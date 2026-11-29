@@ -1,0 +1,34 @@
+# Mira Knowledge Graph — incremento 1
+
+Primo esperimento di dogfooding: **tutta la semantica del grafo in Mira**. Nessun nuovo DSL, database, framework o algoritmo di grafo in JS/PHP.
+
+- `lib/graph/graph.mira`: grafo parametrico, ID nominali distinti, ricerca, adiacenze, audit e raggiungibilità.
+- `model.mira`: tipi somma della conoscenza, relazione narrativa distinta dalle relazioni di implementazione, ripresa e successione.
+- `pilot.mira`: estratto reale della roadmap dopo 0.89.3 (versioni, PR 126–136 e 173, HOST-02 e TOOL-01). Le date sono date di merge delle PR, non date dei commit; le proposte non hanno una data propria.
+- `scripts/knowledge-runner.mjs`: solo orchestrazione del compilatore, I/O, timing e serializzazione. In questa fase i file Mira vengono concatenati per compilare il programma chiuso; il passaggio a moduli pubblici è successivo.
+
+## Verifica
+
+```sh
+npm run build
+node --test test/knowledge-graph.test.mjs
+node scripts/benchmark-knowledge.mjs
+```
+
+I programmi sono compilati con `--checked` sui due target. Le proprietà globali (identità univoche ed estremi esistenti) sono verificate a runtime; il checker verifica la forma e le identità nominali. La raggiungibilità assume un grafo validato e termina anche con cicli. L'ordine restituito è quello deterministico di scoperta, non un ordinamento topologico o una BFS. Nel pilot la catena narrativa è lineare; l'ordine è editoriale e distinto dalla parentela Git.
+
+Gli algoritmi iniziali usano scansioni di liste: non si presume che siano scalabili. Il benchmark usa catene con archi in ordine inverso e misura tempi di compilazione checked, processo completo e byte emessi, non memoria né prestazioni isolate. Il report CI conserva i campioni grezzi; niente soglie arbitrarie. Il JSON è un output, non l'implementazione.
+
+## Limiti / prossimi incrementi
+
+Il pilot non è l'intero atlante: le fonti originali restano intatte. Importazione integrale e lossless, controllo delle relazioni tipologiche fra categorie, indici, benchmark comparabili al nativo e visualizzazione in Mira sono passi successivi. Prima estendere il modello sulla base delle esigenze verificate, poi migrare le rappresentazioni. Il laboratorio non viene ancora pubblicato come pagina.
+
+## Riscontro dal dogfooding
+
+Il pilot ha fatto emergere la mancanza di `length of:` come selettore eseguibile. Dopo l'integrazione della PR #181, utilizza la primitiva nativa per la cardinalità, rimuovendo il conteggio mediante `fold`. I test negativi verificano prima che il prefisso di libreria e modello compili, per non confondere un errore della libreria con il rifiuto del caso negativo.
+
+Il checker inferisce i callback prima di unificarli con il tipo della lista: una proiezione strutturale non basta a riconoscere un record nominale parametrico. Il pilot usa accessori con firme generiche esplicite (e annotazioni concrete dove possibili), preservando l'identità nominale senza modificare il compilatore. I payload delle somme sono costruiti con annotazioni esplicite. La PR documentale 127 è collegata con Documents, non Implements. La correzione è soggetta alla CI.
+
+La cardinalità restituisce `Integer`, mentre il letterale numerico `0` è inferito `Number`. L'uguaglianza richiede ancora l'unificazione simmetrica dei tipi, diversamente dai confronti ordinati. L'audit usa `length of: ... <= 0` (cardinalità non negativa). Si conserva il contratto del checker; la possibile uniformazione dell'uguaglianza fra `Integer` e `Number` è una questione separata per Core Numbers.
+
+I numeri delle PR sono dichiarati esplicitamente `Integer` prima di inserirli nel record nominale: il checker dimostra il literal a livello di dichiarazione ma non propaga ancora la prova numerica dentro tutti i campi di un record. Il modello mantiene la precisione del tipo e non ricorre a conversioni runtime.

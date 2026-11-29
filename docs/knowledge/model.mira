@@ -1,0 +1,35 @@
+# Knowledge-specific types: proposals have no date, PRs have a merge date.
+Version Info :: {number: Text, description: Text};
+Merged PR Info :: {number: Integer, title: Text, mergedAt: Text, url: Text};
+Proposal Info :: {code: Text, title: Text, description: Text, source: Text};
+Knowledge Entity :: Version (Version Info) | Merged (Merged PR Info) | Proposal (Proposal Info);
+Knowledge Relation :: Narrative | Implements | Documents | Resumes | Successor;
+
+knowledge title: e (Knowledge Entity) -> Text =
+  match: e {
+    version: {v | v ~ description},
+    merged: {p | p ~ title},
+    proposal: {p | p ~ title}
+  };
+
+narrative relation: r (Knowledge Relation) -> Boolean =
+  match: r {
+    narrative: {| true},
+    implements: {| false},
+    documents: {| false},
+    resumes: {| false},
+    successor: {| false}
+  };
+
+narrative graph: g (Graph (Knowledge Entity, Knowledge Relation)) -> Graph (Knowledge Entity, Knowledge Relation) =
+  make graph: (g ~ nodes), edges: (select: (g ~ edges), with: {e (Graph Edge (Knowledge Relation)) | narrative relation: (e ~ relation)});
+
+# The graph determines which entries appear in the narrative. IDs and
+# ordering are stable; the traversal starts at the explicit root.
+narrative view: g (Graph (Knowledge Entity, Knowledge Relation)), from: root (Node Id) =
+  () >> {|
+    ids = reachable: (narrative graph: g), from: root;
+    collect: ids, with: {id (Node Id) |
+      {id: id, titles: (collect: (find nodes: g, by: id), with: {n (Graph Node (Knowledge Entity)) | knowledge title: (n ~ value)})}
+    }
+  };

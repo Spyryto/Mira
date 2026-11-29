@@ -1,0 +1,93 @@
+# Generic property graph. No custom host selectors or target-specific algorithms.
+Node Id :: Text;
+Edge Id :: Text;
+
+Graph Node (T) :: {id: Node Id, value: T};
+Graph Edge (R) :: {id: Edge Id, source: Node Id, target: Node Id, relation: R};
+Graph (T, R) :: {nodes: [Graph Node (T)], edges: [Graph Edge (R)]};
+Graph Audit :: {duplicateNodes: [Node Id], duplicateEdges: [Edge Id], danglingEdges: [Edge Id]};
+
+node id: raw (Text) -> Node Id = raw;
+edge id: raw (Text) -> Edge Id = raw;
+text equal: a (Text), to: b (Text) -> Boolean = a == b;
+same node id: a (Node Id), as: b (Node Id) -> Boolean = text equal: a, to: b;
+same edge id: a (Edge Id), as: b (Edge Id) -> Boolean = text equal: a, to: b;
+
+make node (T): id (Node Id), value: item (T) -> Graph Node (T) =
+  {id: id, value: item};
+make edge (R): id (Edge Id), source: a (Node Id), target: b (Node Id), relation: r (R) -> Graph Edge (R) =
+  {id: id, source: a, target: b, relation: r};
+make graph (T, R): ns ([Graph Node (T)]), edges: es ([Graph Edge (R)]) -> Graph (T, R) =
+  {nodes: ns, edges: es};
+
+# Explicit accessors preserve nominal identity at higher-order call sites.
+node identifier (T): n (Graph Node (T)) -> Node Id = n ~ id;
+edge identifier (R): e (Graph Edge (R)) -> Edge Id = e ~ id;
+edge source (R): e (Graph Edge (R)) -> Node Id = e ~ source;
+edge target (R): e (Graph Edge (R)) -> Node Id = e ~ target;
+node payload (T): n (Graph Node (T)) -> T = n ~ value;
+
+node ids (T, R): g (Graph (T, R)) -> [Node Id] =
+  collect: (g ~ nodes), with: (node identifier: _);
+edge ids (T, R): g (Graph (T, R)) -> [Edge Id] =
+  collect: (g ~ edges), with: (edge identifier: _);
+
+has node id: ids ([Node Id]), value: wanted (Node Id) -> Boolean =
+  fold: ids, with: {found (Boolean), id (Node Id) | found OR (same node id: id, as: wanted)}, from: false;
+has edge id: ids ([Edge Id]), value: wanted (Edge Id) -> Boolean =
+  fold: ids, with: {found (Boolean), id (Edge Id) | found OR (same edge id: id, as: wanted)}, from: false;
+
+find nodes (T, R): g (Graph (T, R)), by: wanted (Node Id) -> [Graph Node (T)] =
+  select: (g ~ nodes), with: {n | same node id: (node identifier: n), as: wanted};
+outgoing (T, R): g (Graph (T, R)), from: id (Node Id) -> [Graph Edge (R)] =
+  select: (g ~ edges), with: {e | same node id: (edge source: e), as: id};
+incoming (T, R): g (Graph (T, R)), to: id (Node Id) -> [Graph Edge (R)] =
+  select: (g ~ edges), with: {e | same node id: (edge target: e), as: id};
+
+duplicate node ids: ids ([Node Id]) -> [Node Id] =
+  fold: ids, with: {duplicates ([Node Id]), id (Node Id) |
+    matches = select: ids, with: {other (Node Id) | same node id: other, as: id};
+    if ((length of: matches) > 1 AND NOT (has node id: duplicates, value: id))
+    then (append: id, to: duplicates) else duplicates
+  }, from: [];
+duplicate edge ids: ids ([Edge Id]) -> [Edge Id] =
+  fold: ids, with: {duplicates ([Edge Id]), id (Edge Id) |
+    matches = select: ids, with: {other (Edge Id) | same edge id: other, as: id};
+    if ((length of: matches) > 1 AND NOT (has edge id: duplicates, value: id))
+    then (append: id, to: duplicates) else duplicates
+  }, from: [];
+
+audit graph (T, R): g (Graph (T, R)) -> Graph Audit =
+  () >> {|
+    ids = node ids: g;
+    dangling = select: (g ~ edges), with: {e |
+      NOT (has node id: ids, value: (edge source: e)) OR
+      NOT (has node id: ids, value: (edge target: e))
+    };
+    {duplicateNodes: (duplicate node ids: ids),
+     duplicateEdges: (duplicate edge ids: (edge ids: g)),
+     danglingEdges: (collect: dangling, with: (edge identifier: _))}
+  };
+audit valid: a (Graph Audit) -> Boolean =
+  (length of: (a ~ duplicateNodes)) <= 0 AND
+  (length of: (a ~ duplicateEdges)) <= 0 AND
+  (length of: (a ~ danglingEdges)) <= 0;
+
+# A bounded fixed-point traversal. Validated graph required; dangling
+# destinations are not part of the defined semantics. Cycles terminate.
+extend reach (R): seen ([Node Id]), across: edges ([Graph Edge (R)]) -> [Node Id] =
+  fold: edges, with: {known ([Node Id]), e |
+    if ((has node id: known, value: (edge source: e)) AND NOT (has node id: known, value: (edge target: e)))
+    then (append: (edge target: e), to: known) else known
+  }, from: seen;
+
+reachable (T, R): g (Graph (T, R)), from: start (Node Id) -> [Node Id] =
+  if (has node id: (node ids: g), value: start) then
+    (fold: (g ~ nodes), with: {state ({seen: [Node Id], done: Boolean}), ignored |
+      if (state ~ done) then state else
+        (() >> {|
+          next = extend reach: (state ~ seen), across: (g ~ edges);
+          {seen: next, done: (length of: next) == (length of: (state ~ seen))}
+        })
+    }, from: {seen: [start], done: false}) ~ seen
+  else [];
