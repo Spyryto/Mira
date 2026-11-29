@@ -47,3 +47,9 @@ test('real knowledge excerpt: same graph and narrative on JS/PHP, undated propos
   for(const p of props)assert.ok(!Object.hasOwn(p.value.value,'mergedAt'));
   assert.ok(r.graph.edges.some(e=>e.source==='pr-173'&&e.target==='proposal-TOOL-01'));
 });
+
+
+test('graph membership: typed identities, empty, absent and repeated ids',()=>{
+  const result=run(library+'a = node id: "a"; b = node id: "b"; e = edge id: "e"; f = edge id: "f"; result = [(has node id: [a,b,a], value: a), (has node id: [a], value: b), (has node id: [], value: a), (has edge id: [e,e], value: e), (has edge id: [e], value: f), (has edge id: [], value: e)];','graph-membership');
+  assert.deepEqual(result,[true,false,false,true,false,false]);
+});

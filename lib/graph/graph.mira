@@ -33,9 +33,9 @@ edge ids (T, R): g (Graph (T, R)) -> [Edge Id] =
   collect: (g ~ edges), with: (edge identifier: _);
 
 has node id: ids ([Node Id]), value: wanted (Node Id) -> Boolean =
-  fold: ids, with: {found (Boolean), id (Node Id) | found OR (same node id: id, as: wanted)}, from: false;
+  any: ids, satisfies: {id (Node Id) | same node id: id, as: wanted};
 has edge id: ids ([Edge Id]), value: wanted (Edge Id) -> Boolean =
-  fold: ids, with: {found (Boolean), id (Edge Id) | found OR (same edge id: id, as: wanted)}, from: false;
+  any: ids, satisfies: {id (Edge Id) | same edge id: id, as: wanted};
 
 find nodes (T, R): g (Graph (T, R)), by: wanted (Node Id) -> [Graph Node (T)] =
   select: (g ~ nodes), with: {n | same node id: (node identifier: n), as: wanted};
