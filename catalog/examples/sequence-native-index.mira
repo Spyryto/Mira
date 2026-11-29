@@ -1,0 +1,3 @@
+lessons = [{status:"paid",hours:2},{status:"unpaid",hours:1},{status:"paid",hours:3}];
+lookup = index: lessons, by: {item | item ~ status};
+result = {paid: ("paid" >> lookup), unpaid: ("unpaid" >> lookup), unknown: ("unknown" >> lookup)};

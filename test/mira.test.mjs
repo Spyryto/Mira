@@ -1071,3 +1071,15 @@ test('Core Lists: any/all short-circuit, preserve order and use Boolean predicat
     assert.throws(()=>run('result = all: [], satisfy: 1;',target),/Expected collection callback/);
   }
 });
+
+
+test('Core index: stable text buckets, missing keys and immutable lookups on JS/PHP',()=>{
+ const source='items = [{key:"1",n:1},{key:"01",n:2},{key:"1",n:3},{key:"__proto__",n:4},{key:"constructor",n:5},{key:"",n:6}]; lookup = index: items, by: {x | x ~ key}; original = "1" >> lookup; extra = append: {key:"1",n:99}, to: original; empty lookup = index: [], by: {x | "unused"}; result = {one:(collect: ("1" >> lookup), with: {x | x ~ n}), zeroOne:("01" >> lookup), proto:("__proto__" >> lookup), constructor:("constructor" >> lookup), blank:("" >> lookup), absent:("absent" >> lookup), empty:("unused" >> empty lookup), original: (length of: original), extra: (length of: extra)};';
+ for(const target of ['js','php']){
+  assert.deepEqual(JSON.parse(run(source,target)),{one:[1,3],zeroOne:[{key:'01',n:2}],proto:[{key:'__proto__',n:4}],constructor:[{key:'constructor',n:5}],blank:[{key:'',n:6}],absent:[],empty:[],original:2,extra:3});
+  assert.throws(()=>run('result = index: [1], by: {x | x};',target),/Expected Text index key/);
+  assert.throws(()=>run('lookup = index: ["a"], by: {x | x}; result = 1 >> lookup;',target),/Expected Text index key/);
+  assert.throws(()=>run('result = index: "a", by: {x | x};',target),/expects a list/);
+  assert.throws(()=>run('result = index: [], by: 1;',target),/Expected collection callback/);
+ }
+});

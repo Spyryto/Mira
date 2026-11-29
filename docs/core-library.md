@@ -25,6 +25,21 @@ Firma di entrambi: `([T], (T) -> Boolean) -> Boolean`. Il predicato è invocato 
 
 Motivazione: le verifiche di appartenenza del Knowledge Graph ora usano fold, che continua a invocare il callback anche quando il risultato è noto. La nuova primitiva rende esplicito il contratto di arresto anticipato. La sostituzione nel grafo e il confronto con la baseline sono incrementi separati; non si attribuisce a priori una riduzione misurata dei tempi.
 
+## Index — index:by: (primo incremento associativo)
+
+```mira
+items = [{category: "a", value: 1},
+         {category: "b", value: 2},
+         {category: "a", value: 3}];
+lookup = index: items, by: {item | item ~ category};
+matches = "a" >> lookup;
+missing = "unknown" >> lookup;
+```
+
+Contratto: da una lista e una proiezione in chiavi Text si ottiene una funzione di ricerca. La proiezione può restituire un tipo nominale basato su Text, che rimane il tipo del parametro della funzione risultante. I valori mantengono il tipo originale. Costruzione in un passaggio, ogni proiezione invocata una volta per elemento; i bucket mantengono l'ordine e i duplicati. Una chiave assente restituisce una lista vuota. La rappresentazione è privata alla closure; JS Map e PHP array associativo con prefisso fisso sulle chiavi per evitare conversioni numeriche. Le liste sono immutabili secondo il contratto Mira; mutazioni esterne JS non sono coperte. Le guardie runtime rifiutano chiavi non testuali.
+
+Non è ancora un Dictionary/Set generale: niente aggiornamento persistente, enumerazione delle chiavi, uguaglianza arbitraria, serializzazione della closure o vincolo generico esplicito per sottotipi Text. La ricerca hash ha costo atteso costante rispetto al numero di chiavi, non rispetto alla lunghezza della chiave o al consumo del bucket. L'indice può essere condiviso e riutilizzato; non ricostruirlo ad ogni ricerca. La scelta di una closure evita un nuovo tipo nel compilatore e prepara la sperimentazione delle adiacenze. Prestazioni ancora da misurare.
+
 ## Roadmap guidata dalle necessità
 
 | Area | Operazioni da valutare |

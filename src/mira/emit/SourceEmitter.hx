@@ -592,6 +592,24 @@ class SourceEmitter {
                 case Php: "((static function($items) { if (!is_array($items) || !array_is_list($items)) throw new \\RuntimeException('length of: expects a list'); return count($items); }))(" + value + ")";
             };
         }
+        if (selector == "index:by:") {
+            final callable = switch (target) {
+                case JavaScript:
+                    '((items, project) => { if (!Array.isArray(items)) throw new Error("index:by: expects a list"); '
+                    + 'if (typeof project !== "function") throw new Error("Expected collection callback"); '
+                    + 'const index = new Map(); for (const item of items) { const key = project(item); '
+                    + 'if (typeof key !== "string") throw new Error("Expected Text index key"); '
+                    + 'const bucket = index.get(key); if (bucket === undefined) index.set(key, [item]); else bucket.push(item); } '
+                    + 'return key => { if (typeof key !== "string") throw new Error("Expected Text index key"); return index.get(key) ?? []; }; })';
+                case Php:
+                    "((static function($items, $project) { if (!is_array($items) || !array_is_list($items)) throw new \\RuntimeException('index:by: expects a list'); "
+                    + "if (!($project instanceof \\Closure)) throw new \\RuntimeException('Expected collection callback'); "
+                    + "$index = []; foreach ($items as $item) { $key = $project($item); "
+                    + "if (!is_string($key)) throw new \\RuntimeException('Expected Text index key'); $index['k:' . $key][] = $item; } "
+                    + "return static function($key) use ($index) { if (!is_string($key)) throw new \\RuntimeException('Expected Text index key'); return $index['k:' . $key] ?? []; }; }))";
+            };
+            return callable + "(" + arguments.join(", ") + ")";
+        }
         final any = selector == "any:satisfies:";
         final quantifier = any || selector == "all:satisfy:";
         final append = selector == "append:to:";

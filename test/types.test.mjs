@@ -2816,3 +2816,15 @@ test('Core Lists: any/all infer Boolean and reject non-Boolean predicates',()=>{
   assert.match(t.pred,/Boolean$/);
   for(const source of ['a = any: [1], satisfies: {x | x};','a = all: [1], satisfy: {x | "yes"};','a = any: "x", satisfies: {x | true};','a = all: [1], satisfy: {x (Text) | true};'])assert.throws(()=>check(source),undefined,source);
 });
+
+
+test('Core index: lookup preserves nominal text key and value identity',()=>{
+ const prefix='Node Id :: Text; Edge Id :: Text; Node :: {id: Node Id, value: Number}; nid (Node Id) = "n"; eid (Edge Id) = "n"; n (Node) = {id:nid,value:42}; node key: item (Node) -> Node Id = item ~ id; lookup = index: [n], by: (node key: _); ';
+ assert.doesNotThrow(()=>check(prefix+'result = nid >> lookup;'));
+ assert.throws(()=>check(prefix+'result = eid >> lookup;'));
+ assert.throws(()=>check(prefix+'result = "n" >> lookup;'));
+ assert.throws(()=>check('lookup = index: [1,2], by: {x | x};'));
+ assert.throws(()=>check('lookup = index: [1], by: {x (Text) | x};'));
+ const t=check('lookup = index: ["a","b"], by: {x | x}; result = "a" >> lookup;');
+ assert.equal(t.result,'[Text]');
+});
