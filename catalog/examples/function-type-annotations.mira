@@ -1,0 +1,4 @@
+apply twice: value (Number), with: f ((Number) -> Number) -> Number =
+  (value >> f) >> f;
+double ((Number) -> Number) = {x | x * 2};
+result = apply twice: 3, with: double;

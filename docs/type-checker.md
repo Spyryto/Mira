@@ -1247,3 +1247,17 @@ Misurazione locale degli operatori host prima della modifica (non benchmark di M
 Altre divergenze osservate, NON corrette in questo incremento: 1 / 0 produce Infinity JS e DivisionByZeroError PHP; fdiv PHP 8 sarebbe una possibilità ma cambierebbe esplicitamente la politica di divisione. 9007199254740991 + 2 produce 9007199254740992 JS e 9007199254740993 PHP (int64). Il risultato è fuori dal dominio degli interi sicuri. Non normalizzare indiscriminatamente tutti i Number né trasformare ogni operazione in un wrapper. Occorre decidere politica dei risultati non finiti e della precisione fuori dominio, distinta dalle prove Integer già disponibili. La matrice non è una dimostrazione formale di equivalenza.
 
 Stato: 0.89.2 e 0.89.3 integrate con CI verde. Per la distinzione tra semantica implementata, prove, limiti e proposte di politica numerica, vedere [rapporto di consolidamento](consolidation-089.md).
+
+
+## Annotazioni esplicite dei tipi funzione
+
+Il dogfooding del Knowledge Graph ha motivato l'estensione del parser delle annotazioni. La sintassi è `(T1, T2, ...) -> R`; una tupla vuota indica zero parametri, le frecce sono associative a destra. L'annotazione di un binding ha ancora le parentesi esterne abituali. Non viene introdotta una sintassi di applicazione generica multiparametro: i tipi rappresentano anche callback multiparametro già supportati da fold e sezioni.
+
+```mira
+apply twice: value (Number), with: f ((Number) -> Number) -> Number =
+  (value >> f) >> f;
+double ((Number) -> Number) = {x | x * 2};
+result = apply twice: 3, with: double;
+```
+
+Il parser riutilizza FunctionType, già impiegato dall'inferenza e dai contratti host; non cambia la regola di compatibilità (invarianza delle firme), non aggiunge wrapper o guardie runtime. Sono possibili annotazioni di parametri, valori, risultati di selettori, binding locali, campi e liste, nonché contratti pubblici e funzioni genericamente annotate. L'inferenza rimane disponibile. Non sono introdotti currying implicito, tipi funzione varianti o grouping generico di tipi. Test positivi e negativi, parità JS/PHP, uguaglianza del codice emesso nel caso dimostrativo e utilizzo reale nella vista Knowledge Graph.

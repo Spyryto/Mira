@@ -7,7 +7,7 @@ import mira.types.Type;
 import mira.types.NumericRange;
 import mira.types.TextChoices;
 
-// Closed data annotations and the initial numeric refinement subset.
+// Closed data and function annotations, with the existing refinement subset.
 class TypeParser {
     final tokens:Array<Token>;
     final fallback:Token;
@@ -154,6 +154,21 @@ class TypeParser {
 
     function readType(depth:Int):Type {
         if (depth > 32) return fail("Type annotation nesting exceeds 32");
+        // Function types use an explicit parameter tuple, including ().
+        // The result is another type, so arrows associate to the right.
+        // Reuse FunctionType: no new type representation or runtime wrapper.
+        if (take("(")) {
+            final parameters:Array<Type> = [];
+            if (!take(")")) {
+                while (true) {
+                    parameters.push(readType(depth+1));
+                    if (take(")")) break;
+                    require(",");
+                }
+            }
+            require("->");
+            return FunctionType(parameters,readType(depth+1));
+        }
         if (take("[")) {
             final item = readType(depth+1);
             require("]");

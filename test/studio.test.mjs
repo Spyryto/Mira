@@ -2708,3 +2708,14 @@ test('Knowledge Graph neighborhood HTML is generated in checked Mira on JS and P
  for(const m of html.matchAll(/href="#(node-[A-Za-z0-9_-]+)"/g))assert.ok(ids.has(m[1]),m[1]);
  assert.match(html,/usage-native%3Aindex%3Aby%3A/);
 });
+
+
+test('Studio explicit function types: checked compiler parity and errors',()=>{
+ const source="apply twice: value (Number), with: f ((Number) -> Number) -> Number =\n  (value >> f) >> f;\ndouble ((Number) -> Number) = {x | x * 2};\nresult = apply twice: 3, with: double;\n";
+ for(const target of ['js','php']){
+  const built=bridge.compile(source,target,null,false,null,true);assert.equal(built.ok,true,built.message);
+  const actual=target==='js'?JSON.stringify(runInNewContext(built.output+'\nresult',{})):spawnSync('php',['-r',built.output.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'}).stdout;
+  assert.equal(JSON.parse(actual),12);
+  const bad=bridge.compile('f ((Number) -> Text) = {x | x+1};',target,null,false,null,true);assert.equal(bad.ok,false);
+ }
+});
