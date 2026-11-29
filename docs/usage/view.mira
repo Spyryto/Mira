@@ -42,7 +42,8 @@ usage group: id (Text), from: rows ([{symbolId: Text, symbol: Text, category: Te
       "<details class=\"usage-group\" data-symbol=\"", (escape html: id), "\"><summary><code>",
       (escape html: name), "</code> <span class=\"status\">",
       (escape html: category), " · ", (show number: (length of: rows)), "</span></summary>",
-      (join text: (collect: rows, with: (usage occurrence: _))), "</details>"
+      "<div id=\"usage-", (escape html: id), "\">",
+      (join text: (collect: rows, with: (usage occurrence: _))), "</div></details>"
     ]
   };
 

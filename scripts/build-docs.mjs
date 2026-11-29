@@ -50,6 +50,13 @@ mkdirSync(usageDir,{recursive:true});
 const usageContext={};
 runInNewContext(readFileSync(resolve(root,'dist/studio/compiler.js'),'utf8'),usageContext);
 const usage=buildUsageIndex(root,usageContext.MiraStudioCompiler);
+// Feature-to-selector relationships are explicit editorial contracts, not
+// inferred from unrelated calls occurring in the feature's teaching examples.
+const featureManifest=JSON.parse(readFileSync(resolve(root,'catalog/manifest.json'),'utf8'));
+const usageIds=new Set(usage.occurrences.map(x=>x.symbolId));
+for(const feature of featureManifest.features)for(const selector of feature.usageSelectors??[]){
+ if(!usageIds.has('native:'+selector))throw Error('Feature usage link has no native occurrence: '+feature.id+' / '+selector);
+}
 writeFileSync(resolve(usageDir,'data.json'),JSON.stringify(usage,null,2)+'\n');
 writeFileSync(resolve(usageDir,'index.html'),html('Mira Usage Index',renderUsage(root,usageContext.MiraStudioCompiler,usage),'../style.css',link('../','Documentazione')+' '+link('data.json','Dati JSON')));
 const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};

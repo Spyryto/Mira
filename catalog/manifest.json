@@ -433,7 +433,10 @@
         "record-update-section",
         "record-update-form"
       ],
-      "since": "0.31"
+      "since": "0.31",
+      "usageSelectors": [
+        "update:with:"
+      ]
     },
     {
       "id": "native-sequences",
@@ -449,7 +452,14 @@
         "sequence-native-quantifiers",
         "sequence-native-index"
       ],
-      "since": "0.32"
+      "since": "0.32",
+      "usageSelectors": [
+        "length of:",
+        "any:satisfies:",
+        "all:satisfy:",
+        "index:by:",
+        "fold:with:from:"
+      ]
     },
     {
       "id": "gui-keyed",

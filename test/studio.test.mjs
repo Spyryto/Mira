@@ -2656,3 +2656,14 @@ test('Usage Index: checked JS/PHP view is byte-identical on real corpus and esca
  assert.equal(php,js);
  assert.match(js,/&lt;script&gt;&quot;&#39;&amp;&lt;\/script&gt;/);
 });
+
+
+test('Usage Index feature links: explicit selectors point to real native groups',()=>{
+ const reference=JSON.parse(read('reference.json')),report=JSON.parse(read('docs/usage/data.json')),html=read('docs/usage/index.html');
+ const features=reference.features.filter(f=>f.usageSelectors?.length);
+ assert.ok(features.some(f=>f.id==='native-sequences'&&f.usageSelectors.includes('index:by:')));
+ for(const feature of features)for(const selector of feature.usageSelectors){
+  assert.ok(report.occurrences.some(x=>x.symbolId==='native:'+selector),feature.id+' / '+selector);
+  assert.ok(html.includes('id="usage-native:'+selector+'"'),selector);
+ }
+});
