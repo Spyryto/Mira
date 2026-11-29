@@ -10,6 +10,9 @@ Graph Audit :: {duplicateNodes: [Node Id], duplicateEdges: [Edge Id], danglingEd
 node id: raw (Text) -> Node Id = raw;
 edge id: raw (Text) -> Edge Id = raw;
 text equal: a (Text), to: b (Text) -> Boolean = a == b;
+# Cardinality in refinement syntax is not yet an executable selector.
+graph count (T): items ([T]) -> Number =
+  fold: items, with: {total, ignored | total + 1}, from: 0;
 
 make node (T): id (Node Id), value: item (T) -> Graph Node (T) =
   {id: id, value: item};
@@ -38,13 +41,13 @@ incoming (T, R): g (Graph (T, R)), to: id (Node Id) -> [Graph Edge (R)] =
 duplicate node ids: ids ([Node Id]) -> [Node Id] =
   fold: ids, with: {duplicates, id |
     matches = select: ids, with: {other | text equal: other, to: id};
-    if ((length of: matches) > 1 AND NOT (has node id: duplicates, value: id))
+    if ((graph count: matches) > 1 AND NOT (has node id: duplicates, value: id))
     then (append: id, to: duplicates) else duplicates
   }, from: [];
 duplicate edge ids: ids ([Edge Id]) -> [Edge Id] =
   fold: ids, with: {duplicates, id |
     matches = select: ids, with: {other | text equal: other, to: id};
-    if ((length of: matches) > 1 AND NOT (has edge id: duplicates, value: id))
+    if ((graph count: matches) > 1 AND NOT (has edge id: duplicates, value: id))
     then (append: id, to: duplicates) else duplicates
   }, from: [];
 
@@ -60,9 +63,9 @@ audit graph (T, R): g (Graph (T, R)) -> Graph Audit =
      danglingEdges: (collect: dangling, with: {e | e ~ id})}
   };
 audit valid: a (Graph Audit) -> Boolean =
-  (length of: (a ~ duplicateNodes)) == 0 AND
-  (length of: (a ~ duplicateEdges)) == 0 AND
-  (length of: (a ~ danglingEdges)) == 0;
+  (graph count: (a ~ duplicateNodes)) == 0 AND
+  (graph count: (a ~ duplicateEdges)) == 0 AND
+  (graph count: (a ~ danglingEdges)) == 0;
 
 # A bounded fixed-point traversal. Validated graph required; dangling
 # destinations are not part of the defined semantics. Cycles terminate.
@@ -78,7 +81,7 @@ reachable (T, R): g (Graph (T, R)), from: start (Node Id) -> [Node Id] =
       if (state ~ done) then state else
         (() >> {|
           next = extend reach: (state ~ seen), across: (g ~ edges);
-          {seen: next, done: (length of: next) == (length of: (state ~ seen))}
+          {seen: next, done: (graph count: next) == (graph count: (state ~ seen))}
         })
     }, from: {seen: [start], done: false}) ~ seen
   else [];

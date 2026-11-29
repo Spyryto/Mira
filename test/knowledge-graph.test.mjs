@@ -16,16 +16,15 @@ test('generic graph: duplicate IDs and dangling edges are reported, including mi
   assert.deepEqual(result,{audit:{duplicateNodes:['a'],duplicateEdges:['ab'],danglingEdges:['missing','missing2']},valid:false});
 });
 test('type system rejects mistaken identities, payloads and endpoint types before emission',()=>{
+  for(const target of ['js','php']){
+    const positive=compile(library+knowledgeModel+'result = 1;',target,'positive-'+target);
+    assert.equal(positive.status,0,positive.stderr);
+  }
   for(const target of ['js','php'])for(const [name,source] of [
     ['wrong-id','bad = make node: (edge id: "e"), value: 2;'],
     ['wrong-endpoint','bad = make edge: (edge id: "e"), source: (edge id: "e2"), target: (node id: "n"), relation: "r";'],
-    ['wrong-value','bad (Graph Node (Number)) = {id: (node id: "n"), value: "not a number"};'],
-    ['proposal-date','bad (Proposal Info) = {code: "p", title: "P", description: "d", source: "s", mergedAt: "2026-11-27"};']
+    ['wrong-value','bad (Graph Node (Number)) = {id: (node id: "n"), value: "not a number"};']
   ]){
-    // Closed record annotations may permit extra fields structurally;
-    // the definitive negative case below tests that a proposal cannot
-    // be used where a merged PR is required.
-    if(name==='proposal-date')continue;
     const r=compile(library+knowledgeModel+source,target,name+'-'+target);
     assert.notEqual(r.status,0,name+' must be rejected');
   }

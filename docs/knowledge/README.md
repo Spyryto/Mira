@@ -22,3 +22,7 @@ Gli algoritmi iniziali usano scansioni di liste: non si presume che siano scalab
 ## Limiti / prossimi incrementi
 
 Il pilot non è l'intero atlante: le fonti originali restano intatte. Importazione integrale e lossless, controllo delle relazioni tipologiche fra categorie, indici, benchmark comparabili al nativo e visualizzazione in Mira sono passi successivi. Prima estendere il modello sulla base delle esigenze verificate, poi migrare le rappresentazioni. Il laboratorio non viene ancora pubblicato come pagina.
+
+## Riscontro dal dogfooding
+
+La notazione `length of:` della 0.107 è disponibile nei raffinamenti, non come selettore eseguibile generale. Per il pilot il conteggio è un `fold` generico in Mira (`graph count:`); nessun nuovo primitivo host. I test negativi verificano prima che il prefisso di libreria e modello compili, per non confondere un errore della libreria con il rifiuto del caso negativo.
