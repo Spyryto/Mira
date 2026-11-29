@@ -2625,3 +2625,34 @@ test('Usage Index page contains one group per canonical identity and escaped sou
  assert.match(html,/neighbors = index: \(g ~ edges\), by: \(edge source: _\);/);
  assert.match(html,/&lt;= 0/);
 });
+
+
+test('Usage Index corpus covers catalog and composed knowledge without duplicate occurrences',()=>{
+ const report=JSON.parse(read('docs/usage/data.json')),manifest=JSON.parse(readFileSync(resolve(root,'catalog/manifest.json'),'utf8'));
+ assert.equal(report.schemaVersion,2);
+ for(const e of manifest.examples){
+  const unit=report.coverage.find(x=>x.id==='catalog:'+e.id);
+  assert.equal(unit?.status,e.expect.kind==='error'?'expected-invalid':'parsed',e.id);
+ }
+ assert.ok(report.occurrences.some(x=>x.file==='docs/knowledge/model.mira'&&x.symbol==='reachable:from:'));
+ assert.ok(report.occurrences.some(x=>x.file==='docs/knowledge/pilot.mira'&&x.symbol==='make node:value:'&&x.declaration.file==='lib/graph/graph.mira'));
+ assert.ok(report.occurrences.some(x=>x.file==='docs/usage/view.mira'&&x.symbol==='index:by:'));
+ const keys=report.occurrences.map(x=>JSON.stringify([x.file,x.line,x.column,x.kind,x.symbolId,x.caller]));
+ assert.equal(new Set(keys).size,keys.length);
+ for(const row of report.occurrences){
+  const lines=readFileSync(resolve(root,row.file),'utf8').split(/\r?\n/);
+  assert.equal(row.source,lines.slice(row.contextStart-1,row.contextEnd).join('\n'));
+  assert.ok(row.units.length>0);
+ }
+ assert.ok(report.occurrences.some(x=>x.file==='lib/graph/graph.mira'&&x.units.includes('graph')&&x.units.includes('knowledge')));
+ assert.ok(report.occurrences.some(x=>x.features.length>0));
+});
+
+test('Usage Index: checked JS/PHP view is byte-identical on real corpus and escaped fixture',async()=>{
+ const {renderUsage}=await import('../scripts/render-usage.mjs');
+ const report=JSON.parse(read('docs/usage/data.json'));
+ const fixture={occurrences:[...report.occurrences,{symbolId:'fixture:<&',symbol:'<script>',category:'native',kind:'call',caller:'a&b',file:'fixture.mira',line:1,column:1,contextStart:1,source:'<script>"\'&</script>',url:null}]};
+ const js=renderUsage(root,bridge,fixture,'js'),php=renderUsage(root,bridge,fixture,'php');
+ assert.equal(php,js);
+ assert.match(js,/&lt;script&gt;&quot;&#39;&amp;&lt;\/script&gt;/);
+});

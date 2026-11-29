@@ -2,7 +2,8 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {runInNewContext} from 'node:vm';
-export function renderUsage(root,compiler,index){
+import {spawnSync} from 'node:child_process';
+export function renderUsage(root,compiler,index,target='js'){
  const source=readFileSync(resolve(root,'docs/usage/view.mira'),'utf8');
  const host=readFileSync(resolve(root,'docs/usage/host.json'),'utf8');
  const rows=index.occurrences.map(row=>({
@@ -11,8 +12,21 @@ export function renderUsage(root,compiler,index){
   contextStart:row.contextStart,lines:row.source.split('\n'),
   url:typeof row.url==='string'&&/^https:\/\/github\.com\/Spyryto\/Mira\/blob\/[0-9a-f]{40}\//.test(row.url)?row.url:''
  }));
- const compiled=compiler.compile(source,'js',host,false,null,true);
+ const compiled=compiler.compile(source,target,host,false,null,true);
  if(!compiled.ok)throw Error('Mira Usage view: '+compiled.message);
+ if(target==='php'){
+  // JSON travels via stdin, never through command-line arguments.
+  const prefix=String.raw`$GLOBALS["__miraHost"] = [
+    "usage rows" => json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR),
+    "join text:" => static fn($parts) => implode("", $parts),
+    "escape html:" => static fn($value) => str_replace("&#039;", "&#39;", htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8")),
+    "show number:" => static fn($value) => (string)$value
+  ];`;
+  const code=prefix+'\n'+compiled.output.replace(/^<\?php\s*/,'')+'\necho $result;';
+  const run=spawnSync('php',['-r',code],{input:JSON.stringify(rows),encoding:'utf8',maxBuffer:32*1024*1024});
+  if(run.error||run.status!==0)throw Error('PHP Usage view: '+(run.error?.message??run.stderr));
+  return run.stdout;
+ }
  const context={__miraHost:{
   'usage rows':rows,
   'join text:':parts=>parts.join(''),
