@@ -1,6 +1,7 @@
 // I/O and typed boundary only. Graph entities, edges, uniqueness and audit
 // are implemented in Mira and run on either target.
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
@@ -26,9 +27,16 @@ $GLOBALS["__miraHost"]["show number:"] = static fn($value) => (string)$value;`;
   const header=/^<\?php\s*declare\(strict_types=1\);/;
   if(!header.test(compiled.output))throw Error('Missing generated PHP strict-types header');
   const code=compiled.output.replace(header,'declare(strict_types=1);\n'+prefix)+(withView?'\n$combinedResult["html"] = $knowledgeHtml;':'')+'\necho json_encode($combinedResult, JSON_THROW_ON_ERROR);';
-  const run=spawnSync('php',['-r',code],{input:JSON.stringify(input),encoding:'utf8',maxBuffer:32*1024*1024,timeout:60000});
-  if(run.error||run.status!==0)throw Error('Knowledge PHP: '+[run.error?.message,run.stderr].filter(Boolean).join('\n'));
-  report=JSON.parse(run.stdout);
+  // PHP source may exceed the OS limit for a single argv entry.
+  // Keep the generated program in a temporary file; stdin carries JSON only.
+  const dir=mkdtempSync(resolve(tmpdir(),'mira-knowledge-'));
+  try {
+   const file=resolve(dir,'graph.php');
+   writeFileSync(file,'<?php\n'+code);
+   const run=spawnSync('php',[file],{input:JSON.stringify(input),encoding:'utf8',maxBuffer:32*1024*1024,timeout:60000});
+   if(run.error||run.status!==0)throw Error('Knowledge PHP: '+[run.error?.message,run.stderr].filter(Boolean).join('\n'));
+   report=JSON.parse(run.stdout);
+  } finally {rmSync(dir,{recursive:true,force:true});}
  }else{
   const context={__miraHost:{...input,'join text:':parts=>parts.join(''),
    'anchor key:':value=>'node-'+Buffer.from(value,'utf8').toString('base64url'),
