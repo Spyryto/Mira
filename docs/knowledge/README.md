@@ -26,3 +26,5 @@ Il pilot non è l'intero atlante: le fonti originali restano intatte. Importazio
 ## Riscontro dal dogfooding
 
 La notazione `length of:` della 0.107 è disponibile nei raffinamenti, non come selettore eseguibile generale. Per il pilot il conteggio è un `fold` generico in Mira (`graph count:`); nessun nuovo primitivo host. I test negativi verificano prima che il prefisso di libreria e modello compili, per non confondere un errore della libreria con il rifiuto del caso negativo.
+
+Il checker inferisce i callback prima di unificarli con il tipo della lista: una proiezione strutturale non basta a riconoscere un record nominale parametrico. Il pilot usa accessori con firme generiche esplicite (e annotazioni concrete dove possibili), preservando l'identità nominale senza modificare il compilatore. I payload delle somme sono costruiti con annotazioni esplicite. La PR documentale 127 è collegata con Documents, non Implements. La correzione è soggetta alla CI.
