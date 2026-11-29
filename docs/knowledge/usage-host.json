@@ -5,7 +5,11 @@
     "indexed features"
   ],
   "selectors": [
-    "join text:"
+    "join text:",
+    "anchor key:",
+    "fragment key:",
+    "escape html:",
+    "show number:"
   ],
   "types": {
     "indexed files": {
@@ -51,6 +55,30 @@
         {
           "list": "Text"
         }
+      ],
+      "result": "Text"
+    },
+    "anchor key:": {
+      "parameters": [
+        "Text"
+      ],
+      "result": "Text"
+    },
+    "fragment key:": {
+      "parameters": [
+        "Text"
+      ],
+      "result": "Text"
+    },
+    "escape html:": {
+      "parameters": [
+        "Text"
+      ],
+      "result": "Text"
+    },
+    "show number:": {
+      "parameters": [
+        "Number"
       ],
       "result": "Text"
     }
