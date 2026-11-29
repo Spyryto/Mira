@@ -22,9 +22,11 @@ export function renderUsage(root,compiler,index,target='js'){
     "escape html:" => static fn($value) => str_replace("&#039;", "&#39;", htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8")),
     "show number:" => static fn($value) => (string)$value
   ];`;
-  const code=prefix+'\n'+compiled.output.replace(/^<\?php\s*/,'')+'\necho $result;';
+  const header=/^<\?php\s*declare\(strict_types=1\);/;
+  if(!header.test(compiled.output))throw Error('Missing generated PHP strict-types header');
+  const code=compiled.output.replace(header,'declare(strict_types=1);\n'+prefix)+'\necho $result;';
   const run=spawnSync('php',['-r',code],{input:JSON.stringify(rows),encoding:'utf8',maxBuffer:32*1024*1024});
-  if(run.error||run.status!==0)throw Error('PHP Usage view: '+(run.error?.message??run.stderr));
+  if(run.error||run.status!==0)throw Error('PHP Usage view: '+[run.error?.message,run.stderr].filter(Boolean).join('\n'));
   return run.stdout;
  }
  const context={__miraHost:{
