@@ -1,0 +1,51 @@
+{
+  "values": [
+    "usage rows"
+  ],
+  "selectors": [
+    "join text:",
+    "escape html:",
+    "show number:"
+  ],
+  "types": {
+    "usage rows": {
+      "list": {
+        "record": {
+          "symbolId": "Text",
+          "symbol": "Text",
+          "category": "Text",
+          "kind": "Text",
+          "caller": "Text",
+          "file": "Text",
+          "line": "Number",
+          "column": "Number",
+          "contextStart": "Number",
+          "lines": {
+            "list": "Text"
+          },
+          "url": "Text"
+        }
+      }
+    },
+    "join text:": {
+      "parameters": [
+        {
+          "list": "Text"
+        }
+      ],
+      "result": "Text"
+    },
+    "escape html:": {
+      "parameters": [
+        "Text"
+      ],
+      "result": "Text"
+    },
+    "show number:": {
+      "parameters": [
+        "Number"
+      ],
+      "result": "Text"
+    }
+  }
+}

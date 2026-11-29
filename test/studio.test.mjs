@@ -2615,3 +2615,13 @@ test('Studio Usage Index: actual graph index call with source context',()=>{
  assert.ok(report.occurrences.some(x=>x.file===call.file&&x.symbol==='edge source:'&&x.kind==='section'&&x.line===call.line));
  assert.ok(report.files.every(f=>/^[0-9a-f]{64}$/.test(f.sha256)));
 });
+
+
+test('Usage Index page contains one group per canonical identity and escaped source',()=>{
+ const report=JSON.parse(read('docs/usage/data.json')),html=read('docs/usage/index.html');
+ assert.equal((html.match(/class="usage-group"/g)||[]).length,new Set(report.occurrences.map(x=>x.symbolId)).size);
+ assert.equal((html.match(/class="usage-occurrence"/g)||[]).length,report.occurrences.length);
+ assert.match(html,/data-symbol="native:index:by:"/);
+ assert.match(html,/neighbors = index: \(g ~ edges\), by: \(edge source: _\);/);
+ assert.match(html,/&lt;= 0/);
+});

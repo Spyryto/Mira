@@ -1,0 +1,63 @@
+# Static Usage Index page. HTML composition, grouping and highlighting live here.
+# The host only provides typed source rows and primitive string operations.
+usage symbol ids: rows ([{symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}]) -> [Text] =
+  fold: rows, with: {ids ([Text]), row ({symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}) |
+    id = row ~ symbolId;
+    if (any: ids, satisfies: (_ == id)) then ids else (append: id, to: ids)
+  }, from: [];
+
+usage line: number (Number), text: source (Text), focus: focus (Number) -> Text =
+  join text: [
+    (if (number == focus) then "<span class=\"usage-line focus\">" else "<span class=\"usage-line\">"),
+    "<span class=\"usage-number\">", (show number: number), "</span><code>",
+    (escape html: source), "</code></span>"
+  ];
+
+usage snippet: row ({symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}) -> Text =
+  () >> {|
+    lines = fold: (row ~ lines), with: {state ({number: Number, html: [Text]}), source (Text) |
+      {number: (state ~ number) + 1,
+       html: (append: (usage line: (state ~ number), text: source, focus: (row ~ line)), to: (state ~ html))}
+    }, from: {number: (row ~ contextStart), html: []};
+    join text: (lines ~ html)
+  };
+
+usage occurrence: row ({symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}) -> Text =
+  join text: [
+    "<article class=\"usage-occurrence\"><p class=\"usage-location\"><strong>",
+    (escape html: (row ~ file)), ":", (show number: (row ~ line)), ":", (show number: (row ~ column)),
+    "</strong> · ", (escape html: (row ~ kind)), "</p><p class=\"meta\">Chiamante: ",
+    (escape html: (row ~ caller)), "</p><div class=\"usage-code\">",
+    (usage snippet: row), "</div>",
+    (if ((row ~ url) == "") then "<p class=\"meta\">Sorgente locale non ancorato a un commit.</p>"
+      else (join text: ["<p><a href=\"", (escape html: (row ~ url)), "\">Apri il sorgente originale</a></p>"])),
+    "</article>"
+  ];
+
+usage group: id (Text), from: rows ([{symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}]) -> Text =
+  () >> {|
+    name = fold: rows, with: {label (Text), row ({symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}) | row ~ symbol}, from: id;
+    category = fold: rows, with: {label (Text), row ({symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}) | row ~ category}, from: "";
+    join text: [
+      "<details class=\"usage-group\" data-symbol=\"", (escape html: id), "\"><summary><code>",
+      (escape html: name), "</code> <span class=\"status\">",
+      (escape html: category), " · ", (show number: (length of: rows)), "</span></summary>",
+      (join text: (collect: rows, with: (usage occurrence: _))), "</details>"
+    ]
+  };
+
+usage page: rows ([{symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}]) -> Text =
+  () >> {|
+    ids = usage symbol ids: rows;
+    lookup = index: rows, by: {row ({symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, file: Text, line: Number, column: Number, contextStart: Number, lines: [Text], url: Text}) | row ~ symbolId};
+    join text: [
+      "<p class=\"eyebrow\">MIRA / DOCUMENTAZIONE / USAGE INDEX</p>",
+      "<h1>Utilizzi reali del codice</h1><p>Selettori risolti dal compilatore. Apri un simbolo per consultare i frammenti sorgente.</p>",
+      "<div class=\"stats\"><div><strong>", (show number: (length of: ids)), "</strong>simboli</div><div><strong>",
+      (show number: (length of: rows)), "</strong>riferimenti statici</div></div>",
+      "<p class=\"meta\">Corpus pilota, non misura di esecuzione o copertura completa. Le sezioni indicano creazione di funzioni, non necessariamente invocazione.</p>",
+      (join text: (collect: ids, with: {id (Text) | usage group: id, from: (id >> lookup)}))
+    ]
+  };
+
+result = usage page: usage rows;
