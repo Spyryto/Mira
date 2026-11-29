@@ -6,7 +6,7 @@ export const matchSeed = 'hours = 4;\nresult = 0;';
 // The existing Unicode host counts code points as Number; explicitly validate
 // the portable Integer refinement rather than pretending the host returns it.
 export const compositionHost=JSON.stringify({callables:['native code points'],types:{'native code points':{parameters:['Text'],result:'Number'}}});
-export const compositionPrefix='name = "Mira";\ncount (Integer) = 4;\nfraction = 1.5;\nzero (Integer) = 0;\nlength of: value (Text) -> Integer = validate: (native code points (value)), as: (Integer), then: {n | n}, else: {error | zero};\n';
+export const compositionPrefix='name = "Mira";\ncount (Integer) = 4;\nfraction = 1.5;\nzero (Integer) = 0;\ntext length of: value (Text) -> Integer = validate: (native code points (value)), as: (Integer), then: {n | n}, else: {error | zero};\n';
 export const compositionSeed='result = 0;';
 export function checkSource(s,compiler,text=source(s)){return compiler.check(text,s.host??undefined);}
 export const operators = ['+', '-', '*', '/'];

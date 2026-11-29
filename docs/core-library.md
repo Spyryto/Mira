@@ -23,3 +23,7 @@ Il checker riutilizza l'intervallo già noto della cardinalità (letterali, appe
 | Records, Set, Dictionary | lookup, appartenenza, indici e aggiornamento immutabile; precisare identità e rappresentazioni |
 
 Nomi, firme e primitive future non sono ancora contratti. Implementare in Mira ciò che si compone efficientemente, usare primitive per operazioni fondamentali e provider per capacità ambientali. Non introdurre DSL o dipendenze generiche preventive. I benchmark del grafo restano il primo caso di scala; il microbenchmark isolato della cardinalità è un incremento successivo.
+
+## Compatibilità
+
+`length of:` diventa un selettore riservato per liste. Il precedente esempio del Projection Lab definiva una funzione omonima per Text: è stata rinominata `text length of:` (conta punti di codice Unicode mediante il servizio esistente). Non si introduce overload implicito; i programmi che definivano il vecchio selettore devono rinominarlo.
