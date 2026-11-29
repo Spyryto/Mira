@@ -2594,3 +2594,20 @@ result = {hasLarge: (any: xs, satisfies: (_ > 2)), allPositive: (all: xs, satisf
 
 [Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/sequence-native-quantifiers)
 
+<a id="example-sequence-native-index"></a>
+## Core Index · raggruppare e ritrovare
+
+Costruisci una ricerca per chiave una volta, poi riusala senza scandire ogni volta la lista.
+
+Feature: [Operazioni native sulle sequenze](language.md#feature-native-sequences)
+
+```mira
+lessons = [{status:"paid",hours:2},{status:"unpaid",hours:1},{status:"paid",hours:3}];
+lookup = index: lessons, by: {item | item ~ status};
+result = {paid: ("paid" >> lookup), unpaid: ("unpaid" >> lookup), unknown: ("unknown" >> lookup)};
+```
+
+**Risultato:** result = {"paid":[{"status":"paid","hours":2},{"status":"paid","hours":3}],"unpaid":[{"status":"unpaid","hours":1}],"unknown":[]}
+
+[Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/sequence-native-index)
+

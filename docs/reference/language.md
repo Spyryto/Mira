@@ -516,7 +516,7 @@ API collegata: [`mira.resolve.Symbols`](api.md#api-mira-resolve-symbols)
 
 Append, rimozione, trasformazione, filtro e riduzione immutabili senza host.
 
-append:to: aggiunge un elemento; remove:if: elimina tutti quelli per cui il predicato è true. collect:with:/map:with:, filter:with:/select:if:/select:with: e fold:with:from: sono native per default. Le vecchie capability possono essere ancora dichiarate esplicitamente per compatibilità (es. fold dell'AST). Ordine stabile, liste dense, predicato Boolean, nessuna mutazione degli operandi; PHP usa array_is_list. L'esempio 0.32 usa identità posizionale; dalla 0.33 le liste possono dichiarare chiavi stabili. Core Lists (incremento successivo alla 0.108): length of: restituisce Integer, opera su liste senza host e condivide i fatti di cardinalità con il checker. L'operazione non conta i punti di codice del testo. any:satisfies: e all:satisfy: restituiscono Boolean, visitano in ordine e interrompono il predicato al primo esito decisivo; any sulla lista vuota è false, all è true.
+append:to: aggiunge un elemento; remove:if: elimina tutti quelli per cui il predicato è true. collect:with:/map:with:, filter:with:/select:if:/select:with: e fold:with:from: sono native per default. Le vecchie capability possono essere ancora dichiarate esplicitamente per compatibilità (es. fold dell'AST). Ordine stabile, liste dense, predicato Boolean, nessuna mutazione degli operandi; PHP usa array_is_list. L'esempio 0.32 usa identità posizionale; dalla 0.33 le liste possono dichiarare chiavi stabili. Core Lists (incremento successivo alla 0.108): length of: restituisce Integer, opera su liste senza host e condivide i fatti di cardinalità con il checker. L'operazione non conta i punti di codice del testo. any:satisfies: e all:satisfy: restituiscono Boolean, visitano in ordine e interrompono il predicato al primo esito decisivo; any sulla lista vuota è false, all è true. index:by: costruisce una funzione di ricerca per chiavi Text, con bucket stabili e lista vuota per chiave assente; preserva il tipo nominale della chiave proiettata.
 
 API collegata: [`mira.resolve.Symbols`](api.md#api-mira-resolve-symbols)
 
@@ -525,6 +525,7 @@ API collegata: [`mira.resolve.Symbols`](api.md#api-mira-resolve-symbols)
 - [Registro lezioni · lista dinamica](examples.md#example-sequence-gui-list) — Anteprima interattiva (browser JS; PHP compilato soltanto)
 - [Core Lists · cardinalità](examples.md#example-sequence-native-length) — result = {"original":3,"expanded":4,"empty":0}
 - [Core Lists · esistenza e universalità](examples.md#example-sequence-native-quantifiers) — result = {"hasLarge":true,"allPositive":true,"anyEmpty":false,"allEmpty":true}
+- [Core Index · raggruppare e ritrovare](examples.md#example-sequence-native-index) — result = {"paid":[{"status":"paid","hours":2},{"status":"paid","hours":3}],"unpaid":[{"status":"unpaid","hours":1}],"unknown":[]}
 
 <a id="feature-gui-keyed"></a>
 ## Identità stabile delle liste GUI
