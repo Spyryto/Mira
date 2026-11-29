@@ -27,10 +27,12 @@ test('type system rejects mistaken identities, payloads and endpoint types befor
   ]){
     const r=compile(library+knowledgeModel+source,target,name+'-'+target);
     assert.notEqual(r.status,0,name+' must be rejected');
+    assert.match(r.stderr,/Type check:/,name+' must fail during type checking');
   }
   for(const target of ['js','php']){
     const r=compile(library+knowledgeModel+'p (Proposal Info) = {code:"p",title:"P",description:"d",source:"s"}; bad = Merged: p;',target,'proposal-as-pr-'+target);
     assert.notEqual(r.status,0,r.stderr);
+    assert.match(r.stderr,/Type check:/);
   }
 });
 test('real knowledge excerpt: same graph and narrative on JS/PHP, undated proposals and later implementation',()=>{

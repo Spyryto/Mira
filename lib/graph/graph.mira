@@ -69,9 +69,9 @@ audit graph (T, R): g (Graph (T, R)) -> Graph Audit =
      danglingEdges: (collect: dangling, with: (edge identifier: _))}
   };
 audit valid: a (Graph Audit) -> Boolean =
-  (length of: (a ~ duplicateNodes)) == 0 AND
-  (length of: (a ~ duplicateEdges)) == 0 AND
-  (length of: (a ~ danglingEdges)) == 0;
+  (length of: (a ~ duplicateNodes)) <= 0 AND
+  (length of: (a ~ duplicateEdges)) <= 0 AND
+  (length of: (a ~ danglingEdges)) <= 0;
 
 # A bounded fixed-point traversal. Validated graph required; dangling
 # destinations are not part of the defined semantics. Cycles terminate.
