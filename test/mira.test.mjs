@@ -1056,3 +1056,18 @@ test('Core Lists: length is native, immutable, section-compatible and guarded',(
     assert.notEqual(compileError('length of: x = x; result = 1;',target).status,0);
   }
 });
+
+
+test('Core Lists: any/all short-circuit, preserve order and use Boolean predicates on both targets',()=>{
+  const source='xs = [1,2,3]; result = [(any: xs, satisfies: (_ > 2)), (any: xs, satisfies: (_ > 3)), (all: xs, satisfy: (_ > 0)), (all: xs, satisfy: (_ > 1)), (any: [], satisfies: {_ | true}), (all: [], satisfy: {_ | false})];';
+  for(const target of ['js','php']){
+    assert.deepEqual(JSON.parse(run(source,target)),[true,false,true,false,false,true]);
+    // Accessing the second record would throw. Its predicate must not run.
+    assert.equal(run('result = any: [{ok: true}, {missing: 1}], satisfies: {item | item ~ ok};',target),'true');
+    assert.equal(run('result = all: [{ok: false}, {missing: 1}], satisfy: {item | item ~ ok};',target),'false');
+    assert.equal(run('test = (any: _, satisfies: (_ > 2)); result = [1,3] >> test;',target),'true');
+    for(const source of ['result = any: [1], satisfies: {x | x};','result = all: [1], satisfy: {x | x};']) assert.throws(()=>run(source,target),/Expected Boolean predicate/);
+    assert.throws(()=>run('result = any: {a: 1}, satisfies: {x | true};',target),/expects a list/);
+    assert.throws(()=>run('result = all: [], satisfy: 1;',target),/Expected collection callback/);
+  }
+});

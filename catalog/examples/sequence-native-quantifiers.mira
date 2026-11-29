@@ -1,0 +1,2 @@
+xs = [1, 2, 3];
+result = {hasLarge: (any: xs, satisfies: (_ > 2)), allPositive: (all: xs, satisfy: (_ > 0)), anyEmpty: (any: [], satisfies: {_ | true}), allEmpty: (all: [], satisfy: {_ | false})};
