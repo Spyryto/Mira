@@ -91,3 +91,25 @@ reachable (T, R): g (Graph (T, R)), from: start (Node Id) -> [Node Id] =
         })
     }, from: {seen: [start], done: false}) ~ seen
   else [];
+
+# Breadth-first reachability, one prebuilt adjacency index per traversal.
+# Seen remains an immutable list; no claim of linear total complexity.
+extend frontier (R): current ({seen: [Node Id], frontier: [Node Id]}), across: edges ([Graph Edge (R)]) -> {seen: [Node Id], frontier: [Node Id]} =
+  fold: edges, with: {state ({seen: [Node Id], frontier: [Node Id]}), e |
+    if (has node id: (state ~ seen), value: (edge target: e)) then state else
+      {seen: (append: (edge target: e), to: (state ~ seen)),
+       frontier: (append: (edge target: e), to: (state ~ frontier))}
+  }, from: current;
+
+reachable indexed (T, R): g (Graph (T, R)), from: start (Node Id) -> [Node Id] =
+  if (has node id: (node ids: g), value: start) then
+    (() >> {|
+      neighbors = index: (g ~ edges), by: (edge source: _);
+      (fold: (g ~ nodes), with: {state ({seen: [Node Id], frontier: [Node Id]}), ignored |
+        if ((length of: (state ~ frontier)) <= 0) then state else
+          (fold: (state ~ frontier), with: {next ({seen: [Node Id], frontier: [Node Id]}), id (Node Id) |
+            extend frontier: next, across: (id >> neighbors)
+          }, from: {seen: (state ~ seen), frontier: []})
+      }, from: {seen: [start], frontier: [start]}) ~ seen
+    })
+  else [];

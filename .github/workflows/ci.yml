@@ -35,6 +35,8 @@ jobs:
         run: node scripts/benchmark-knowledge.mjs
       - name: Profile generated Mira graph stages and edge order
         run: node scripts/profile-knowledge.mjs
+      - name: Compare indexed and scan reachability
+        run: node scripts/profile-knowledge-indexed.mjs
       - name: Publish generated reference and provenance
         uses: actions/upload-artifact@v4
         with:
@@ -54,4 +56,5 @@ jobs:
             dist/knowledge/benchmark.json
             dist/knowledge/pilot.json
             dist/knowledge/profile.json
+            dist/knowledge/indexed-profile.json
           if-no-files-found: warn
