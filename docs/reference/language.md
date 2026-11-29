@@ -40,12 +40,13 @@ API collegata: [`mira.resolve.Symbols.resolveName`](api.md#api-mira-resolve-symb
 
 Definizioni di funzioni con argomenti leggibili.
 
-La sintassi `label: parametro` dichiara una funzione; i suoi parametri possono avere più parole.
+La sintassi `label: parametro` dichiara una funzione; i suoi parametri possono avere più parole. Le annotazioni esplicite dei tipi funzione usano (T1, T2, ...) -> R, anche per callback e risultati; il binding mantiene le parentesi esterne. L'inferenza rimane disponibile.
 
 API collegata: [`mira.syntax.DefinitionParser.parse`](api.md#api-mira-syntax-definitionparser-parse)
 
 - [Sconto su fattura](examples.md#example-cash-discount) — result = 165
 - [Stima scalata](examples.md#example-scale-estimate) — result = 72
+- [Callback con firma esplicita](examples.md#example-function-type-annotations) — result = 12
 
 <a id="feature-selectors"></a>
 ## Selettori con più keyword

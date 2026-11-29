@@ -2611,3 +2611,21 @@ result = {paid: ("paid" >> lookup), unpaid: ("unpaid" >> lookup), unknown: ("unk
 
 [Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/sequence-native-index)
 
+<a id="example-function-type-annotations"></a>
+## Callback con firma esplicita
+
+Una funzione di ordine superiore applica due volte una callback tipizzata.
+
+Feature: [Funzioni con parametri](language.md#feature-functions)
+
+```mira
+apply twice: value (Number), with: f ((Number) -> Number) -> Number =
+  (value >> f) >> f;
+double ((Number) -> Number) = {x | x * 2};
+result = apply twice: 3, with: double;
+```
+
+**Risultato:** result = 12
+
+[Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/function-type-annotations)
+
