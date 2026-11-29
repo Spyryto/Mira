@@ -145,6 +145,12 @@ class Compiler {
             .specialize(parse(source,host,readModule,entry,origins,visibility,null,true,true),name,args);
     }
 
+    // No checking, optimization or execution: retain actual source occurrences.
+    public static function usages(source:String,?host:HostEnvironment,?readModule:String->Null<String>,?entry:String,?providers:mira.resolve.ProviderBindings):Dynamic {
+        final origins = new ExpressionOrigins();
+        return mira.syntax.UsageReport.build(parse(source,host,readModule,entry,origins,new mira.types.TypeVisibility(),providers,true,true),origins);
+    }
+
     public static function inspectTokens(source:String):String {
         final tokens = new Lexer(source).tokenize();
         final items:Array<Dynamic> = [];

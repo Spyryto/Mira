@@ -1,3 +1,5 @@
+import {buildUsageIndex} from './usage-index.mjs';
+import {runInNewContext} from 'node:vm';
 import {buildJourneys,renderJourneys} from './development-journeys.mjs';
 import {evolutionTree,renderEvolutionTree} from './evolution-tree.mjs';
 import {mkdirSync,readFileSync,writeFileSync,copyFileSync} from 'node:fs';
@@ -42,7 +44,14 @@ const journeys=buildJourneys(journeysConfig,evidence);
 writeFileSync(resolve(journeysDir,'data.json'),JSON.stringify(journeys,null,2)+'\n');
 writeFileSync(resolve(journeysDir,'index.html'),html(journeys.titolo,renderJourneys(journeys,esc),'../style.css',link('../','Documentazione')+' '+link('../evolution/','Atlante dell’evoluzione')+' '+link('data.json','Dati JSON'),'<script src="app.js" defer></script>'));
 copyFileSync(resolve(root,'docs/journeys/app.js'),resolve(journeysDir,'app.js'));
-const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
+const usageDir=resolve(dest,'usage');
+mkdirSync(usageDir,{recursive:true});
+const usageContext={};
+runInNewContext(readFileSync(resolve(root,'dist/studio/compiler.js'),'utf8'),usageContext);
+const usage=buildUsageIndex(root,usageContext.MiraStudioCompiler);
+writeFileSync(resolve(usageDir,'data.json'),JSON.stringify(usage,null,2)+'\n');
+// The data is the first deliverable. The Mira-rendered navigable view follows.
+const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'usage',titolo:'Usage Index — dati pilota',url:'usage/data.json',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore, posizioni e contesto sorgente (primo sottoinsieme).'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
 writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
 console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.length,0)+' versioni, '+data.roadmap.length+' roadmap; dist/studio/docs');

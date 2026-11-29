@@ -2604,3 +2604,14 @@ test('0.107 Studio cardinality and Style Layers enforce 32 without a runtime gua
     assert.deepEqual(JSON.parse(actual),[{tag:'Ok',value:[1]},{tag:'Err',value:'Invalid list cardinality'}]);
   }
 });
+
+
+test('Studio Usage Index: actual graph index call with source context',()=>{
+ const report=JSON.parse(read('docs/usage/data.json'));
+ const call=report.occurrences.find(x=>x.file==='lib/graph/graph.mira'&&x.symbol==='index:by:'&&x.caller==='reachable indexed:from:');
+ assert.ok(call);assert.equal(call.kind,'call');assert.equal(call.category,'native');
+ assert.match(call.source,/neighbors = index: \(g ~ edges\), by: \(edge source: _\);/);
+ assert.equal(call.source.split('\n')[call.line-call.contextStart].trim(),'neighbors = index: (g ~ edges), by: (edge source: _);');
+ assert.ok(report.occurrences.some(x=>x.file===call.file&&x.symbol==='edge source:'&&x.kind==='section'&&x.line===call.line));
+ assert.ok(report.files.every(f=>/^[0-9a-f]{64}$/.test(f.sha256)));
+});

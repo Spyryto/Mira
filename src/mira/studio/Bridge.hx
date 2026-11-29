@@ -20,6 +20,7 @@ class Bridge {
             specialize: specialize,
             tokens: tokens,
             ast: ast,
+            usages: usages,
             trace: trace,
             exploreModules: exploreModules,
             interfaces: interfaces,
@@ -139,6 +140,14 @@ class Bridge {
 
     public static function tokens(source:String):Dynamic {
         return safely(function() return Compiler.inspectTokens(source));
+    }
+
+    public static function usages(source:String,?hostJson:String,?modulesJson:String,?bindingsJson:String):Dynamic {
+        return safely(function() {
+            final host = hostJson == null ? HostEnvironment.empty() : HostEnvironment.fromJson(hostJson);
+            final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
+            return haxe.Json.stringify(Compiler.usages(source,host,resolver(modulesJson),null,providers),null,"  ");
+        });
     }
 
     public static function ast(source:String, ?hostJson:String, ?modulesJson:String):Dynamic {
