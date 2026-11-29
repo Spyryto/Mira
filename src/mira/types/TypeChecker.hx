@@ -840,6 +840,14 @@ class TypeChecker {
                 unify(ListType(item),collectionInput(args[0])); return IntegerType;
             case "any:satisfies:" | "all:satisfy:":
                 unify(ListType(item),collectionInput(args[0])); unify(FunctionType([item],BooleanType),args[1]); return BooleanType;
+            case "index:by:":
+                final key = fresh();
+                unify(ListType(item),collectionInput(args[0]));
+                unify(FunctionType([item],key),args[1]);
+                // Resolve the projection's result before checking its Text base.
+                // Keep a concrete nominal key rather than erasing it to Text.
+                accept(TextType,key);
+                return FunctionType([key],ListType(item));
             case "append:to:":
                 unify(item,args[0]); unify(ListType(item),collectionInput(args[1])); return ListType(item);
             case "map:with:" | "collect:with:":
