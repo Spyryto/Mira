@@ -46,3 +46,50 @@ narrative view: g (Graph (Knowledge Entity, Knowledge Relation)), from: root (No
       {id: id, titles: (collect: (find nodes: g, by: id), with: {n (Graph Node (Knowledge Entity)) | knowledge title: (n ~ value)})}
     }
   };
+
+# Endpoint categories are semantic, not inferred from the spelling of IDs.
+knowledge entity kind: e (Knowledge Entity) -> Text =
+  match: e {
+    version: {v | "Version"}, merged: {v | "Merged"},
+    proposal: {v | "Proposal"}, source: {v | "Source"},
+    symbol: {v | "Symbol"}, occurrence: {v | "Occurrence"},
+    feature: {v | "Feature"}
+  };
+
+knowledge kind of node: n (Graph Node (Knowledge Entity)) -> Text =
+  knowledge entity kind: (n ~ value);
+
+# Direction is part of the contract. Narrative is the editorial historical
+# sequence; References is static evidence, not an execution trace.
+knowledge relation valid: r (Knowledge Relation), source: a (Text), target: b (Text) -> Boolean =
+  match: r {
+    narrative: {| ((a == "Merged") OR (a == "Proposal")) AND ((b == "Merged") OR (b == "Proposal"))},
+    implements: {| (a == "Merged") AND (b == "Version")},
+    documents: {| (a == "Merged") AND (b == "Version")},
+    resumes: {| (a == "Merged") AND (b == "Proposal")},
+    successor: {| (a == "Version") AND (b == "Version")},
+    contains: {| (a == "Source") AND (b == "Occurrence")},
+    references: {| (a == "Occurrence") AND (b == "Symbol")},
+    exposes: {| (a == "Feature") AND (b == "Symbol")},
+    illustrates: {| (a == "Occurrence") AND (b == "Feature")}
+  };
+
+# Require exactly one endpoint at each side, even when called independently
+# of the generic integrity audit. Missing/ambiguous endpoints fail closed.
+knowledge endpoints valid: r (Knowledge Relation), source: sources ([Graph Node (Knowledge Entity)]), target: targets ([Graph Node (Knowledge Entity)]) -> Boolean =
+  ((length of: sources) > 0) AND ((length of: sources) <= 1) AND
+  ((length of: targets) > 0) AND ((length of: targets) <= 1) AND
+  (any: sources, satisfies: {a (Graph Node (Knowledge Entity)) |
+    any: targets, satisfies: {b (Graph Node (Knowledge Entity)) |
+      knowledge relation valid: r, source: (knowledge kind of node: a), target: (knowledge kind of node: b)
+    }
+  });
+
+invalid knowledge relations: g (Graph (Knowledge Entity, Knowledge Relation)) -> [Edge Id] =
+  () >> {|
+    lookup = index: (g ~ nodes), by: (node identifier: _);
+    invalid = select: (g ~ edges), with: {e (Graph Edge (Knowledge Relation)) |
+      NOT (knowledge endpoints valid: (e ~ relation), source: ((edge source: e) >> lookup), target: ((edge target: e) >> lookup))
+    };
+    collect: invalid, with: (edge identifier: _)
+  };
