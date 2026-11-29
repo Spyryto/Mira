@@ -2561,3 +2561,20 @@ render (state: "Chitarra", view: (panel: _));
 
 [Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/gui-checked-widgets)
 
+<a id="example-sequence-native-length"></a>
+## Core Lists · cardinalità
+
+Conteggio nativo di una lista, anche dopo una trasformazione immutabile.
+
+Feature: [Operazioni native sulle sequenze](language.md#feature-native-sequences)
+
+```mira
+xs = [1,2,3];
+expanded = append: 4, to: xs;
+result = {original: (length of: xs), expanded: (length of: expanded), empty: (length of: [])};
+```
+
+**Risultato:** result = {"original":3,"expanded":4,"empty":0}
+
+[Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/sequence-native-length)
+
