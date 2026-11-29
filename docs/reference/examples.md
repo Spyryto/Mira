@@ -2578,3 +2578,19 @@ result = {original: (length of: xs), expanded: (length of: expanded), empty: (le
 
 [Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/sequence-native-length)
 
+<a id="example-sequence-native-quantifiers"></a>
+## Core Lists · esistenza e universalità
+
+Ricerca e verifica con arresto anticipato, senza creare una lista intermedia.
+
+Feature: [Operazioni native sulle sequenze](language.md#feature-native-sequences)
+
+```mira
+xs = [1, 2, 3];
+result = {hasLarge: (any: xs, satisfies: (_ > 2)), allPositive: (all: xs, satisfy: (_ > 0)), anyEmpty: (any: [], satisfies: {_ | true}), allEmpty: (all: [], satisfy: {_ | false})};
+```
+
+**Risultato:** result = {"hasLarge":true,"allPositive":true,"anyEmpty":false,"allEmpty":true}
+
+[Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/sequence-native-quantifiers)
+
