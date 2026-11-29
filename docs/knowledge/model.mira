@@ -2,14 +2,23 @@
 Version Info :: {number: Text, description: Text};
 Merged PR Info :: {number: Integer, title: Text, mergedAt: Text, url: Text};
 Proposal Info :: {code: Text, title: Text, description: Text, source: Text};
-Knowledge Entity :: Version (Version Info) | Merged (Merged PR Info) | Proposal (Proposal Info);
-Knowledge Relation :: Narrative | Implements | Documents | Resumes | Successor;
+# Current source evidence extends the same graph without inventing historical links.
+Source Info :: {file: Text, sha256: Text, revision: Text};
+Symbol Info :: {identity: Text, selector: Text, category: Text};
+Occurrence Info :: {identity: Text, file: Text, symbolId: Text, kind: Text, caller: Text, line: Number, column: Number};
+Feature Info :: {identity: Text, title: Text};
+Knowledge Entity :: Version (Version Info) | Merged (Merged PR Info) | Proposal (Proposal Info) | Source (Source Info) | Symbol (Symbol Info) | Occurrence (Occurrence Info) | Feature (Feature Info);
+Knowledge Relation :: Narrative | Implements | Documents | Resumes | Successor | Contains | References | Exposes | Illustrates;
 
 knowledge title: e (Knowledge Entity) -> Text =
   match: e {
     version: {v | v ~ description},
     merged: {p | p ~ title},
-    proposal: {p | p ~ title}
+    proposal: {p | p ~ title},
+    source: {p | p ~ file},
+    symbol: {p | p ~ selector},
+    occurrence: {p | p ~ identity},
+    feature: {p | p ~ title}
   };
 
 narrative relation: r (Knowledge Relation) -> Boolean =
@@ -18,7 +27,11 @@ narrative relation: r (Knowledge Relation) -> Boolean =
     implements: {| false},
     documents: {| false},
     resumes: {| false},
-    successor: {| false}
+    successor: {| false},
+    contains: {| false},
+    references: {| false},
+    exposes: {| false},
+    illustrates: {| false}
   };
 
 narrative graph: g (Graph (Knowledge Entity, Knowledge Relation)) -> Graph (Knowledge Entity, Knowledge Relation) =

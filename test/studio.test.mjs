@@ -2667,3 +2667,27 @@ test('Usage Index feature links: explicit selectors point to real native groups'
   assert.ok(html.includes('id="usage-native:'+selector+'"'),selector);
  }
 });
+
+
+test('Knowledge Graph joins current code evidence and historical pilot with JS/PHP parity',async()=>{
+ const {buildKnowledgeGraph}=await import('../scripts/build-knowledge-graph.mjs');
+ const usage=JSON.parse(read('docs/usage/data.json')),report=JSON.parse(read('docs/knowledge/graph.json'));
+ assert.deepEqual(buildKnowledgeGraph(root,bridge,usage,'php'),report);
+ assert.equal(report.valid,true);
+ const nodes=new Map(report.graph.nodes.map(n=>[n.id,n]));
+ assert.equal(nodes.size,report.graph.nodes.length);
+ const edges=report.graph.edges;
+ assert.equal(new Set(edges.map(e=>e.id)).size,edges.length);
+ assert.ok(edges.every(e=>nodes.has(e.source)&&nodes.has(e.target)));
+ assert.equal(edges.filter(e=>e.relation.tag==='Contains'||e.relation==='Contains').length,usage.occurrences.length);
+ for(const r of usage.occurrences){
+  const id='occurrence:'+r.occurrenceId;
+  assert.ok(nodes.has(id));assert.ok(nodes.has('symbol:'+r.symbolId));assert.ok(nodes.has('source:'+r.file));
+  assert.ok(edges.some(e=>e.source==='source:'+r.file&&e.target===id));
+  assert.ok(edges.some(e=>e.source===id&&e.target==='symbol:'+r.symbolId));
+  for(const f of r.features)assert.ok(edges.some(e=>e.source===id&&e.target==='feature:'+f));
+ }
+ assert.ok(edges.some(e=>e.source==='feature:native-sequences'&&e.target==='symbol:native:index:by:'));
+ assert.ok(nodes.has('pr-126'));assert.ok(nodes.has('proposal-TOOL-01'));
+ assert.ok(edges.some(e=>e.source==='pr-173'&&e.target==='proposal-TOOL-01'));
+});

@@ -1,0 +1,58 @@
+{
+  "values": [
+    "indexed files",
+    "indexed occurrences",
+    "indexed features"
+  ],
+  "selectors": [
+    "join text:"
+  ],
+  "types": {
+    "indexed files": {
+      "list": {
+        "record": {
+          "file": "Text",
+          "sha256": "Text",
+          "revision": "Text"
+        }
+      }
+    },
+    "indexed occurrences": {
+      "list": {
+        "record": {
+          "occurrenceId": "Text",
+          "file": "Text",
+          "symbolId": "Text",
+          "symbol": "Text",
+          "category": "Text",
+          "kind": "Text",
+          "caller": "Text",
+          "line": "Number",
+          "column": "Number",
+          "features": {
+            "list": "Text"
+          }
+        }
+      }
+    },
+    "indexed features": {
+      "list": {
+        "record": {
+          "id": "Text",
+          "title": "Text",
+          "selectors": {
+            "list": "Text"
+          }
+        }
+      }
+    },
+    "join text:": {
+      "parameters": [
+        {
+          "list": "Text"
+        }
+      ],
+      "result": "Text"
+    }
+  }
+}

@@ -116,3 +116,34 @@ reachable indexed (T, R): g (Graph (T, R)), from: start (Node Id) -> [Node Id] =
       }, from: {seen: [start], frontier: [start]}) ~ seen
     })
   else [];
+
+# Indexed audit keeps the original duplicate order and reports missing endpoints.
+# Buckets are built once; only the distinct duplicate output still needs a scan.
+duplicate node ids indexed: ids ([Node Id]) -> [Node Id] =
+  () >> {|
+    lookup = index: ids, by: {id (Node Id) | id};
+    fold: ids, with: {duplicates ([Node Id]), id (Node Id) |
+      if ((length of: (id >> lookup)) > 1 AND NOT (has node id: duplicates, value: id))
+      then (append: id, to: duplicates) else duplicates
+    }, from: []
+  };
+duplicate edge ids indexed: ids ([Edge Id]) -> [Edge Id] =
+  () >> {|
+    lookup = index: ids, by: {id (Edge Id) | id};
+    fold: ids, with: {duplicates ([Edge Id]), id (Edge Id) |
+      if ((length of: (id >> lookup)) > 1 AND NOT (has edge id: duplicates, value: id))
+      then (append: id, to: duplicates) else duplicates
+    }, from: []
+  };
+audit graph indexed (T, R): g (Graph (T, R)) -> Graph Audit =
+  () >> {|
+    ids = node ids: g;
+    lookup = index: ids, by: {id (Node Id) | id};
+    dangling = select: (g ~ edges), with: {e |
+      ((length of: ((edge source: e) >> lookup)) <= 0) OR
+      ((length of: ((edge target: e) >> lookup)) <= 0)
+    };
+    {duplicateNodes: (duplicate node ids indexed: ids),
+     duplicateEdges: (duplicate edge ids indexed: (edge ids: g)),
+     danglingEdges: (collect: dangling, with: (edge identifier: _))}
+  };
