@@ -56,6 +56,8 @@ jobs:
         run: node scripts/studio-archives.mjs
       - name: Verify historical editions
         run: node scripts/studio-archive-check.mjs
+      - name: Verify central documentation and Evolution Atlas
+        run: node scripts/test-evolution-docs.mjs
       - name: Responsive Studio screenshots and UX checks
         run: node scripts/studio-visual.mjs
       - name: Upload responsive Studio screenshots

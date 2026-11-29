@@ -1,0 +1,1375 @@
+{
+  "schemaVersion": 1,
+  "lingua": "it",
+  "titolo": "Mira — Atlante dell’evoluzione",
+  "periodo": "Dal 22 al 29 novembre 2026",
+  "fotografia": "2026-11-29",
+  "versioneAttuale": "0.108",
+  "pullRequestEsaminate": 176,
+  "provenienza": "Redazione assistita da IA; trasposizione della ricostruzione nella conversazione Mira del 29 novembre 2026.",
+  "introduzione": [
+    "Ho ricostruito la storia di Mira incrociando le 176 pull request del repository, la documentazione delle decisioni architetturali, il registro delle questioni aperte e le nostre conversazioni di progettazione.",
+    "La storia di Mira è particolarmente interessante perché non segue una roadmap lineare: spesso abbiamo iniziato a sviluppare una funzionalità, incontrato un limite architetturale, approfondito un’altra area del linguaggio e successivamente ripreso il percorso originale."
+  ],
+  "legenda": {
+    "integrato": "Implementato",
+    "parziale": "Parziale",
+    "pianificata": "Pianificato",
+    "rinviata": "Rinviato",
+    "superato": "Superato o alternativa non adottata"
+  },
+  "ere": [
+    {
+      "id": "I",
+      "titolo": "Nascita del linguaggio",
+      "date": "22–25 novembre",
+      "intervallo": "0.1–0.14",
+      "versioni": [
+        {
+          "versione": "0.1",
+          "innovazione": "Compilatore modulare Haxe, target JS/PHP"
+        },
+        {
+          "versione": "0.2",
+          "innovazione": "Sezioni funzionali e pipeline"
+        },
+        {
+          "versione": "0.3",
+          "innovazione": "Sequenze, record e funzioni di prima classe"
+        },
+        {
+          "versione": "0.4",
+          "innovazione": "Accessor nativi, predicati, condizioni lazy"
+        },
+        {
+          "versione": "0.5",
+          "innovazione": "Sezioni degli operatori"
+        },
+        {
+          "versione": "0.6",
+          "innovazione": "Separazione tra ~ e >>"
+        },
+        {
+          "versione": "0.6.1",
+          "innovazione": "Nomi di campo discorsivi"
+        },
+        {
+          "versione": "0.6.2",
+          "innovazione": "Nomi composti nei record"
+        },
+        {
+          "versione": "0.6.3",
+          "innovazione": "Collezioni ispirate a Smalltalk"
+        },
+        {
+          "versione": "0.7",
+          "innovazione": "Condizionali sintetici"
+        },
+        {
+          "versione": "0.7.1",
+          "innovazione": "Punteggiatura facoltativa nei condizionali"
+        },
+        {
+          "versione": "0.8",
+          "innovazione": "Blocchi e cattura lessicale"
+        },
+        {
+          "versione": "0.9",
+          "innovazione": "Blocchi multiparametro"
+        },
+        {
+          "versione": "0.10",
+          "innovazione": "Precedenza di ~, blocchi senza parentesi"
+        },
+        {
+          "versione": "0.11",
+          "innovazione": "Sequenze di espressioni nei blocchi"
+        },
+        {
+          "versione": "0.12",
+          "innovazione": "Valori locali immutabili"
+        },
+        {
+          "versione": "0.12.1",
+          "innovazione": "Diagnostica dello scoping"
+        },
+        {
+          "versione": "0.12.2",
+          "innovazione": "Correzione delle collisioni dei parametri"
+        },
+        {
+          "versione": "0.13",
+          "innovazione": "Posizioni nel sorgente degli errori"
+        },
+        {
+          "versione": "0.14",
+          "innovazione": "Blocchi nullari"
+        }
+      ],
+      "commento": "La PWA diventa immediatamente una parte fondamentale del progetto. Gli altri backend e la metaprogrammazione vengono lasciati in sospeso, senza complicare il compilatore principale."
+    },
+    {
+      "id": "II",
+      "titolo": "GUI, reattività e prestazioni",
+      "date": "25 novembre",
+      "intervallo": "0.15–0.29",
+      "versioni": [
+        {
+          "versione": "0.15",
+          "innovazione": "Libreria GUI, layout, binding"
+        },
+        {
+          "versione": "0.16",
+          "innovazione": "DOM incrementale, stato indipendente"
+        },
+        {
+          "versione": "0.17",
+          "innovazione": "Stili componibili, griglia"
+        },
+        {
+          "versione": "0.18",
+          "innovazione": "DOM Performance Lab"
+        },
+        {
+          "versione": "0.19",
+          "innovazione": "Specializzazione delle view fisse"
+        },
+        {
+          "versione": "0.20",
+          "innovazione": "Record e stili dinamici specializzati"
+        },
+        {
+          "versione": "0.21",
+          "innovazione": "Binding specializzato"
+        },
+        {
+          "versione": "0.22",
+          "innovazione": "Componenti componibili specializzati"
+        },
+        {
+          "versione": "0.23",
+          "innovazione": "Rendering ibrido a regioni"
+        },
+        {
+          "versione": "0.24",
+          "innovazione": "Riconoscimento automatico delle regioni"
+        },
+        {
+          "versione": "0.25",
+          "innovazione": "Anteprima automatica e ispettore GUI"
+        },
+        {
+          "versione": "0.26",
+          "innovazione": "Esperimento Text.data"
+        },
+        {
+          "versione": "0.27",
+          "innovazione": "Raggruppamento dei commit DOM"
+        },
+        {
+          "versione": "0.28",
+          "innovazione": "CSS containment"
+        },
+        {
+          "versione": "0.29",
+          "innovazione": "Layout differito del Laboratory"
+        }
+      ],
+      "commento": "È il periodo dei benchmark eseguiti anche sull’iPhone e sul browser della smart TV. Abbiamo dimostrato la praticabilità dell’approccio, ma non abbiamo ancora trasferito tutta l’intelligenza della specializzazione nel compilatore vero e proprio."
+    },
+    {
+      "id": "III",
+      "titolo": "Da linguaggio ad applicazioni",
+      "date": "25 novembre",
+      "intervallo": "0.30–0.38",
+      "versioni": [
+        {
+          "versione": "0.30",
+          "innovazione": "Import statici e libreria GUI offline"
+        },
+        {
+          "versione": "0.31",
+          "innovazione": "Aggiornamenti immutabili dei record"
+        },
+        {
+          "versione": "0.32",
+          "innovazione": "Collezioni immutabili native"
+        },
+        {
+          "versione": "0.33",
+          "innovazione": "Identità stabile delle liste GUI"
+        },
+        {
+          "versione": "0.34",
+          "innovazione": "select/collect e persistenza"
+        },
+        {
+          "versione": "0.35",
+          "innovazione": "Effetti asincroni e bridge HTTP"
+        },
+        {
+          "versione": "0.36",
+          "innovazione": "Registro lezioni full-stack con SQLite"
+        },
+        {
+          "versione": "0.37",
+          "innovazione": "RPC JSON riutilizzabile"
+        },
+        {
+          "versione": "0.38",
+          "innovazione": "Contratti dichiarativi di servizio"
+        }
+      ],
+      "commento": "Per sviluppare applicazioni più affidabili abbiamo intrapreso la strada dei contratti. I contratti hanno evidenziato la necessità di un sistema di tipi potente.\nLa roadmap applicativa viene quindi sospesa a favore di un approfondimento del linguaggio."
+    },
+    {
+      "id": "IV",
+      "titolo": "La costruzione del type checker",
+      "date": "25–26 novembre",
+      "intervallo": "0.39–0.57",
+      "versioni": [
+        {
+          "versione": "0.39",
+          "innovazione": "Inferenza strutturale sperimentale"
+        },
+        {
+          "versione": "0.40",
+          "innovazione": "Inferenza ricorsiva e row constraints"
+        },
+        {
+          "versione": "0.41",
+          "innovazione": "Polimorfismo locale e record aperti"
+        },
+        {
+          "versione": "0.42",
+          "innovazione": "Vincoli di uguaglianza scalare"
+        },
+        {
+          "versione": "0.43",
+          "innovazione": "Diagnostica strutturata"
+        },
+        {
+          "versione": "0.44",
+          "innovazione": "Firme tipizzate delle funzioni host"
+        },
+        {
+          "versione": "0.45",
+          "innovazione": "Tipi strutturati e specializzazione RPC"
+        },
+        {
+          "versione": "0.46",
+          "innovazione": "Validazione RPC inferita"
+        },
+        {
+          "versione": "0.47",
+          "innovazione": "Annotazioni strutturali facoltative"
+        },
+        {
+          "versione": "0.48",
+          "innovazione": "Annotazioni uniformi"
+        },
+        {
+          "versione": "0.49",
+          "innovazione": "Tipi nominali"
+        },
+        {
+          "versione": "0.50",
+          "innovazione": "Proiezioni strutturali aperte"
+        },
+        {
+          "versione": "0.51",
+          "innovazione": "Refinement numerici, AND/OR/NOT"
+        },
+        {
+          "versione": "0.52",
+          "innovazione": "Prove statiche sugli intervalli"
+        },
+        {
+          "versione": "0.53",
+          "innovazione": "Integer portabile"
+        },
+        {
+          "versione": "0.54",
+          "innovazione": "Narrowing nelle condizioni"
+        },
+        {
+          "versione": "0.55",
+          "innovazione": "Distinzione tra prova, violazione e incertezza"
+        },
+        {
+          "versione": "0.56",
+          "innovazione": "Generazione selettiva delle guardie"
+        },
+        {
+          "versione": "0.57",
+          "innovazione": "Validazione fallibile con handler"
+        }
+      ],
+      "commento": "Qui prende forma il principio architetturale di Mira: un linguaggio ricco con un runtime povero. Le proprietà dimostrate staticamente non devono richiedere verifiche durante l’esecuzione."
+    },
+    {
+      "id": "V",
+      "titolo": "Tipi algebrici e generici",
+      "date": "26 novembre",
+      "intervallo": "0.58–0.64",
+      "versioni": [
+        {
+          "versione": "0.58",
+          "innovazione": "Tipi somma nominali"
+        },
+        {
+          "versione": "0.59",
+          "innovazione": "Pattern matching esaustivo"
+        },
+        {
+          "versione": "0.60",
+          "innovazione": "Tipi somma parametrici"
+        },
+        {
+          "versione": "0.60.1",
+          "innovazione": "Parametri di tipo discorsivi"
+        },
+        {
+          "versione": "0.60.2",
+          "innovazione": "Protezione dai nomi riservati host"
+        },
+        {
+          "versione": "0.61",
+          "innovazione": "Funzioni generiche esplicite"
+        },
+        {
+          "versione": "0.62",
+          "innovazione": "Validazione numerica tramite Result"
+        },
+        {
+          "versione": "0.63",
+          "innovazione": "Record e liste nominali parametrici"
+        },
+        {
+          "versione": "0.64",
+          "innovazione": "Tipi somma ricorsivi regolari"
+        }
+      ],
+      "commento": "Rimangono aperti il pattern matching più sofisticato, i vincoli sui parametri generici, la ricorsione mutua e la generalizzazione dei refinement."
+    },
+    {
+      "id": "VI",
+      "titolo": "Architettura dei moduli",
+      "date": "26 novembre",
+      "intervallo": "0.65–0.82",
+      "versioni": [
+        {
+          "versione": "0.65",
+          "innovazione": "Moduli con identità discorsiva"
+        },
+        {
+          "versione": "0.66",
+          "innovazione": "Interface e implementation"
+        },
+        {
+          "versione": "0.67",
+          "innovazione": "Import selettivi e alias"
+        },
+        {
+          "versione": "0.68",
+          "innovazione": "Contratti pubblici espliciti e inferiti"
+        },
+        {
+          "versione": "0.69",
+          "innovazione": "Tipi opachi"
+        },
+        {
+          "versione": "0.69.1",
+          "innovazione": "Tipi opachi parametrici"
+        },
+        {
+          "versione": "0.70",
+          "innovazione": "Riesportazione statica"
+        },
+        {
+          "versione": "0.70.1",
+          "innovazione": "Tree shaking conservativo"
+        },
+        {
+          "versione": "0.71",
+          "innovazione": "Module Explorer"
+        },
+        {
+          "versione": "0.72",
+          "innovazione": "Verifica indipendente dei contratti"
+        },
+        {
+          "versione": "0.73",
+          "innovazione": "Selezione statica dei provider"
+        },
+        {
+          "versione": "0.74",
+          "innovazione": "Moduli costituiti dalla sola interfaccia"
+        },
+        {
+          "versione": "0.75",
+          "innovazione": "Verifica senza provider"
+        },
+        {
+          "versione": "0.76",
+          "innovazione": "Identità stabili dei tipi contrattuali"
+        },
+        {
+          "versione": "0.77",
+          "innovazione": "Fingerprint delle interfacce"
+        },
+        {
+          "versione": "0.78",
+          "innovazione": "Analisi dell’impatto delle modifiche"
+        },
+        {
+          "versione": "0.79",
+          "innovazione": "Fingerprint dei sorgenti e linking"
+        },
+        {
+          "versione": "0.80",
+          "innovazione": "Profiling delle fasi del compilatore"
+        },
+        {
+          "versione": "0.81",
+          "innovazione": "Capability host tipizzate e circoscritte"
+        },
+        {
+          "versione": "0.82",
+          "innovazione": "Host Module Lab"
+        }
+      ],
+      "commento": "Abbiamo realizzato diverse fondamenta necessarie alla compilazione incrementale, ma non ancora il sistema completo di caching e ricompilazione selettiva."
+    },
+    {
+      "id": "VII",
+      "titolo": "La libreria standard e il ritorno alle applicazioni",
+      "date": "26–27 novembre",
+      "intervallo": "0.83–0.91",
+      "versioni": [
+        {
+          "versione": "0.83",
+          "innovazione": "Text"
+        },
+        {
+          "versione": "0.84",
+          "innovazione": "Decoder JSON tipizzato"
+        },
+        {
+          "versione": "0.85",
+          "innovazione": "JSON fallibile con Result"
+        },
+        {
+          "versione": "0.86",
+          "innovazione": "Date civile e opaco"
+        },
+        {
+          "versione": "0.87",
+          "innovazione": "Storage testuale portabile"
+        },
+        {
+          "versione": "0.88",
+          "innovazione": "Effetti HTTP delimitati"
+        },
+        {
+          "versione": "0.89",
+          "innovazione": "Applicazione Checked per importare lezioni"
+        },
+        {
+          "versione": "0.89.1",
+          "innovazione": "Consolidamento dei servizi"
+        },
+        {
+          "versione": "0.89.2",
+          "innovazione": "Uguaglianza scalare portabile"
+        },
+        {
+          "versione": "0.89.3",
+          "innovazione": "Resto frazionario portabile"
+        },
+        {
+          "versione": "0.89.4",
+          "innovazione": "Option e Result condivisi"
+        },
+        {
+          "versione": "0.89.5",
+          "innovazione": "Storage con errori nominali"
+        },
+        {
+          "versione": "0.89.6",
+          "innovazione": "Date con errori nominali"
+        },
+        {
+          "versione": "0.89.7",
+          "innovazione": "Esiti JSON condivisi e radici dei moduli"
+        },
+        {
+          "versione": "0.90",
+          "innovazione": "Progetti multifile dichiarativi"
+        },
+        {
+          "versione": "0.91",
+          "innovazione": "Codec tipizzati indipendenti"
+        }
+      ],
+      "commento": "Questa fase mette a frutto gran parte del lavoro teorico precedente. Invece di reimplementare tutte le librerie, Mira comincia a orchestrare quelle native dei propri target mediante contratti tipizzati.\nÈ la concretizzazione del principio di riutilizzo pragmatico e portabilità progressiva."
+    },
+    {
+      "id": "VIII",
+      "titolo": "Il ritorno alla GUI attraverso il type checker",
+      "date": "27 novembre",
+      "intervallo": "0.92–0.108",
+      "versioni": [
+        {
+          "versione": "0.92",
+          "innovazione": "GUI Checked"
+        },
+        {
+          "versione": "0.93",
+          "innovazione": "Style layers Checked"
+        },
+        {
+          "versione": "0.94",
+          "innovazione": "Sicurezza degli stili"
+        },
+        {
+          "versione": "0.95",
+          "innovazione": "Sicurezza dei widget"
+        },
+        {
+          "versione": "0.96",
+          "innovazione": "Contratti dichiarativi"
+        },
+        {
+          "versione": "0.97",
+          "innovazione": "Scalar variants"
+        },
+        {
+          "versione": "0.97.1",
+          "innovazione": "Scalar variants modulari"
+        },
+        {
+          "versione": "0.98",
+          "innovazione": "Native variants"
+        },
+        {
+          "versione": "0.99",
+          "innovazione": "Campi opzionali nei record"
+        },
+        {
+          "versione": "0.100",
+          "innovazione": "Accesso sicuro ai campi opzionali"
+        },
+        {
+          "versione": "0.101",
+          "innovazione": "Inferenza statica della presenza"
+        },
+        {
+          "versione": "0.102",
+          "innovazione": "Refinement testuali"
+        },
+        {
+          "versione": "0.103",
+          "innovazione": "Stili GUI tipizzati"
+        },
+        {
+          "versione": "0.104",
+          "innovazione": "Grammatiche componibili"
+        },
+        {
+          "versione": "0.105",
+          "innovazione": "Refinement grammaticali"
+        },
+        {
+          "versione": "0.106",
+          "innovazione": "Colori GUI validati grammaticalmente"
+        },
+        {
+          "versione": "0.107",
+          "innovazione": "Refinement di cardinalità delle liste"
+        },
+        {
+          "versione": "0.108",
+          "innovazione": "Unificazione dei domini degli stili"
+        }
+      ],
+      "commento": "Volevamo migliorare la sicurezza della GUI. Siamo arrivati a introdurre meccanismi generali del linguaggio, capaci di risolvere anche problemi completamente estranei alla GUI.\nÈ un esempio riuscito di evoluzione architetturale guidata da esigenze concrete."
+    },
+    {
+      "id": "IX",
+      "titolo": "L’ecosistema Mira",
+      "date": "27–28 novembre",
+      "intervallo": "Post 0.108",
+      "versioni": [],
+      "commento": "Il numero di versione del linguaggio rimane invariato, ma lo sviluppo prosegue in molte altre direzioni."
+    }
+  ],
+  "mappa": [
+    {
+      "era": "I",
+      "titolo": "Fondamenti",
+      "rami": [
+        {
+          "nome": "Macro e AST",
+          "destinazione": "r13"
+        },
+        {
+          "nome": "Backend PHX-VM",
+          "destinazione": "r15"
+        },
+        {
+          "nome": "Backend Go",
+          "destinazione": "r14"
+        }
+      ]
+    },
+    {
+      "era": "II",
+      "titolo": "GUI e reattività",
+      "rami": [
+        {
+          "nome": "Specializzazione totale",
+          "destinazione": "r1"
+        },
+        {
+          "nome": "Liste keyed specializzate",
+          "destinazione": "r1"
+        },
+        {
+          "nome": "Virtualizzazione",
+          "destinazione": "r20"
+        }
+      ]
+    },
+    {
+      "era": "III",
+      "titolo": "Applicazioni",
+      "rami": [
+        {
+          "nome": "Registro lezioni reale",
+          "destinazione": "r3"
+        },
+        {
+          "nome": "Deploy PHP",
+          "destinazione": "r4"
+        },
+        {
+          "nome": "Collezioni persistenti",
+          "destinazione": "r2"
+        }
+      ]
+    },
+    {
+      "era": "IV",
+      "titolo": "Type checker",
+      "rami": [
+        {
+          "nome": "Refinement generali",
+          "destinazione": "r5"
+        },
+        {
+          "nome": "Prove più avanzate",
+          "destinazione": "r5"
+        },
+        {
+          "nome": "Soundness globale",
+          "destinazione": "r5"
+        }
+      ]
+    },
+    {
+      "era": "V",
+      "titolo": "Tipi algebrici",
+      "rami": [
+        {
+          "nome": "Pattern annidati",
+          "destinazione": "r6"
+        },
+        {
+          "nome": "Ricorsione mutua",
+          "destinazione": "r6"
+        },
+        {
+          "nome": "Generici vincolati",
+          "destinazione": "r6"
+        }
+      ]
+    },
+    {
+      "era": "VI",
+      "titolo": "Moduli e contratti",
+      "rami": [
+        {
+          "nome": "Build incrementale",
+          "destinazione": "r7"
+        },
+        {
+          "nome": "Cache del compilatore",
+          "destinazione": "r7"
+        },
+        {
+          "nome": "Package manager",
+          "destinazione": "r8"
+        }
+      ]
+    },
+    {
+      "era": "VII",
+      "titolo": "Libreria e servizi",
+      "rami": [
+        {
+          "nome": "Filesystem generale",
+          "destinazione": "r10"
+        },
+        {
+          "nome": "HTTP avanzato",
+          "destinazione": "r10"
+        },
+        {
+          "nome": "Concorrenza portabile",
+          "destinazione": "r9"
+        }
+      ]
+    },
+    {
+      "era": "VIII",
+      "titolo": "GUI tipizzata",
+      "rami": [
+        {
+          "nome": "GUI scritta in Mira",
+          "destinazione": "r1"
+        },
+        {
+          "nome": "Rimozione stili legacy",
+          "destinazione": "pr-152"
+        },
+        {
+          "nome": "Effetti tipizzati",
+          "destinazione": "r9"
+        }
+      ]
+    },
+    {
+      "era": "IX",
+      "titolo": "Studio · IDE · SDK",
+      "rami": [
+        {
+          "nome": "Projectional IDE",
+          "destinazione": "r16"
+        },
+        {
+          "nome": "MiraHost / WebView",
+          "destinazione": "r18"
+        },
+        {
+          "nome": "Self-hosting",
+          "destinazione": "r19"
+        }
+      ]
+    }
+  ],
+  "diagrammi": [
+    {
+      "era": "I",
+      "titolo": "Le prime diramazioni",
+      "passi": [
+        "Mira 0.1",
+        "0.14"
+      ],
+      "rami": [
+        [
+          "Mira Studio · PWA",
+          "integrato",
+          "era-IX"
+        ],
+        [
+          "Metaprogrammazione",
+          "pianificata",
+          "r13"
+        ],
+        [
+          "Backend PHX-VM",
+          "rinviata",
+          "r15"
+        ],
+        [
+          "Backend Go",
+          "rinviata",
+          "r14"
+        ],
+        [
+          "Self-hosting",
+          "rinviata",
+          "r19"
+        ]
+      ],
+      "nota": "La PWA diventa immediatamente una parte fondamentale del progetto. Gli altri backend e la metaprogrammazione vengono lasciati in sospeso, senza complicare il compilatore principale."
+    },
+    {
+      "era": "II",
+      "titolo": "La roadmap della specializzazione GUI",
+      "passi": [
+        "0.15 · GUI dichiarativa",
+        "0.16 · DOM incrementale",
+        "0.19 · Specializzazione",
+        "0.23 · Rendering ibrido",
+        "0.24 · Scelta automatica"
+      ],
+      "rami": [
+        [
+          "Updater nel compilatore",
+          "parziale",
+          "r1"
+        ],
+        [
+          "Stato annidato specializzato",
+          "parziale",
+          "r1"
+        ],
+        [
+          "Specializzazione liste keyed",
+          "parziale",
+          "r1"
+        ],
+        [
+          "Partizione ibrida ricorsiva",
+          "parziale",
+          "r1"
+        ],
+        [
+          "Specializzazione completa",
+          "parziale",
+          "r1"
+        ]
+      ],
+      "nota": "Uno dei percorsi più promettenti, ma non ancora completato."
+    },
+    {
+      "era": "III",
+      "titolo": "Il primo grande cambio di direzione",
+      "passi": [
+        "0.30 · Import",
+        "0.36 · Full-stack",
+        "0.38 · Contratti",
+        "0.39 · Type checker"
+      ],
+      "rami": [
+        [
+          "Registro lezioni per uso quotidiano",
+          "parziale",
+          "r3"
+        ],
+        [
+          "Hosting PHP reale",
+          "pianificata",
+          "r4"
+        ],
+        [
+          "Applicazioni complete",
+          "parziale",
+          "r3"
+        ]
+      ]
+    },
+    {
+      "era": "IV",
+      "titolo": "Le quattro anime del sistema di tipi",
+      "passi": [
+        "0.39 · Type checker",
+        "Inferenza · 0.39–0.48",
+        "Nominalità · 0.49",
+        "Strutturalità · 0.50",
+        "Refinement · 0.51–0.57",
+        "Astrazioni a costo zero"
+      ],
+      "rami": [],
+      "parallelo": true
+    },
+    {
+      "era": "VI",
+      "titolo": "Il ramo della compilazione incrementale",
+      "passi": [
+        "0.65 · Moduli",
+        "0.74 · Contratti",
+        "0.77 · Fingerprint",
+        "0.79 · Linking",
+        "0.80 · Profiling"
+      ],
+      "rami": [
+        [
+          "Cache delle interfacce",
+          "parziale",
+          "r7"
+        ],
+        [
+          "Compilazione incrementale",
+          "parziale",
+          "r7"
+        ],
+        [
+          "Compilazione separata",
+          "parziale",
+          "r7"
+        ]
+      ]
+    },
+    {
+      "era": "VIII",
+      "titolo": "Una deviazione particolarmente produttiva",
+      "passi": [
+        "0.92 · GUI Checked",
+        "0.96 · Contratti dichiarativi",
+        "0.97–0.98 · Rappresentazioni native",
+        "0.99–0.101 · Record e campi opzionali",
+        "0.102–0.105 · Refinement testuali e grammatiche",
+        "0.106–0.108 · Domini degli stili unificati"
+      ],
+      "rami": [
+        [
+          "0.109 · Rimozione degli stili legacy",
+          "parziale",
+          "pr-152"
+        ]
+      ]
+    }
+  ],
+  "roadmap": [
+    {
+      "id": "r1",
+      "titolo": "Specializzazione GUI",
+      "origine": "0.19–0.25",
+      "stato": "parziale",
+      "realizzato": "Renderer generico, specializzato e ibrido.",
+      "daCompletare": "Updater generati dal compilatore, partizione ricorsiva, liste dinamiche specializzate."
+    },
+    {
+      "id": "r2",
+      "titolo": "Collezioni ad alte prestazioni",
+      "origine": "0.31–0.34",
+      "stato": "rinviata",
+      "realizzato": "Semantica immutabile e rappresentazioni native.",
+      "daCompletare": "Benchmark, builder, structural sharing, persistent vector e fusioni."
+    },
+    {
+      "id": "r3",
+      "titolo": "Registro lezioni",
+      "origine": "0.34–0.89",
+      "stato": "parziale",
+      "realizzato": "Piloti persistenti, SQLite, import JSON Checked.",
+      "daCompletare": "Applicazione completa, calendario, pagamenti, backup e sincronizzazione."
+    },
+    {
+      "id": "r4",
+      "titolo": "Hosting PHP",
+      "origine": "0.36",
+      "stato": "pianificata",
+      "realizzato": "Backend PHP e RPC utilizzabili localmente.",
+      "daCompletare": "Deploy reale da CI, autenticazione, configurazione privata e rollback."
+    },
+    {
+      "id": "r5",
+      "titolo": "Refinement generalizzati",
+      "origine": "0.51–0.107",
+      "stato": "parziale",
+      "realizzato": "Intervalli, testo, grammatiche, cardinalità.",
+      "daCompletare": "Relazioni tra campi, predicati più generali e validazione ricorsiva."
+    },
+    {
+      "id": "r6",
+      "titolo": "Tipi algebrici avanzati",
+      "origine": "0.58–0.64",
+      "stato": "parziale",
+      "realizzato": "Somme nominali, generici, match e ricorsione regolare.",
+      "daCompletare": "Pattern annidati, ricorsione mutua, vincoli generici."
+    },
+    {
+      "id": "r7",
+      "titolo": "Compilazione incrementale",
+      "origine": "0.77–0.80",
+      "stato": "parziale",
+      "realizzato": "Fingerprint, analisi dell’impatto e profiling.",
+      "daCompletare": "Cache, riuso dei risultati, invalidazione e compilazione separata."
+    },
+    {
+      "id": "r8",
+      "titolo": "Package manager",
+      "origine": "0.65–0.90",
+      "stato": "rinviata",
+      "realizzato": "Moduli, provider e progetti dichiarativi.",
+      "daCompletare": "Distribuzione, dipendenze versionate e lockfile."
+    },
+    {
+      "id": "r9",
+      "titolo": "Effetti tipizzati",
+      "origine": "0.35–0.89",
+      "stato": "parziale",
+      "realizzato": "Effetti asincroni, contratti e servizi HTTP.",
+      "daCompletare": "Risposte tipizzate, cancellazione, concorrenza e lifecycle."
+    },
+    {
+      "id": "r10",
+      "titolo": "Librerie native portabili",
+      "origine": "0.81–0.91",
+      "stato": "parziale",
+      "realizzato": "Text, JSON, Date, Storage e HTTP.",
+      "daCompletare": "Filesystem generale, HTTP avanzato, orologi, transazioni e altri servizi motivati da app."
+    },
+    {
+      "id": "r11",
+      "titolo": "Grammar Lab originale",
+      "origine": "Proposta iniziale",
+      "stato": "parziale",
+      "realizzato": "Laboratorio reale di grammatiche componibili e DFA per refinement.",
+      "daCompletare": "Configurazione della grammatica di Mira stessa, Unicode, keyword localizzate, precedenze e profili alternativi."
+    },
+    {
+      "id": "r12",
+      "titolo": "Operatori personalizzati",
+      "origine": "0.1–0.51",
+      "stato": "pianificata",
+      "realizzato": "Operatori predefiniti come valori e famiglie di precedenza.",
+      "daCompletare": "Dichiarazioni statiche di operatori, associatività e risoluzione delle precedenze."
+    },
+    {
+      "id": "r13",
+      "titolo": "Macro e trasformazioni AST",
+      "origine": "Origini",
+      "stato": "pianificata",
+      "realizzato": "AST del compilatore, Atlas e Inspector.",
+      "daCompletare": "Metaprogrammazione procedurale accessibile ai programmi Mira, igiene e trasformazioni compile time."
+    },
+    {
+      "id": "r14",
+      "titolo": "Backend Go",
+      "origine": "25 novembre",
+      "stato": "rinviata",
+      "realizzato": "Discussione architetturale.",
+      "daCompletare": "Emitter Go, rappresentazioni native, interop e test differenziali."
+    },
+    {
+      "id": "r15",
+      "titolo": "Backend PHX-VM",
+      "origine": "22 novembre",
+      "stato": "rinviata",
+      "realizzato": "Proposta di integrazione con il progetto separato PHX-VM.",
+      "daCompletare": "Emitter bytecode, sottoinsieme numerico, closure e parità semantica."
+    },
+    {
+      "id": "r16",
+      "titolo": "Projectional IDE",
+      "origine": "Post 0.108",
+      "stato": "parziale",
+      "realizzato": "Cinque incrementi del Projection Lab.",
+      "daCompletare": "Editor strutturale completo, identità semantiche e persistenza."
+    },
+    {
+      "id": "r17",
+      "titolo": "IDE semantico e moldable",
+      "origine": "0.43–oggi",
+      "stato": "parziale",
+      "realizzato": "Atlas, Module Explorer, CodeMirror e completamento.",
+      "daCompletare": "Go-to-definition, riferimenti, rename, debugger, viste personalizzabili e LSP."
+    },
+    {
+      "id": "r18",
+      "titolo": "MiraHost",
+      "origine": "25 novembre",
+      "stato": "parziale",
+      "realizzato": "Host locale e distribuzione Studio Windows, bootstrap SDK.",
+      "daCompletare": "WebView integrata, applicazioni desktop autonome con API native e packaging multipiattaforma."
+    },
+    {
+      "id": "r19",
+      "titolo": "Self-hosting",
+      "origine": "Origini–oggi",
+      "stato": "rinviata",
+      "realizzato": "Dogfooding di componenti e librerie.",
+      "daCompletare": "Sostituzione progressiva di parti del compilatore Haxe, solo quando utile."
+    },
+    {
+      "id": "r20",
+      "titolo": "Prestazioni su dispositivi reali",
+      "origine": "0.1–oggi",
+      "stato": "parziale",
+      "realizzato": "Benchmark compilatore, renderer e alcune misure su iPhone/TV.",
+      "daCompletare": "RAM, allocazioni, paint, FPS, latenza, grandi progetti e confronti nativi ripetibili."
+    }
+  ],
+  "ecosistema": [
+    {
+      "titolo": "Theme Lab e Widget Kit",
+      "descrizione": "Cozy Balanced, palette, slider, toggle, LED, tab selector e stepper.",
+      "pr": "153–157",
+      "stato": "integrato",
+      "nota": "Con una PR intermedia non integrata"
+    },
+    {
+      "titolo": "Projection Lab",
+      "descrizione": "Editing strutturale, typed holes, composizione semantica, editing inline.",
+      "pr": "160–165",
+      "stato": "integrato",
+      "nota": ""
+    },
+    {
+      "titolo": "Mira Studio Cozy",
+      "descrizione": "Riorganizzazione dell’interfaccia, reference delle API native, archivio storico Classic e Cozy.",
+      "pr": "166–168",
+      "stato": "integrato",
+      "nota": ""
+    },
+    {
+      "titolo": "Mira Studio IDE",
+      "descrizione": "CodeMirror, completamento tipizzato, firme, assistenza lessicale, workspace multifile.",
+      "pr": "169–173",
+      "stato": "integrato",
+      "nota": ""
+    },
+    {
+      "titolo": "Mira Studio Desktop",
+      "descrizione": "Distribuzione portabile Windows x64 con Node, launcher e accesso al filesystem del progetto.",
+      "pr": "174",
+      "stato": "integrato",
+      "nota": ""
+    },
+    {
+      "titolo": "IDE con librerie e provider offline",
+      "descrizione": "Navigazione dei sorgenti, esempi modificabili ed esecuzione integrata.",
+      "pr": "175",
+      "stato": "aperto",
+      "nota": "Ancora aperta"
+    },
+    {
+      "titolo": "Kaizen 0 — Mira SDK",
+      "descrizione": "Bootstrap Node/PHP, compilatore CLI, applicazioni console e GUI standalone, CI Windows/Linux.",
+      "pr": "176",
+      "stato": "integrato",
+      "nota": "Integrata il 28 novembre, senza release pubblicata al momento del merge"
+    }
+  ],
+  "alternative": [
+    {
+      "pr": 36,
+      "titolo": "Stili GUI 0.17",
+      "stato": "Aperta, funzionalità presenti nel main",
+      "url": "https://github.com/Spyryto/Mira/pull/36"
+    },
+    {
+      "pr": 37,
+      "titolo": "DOM Performance Lab 0.18",
+      "stato": "Aperta, funzionalità presenti nel main",
+      "url": "https://github.com/Spyryto/Mira/pull/37"
+    },
+    {
+      "pr": 48,
+      "titolo": "Esperimento Text.data",
+      "stato": "Aperta, esiste una variante integrata",
+      "url": "https://github.com/Spyryto/Mira/pull/48"
+    },
+    {
+      "pr": 75,
+      "titolo": "Operatore logico &",
+      "stato": "Alternativa superata da AND/OR/NOT",
+      "url": "https://github.com/Spyryto/Mira/pull/75"
+    },
+    {
+      "pr": 86,
+      "titolo": "Prima implementazione match",
+      "stato": "Sostituita dalla #87",
+      "url": "https://github.com/Spyryto/Mira/pull/86"
+    },
+    {
+      "pr": 95,
+      "titolo": "Namespace con il punto",
+      "stato": "Chiusa, design alternativo adottato",
+      "url": "https://github.com/Spyryto/Mira/pull/95"
+    },
+    {
+      "pr": 152,
+      "titolo": "Mira 0.109, rimozione legacy GUI",
+      "stato": "Aperta",
+      "url": "https://github.com/Spyryto/Mira/pull/152"
+    },
+    {
+      "pr": 154,
+      "titolo": "Primo Widget Kit",
+      "stato": "Aperta, sviluppi successivi integrati",
+      "url": "https://github.com/Spyryto/Mira/pull/154"
+    },
+    {
+      "pr": 158,
+      "titolo": "Correzione CSS Theme Lab",
+      "stato": "Aperta",
+      "url": "https://github.com/Spyryto/Mira/pull/158"
+    },
+    {
+      "pr": 159,
+      "titolo": "Highlighting semantico e font offline",
+      "stato": "Aperta",
+      "url": "https://github.com/Spyryto/Mira/pull/159"
+    },
+    {
+      "pr": 175,
+      "titolo": "Librerie offline e Source Browser",
+      "stato": "Aperta",
+      "url": "https://github.com/Spyryto/Mira/pull/175"
+    }
+  ],
+  "progressione": [
+    {
+      "data": "22 nov",
+      "minor": 5
+    },
+    {
+      "data": "24 nov",
+      "minor": 7
+    },
+    {
+      "data": "25 nov",
+      "minor": 48
+    },
+    {
+      "data": "26 nov",
+      "minor": 89
+    },
+    {
+      "data": "27 nov",
+      "minor": 108
+    },
+    {
+      "data": "28 nov",
+      "minor": 108
+    },
+    {
+      "data": "29 nov",
+      "minor": 108
+    }
+  ],
+  "ritmo": "Dal 25 al 27 novembre si è verificata un’accelerazione enorme, concentrata soprattutto sul sistema di tipi, sull’architettura modulare e sulle astrazioni dichiarative. Successivamente lo sviluppo si è spostato dal linguaggio agli strumenti e all’ecosistema.",
+  "concept": {
+    "titolo": "Il prossimo passo: Mira Evolution Atlas",
+    "introduzione": "Secondo me questa timeline merita di diventare una sezione permanente di Mira Studio, al pari di Type Lab, Grammar Lab e Performance Lab. Non un changelog, ma un vero atlante evolutivo navigabile.",
+    "schede": [
+      "Storia",
+      "Roadmap",
+      "Decisioni",
+      "Esperimenti"
+    ],
+    "nodi": [
+      [
+        "0.1",
+        "Nascita"
+      ],
+      [
+        "0.15",
+        "GUI"
+      ],
+      [
+        "0.39",
+        "Types"
+      ],
+      [
+        "0.65",
+        "Modules"
+      ],
+      [
+        "0.92",
+        "GUI Checked"
+      ],
+      [
+        "0.108",
+        "Unified styles"
+      ]
+    ],
+    "diramazioni": [
+      [
+        "0.15",
+        "Rendering ibrido",
+        "0.92"
+      ],
+      [
+        "Rendering ibrido",
+        "Specializzazione completa",
+        "In sospeso"
+      ]
+    ],
+    "selezione": "0.108 — Unified style domains",
+    "dettagli": [
+      "Motivazioni",
+      "Diff",
+      "Test",
+      "Benchmark",
+      "Esempi",
+      "Roadmap correlate"
+    ],
+    "obiettivi": [
+      "Il codice sorgente di quella versione.",
+      "Le motivazioni e le decisioni architetturali.",
+      "Le alternative prese in considerazione.",
+      "I diff rispetto alla versione precedente.",
+      "I benchmark storici.",
+      "Gli esempi eseguibili.",
+      "Le roadmap aperte da quella versione.",
+      "Le roadmap precedenti finalmente completate."
+    ],
+    "nota": "La struttura dati dovrebbe essere un grafo, non semplicemente un array di versioni. Una roadmap può nascere in una versione, attraversarne molte, essere sospesa e ricongiungersi al percorso principale molto più tardi. Il caso della GUI, iniziata nella 0.15 e ripresa nella 0.92 attraverso il sistema di tipi, lo dimostra perfettamente."
+  },
+  "fonti": [
+    {
+      "titolo": "Cronologia delle pull request",
+      "url": "https://github.com/Spyryto/Mira/pulls?q=is%3Apr"
+    },
+    {
+      "titolo": "Registro storico delle questioni aperte — 71 questioni censite fino alla 0.89.3",
+      "url": "https://github.com/Spyryto/Mira/blob/main/docs/open-questions.md"
+    },
+    {
+      "titolo": "Decisioni architetturali",
+      "url": "https://github.com/Spyryto/Mira/blob/main/docs/decisions.md"
+    },
+    {
+      "titolo": "Quaderno di progettazione",
+      "url": "https://github.com/Spyryto/Mira/blob/main/docs/design-notes.md"
+    },
+    {
+      "titolo": "Documentazione IDE",
+      "url": "https://github.com/Spyryto/Mira/blob/main/docs/studio-ide.md"
+    }
+  ],
+  "limiti": [
+    "Ho verificato i titoli e gli stati delle PR e approfondito quelle rilevanti per i rami incompiuti, ma non ho riesaminato ogni singolo diff né rieseguito tutte le CI storiche. La suddivisione in nove ere e il raggruppamento delle venti roadmap sono mie scelte editoriali. Qualche idea discussa ma mai documentata potrebbe ancora mancare.",
+    "Non ho modificato il repository. (Nota storica riferita alla ricostruzione originale; questa pubblicazione è invece una modifica documentale.)"
+  ],
+  "conclusione": "La cosa che più emerge da questa storia è che Mira sta evolvendo attraverso cicli di approfondimento e ritorno: partiamo da un’esigenza applicativa, sviluppiamo una soluzione generale nel linguaggio e torniamo all’applicazione con strumenti più potenti. Visualizzare questi cicli ci permetterebbe di conservare la memoria progettuale senza perdere nessuna delle strade già intraprese.",
+  "relazioni": [
+    {
+      "da": "0.15",
+      "a": "0.92",
+      "tipo": "ripresa",
+      "descrizione": "GUI dichiarativa → GUI Checked"
+    },
+    {
+      "da": "0.36",
+      "a": "0.39",
+      "tipo": "deviazione",
+      "descrizione": "Applicazioni → type checker"
+    },
+    {
+      "da": "0.39",
+      "a": "0.89",
+      "tipo": "ripresa",
+      "descrizione": "Sistema di tipi → applicazioni checked"
+    },
+    {
+      "da": "0.92",
+      "a": "0.104",
+      "tipo": "deviazione",
+      "descrizione": "GUI sicura → grammatiche componibili"
+    },
+    {
+      "da": "0.104",
+      "a": "0.108",
+      "tipo": "ripresa",
+      "descrizione": "Grammatiche → domini degli stili unificati"
+    }
+  ]
+}

@@ -278,3 +278,6 @@ for(const filename of readdirSync(destination).filter(name=>name.endsWith('.html
   writeFileSync(path,decorateStudioHtml(filename,readFileSync(path,'utf8')));
 }
 console.log('Mira Studio static assets ready in dist/studio (cache ' + buildId + ')');
+
+// Central documentation is a separate static subtree of the Pages bundle.
+await import('./build-docs.mjs');
