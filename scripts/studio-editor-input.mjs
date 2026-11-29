@@ -3,9 +3,9 @@
 export async function expectEditorSource(page,path,source){
  const active=page.locator('#active-file'),editor=page.locator('.cm-content');
  try{
-  await page.waitForFunction(({path,source})=>document.querySelector('#active-file')?.textContent===path&&document.querySelector('.cm-content')?.textContent===source,{path,source},{timeout:5000});
+  await page.waitForFunction(({path,source})=>document.querySelector('#active-file')?.textContent===path&&Array.from(document.querySelectorAll('.cm-content > .cm-line'),line=>line.textContent).join('\n')===source,{path,source},{timeout:5000});
  }catch(error){
-  throw Error('Editor document mismatch for '+path+'; active='+JSON.stringify(await active.textContent())+'; expected='+JSON.stringify(source)+'; actual='+JSON.stringify(await editor.textContent()),{cause:error});
+  throw Error('Editor document mismatch for '+path+'; active='+JSON.stringify(await active.textContent())+'; expected='+JSON.stringify(source)+'; actual='+JSON.stringify(await editor.locator(':scope > .cm-line').allTextContents().then(lines=>lines.join('\n'))),{cause:error});
  }
 }
 export async function replaceEditorSource(page,path,previous,next){
