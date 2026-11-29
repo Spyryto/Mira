@@ -174,6 +174,17 @@ export function mountReference(root, dataset, onOpenExample) {
       root.append(line);
     }
 
+    if(feature.usageSelectors?.length){
+      const group=element('section','reference-example-card');
+      group.append(element('h3','','Utilizzi nel codice reale'),element('p','','Riferimenti statici risolti dal compilatore: contesto sorgente e link alla revisione.'));
+      for(const selector of feature.usageSelectors){
+        const anchor=element('a','reference-item-link',selector);
+        anchor.href='./docs/usage/#'+encodeURIComponent('usage-native:'+selector);
+        const row=element('p');row.append(anchor);group.append(row);
+      }
+      root.append(group);
+    }
+
     root.append(element('h3', '', 'Esempi eseguibili'));
     for (const id of feature.examples) {
       const example = examples.get(id);
