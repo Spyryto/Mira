@@ -1,0 +1,2888 @@
+{
+  "schemaVersion": 1,
+  "lingua": "it",
+  "fotografia": "2026-11-29",
+  "nota": "Metadati GitHub delle PR 1–176, titoli originali; associazioni editoriali esplicite per PR prive di numero versione. Registro originale del 27 novembre (baseline 0.89.3): gli stati sono storici, non un audit attuale. Gli identificativi SYN/TYPE ecc. sono proposte o questioni documentate, non PR GitHub create.",
+  "fonteRegistro": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
+  "pullRequest": [
+    {
+      "numero": 1,
+      "titolo": "Mira 0.1: modular Haxe frontend and JS/PHP transpiler",
+      "url": "https://github.com/Spyryto/Mira/pull/1",
+      "stato": "integrata",
+      "creata": "2026-11-22T12:48:48Z",
+      "integrata": "2026-11-22T14:14:42Z",
+      "versione": "0.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 2,
+      "titolo": "Type-safe Target enum and CI compilation/transpilation timings",
+      "url": "https://github.com/Spyryto/Mira/pull/2",
+      "stato": "integrata",
+      "creata": "2026-11-22T14:39:52Z",
+      "integrata": "2026-11-22T14:40:22Z",
+      "versione": "0.1",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 3,
+      "titolo": "Mira Studio: mobile-first offline PWA using the Haxe compiler",
+      "url": "https://github.com/Spyryto/Mira/pull/3",
+      "stato": "integrata",
+      "creata": "2026-11-22T15:00:47Z",
+      "integrata": "2026-11-22T15:06:52Z",
+      "versione": "0.1",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 4,
+      "titolo": "Mira 0.2: first-class selector sections and pipelines",
+      "url": "https://github.com/Spyryto/Mira/pull/4",
+      "stato": "integrata",
+      "creata": "2026-11-22T16:34:09Z",
+      "integrata": "2026-11-22T16:36:27Z",
+      "versione": "0.2",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 5,
+      "titolo": "Mira: complete executable language catalog and linked Studio/API documentation",
+      "url": "https://github.com/Spyryto/Mira/pull/5",
+      "stato": "integrata",
+      "creata": "2026-11-22T16:51:13Z",
+      "integrata": "2026-11-22T16:52:34Z",
+      "versione": "0.2",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 6,
+      "titolo": "Dogfooding 01: direct Host Environment and Mira-powered AST Inspector",
+      "url": "https://github.com/Spyryto/Mira/pull/6",
+      "stato": "integrata",
+      "creata": "2026-11-22T17:20:52Z",
+      "integrata": "2026-11-22T18:20:33Z",
+      "versione": "0.2",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 7,
+      "titolo": "Mira: structured data, substantial examples, and AST dogfooding v2",
+      "url": "https://github.com/Spyryto/Mira/pull/7",
+      "stato": "integrata",
+      "creata": "2026-11-22T18:28:36Z",
+      "integrata": "2026-11-22T18:37:09Z",
+      "versione": "0.3",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 8,
+      "titolo": "Fix Studio AST Inspector when the editor uses host selectors",
+      "url": "https://github.com/Spyryto/Mira/pull/8",
+      "stato": "integrata",
+      "creata": "2026-11-22T18:49:06Z",
+      "integrata": "2026-11-22T18:50:06Z",
+      "versione": "0.3",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 9,
+      "titolo": "Mira Studio: alert, declarative views and a stateful counter in Mira",
+      "url": "https://github.com/Spyryto/Mira/pull/9",
+      "stato": "integrata",
+      "creata": "2026-11-22T19:04:18Z",
+      "integrata": "2026-11-22T19:06:14Z",
+      "versione": "0.3",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 10,
+      "titolo": "docs: README feature checklist with first implemented versions and linked reference",
+      "url": "https://github.com/Spyryto/Mira/pull/10",
+      "stato": "integrata",
+      "creata": "2026-11-22T19:26:25Z",
+      "integrata": "2026-11-22T19:27:15Z",
+      "versione": "0.3",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 11,
+      "titolo": "docs: continuously report AI-assisted vs tooling-generated documentation",
+      "url": "https://github.com/Spyryto/Mira/pull/11",
+      "stato": "integrata",
+      "creata": "2026-11-22T20:35:14Z",
+      "integrata": "2026-11-22T20:36:15Z",
+      "versione": "0.3",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 12,
+      "titolo": "Mira Atlas: live compiler journey and source-derived architecture graph",
+      "url": "https://github.com/Spyryto/Mira/pull/12",
+      "stato": "integrata",
+      "creata": "2026-11-22T21:20:07Z",
+      "integrata": "2026-11-22T21:26:11Z",
+      "versione": "0.3",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 13,
+      "titolo": "Mira 0.4: native record accessors, scalar predicates, lazy conditions and Atlas dogfooding",
+      "url": "https://github.com/Spyryto/Mira/pull/13",
+      "stato": "integrata",
+      "creata": "2026-11-22T21:58:08Z",
+      "integrata": "2026-11-22T22:03:36Z",
+      "versione": "0.4",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 14,
+      "titolo": "Mira Bench: JS/PHP compilation throughput, runtime timings and fullscreen PWA lab",
+      "url": "https://github.com/Spyryto/Mira/pull/14",
+      "stato": "integrata",
+      "creata": "2026-11-22T22:15:13Z",
+      "integrata": "2026-11-22T22:18:57Z",
+      "versione": "0.4",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 15,
+      "titolo": "Mira 0.5: first-class operator sections on JS and PHP",
+      "url": "https://github.com/Spyryto/Mira/pull/15",
+      "stato": "integrata",
+      "creata": "2026-11-22T22:21:02Z",
+      "integrata": "2026-11-22T22:23:56Z",
+      "versione": "0.5",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 16,
+      "titolo": "Mira 0.6: `~` per i campi, `>>` per l'applicazione funzionale",
+      "url": "https://github.com/Spyryto/Mira/pull/16",
+      "stato": "integrata",
+      "creata": "2026-11-24T18:20:49Z",
+      "integrata": "2026-11-24T18:23:59Z",
+      "versione": "0.6",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 17,
+      "titolo": "Mira 0.6.1: nomi di campo composti senza virgolette",
+      "url": "https://github.com/Spyryto/Mira/pull/17",
+      "stato": "integrata",
+      "creata": "2026-11-24T18:50:46Z",
+      "integrata": "2026-11-24T18:51:41Z",
+      "versione": "0.6.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 18,
+      "titolo": "Mira 0.6.2 — nomi composti anche nelle chiavi dei record",
+      "url": "https://github.com/Spyryto/Mira/pull/18",
+      "stato": "integrata",
+      "creata": "2026-11-24T18:58:18Z",
+      "integrata": "2026-11-24T18:59:02Z",
+      "versione": "0.6.2",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 19,
+      "titolo": "Mira Studio: fullscreen dell'intero Workbench, non solo del benchmark",
+      "url": "https://github.com/Spyryto/Mira/pull/19",
+      "stato": "integrata",
+      "creata": "2026-11-24T19:29:53Z",
+      "integrata": "2026-11-24T19:31:06Z",
+      "versione": "0.6.2",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 20,
+      "titolo": "Studio: rimuovi il pulsante Schermo intero ridondante da Bench",
+      "url": "https://github.com/Spyryto/Mira/pull/20",
+      "stato": "integrata",
+      "creata": "2026-11-24T19:41:20Z",
+      "integrata": "2026-11-24T19:42:43Z",
+      "versione": "0.6.2",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 21,
+      "titolo": "Mira 0.6.3: alias Smalltalk per collezioni e highlighting in Studio",
+      "url": "https://github.com/Spyryto/Mira/pull/21",
+      "stato": "integrata",
+      "creata": "2026-11-24T20:12:54Z",
+      "integrata": "2026-11-24T20:15:14Z",
+      "versione": "0.6.3",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 22,
+      "titolo": "Mira Studio: mostra il tempo di esecuzione nella barra di stato",
+      "url": "https://github.com/Spyryto/Mira/pull/22",
+      "stato": "integrata",
+      "creata": "2026-11-24T20:26:46Z",
+      "integrata": "2026-11-24T20:27:32Z",
+      "versione": "0.6.3",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 23,
+      "titolo": "Mira 0.7: sintassi sintetica if (cond) then valore else valore",
+      "url": "https://github.com/Spyryto/Mira/pull/23",
+      "stato": "integrata",
+      "creata": "2026-11-24T21:00:22Z",
+      "integrata": "2026-11-24T21:01:09Z",
+      "versione": "0.7",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 24,
+      "titolo": "Mira 0.7.1: virgole e due punti opzionali nei condizionali",
+      "url": "https://github.com/Spyryto/Mira/pull/24",
+      "stato": "integrata",
+      "creata": "2026-11-24T21:26:50Z",
+      "integrata": "2026-11-24T21:27:41Z",
+      "versione": "0.7.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 25,
+      "titolo": "Mira 0.8: blocchi espressione con cattura lessicale e parametro condiviso",
+      "url": "https://github.com/Spyryto/Mira/pull/25",
+      "stato": "integrata",
+      "creata": "2026-11-25T10:53:02Z",
+      "integrata": "2026-11-25T10:55:16Z",
+      "versione": "0.8",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 26,
+      "titolo": "Mira 0.9: blocchi con più parametri per fold e accumulatori",
+      "url": "https://github.com/Spyryto/Mira/pull/26",
+      "stato": "integrata",
+      "creata": "2026-11-25T11:08:44Z",
+      "integrata": "2026-11-25T11:10:59Z",
+      "versione": "0.9",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 27,
+      "titolo": "Mira 0.10: `~` precede l'aritmetica; blocchi diretti negli argomenti",
+      "url": "https://github.com/Spyryto/Mira/pull/27",
+      "stato": "integrata",
+      "creata": "2026-11-25T11:35:09Z",
+      "integrata": "2026-11-25T11:38:37Z",
+      "versione": "0.10",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 28,
+      "titolo": "Mira 0.11: sequenza di espressioni nei blocchi, risultato finale",
+      "url": "https://github.com/Spyryto/Mira/pull/28",
+      "stato": "integrata",
+      "creata": "2026-11-25T12:29:38Z",
+      "integrata": "2026-11-25T12:35:46Z",
+      "versione": "0.11",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 29,
+      "titolo": "Mira 0.12: valori locali immutabili nei blocchi e cattura lessicale",
+      "url": "https://github.com/Spyryto/Mira/pull/29",
+      "stato": "integrata",
+      "creata": "2026-11-25T13:07:39Z",
+      "integrata": "2026-11-25T13:12:53Z",
+      "versione": "0.12",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 30,
+      "titolo": "Mira 0.12.1: diagnostica riferimenti locali e collisioni tra scope",
+      "url": "https://github.com/Spyryto/Mira/pull/30",
+      "stato": "integrata",
+      "creata": "2026-11-25T13:35:10Z",
+      "integrata": "2026-11-25T13:37:32Z",
+      "versione": "0.12.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 31,
+      "titolo": "Mira 0.12.2: collisioni dei parametri nelle funzioni nominate",
+      "url": "https://github.com/Spyryto/Mira/pull/31",
+      "stato": "integrata",
+      "creata": "2026-11-25T14:19:39Z",
+      "integrata": "2026-11-25T14:22:39Z",
+      "versione": "0.12.2",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 32,
+      "titolo": "Mira 0.13: diagnostica runtime con posizioni delle definizioni",
+      "url": "https://github.com/Spyryto/Mira/pull/32",
+      "stato": "integrata",
+      "creata": "2026-11-25T15:02:14Z",
+      "integrata": "2026-11-25T15:03:10Z",
+      "versione": "0.13",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 33,
+      "titolo": "Mira 0.14: blocchi senza parametri e applicazione () >>",
+      "url": "https://github.com/Spyryto/Mira/pull/33",
+      "stato": "integrata",
+      "creata": "2026-11-25T15:14:38Z",
+      "integrata": "2026-11-25T15:16:41Z",
+      "versione": "0.14",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 34,
+      "titolo": "Mira 0.15: libreria GUI, layout e binding immutabile",
+      "url": "https://github.com/Spyryto/Mira/pull/34",
+      "stato": "integrata",
+      "creata": "2026-11-25T15:26:03Z",
+      "integrata": "2026-11-25T15:28:03Z",
+      "versione": "0.15",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 35,
+      "titolo": "Mira 0.16: DOM incrementale e state annidati indipendenti",
+      "url": "https://github.com/Spyryto/Mira/pull/35",
+      "stato": "integrata",
+      "creata": "2026-11-25T15:40:40Z",
+      "integrata": "2026-11-25T15:41:41Z",
+      "versione": "0.16",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 36,
+      "titolo": "Mira 0.17: stili GUI componibili, griglia e benchmark",
+      "url": "https://github.com/Spyryto/Mira/pull/36",
+      "stato": "aperta",
+      "creata": "2026-11-25T16:00:17Z",
+      "integrata": null,
+      "versione": "0.17",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 37,
+      "titolo": "Mira 0.18: DOM Performance Lab",
+      "url": "https://github.com/Spyryto/Mira/pull/37",
+      "stato": "aperta",
+      "creata": "2026-11-25T16:15:52Z",
+      "integrata": null,
+      "versione": "0.18",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 38,
+      "titolo": "Mira 0.19: specializzazione sperimentale view fisse",
+      "url": "https://github.com/Spyryto/Mira/pull/38",
+      "stato": "integrata",
+      "creata": "2026-11-25T16:26:54Z",
+      "integrata": "2026-11-25T16:28:11Z",
+      "versione": "0.19",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 39,
+      "titolo": "Mira 0.20: specializzazione con record e stili dinamici",
+      "url": "https://github.com/Spyryto/Mira/pull/39",
+      "stato": "integrata",
+      "creata": "2026-11-25T16:40:59Z",
+      "integrata": "2026-11-25T16:42:11Z",
+      "versione": "0.20",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 40,
+      "titolo": "Mira Studio: static Laboratory and GUI experiment report",
+      "url": "https://github.com/Spyryto/Mira/pull/40",
+      "stato": "integrata",
+      "creata": "2026-11-25T17:01:33Z",
+      "integrata": "2026-11-25T17:07:28Z",
+      "versione": "0.20",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 41,
+      "titolo": "Mira 0.21: binding dei controlli specializzati",
+      "url": "https://github.com/Spyryto/Mira/pull/41",
+      "stato": "integrata",
+      "creata": "2026-11-25T17:10:38Z",
+      "integrata": "2026-11-25T17:11:37Z",
+      "versione": "0.21",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 42,
+      "titolo": "Mira 0.22: specializzazione dei componenti GUI componibili",
+      "url": "https://github.com/Spyryto/Mira/pull/42",
+      "stato": "integrata",
+      "creata": "2026-11-25T17:15:59Z",
+      "integrata": "2026-11-25T17:17:34Z",
+      "versione": "0.22",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 43,
+      "titolo": "Documentation: GUI 0.15–0.22, CI archive and device measurements",
+      "url": "https://github.com/Spyryto/Mira/pull/43",
+      "stato": "integrata",
+      "creata": "2026-11-25T17:21:43Z",
+      "integrata": "2026-11-25T17:22:38Z",
+      "versione": "0.22",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 44,
+      "titolo": "Mira 0.23: rendering ibrido a regioni",
+      "url": "https://github.com/Spyryto/Mira/pull/44",
+      "stato": "integrata",
+      "creata": "2026-11-25T17:39:13Z",
+      "integrata": "2026-11-25T17:40:21Z",
+      "versione": "0.23",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 45,
+      "titolo": "Mira 0.24: riconoscimento automatico delle regioni GUI",
+      "url": "https://github.com/Spyryto/Mira/pull/45",
+      "stato": "integrata",
+      "creata": "2026-11-25T17:50:55Z",
+      "integrata": "2026-11-25T17:52:06Z",
+      "versione": "0.24",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 46,
+      "titolo": "Mira 0.25: anteprima automatica e ispettore GUI",
+      "url": "https://github.com/Spyryto/Mira/pull/46",
+      "stato": "integrata",
+      "creata": "2026-11-25T18:00:01Z",
+      "integrata": "2026-11-25T18:01:06Z",
+      "versione": "0.25",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 47,
+      "titolo": "Documentation: GUI history and benchmarks through 0.25",
+      "url": "https://github.com/Spyryto/Mira/pull/47",
+      "stato": "integrata",
+      "creata": "2026-11-25T18:04:42Z",
+      "integrata": "2026-11-25T18:06:34Z",
+      "versione": "0.25",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 48,
+      "titolo": "Mira 0.26: esperimento controllato Text.data",
+      "url": "https://github.com/Spyryto/Mira/pull/48",
+      "stato": "aperta",
+      "creata": "2026-11-25T18:06:11Z",
+      "integrata": null,
+      "versione": "0.26",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 49,
+      "titolo": "Mira 0.26: esperimento Text.data (base aggiornata)",
+      "url": "https://github.com/Spyryto/Mira/pull/49",
+      "stato": "integrata",
+      "creata": "2026-11-25T18:08:57Z",
+      "integrata": "2026-11-25T18:10:10Z",
+      "versione": "0.26",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 50,
+      "titolo": "Mira 0.27: esperimento raggruppamento commit DOM",
+      "url": "https://github.com/Spyryto/Mira/pull/50",
+      "stato": "integrata",
+      "creata": "2026-11-25T18:34:35Z",
+      "integrata": "2026-11-25T18:35:37Z",
+      "versione": "0.27",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 51,
+      "titolo": "Mira 0.28: CSS containment e archivio esperimenti",
+      "url": "https://github.com/Spyryto/Mira/pull/51",
+      "stato": "integrata",
+      "creata": "2026-11-25T18:48:34Z",
+      "integrata": "2026-11-25T18:49:48Z",
+      "versione": "0.28",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 52,
+      "titolo": "Mira 0.29: layout differito del Laboratory reale",
+      "url": "https://github.com/Spyryto/Mira/pull/52",
+      "stato": "integrata",
+      "creata": "2026-11-25T18:56:31Z",
+      "integrata": "2026-11-25T19:01:25Z",
+      "versione": "0.29",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 53,
+      "titolo": "Mira 0.30: import statici e libreria GUI offline",
+      "url": "https://github.com/Spyryto/Mira/pull/53",
+      "stato": "integrata",
+      "creata": "2026-11-25T19:10:57Z",
+      "integrata": "2026-11-25T19:14:28Z",
+      "versione": "0.30",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 54,
+      "titolo": "Mira 0.31: aggiornamento immutabile dei record",
+      "url": "https://github.com/Spyryto/Mira/pull/54",
+      "stato": "integrata",
+      "creata": "2026-11-25T19:35:25Z",
+      "integrata": "2026-11-25T19:36:56Z",
+      "versione": "0.31",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 55,
+      "titolo": "Mira 0.32: collezioni immutabili native",
+      "url": "https://github.com/Spyryto/Mira/pull/55",
+      "stato": "integrata",
+      "creata": "2026-11-25T19:55:02Z",
+      "integrata": "2026-11-25T20:20:32Z",
+      "versione": "0.32",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 56,
+      "titolo": "Mira 0.33: identità stabile delle liste GUI",
+      "url": "https://github.com/Spyryto/Mira/pull/56",
+      "stato": "integrata",
+      "creata": "2026-11-25T20:23:24Z",
+      "integrata": "2026-11-25T20:24:31Z",
+      "versione": "0.33",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 57,
+      "titolo": "Mira 0.34: select/collect coerenti e registro persistente",
+      "url": "https://github.com/Spyryto/Mira/pull/57",
+      "stato": "integrata",
+      "creata": "2026-11-25T20:40:50Z",
+      "integrata": "2026-11-25T20:44:08Z",
+      "versione": "0.34",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 58,
+      "titolo": "Documentazione Mira fino alla 0.34: risultati CI e decisioni applicative",
+      "url": "https://github.com/Spyryto/Mira/pull/58",
+      "stato": "integrata",
+      "creata": "2026-11-25T20:57:09Z",
+      "integrata": "2026-11-25T20:58:42Z",
+      "versione": "0.34",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 59,
+      "titolo": "Mira 0.35 — async effects and first JS/PHP HTTP bridge",
+      "url": "https://github.com/Spyryto/Mira/pull/59",
+      "stato": "integrata",
+      "creata": "2026-11-25T21:13:22Z",
+      "integrata": "2026-11-25T21:16:54Z",
+      "versione": "0.35",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 60,
+      "titolo": "Mira 0.36 — full-stack lesson ledger with SQLite",
+      "url": "https://github.com/Spyryto/Mira/pull/60",
+      "stato": "integrata",
+      "creata": "2026-11-25T21:20:56Z",
+      "integrata": "2026-11-25T21:29:35Z",
+      "versione": "0.36",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 61,
+      "titolo": "Mira 0.37 — reusable capability-bound JSON RPC",
+      "url": "https://github.com/Spyryto/Mira/pull/61",
+      "stato": "integrata",
+      "creata": "2026-11-25T21:30:25Z",
+      "integrata": "2026-11-25T21:31:33Z",
+      "versione": "0.37",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 62,
+      "titolo": "Mira 0.38 — declarative service contracts and generated RPC bindings",
+      "url": "https://github.com/Spyryto/Mira/pull/62",
+      "stato": "integrata",
+      "creata": "2026-11-25T21:58:37Z",
+      "integrata": "2026-11-25T22:09:36Z",
+      "versione": "0.38",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 63,
+      "titolo": "Mira 0.39 — experimental structural type inference",
+      "url": "https://github.com/Spyryto/Mira/pull/63",
+      "stato": "integrata",
+      "creata": "2026-11-25T22:12:23Z",
+      "integrata": "2026-11-25T22:19:29Z",
+      "versione": "0.39",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 64,
+      "titolo": "Mira 0.40 — recursive type inference and row constraints",
+      "url": "https://github.com/Spyryto/Mira/pull/64",
+      "stato": "integrata",
+      "creata": "2026-11-25T22:19:35Z",
+      "integrata": "2026-11-25T22:20:50Z",
+      "versione": "0.40",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 65,
+      "titolo": "Mira 0.41 — local type schemes and structural record updates",
+      "url": "https://github.com/Spyryto/Mira/pull/65",
+      "stato": "integrata",
+      "creata": "2026-11-25T22:23:00Z",
+      "integrata": "2026-11-25T22:27:21Z",
+      "versione": "0.41",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 66,
+      "titolo": "Mira 0.42 — inferred scalar equality predicates",
+      "url": "https://github.com/Spyryto/Mira/pull/66",
+      "stato": "integrata",
+      "creata": "2026-11-25T22:28:30Z",
+      "integrata": "2026-11-25T23:06:11Z",
+      "versione": "0.42",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 67,
+      "titolo": "Mira 0.43 — precise source anchors and structured type diagnostics",
+      "url": "https://github.com/Spyryto/Mira/pull/67",
+      "stato": "integrata",
+      "creata": "2026-11-25T23:08:08Z",
+      "integrata": "2026-11-25T23:17:47Z",
+      "versione": "0.43",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 68,
+      "titolo": "Mira 0.44 — typed host signatures",
+      "url": "https://github.com/Spyryto/Mira/pull/68",
+      "stato": "integrata",
+      "creata": "2026-11-25T23:19:32Z",
+      "integrata": "2026-11-25T23:24:59Z",
+      "versione": "0.44",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 69,
+      "titolo": "Mira 0.45 — structured types and RPC specialization",
+      "url": "https://github.com/Spyryto/Mira/pull/69",
+      "stato": "integrata",
+      "creata": "2026-11-25T23:26:50Z",
+      "integrata": "2026-11-25T23:31:19Z",
+      "versione": "0.45",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 70,
+      "titolo": "Mira 0.46 — inferred RPC runtime validation",
+      "url": "https://github.com/Spyryto/Mira/pull/70",
+      "stato": "integrata",
+      "creata": "2026-11-25T23:32:45Z",
+      "integrata": "2026-11-25T23:34:46Z",
+      "versione": "0.46",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 71,
+      "titolo": "Mira 0.47 — optional structural type annotations",
+      "url": "https://github.com/Spyryto/Mira/pull/71",
+      "stato": "integrata",
+      "creata": "2026-11-25T23:36:29Z",
+      "integrata": "2026-11-25T23:53:09Z",
+      "versione": "0.47",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 72,
+      "titolo": "Mira 0.48 — uniform local and block annotations",
+      "url": "https://github.com/Spyryto/Mira/pull/72",
+      "stato": "integrata",
+      "creata": "2026-11-25T23:54:41Z",
+      "integrata": "2026-11-26T00:41:08Z",
+      "versione": "0.48",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 73,
+      "titolo": "Mira 0.49 — nominal type declarations and directional compatibility",
+      "url": "https://github.com/Spyryto/Mira/pull/73",
+      "stato": "integrata",
+      "creata": "2026-11-26T00:43:06Z",
+      "integrata": "2026-11-26T03:16:54Z",
+      "versione": "0.49",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 74,
+      "titolo": "Mira 0.50 — open structural projections of nominal record types",
+      "url": "https://github.com/Spyryto/Mira/pull/74",
+      "stato": "integrata",
+      "creata": "2026-11-26T03:18:32Z",
+      "integrata": "2026-11-26T03:36:24Z",
+      "versione": "0.50",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 75,
+      "titolo": "Mira 0.51 — numeric refinements and single ampersand conjunction",
+      "url": "https://github.com/Spyryto/Mira/pull/75",
+      "stato": "aperta",
+      "creata": "2026-11-26T03:37:16Z",
+      "integrata": null,
+      "versione": "0.51",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 76,
+      "titolo": "Mira 0.51 — numeric refinements, AND OR NOT and operator values",
+      "url": "https://github.com/Spyryto/Mira/pull/76",
+      "stato": "integrata",
+      "creata": "2026-11-26T12:01:33Z",
+      "integrata": "2026-11-26T13:04:40Z",
+      "versione": "0.51",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 77,
+      "titolo": "Mira 0.52 — static interval proofs for bounded arithmetic",
+      "url": "https://github.com/Spyryto/Mira/pull/77",
+      "stato": "integrata",
+      "creata": "2026-11-26T13:06:29Z",
+      "integrata": "2026-11-26T13:27:26Z",
+      "versione": "0.52",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 78,
+      "titolo": "Document design decisions through Mira 0.52 and publish offline notebook",
+      "url": "https://github.com/Spyryto/Mira/pull/78",
+      "stato": "integrata",
+      "creata": "2026-11-26T13:30:33Z",
+      "integrata": "2026-11-26T13:33:39Z",
+      "versione": "0.52",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 79,
+      "titolo": "Mira 0.53 — portable Integer and discrete refinement proofs",
+      "url": "https://github.com/Spyryto/Mira/pull/79",
+      "stato": "integrata",
+      "creata": "2026-11-26T13:35:48Z",
+      "integrata": "2026-11-26T13:41:59Z",
+      "versione": "0.53",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 80,
+      "titolo": "Mira 0.54 — lexical numeric narrowing in conditional branches",
+      "url": "https://github.com/Spyryto/Mira/pull/80",
+      "stato": "integrata",
+      "creata": "2026-11-26T13:43:36Z",
+      "integrata": "2026-11-26T13:49:18Z",
+      "versione": "0.54",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 81,
+      "titolo": "Mira 0.55 — distinguish numeric proof failure from unknown and certain overflow",
+      "url": "https://github.com/Spyryto/Mira/pull/81",
+      "stato": "integrata",
+      "creata": "2026-11-26T13:51:38Z",
+      "integrata": "2026-11-26T13:55:14Z",
+      "versione": "0.55",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 82,
+      "titolo": "Mira 0.56 — checked compilation with selective numeric guards",
+      "url": "https://github.com/Spyryto/Mira/pull/82",
+      "stato": "integrata",
+      "creata": "2026-11-26T13:58:22Z",
+      "integrata": "2026-11-26T14:12:25Z",
+      "versione": "0.56",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 83,
+      "titolo": "Mira 0.57 — fallible numeric validation with typed handlers",
+      "url": "https://github.com/Spyryto/Mira/pull/83",
+      "stato": "integrata",
+      "creata": "2026-11-26T14:15:23Z",
+      "integrata": "2026-11-26T14:47:11Z",
+      "versione": "0.57",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 84,
+      "titolo": "Design notebook: static selector arguments and contextual match",
+      "url": "https://github.com/Spyryto/Mira/pull/84",
+      "stato": "integrata",
+      "creata": "2026-11-26T14:47:42Z",
+      "integrata": "2026-11-26T14:55:46Z",
+      "versione": "0.57",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 85,
+      "titolo": "Mira 0.58 — closed nominal sum types and typed constructors",
+      "url": "https://github.com/Spyryto/Mira/pull/85",
+      "stato": "integrata",
+      "creata": "2026-11-26T14:58:41Z",
+      "integrata": "2026-11-26T15:16:38Z",
+      "versione": "0.58",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 86,
+      "titolo": "Mira 0.59 — contextual exhaustive match",
+      "url": "https://github.com/Spyryto/Mira/pull/86",
+      "stato": "chiusa-non-integrata",
+      "creata": "2026-11-26T15:17:47Z",
+      "integrata": null,
+      "versione": "0.59",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 87,
+      "titolo": "Mira 0.59 — contextual exhaustive match (clean base)",
+      "url": "https://github.com/Spyryto/Mira/pull/87",
+      "stato": "integrata",
+      "creata": "2026-11-26T15:23:09Z",
+      "integrata": "2026-11-26T15:24:44Z",
+      "versione": "0.59",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 88,
+      "titolo": "Mira 0.60 — parametric nominal sum types",
+      "url": "https://github.com/Spyryto/Mira/pull/88",
+      "stato": "integrata",
+      "creata": "2026-11-26T15:27:49Z",
+      "integrata": "2026-11-26T15:47:23Z",
+      "versione": "0.60",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 89,
+      "titolo": "Mira 0.60.1 — discursive type parameters",
+      "url": "https://github.com/Spyryto/Mira/pull/89",
+      "stato": "integrata",
+      "creata": "2026-11-26T15:53:55Z",
+      "integrata": "2026-11-26T16:07:39Z",
+      "versione": "0.60.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 90,
+      "titolo": "Mira 0.60.2 — portable host-name protection",
+      "url": "https://github.com/Spyryto/Mira/pull/90",
+      "stato": "integrata",
+      "creata": "2026-11-26T16:09:35Z",
+      "integrata": "2026-11-26T16:11:43Z",
+      "versione": "0.60.2",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 91,
+      "titolo": "Mira 0.61 — explicitly generic functions",
+      "url": "https://github.com/Spyryto/Mira/pull/91",
+      "stato": "integrata",
+      "creata": "2026-11-26T16:13:30Z",
+      "integrata": "2026-11-26T16:17:20Z",
+      "versione": "0.61",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 92,
+      "titolo": "Mira 0.62 — first-class numeric validation results",
+      "url": "https://github.com/Spyryto/Mira/pull/92",
+      "stato": "integrata",
+      "creata": "2026-11-26T16:20:09Z",
+      "integrata": "2026-11-26T16:25:10Z",
+      "versione": "0.62",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 93,
+      "titolo": "Mira 0.63 — parametric nominal records and lists",
+      "url": "https://github.com/Spyryto/Mira/pull/93",
+      "stato": "integrata",
+      "creata": "2026-11-26T16:27:07Z",
+      "integrata": "2026-11-26T16:28:47Z",
+      "versione": "0.63",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 94,
+      "titolo": "Mira 0.64 — regular recursive sum types",
+      "url": "https://github.com/Spyryto/Mira/pull/94",
+      "stato": "integrata",
+      "creata": "2026-11-26T16:30:27Z",
+      "integrata": "2026-11-26T16:42:08Z",
+      "versione": "0.64",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 95,
+      "titolo": "Mira 0.65 — explicit qualified symbols",
+      "url": "https://github.com/Spyryto/Mira/pull/95",
+      "stato": "chiusa-non-integrata",
+      "creata": "2026-11-26T16:43:40Z",
+      "integrata": null,
+      "versione": "0.65",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 96,
+      "titolo": "Mira — agreed module design before 0.65",
+      "url": "https://github.com/Spyryto/Mira/pull/96",
+      "stato": "integrata",
+      "creata": "2026-11-26T18:09:22Z",
+      "integrata": "2026-11-26T18:11:28Z",
+      "versione": "0.64",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 97,
+      "titolo": "Mira 0.65 — isolated discursive module identities",
+      "url": "https://github.com/Spyryto/Mira/pull/97",
+      "stato": "integrata",
+      "creata": "2026-11-26T18:14:18Z",
+      "integrata": "2026-11-26T18:17:04Z",
+      "versione": "0.65",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 98,
+      "titolo": "Mira 0.66 — flat module interfaces and export metadata",
+      "url": "https://github.com/Spyryto/Mira/pull/98",
+      "stato": "integrata",
+      "creata": "2026-11-26T18:20:10Z",
+      "integrata": "2026-11-26T18:36:23Z",
+      "versione": "0.66",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 99,
+      "titolo": "Mira 0.67 — selective logical imports and static aliases",
+      "url": "https://github.com/Spyryto/Mira/pull/99",
+      "stato": "integrata",
+      "creata": "2026-11-26T18:39:25Z",
+      "integrata": "2026-11-26T18:47:10Z",
+      "versione": "0.67",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 100,
+      "titolo": "Mira 0.68 — explicit and inferred public module contracts",
+      "url": "https://github.com/Spyryto/Mira/pull/100",
+      "stato": "integrata",
+      "creata": "2026-11-26T18:49:16Z",
+      "integrata": "2026-11-26T19:38:38Z",
+      "versione": "0.68",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 101,
+      "titolo": "Mira 0.69 — opaque nominal types and public signature visibility",
+      "url": "https://github.com/Spyryto/Mira/pull/101",
+      "stato": "integrata",
+      "creata": "2026-11-26T19:42:43Z",
+      "integrata": "2026-11-26T19:50:18Z",
+      "versione": "0.69",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 102,
+      "titolo": "Mira 0.69.1 — parametric opaque types and public references",
+      "url": "https://github.com/Spyryto/Mira/pull/102",
+      "stato": "integrata",
+      "creata": "2026-11-26T19:52:45Z",
+      "integrata": "2026-11-26T20:00:17Z",
+      "versione": "0.69.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 103,
+      "titolo": "Mira 0.70 — static module re-exports",
+      "url": "https://github.com/Spyryto/Mira/pull/103",
+      "stato": "integrata",
+      "creata": "2026-11-26T20:02:05Z",
+      "integrata": "2026-11-26T20:07:53Z",
+      "versione": "0.70",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 104,
+      "titolo": "Mira 0.70.1 — conservative checked tree shaking",
+      "url": "https://github.com/Spyryto/Mira/pull/104",
+      "stato": "integrata",
+      "creata": "2026-11-26T20:09:58Z",
+      "integrata": "2026-11-26T20:14:49Z",
+      "versione": "0.70.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 105,
+      "titolo": "Mira 0.71 — compiler-driven Module Explorer",
+      "url": "https://github.com/Spyryto/Mira/pull/105",
+      "stato": "integrata",
+      "creata": "2026-11-26T20:14:58Z",
+      "integrata": "2026-11-26T20:29:16Z",
+      "versione": "0.71",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 106,
+      "titolo": "Mira 0.72 — experimental independent contract verification",
+      "url": "https://github.com/Spyryto/Mira/pull/106",
+      "stato": "integrata",
+      "creata": "2026-11-26T20:29:45Z",
+      "integrata": "2026-11-26T20:35:02Z",
+      "versione": "0.72",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 107,
+      "titolo": "Mira 0.73 — checked static provider selection",
+      "url": "https://github.com/Spyryto/Mira/pull/107",
+      "stato": "integrata",
+      "creata": "2026-11-26T20:37:20Z",
+      "integrata": "2026-11-26T20:59:46Z",
+      "versione": "0.73",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 108,
+      "titolo": "Mira 0.74 — interface-only contract modules and inherited implementations",
+      "url": "https://github.com/Spyryto/Mira/pull/108",
+      "stato": "integrata",
+      "creata": "2026-11-26T21:02:00Z",
+      "integrata": "2026-11-26T21:06:52Z",
+      "versione": "0.74",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 109,
+      "titolo": "Mira 0.75 — check interface-only modules without a provider",
+      "url": "https://github.com/Spyryto/Mira/pull/109",
+      "stato": "integrata",
+      "creata": "2026-11-26T21:09:27Z",
+      "integrata": "2026-11-26T21:30:29Z",
+      "versione": "0.75",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 110,
+      "titolo": "Mira 0.76 — stable contract type identities and representation ownership",
+      "url": "https://github.com/Spyryto/Mira/pull/110",
+      "stato": "integrata",
+      "creata": "2026-11-26T21:32:14Z",
+      "integrata": "2026-11-26T21:38:55Z",
+      "versione": "0.76",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 111,
+      "titolo": "Mira 0.77 — canonical public interface fingerprints",
+      "url": "https://github.com/Spyryto/Mira/pull/111",
+      "stato": "integrata",
+      "creata": "2026-11-26T21:39:52Z",
+      "integrata": "2026-11-26T21:53:18Z",
+      "versione": "0.77",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 112,
+      "titolo": "Mira 0.78 — documentation and conservative interface impact",
+      "url": "https://github.com/Spyryto/Mira/pull/112",
+      "stato": "integrata",
+      "creata": "2026-11-26T21:55:28Z",
+      "integrata": "2026-11-26T21:58:25Z",
+      "versione": "0.78",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 113,
+      "titolo": "Mira 0.79 — source input fingerprints and linking changes",
+      "url": "https://github.com/Spyryto/Mira/pull/113",
+      "stato": "integrata",
+      "creata": "2026-11-26T21:59:11Z",
+      "integrata": "2026-11-26T22:15:37Z",
+      "versione": "0.79",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 114,
+      "titolo": "Mira 0.80 — checked compiler phase profiling",
+      "url": "https://github.com/Spyryto/Mira/pull/114",
+      "stato": "integrata",
+      "creata": "2026-11-26T22:16:32Z",
+      "integrata": "2026-11-26T22:20:07Z",
+      "versione": "0.80",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 115,
+      "titolo": "Mira 0.81 — scoped typed host capabilities",
+      "url": "https://github.com/Spyryto/Mira/pull/115",
+      "stato": "integrata",
+      "creata": "2026-11-26T22:21:15Z",
+      "integrata": "2026-11-26T22:24:57Z",
+      "versione": "0.81",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 116,
+      "titolo": "Mira 0.82 — Host Module Lab",
+      "url": "https://github.com/Spyryto/Mira/pull/116",
+      "stato": "integrata",
+      "creata": "2026-11-26T22:26:04Z",
+      "integrata": "2026-11-26T22:40:03Z",
+      "versione": "0.82",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 117,
+      "titolo": "Mira 0.83 — reusable native Text service",
+      "url": "https://github.com/Spyryto/Mira/pull/117",
+      "stato": "integrata",
+      "creata": "2026-11-26T22:41:12Z",
+      "integrata": "2026-11-26T22:44:42Z",
+      "versione": "0.83",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 118,
+      "titolo": "Mira 0.84 — contract-generated typed JSON decoder",
+      "url": "https://github.com/Spyryto/Mira/pull/118",
+      "stato": "integrata",
+      "creata": "2026-11-26T22:45:57Z",
+      "integrata": "2026-11-26T22:52:37Z",
+      "versione": "0.84",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 119,
+      "titolo": "Mira 0.85 — fallible typed JSON Result",
+      "url": "https://github.com/Spyryto/Mira/pull/119",
+      "stato": "integrata",
+      "creata": "2026-11-26T22:54:01Z",
+      "integrata": "2026-11-26T23:02:20Z",
+      "versione": "0.85",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 120,
+      "titolo": "Mira 0.86 — opaque civil dates",
+      "url": "https://github.com/Spyryto/Mira/pull/120",
+      "stato": "integrata",
+      "creata": "2026-11-26T23:03:31Z",
+      "integrata": "2026-11-26T23:27:17Z",
+      "versione": "0.86",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 121,
+      "titolo": "Mira 0.87 — portable text persistence",
+      "url": "https://github.com/Spyryto/Mira/pull/121",
+      "stato": "integrata",
+      "creata": "2026-11-26T23:28:44Z",
+      "integrata": "2026-11-26T23:31:02Z",
+      "versione": "0.87",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 122,
+      "titolo": "Mira 0.88 — bounded HTTP text effects",
+      "url": "https://github.com/Spyryto/Mira/pull/122",
+      "stato": "integrata",
+      "creata": "2026-11-26T23:32:13Z",
+      "integrata": "2026-11-26T23:34:07Z",
+      "versione": "0.88",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 123,
+      "titolo": "Mira 0.89 — checked lesson import dogfood",
+      "url": "https://github.com/Spyryto/Mira/pull/123",
+      "stato": "integrata",
+      "creata": "2026-11-26T23:35:38Z",
+      "integrata": "2026-11-26T23:54:49Z",
+      "versione": "0.89",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 124,
+      "titolo": "Mira 0.89.1 — service consolidation and browser regression coverage",
+      "url": "https://github.com/Spyryto/Mira/pull/124",
+      "stato": "integrata",
+      "creata": "2026-11-27T05:19:32Z",
+      "integrata": "2026-11-27T05:23:20Z",
+      "versione": "0.89.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 125,
+      "titolo": "Mira 0.89.2 — portable scalar equality",
+      "url": "https://github.com/Spyryto/Mira/pull/125",
+      "stato": "integrata",
+      "creata": "2026-11-27T05:24:54Z",
+      "integrata": "2026-11-27T05:27:48Z",
+      "versione": "0.89.2",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 126,
+      "titolo": "Mira 0.89.3 — fractional remainder and arithmetic matrix",
+      "url": "https://github.com/Spyryto/Mira/pull/126",
+      "stato": "integrata",
+      "creata": "2026-11-27T05:29:09Z",
+      "integrata": "2026-11-27T05:33:54Z",
+      "versione": "0.89.3",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 127,
+      "titolo": "Docs — consolidation 0.83–0.89.3 and next priorities",
+      "url": "https://github.com/Spyryto/Mira/pull/127",
+      "stato": "integrata",
+      "creata": "2026-11-27T05:35:38Z",
+      "integrata": "2026-11-27T05:47:06Z",
+      "versione": "0.89.3",
+      "collocazione": "associazione-editoriale"
+    },
+    {
+      "numero": 128,
+      "titolo": "Mira 0.89.4 — shared Option and Result",
+      "url": "https://github.com/Spyryto/Mira/pull/128",
+      "stato": "integrata",
+      "creata": "2026-11-27T05:50:33Z",
+      "integrata": "2026-11-27T06:12:19Z",
+      "versione": "0.89.4",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 129,
+      "titolo": "Mira 0.89.5 — fallible storage with nominal errors",
+      "url": "https://github.com/Spyryto/Mira/pull/129",
+      "stato": "integrata",
+      "creata": "2026-11-27T06:14:06Z",
+      "integrata": "2026-11-27T06:23:40Z",
+      "versione": "0.89.5",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 130,
+      "titolo": "Mira 0.89.6 — fallible civil Date with nominal errors",
+      "url": "https://github.com/Spyryto/Mira/pull/130",
+      "stato": "integrata",
+      "creata": "2026-11-27T06:25:59Z",
+      "integrata": "2026-11-27T06:31:21Z",
+      "versione": "0.89.6",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 131,
+      "titolo": "Mira 0.89.7 — shared JSON outcomes and explicit module roots",
+      "url": "https://github.com/Spyryto/Mira/pull/131",
+      "stato": "integrata",
+      "creata": "2026-11-27T06:33:57Z",
+      "integrata": "2026-11-27T06:43:28Z",
+      "versione": "0.89.7",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 132,
+      "titolo": "Mira 0.90 — declarative multifile projects",
+      "url": "https://github.com/Spyryto/Mira/pull/132",
+      "stato": "integrata",
+      "creata": "2026-11-27T06:45:42Z",
+      "integrata": "2026-11-27T06:48:30Z",
+      "versione": "0.90",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 133,
+      "titolo": "Mira 0.91 — independent typed data codecs",
+      "url": "https://github.com/Spyryto/Mira/pull/133",
+      "stato": "integrata",
+      "creata": "2026-11-27T06:50:39Z",
+      "integrata": "2026-11-27T06:56:21Z",
+      "versione": "0.91",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 134,
+      "titolo": "Mira 0.92 — GUI checked",
+      "url": "https://github.com/Spyryto/Mira/pull/134",
+      "stato": "integrata",
+      "creata": "2026-11-27T06:58:36Z",
+      "integrata": "2026-11-27T07:09:00Z",
+      "versione": "0.92",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 135,
+      "titolo": "Mira 0.93 — Checked style layers",
+      "url": "https://github.com/Spyryto/Mira/pull/135",
+      "stato": "integrata",
+      "creata": "2026-11-27T07:11:03Z",
+      "integrata": "2026-11-27T07:21:12Z",
+      "versione": "0.93",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 136,
+      "titolo": "Mira 0.94 — Style safety",
+      "url": "https://github.com/Spyryto/Mira/pull/136",
+      "stato": "integrata",
+      "creata": "2026-11-27T07:22:53Z",
+      "integrata": "2026-11-27T07:27:18Z",
+      "versione": "0.94",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 137,
+      "titolo": "Mira 0.95 — Widget safety",
+      "url": "https://github.com/Spyryto/Mira/pull/137",
+      "stato": "integrata",
+      "creata": "2026-11-27T07:29:50Z",
+      "integrata": "2026-11-27T07:54:55Z",
+      "versione": "0.95",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 138,
+      "titolo": "Mira 0.96 — Declarative contracts",
+      "url": "https://github.com/Spyryto/Mira/pull/138",
+      "stato": "integrata",
+      "creata": "2026-11-27T07:58:10Z",
+      "integrata": "2026-11-27T08:21:15Z",
+      "versione": "0.96",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 139,
+      "titolo": "Mira 0.97 — Scalar variants",
+      "url": "https://github.com/Spyryto/Mira/pull/139",
+      "stato": "integrata",
+      "creata": "2026-11-27T08:24:07Z",
+      "integrata": "2026-11-27T08:33:27Z",
+      "versione": "0.97",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 140,
+      "titolo": "Mira 0.97.1 — Modular scalar variants",
+      "url": "https://github.com/Spyryto/Mira/pull/140",
+      "stato": "integrata",
+      "creata": "2026-11-27T08:35:32Z",
+      "integrata": "2026-11-27T08:40:23Z",
+      "versione": "0.97.1",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 141,
+      "titolo": "Mira 0.98 — Native variants",
+      "url": "https://github.com/Spyryto/Mira/pull/141",
+      "stato": "integrata",
+      "creata": "2026-11-27T08:43:34Z",
+      "integrata": "2026-11-27T08:50:23Z",
+      "versione": "0.98",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 142,
+      "titolo": "Mira 0.99 — Optional record fields",
+      "url": "https://github.com/Spyryto/Mira/pull/142",
+      "stato": "integrata",
+      "creata": "2026-11-27T08:54:01Z",
+      "integrata": "2026-11-27T09:03:16Z",
+      "versione": "0.99",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 143,
+      "titolo": "Mira 0.100 — Safe optional access",
+      "url": "https://github.com/Spyryto/Mira/pull/143",
+      "stato": "integrata",
+      "creata": "2026-11-27T09:05:38Z",
+      "integrata": "2026-11-27T10:06:39Z",
+      "versione": "0.100",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 144,
+      "titolo": "Mira 0.101 — Static presence inference",
+      "url": "https://github.com/Spyryto/Mira/pull/144",
+      "stato": "integrata",
+      "creata": "2026-11-27T10:08:53Z",
+      "integrata": "2026-11-27T10:14:20Z",
+      "versione": "0.101",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 145,
+      "titolo": "Mira 0.102 — Text refinements",
+      "url": "https://github.com/Spyryto/Mira/pull/145",
+      "stato": "integrata",
+      "creata": "2026-11-27T10:17:30Z",
+      "integrata": "2026-11-27T10:42:29Z",
+      "versione": "0.102",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 146,
+      "titolo": "Mira 0.103 — Typed GUI styles",
+      "url": "https://github.com/Spyryto/Mira/pull/146",
+      "stato": "integrata",
+      "creata": "2026-11-27T10:44:49Z",
+      "integrata": "2026-11-27T11:18:14Z",
+      "versione": "0.103",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 147,
+      "titolo": "Mira 0.104 — Composable grammars",
+      "url": "https://github.com/Spyryto/Mira/pull/147",
+      "stato": "integrata",
+      "creata": "2026-11-27T11:21:47Z",
+      "integrata": "2026-11-27T11:35:16Z",
+      "versione": "0.104",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 148,
+      "titolo": "Mira 0.105 — Grammar refinements",
+      "url": "https://github.com/Spyryto/Mira/pull/148",
+      "stato": "integrata",
+      "creata": "2026-11-27T11:39:52Z",
+      "integrata": "2026-11-27T12:28:34Z",
+      "versione": "0.105",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 149,
+      "titolo": "Mira 0.106 — Grammar-powered GUI colors",
+      "url": "https://github.com/Spyryto/Mira/pull/149",
+      "stato": "integrata",
+      "creata": "2026-11-27T12:31:52Z",
+      "integrata": "2026-11-27T12:39:34Z",
+      "versione": "0.106",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 150,
+      "titolo": "Mira 0.107 — List cardinality refinements",
+      "url": "https://github.com/Spyryto/Mira/pull/150",
+      "stato": "integrata",
+      "creata": "2026-11-27T12:43:04Z",
+      "integrata": "2026-11-27T12:53:55Z",
+      "versione": "0.107",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 151,
+      "titolo": "Mira 0.108 — Unified style domains",
+      "url": "https://github.com/Spyryto/Mira/pull/151",
+      "stato": "integrata",
+      "creata": "2026-11-27T12:56:04Z",
+      "integrata": "2026-11-27T13:10:00Z",
+      "versione": "0.108",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 152,
+      "titolo": "Mira 0.109 — Remove legacy GUI styles",
+      "url": "https://github.com/Spyryto/Mira/pull/152",
+      "stato": "aperta",
+      "creata": "2026-11-27T13:14:56Z",
+      "integrata": null,
+      "versione": "0.109",
+      "collocazione": "versione-nel-titolo"
+    },
+    {
+      "numero": 153,
+      "titolo": "Mira Theme: scoped CSS foundation and interactive lab",
+      "url": "https://github.com/Spyryto/Mira/pull/153",
+      "stato": "integrata",
+      "creata": "2026-11-27T16:17:48Z",
+      "integrata": "2026-11-27T16:21:48Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 154,
+      "titolo": "Mira Widget Kit: native switch and percentage slider",
+      "url": "https://github.com/Spyryto/Mira/pull/154",
+      "stato": "aperta",
+      "creata": "2026-11-27T16:21:51Z",
+      "integrata": null,
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 155,
+      "titolo": "Theme Lab: approved Soft Touch Cozy Balanced reference",
+      "url": "https://github.com/Spyryto/Mira/pull/155",
+      "stato": "integrata",
+      "creata": "2026-11-27T16:36:22Z",
+      "integrata": "2026-11-27T16:38:38Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 156,
+      "titolo": "Cozy Balanced: share canonical CSS and palettes with native Mira widgets",
+      "url": "https://github.com/Spyryto/Mira/pull/156",
+      "stato": "integrata",
+      "creata": "2026-11-27T16:41:54Z",
+      "integrata": "2026-11-27T16:48:05Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 157,
+      "titolo": "Native Cozy controls: slider, toggle, tab selector, LED, stepper",
+      "url": "https://github.com/Spyryto/Mira/pull/157",
+      "stato": "integrata",
+      "creata": "2026-11-27T16:51:51Z",
+      "integrata": "2026-11-27T16:53:47Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 158,
+      "titolo": "Fix unstyled Cozy Theme Lab after PWA updates",
+      "url": "https://github.com/Spyryto/Mira/pull/158",
+      "stato": "aperta",
+      "creata": "2026-11-27T16:54:50Z",
+      "integrata": null,
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 159,
+      "titolo": "Professional Cozy: semantic highlighting and offline code typography",
+      "url": "https://github.com/Spyryto/Mira/pull/159",
+      "stato": "aperta",
+      "creata": "2026-11-27T17:37:08Z",
+      "integrata": null,
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 160,
+      "titolo": "Document Projection Lab: structural editing, UX and dogfooding",
+      "url": "https://github.com/Spyryto/Mira/pull/160",
+      "stato": "integrata",
+      "creata": "2026-11-27T18:36:19Z",
+      "integrata": "2026-11-27T19:01:48Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 161,
+      "titolo": "Projection Lab: first structural editing increment",
+      "url": "https://github.com/Spyryto/Mira/pull/161",
+      "stato": "integrata",
+      "creata": "2026-11-27T19:03:54Z",
+      "integrata": "2026-11-27T19:05:43Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 162,
+      "titolo": "Projection Lab: inline editing and checked match suggestions",
+      "url": "https://github.com/Spyryto/Mira/pull/162",
+      "stato": "integrata",
+      "creata": "2026-11-27T19:14:33Z",
+      "integrata": "2026-11-27T19:16:56Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 163,
+      "titolo": "Projection Lab: keep inline input above the mobile keyboard",
+      "url": "https://github.com/Spyryto/Mira/pull/163",
+      "stato": "integrata",
+      "creata": "2026-11-27T19:24:47Z",
+      "integrata": "2026-11-27T19:26:19Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 164,
+      "titolo": "Projection Lab: continuous inline editing across holes",
+      "url": "https://github.com/Spyryto/Mira/pull/164",
+      "stato": "integrata",
+      "creata": "2026-11-27T19:41:08Z",
+      "integrata": "2026-11-27T19:42:26Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 165,
+      "titolo": "Projection Lab: non-restrictive semantic composition",
+      "url": "https://github.com/Spyryto/Mira/pull/165",
+      "stato": "integrata",
+      "creata": "2026-11-27T19:49:17Z",
+      "integrata": "2026-11-27T19:50:40Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 166,
+      "titolo": "Mira Studio: Cozy Functional workspace and discoverable reference",
+      "url": "https://github.com/Spyryto/Mira/pull/166",
+      "stato": "integrata",
+      "creata": "2026-11-27T20:07:37Z",
+      "integrata": "2026-11-27T20:39:24Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 167,
+      "titolo": "Studio: native Mira library and contract reference",
+      "url": "https://github.com/Spyryto/Mira/pull/167",
+      "stato": "integrata",
+      "creata": "2026-11-27T20:40:27Z",
+      "integrata": "2026-11-27T20:47:33Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 168,
+      "titolo": "Studio: permanent Classic and Cozy historical archive",
+      "url": "https://github.com/Spyryto/Mira/pull/168",
+      "stato": "integrata",
+      "creata": "2026-11-27T21:38:55Z",
+      "integrata": "2026-11-27T22:02:22Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 169,
+      "titolo": "Studio IDE: CodeMirror and Mira editor assistance pilot",
+      "url": "https://github.com/Spyryto/Mira/pull/169",
+      "stato": "integrata",
+      "creata": "2026-11-27T22:04:19Z",
+      "integrata": "2026-11-27T22:15:48Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 170,
+      "titolo": "Studio IDE: typed record field completion and hover",
+      "url": "https://github.com/Spyryto/Mira/pull/170",
+      "stato": "integrata",
+      "creata": "2026-11-27T22:14:33Z",
+      "integrata": "2026-11-27T22:28:41Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 171,
+      "titolo": "Studio IDE: named and styled function signatures",
+      "url": "https://github.com/Spyryto/Mira/pull/171",
+      "stato": "integrata",
+      "creata": "2026-11-27T22:29:32Z",
+      "integrata": "2026-11-27T22:38:36Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 172,
+      "titolo": "Studio IDE: compiler-backed lexical parameter completion",
+      "url": "https://github.com/Spyryto/Mira/pull/172",
+      "stato": "integrata",
+      "creata": "2026-11-27T22:37:06Z",
+      "integrata": "2026-11-27T22:44:59Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 173,
+      "titolo": "Studio IDE: persistent multifile workspace and native directory access",
+      "url": "https://github.com/Spyryto/Mira/pull/173",
+      "stato": "integrata",
+      "creata": "2026-11-27T22:46:25Z",
+      "integrata": "2026-11-27T23:03:55Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 174,
+      "titolo": "Mira Studio Desktop: portable Windows x64 distribution",
+      "url": "https://github.com/Spyryto/Mira/pull/174",
+      "stato": "integrata",
+      "creata": "2026-11-27T23:05:18Z",
+      "integrata": "2026-11-28T04:05:49Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 175,
+      "titolo": "Studio IDE: offline libraries, providers and runnable example copies",
+      "url": "https://github.com/Spyryto/Mira/pull/175",
+      "stato": "aperta",
+      "creata": "2026-11-28T04:07:44Z",
+      "integrata": null,
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 176,
+      "titolo": "Kaizen 0: dual-host SDK bootstrap and standalone console/GUI",
+      "url": "https://github.com/Spyryto/Mira/pull/176",
+      "stato": "integrata",
+      "creata": "2026-11-28T07:24:35Z",
+      "integrata": "2026-11-28T08:55:54Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    }
+  ],
+  "questioni": [
+    {
+      "id": "SYN-01",
+      "statoStorico": "A",
+      "origine": "0.1–0.12, discussioni 0.51",
+      "testo": "Grammar Lab: parametrizzare lexer e parser reali, non duplicare una grammatica dimostrativa. Profili serializzabili; mostrare token, AST canonico, diagnostica, output, benchmark e compatibilità. Separare profilo ufficiale e sperimentale. Riferimento: design-notes.md, principi di progetto.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "SYN-02",
+      "statoStorico": "A",
+      "origine": "Grammar Lab",
+      "testo": "Unicode negli identificatori, es. quantità, façade, ç, è; caratteri ammessi, NFC, collisioni, mangling e portabilità. Non accettare indiscriminatamente qualsiasi carattere. Keyword localizzate, delimitatori e altre regole configurabili sono possibilità sperimentali, non sintassi adottata.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "SYN-03",
+      "statoStorico": "A",
+      "origine": "0.1/0.51",
+      "testo": "Operatori personalizzati: dichiarazione statica e come funzioni, precedenza per famiglie o relazione above/below, associatività, conflitti/cicli. Esempio discusso, non valido oggi: ( ** ) :: { precedence: above arithmetic, associativity: right };. Decidere risoluzione e scope, eventuali overload e operatori unari utente. AND/OR/NOT e sezioni sono già implementati, non riproporli come mancanti.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "SYN-04",
+      "statoStorico": "A",
+      "origine": "0.65+",
+      "testo": "Estensioni grammaticali tra moduli: import compile time separato da import di valori, ordine di risoluzione, dipendenze e collisioni, nessuna modifica silenziosa alla grammatica dei consumatori. Pratt parser o precedence climbing sono candidati, non scelta attuata. La grammatica rimane deterministica e non dipendente dai tipi inferiti.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "SYN-05",
+      "statoStorico": "A",
+      "origine": "0.2–0.14",
+      "testo": "Currying/partial application generalizzati, applicazione n-aria uniforme e arità statica quando una funzione passa attraverso variabili. Blocchi multi-parametro e sezioni esistono, pipeline >> resta unaria (con caso nullario documentato); non introdurre automaticamente currying implicito. Sintassi di argomenti omessi (es. join, with \" \") resta alternativa storica da valutare, non requisito.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "SYN-06",
+      "statoStorico": "P",
+      "origine": "0.5–0.10",
+      "testo": "Sezioni complesse, placeholder in espressioni annidate (es. (_ ~ hours >= 1)), riferimenti ripetuti allo stesso hole vs hole distinti. Il blocco {_ | ...} già risolve il caso esplicito di un parametro ripetuto; preservare distinzione record/blocco e scoping. Evitare duplicare sintassi senza vantaggio.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "SYN-07",
+      "statoStorico": "A",
+      "origine": "0.4/Atlas",
+      "testo": "Stringhe e interpolazione, template testuali e formattazione; oggi parte delle etichette resta nell'host. DSL HTML/form e disambiguazione delle graffe se motivati da app, senza parsing type-directed.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "SYN-08",
+      "statoStorico": "P",
+      "origine": "0.59/0.75",
+      "testo": "Disambiguazioni residue: scrutinee record non parentetizzato e chiamate complesse in match, header parametrico non usato ambiguo con annotazione (Box (T);). I casi già risolti con parentesi o regole contestuali non vanno riaperti indiscriminatamente.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "SYN-09",
+      "statoStorico": "A",
+      "origine": "0.1–0.60.2",
+      "testo": "Mangling generale reversibile e anticollisione tra identificatori discorsivi, nomi nativi e riservati JS/PHP. La protezione di alcuni nomi host e la diagnostica delle collisioni esistono; verificare collisioni di maiuscole PHP e identificatori Unicode. Preservare compatibilità di emissione quando utile.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "COMP-01",
+      "statoStorico": "A",
+      "origine": "0.1 e principi",
+      "testo": "Macro/trasformatori procedurali a compile time, protocollo AST/IR canonico, igiene, scope, versionamento e diagnostica delle trasformazioni. Imparare da Nail senza importarne automaticamente architettura o VM. Non imporre una seconda IR o una nuova macchina virtuale senza necessità.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "COMP-02",
+      "statoStorico": "P",
+      "origine": "0.4–0.6",
+      "testo": "Abbassare FieldGet checked a accesso diretto nativo quando è dimostrata presenza/forma del campo; oggi il controllo di campo mancante conserva semantica dell'accessor. Preservare valutazione singola e comportamento unchecked. Misurare prima di eliminare controlli e non confondere accesso ~ con pipeline >>.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "COMP-03",
+      "statoStorico": "A",
+      "origine": "0.77–0.80",
+      "testo": "Ottimizzare l'emissione dopo profiling ripetibile; emissione dominante in alcuni campioni sintetici, non prova causale. Costi di AST/simboli/mangling, dimensione e throughput. Specializzazione/monomorfizzazione di funzioni soltanto se dimostra vantaggio (uguaglianza polimorfica è un caso osservato); evitare bloat.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "COMP-04",
+      "statoStorico": "R",
+      "origine": "discussioni Go",
+      "testo": "Eventuale backend Go con casi concreti, definire semantica, rappresentazioni, interop, concorrenza e packaging; suite differenziale JS/PHP/Go. Non sostituire i target correnti o riscrivere il compilatore Haxe senza motivazione.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "COMP-05",
+      "statoStorico": "R",
+      "origine": "discussioni PHX-VM",
+      "testo": "Possibile backend sperimentale Mira → IR/bytecode PHX-VM, non frontend ufficiale. Funzioni statiche/interi prima, closure/sezioni/pipeline dinamiche e CALL_INDIRECT o specializzazione dopo; parità semantica con JS/PHP. Decisione non presa.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "COMP-06",
+      "statoStorico": "R",
+      "origine": "0.1/Atlas",
+      "testo": "Dogfooding più profondo del compilatore in Mira, eventuale self-hosting. Nessuna esigenza di riscrivere lexer/parser oggi; riusare Haxe e trasformazioni Mira dove concretamente utili.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-01",
+      "statoStorico": "P",
+      "origine": "0.39–0.89",
+      "testo": "Checked opt-in e maturità del checker: criteri per renderlo default, portabilità dei valori, garanzie sulle firme host, inizializzazione ed effetti. Test generativi/proprietà di unificazione, righe, ricorsione, catture e istanziazioni; soundness non dimostrata globalmente. Nessun Dynamic universale per mascherare errori.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-02",
+      "statoStorico": "P",
+      "origine": "0.41/0.49/0.50",
+      "testo": "Aggiornamento di record aperti e nominali, overwrite/aggiunta con vincoli lacks, proiezioni strutturali dentro tipi e nuove dichiarazioni, callback e righe esplicite. Aggiornamenti attuali conservativi; preservare identità e vincoli interni, niente subtyping nominale implicito tra fratelli.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-03",
+      "statoStorico": "P",
+      "origine": "0.43",
+      "testo": "Diagnostica per intervalli completi, più errori con recovery, catene di origine dei vincoli, coordinate LSP zero-based e Unicode, riferimenti multi-file; token anchor e primo errore sono implementati. Integrare con editor e navigazione senza nuovo checker.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-04",
+      "statoStorico": "P",
+      "origine": "0.44/0.47/0.48",
+      "testo": "Espressività delle firme host e annotazioni: firme generiche, righe aperte, tipi opachi, Integer/refinement, eventuale Unit/null ed effetti; distinguere ABI e algebra interna. Valutare annotazione esplicita del risultato dei blocchi e altri contesti di tipo non coperti; tipi funzione pubblici e annotazioni locali già esistono. Non introdurre Unit/null senza semantica e caso d'uso.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-05",
+      "statoStorico": "P",
+      "origine": "0.51–0.57",
+      "testo": "Refinement oltre intervalli numerici con AND: predicati generali, OR/!=, testo non vuoto, vincoli in campi/liste, relazioni tra campi; conservare l'esito tripartito prova/violazione/incertezza. Definire linguaggio dei predicati, non un solver generale indiscriminato.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-06",
+      "statoStorico": "P",
+      "origine": "0.52–0.56",
+      "testo": "Prove di divisibilità, modulo, intervalli non limitati e divisori prossimi a zero; propagazione dei fatti attraverso espressioni/narrowing e intermedi non portabili, guardie selettive. Non attribuire garanzie Integer dopo perdita di precisione. Codec Integer e refinement per host/RPC restano da integrare.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-07",
+      "statoStorico": "A",
+      "origine": "0.57/0.62",
+      "testo": "Validazione ricorsiva di record/liste, messaggi strutturati/localizzati, composizione e accumulo errori, integrazione con form e GUI. Risultati fallibili numerici e match sono già presenti; generalizzazione non implementata.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-08",
+      "statoStorico": "P",
+      "origine": "0.58–0.64",
+      "testo": "Tipi somma: match contestuale con scrutinee già noto, inferenza bidirezionale dei callback, pattern più ricchi/annidati quando utili; tipi somma ricorsivi diretti regolari implementati, mutua ricorsione tra dichiarazioni, ricorsione non regolare e tipi nominali non somma ricorsivi restano aperti. Non promettere terminazione.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-09",
+      "statoStorico": "P",
+      "origine": "0.60–0.64",
+      "testo": "Generici espliciti: ricorsione, vincoli sui parametri, alias arbitrari (Box (T) :: T), refinement parametrici e proiezione strutturale parametrica. Record/liste nominali parametrici e somme regolari esistono. Valutare astrazioni sulle operazioni solo da casi concreti; niente typeclass generale implicita.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TYPE-10",
+      "statoStorico": "A",
+      "origine": "0.85–0.89",
+      "testo": "Option e Result comuni, identità nominale condivisa, import/re-export nei contratti indipendenti; distinguere assenza, errori prevedibili e violazioni invarianti. Migrazione compatibile di JSON, Date e Storage e dell'envelope ABI. Vedi consolidation-089.md. Non dichiarare già disponibile un prelude comune.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "NUM-01",
+      "statoStorico": "A",
+      "origine": "0.42/0.55/0.89.3",
+      "testo": "Politica di Number: divisione per zero (Infinity/NaN JS vs eccezione PHP), possibile fdiv oppure errore esplicito, finitezza, overflow oltre interi sicuri, rounding, precisione, signed zero e serializzazione. Non normalizzare tutti i Number con cast/guardie; decisione da motivare. Uguaglianza int/float e resto frazionario sono risolti nel perimetro portabile dalla 0.89.2–0.89.3.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "NUM-02",
+      "statoStorico": "V",
+      "origine": "0.89.2–0.89.3",
+      "testo": "Estendere test differenziali ai limiti, casi non finiti, operazioni miste e firme host dopo la decisione NUM-01; misurare wrapper polimorfico e fmod. Matrice finita esistente non è prova formale né benchmark.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "NUM-03",
+      "statoStorico": "A",
+      "origine": "0.34/0.89",
+      "testo": "Denaro/compensi: politica di arrotondamento, rappresentazione esatta (centesimi Integer o altro), validazioni di dominio. La tariffa fissa e la moltiplicazione Number del pilota sono dimostrative; nessun tipo Decimal già deciso.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "DATA-01",
+      "statoStorico": "A",
+      "origine": "0.4/Atlas/0.32",
+      "testo": "Collezioni portabili più ricche: sort, groupBy, traversal, count e accesso indicizzato dove oggi restano capability host. Definire stabilità dell'ordinamento, comparatori, chiavi e tipi di ritorno; usare select per filtro e collect per trasformazione (decisione Smalltalk già adottata).",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "DATA-02",
+      "statoStorico": "P",
+      "origine": "0.31–0.32",
+      "testo": "Immutabilità semantica vs copia superficiale, record vuoti e liste vuote PHP, chiavi numeriche, alias e mutabilità dei valori provenienti da host; regole di uguaglianza strutturale non adottate. Valutare rappresentazioni solo se esigenze applicative le richiedono.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "DATA-03",
+      "statoStorico": "V/R",
+      "origine": "0.32–0.34",
+      "testo": "Benchmark liste/record immutabili (100, 1000, 10000, 100000 elementi), append ripetuto O(n²) nel modello di copia, builder mutabile interno O(n) ammortizzato, structural sharing/HAMT/persistent vector, fusioni di trasformazioni o mutazioni non osservabili. Nessun nuovo contenitore deciso; PHP copy-on-write non equivale a costo zero.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "MOD-01",
+      "statoStorico": "P",
+      "origine": "0.65–0.70",
+      "testo": "Riferimento qualificato nelle espressioni, uso di alias di modulo e risoluzione di conflitti tra nomi discorsivi e selettori. Import selettivi, rinomina, import completo e riesportazione statica esistono; distinguere sintassi proposta non adottata (namespace puntato PR #95).",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "MOD-02",
+      "statoStorico": "A",
+      "origine": "0.74–0.76",
+      "testo": "Import/re-export nei contratti indipendenti, dipendenze tra tipi pubblici, composizione di contratti e più implements, export aggiuntivi del provider (oggi vietati). Valutare compatibilità direzionale/subtyping delle firme, non sostituire la verifica delle implementazioni con confronto di stringhe. Identità pubblica stabile e analisi senza provider sono già implementate.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "MOD-03",
+      "statoStorico": "P",
+      "origine": "0.65–0.79",
+      "testo": "Precisare moduli senza interface, punto di ingresso esplicito, inizializzazione ed effetti top-level, cicli tra moduli e compatibilità legacy. Scope piatti, identità logiche, privacy e firme opzionali sono scelte confermate; non imporre annidamento o annotazioni obbligatorie.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "MOD-04",
+      "statoStorico": "A",
+      "origine": "0.77–0.80",
+      "testo": "Compilazione incrementale/separata, riuso delle interfacce, cache completa e invalidazione corretta: sorgenti realmente letti, fingerprint pubblico, provider, host, binding, target, opzioni, versione compiler e dipendenze grammaticali. Report e impatto inverso conservativo esistono ma l'analisi resta whole-program. Distinguere modifica privata, modifica ABI pubblico e collegamento. Misurare prima di progettare cache.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "MOD-05",
+      "statoStorico": "P/V",
+      "origine": "0.70.1–0.80",
+      "testo": "Tree shaking più preciso con effetti inizializzatori, purezza, specializzazione e import; pruning conservativo opt-in implementato. Verificare miglioramenti su progetti reali e non alterare inizializzazione osservabile o guardie. Profiling su più dimensioni, warmup e mediane.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "MOD-06",
+      "statoStorico": "A",
+      "origine": "0.89",
+      "testo": "Configurazione dichiarativa multifile, composizione dei manifest host e binding senza glue specifico di ogni app, diagnostica di duplicati e conflitti, percorsi logici, build per target. Riutilizzare resolver/report; pacchetti/versioni/lockfile e package manager sono rinviati, non prerequisiti della 0.90.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "GUI-01",
+      "statoStorico": "P",
+      "origine": "0.15–0.25",
+      "testo": "GUI checked: tipi per view, componenti, stili, binding, modello, messaggi e callback, eliminazione controlli runtime quando provati. Oggi GUI descrittiva e runtime validate; il pilota recente usa HTML/JS per UI.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "GUI-02",
+      "statoStorico": "P",
+      "origine": "0.19–0.25",
+      "testo": "Portare specializzazione e updater nel percorso di compilazione, analisi statica delle dipendenze e riuso di IR/AST. Oggi pass Studio separato, prepara/recompila slot prima del mount, non tutto al compile time. Ridurre allocazioni di descrittori, valutazioni di view e confronti ridondanti; mantenere fallback generico esplicito.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "GUI-03",
+      "statoStorico": "P",
+      "origine": "0.23–0.33",
+      "testo": "Specializzazione di stato annidato, liste keyed, componenti dinamici e rami condizionali; partizione ibrida ricorsiva e più generale, row/grid/decorazioni/argomenti trasformati. Oggi partizione conservativa alla radice e stato annidato generico. Nessun wrapper DOM artificiale.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "GUI-04",
+      "statoStorico": "V",
+      "origine": "0.26–0.29",
+      "testo": "Esperimento Text.data e nodi testo persistenti: misure comparabili e convenienza su device lenti, memoria/paint e costo di mount; CSS content-visibility e altezza ricordata non equivalgono a virtualizzazione. Valutare virtualizzazione/cache delle sezioni fuori viewport e rendering DOM più fine soltanto dopo misure. PR #48 sperimentale ancora aperta, non integrare senza verifica del main.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "GUI-05",
+      "statoStorico": "P",
+      "origine": "0.33",
+      "testo": "Identità dei dati e componenti: key stabili, duplicati, focus/caret, reinserimento, reset e riordino; key esplicite già implementate, valutare ergonomia automatica soltanto se semantica stabile (non contatore di ogni render). Specializzazione keyed e prestazioni grandi liste ancora aperte.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "GUI-06",
+      "statoStorico": "A",
+      "origine": "0.15–0.34",
+      "testo": "Catalogo controlli e componenti: form completi, select/checkbox e altri input dove mancanti, validazione, navigazione/routing, responsive layout, dialoghi/notifiche, temi, SVG/grafici e accessibilità. CSS arbitrario/HTML raw, animazioni e lifecycle non sono approvati automaticamente: precisare limiti di sicurezza e comportamento. Verificare ciò che già esiste prima di aggiungere duplicati.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "GUI-07",
+      "statoStorico": "V",
+      "origine": "0.16–0.33",
+      "testo": "Safari/iPhone fisico: tastiera, focus, caret, IME, riordino, touch, scroll e prestazioni; test Chromium/DOM simulato non sostituiscono prova reale. Ripetere benchmark su iPhone e browser smart TV con medesimi carichi, layout/paint/FPS, memoria, latenza di digitazione e punto di pareggio mount/update.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "GUI-08",
+      "statoStorico": "P",
+      "origine": "0.23/0.35",
+      "testo": "Coerenza commit stato/DOM, errori inattesi durante commit, cancellazione/lifecycle e smontaggio; validazione preventiva esiste, non rollback transazionale di effetti esterni o DOM arbitrari. Composizione stato/effetti tipizzata, evitare framework pesante.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-01",
+      "statoStorico": "P",
+      "origine": "0.3/0.44/0.81",
+      "testo": "Extern/adapter ergonomici, dichiarazione import host, eventuale use Host, generazione di firme da TypeScript o API native, verificare firme e conversioni ai confini. Manifest tipizzato e scope già presenti; non è sandbox, niente ABI universale o runtime reflection per default.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-02",
+      "statoStorico": "A",
+      "origine": "0.35/0.89",
+      "testo": "Effetti tipizzati e loro risposte: messaggi somma, payload/reply legati al contratto, composizione e concorrenza, cancellation, ordine/staleness, errori e lifecycle. Runtime 0.35 gestisce descrizioni/risposte, ma purezza e tipi non sono verificati globalmente. Valutare integrazione GUI e checker prima di adottare un sistema generale di effect types.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-03",
+      "statoStorico": "P",
+      "origine": "0.36–0.46",
+      "testo": "RPC generato da contratti moderni, host method signatures, validatori per tipi oltre sottoinsieme wire, errori strutturati, version negotiation e compatibilità; registri espliciti e validazione JS/PHP esistono. Non accesso a callable arbitrari, non esposizione automatica di tutte le funzioni.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-04",
+      "statoStorico": "P",
+      "origine": "0.84–0.85",
+      "testo": "JSON/codec: encoder, decoder riutilizzabili da tipi, identità nominali, somme, refinement, versionamento e migrazioni, separazione del validatore puro da effects/RPC, eliminazione della duplicazione dei provider e degli envelope ad hoc. Definire formato wire, limiti, duplicati, null/record vuoti e chiavi numeriche; non un codec universale prematuro.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-05",
+      "statoStorico": "R",
+      "origine": "0.83",
+      "testo": "Text: grafemi, normalizzazione Unicode, confronto/ordinamento locale e interpolazione/formattazione, soltanto se richiesti. Code point e confronto esatto già definiti.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-06",
+      "statoStorico": "P",
+      "origine": "0.86",
+      "testo": "Date: operazioni fallibili tipizzate, Integer nelle firme, eventuali mesi, istanti, durata, timezone e Clock esplicito; distinguere data civile da istante. Nessuna dipendenza implicita dall'ora corrente.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-07",
+      "statoStorico": "P",
+      "origine": "0.87",
+      "testo": "Storage: Option/Result, versionamento dei dati, collezioni, transazioni, durabilità, concorrenza, backup, cifratura e sincronizzazione dove necessarie. IndexedDB o storage remoto richiedono contratto asincrono, non sostituzione trasparente del servizio sincrono. Directory fidata PHP e namespace browser non sono protezioni universali.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-08",
+      "statoStorico": "P",
+      "origine": "0.88–0.89.1",
+      "testo": "HTTP: tipi di errore strutturati, POST/parametri/header/credenziali, binario, retry e policy di timeout/cancellazione. URL dinamici solo con modello esplicito di trust/SSRF; oggi GET a endpoint fidato, PHP sincrono e timeout inattività, JS deadline. Completezza oltre Content-Length e framing malformati non garantita. Non implementare un event loop PHP solo per parità nominale.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "HOST-09",
+      "statoStorico": "R",
+      "origine": "discussioni concorrenza",
+      "testo": "Concorrenza e parallelismo cross-target: distinguere worker/Promise JS, eventuale AMPHP/server PHP e Go futuro. Partire dalle capacità native con adapter; non promettere semantica comune senza casi concreti. Nessun scheduler universale deciso.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TOOL-01",
+      "statoStorico": "A",
+      "origine": "0.30/0.65/0.89",
+      "testo": "Workspace multifile: gestione sorgenti/moduli, cartelle, import, manifest, binding, build, salvataggio e riapertura del progetto. PWA/IndexedDB candidato, non scelta definitiva. Offline, import/export e backup senza perdere modifiche; non solo editor di un file.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TOOL-02",
+      "statoStorico": "A",
+      "origine": "0.39/0.43, discussioni IDE",
+      "testo": "Un motore di analisi riusato da Mira Studio e LSP/VS Code: diagnostica continua senza salvataggio, completamento semantico, tipi al cursore, go-to-definition, find references, rename e assistenza import. Misurare latenza/cancellazione e invalidazione. Non duplicare parser/type checker; CodeMirror 6 e Monaco erano alternative, non decisione definitiva.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TOOL-03",
+      "statoStorico": "A",
+      "origine": "0.3/Atlas",
+      "testo": "Formatter, linter, refactoring, test runner e debug: mapping sorgente-generato più preciso, stack trace, breakpoint/step, DAP eventuale, ispezione valori e tipi. Coordinate e generated locations esistono in parte; non promettere debugger completo.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TOOL-04",
+      "statoStorico": "A",
+      "origine": "discussioni IDE",
+      "testo": "Inspector moldable in stile Pharo/Roassal con IntelliSense ispirato a Dart: viste contestuali static/live, grafi AST/tipi/moduli, estensioni tramite funzioni tipizzate o altra sintassi da decidere; D3/JS, SVG prima di Canvas se utile, riuso nativo e riscrittura solo motivata. Atlas/Module Explorer sono basi, non IDE completo.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TOOL-05",
+      "statoStorico": "P",
+      "origine": "0.1–0.82",
+      "testo": "Manuale vivo: language tour e cookbook, esempi eseguibili e versionati, storia dal primo commit, motivazioni/alternative, grafi e architettura interattiva, collegamenti profondi, indice/ricerca e navigazione mobile. Reference/catalogo, laboratori e quaderno esistono; non duplicare fonti, evitare solo Markdown. Valutare cache delle rappresentazioni vs generazione dinamica da misure reali.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TOOL-06",
+      "statoStorico": "V",
+      "origine": "0.6/0.29",
+      "testo": "Prestazioni Studio su sorgenti grandi (oltre 50 KB segnalato), editor e rendering delle sezioni non visibili, fullscreen, memoria e responsiveness su smartphone e PC lenti. Verificare cache/offline/update service worker reale e che nuova CI verde porti al deploy effettivo; evitare perdita di lavoro durante aggiornamenti.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "TOOL-07",
+      "statoStorico": "P",
+      "origine": "0.80+",
+      "testo": "Introspezione compilatore: tracing per fase, grafi dipendenze/contratti e tipi, timeline di build e benchmark interattivi, evidenza di fallback. Profili e report esistono; correlare sorgenti, errori e rappresentazioni, senza eseguire codice utente non fidato nel thread UI.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "APP-01",
+      "statoStorico": "P",
+      "origine": "0.34–0.46/0.89",
+      "testo": "Registro lezioni utile nella vita reale: più lezioni, tariffa modificabile, validazione, calendario, ricerca, stato pagamento, schema/versioning, persistenza/backup e sync; non migrare o sovrascrivere automaticamente i piloti. Full-stack SQLite locale e import singolo sono esperimenti verificati, non prodotto. Altri dogfood proposti: Studio, LiveDoc, registro concerti e ricevute.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "APP-02",
+      "statoStorico": "A",
+      "origine": "0.36/0.89",
+      "testo": "Deploy PHP reale: hosting con FTP da CI o soluzione alternativa, ambiente di staging, configurazione privata, rollback, segreti, accessi e monitoraggio. GitHub Pages è frontend statico; non prova backend pubblico. Prima di dati reali: auth, autorizzazione per utente, protezione richieste, CORS esplicito, TLS, backup, audit e policy privacy.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "APP-03",
+      "statoStorico": "A",
+      "origine": "discussioni MiraHost",
+      "testo": "Desktop/WebView leggero, iniziare JS mantenendo scelta PHP/HTML/htmx locale quando serve. WebView2/WebKit, bridge host asincrono, lifecycle, packaging portabile, avvio, hot reload, sicurezza e aggiornamenti. Valutare host disaccoppiato dal linguaggio e modalità JS/PHP/ibrida, interop JSON/stdin o server locale. Nessuna piattaforma definitivamente selezionata; non assumere PHP distribuito senza dipendenze su ogni OS.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "APP-04",
+      "statoStorico": "R",
+      "origine": "0.15 e MiraHost",
+      "testo": "GUI desktop nativa o altri target: riuso della semantica view se motivato, non framework cross-platform proprietario per principio. Verificare risorse, distribuzione e parità funzionale prima di estendere.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "QA-01",
+      "statoStorico": "V",
+      "origine": "0.1–0.89.3",
+      "testo": "Benchmark compilazione/throughput (righe/s e complessità), esecuzione, byte generati, dimensione runtime, allocazioni e RAM. Separare startup, warmup, emissione, mount, paint e I/O. Confronto nativo equivalente, mediane/dispersione, hardware/versioni; non inferire speedup da campioni singoli o tempi zero.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "QA-02",
+      "statoStorico": "V",
+      "origine": "0.32–0.89.3",
+      "testo": "Costi specifici: collezioni, key/reconciliation, accessors, specializzazione GUI, validatori JSON/RPC, envelope Result, guardie, confronto polimorfico, fmod, build moduli. Nessuna dichiarazione di zero-cost senza misure. Misurare anche dimensioni dei programmi generati e possibili duplicazioni.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "QA-03",
+      "statoStorico": "V",
+      "origine": "0.36–0.89.3",
+      "testo": "Matrice reale OS/browser/host: Chromium CI, Safari/iPhone e TV fisici, Windows/macOS per CLI/host, versioni PHP supportate. Offline/service worker, recupero dopo refresh, errori di rete/archivio, test negativi e integrativi. Non estendere supporto dichiarato oltre verifiche.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "QA-04",
+      "statoStorico": "A",
+      "origine": "0.1–1.0",
+      "testo": "Criteri di stabilità pre-1.0, compatibilità sorgente/ABI/schema, release e deprecazioni, riproducibilità e versioni dipendenze; aggiornare CI quando necessario. Verificare ogni modifica JS/PHP/Studio prima del merge; documentare incompatibilità, senza bloccare miglioramenti pre-1.0.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "QA-05",
+      "statoStorico": "V",
+      "origine": "PR storiche",
+      "testo": "PR #36 (0.17 stili), #37 (0.18 benchmark), #48 (0.26 Text.data), #75 (0.51 refinement/congiunzione) risultano ancora aperte al controllo. Confrontare diff col main, distinguere superseded da eventuale contributo utile, chiudere motivatamente solo dopo verifica. Non mergiarle in blocco. La vecchia sintassi & non sostituisce AND/OR/NOT concordati.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "QA-06",
+      "statoStorico": "A",
+      "origine": "documentazione",
+      "testo": "Mantenere indice e stato delle questioni aperte aggiornati quando una PR risolve una voce; fonte unica, link ai test e decisioni; classificare nuovi Markdown nel catalogo della provenienza. Evitare che le sezioni storiche vengano scambiate per stato attuale.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "S-01",
+      "statoStorico": "S",
+      "origine": "0.1+",
+      "testo": "Mira autonomo, compilatore in Haxe, parser manuale modulare e resolver separato, target JS/PHP. Non riaprire come se fossero ancora indecisi.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "S-02",
+      "statoStorico": "S",
+      "origine": "0.2–0.14",
+      "testo": "Sezioni, blocchi multi-parametro/nullari, closure, pipeline >>, accesso ~ e precedenza, record/liste, valori locali immutabili e condizioni lazy. La generalizzazione delle sezioni/currying è distinta.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "S-03",
+      "statoStorico": "S",
+      "origine": "0.15–0.34",
+      "testo": "GUI incrementale, stili/grid, binding, specializzazione sperimentale, ibrido automatico, anteprima/ispettore, CSS contenimento, liste native, update immutabile, chiavi stabili e persistenza locale. Rimangono i limiti GUI/DATA/APP elencati, non la mancanza assoluta delle feature.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "S-04",
+      "statoStorico": "S",
+      "origine": "0.35–0.46",
+      "testo": "Effetti asincroni pilota, HTTP locale, RPC registrato, contratti e schema derivato, validazione runtime; non ancora effetti totalmente tipizzati o deploy produttivo.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "S-05",
+      "statoStorico": "S",
+      "origine": "0.39–0.64",
+      "testo": "Inferenza, row polymorphism/lacks, ricorsione di funzioni, polimorfismo locale, ScalarEq, diagnostica a token, firme host, annotazioni, nominalità, proiezione, refinement, Integer, narrowing, guardie selettive, validazione fallibile, somme e match, generici e ricorsione regolare diretta. I limiti sono TYPE/NUM, non nuove proposte duplicate.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "S-06",
+      "statoStorico": "S",
+      "origine": "0.65–0.82",
+      "testo": "Moduli isolati/piatti, export/import/alias, firme pubbliche opzionali, opacità/re-export, pruning conservativo, contratti indipendenti, provider statici, analisi senza provider, identità stabile, report e fingerprint, confronto dipendenze e profiling, capability scoped e Host Module Lab. Cache, qualificazione e composizione restano MOD.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    },
+    {
+      "id": "S-07",
+      "statoStorico": "S",
+      "origine": "0.83–0.89.3",
+      "testo": "Servizi Text/JSON/Result/Date/Storage/HTTP, import app checked e correzioni di troncamento/retry, Chromium reale, uguaglianza numerica portabile e resto frazionario. Vedi consolidation-089.md per versioni, PR, run e limiti.",
+      "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md"
+    }
+  ],
+  "questioniPerVersione": {
+    "0.1": [
+      "SYN-01",
+      "SYN-02",
+      "SYN-03",
+      "SYN-04",
+      "SYN-09",
+      "COMP-01",
+      "COMP-06",
+      "GUI-04",
+      "GUI-07",
+      "TOOL-03",
+      "TOOL-05",
+      "TOOL-06",
+      "QA-01",
+      "QA-02",
+      "QA-03",
+      "QA-04",
+      "QA-05",
+      "QA-06",
+      "S-01"
+    ],
+    "0.12": [
+      "SYN-01"
+    ],
+    "0.51": [
+      "SYN-01",
+      "SYN-03",
+      "TYPE-05",
+      "TYPE-06",
+      "TYPE-07"
+    ],
+    "0.50": [
+      "SYN-03",
+      "TYPE-02",
+      "TYPE-05"
+    ],
+    "0.65": [
+      "SYN-04",
+      "MOD-01",
+      "MOD-02",
+      "MOD-03",
+      "MOD-05",
+      "MOD-06",
+      "TOOL-01",
+      "S-06"
+    ],
+    "0.2": [
+      "SYN-05",
+      "SYN-06",
+      "S-02"
+    ],
+    "0.14": [
+      "SYN-05",
+      "S-02"
+    ],
+    "0.5": [
+      "SYN-06",
+      "COMP-05"
+    ],
+    "0.10": [
+      "SYN-06"
+    ],
+    "0.4": [
+      "SYN-07",
+      "SYN-09",
+      "COMP-02",
+      "DATA-01"
+    ],
+    "0.59": [
+      "SYN-08"
+    ],
+    "0.75": [
+      "SYN-08"
+    ],
+    "0.58": [
+      "SYN-08",
+      "TYPE-08",
+      "TYPE-09"
+    ],
+    "0.60.2": [
+      "SYN-09"
+    ],
+    "0.6": [
+      "COMP-02",
+      "TOOL-06"
+    ],
+    "0.19": [
+      "COMP-02",
+      "GUI-02",
+      "GUI-03",
+      "GUI-05"
+    ],
+    "0.77": [
+      "COMP-03",
+      "MOD-04",
+      "MOD-05",
+      "TOOL-07"
+    ],
+    "0.80": [
+      "COMP-03",
+      "MOD-04",
+      "MOD-05",
+      "TOOL-07"
+    ],
+    "0.48": [
+      "COMP-04",
+      "TYPE-04"
+    ],
+    "0.39": [
+      "TYPE-01",
+      "TYPE-02",
+      "TYPE-03",
+      "TYPE-04",
+      "TOOL-02",
+      "S-05"
+    ],
+    "0.89": [
+      "TYPE-01",
+      "TYPE-10",
+      "NUM-03",
+      "MOD-06",
+      "HOST-02",
+      "TOOL-01",
+      "APP-01",
+      "APP-02"
+    ],
+    "0.41": [
+      "TYPE-02"
+    ],
+    "0.49": [
+      "TYPE-02"
+    ],
+    "0.43": [
+      "TYPE-03",
+      "TOOL-01",
+      "TOOL-02",
+      "TOOL-03",
+      "TOOL-04"
+    ],
+    "0.44": [
+      "TYPE-04",
+      "HOST-01",
+      "HOST-03",
+      "HOST-04"
+    ],
+    "0.47": [
+      "TYPE-04"
+    ],
+    "0.57": [
+      "TYPE-05",
+      "TYPE-07"
+    ],
+    "0.52": [
+      "TYPE-06"
+    ],
+    "0.56": [
+      "TYPE-06"
+    ],
+    "0.62": [
+      "TYPE-07"
+    ],
+    "0.64": [
+      "TYPE-08",
+      "TYPE-09",
+      "MOD-01",
+      "S-05"
+    ],
+    "0.60": [
+      "TYPE-09"
+    ],
+    "0.85": [
+      "TYPE-10",
+      "HOST-04"
+    ],
+    "0.81": [
+      "TYPE-10",
+      "HOST-01",
+      "HOST-04",
+      "HOST-05",
+      "HOST-06",
+      "HOST-07",
+      "HOST-08"
+    ],
+    "0.42": [
+      "NUM-01",
+      "NUM-02",
+      "NUM-03"
+    ],
+    "0.55": [
+      "NUM-01"
+    ],
+    "0.89.3": [
+      "NUM-01",
+      "NUM-02",
+      "MOD-06",
+      "HOST-02",
+      "TOOL-01",
+      "QA-01",
+      "QA-02",
+      "QA-03",
+      "S-07"
+    ],
+    "0.89.2": [
+      "NUM-02"
+    ],
+    "0.34": [
+      "NUM-03",
+      "DATA-03",
+      "GUI-06",
+      "HOST-07",
+      "APP-01",
+      "S-03"
+    ],
+    "0.32": [
+      "DATA-01",
+      "DATA-02",
+      "DATA-03",
+      "QA-02"
+    ],
+    "0.31": [
+      "DATA-01",
+      "DATA-02",
+      "DATA-03"
+    ],
+    "0.70": [
+      "MOD-01"
+    ],
+    "0.74": [
+      "MOD-02"
+    ],
+    "0.76": [
+      "MOD-02"
+    ],
+    "0.79": [
+      "MOD-03"
+    ],
+    "0.70.1": [
+      "MOD-05"
+    ],
+    "0.15": [
+      "GUI-01",
+      "GUI-05",
+      "GUI-06",
+      "GUI-08",
+      "APP-04",
+      "S-03"
+    ],
+    "0.25": [
+      "GUI-01",
+      "GUI-02",
+      "GUI-04"
+    ],
+    "0.108": [
+      "GUI-01",
+      "GUI-06",
+      "TOOL-01",
+      "TOOL-02",
+      "TOOL-04"
+    ],
+    "0.23": [
+      "GUI-03",
+      "GUI-08"
+    ],
+    "0.33": [
+      "GUI-03",
+      "GUI-05",
+      "GUI-07"
+    ],
+    "0.26": [
+      "GUI-04"
+    ],
+    "0.29": [
+      "GUI-04",
+      "TOOL-06"
+    ],
+    "0.16": [
+      "GUI-07"
+    ],
+    "0.35": [
+      "GUI-08",
+      "HOST-02",
+      "HOST-09",
+      "S-04"
+    ],
+    "0.3": [
+      "HOST-01",
+      "TOOL-03"
+    ],
+    "0.36": [
+      "HOST-03",
+      "APP-02",
+      "QA-03"
+    ],
+    "0.46": [
+      "HOST-03",
+      "APP-01",
+      "S-04"
+    ],
+    "0.84": [
+      "HOST-04"
+    ],
+    "0.83": [
+      "HOST-05",
+      "S-07"
+    ],
+    "0.86": [
+      "HOST-06"
+    ],
+    "0.87": [
+      "HOST-07"
+    ],
+    "0.88": [
+      "HOST-08"
+    ],
+    "0.89.1": [
+      "HOST-08"
+    ],
+    "0.30": [
+      "TOOL-01"
+    ],
+    "0.82": [
+      "TOOL-05",
+      "S-06"
+    ],
+    "0.38": [
+      "APP-03",
+      "APP-04"
+    ]
+  },
+  "questioniPerRamo": {
+    "ramo-r1": [
+      "GUI-02",
+      "GUI-03",
+      "GUI-05",
+      "COMP-02"
+    ],
+    "ramo-r2": [
+      "DATA-01",
+      "DATA-02",
+      "DATA-03"
+    ],
+    "ramo-r3": [
+      "APP-01",
+      "NUM-03",
+      "HOST-07"
+    ],
+    "ramo-r4": [
+      "APP-02"
+    ],
+    "ramo-r5": [
+      "TYPE-05",
+      "TYPE-06",
+      "TYPE-07"
+    ],
+    "ramo-r6": [
+      "TYPE-08",
+      "TYPE-09",
+      "SYN-08"
+    ],
+    "ramo-r7": [
+      "MOD-04",
+      "MOD-05",
+      "COMP-03",
+      "TOOL-07"
+    ],
+    "ramo-r8": [
+      "MOD-06"
+    ],
+    "ramo-r9": [
+      "HOST-02",
+      "HOST-09",
+      "GUI-08"
+    ],
+    "ramo-r10": [
+      "HOST-04",
+      "HOST-05",
+      "HOST-06",
+      "HOST-07",
+      "HOST-08",
+      "TYPE-10"
+    ],
+    "ramo-r11": [
+      "SYN-01",
+      "SYN-02",
+      "SYN-04"
+    ],
+    "ramo-r12": [
+      "SYN-03"
+    ],
+    "ramo-r13": [
+      "COMP-01"
+    ],
+    "ramo-r14": [
+      "COMP-04"
+    ],
+    "ramo-r15": [
+      "COMP-05"
+    ],
+    "ramo-r16": [
+      "TOOL-04"
+    ],
+    "ramo-r17": [
+      "TYPE-03",
+      "TOOL-01",
+      "TOOL-02",
+      "TOOL-03",
+      "TOOL-04"
+    ],
+    "ramo-r18": [
+      "APP-03",
+      "APP-04"
+    ],
+    "ramo-r19": [
+      "COMP-06"
+    ],
+    "ramo-r20": [
+      "GUI-04",
+      "GUI-07",
+      "TOOL-06",
+      "QA-01",
+      "QA-02",
+      "QA-03"
+    ],
+    "ramo-pr-36": [],
+    "ramo-pr-37": [],
+    "ramo-pr-48": [
+      "GUI-04"
+    ],
+    "ramo-pr-75": [
+      "SYN-03",
+      "TYPE-05"
+    ],
+    "ramo-pr-86": [
+      "TYPE-08"
+    ],
+    "ramo-pr-95": [
+      "MOD-01"
+    ],
+    "ramo-pr-152": [
+      "GUI-01"
+    ],
+    "ramo-pr-154": [
+      "GUI-06"
+    ],
+    "ramo-pr-158": [],
+    "ramo-pr-159": [],
+    "ramo-pr-175": [
+      "TOOL-01",
+      "TOOL-02"
+    ],
+    "ramo-piano-093": [
+      "HOST-02"
+    ],
+    "ramo-piano-094": [
+      "TOOL-01",
+      "MOD-06"
+    ],
+    "ramo-funzioni": [
+      "SYN-05",
+      "SYN-06"
+    ],
+    "ramo-sintassi": [
+      "SYN-07",
+      "SYN-09"
+    ],
+    "ramo-checker": [
+      "TYPE-01",
+      "TYPE-02",
+      "TYPE-03",
+      "TYPE-04"
+    ],
+    "ramo-numeri": [
+      "NUM-01",
+      "NUM-02",
+      "NUM-03"
+    ],
+    "ramo-moduli": [
+      "MOD-01",
+      "MOD-02",
+      "MOD-03",
+      "MOD-05",
+      "MOD-06"
+    ],
+    "ramo-controlli": [
+      "GUI-01",
+      "GUI-05",
+      "GUI-06",
+      "GUI-08"
+    ],
+    "ramo-docs": [
+      "TOOL-05",
+      "TOOL-03",
+      "QA-04",
+      "QA-05",
+      "QA-06"
+    ],
+    "ramo-interop": [
+      "HOST-01",
+      "HOST-03",
+      "HOST-04",
+      "TYPE-04"
+    ]
+  },
+  "prPerRamo": {
+    "ramo-r1": [],
+    "ramo-r2": [],
+    "ramo-r3": [],
+    "ramo-r4": [],
+    "ramo-r5": [],
+    "ramo-r6": [],
+    "ramo-r7": [],
+    "ramo-r8": [],
+    "ramo-r9": [],
+    "ramo-r10": [],
+    "ramo-r11": [],
+    "ramo-r12": [],
+    "ramo-r13": [],
+    "ramo-r14": [],
+    "ramo-r15": [],
+    "ramo-r16": [],
+    "ramo-r17": [],
+    "ramo-r18": [],
+    "ramo-r19": [],
+    "ramo-r20": [],
+    "ramo-pr-36": [
+      36
+    ],
+    "ramo-pr-37": [
+      37
+    ],
+    "ramo-pr-48": [
+      48
+    ],
+    "ramo-pr-75": [
+      75
+    ],
+    "ramo-pr-86": [
+      86
+    ],
+    "ramo-pr-95": [
+      95
+    ],
+    "ramo-pr-152": [
+      152
+    ],
+    "ramo-pr-154": [
+      154
+    ],
+    "ramo-pr-158": [
+      158
+    ],
+    "ramo-pr-159": [
+      159
+    ],
+    "ramo-pr-175": [
+      175
+    ],
+    "ramo-piano-093": [],
+    "ramo-piano-094": [
+      173
+    ],
+    "ramo-funzioni": [],
+    "ramo-sintassi": [],
+    "ramo-checker": [],
+    "ramo-numeri": [],
+    "ramo-moduli": [],
+    "ramo-controlli": [],
+    "ramo-docs": [],
+    "ramo-interop": []
+  }
+}
