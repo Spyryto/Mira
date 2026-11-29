@@ -41,6 +41,9 @@ test('real knowledge excerpt: same graph and narrative on JS/PHP, undated propos
   assert.deepEqual(r.narrative.map(n=>n.id),["pr-126","pr-127","pr-128","pr-129","pr-130","pr-131","pr-132","pr-133","pr-134","proposal-HOST-02","proposal-TOOL-01","pr-135","pr-136","pr-173"]);
   const props=r.graph.nodes.filter(n=>n.id.startsWith('proposal-'));
   assert.equal(props.length,2);
+  assert.equal(r.graph.nodes.length,24);
+  assert.equal(r.graph.edges.length,34);
+  assert.deepEqual(r.graph.nodes.filter(n=>n.id.startsWith('pr-')).map(n=>n.value.value.number),[126,127,128,129,130,131,132,133,134,135,136,173]);
   for(const p of props)assert.ok(!Object.hasOwn(p.value.value,'mergedAt'));
   assert.ok(r.graph.edges.some(e=>e.source==='pr-173'&&e.target==='proposal-TOOL-01'));
 });
