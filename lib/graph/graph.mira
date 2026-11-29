@@ -54,8 +54,8 @@ duplicate node ids: ids ([Node Id]) -> [Node Id] =
     then (append: id, to: duplicates) else duplicates
   }, from: [];
 duplicate edge ids: ids ([Edge Id]) -> [Edge Id] =
-  fold: ids, with: {duplicates, id |
-    matches = select: ids, with: {other | text equal: other, to: id};
+  fold: ids, with: {duplicates ([Edge Id]), id (Edge Id) |
+    matches = select: ids, with: {other (Edge Id) | same edge id: other, as: id};
     if ((graph count: matches) > 1 AND NOT (has edge id: duplicates, value: id))
     then (append: id, to: duplicates) else duplicates
   }, from: [];
