@@ -112,6 +112,10 @@
     "docs/studio-ide.md": {
       "kind": "ai_assisted",
       "note": "Documentazione del pilota IDE, limiti e scelte architetturali redatti con assistenza IA."
+    },
+    "docs/knowledge/README.md": {
+      "kind": "ai_assisted",
+      "note": "Documentazione del pilot Knowledge Graph redatta durante lo sviluppo assistito."
     }
   },
   "generatedSections": {
