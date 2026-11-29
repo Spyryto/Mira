@@ -1,0 +1,102 @@
+# Static, indexed neighborhood browser. The graph is the only domain input.
+# Identity encoding and HTML escaping are boundary primitives, not graph logic.
+# Higher-order lookup parameter types are inferred from application and annotated
+# callback elements: explicit function-type annotations are not supported yet.
+knowledge id text: id (Node Id) -> Text = id;
+knowledge anchor: id (Node Id) -> Text = anchor key: (knowledge id text: id);
+
+knowledge category: e (Knowledge Entity) -> Text =
+  match: e {
+    version: {v | "Version"}, merged: {v | "Merged"},
+    proposal: {v | "Proposal"}, source: {v | "Source"},
+    symbol: {v | "Symbol"}, occurrence: {v | "Occurrence"},
+    feature: {v | "Feature"}
+  };
+
+knowledge relation label: r (Knowledge Relation) -> Text =
+  match: r {
+    narrative: {| "Narrative"}, implements: {| "Implements"},
+    documents: {| "Documents"}, resumes: {| "Resumes"},
+    successor: {| "Successor"}, contains: {| "Contains"},
+    references: {| "References"}, exposes: {| "Exposes"},
+    illustrates: {| "Illustrates"}
+  };
+
+# An occurrence is identified by its original coordinates, not its opaque key.
+knowledge short title: e (Knowledge Entity) -> Text =
+  match: e {
+    version: {v | v ~ description}, merged: {v | v ~ title},
+    proposal: {v | v ~ title}, source: {v | v ~ file},
+    symbol: {v | v ~ selector},
+    occurrence: {v | join text: [(v ~ file), ":", (show number: (v ~ line)), ":", (show number: (v ~ column)), " · ", (v ~ kind)]},
+    feature: {v | v ~ title}
+  };
+
+knowledge node category: n (Graph Node (Knowledge Entity)) -> Text = knowledge category: (n ~ value);
+knowledge node title: n (Graph Node (Knowledge Entity)) -> Text = knowledge short title: (n ~ value);
+
+knowledge node link: id (Node Id), nodes: lookup -> Text =
+  join text: (collect: (id >> lookup), with: {n (Graph Node (Knowledge Entity)) |
+    join text: ["<a class=\"kg-neighbor\" href=\"#", (knowledge anchor: id), "\">", (escape html: (knowledge node title: n)), "</a>"]
+  });
+
+knowledge edge row: e (Graph Edge (Knowledge Relation)), other: id (Node Id), nodes: lookup -> Text =
+  join text: [
+    "<li><span class=\"kg-relation\">", (knowledge relation label: (e ~ relation)), "</span> ",
+    (knowledge node link: id, nodes: lookup), "</li>"
+  ];
+
+knowledge extra link: e (Knowledge Entity) -> Text =
+  match: e {
+    version: {v | ""}, merged: {v | ""}, proposal: {v | ""},
+    source: {v | ""}, feature: {v | ""},
+    symbol: {v | join text: ["<p><a href=\"../usage/#", (fragment key: (join text: ["usage-", (v ~ identity)])), "\">Frammenti nel Usage Index</a></p>"]},
+    occurrence: {v | join text: ["<p>Chiamante: ", (escape html: (v ~ caller)), "</p><p><a href=\"../usage/#", (fragment key: (join text: ["usage-", (v ~ symbolId)])), "\">Contesto nel Usage Index</a></p>"]}
+  };
+
+knowledge card: n (Graph Node (Knowledge Entity)), nodes: lookup, incoming: ins, outgoing: outs -> Text =
+  () >> {|
+    id = node identifier: n;
+    incoming edges = id >> ins;
+    outgoing edges = id >> outs;
+    join text: [
+      "<details class=\"kg-node\" data-category=\"", (knowledge node category: n), "\"><summary>",
+      (escape html: (knowledge node title: n)), " <small>",
+      (show number: (length of: incoming edges)), " in · ", (show number: (length of: outgoing edges)), " out</small></summary>",
+      "<div class=\"kg-detail\" id=\"", (knowledge anchor: id), "\">",
+      (knowledge extra link: (n ~ value)),
+      "<h4>Relazioni entranti</h4><ul>",
+      (join text: (collect: incoming edges, with: {e (Graph Edge (Knowledge Relation)) | knowledge edge row: e, other: (edge source: e), nodes: lookup})),
+      "</ul><h4>Relazioni uscenti</h4><ul>",
+      (join text: (collect: outgoing edges, with: {e (Graph Edge (Knowledge Relation)) | knowledge edge row: e, other: (edge target: e), nodes: lookup})),
+      "</ul></div></details>"
+    ]
+  };
+
+knowledge section: category (Text), cards: cards ([Graph Node (Knowledge Entity)]), nodes: lookup, incoming: ins, outgoing: outs -> Text =
+  join text: [
+    "<details class=\"kg-category\"><summary>", (escape html: category), " · ", (show number: (length of: cards)), "</summary>",
+    (join text: (collect: cards, with: {n (Graph Node (Knowledge Entity)) | knowledge card: n, nodes: lookup, incoming: ins, outgoing: outs})),
+    "</details>"
+  ];
+
+knowledge page: g (Graph (Knowledge Entity, Knowledge Relation)) -> Text =
+  () >> {|
+    nodes = g ~ nodes;
+    edges = g ~ edges;
+    lookup = index: nodes, by: (node identifier: _);
+    ins = index: edges, by: (edge target: _);
+    outs = index: edges, by: (edge source: _);
+    groups = index: nodes, by: (knowledge node category: _);
+    join text: [
+      "<p class=\"eyebrow\">MIRA / DOCUMENTAZIONE / KNOWLEDGE GRAPH</p><h1>Knowledge Graph</h1>",
+      "<p>Apri una categoria e un nodo per seguire le relazioni in entrambe le direzioni.</p>",
+      "<div class=\"stats\"><div><strong>", (show number: (length of: nodes)), "</strong>nodi</div><div><strong>", (show number: (length of: edges)), "</strong>archi</div></div>",
+      "<p class=\"meta\">Nucleo storico pilota e riferimenti statici del corpus attuale. I collegamenti non sono una traccia di esecuzione.</p>",
+      (join text: (collect: ["Feature", "Symbol", "Source", "Occurrence", "Version", "Merged", "Proposal"], with: {category (Text) |
+        knowledge section: category, cards: (category >> groups), nodes: lookup, incoming: ins, outgoing: outs
+      }))
+    ]
+  };
+
+knowledge html = knowledge page: combined knowledge;

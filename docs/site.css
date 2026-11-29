@@ -11,3 +11,6 @@
 
 /* Usage Index: source excerpts retain whitespace, with local scrolling on mobile. */
 .usage-group{min-width:0;overflow-wrap:anywhere}.usage-occurrence{margin:1rem 0;padding-top:.75rem;border-top:1px solid var(--line);min-width:0}.usage-location{overflow-wrap:anywhere;margin:.3rem 0}.usage-code{max-width:100%;overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:.6rem;padding:.5rem;font: .85rem/1.6 ui-monospace,monospace;white-space:pre}.usage-line{display:block;width:max-content;min-width:100%;padding-right:.5rem}.usage-line.focus{background:var(--soft);border-left:3px solid var(--green)}.usage-number{display:inline-block;min-width:3.5em;color:var(--muted);text-align:right;padding-right:.8em;user-select:none}.usage-line code{font:inherit}
+
+/* Knowledge graph: a navigable neighborhood, not a full-screen hairball. */
+.kg-category,.kg-node{min-width:0;overflow-wrap:anywhere}.kg-node{padding:.65rem;margin:.5rem 0}.kg-node summary{font-weight:550}.kg-node summary small{font-weight:400}.kg-detail{padding:.5rem .25rem;scroll-margin-top:1rem}.kg-detail ul{padding-left:1.1rem}.kg-detail ul:empty::before{content:"Nessuna";color:var(--muted)}.kg-detail li{margin:.35rem 0}.kg-relation{color:var(--green);font-size:.82rem;font-weight:650;margin-right:.35rem}.kg-detail:target{border-left:3px solid var(--green);padding-left:.65rem}
