@@ -2796,3 +2796,15 @@ result = state: {amount: 65, active: true, tab: "A", count: 0}, view: (cozy view
     program.replace('with: {amount: v}','with: {amount: "bad"}')
   ])assert.throws(()=>check(gui+bad),undefined,bad);
 });
+
+
+test('Core Lists: length returns Integer and shares cardinality facts with refinements',()=>{
+  const source='Small :: [Number] where (length of: _) >= 1 AND (length of: _) <= 3; Count :: Integer where _ >= 1 AND _ <= 3; Exact :: Integer where _ == 2; xs (Small) = [1,2]; n = length of: xs; length fn = (length of: _); generic length: items = length of: items; bounded length: items (Small) -> Count = length of: items; exact (Exact) = length of: [1,2]; empty = length of: [];';
+  const t=check(source);
+  assert.equal(t.n,'Integer');assert.equal(t.empty,'Integer');assert.equal(t.exact,'Exact');
+  assert.match(t['generic length:'],/Integer$/);assert.match(t['length fn'],/Integer$/);
+  assert.throws(()=>check('bad = length of: "abc";'));
+  assert.throws(()=>check('bad = length of: {a: 2};'));
+  assert.throws(()=>check('Exact :: Integer where _ == 2; bad (Exact) = length of: [1];'));
+  assert.throws(()=>check('Exact :: Integer where _ == 2; unknown: items ([Number]) -> Exact = length of: items;'));
+});

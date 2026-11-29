@@ -1044,3 +1044,15 @@ test('select filters and collect transforms; removed collect:if: is not native',
     assert.notEqual(compileError('result = collect: [1, 2, 3], if: (_ > 1);',target).status,0);
   }
 });
+
+
+test('Core Lists: length is native, immutable, section-compatible and guarded',()=>{
+  const source='xs = [1,2,3]; count items = (length of: _); result = [(length of: []), (length of: xs), (length of: ["a","b"]), (xs >> count items), (length of: (append: 4, to: xs)), (length of: xs)];';
+  for(const target of ['js','php']){
+    assert.deepEqual(JSON.parse(run(source,target)),[0,3,2,3,4,3]);
+    assert.match(compile('result = length of: [1,2];',target),target==='js'?/items\.length/:/count\(\$items\)/);
+    assert.throws(()=>run('result = length of: "abc";',target),/length of: expects a list/);
+    assert.throws(()=>run('result = length of: {a: 2};',target),/length of: expects a list/);
+    assert.notEqual(compileError('length of: x = x; result = 1;',target).status,0);
+  }
+});
