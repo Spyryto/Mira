@@ -14,6 +14,7 @@ class Compiler {
     public static function parse(source:String, ?host:HostEnvironment,
         ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile):Array<Definition> {
         final types = new Map<String,mira.types.Type>();
+        final aliases = new Map<String,mira.syntax.AliasTemplate>();
         final moduleTypes = new Map<String,Map<String,mira.types.Type>>();
         final bindings = new Map<String,Array<mira.resolve.ImportBinding>>();
         // Trust the typed GUI ABI only for the exact library implementation.
@@ -30,7 +31,7 @@ class Compiler {
             if (path == "lib/gui-typed-styles.mira") importedTypedStyles = text != null && text == haxe.Resource.getString("lib/gui-typed-styles.mira");
             return text;
         };
-        final definitions = Modules.collect(source, trackedRead, entry,types,moduleTypes,interfaceData == null ? null : interfaceData.publicTypes,bindings,visibility,interfaceData == null ? null : interfaceData.reexports,interfaceData == null ? null : interfaceData.edges,providers,allowContracts,allowUnbound);
+        final definitions = Modules.collect(source, trackedRead, entry,types,moduleTypes,interfaceData == null ? null : interfaceData.publicTypes,bindings,visibility,interfaceData == null ? null : interfaceData.reexports,interfaceData == null ? null : interfaceData.edges,providers,allowContracts,allowUnbound,null,aliases);
         if (interfaceData != null) interfaceData.moduleTypes = moduleTypes;
         if (profile != null) profile.mark("collect");
         final groups = new Map<String,Array<Definition>>();
@@ -48,7 +49,7 @@ class Compiler {
             final key = definition.modulePath == null ? "" : definition.modulePath;
             final locals = definition.isFunction() ? definition.parameters : [];
             final localTypes = key == "" ? types : moduleTypes.get(key);
-            definition.body = new ExpressionParser(definition.bodyTokens, scopes.get(key), locals, false, null, origins,localTypes).parse();
+            definition.body = new ExpressionParser(definition.bodyTokens, scopes.get(key), locals, false, null, origins,localTypes,key == "" ? aliases : null).parse();
         }
         final result = [for (definition in definitions) definition.canonical()];
         if (gui || importedGui || importedTypedStyles) for (definition in result) {

@@ -2887,3 +2887,42 @@ test('public contracts support nested function signatures and reject conflicting
   }
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test('transparent aliases: parameterized, nested, nominal identity, local annotations and multiple instantiations',()=>{
+ const source='Node Id :: Text; Edge Id :: Text; Position := Node Id; Predicate (T) := (T) -> Boolean; Transform (A,B) := (A) -> B; Values (T) := [T]; Entry (T) := {value: T}; Number Predicate := Predicate (Number); positive (Number Predicate) = {x | x > 0}; nonempty (Predicate (Text)) = {x | x != ""}; numbers (Values (Number)) = [1,2]; item (Entry (Text)) = {value:"ok"}; n (Position) = "node"; apply (A,B): value (A), with: f (Transform (A,B)) -> B = value >> f; result = apply: 3, with: positive; local result = () >> {| f (Number Predicate) = {x | x > 0}; 2 >> f};';
+ const t=check(source);
+ assert.equal(t.result,'Boolean');assert.equal(t['local result'],'Boolean');assert.equal(t.n,'Node Id');assert.equal(t.numbers,'[Number]');
+ assert.equal(t.positive,'(Number) -> Boolean');assert.equal(t.nonempty,'(Text) -> Boolean');
+});
+
+test('transparent aliases reject unknown, cyclic, duplicate, reserved and incompatible types',()=>{
+ for(const source of [
+  'A := A; result = 1;',
+  'A := B; B := A; result = 1;',
+  'A := Number; A := Text; result = 1;',
+  'A := Number; A :: Text; result = 1;',
+  'A :: Number; A := Text; result = 1;',
+  'Number := Text; result = 1;',
+  'P (T) := (T) -> Boolean; x (P) = {n | true};',
+  'P (T) := (T) -> Boolean; x (P (Number,Text)) = {n | true};',
+  'P (T) := (T) -> Boolean; x (P (Number)) = {n | n+1};',
+  'Node Id :: Text; Edge Id :: Text; Position := Node Id; e (Edge Id) = "x"; n (Position) = e;',
+  'module A; interface P := Number; implementation result = 1;',
+  'module A; P := Number; result = 1;'
+ ])assert.throws(()=>check(source),undefined,source);
+});
+
+test('transparent aliases: identical checked emission and execution on JS/PHP',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-type-alias-'));
+ try {
+  const file=join(dir,'program.mira');
+  const aliased="Predicate (T) := (T) -> Boolean;\nNumber Predicate := Predicate (Number);\npositive (Number Predicate) = {x | x > 0};\nresult = select: [-2, 0, 3, 7], with: positive;\n";
+  const expanded='positive ((Number) -> Boolean) = {x | x > 0}; result = select: [-2, 0, 3, 7], with: positive;';
+  for(const target of ['js','php']){
+   const build=source=>{writeFileSync(file,source);return spawnSync('node',['dist/mira.cjs',file,target,'--checked'],{encoding:'utf8'})};
+   const a=build(aliased), b=build(expanded);assert.equal(a.status,0,a.stderr);assert.equal(b.status,0,b.stderr);assert.equal(a.stdout,b.stdout);
+   const r=target==='js'?spawnSync('node',['-e',a.stdout+'\nconsole.log(JSON.stringify(result));'],{encoding:'utf8'}):spawnSync('php',['-r',a.stdout.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+   assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),[3,7]);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
