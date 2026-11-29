@@ -1,0 +1,34 @@
+# Knowledge-specific types: proposals have no date, PRs have a merge date.
+Version Info :: {number: Text, description: Text};
+Merged PR Info :: {number: Integer, title: Text, mergedAt: Text, url: Text};
+Proposal Info :: {code: Text, title: Text, description: Text, source: Text};
+Knowledge Entity :: KVersion (Version Info) | KMerged (Merged PR Info) | KProposal (Proposal Info);
+Knowledge Relation :: Narrative | Implements | Resumes | Successor;
+
+knowledge title: e (Knowledge Entity) -> Text =
+  match: e {
+    kversion: {v | v ~ description},
+    kmerged: {p | p ~ title},
+    kproposal: {p | p ~ title}
+  };
+
+narrative relation: r (Knowledge Relation) -> Boolean =
+  match: r {
+    narrative: {| true},
+    implements: {| false},
+    resumes: {| false},
+    successor: {| false}
+  };
+
+narrative graph: g (Graph (Knowledge Entity, Knowledge Relation)) -> Graph (Knowledge Entity, Knowledge Relation) =
+  make graph: (g ~ nodes), edges: (select: (g ~ edges), with: {e | narrative relation: (e ~ relation)});
+
+# The graph determines which entries appear in the narrative. IDs and
+# ordering are stable; the traversal starts at the explicit root.
+narrative view: g (Graph (Knowledge Entity, Knowledge Relation)), from: root (Node Id) =
+  () >> {|
+    ids = reachable: (narrative graph: g), from: root;
+    collect: ids, with: {id |
+      {id: id, titles: (collect: (find nodes: g, by: id), with: {n | knowledge title: (n ~ value)})}
+    }
+  };

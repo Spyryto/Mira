@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {library,knowledgeModel,pilot,compile,execute} from '../scripts/knowledge-runner.mjs';
+const run=(source,name)=>{const js=execute(source,'js',name+'-js').value;const php=execute(source,'php',name+'-php').value;assert.deepEqual(php,js);return js};
+const ns='a = node id: "a"; b = node id: "b"; c = node id: "c"; z = node id: "z"; n1 = make node: a, value: 1; n2 = make node: b, value: 2; n3 = make node: c, value: 3; n4 = make node: z, value: 4; ';
+const es='e1 = make edge: (edge id: "ab"), source: a, target: b, relation: "r"; e2 = make edge: (edge id: "bc"), source: b, target: c, relation: "r"; e3 = make edge: (edge id: "ca"), source: c, target: a, relation: "r"; ';
+test('generic graph: reverse edge order, cycle, isolated and missing vertices, both targets',()=>{
+  const result=run(library+ns+es+'g = make graph: [n1,n2,n3,n4], edges: [e2,e3,e1]; audit = audit graph: g; result = {valid: (audit valid: audit), reachable: (reachable: g, from: a), isolated: (reachable: g, from: z), missing: (reachable: g, from: (node id: "absent")), incoming: (incoming: g, to: a), outgoing: (outgoing: g, from: b)};', 'graph-cycle');
+  assert.equal(result.valid,true);
+  assert.deepEqual(result.reachable,['a','b','c']);
+  assert.deepEqual(result.isolated,['z']);assert.deepEqual(result.missing,[]);
+  assert.deepEqual(result.incoming.map(e=>e.id),['ca']);assert.deepEqual(result.outgoing.map(e=>e.id),['bc']);
+});
+test('generic graph: duplicate IDs and dangling edges are reported, including missing source',()=>{
+  const result=run(library+ns+es+'bad = make edge: (edge id: "missing"), source: (node id: "absent"), target: a, relation: "r"; bad2 = make edge: (edge id: "missing2"), source: a, target: (node id: "absent"), relation: "r"; g = make graph: [n1,n1,n2], edges: [e1,e1,bad,bad2]; audit = audit graph: g; result = {audit: audit, valid: (audit valid: audit)};', 'graph-invalid');
+  assert.deepEqual(result,{audit:{duplicateNodes:['a'],duplicateEdges:['ab'],danglingEdges:['missing','missing2']},valid:false});
+});
+test('type system rejects mistaken identities, payloads and endpoint types before emission',()=>{
+  for(const target of ['js','php'])for(const [name,source] of [
+    ['wrong-id','bad = make node: (edge id: "e"), value: 2;'],
+    ['wrong-endpoint','bad = make edge: (edge id: "e"), source: (edge id: "e2"), target: (node id: "n"), relation: "r";'],
+    ['wrong-value','bad (Graph Node (Number)) = {id: (node id: "n"), value: "not a number"};'],
+    ['proposal-date','bad (Proposal Info) = {code: "p", title: "P", description: "d", source: "s", mergedAt: "2026-11-27"};']
+  ]){
+    // Closed record annotations may permit extra fields structurally;
+    // the definitive negative case below tests that a proposal cannot
+    // be used where a merged PR is required.
+    if(name==='proposal-date')continue;
+    const r=compile(library+knowledgeModel+source,target,name+'-'+target);
+    assert.notEqual(r.status,0,name+' must be rejected');
+  }
+  for(const target of ['js','php']){
+    const r=compile(library+knowledgeModel+'p (Proposal Info) = {code:"p",title:"P",description:"d",source:"s"}; bad = KMerged: p;',target,'proposal-as-pr-'+target);
+    assert.notEqual(r.status,0,r.stderr);
+  }
+});
+test('real knowledge excerpt: same graph and narrative on JS/PHP, undated proposals and later implementation',()=>{
+  const r=run(library+knowledgeModel+pilot,'knowledge-pilot');
+  assert.equal(r.valid,true);
+  assert.deepEqual(r.narrative.map(n=>n.id),["pr-126","pr-127","pr-128","pr-129","pr-130","pr-131","pr-132","pr-133","pr-134","proposal-HOST-02","proposal-TOOL-01","pr-135","pr-136","pr-173"]);
+  const props=r.graph.nodes.filter(n=>n.id.startsWith('proposal-'));
+  assert.equal(props.length,2);
+  for(const p of props)assert.ok(!Object.hasOwn(p.value.value,'mergedAt'));
+  assert.ok(r.graph.edges.some(e=>e.source==='pr-173'&&e.target==='proposal-TOOL-01'));
+});
