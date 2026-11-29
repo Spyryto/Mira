@@ -2808,3 +2808,11 @@ test('Core Lists: length returns Integer and shares cardinality facts with refin
   assert.throws(()=>check('Exact :: Integer where _ == 2; bad (Exact) = length of: [1];'));
   assert.throws(()=>check('Exact :: Integer where _ == 2; unknown: items ([Number]) -> Exact = length of: items;'));
 });
+
+
+test('Core Lists: any/all infer Boolean and reject non-Boolean predicates',()=>{
+  const t=check('Small :: [Number] where (length of: _) <= 3; xs (Small) = [1,2]; a = any: xs, satisfies: (_ > 1); b = all: ["a","b"], satisfy: (_ != ""); pred = (any: _, satisfies: (_ > 0)); empty = all: [], satisfy: {_ | false};');
+  for(const name of ['a','b','empty'])assert.equal(t[name],'Boolean');
+  assert.match(t.pred,/Boolean$/);
+  for(const source of ['a = any: [1], satisfies: {x | x};','a = all: [1], satisfy: {x | "yes"};','a = any: "x", satisfies: {x | true};','a = all: [1], satisfy: {x (Text) | true};'])assert.throws(()=>check(source),undefined,source);
+});

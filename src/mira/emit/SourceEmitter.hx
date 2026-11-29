@@ -592,6 +592,8 @@ class SourceEmitter {
                 case Php: "((static function($items) { if (!is_array($items) || !array_is_list($items)) throw new \\RuntimeException('length of: expects a list'); return count($items); }))(" + value + ")";
             };
         }
+        final any = selector == "any:satisfies:";
+        final quantifier = any || selector == "all:satisfy:";
         final append = selector == "append:to:";
         final fold = selector == "fold:with:from:";
         final map = selector == "map:with:" || selector == "collect:with:";
@@ -605,6 +607,7 @@ class SourceEmitter {
                 final body = if (append) 'return [...items, item];'
                     else if (fold) 'return items.reduce((acc, item) => callback(acc, item), seed);'
                     else if (map) 'return items.map(item => callback(item));'
+                    else if (quantifier) 'return items.' + (any ? 'some' : 'every') + '(item => { const keep = callback(item); if (typeof keep !== "boolean") throw new Error("Expected Boolean predicate"); return keep; });'
                     else 'return items.filter(item => { const keep = callback(item); '
                         + 'if (typeof keep !== "boolean") throw new Error("Expected Boolean predicate"); return '
                         + (remove ? '!keep' : 'keep') + '; });';
@@ -617,6 +620,7 @@ class SourceEmitter {
                 final body = if (append) "$items[] = $item; return $items;"
                     else if (fold) "return array_reduce($items, $callback, $seed);"
                     else if (map) "return array_map($callback, $items);"
+                    else if (quantifier) "foreach ($items as $item) { $keep = $callback($item); if (!is_bool($keep)) throw new \\RuntimeException('Expected Boolean predicate'); if (" + (any ? "$keep" : "!$keep") + ") return " + (any ? "true" : "false") + "; } return " + (any ? "false" : "true") + ";"
                     else "return array_values(array_filter($items, static function($item) use ($callback) { "
                         + "$keep = $callback($item); if (!is_bool($keep)) throw new \\RuntimeException('Expected Boolean predicate'); return "
                         + (remove ? "!$keep" : "$keep") + "; }));";
