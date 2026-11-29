@@ -2838,7 +2838,7 @@ test('explicit function types: value, higher-order parameter, returned closure, 
  assert.match(t['make adder:'],/Number.*->.*Number.*->.*Number/);
  assert.match(t.nested,/Number.*->.*Number/);
  assert.doesNotThrow(()=>check('transform (T,U): value (T), with: f ((T) -> U) -> U = value >> f; result = transform: 2, with: {n | n > 0};'));
- assert.doesNotThrow(()=>check('f ({run: (Number) -> Number}) = {run: {x | x + 1}}; result = 2 >> (f ~ run);'));
+ assert.doesNotThrow(()=>check('f ({run: (Number) -> Number}) = {run: {x | x + 1}}; callback = f ~ run; result = 2 >> callback;'));
  assert.doesNotThrow(()=>check('result = 2 >> {x | local ((Number) -> Number) = {y | y + x}; 3 >> local};'));
 });
 
