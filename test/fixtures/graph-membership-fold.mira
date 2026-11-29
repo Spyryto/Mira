@@ -1,0 +1,5 @@
+has node id: ids ([Node Id]), value: wanted (Node Id) -> Boolean =
+  fold: ids, with: {found (Boolean), id (Node Id) | found OR (same node id: id, as: wanted)}, from: false;
+has edge id: ids ([Edge Id]), value: wanted (Edge Id) -> Boolean =
+  fold: ids, with: {found (Boolean), id (Edge Id) | found OR (same edge id: id, as: wanted)}, from: false;
+
