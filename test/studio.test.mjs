@@ -2692,3 +2692,19 @@ test('Knowledge Graph joins current code evidence and historical pilot with JS/P
  assert.ok(nodes.has('pr-126'));assert.ok(nodes.has('proposal-TOOL-01'));
  assert.ok(edges.some(e=>e.source==='pr-173'&&e.target==='proposal-TOOL-01'));
 });
+
+
+test('Knowledge Graph neighborhood HTML is generated in checked Mira on JS and PHP',async()=>{
+ const {buildKnowledgeGraph}=await import('../scripts/build-knowledge-graph.mjs');
+ const usage=JSON.parse(read('docs/usage/data.json')),report=JSON.parse(read('docs/knowledge/graph.json'));
+ const {html,...php}=buildKnowledgeGraph(root,bridge,usage,'php',true);
+ assert.deepEqual(php,report);
+ const {html:js}=buildKnowledgeGraph(root,bridge,usage,'js',true);
+ assert.equal(js,html);
+ assert.equal((html.match(/class="kg-node"/g)||[]).length,report.graph.nodes.length);
+ assert.equal((html.match(/class="kg-neighbor"/g)||[]).length,2*report.graph.edges.length);
+ const ids=new Set([...html.matchAll(/id="(node-[A-Za-z0-9_-]+)"/g)].map(m=>m[1]));
+ assert.equal(ids.size,report.graph.nodes.length);
+ for(const m of html.matchAll(/href="#(node-[A-Za-z0-9_-]+)"/g))assert.ok(ids.has(m[1]),m[1]);
+ assert.match(html,/usage-native%3Aindex%3Aby%3A/);
+});

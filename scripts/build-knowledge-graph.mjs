@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
-export function buildKnowledgeGraph(root,compiler,index,target='js'){
+export function buildKnowledgeGraph(root,compiler,index,target='js',withView=false){
  const read=path=>readFileSync(resolve(root,path),'utf8');
- const source=['lib/graph/graph.mira','docs/knowledge/model.mira','docs/knowledge/pilot.mira','docs/knowledge/usage.mira'].map(read).join('\n');
+ const source=['lib/graph/graph.mira','docs/knowledge/model.mira','docs/knowledge/pilot.mira','docs/knowledge/usage.mira',...(withView?['docs/knowledge/view.mira']:[])].map(read).join('\n');
  const manifest=JSON.parse(read('catalog/manifest.json'));
  const input={
   'indexed files':index.files.map(f=>({file:f.file,sha256:f.sha256,revision:f.revision??''})),
@@ -18,16 +18,25 @@ export function buildKnowledgeGraph(root,compiler,index,target='js'){
  let report;
  if(target==='php'){
   const prefix=String.raw`$GLOBALS["__miraHost"] = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
-$GLOBALS["__miraHost"]["join text:"] = static fn($parts) => implode("", $parts);`;
+$GLOBALS["__miraHost"]["join text:"] = static fn($parts) => implode("", $parts);
+$GLOBALS["__miraHost"]["anchor key:"] = static fn($value) => "node-" . rtrim(strtr(base64_encode($value), "+/", "-_"), "=");
+$GLOBALS["__miraHost"]["fragment key:"] = static fn($value) => rawurlencode($value);
+$GLOBALS["__miraHost"]["escape html:"] = static fn($value) => str_replace("&#039;", "&#39;", htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8"));
+$GLOBALS["__miraHost"]["show number:"] = static fn($value) => (string)$value;`;
   const header=/^<\?php\s*declare\(strict_types=1\);/;
   if(!header.test(compiled.output))throw Error('Missing generated PHP strict-types header');
-  const code=compiled.output.replace(header,'declare(strict_types=1);\n'+prefix)+'\necho json_encode($combinedResult, JSON_THROW_ON_ERROR);';
+  const code=compiled.output.replace(header,'declare(strict_types=1);\n'+prefix)+(withView?'\n$combinedResult["html"] = $knowledgeHtml;':'')+'\necho json_encode($combinedResult, JSON_THROW_ON_ERROR);';
   const run=spawnSync('php',['-r',code],{input:JSON.stringify(input),encoding:'utf8',maxBuffer:32*1024*1024,timeout:60000});
   if(run.error||run.status!==0)throw Error('Knowledge PHP: '+[run.error?.message,run.stderr].filter(Boolean).join('\n'));
   report=JSON.parse(run.stdout);
  }else{
-  const context={__miraHost:{...input,'join text:':parts=>parts.join('')}};
-  report=JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(combinedResult)',context,{timeout:30000}));
+  const context={__miraHost:{...input,'join text:':parts=>parts.join(''),
+   'anchor key:':value=>'node-'+Buffer.from(value,'utf8').toString('base64url'),
+   'fragment key:':value=>encodeURIComponent(value).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase()),
+   'escape html:':value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"),
+   'show number:':value=>String(value)
+  }};
+  report=JSON.parse(runInNewContext(compiled.output+(withView?'\nJSON.stringify({...combinedResult,html:knowledgeHtml})':'\nJSON.stringify(combinedResult)'),context,{timeout:30000}));
  }
  if(!report.valid)throw Error('Knowledge graph integrity: '+JSON.stringify(report.audit));
  return {schemaVersion:1,revision:index.revision,...report};
