@@ -13,7 +13,7 @@ import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {openWorkspaceStorage,key as workspaceStorageKey,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,key as workspaceStorageKey,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 const $=id=>document.getElementById(id);
 // Mount once, before initializing CodeMirror inside the native editor slot.
@@ -55,10 +55,14 @@ densitySelect.onchange=()=>{applyDensity(densitySelect.value);try{localStorage.s
 
 
 const initial='double: x (Number) -> Number = x * 2;\nitems = [1, 2, 3];\nresult = collect: items, with: {x | double: x};';
-let workspace,localSession=null,localError='';
+let workspace,localSession=null,localError='',selectedProject='';
+const projectSelectionKey='mira-ide:selected-project:v1';
 try{
  if(desktopEnabled)workspace={format:1,active:'App.mira',files:[{path:'App.mira',source:''}]};
- else{localSession=openWorkspaceStorage(localStorage,initial);workspace=localSession.workspace;}
+ else{
+  try{selectedProject=sessionStorage.getItem(projectSelectionKey)||'';}catch{}
+  localSession=openWorkspaceStorage(localStorage,initial,projectStorageKey(selectedProject));workspace=localSession.workspace;
+ }
 }catch(error){localError=error.message;workspace={format:1,active:'programma.mira',files:[{path:'programma.mira',source:initial}]};}
 const states=new Map();let folder=null,baseline=new Map(),diskBusy=false,desktopError='';
 const saved=get(workspace,workspace.active).source;
@@ -418,9 +422,53 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
    if(!button){button=document.createElement('button');button.type='button';button.id=action.id;
     workspaceButtons.set(action.id,button);$('workspace-actions').append(button);}
    if(button.textContent!==action.label)button.textContent=action.label;
-   button.disabled=!action.enabled||(diskBusy&&['save-disk','open-folder','import-project'].includes(action.id));button.hidden=!action.visible;
+   button.disabled=!action.enabled||(diskBusy&&['save-disk','open-folder','import-project'].includes(action.id))||(action.id==='open-folder'&&selectedProject!=='');button.hidden=!action.visible;
   }
  }
+ function renderProjects(){
+  $('project-shelf').hidden=desktopEnabled;
+  if(desktopEnabled)return;
+  const select=$('browser-project');
+  let names=[];
+  try{names=browserProjects(localStorage);}catch{names=[''];}
+  if(!names.includes(selectedProject))names.push(selectedProject);
+  select.replaceChildren(...names.map(name=>{const option=document.createElement('option');option.value=name;option.textContent=name||'Workspace iniziale';return option;}));
+  select.value=selectedProject;
+  select.disabled=Boolean(folder)||diskBusy;
+  $('new-project').disabled=Boolean(folder)||diskBusy;
+  $('close-folder').hidden=!folder;
+  $('close-folder').disabled=diskBusy;
+ }
+ function requireSavedProject(){
+  if(desktopEnabled||folder||diskBusy)throw Error('Chiudi la cartella su disco prima di cambiare progetto.');
+  saveLocal();
+  if(localError)throw Error('Esporta la copia non salvata prima di cambiare progetto.');
+ }
+ function activateProject(name){
+  const next=openWorkspaceStorage(localStorage,initial,projectStorageKey(name));
+  selectedProject=name;localSession=next;localError='';
+  try{sessionStorage.setItem(projectSelectionKey,name);}catch{}
+  replaceWorkspace(next.workspace);renderProjects();renderWorkspaceActions();
+ }
+ $('browser-project').onchange=()=>{
+  const name=$('browser-project').value;
+  if(name===selectedProject)return;
+  try{requireSavedProject();activateProject(name);}catch(error){$('persistence').textContent=error.message;renderProjects();}
+ };
+ $('new-project').onclick=()=>{
+  const name=prompt('Nome del nuovo progetto');
+  if(name===null)return;
+  try{requireSavedProject();activateProject(createBrowserProject(localStorage,name));}
+  catch(error){$('persistence').textContent=error.message;renderProjects();}
+ };
+ $('close-folder').onclick=()=>{
+  if(!folder||diskBusy)return;
+  saveLocal();
+  if(localError)return;
+  if(hasUnsavedDisk()&&!confirm('Chiudere la cartella? Le modifiche non scritte su disco rimangono nella copia browser.'))return;
+  folder=null;baseline=new Map();renderProjects();renderWorkspaceActions();saveLocal();
+ };
+ renderProjects();
  renderWorkspaceActions();
  $('recover-workbench').onclick=()=>{
   try{
@@ -438,26 +486,26 @@ $('new-file').onclick=()=>{
  if(!path)return;
  try{const next=newFile(workspace,path.trim());workspace={...next,active:workspace.active};switchFile(next.active)}catch(error){$('persistence').textContent=error.message;}
 };
-if($('open-folder').disabled)$('open-folder').title='Richiede un browser con File System Access; usa Importa/Esporta progetto.';
+if(typeof window.showDirectoryPicker!=='function')$('open-folder').title='Richiede un browser con File System Access; usa Importa/Esporta progetto.';
 $('open-folder').onclick=async()=>{
- try{const handle=await window.showDirectoryPicker({mode:'readwrite'});
+ try{if(selectedProject!=='')throw Error('Seleziona Workspace iniziale prima di aprire una cartella.');const handle=await window.showDirectoryPicker({mode:'readwrite'});
   const result=await readFolder(handle);
-  if(diskBusy)throw Error('Attendi la conclusione del salvataggio su disco.');
+  if(diskBusy||selectedProject!=='')throw Error('Il workspace è cambiato durante l’apertura.');
   if(!confirm('Aprire '+handle.name+' e sostituire il workspace locale? Esporta prima eventuali modifiche da conservare.'))return;
-  folder=handle;baseline=new Map(result.workspace.files.map(f=>[f.path,f.source]));renderWorkspaceActions();replaceWorkspace(result.workspace);
+  folder=handle;baseline=new Map(result.workspace.files.map(f=>[f.path,f.source]));renderProjects();renderWorkspaceActions();replaceWorkspace(result.workspace);
   if(result.skipped.length)$('persistence').textContent='File ignorati: '+result.skipped.join(', ');
  }catch(error){if(error.name!=='AbortError')$('persistence').textContent=error.message}
 };
 $('save-disk').onclick=async()=>{
  if(diskBusy||$('save-disk').disabled)return;
  const file=get(workspace,workspace.active);
- diskBusy=true;renderWorkspaceActions();renderSaveState();
+ diskBusy=true;renderProjects();renderWorkspaceActions();renderSaveState();
  try{
   if(desktopEnabled){await saveDesktop(file,baseline.get(file.path)??null);baseline.set(file.path,file.source);}
   else await saveDisk(folder,file,baseline);
   $('persistence').textContent='Scritto su disco: '+file.path;
  }catch(error){$('persistence').textContent=error.message;}
- finally{diskBusy=false;renderWorkspaceActions();renderSaveState();}
+ finally{diskBusy=false;renderProjects();renderWorkspaceActions();renderSaveState();}
 };
 window.addEventListener('keydown',event=>{
  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
@@ -466,11 +514,15 @@ window.addEventListener('keydown',event=>{
   else saveLocal();
  }
 });
-window.addEventListener('storage',event=>{if(!desktopEnabled&&(event.key===workspaceStorageKey||event.key===null))saveLocal();});
+window.addEventListener('storage',event=>{
+ if(desktopEnabled)return;
+ if(event.key===projectStorageKey(selectedProject)||event.key===null)saveLocal();
+ if(event.key?.startsWith(projectPrefix)||event.key===null)renderProjects();
+});
 window.addEventListener('beforeunload',event=>{if(localError||diskBusy||hasUnsavedDisk()){event.preventDefault();event.returnValue='';}});
 $('save-recovery').onclick=()=>$('export-project').click();
 $('export-project').onclick=()=>{
- const url=URL.createObjectURL(new Blob([JSON.stringify(workspace,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='mira-workspace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const url=URL.createObjectURL(new Blob([JSON.stringify(workspace,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=selectedProject?selectedProject+'.json':'mira-workspace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 $('import-project').onclick=()=>$('project-input').click();
 if(desktopEnabled){
@@ -481,7 +533,7 @@ $('project-input').onchange=async()=>{
  try{const file=$('project-input').files[0];if(!file)return;const next=validate(JSON.parse(await file.text()));
  if(diskBusy)throw Error('Attendi la conclusione del salvataggio su disco.');
   if(!confirm('Sostituire il workspace locale con il progetto importato?'))return;
- folder=null;baseline=new Map();renderWorkspaceActions();replaceWorkspace(next);
+ folder=null;baseline=new Map();renderProjects();renderWorkspaceActions();replaceWorkspace(next);
  }catch(error){$('persistence').textContent=error.message}finally{$('project-input').value=''}
 };
 
