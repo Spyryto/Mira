@@ -1,6 +1,7 @@
 {
   "selectors": [
-    "starts with:in:"
+    "starts with:in:",
+    "join text:"
   ],
   "types": {
     "starts with:in:": {
@@ -9,6 +10,14 @@
         "Text"
       ],
       "result": "Boolean"
+    },
+    "join text:": {
+      "parameters": [
+        {
+          "list": "Text"
+        }
+      ],
+      "result": "Text"
     }
   }
 }

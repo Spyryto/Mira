@@ -48,14 +48,15 @@ result = {running: (ide build view: s2), completed: (ide build view: s3), invali
   stale: (ide accepts build: (s1 ~ serial), revision: (s1 ~ revision), in: s4),
   denied: (ide build view: s6), preview: (ide build view: s9), error: (ide build view: s11),
   stopped: (ide build view: s12)};`;
+const sessionHost=readFileSync("studio/ide/editor-host.json","utf8");
 const sessionSource=readFileSync('studio/ide/ide-session.mira','utf8')+'\n'+sessionFixture;
 const values=[];
 for(const target of ['js','php']){
- const compiled=c.MiraStudioCompiler.compile(sessionSource,target,null,false,null,true);
+ const compiled=c.MiraStudioCompiler.compile(sessionSource,target,sessionHost,false,null,true);
  assert.equal(compiled.ok,true,compiled.message);
- if(target==='js')values.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{})));
+ if(target==='js')values.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{__miraHost:{'join text:':parts=>parts.join('')}})));
  else{
-  const run=spawnSync('php',['-r',compiled.output.replace(/^<\?php\s*/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+  const run=spawnSync('php',['-r','$__miraHost = ["join text:" => static fn($parts) => implode("", $parts)];\n'+ compiled.output.replace(/^<\?php\s*/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
   assert.equal(run.status,0,run.stderr);values.push(JSON.parse(run.stdout));
  }
 }
