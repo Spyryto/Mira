@@ -169,7 +169,7 @@ test('Theme Lab responsive example is compiled from Mira',()=>{
   const context={};runInNewContext(read('compiler.js'),context);runInNewContext(read('theme-lab.js'),context);
   const compiled=context.MiraStudioCompiler.compile(context.MiraThemeLab.layoutSource,'js');
   assert.equal(compiled.ok,true,compiled.message);
-  const view=runInNewContext(compiled.output+'\\nlayout_view',context);
+  const view=runInNewContext(compiled.output+'\nlayout_view',context);
   const [left,right]=view(0).view.children;
   assert.equal(left.styles[0].flexBasis,240);assert.equal(left.styles[0].alignSelf,'stretch');
   assert.equal(right.styles[0].overflow,'auto');assert.equal(left.view.children[2].update(0),1);
