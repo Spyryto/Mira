@@ -71,12 +71,33 @@ try{
   if(name==='phone')await page.locator('#workspace-tree > summary').click();
   await page.evaluate(()=>scrollTo(0,0));
   await page.screenshot({path:resolve(out,name+'-ide.png'),fullPage:true});
-  const editor=page.locator('.cm-content');await editor.click();await editor.press('Control+End');await editor.press('Enter');const completionStart=performance.now();await editor.pressSequentially('coll');
+  const editor=page.locator('.cm-content');
+  // Normal Tab/Shift+Tab must not move focus. Test the actual document, not only DOM focus.
+  await editor.click();
+  const original=await editor.locator(':scope > .cm-line').allTextContents();
+  await editor.press('Control+Home');
+  await editor.press('Tab');
+  assert.equal(await editor.evaluate(e=>document.activeElement===e),true);
+  assert.deepEqual(await editor.locator(':scope > .cm-line').allTextContents(),['  '+original[0],...original.slice(1)]);
+  await editor.press('Shift+Tab');
+  assert.equal(await editor.evaluate(e=>document.activeElement===e),true);
+  assert.deepEqual(await editor.locator(':scope > .cm-line').allTextContents(),original);
+  // Escape hatch is intentional and documented: no keyboard trap.
+  await editor.press('Escape');
+  await page.keyboard.press('Tab');
+  assert.equal(await editor.evaluate(e=>document.activeElement===e),false);
+  await editor.click();await editor.press('Control+End');await editor.press('Enter');const completionStart=performance.now();await editor.pressSequentially('coll');
   await page.locator('.cm-tooltip-autocomplete').waitFor();
   assert.match(await page.locator('.cm-tooltip-autocomplete').textContent(),/collect:with:/);
   console.log(name+' completion observed after typing four characters: '+(performance.now()-completionStart).toFixed(1)+' ms');
   await page.screenshot({path:resolve(out,name+'-ide-completion.png')});
   await editor.press('Enter');await page.waitForFunction(()=>document.querySelector('.cm-content').textContent.includes('collect: items'));
+  await page.waitForFunction(()=>window.getSelection()?.toString()==='items');
+  await editor.press('Tab');
+  await page.waitForFunction(()=>window.getSelection()?.toString()==='item');
+  await editor.press('Shift+Tab');
+  await page.waitForFunction(()=>window.getSelection()?.toString()==='items');
+  assert.equal(await editor.evaluate(e=>document.activeElement===e),true);
   await editor.fill('result = @;');
   await page.locator('#status').filter({hasText:'Unexpected character'}).waitFor();
   await page.locator('.cm-lintRange-error').waitFor();
