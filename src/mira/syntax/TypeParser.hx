@@ -229,8 +229,11 @@ class TypeParser {
                     }
                     return mira.types.TypeTemplates.instantiateAlias(alias.body,arguments);
                 }
-                if (!names.exists(name)) throw new MiraError("Unknown annotation type " + name,token);
-                final declared = names.get(name);
+                // GUI annotations refer to the existing opaque identities.
+                // A lexical declaration still takes precedence over the
+                // fallback vocabulary, preserving existing user type names.
+                final declared = names.exists(name) ? names.get(name) : mira.types.GuiTypes.annotation(name);
+                if (declared == null) throw new MiraError("Unknown annotation type " + name,token);
                 switch (declared) {
                     case OpaqueType(_,parameters) | SumType(_,_,parameters) | SumReference(_,_,parameters) | ParametricNamedType(_,_,parameters) if (parameters.length > 0):
                         if (!take("(")) return fail("Type " + name + " requires " + parameters.length + " type arguments");

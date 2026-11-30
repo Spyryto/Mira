@@ -1342,3 +1342,40 @@ Il prefisso eseguibile della libreria rimane identico; il fingerprint
 verifica la nuova libreria completa e conserva la compatibilità con
 la versione precedente esatta. Nessun indebolimento della protezione
 contro descrittori contraffatti.
+
+## Annotazioni esplicite delle viste GUI
+
+`View (S)` è il nome sorgente dell'identità opaca già esistente
+`#GUI.View`; `No State` è il nome sorgente di `#GUI.NoState`, il
+marcatore della radice senza proprietario di stato. Non sono
+dichiarazioni nominali aggiuntive né alias di record. Il parser
+risolve questi due nomi come fallback dopo le dichiarazioni
+lessicali, per non rendere incompatibili programmi che usano già
+View o No State come nomi di tipi. Non è necessaria una nuova
+rappresentazione semantica né una modifica ai backend o al runtime.
+
+```mira
+View Factory (S) := (S) -> View (S);
+
+wrap (S): :: (View (S)) -> View (S);
+wrap: child = column: [child];
+
+counter: n (Number) -> View (Number) =
+  wrap: (button: "+1", update: {old | old + 1});
+
+app (View (No State)) = state: 0, view: (counter: _);
+render app;
+```
+
+Il tipo si usa in firme inline, separate, alias parametrici e
+interfacce modulari. La libreria GUI verificata rimane l'unica
+sorgente ordinaria dei costruttori fidati. Una annotazione non
+permette di convertire un record in vista, proiettare i campi
+opachi, cambiare il tipo di stato o usare una transizione alla
+radice. L'annotazione di un parametro generico non aggiunge da sola
+la garanzia di un proprietario di stato: i componenti generici che
+creano binding devono ancora usare l'inferenza o un tipo di stato
+concreto. I report conservano i nomi canonici #GUI.View e
+#GUI.NoState; il sistema GUI legacy resta piatto e non viene
+migrato a moduli da questo incremento. Il catalogo aggiorna
+l'esempio Transizioni e binding tipizzati con firme esplicite.
