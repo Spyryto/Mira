@@ -25,7 +25,7 @@ try{
   await page.locator('#inspector-panel > summary').click();
   assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')&&window.originalApi===document.querySelector('#api-search')),true);
   assert.deepEqual(await page.locator('#editor-commands .mira-ui-button').allTextContents(),['Suggerimenti','Firma']);
-  assert.equal(await page.locator('#editor-commands>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),'6px');
+  assert.equal(await page.locator('#editor-commands>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),name==='phone'?'3px':'6px');
   await page.getByRole('button',{name:'Esegui',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='[\n  2,\n  4,\n  6\n]');
   await page.evaluate(()=>{window.originalBuildButton=document.querySelector('#build-commands button');});
