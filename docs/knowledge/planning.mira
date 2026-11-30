@@ -1,0 +1,114 @@
+# Historical planning data from the same authoritative snapshots.
+# Host renames source fields; graph identities, directions and semantics live here.
+History Era Row := {id: Text, title: Text, dates: Text, range: Text, comment: Text, versions: [Text]};
+history era node: row (History Era Row) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Era Info) = {id: (row ~ id), title: (row ~ title), dates: (row ~ dates), range: (row ~ range), comment: (row ~ comment), versions: (row ~ versions)};
+    make node: (node id: (join text: ["era-", (row ~ id)])), value: (Era: payload)
+  };
+
+History Branch Row := {id: Text, origin: Text, anchor: Text, title: Text, status: Text, planned: Text, destination: Text, source: Text, kind: Text, note: Text};
+history branch node: row (History Branch Row) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Branch Info) = {id: (row ~ id), origin: (row ~ origin), anchor: (row ~ anchor), title: (row ~ title), status: (row ~ status), planned: (row ~ planned), destination: (row ~ destination), source: (row ~ source), kind: (row ~ kind), note: (row ~ note)};
+    make node: (node id: (row ~ id)), value: (Branch: payload)
+  };
+
+History Roadmap Row := {id: Text, title: Text, origin: Text, status: Text, achieved: Text, remaining: Text};
+history roadmap node: row (History Roadmap Row) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Roadmap Info) = {id: (row ~ id), title: (row ~ title), origin: (row ~ origin), status: (row ~ status), achieved: (row ~ achieved), remaining: (row ~ remaining)};
+    make node: (node id: (row ~ id)), value: (Roadmap: payload)
+  };
+
+History Journey Row := {id: Text, title: Text, anchor: Number, outcome: Text, order: Text, source: Text, prs: [Number], steps: [Text]};
+history journey node: row (History Journey Row) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Journey Info) = {id: (row ~ id), title: (row ~ title), anchor: (row ~ anchor), outcome: (row ~ outcome), order: (row ~ order), source: (row ~ source), prs: (row ~ prs), steps: (row ~ steps)};
+    make node: (node id: (join text: ["journey-", (row ~ id)])), value: (Journey: payload)
+  };
+
+History Design Step Row := {id: Text, title: Text, questions: [Text], resumedBy: [Number]};
+history step node: row (History Design Step Row) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    payload (Design Step Info) = {id: (row ~ id), title: (row ~ title), questions: (row ~ questions), resumedBy: (row ~ resumedBy)};
+    make node: (node id: (join text: ["idea-", (row ~ id)])), value: (Design Step: payload)
+  };
+
+History Branch PR Link := {branch: Text, number: Number};
+History Branch Question Link := {branch: Text, code: Text};
+
+# Relation identity uses source IDs and a distinct namespace per relation.
+history planning edge: key (Text), from: from id (Node Id), to: to id (Node Id), as: relation (Knowledge Relation) -> Graph Edge (Knowledge Relation) =
+  make edge: (edge id: key), source: from id, target: to id, relation: relation;
+
+history era edges: row (History Era Row) -> [Graph Edge (Knowledge Relation)] =
+  collect: (row ~ versions), with: {number (Text) |
+    history planning edge: (join text: ["history:era:", (row ~ id), ":", number]),
+      from: (node id: (join text: ["era-", (row ~ id)])), to: (history version id: number), as: Era Member
+  };
+
+history branch edges: row (History Branch Row) -> [Graph Edge (Knowledge Relation)] = [
+  (history planning edge: (join text: ["history:branch-origin:", (row ~ id)]),
+    from: (node id: (row ~ id)), to: (history version id: (row ~ origin)), as: Branch Origin),
+  (history planning edge: (join text: ["history:branch-destination:", (row ~ id)]),
+    from: (node id: (row ~ id)), to: (node id: (row ~ destination)), as: Branch Destination)
+];
+
+history branch evidence edge: row (History Branch PR Link) -> Graph Edge (Knowledge Relation) =
+  history planning edge: (join text: ["history:branch-pr:", (row ~ branch), ":", (show number: (row ~ number))]),
+    from: (node id: (row ~ branch)), to: (history pr id: (row ~ number)), as: Branch Evidence;
+
+history branch question edge: row (History Branch Question Link) -> Graph Edge (Knowledge Relation) =
+  history planning edge: (join text: ["history:branch-question:", (row ~ branch), ":", (row ~ code)]),
+    from: (node id: (row ~ branch)), to: (history question id: (row ~ code)), as: Branch Question;
+
+history journey edges: row (History Journey Row) -> [Graph Edge (Knowledge Relation)] =
+  () >> {|
+    journey id = node id: (join text: ["journey-", (row ~ id)]);
+    anchor edge = history planning edge: (join text: ["history:journey-anchor:", (row ~ id)]),
+      from: journey id, to: (history pr id: (row ~ anchor)), as: Journey Anchor;
+    pr edges = collect: (row ~ prs), with: {number (Number) |
+      history planning edge: (join text: ["history:journey-pr:", (row ~ id), ":", (show number: number)]),
+        from: journey id, to: (history pr id: number), as: Journey PR
+    };
+    step edges = collect: (row ~ steps), with: {key (Text) |
+      history planning edge: (join text: ["history:journey-step:", (row ~ id), ":", key]),
+        from: journey id, to: (node id: (join text: ["idea-", key])), as: Journey Step
+    };
+    append knowledge edges: (append knowledge edges: [anchor edge], with: pr edges), with: step edges
+  };
+
+history step edges: row (History Design Step Row) -> [Graph Edge (Knowledge Relation)] =
+  () >> {|
+    step id = node id: (join text: ["idea-", (row ~ id)]);
+    question edges = collect: (row ~ questions), with: {code (Text) |
+      history planning edge: (join text: ["history:step-question:", (row ~ id), ":", code]),
+        from: step id, to: (history question id: code), as: Step Question
+    };
+    resumed edges = collect: (row ~ resumedBy), with: {number (Number) |
+      history planning edge: (join text: ["history:step-resumption:", (row ~ id), ":", (show number: number)]),
+        from: (history pr id: number), to: step id, as: Step Resumption
+    };
+    append knowledge edges: question edges, with: resumed edges
+  };
+
+# Ordered membership lists remain in the payloads; edges provide bidirectional
+# navigation, not a fabricated temporal or Git ancestry relation.
+planning knowledge graph: old (Graph (Knowledge Entity, Knowledge Relation)) -> Graph (Knowledge Entity, Knowledge Relation) =
+  () >> {|
+    era nodes = append knowledge nodes: (old ~ nodes), with: (collect: historical era rows, with: (history era node: _));
+    branch nodes = append knowledge nodes: era nodes, with: (collect: historical branch rows, with: (history branch node: _));
+    roadmap nodes = append knowledge nodes: branch nodes, with: (collect: historical roadmap rows, with: (history roadmap node: _));
+    journey nodes = append knowledge nodes: roadmap nodes, with: (collect: historical journey rows, with: (history journey node: _));
+    step nodes = append knowledge nodes: journey nodes, with: (collect: historical step rows, with: (history step node: _));
+    era relations = fold: historical era rows, with: {acc ([Graph Edge (Knowledge Relation)]), row (History Era Row) | append knowledge edges: acc, with: (history era edges: row)}, from: (old ~ edges);
+    branch relations = fold: historical branch rows, with: {acc ([Graph Edge (Knowledge Relation)]), row (History Branch Row) | append knowledge edges: acc, with: (history branch edges: row)}, from: era relations;
+    journey relations = fold: historical journey rows, with: {acc ([Graph Edge (Knowledge Relation)]), row (History Journey Row) | append knowledge edges: acc, with: (history journey edges: row)}, from: branch relations;
+    step relations = fold: historical step rows, with: {acc ([Graph Edge (Knowledge Relation)]), row (History Design Step Row) | append knowledge edges: acc, with: (history step edges: row)}, from: journey relations;
+    evidence relations = append knowledge edges: step relations, with: (collect: historical branch prs, with: (history branch evidence edge: _));
+    question relations = append knowledge edges: evidence relations, with: (collect: historical branch questions, with: (history branch question edge: _));
+    make graph: step nodes, edges: question relations
+  };
+
+planning knowledge = planning knowledge graph: historical knowledge;

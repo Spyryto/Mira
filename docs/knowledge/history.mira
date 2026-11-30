@@ -71,7 +71,8 @@ history is successor: r (Knowledge Relation) -> Boolean =
   match: r {
     successor: {| true}, narrative: {| false}, implements: {| false}, documents: {| false},
     resumes: {| false}, contains: {| false}, references: {| false}, exposes: {| false},
-    illustrates: {| false}, associated: {| false}, question At: {| false}
+    illustrates: {| false}, associated: {| false}, question At: {| false},
+    era Member: {| false}, branch Origin: {| false}, branch Destination: {| false}, branch Evidence: {| false}, branch Question: {| false}, journey Anchor: {| false}, journey PR: {| false}, journey Step: {| false}, step Question: {| false}, step Resumption: {| false}
   };
 
 # Reuse the explicitly attested pilot relations, not its abbreviated
