@@ -44,7 +44,11 @@
 <h3>Contrasto del testo</h3>
 <div class="contrast" id="czContrast">Calcolo del contrasto…</div>
 </div>
+</div>
+<link rel="stylesheet" href="./mira-native-theme.css">
+<section class="mira-theme" id="layout-demo" style="margin-top:16px"><div class="stage"><div class="panel"><h2>Layout responsive · Mira</h2><p>Ridimensiona la finestra: i pannelli si affiancano o vanno a capo. Il pulsante aggiorna il contatore nell’editor.</p><div id="layout-preview"></div><p id="layout-status" role="status"></p><details><summary>Sorgente Mira</summary><pre id="layout-source" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div></div></section>
 <script src="./cozy-palette.js"></script>
+<script src="./compiler.js"></script><script src="./ui-host.js"></script><script src="./gui-specialize.js"></script><script src="./theme-lab.js"></script>
 <script>
 (()=>{
 const r=document.getElementById("cozy"),q=id=>r.querySelector("#cz"+id);
@@ -52,13 +56,14 @@ const {presets,keys,labels}=globalThis.MiraCozyTheme;
 let selected=0,p=presets[0].slice(1),custom=false,count=0,saved=null;
 function apply(){
 q("Contrast").textContent="";
+globalThis.MiraCozyTheme.apply(document.getElementById("layout-demo"),p,selected,custom);
 globalThis.MiraCozyTheme.apply(r,p,selected,custom).forEach(({label,ratio:n})=>{const line=document.createElement("div");line.textContent=label+": "+n.toFixed(2)+":1"+(n<4.5?" — da migliorare":"");q("Contrast").appendChild(line)});
 r.querySelectorAll("[data-preset]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.preset===selected&&!custom)));
 q("Name").textContent=presets[selected][0]+(custom?" Custom":" Balanced")+" · Cozy";
 keys.forEach((k,i)=>q("Color"+i).value=p[i]);update();
 }
 function state(){return {testo:q("Text").value,target:q("Target").value,slider:+q("Range").value,anteprima:q("Preview").checked,attivo:q("Active").checked,contatore:count,tema:presets[selected][0],palette:Object.fromEntries(keys.map((k,i)=>[k,p[i]])),font:q("Font").value,dimensione:+q("Size").value,spaziatura:+q("Spacing").value,materiale:{outer:74,inner:0,inset:29,toggle:64,grain:0}}}
-function update(){const s=state();globalThis.MiraCozyTheme.typography(r,s.font,s.dimensione,s.spaziatura);q("SizeOut").textContent=s.dimensione+" px";q("SpacingOut").textContent=String(s.spaziatura).replace(".",",")+"%";r.style.setProperty("--pct",s.anteprima?s.slider+"%":"0%");q("Pct").textContent=s.slider+"%";q("Count").textContent=count;r.querySelector("[data-act=minus]").disabled=r.querySelector("[data-act=plus]").disabled=!s.attivo;q("Status").hidden=!q("Show").checked;q("Data").textContent=JSON.stringify(s,null,2);q("Saved").textContent=saved?JSON.stringify(saved,null,2):"Nessuno"}
+function update(){const s=state();globalThis.MiraCozyTheme.typography(r,s.font,s.dimensione,s.spaziatura);globalThis.MiraCozyTheme.typography(document.getElementById("layout-demo"),s.font,s.dimensione,s.spaziatura);q("SizeOut").textContent=s.dimensione+" px";q("SpacingOut").textContent=String(s.spaziatura).replace(".",",")+"%";r.style.setProperty("--pct",s.anteprima?s.slider+"%":"0%");q("Pct").textContent=s.slider+"%";q("Count").textContent=count;r.querySelector("[data-act=minus]").disabled=r.querySelector("[data-act=plus]").disabled=!s.attivo;q("Status").hidden=!q("Show").checked;q("Data").textContent=JSON.stringify(s,null,2);q("Saved").textContent=saved?JSON.stringify(saved,null,2):"Nessuno"}
 function choose(i){selected=i;p=presets[i].slice(1);custom=false;apply();q("Message").textContent="Palette applicata"}
 function tab(t){r.querySelectorAll("[data-page]").forEach(x=>x.hidden=x.dataset.page!==t);r.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x.dataset.tab===t)))}
 function resetFont(){q("Font").value="cozy";q("Size").value=16;q("Spacing").value=5}
@@ -67,8 +72,8 @@ q("Colors").innerHTML=labels.map((a,i)=>`<label class="colorfield"><input type="
 function changed(e){if(e.target.hasAttribute("data-color")){p[+e.target.dataset.color]=e.target.value;custom=true;apply()}else update()}
 r.addEventListener("input",changed);r.addEventListener("change",changed);
 r.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled)return;if(b.hasAttribute("data-preset")){choose(+b.dataset.preset);return}if(b.dataset.tab){tab(b.dataset.tab);return}switch(b.dataset.act){case "plus":count++;break;case "minus":count--;break;case "save":saved=state();q("Message").textContent="Salvato in memoria";break;case "info":q("Message").textContent="Soft Touch Balanced · Cozy";break;case "restore":choose(selected);break;case "resetFont":resetFont();break;case "reset":count=0;q("Text").value="Hello, Mira!";q("Target").selectedIndex=0;q("Range").value=65;q("Active").checked=q("Preview").checked=q("Show").checked=true;tab("controls");q("Message").textContent="Pronto";break}update()});
+try{const lab=globalThis.MiraThemeLab;lab.mountLayout(globalThis.MiraStudioCompiler,document.getElementById("layout-preview"),error=>{document.getElementById("layout-status").textContent=String(error)});document.getElementById("layout-source").textContent=lab.layoutSource}catch(error){document.getElementById("layout-status").textContent=String(error)}
 apply();
 })();
 </script>
-</div>
 </body></html>
