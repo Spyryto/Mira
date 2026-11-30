@@ -1546,3 +1546,24 @@ test('asymmetric spacing layers respect later shorthand and longhand overrides',
  assert.equal(node.style.getPropertyValue('padding-top'),'2px');
  assert.equal(node.style.getPropertyValue('row-gap'),'3px');assert.equal(node.style.getPropertyValue('column-gap'),'6px');
 });
+
+
+test('native layout styles compose, remove and reject invalid values',()=>{
+  const {host,root,errors}=setup();
+  const view={type:'text',text:'panel'};
+  const styled=styles=>({type:'styled',view,styles});
+  host.render(styled([{flexBasis:240,alignSelf:'stretch',overflow:'auto',minWidth:0},{flexBasis:180}]));
+  const node=findAll(root,'p')[0];
+  assert.equal(node.style.getPropertyValue('flex-basis'),'180px');
+  assert.equal(node.style.getPropertyValue('align-self'),'stretch');
+  assert.equal(node.style.getPropertyValue('overflow'),'auto');
+  host.render(styled([{flexBasis:'auto'}]));
+  assert.equal(findAll(root,'p')[0],node);
+  assert.equal(node.style.getPropertyValue('flex-basis'),'auto');
+  assert.equal(node.style.getPropertyValue('align-self'),'');
+  assert.equal(node.style.getPropertyValue('overflow'),'');
+  for(const style of [{flexBasis:-1},{alignSelf:'fixed'},{overflow:'url(x)'}])
+    assert.throws(()=>host.render(styled([style])),/Invalid style value/);
+  assert.equal(findAll(root,'p')[0],node);
+  assert.deepEqual(errors,[]);
+});
