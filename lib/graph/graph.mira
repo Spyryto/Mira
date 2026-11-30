@@ -44,6 +44,19 @@ outgoing (T, R): g (Graph (T, R)), from: id (Node Id) -> [Graph Edge (R)] =
 incoming (T, R): g (Graph (T, R)), to: id (Node Id) -> [Graph Edge (R)] =
   select: (g ~ edges), with: {e | same node id: (edge target: e), as: id};
 
+# Transparent aliases preserve the nominal key and generic payload.
+Node Lookup (T) := (Node Id) -> [Graph Node (T)];
+Edge Lookup (R) := (Node Id) -> [Graph Edge (R)];
+
+# Reusable lookup factories; index once, query many times.
+# Buckets preserve input order and multiplicity; unknown IDs return [].
+index nodes (T, R): g (Graph (T, R)) -> Node Lookup (T) =
+  index: (g ~ nodes), by: (node identifier: _);
+index incoming (T, R): g (Graph (T, R)) -> Edge Lookup (R) =
+  index: (g ~ edges), by: (edge target: _);
+index outgoing (T, R): g (Graph (T, R)) -> Edge Lookup (R) =
+  index: (g ~ edges), by: (edge source: _);
+
 # Report each duplicate once, in first-occurrence order; this scan is quadratic.
 duplicate node ids: ids ([Node Id]) -> [Node Id] =
   fold: ids, with: {duplicates ([Node Id]), id (Node Id) |
@@ -107,7 +120,7 @@ extend frontier (R): current ({seen: [Node Id], frontier: [Node Id]}), across: e
 reachable indexed (T, R): g (Graph (T, R)), from: start (Node Id) -> [Node Id] =
   if (has node id: (node ids: g), value: start) then
     (() >> {|
-      neighbors = index: (g ~ edges), by: (edge source: _);
+      neighbors = index outgoing: g;
       (fold: (g ~ nodes), with: {state ({seen: [Node Id], frontier: [Node Id]}), ignored |
         if ((length of: (state ~ frontier)) <= 0) then state else
           (fold: (state ~ frontier), with: {next ({seen: [Node Id], frontier: [Node Id]}), id (Node Id) |

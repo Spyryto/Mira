@@ -2608,10 +2608,10 @@ test('0.107 Studio cardinality and Style Layers enforce 32 without a runtime gua
 
 test('Studio Usage Index: actual graph index call with source context',()=>{
  const report=JSON.parse(read('docs/usage/data.json'));
- const call=report.occurrences.find(x=>x.file==='lib/graph/graph.mira'&&x.symbol==='index:by:'&&x.caller==='reachable indexed:from:');
+ const call=report.occurrences.find(x=>x.file==='lib/graph/graph.mira'&&x.symbol==='index:by:'&&x.caller==='index outgoing:');
  assert.ok(call);assert.equal(call.kind,'call');assert.equal(call.category,'native');
- assert.match(call.source,/neighbors = index: \(g ~ edges\), by: \(edge source: _\);/);
- assert.equal(call.source.split('\n')[call.line-call.contextStart].trim(),'neighbors = index: (g ~ edges), by: (edge source: _);');
+ assert.match(call.source,/index: \(g ~ edges\), by: \(edge source: _\);/);
+ assert.equal(call.source.split('\n')[call.line-call.contextStart].trim(),'index: (g ~ edges), by: (edge source: _);');
  assert.ok(report.occurrences.some(x=>x.file===call.file&&x.symbol==='edge source:'&&x.kind==='section'&&x.line===call.line));
  assert.ok(report.files.every(f=>/^[0-9a-f]{64}$/.test(f.sha256)));
 });
@@ -2622,7 +2622,7 @@ test('Usage Index page contains one group per canonical identity and escaped sou
  assert.equal((html.match(/class="usage-group"/g)||[]).length,new Set(report.occurrences.map(x=>x.symbolId)).size);
  assert.equal((html.match(/class="usage-occurrence"/g)||[]).length,report.occurrences.length);
  assert.match(html,/data-symbol="native:index:by:"/);
- assert.match(html,/neighbors = index: \(g ~ edges\), by: \(edge source: _\);/);
+ assert.match(html,/index: \(g ~ edges\), by: \(edge source: _\);/);
  assert.match(html,/&lt;= 0/);
 });
 
