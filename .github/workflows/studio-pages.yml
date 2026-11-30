@@ -46,6 +46,8 @@ jobs:
         run: |
           npm ls @codemirror/state @codemirror/commands @codemirror/view
           node scripts/test-ide-history.mjs
+      - name: Capture standalone application kit at phone, tablet and desktop widths
+        run: node scripts/studio-kit-check.mjs
       - name: Bundle CodeMirror and checked Mira editor services
         run: npm run build:ide
       - name: Verify checked record completion services on JS and PHP

@@ -43,3 +43,7 @@ Il catalogo dei widget è compilato una sola volta nella build Studio da `studio
 ### Composizioni applicative riutilizzabili
 
 `lib/gui-components.mira` espone `gui card:`, `gui section:`, `gui emphasis:`, `gui actions:`, `gui primary:`, `gui list:` e `gui list item:`. Sono composizioni di `styled`, `row` e `column`, non nuovi widget primitivi. La demo usa queste funzioni per registrare e rimuovere lezioni con identità stabile (`each:identified by:view:`); ripristinare il form non cancella le lezioni. Il catalogo è disponibile come sorgente separato. Test checked di compilazione e parità JS/PHP delle composizioni, oltre ai test browser di aggiunta/rimozione e cambio tema. I padding delle composizioni sono ancora valori espliciti, non token di densità dinamici; le dimensioni dei controlli e i gap di base restano gestiti dal kit. Nessuna persistenza reale nella demo.
+
+### Controllo statico e revisione visiva
+
+Il dominio nominale `GUI Color` (`lib/gui-typed-styles.mira`) riconosce esattamente i dieci alias semantici del renderer. Non sono ammessi alias arbitrari o CSS raw. Entrambi i selettori (legacy e nominale) continuano a usare lo stesso dominio; test JS/PHP verificano alias validi e sconosciuti. `studio-kit-check.mjs` fotografa la vera applicazione e il catalogo a 390, 768 e 1440 px, per Lichene, Prisma e Notturno; la cattura è indipendente dalla compilazione dell'IDE e controlla overflow, altezze e larghezze. Gli screenshot vanno comunque esaminati visivamente prima di dichiarare conclusa la revisione.
