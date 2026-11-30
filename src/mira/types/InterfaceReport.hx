@@ -8,6 +8,7 @@ import mira.resolve.ProviderBindings;
 // spelling and selected implementation are deliberately excluded.
 class InterfaceReport {
     public final publicTypes = new Map<String,Array<String>>();
+    public final publicTypeAliases = new Map<String,Map<String,mira.syntax.AliasTemplate>>();
     public final reexports = new Map<String,Array<Dynamic>>();
     public final edges:Array<Dynamic> = [];
     public var moduleTypes:Map<String,Map<String,Type>>;
@@ -54,13 +55,19 @@ class InterfaceReport {
                 final name:String = row.name.substr(path.length+3);
                 symbols.push({name:name,kind:StringTools.endsWith(name,":") ? "selector" : "value",schema:row.schema});
             }
-            if (reexports.exists(path)) for (item in reexports.get(path)) if (item.kind != "type") {
+            if (reexports.exists(path)) for (item in reexports.get(path)) if (item.kind != "type" && item.kind != "typeAlias") {
                 final row = byName.get(item.target);
                 if (row == null) throw new MiraError("Missing checked re-export " + item.target);
                 symbols.push({name:item.name,kind:item.kind,schema:row.schema});
             }
             symbols.sort((a,b) -> Reflect.compare(a.name,b.name));
-            final surface = {format:1,module:logical,types:types,symbols:symbols};
+            final surface:Dynamic = {format:1,module:logical,types:types,symbols:symbols};
+            final aliases = publicTypeAliases.get(path);
+            if (aliases != null && aliases.keys().hasNext()) {
+                final names = [for (name in aliases.keys()) name];
+                names.sort(Reflect.compare);
+                Reflect.setField(surface,"aliases",[for (name in names) {name:name,arity:aliases.get(name).arity,schema:checker.publicAliasSchema(aliases.get(name))}]);
+            }
             final serialized = canonical(surface);
             modules.push({module:logical,resolvedModule:path,fingerprint:haxe.crypto.Sha256.encode(serialized),canonical:serialized,surface:surface});
         }

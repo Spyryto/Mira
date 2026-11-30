@@ -4,6 +4,7 @@ import mira.lex.Lexer;
 import mira.lex.Token;
 import mira.lex.Token.TokenKind;
 import mira.syntax.Definition;
+import mira.syntax.AliasTemplate;
 import mira.syntax.DefinitionParser;
 import mira.syntax.ModuleSections;
 import mira.syntax.ModulePath;
@@ -22,9 +23,11 @@ class Modules {
     public static function collect(source:String, ?read:String->Null<String>,
         ?entry:String, ?types:Map<String,mira.types.Type>,
         ?moduleTypes:Map<String,Map<String,mira.types.Type>>,
-        ?publicTypes:Map<String,Array<String>>, ?bindings:Map<String,Array<ImportBinding>>, ?visibility:TypeVisibility, ?reexports:Map<String,Array<Dynamic>>, ?moduleEdges:Array<Dynamic>, ?providers:ProviderBindings, allowContracts:Bool = true, allowUnbound:Bool = false, ?abstractModules:Array<String>, ?aliases:Map<String,mira.syntax.AliasTemplate>):Array<Definition> {
+        ?publicTypes:Map<String,Array<String>>, ?bindings:Map<String,Array<ImportBinding>>, ?visibility:TypeVisibility, ?reexports:Map<String,Array<Dynamic>>, ?moduleEdges:Array<Dynamic>, ?providers:ProviderBindings, allowContracts:Bool = true, allowUnbound:Bool = false, ?abstractModules:Array<String>, ?aliases:Map<String,AliasTemplate>, ?moduleAliases:Map<String,Map<String,AliasTemplate>>, ?publicTypeAliases:Map<String,Map<String,AliasTemplate>>):Array<Definition> {
         if (types == null) types = new Map<String,mira.types.Type>();
-        if (aliases == null) aliases = new Map<String,mira.syntax.AliasTemplate>();
+        if (aliases == null) aliases = new Map<String,AliasTemplate>();
+        if (moduleAliases == null) moduleAliases = new Map<String,Map<String,AliasTemplate>>();
+        if (publicTypeAliases == null) publicTypeAliases = new Map<String,Map<String,AliasTemplate>>();
         if (moduleTypes == null) moduleTypes = new Map<String,Map<String,mira.types.Type>>();
         if (publicTypes == null) publicTypes = new Map<String,Array<String>>();
         if (bindings == null) bindings = new Map<String,Array<ImportBinding>>();
@@ -64,6 +67,8 @@ class Modules {
                 if (moduleTypes.exists(modulePath))
                     throw new MiraError("Duplicate module " + modulePath,anchor);
                 moduleTypes.set(modulePath,new Map<String,mira.types.Type>());
+                moduleAliases.set(modulePath,new Map<String,AliasTemplate>());
+                publicTypeAliases.set(modulePath,new Map<String,AliasTemplate>());
             }
             var sections:Null<ModuleSections> = null;
             var publicEnd = -1;
@@ -74,6 +79,9 @@ class Modules {
             final implementationIdentities = new Map<String,String>();
             final publicAliases = new Map<String,mira.types.Type>();
             final privateAliases = new Map<String,mira.types.Type>();
+            final publicImportedAliases = new Map<String,AliasTemplate>();
+            final privateImportedAliases = new Map<String,AliasTemplate>();
+            final forwardedAliasNames = new Map<String,Bool>();
             final imported:Array<ImportBinding> = [];
             final aliasNames = new Map<String,Bool>();
             final forwarded = new Map<String,Definition>();
@@ -159,6 +167,7 @@ class Modules {
                     }
                     var exported = exportedSymbols.get(path);
                     var availableTypes = publicTypes.get(path);
+                    var availableAliases = publicTypeAliases.get(path);
                     if (selection != null && selection.signatures == null) {
                         if (implementedContracts.get(path) != service)
                             throw new MiraError("Provider " + path + " must implement contract " + service,origin);
@@ -177,16 +186,18 @@ class Modules {
                         }
                         exported = contractExports.get(service);
                         availableTypes = [];
+                        availableAliases = new Map<String,AliasTemplate>();
                     }
                     final requested = directive.names.copy();
                     if (directive.wildcard) {
-                        final all = [for (name in exported.keys()) name].concat(availableTypes);
+                        final all = [for (name in exported.keys()) name].concat(availableTypes).concat([for (name in availableAliases.keys()) name]);
                         all.sort(Reflect.compare);
                         for (name in all) requested.push({name:name,alias:name,origin:origin});
                     }
                     for (item in requested) {
                         final d = exported.get(item.name);
-                        final isType = availableTypes.indexOf(item.name) >= 0;
+                        final isAlias = availableAliases.exists(item.name);
+                        final isType = isAlias || availableTypes.indexOf(item.name) >= 0;
                         if (isPublic && sections != null && (sections.isAbstract || inheritedContract != null) && !isType)
                             throw new MiraError("Independent contract imports types only: " + item.name,item.origin);
                         if (d != null && isType) throw new MiraError("Ambiguous imported symbol " + item.name,item.origin);
@@ -196,6 +207,16 @@ class Modules {
                         if (isType) {
                             if (["Number","Integer","Text","Boolean"].indexOf(item.alias) >= 0)
                                 throw new MiraError("Reserved imported type name " + item.alias,item.origin);
+                            if (isAlias) {
+                                final original = availableAliases.get(item.name);
+                                final template:AliasTemplate = {arity:original.arity,body:visibility.view(original.body,modulePath)};
+                                (isPublic ? publicImportedAliases : privateImportedAliases).set(item.alias,template);
+                                if (forwarding) {
+                                    forwardedAliasNames.set(item.alias,true);
+                                    forwardedInfo.push({name:item.alias,kind:"typeAlias",target:ModuleIdentity.qualify(path,item.name)});
+                                }
+                                continue;
+                            }
                             final type = visibility.view(moduleTypes.get(path).get(item.name),modulePath);
                             (isPublic ? publicAliases : privateAliases).set(item.alias,type);
                             if (forwarding) {
@@ -245,9 +266,17 @@ class Modules {
                 loaded.set(path, true);
             }
             final localTypes = modulePath == null ? types : moduleTypes.get(modulePath);
+            final localAliases = modulePath == null ? aliases : moduleAliases.get(modulePath);
+            for (name => template in publicImportedAliases) localAliases.set(name,template);
+            function publishAliases():Void {
+                if (modulePath == null) return;
+                final exposed = publicTypeAliases.get(modulePath);
+                for (name => template in localAliases)
+                    if (!publicImportedAliases.exists(name) || forwardedAliasNames.exists(name)) exposed.set(name,template);
+            }
             if (sections != null && sections.isAbstract && inheritedContract == null) {
                 for (name => type in publicAliases) localTypes.set(name,type);
-                final abstractDefinitions = ContractModule.elaborate(sections,modulePath,localTypes,visibility);
+                final abstractDefinitions = ContractModule.elaborate(sections,modulePath,localTypes,visibility,localAliases);
                 final exported = new Map<String,Definition>();
                 for (d in abstractDefinitions) {
                     if (aliasNames.exists(d.isFunction() ? d.selector() : d.name))
@@ -255,6 +284,8 @@ class Modules {
                     definitions.push(d);
                     exported.set(d.isFunction() ? d.selector() : d.name,d);
                 }
+                publishAliases();
+                for (template in publicTypeAliases.get(modulePath)) visibility.requirePublic(template.body,tokens[offset],t -> t);
                 publicTypes.set(modulePath,[for (name in localTypes.keys()) if (!publicAliases.exists(name)) name]);
                 publicTypes.get(modulePath).sort(Reflect.compare);
                 for (name in publicTypes.get(modulePath)) visibility.requirePublic(localTypes.get(name),tokens[offset],t -> t);
@@ -266,6 +297,7 @@ class Modules {
             final local:Array<Definition> = [];
             final signatures:Array<PublicSignature> = [];
             var signatureTypes:Map<String,Type> = null;
+            var signatureAliases:Map<String,AliasTemplate> = null;
             final opaque = new Map<String,Int>();
             final opaqueOrigins = new Map<String,Token>();
             final explicitSignatures:Array<Array<Token>> = [];
@@ -276,7 +308,7 @@ class Modules {
             if (sections != null) {
                 final headers = DefinitionParser.typeHeaders(implementation);
                 function reserve(name:String,arity:Int,origin:Token):Void {
-                    if (opaque.exists(name) || localTypes.exists(name) || privateAliases.exists(name))
+                    if (opaque.exists(name) || localTypes.exists(name) || privateAliases.exists(name) || localAliases.exists(name) || privateImportedAliases.exists(name))
                         throw new MiraError("Duplicate or conflicting opaque type " + name,origin);
                     if (headers.get(name) != arity)
                         throw new MiraError("Opaque type parameter count mismatch for " + name,origin);
@@ -312,7 +344,9 @@ class Modules {
                     explicitSignatures.push(item);
                 }
                 }
-                final constructors = DefinitionParser.parse(sections.typeTokens,localTypes,interfaceIdentity);
+                final constructors = DefinitionParser.parse(sections.typeTokens,localTypes,interfaceIdentity,null,null,localAliases);
+                publishAliases();
+                signatureAliases = localAliases.copy();
                 for (name in localTypes.keys()) if (!publicAliases.exists(name) || forwardedTypes.indexOf(name) >= 0) publicTypes.get(modulePath).push(name);
                 publicTypes.get(modulePath).sort(Reflect.compare);
                 signatureTypes = localTypes.copy();
@@ -330,10 +364,14 @@ class Modules {
                 }
             }
             for (name => type in privateAliases) {
-                if (localTypes.exists(name)) throw new MiraError("Imported type conflicts with local type " + name,tokens[offset]);
+                if (localTypes.exists(name) || localAliases.exists(name)) throw new MiraError("Imported type conflicts with local type " + name,tokens[offset]);
                 localTypes.set(name,type);
             }
-            for (d in DefinitionParser.parse(implementation,localTypes,modulePath,implementationIdentities,modulePath == null ? definitions : null,modulePath == null ? aliases : null))
+            for (name => template in privateImportedAliases) {
+                if (localTypes.exists(name) || localAliases.exists(name)) throw new MiraError("Imported type alias conflicts with local type " + name,tokens[offset]);
+                localAliases.set(name,template);
+            }
+            for (d in DefinitionParser.parse(implementation,localTypes,modulePath,implementationIdentities,modulePath == null ? definitions : null,localAliases))
                 local.push(d);
             if (sections != null) {
                 final byName = new Map<String,Definition>();
@@ -348,6 +386,7 @@ class Modules {
                 for (reference in sections.references) {
                     if (opaque.exists(reference.name)) continue;
                     final d = byName.get(reference.name);
+                    if (localAliases.exists(reference.name)) throw new MiraError("Type alias must be declared in interface, not exported by reference: " + reference.name,reference.origin);
                     if (localTypes.exists(reference.name)) {
                         if (d != null) throw new MiraError("Ambiguous value or type export " + reference.name,reference.origin);
                         if (publicAliases.exists(reference.name) || privateAliases.exists(reference.name))
@@ -361,10 +400,10 @@ class Modules {
                     d.isExported = true;
                 }
                 publicTypes.get(modulePath).sort(Reflect.compare);
-                for (tokens in explicitSignatures) signatures.push(PublicSignature.read(tokens,signatureTypes));
+                for (tokens in explicitSignatures) signatures.push(PublicSignature.read(tokens,signatureTypes,signatureAliases));
                 for (signature in signatures) {
                     final d = byName.get(signature.name);
-                    if (localTypes.exists(signature.name))
+                    if (localTypes.exists(signature.name) || localAliases.exists(signature.name))
                         throw new MiraError("Ambiguous value or type export " + signature.name,signature.origin);
                     if (d == null) throw new MiraError("Unknown interface export " + signature.name,signature.origin);
                     if (d.isExported) throw new MiraError("Duplicate interface export " + signature.name,signature.origin);
@@ -385,8 +424,13 @@ class Modules {
                     visibility.requirePublic(localTypes.get(name),opaqueOrigins.exists(name) ? opaqueOrigins.get(name) : tokens[offset],t -> t);
                 for (d in local) if (!d.isStatement && aliasNames.exists(d.isFunction() ? d.selector() : d.name))
                     throw new MiraError("Imported name conflicts with local declaration " + (d.isFunction() ? d.selector() : d.name),d.origin);
+                for (name => template in publicTypeAliases.get(modulePath)) {
+                    visibility.requirePublic(template.body,tokens[offset],t -> t);
+                    for (d in local) if (!d.isStatement && !d.isFunction() && d.name == name)
+                        throw new MiraError("Ambiguous value or type alias export " + name,d.origin);
+                }
                 // Type aliases and local type declarations cannot silently collide with imported values.
-                for (binding in imported) if (localTypes.exists(binding.alias))
+                for (binding in imported) if (localTypes.exists(binding.alias) || localAliases.exists(binding.alias))
                     throw new MiraError("Imported name conflicts with local type " + binding.alias,binding.origin);
                 bindings.set(modulePath,imported);
             }

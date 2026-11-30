@@ -36,7 +36,6 @@ class DefinitionParser {
                     final aliasMarker = topLevel(segment,":=");
                     final marker = topLevel(segment,"::");
                     if (aliasMarker >= 0) {
-                        if (modulePath != null) throw new MiraError("Type aliases are currently supported only in flat programs",segment[aliasMarker]);
                         if (aliasMarker == 0 || aliasMarker == segment.length-1 || marker >= 0)
                             throw new MiraError("Expected name := Type",segment[aliasMarker]);
                         final header = typeHeader(segment.slice(0,aliasMarker),names,aliases);

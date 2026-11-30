@@ -242,11 +242,12 @@ class Bridge {
             final publicTypes = new Map<String,Array<String>>();
             final moduleTypes = new Map<String,Map<String,mira.types.Type>>();
             final moduleEdges:Array<Dynamic> = [];
+            final publicTypeAliases = new Map<String,Map<String,mira.syntax.AliasTemplate>>();
             final abstractModules:Array<String> = [];
             final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
             final reexports = new Map<String,Array<Dynamic>>();
             final visibility = new mira.types.TypeVisibility();
-            final raw = [for (d in mira.Modules.collect(source, resolver(modulesJson),null,null,moduleTypes,publicTypes,null,visibility,reexports,moduleEdges,providers,true,true,abstractModules)) d.canonical()];
+            final raw = [for (d in mira.Modules.collect(source, resolver(modulesJson),null,null,moduleTypes,publicTypes,null,visibility,reexports,moduleEdges,providers,true,true,abstractModules,null,null,publicTypeAliases)) d.canonical()];
             final exportsByModule = new Map<String,Array<Dynamic>>();
             for (d in raw) if (d.modulePath != null && d.isExported) {
                 if (!exportsByModule.exists(d.modulePath)) exportsByModule.set(d.modulePath,[]);
@@ -273,6 +274,12 @@ class Bridge {
                 exports:exportsByModule.exists(path) ? exportsByModule.get(path) : []
             });
             for (item in moduleInterfaces) {
+                final aliases = publicTypeAliases.get(item.module);
+                if (aliases != null && aliases.keys().hasNext()) {
+                    final names = [for (name in aliases.keys()) name];
+                    names.sort(Reflect.compare);
+                    Reflect.setField(item,"typeAliases",[for (name in names) {name:name,arity:aliases.get(name).arity}]);
+                }
                 if (abstractModules.indexOf(item.module) >= 0) Reflect.setField(item,"abstractContract",true);
                 final forwarded = reexports.get(item.module);
                 if (forwarded != null && forwarded.length > 0) {

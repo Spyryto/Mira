@@ -1427,6 +1427,13 @@ class TypeChecker {
     // same schema and opacity rules as checked value/selector signatures.
     public function publicSchema(type:Type):Dynamic return describe(visibility.view(type,null,prune));
 
+    // Preserve declared slot order, including unused or reordered parameters.
+    public function publicAliasSchema(alias:mira.syntax.AliasTemplate):Dynamic {
+        final slots = new Map<Int,Int>();
+        for (i in 0...alias.arity) slots.set(-i-1,i);
+        return describe(visibility.view(alias.body,null,prune),slots);
+    }
+
     function describe(type:Type, ?ids:Map<Int,Int>):Dynamic {
         final seen = ids == null ? new Map<Int,Int>() : ids;
         return switch (prune(type)) {
