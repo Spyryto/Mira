@@ -145,3 +145,24 @@ test('browser: native widget styles agree with Cozy and palette changes keep rea
     assert.match(run.stdout,/<pre id="result">MIRA_COZY_PASS<\/pre>/,run.stdout.match(/<pre id="result">[^<]*/)?.[0]||run.stdout.slice(0,500));
   }finally{rmSync(folder,{recursive:true,force:true});}
 });
+
+test('standalone UI kit ships its complete catalog, material and density independent of the IDE',()=>{
+ const context={};runInNewContext(read('cozy-palette.js'),context);
+ runInNewContext(read('mira-kit.js').replace(/^export /gm,'')+'\nglobalThis.testKit={kitThemeNames,applyMiraKit};',context);
+ const {kitThemeNames,applyMiraKit}=context.testKit;
+ assert.equal(kitThemeNames().length,13);
+ const values={},root={style:{setProperty:(key,value)=>values[key]=value},dataset:{}};
+ for(const name of kitThemeNames()){
+  assert.equal(applyMiraKit(root,name,'Normale'),name);
+  assert.equal(values['--mk-control'],'44px');
+  assert.match(values['--mk-ink'],/^#[0-9a-f]{6}$/i);
+ }
+ applyMiraKit(root,'Lichene','Compatta');assert.equal(values['--mk-control'],'36px');
+ applyMiraKit(root,'Lichene','Comoda');assert.equal(values['--mk-control'],'52px');
+ assert.equal(values['--mk-accent'],'#285e4c');
+ const sw=read('sw.js');
+ for(const file of ['mira-kit.js','mira-kit.css','kit-lab.html','kit-lab.js','kit-demo.mira','kit-demo-program.js','kit-widgets.mira','kit-widget-program.js']){assert.ok(read(file).length>0,file);assert.ok(sw.includes("'./"+file+"'"),file);}
+ assert.ok(sw.includes("['kit-lab.html','ide-theme-lab.html','ide.html']"));
+ assert.ok(read('kit-lab.html').includes('./mira-kit.css'));
+ assert.ok(!read('kit-lab.html').includes('./ide.css'));
+});

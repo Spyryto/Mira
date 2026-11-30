@@ -1,0 +1,36 @@
+# Standalone example. The build supplies lib/gui-components.mira.
+kit demo initial = {name: "Chitarra", instrument: "Chitarra", minutes: 45, remote: false, next id: 1, lessons: []};
+kit register: n = if (n ~ name == "") then n else (
+  update: n, with: {
+    lessons: (append: {id: (n ~ next id), name: (n ~ name), instrument: (n ~ instrument), minutes: (n ~ minutes), remote: (n ~ remote)}, to: (n ~ lessons)),
+    next id: (n ~ next id + 1)
+  }
+);
+kit lesson row: lesson = gui list item: [
+  (styled: (text: (lesson ~ name)), with: [{fontWeight: 650}]),
+  (text: (lesson ~ instrument)),
+  (row: [(text: (lesson ~ minutes)), (text: "min"), (text: (if (lesson ~ remote) then "Online" else "In presenza"))]),
+  (button: "Rimuovi", update: {old |
+    update: old, with: {lessons: (remove: (old ~ lessons), if: {other | other ~ id == lesson ~ id})}
+  })
+];
+kit demo view: n = column: [
+  (gui card: [
+    (gui section: [(title: "Nuova lezione"), (text: "Organizza il prossimo incontro.")]),
+    (text input: "Titolo della lezione", value: (n ~ name), update: {old, value | update: old, with: {name: value}}),
+    (choose: "Strumento", value: (n ~ instrument), options: ["Chitarra", "Pianoforte", "Basso"], update: {old, value | update: old, with: {instrument: value}}),
+    (stepper: "Durata (minuti)", value: (n ~ minutes), update: {old, value | if (value > 0) then (update: old, with: {minutes: value}) else old}),
+    (toggle: "Lezione online", checked: (n ~ remote), update: {old, value | update: old, with: {remote: value}}),
+    (gui actions: [
+      (gui primary: {type: "button", label: "Registra lezione", enabled: ((n ~ name) != ""), update: {old | kit register: old}}),
+      (button: "Ripristina", update: {old | update: old, with: {name: "Chitarra", instrument: "Chitarra", minutes: 45, remote: false}})
+    ])
+  ]),
+  (gui emphasis: [
+    (title: "Registro lezioni"),
+    (led: "Dati dimostrativi · solo in memoria")
+  ]),
+  (gui list: (each: (n ~ lessons), identified by: (_ ~ id), view: (kit lesson row: _))),
+  (collapsible: "Informazioni", initially open: false, content:
+    (text: "Questa applicazione usa le composizioni ordinarie di Mira e il kit indipendente dall'IDE."))
+];

@@ -1546,3 +1546,30 @@ test('asymmetric spacing layers respect later shorthand and longhand overrides',
  assert.equal(node.style.getPropertyValue('padding-top'),'2px');
  assert.equal(node.style.getPropertyValue('row-gap'),'3px');assert.equal(node.style.getPropertyValue('column-gap'),'6px');
 });
+
+test('application theme color aliases are finite and resolve to safe scoped variables',()=>{
+ const {host,root}=setup();
+ const view=styles=>({type:'styled',view:{type:'text',text:'sample'},styles});
+ host.render(view([{background:'theme:accent',color:'theme:on-accent',borderColor:'theme:border'}]));
+ const node=root.children[0];
+ assert.equal(node.style.getPropertyValue('background-color'),'var(--mk-accent, #285e4c)');
+ assert.equal(node.style.getPropertyValue('color'),'var(--mk-on-accent, #ffffff)');
+ assert.equal(node.style.getPropertyValue('border-color'),'var(--mk-border, #a9b5a7)');
+ const aliases=['canvas','surface','paper','ink','accent','on-accent','border','selected','on-selected','danger'];
+ for(const alias of [...aliases,'unknown']){
+  const value=JSON.stringify('theme:'+alias),valid=aliases.includes(alias);
+  const legacy='import "lib/gui.mira"; render (styled: (text: "Mira"), with: [{color: '+value+'}]);';
+  const nominal='import "lib/gui.mira"; import "lib/gui-typed-styles.mira"; ink (GUI Color) = '+value+'; result = ink;';
+  for(const target of ['js','php']){
+   const a=compiler.compile(legacy,target,manifest,false,null,true),b=compiler.compile(nominal,target,null,false,null,true,true);
+   assert.equal(a.ok,valid,alias+' legacy '+target+': '+a.message);
+   assert.equal(b.ok,valid,alias+' nominal '+target+': '+b.message);
+  }
+  if(valid){host.render(view([{background:'theme:'+alias}]));assert.match(root.children[0].style.getPropertyValue('background-color'),/^var\(--mk-/);}
+ }
+ host.render(view([{background:'theme:accent'}]));
+ const beforeInvalid=root.children[0];
+ assert.throws(()=>host.render(view([{background:'theme:unknown'}])),/Invalid style value/);
+ assert.throws(()=>host.render(view([{background:'var(--anything)'}])),/Invalid style value/);
+ assert.equal(root.children[0],beforeInvalid);
+});

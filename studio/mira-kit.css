@@ -1,0 +1,84 @@
+/* Mira UI Kit — opt-in application design system. No IDE selectors. */
+.mira-kit {
+ --mk-space-1:4px; --mk-space-2:8px; --mk-space-3:12px; --mk-space-4:16px; --mk-space-6:24px; --mk-space-8:32px;
+ --mk-control:44px; --mk-gap:16px; --mk-pad:20px; --mk-radius:8px;
+ --mk-canvas:#e8e9df; --mk-surface:#f5f6ef; --mk-paper:#fafbf5; --mk-well:#edf0e7;
+ --mk-ink:#263c32; --mk-accent:#285e4c; --mk-on-accent:#fff; --mk-border:#a9b5a7;
+ --mk-control-border:#748579; --mk-neutral:#e8ebe1; --mk-on-neutral:#263c32;
+ --mk-selected:#d8e9d8; --mk-on-selected:#214c3e; --mk-on-well:#263c32;
+ --mk-focus:#285e4c; --mk-danger:#8b2638; --mk-track:#d6e5d4; --mk-knob:#fafbf5;
+ font:16px/1.5 var(--mk-font,system-ui,sans-serif); color:var(--mk-ink); background:var(--mk-canvas);
+ overflow-wrap:anywhere; min-width:0;
+}
+.mira-kit *, .mira-kit *::before,.mira-kit *::after{box-sizing:border-box}
+.mira-kit [hidden]{display:none!important}
+.mira-kit :is(h1,h2,h3,p){margin:0}
+.mira-kit h1{font-size:clamp(24px,5vw,28px);line-height:1.2;font-weight:650;letter-spacing:-.025em}
+.mira-kit .mira-ui-title,.mira-kit h2{font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.015em}
+.mira-kit .mira-ui-text{font-size:16px;line-height:1.5}
+.mira-kit small{font-size:13px;line-height:1.4}
+.mira-kit a{color:inherit;text-underline-offset:3px}
+.mira-kit .mira-ui-state{display:block;border:0;padding:0;background:transparent;min-width:0}
+.mira-kit .mira-ui-column,.mira-kit .mira-ui-grid{display:grid;gap:var(--mk-gap);min-width:0}
+.mira-kit .mira-ui-row{display:flex;flex-wrap:wrap;gap:var(--mk-space-2);align-items:center;min-width:0}
+.mira-kit .mira-ui-column>* ,.mira-kit .mira-ui-grid>*{min-width:0}
+.mira-kit .mira-ui-control{display:grid;gap:var(--mk-space-2);min-width:0}
+.mira-kit .mira-ui-label,.mira-kit label{font-size:14px;font-weight:600;line-height:1.35}
+.mira-kit button,.mira-kit select,.mira-kit input{font:inherit;letter-spacing:normal;color:inherit}
+.mira-kit button,.mira-kit select,.mira-kit input[type=text],.mira-kit input[type=search]{
+ min-height:var(--mk-control);border:1px solid var(--mk-control-border);border-radius:var(--mk-radius);
+ padding:8px 12px;line-height:1.35;max-width:100%;
+}
+.mira-kit button,.mira-kit select{
+ background-color:var(--mk-neutral);color:var(--mk-on-neutral);
+ box-shadow:var(--mk-button-shadow,none);
+}
+.mira-kit button{cursor:pointer;font-size:15px;font-weight:600}
+.mira-kit button:not(:disabled):hover{filter:brightness(.96)}
+.mira-kit button:disabled{opacity:.5;cursor:default}
+.mira-kit input[type=text],.mira-kit input[type=search]{width:100%;min-width:0;background:var(--mk-well);color:var(--mk-on-well);font-size:16px;appearance:none}
+.mira-kit select{width:100%;min-width:0;font-size:16px;appearance:none;padding-right:32px;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23748579' stroke-width='2'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-position:right 12px center}
+.mira-kit select option{background:var(--mk-surface);color:var(--mk-ink)}
+.mira-kit :focus-visible{outline:2px solid var(--mk-focus);outline-offset:3px}
+.mira-kit .mira-ui-check,.mira-kit .mira-ui-toggle{display:flex;gap:12px;align-items:center;min-height:var(--mk-control)}
+.mira-kit .mira-ui-check input{order:-1;width:22px;height:22px;margin:0;accent-color:var(--mk-accent)}
+.mira-kit .mira-ui-toggle{justify-content:space-between}
+.mira-kit .mira-ui-switch{position:relative;display:inline-block;width:48px;height:28px;flex:none}
+.mira-kit .mira-ui-switch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.mira-kit .mira-ui-switch i{position:absolute;inset:0;border:1px solid var(--mk-control-border);border-radius:20px;background:var(--mk-track)}
+.mira-kit .mira-ui-switch i::before{content:"";position:absolute;left:2px;top:2px;width:22px;height:22px;border-radius:50%;background:var(--mk-knob);border:1px solid var(--mk-control-border)}
+.mira-kit .mira-ui-switch input:checked+i{background:var(--mk-accent);border-color:var(--mk-accent)}
+.mira-kit .mira-ui-switch input:checked+i::before{transform:translateX(20px)}
+.mira-kit .mira-ui-switch input:focus-visible+i{outline:2px solid var(--mk-focus);outline-offset:3px}
+.mira-kit .mira-ui-rangebox{display:flex;align-items:center;gap:12px;min-height:var(--mk-control)}
+.mira-kit .mira-ui-slider-input{flex:1;min-width:0;accent-color:var(--mk-accent)}
+.mira-kit .mira-ui-slider-value,.mira-kit .mira-ui-step-value{font-variant-numeric:tabular-nums}
+.mira-kit .mira-ui-tabs,.mira-kit .mira-ui-stepper{display:flex;gap:4px;align-items:center;min-width:0}
+.mira-kit .mira-ui-tabs{flex-wrap:wrap}
+.mira-kit .mira-ui-tabs button{flex:1}
+.mira-kit .mira-ui-tabs button[aria-pressed=true]{background:var(--mk-selected);color:var(--mk-on-selected);border-color:var(--mk-control-border)}
+.mira-kit .mira-ui-step-button{min-width:var(--mk-control)}
+.mira-kit .mira-ui-step-value{min-width:32px;text-align:center}
+.mira-kit .mira-ui-led{display:flex;align-items:center;gap:8px;font-size:14px}
+.mira-kit .mira-ui-led::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--mk-accent);flex:none}
+.mira-kit .mira-ui-collapsible{border-top:1px solid var(--mk-border);padding:12px 0}
+.mira-kit .mira-ui-summary{cursor:pointer;font-weight:600;min-height:32px}
+.mira-kit .mira-ui-collapsible[open]>.mira-ui-summary{margin-bottom:8px}
+.mira-kit .mira-ui-dialog{width:min(420px,calc(100% - 32px));padding:var(--mk-pad);border-radius:12px;border:1px solid var(--mk-control-border);background:var(--mk-paper);color:var(--mk-ink);box-shadow:0 12px 30px var(--mk-shadow)}
+.mira-kit .mira-ui-dialog::backdrop{background:#14291c88}
+.mira-kit .mira-ui-dialog-message{margin-bottom:16px}
+.mira-kit .mk-page{max-width:840px;margin:0 auto;padding:clamp(16px,4vw,32px);display:grid;gap:24px}
+.mira-kit .mk-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.mira-kit .mk-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.mira-kit .mk-settings label{display:grid;gap:6px;min-width:0}
+.mira-kit .mk-eyebrow{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.08em}
+.mira-kit .mk-surface{padding:var(--mk-pad);border:1px solid var(--mk-border);border-radius:12px;background:var(--mk-surface)}
+@media(pointer:coarse){.mira-kit{--mk-control-floor:44px}.mira-kit button,.mira-kit select,.mira-kit input[type=text],.mira-kit input[type=search],.mira-kit .mira-ui-check,.mira-kit .mira-ui-toggle{min-height:max(var(--mk-control),44px)}.mira-kit .mira-ui-step-button{min-width:max(var(--mk-control),44px)}}
+
+.mira-kit .mk-switcher{display:flex;gap:8px;align-items:center}
+.mira-kit .mk-switcher button{flex:1;min-width:0}
+.mira-kit .mk-switcher button[aria-pressed=true]{background:var(--mk-selected);color:var(--mk-on-selected)}
+.mira-kit .mk-surface>.mk-header{margin-bottom:var(--mk-gap)}
+.mira-kit .mk-surface .mira-ui-row{align-items:stretch}

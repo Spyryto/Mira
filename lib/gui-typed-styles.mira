@@ -28,7 +28,15 @@ gui hex color = all of: [
   (one of: [(exactly: 3, of: gui hex digit), (exactly: 4, of: gui hex digit),
             (exactly: 6, of: gui hex digit), (exactly: 8, of: gui hex digit)])
 ];
-gui color grammar = one of: [gui hex color, (one: "transparent"), (one: "currentColor")];
+# The exact finite application theme aliases are accepted by both static
+# style selectors. The host resolves them to scoped variables, not raw CSS.
+gui color grammar = one of: [
+  gui hex color, (one: "transparent"), (one: "currentColor"),
+  (one: "theme:canvas"), (one: "theme:surface"), (one: "theme:paper"),
+  (one: "theme:ink"), (one: "theme:accent"), (one: "theme:on-accent"),
+  (one: "theme:border"), (one: "theme:selected"), (one: "theme:on-selected"),
+  (one: "theme:danger")
+];
 GUI Color :: Text where matches: _, grammar: gui color grammar;
 
 GUI Style :: {

@@ -1,5 +1,5 @@
 import {applyIdeTheme,ideThemeNames} from './ide-theme.js';
-import {kitchen_view,kitchenInitial} from '../../dist/ide/kitchen-view.js';
+import {kitchen_view,kitchenInitial} from '../../dist/studio/kit-widget-program.js';
 import {studioDensities,studio_density} from '../../dist/ide/editor-services.js';
 const $=id=>document.getElementById(id),root=document.documentElement;
 const theme=$('lab-theme'),density=$('lab-density');

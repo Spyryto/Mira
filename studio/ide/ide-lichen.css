@@ -92,3 +92,7 @@ html[data-theme-family=lichen] .ide-theme-lab #sink-view .mira-ui-row>.mira-ui-b
  .ide-theme-lab #sink-view .mira-ui-step-button{min-width:44px}
  .ide-theme-lab #sink-view .mira-ui-check,.ide-theme-lab #sink-view .mira-ui-toggle{min-height:44px}
 }
+
+/* State owners are structural, not cards: avoid nested outlines in the lab. */
+.ide-theme-lab #sink-view .mira-ui-state{background:transparent;border:0;border-radius:0;padding:0;overflow:visible}
+.ide-theme-lab .lab-controls select{appearance:none;min-height:44px;padding:8px 26px 8px 10px;color:var(--bInk);background-image:linear-gradient(45deg,transparent 50%,var(--bInk) 50%),linear-gradient(135deg,var(--bInk) 50%,transparent 50%);background-size:5px 5px;background-repeat:no-repeat;background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%}

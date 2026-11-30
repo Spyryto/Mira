@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mira · UI Kit</title><link rel="stylesheet" href="./mira-kit.css"></head>
+<body class="mira-kit" style="margin:0">
+<main class="mk-page">
+ <header class="mk-header"><div><p class="mk-eyebrow">Mira · UI Kit</p><h1>Studio lezioni</h1></div><a href="./theme-lab.html">Theme Lab</a></header>
+ <p>Un'applicazione Mira indipendente da Studio. Confronta temi e densità senza perdere lo stato.</p>
+ <div class="mk-settings"><label>Tema<select id="kit-theme"></select></label><label>Densità<select id="kit-density"><option>Compatta</option><option selected>Normale</option><option>Comoda</option></select></label></div>
+ <nav class="mk-switcher" aria-label="Campioni"><button type="button" id="kit-show-app" aria-pressed="true" aria-controls="kit-app-panel">Applicazione</button><button type="button" id="kit-show-widgets" aria-pressed="false" aria-controls="kit-widgets-panel">Tutti i widget</button></nav>
+ <div id="kit-app-panel"><div id="kit-app" aria-label="Studio lezioni"></div></div>
+ <div id="kit-widgets-panel" hidden><div class="mk-surface"><div class="mk-header"><h2>Kitchen sink</h2><button id="kit-dialog" type="button">Apri dialogo</button></div><div id="kit-widgets" aria-label="Widget Mira"></div></div></div>
+ <small id="kit-status" role="status">Preparazione…</small>
+ <details><summary>Come è costruita</summary><p>Il kit definisce token, geometria e widget. La view e le transizioni sono compilate da Mira. Nessun CSS o componente dell'IDE.</p><a href="./kit-demo.mira" download>Sorgente Mira</a> · <a href="./kit-components.mira" download>Composizioni Mira</a> · <a href="./kit-widgets.mira" download>Catalogo Mira</a> · <a href="./mira-kit.css" download>CSS del kit</a></details>
+</main><script src="./cozy-palette.js"></script><script src="./ui-host.js"></script><script type="module" src="./kit-lab.js"></script></body></html>

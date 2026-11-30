@@ -6,7 +6,17 @@
   // A deliberately small typed CSS vocabulary. Numeric lengths are px.
   const length = value => Number.isFinite(value) && value >= 0 && value <= 4096
     ? value + 'px' : null;
-  const color = value => typeof value === 'string' &&
+  // Semantic color aliases are finite and safe; arbitrary CSS values are
+  // still rejected. Fallbacks also work outside a themed host.
+  const themeColors=Object.freeze({
+    'theme:canvas':'var(--mk-canvas, #e8e9df)', 'theme:surface':'var(--mk-surface, #f5f6ef)',
+    'theme:paper':'var(--mk-paper, #fafbf5)', 'theme:ink':'var(--mk-ink, #263c32)',
+    'theme:accent':'var(--mk-accent, #285e4c)', 'theme:on-accent':'var(--mk-on-accent, #ffffff)',
+    'theme:border':'var(--mk-border, #a9b5a7)', 'theme:selected':'var(--mk-selected, #d8e9d8)',
+    'theme:on-selected':'var(--mk-on-selected, #214c3e)', 'theme:danger':'var(--mk-danger, #8b2638)'
+  });
+  const color = value => typeof value !== 'string' ? null :
+    Object.hasOwn(themeColors,value) ? themeColors[value] :
     (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
       || ['transparent', 'currentColor'].includes(value)) ? value : null;
   const choice = (...values) => value => values.includes(value) ? value : null;

@@ -47,6 +47,12 @@ const assets = [
   'ui-preview.html',
   'mira-theme.css',
   'cozy-palette.js',
+  'mira-kit.js',
+  'mira-kit.css',
+  'kit-lab.html',
+  'kit-lab.js',
+  'kit-demo.mira',
+  'kit-widgets.mira',
   'theme-lab.html',
   'theme-native-lab.html',
   'theme-lab.js',
@@ -186,6 +192,21 @@ console.log(`Mira Studio Haxe browser bundle built in ${(performance.now() - sta
 // Compile the fixed, repository-owned pilot; no evaluation of editor code here.
 const context={};
 runInNewContext(readFileSync(resolve(destination,'compiler.js'),'utf8'),context);
+// A standalone application using the ordinary Mira renderer, independent of IDE.
+const kitComponents=readFileSync(resolve(root,'lib/gui-components.mira'),'utf8');
+writeFileSync(resolve(destination,'kit-components.mira'),kitComponents);
+const kitSource=kitComponents+'\n'+readFileSync(resolve(root,'studio/kit-demo.mira'),'utf8');
+const kitJs=context.MiraStudioCompiler.compile(kitSource,'js');
+const kitPhp=context.MiraStudioCompiler.compile(kitSource,'php');
+if(!kitJs.ok||!kitPhp.ok)throw Error('Application UI kit demo: '+(kitJs.message||kitPhp.message));
+writeFileSync(resolve(destination,'kit-demo-program.js'),kitJs.output+'\nexport {kit_demo_view,kitDemoInitial};\n');
+writeFileSync(resolve(root,'dist/kit-demo-program.php'),kitPhp.output);
+const widgetSource=readFileSync(resolve(root,'studio/kit-widgets.mira'),'utf8');
+const widgetJs=context.MiraStudioCompiler.compile(widgetSource,'js');
+const widgetPhp=context.MiraStudioCompiler.compile(widgetSource,'php');
+if(!widgetJs.ok||!widgetPhp.ok)throw Error('Application widget catalog: '+(widgetJs.message||widgetPhp.message));
+writeFileSync(resolve(destination,'kit-widget-program.js'),widgetJs.output+'\nexport {kitchen_view,kitchenInitial};\n');
+writeFileSync(resolve(root,'dist/kit-widget-program.php'),widgetPhp.output);
 // Compile the real structural editor transitions in Checked mode on both targets.
 const projectionSource=readFileSync(resolve(root,'studio/projection-model.mira'),'utf8');
 const projectionJS=context.MiraStudioCompiler.compile(projectionSource,'js',null,false,null,true);

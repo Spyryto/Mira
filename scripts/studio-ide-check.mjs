@@ -472,6 +472,47 @@ try{
   assert.equal(await page.locator('#files button.selected').textContent(),'Music/Intervals.mira');
   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),snapshot);
   await page.screenshot({path:resolve(out,name+'-ide-widget-lab.png'),fullPage:true});
+  // A standalone app must work without the IDE CSS or compiler at runtime.
+  await page.goto(new URL('./kit-lab.html',page.url()).href);
+  await page.locator('#kit-status').filter({hasText:'Pronto'}).waitFor();
+  assert.equal(await page.locator('link[href="./ide.css"]').count(),0);
+  assert.equal(await page.locator('#kit-theme option').count(),13);
+  const kitApp=page.locator('#kit-app');
+  const kitField=kitApp.getByRole('textbox',{name:'Titolo della lezione'});
+  await kitField.fill('Armonia');
+  await kitApp.getByRole('button',{name:'Registra lezione',exact:true}).click();
+  await kitApp.getByText('Armonia',{exact:true}).waitFor();
+  await kitField.fill('Intervalli');
+  await kitApp.getByRole('button',{name:'Registra lezione',exact:true}).click();
+  await kitApp.getByText('Intervalli',{exact:true}).waitFor();
+  await kitApp.getByRole('button',{name:'Rimuovi',exact:true}).last().click();
+  assert.equal(await kitApp.getByText('Intervalli',{exact:true}).count(),0);
+  await kitApp.getByText('Armonia',{exact:true}).waitFor();
+  await kitField.fill('Armonia');
+  const dimensions=await kitField.evaluate(n=>({height:n.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth}));
+  assert.ok(dimensions.height>=44);
+  assert.equal(dimensions.overflow,false);
+  await page.locator('#kit-theme').selectOption('Notturno');
+  assert.equal(await kitField.inputValue(),'Armonia');
+  await page.locator('#kit-theme').selectOption('Lichene');
+  assert.equal(await kitApp.getByRole('button',{name:'Registra lezione',exact:true}).evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(40, 94, 76)');
+  await page.screenshot({path:resolve(out,name+'-application-kit.png'),fullPage:true});
+  await page.locator('#kit-show-widgets').click();
+  const widgets=page.locator('#kit-widgets');
+  await widgets.getByRole('textbox').fill('Widget');
+  await widgets.getByRole('button',{name:'Applica',exact:true}).click();
+  await widgets.getByText('Widget',{exact:true}).waitFor();
+  await page.locator('#kit-dialog').click();
+  await widgets.locator('dialog').waitFor({state:'visible'});
+  await page.keyboard.press('Escape');
+  await widgets.locator('dialog').waitFor({state:'detached'});
+  await page.locator('#kit-theme').selectOption('Grafite');
+  assert.equal(await widgets.getByRole('textbox').inputValue(),'Widget');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.screenshot({path:resolve(out,name+'-application-kit-widgets.png'),fullPage:true});
+  await page.locator('#kit-show-app').click();
+  assert.equal(await kitField.inputValue(),'Armonia');
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),snapshot);
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}

@@ -5,3 +5,34 @@ import "lib/gui.mira";
 gui toolbar (S): :: ([View (S)]) -> View (S);
 gui toolbar: items =
   styled: (row: items), with: [{gap: 6, wrap: "wrap", align: "center"}];
+
+# Application compositions. Semantic colors are resolved by the host;
+# these are ordinary views, not new renderer descriptors.
+gui card (S): :: ([View (S)]) -> View (S);
+gui card: items = styled: (column: items), with: [
+  {background: "theme:paper", borderColor: "theme:border", borderWidth: 1, borderStyle: "solid", radius: 12, padding: 20}
+];
+
+gui section (S): :: ([View (S)]) -> View (S);
+gui section: items = styled: (column: items), with: [{gap: 8}];
+
+gui emphasis (S): :: ([View (S)]) -> View (S);
+gui emphasis: items = styled: (column: items), with: [
+  {background: "theme:selected", color: "theme:on-selected", padding: 16, radius: 12, gap: 8}
+];
+
+gui actions (S): :: ([View (S)]) -> View (S);
+gui actions: items = styled: (row: items), with: [{gap: 8, wrap: "wrap", align: "center"}];
+
+gui primary (S): :: (View (S)) -> View (S);
+gui primary: content = styled: content, with: [
+  {background: "theme:accent", color: "theme:on-accent", borderColor: "theme:accent", flex: 1}
+];
+
+gui list (S): :: ([View (S)]) -> View (S);
+gui list: items = styled: (column: items), with: [{gap: 8}];
+
+gui list item (S): :: ([View (S)]) -> View (S);
+gui list item: items = styled: (column: items), with: [
+  {background: "theme:surface", borderColor: "theme:border", borderWidth: 1, borderStyle: "solid", radius: 8, padding: 12, gap: 8}
+];
