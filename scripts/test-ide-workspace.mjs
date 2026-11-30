@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
-import {load,persist,update,get,modulesFor,newFile,validate,saveDisk,readFolder} from '../studio/ide/workspace-host.js';
+import {load,persist,update,get,modulesFor,newFile,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
 const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
 let w=load(storage,'result = 1;');w=newFile(w,'Music/Intervals.mira');
 w=update(w,w.active,'module Music / Intervals;\ninterface\noctave;\nimplementation\noctave = 12;');
@@ -23,3 +23,9 @@ const opened=await readFolder(root);const baseline=new Map(opened.workspace.file
 await saveDisk(root,{path:'App.mira',source:'new'},baseline);assert.equal(bytes,'new');bytes='external';
 await assert.rejects(()=>saveDisk(root,{path:'App.mira',source:'unsaved'},baseline),/Conflitto/);assert.equal(bytes,'external');
 console.log('Verified multifile persistence, real compiler module map, JS/PHP model parity, disk adapter conflict handling.');
+
+const original=JSON.stringify(w);
+const recovered=recoverWorkbench(w,'result = 42;');assert.equal(recovered.active,'Workbench.mira');assert.equal(get(recovered,recovered.active).source,'result = 42;');assert.equal(JSON.stringify(w),original);
+assert.deepEqual(recoverWorkbench(recovered,'result = 42;'),recovered);
+const second=recoverWorkbench(recovered,'result = 43;');assert.equal(second.active,'Workbench 2.mira');assert.equal(get(second,'Workbench.mira').source,'result = 42;');
+for(const target of ['js','php']){const built=c.MiraStudioCompiler.compile(get(w,w.active).source,target,null,true,modules,true);assert.equal(built.ok,true,built.message);assert.equal(built.resultBinding,'__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase());}

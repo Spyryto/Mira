@@ -17,6 +17,14 @@ try{
   const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
   await page.goto('http://127.0.0.1:'+server.address().port+'/ide.html');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await page.locator('#run-code').click();
+  await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='[\n  2,\n  4,\n  6\n]');
+  await page.locator('#build-target').selectOption('php');
+  assert.equal(await page.locator('#run-code').isDisabled(),true);
+  await page.locator('#build-code').click();
+  await page.waitForFunction(()=>document.querySelector('#generated-code')?.textContent.startsWith('<?php'));
+  await page.locator('#build-target').selectOption('js');
+  assert.equal(await page.locator('#build-panel').isHidden(),true);
   console.log(name+' initial analysis: '+await page.locator('#status').textContent());
   if(name==='phone')await page.locator('#workspace-tree summary').click();
   await page.locator('#symbols button',{hasText:'double:'}).click();
@@ -112,6 +120,8 @@ try{
   await page.locator('#symbols button',{hasText:'transpose:by:'}).click();
   assert.match(await page.locator('#inspect').textContent(),/Importato da Music \/ Intervals/);
   assert.equal(await page.locator('#symbols button',{hasText:'secret'}).count(),0);
+  await page.locator('#run-code').click();
+  await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='72');
   await page.screenshot({path:resolve(out,name+'-ide-multifile.png'),fullPage:true});
   await page.reload();
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
@@ -119,6 +129,13 @@ try{
   if(name==='phone')await page.locator('#workspace-tree summary').click();
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
   assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
+  await page.evaluate(()=>localStorage.setItem('mira-studio:source:v1','result = 99;'));
+  await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  if(name==='phone')await page.locator('#workspace-tree summary').click();
+  await page.locator('#recover-workbench').click();await page.locator('#active-file').filter({hasText:'Workbench.mira'}).waitFor();
+  assert.match(await page.locator('.cm-content').textContent(),/result = 99/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'result = 99;');
+  await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
   await page.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}

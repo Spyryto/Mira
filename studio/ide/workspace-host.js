@@ -70,3 +70,13 @@ export async function saveDisk(root,file,baseline){
  try{await stream.write(file.source);await stream.close()}catch(error){try{await stream.abort()}catch{}throw error}
  baseline.set(file.path,file.source);
 }
+
+// Copy, never delete or overwrite, the old single-file Workbench draft.
+export function recoverWorkbench(workspace,source){
+ if(typeof source!=='string'||source.length>1000000)throw Error('Bozza Workbench non valida.');
+ const existing=workspace.files.find(f=>/^Workbench(?: [0-9]+)?\.mira$/i.test(f.path)&&f.source===source);
+ if(existing)return {...workspace,active:existing.path};
+ let path='Workbench.mira',n=2;
+ while(workspace.files.some(f=>f.path.toLowerCase()===path.toLowerCase()))path='Workbench '+(n++)+'.mira';
+ return validate({...update(workspace,path,source),active:path});
+}

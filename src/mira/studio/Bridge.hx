@@ -82,7 +82,16 @@ class Bridge {
             return checked ? Compiler.transpileChecked(source,target,host,locations,resolver(modulesJson),null,treeShake,optimization,providers,profile)
                 : Compiler.transpile(source, target, host, locations, resolver(modulesJson));
         });
-        if (withLocations && result.ok) Reflect.setField(result, "locations", locations);
+        if (withLocations && result.ok) {
+            Reflect.setField(result, "locations", locations);
+            // The IDE uses the compiler's real mangling for the entry result.
+            // Imported definitions have a file origin and are not candidates.
+            for (location in locations) if (location.file == null
+                && (location.name == "result" || StringTools.endsWith(location.name, " / result"))) {
+                Reflect.setField(result,"resultBinding",mira.resolve.Mangle.name(location.name));
+                break;
+            }
+        }
         if (treeShake && result.ok) Reflect.setField(result,"optimization",optimization);
         if (withProfile && result.ok) Reflect.setField(result,"profile",profile.report());
         return result;

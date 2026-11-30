@@ -42,7 +42,7 @@ function locateRuntimeError(error, locations) {
 }
 
 self.onmessage = event => {
-  const {code, invoke, locations} = event.data ?? {};
+  const {code, invoke, locations, resultBinding} = event.data ?? {};
   const now = () => typeof performance !== 'undefined' && typeof performance.now === 'function'
     ? performance.now() : Date.now();
   let startedAt = null;
@@ -50,6 +50,10 @@ self.onmessage = event => {
     if (typeof code !== 'string') throw new Error('No JavaScript to execute');
     let expression = 'typeof result === "undefined" ? undefined : result';
 
+    if (resultBinding != null) {
+      if(typeof resultBinding!=='string'||!/^[A-Za-z_][A-Za-z_0-9]*$/.test(resultBinding))throw new Error('Invalid result binding');
+      expression='typeof '+resultBinding+' === "undefined" ? undefined : '+resultBinding;
+    }
     if (invoke != null) {
       if (typeof invoke.name !== 'string' ||
           !/^[A-Za-z_][A-Za-z_0-9]*$/.test(invoke.name) ||
