@@ -23,6 +23,7 @@ const assets = [
   'projection-model.mira',
   'styles.css',
   'app.js',
+  'project-storage.js',
   'workbench-fullscreen.js',
   'syntax-highlight.js',
   'lab-highlight.js',

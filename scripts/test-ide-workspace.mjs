@@ -238,3 +238,15 @@ assert.equal(get(pb.workspace,'App.mira').source,'result = 42;');
 assert.equal(shelf.getItem(workspaceKey),originalBytes);
 assert.throws(()=>openWorkspaceStorage(shelf,'',projectStorageKey('Non esiste')),/non trovato/);
 console.log('Verified independent local projects, duplicate names, Unicode names and legacy snapshot preservation.');
+
+// The Workbench and IDE now share exactly the same project storage contract.
+const projectModule=await import('../studio/project-storage.js');
+const copy1=projectModule.createBrowserProjectCopy(shelf,'Armonia','result = 91;');
+const copy2=projectModule.createBrowserProjectCopy(shelf,'Armonia','result = 92;');
+assert.equal(copy1,'Copia · Armonia');assert.equal(copy2,'Copia · Armonia (2)');
+assert.equal(get(openWorkspaceStorage(shelf,'',projectStorageKey(copy1)).workspace,'App.mira').source,'result = 91;');
+assert.equal(get(openWorkspaceStorage(shelf,'',projectStorageKey(copy2)).workspace,'App.mira').source,'result = 92;');
+assert.equal(get(openWorkspaceStorage(shelf,'',projectStorageKey('Armonia')).workspace,'App.mira').source,'result = 88;');
+assert.equal(shelf.getItem(workspaceKey),originalBytes);
+assert.throws(()=>projectModule.createBrowserProjectCopy(shelf,'Bad',null),/Sorgente/);
+console.log('Verified Workbench project copies use shared storage without replacement.');

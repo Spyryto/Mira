@@ -1,4 +1,5 @@
 import { examples, defaultSource } from './examples.js';
+import {createBrowserProjectCopy,projectSelectionKey} from './project-storage.js';
 import { mountReference } from './reference-ui.js';
 import { createAstInspector } from './ast-inspector.js';
 import { mountAtlas } from './atlas-ui.js';
@@ -268,6 +269,20 @@ function loadExample(exampleId) {
   return true;
 }
 
+// Transfer to the unified editor as an independent local project. No
+// replacement of the Workbench draft or the IDE's currently selected project.
+function openIdeCopy(example){
+ const title=example?.name||example?.title||'Workbench';
+ const source=example?example.source:ui.source.value;
+ const gui=example?example.expect?.kind==='ui':state.uiExample;
+ try{
+  const name=createBrowserProjectCopy(localStorage,title,source);
+  try{sessionStorage.setItem(projectSelectionKey,name);}
+  catch{setStatus('error','Copia salvata: '+name,'Apri l’IDE e seleziona il progetto manualmente.');return;}
+  location.assign('./ide.html'+(gui?'?gui=1':''));
+ }catch(error){setStatus('error','Impossibile creare la copia nell’IDE',String(error.message??error));}
+}
+
 function stopWorker() {
   if (state.worker) state.worker.terminate();
   clearTimeout(state.workerTimeout);
@@ -483,6 +498,7 @@ function wireEvents() {
   $('saveOutput').addEventListener('click', saveOutput);
   $('copyOutput').addEventListener('click', copyOutput);
   $('openFile').addEventListener('click', () => ui.fileInput.click());
+  $('openIdeCopy').addEventListener('click', () => openIdeCopy(null));
   ui.fileInput.addEventListener('change', () => {
     loadFile(ui.fileInput.files?.[0]);
     ui.fileInput.value = '';
@@ -597,6 +613,10 @@ async function initializeReference() {
 
     referenceViewer = mountReference(root, data, example => {
       if (loadExample(example.id)) ui.exampleSelect.value = example.id;
+    }, example => {
+      const item=[...examples,...catalogExamples].find(candidate=>candidate.id===example.id);
+      if(item)openIdeCopy(item);
+      else setStatus('error','Esempio non disponibile');
     });
     if (isReferenceRoute(location.hash)) setView('reference');
     else referenceViewer.render();
