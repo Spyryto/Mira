@@ -1,0 +1,79 @@
+# Pure IDE build/session policy. The host owns handles, I/O and numeric timing
+# formatting, not lifecycle decisions. No DOM or worker dependency.
+Ide Phase :: Build Idle | Build Pending | Build Running | Build Preview | Build Done;
+Ide Session := {revision: Number, serial: Number, target: Text, gui: Boolean,
+  phase: Ide Phase, intent: Text, code: Text, status: Text, output: Text, failed: Boolean};
+
+ide initial (Ide Session) = {revision: 0, serial: 0, target: "js", gui: false,
+  phase: Build Idle, intent: "", code: "", status: "", output: "", failed: false};
+
+ide phase name: phase (Ide Phase) -> Text =
+  match: phase {
+    build Idle: {| "idle"}, build Pending: {| "pending"},
+    build Running: {| "run"}, build Preview: {| "preview"}, build Done: {| "done"}
+  };
+
+ide invalidate: session (Ide Session) -> Ide Session =
+  update: session, with: {serial: (session ~ serial + 1), phase: Build Idle,
+    intent: "", code: "", status: "", output: "", failed: false};
+
+ide document changed: session (Ide Session) -> Ide Session =
+  update: (ide invalidate: session), with: {revision: (session ~ revision + 1)};
+
+ide choose target: target (Text), in: session (Ide Session) -> Ide Session =
+  if ((target == "js") OR (target == "php"))
+  then (update: (ide invalidate: session), with: {target: target}) else session;
+
+ide choose gui: enabled (Boolean), in: session (Ide Session) -> Ide Session =
+  update: session, with: {gui: enabled};
+
+ide build allowed: intent (Text), in: session (Ide Session) -> Boolean =
+  (intent == "compile") OR ((session ~ target == "js") AND
+    (((intent == "run") AND (NOT (session ~ gui))) OR ((intent == "preview") AND (session ~ gui))));
+
+ide request build: intent (Text), in: session (Ide Session) -> Ide Session =
+  if (ide build allowed: intent, in: session)
+  then (update: (ide invalidate: session), with: {phase: Build Pending, intent: intent, status: "Compilazione…"})
+  else session;
+
+ide accepts build: request (Number), revision: revision (Number), in: session (Ide Session) -> Boolean =
+  (request == session ~ serial) AND (revision == session ~ revision) AND
+  ((ide phase name: (session ~ phase)) == "pending");
+
+ide compiled: session (Ide Session), ok: ok (Boolean), code: code (Text), message: message (Text), timing: timing (Text) -> Ide Session =
+  if (ok) then
+    (update: session, with: {code: code,
+      status: (join text: ["Compilato · ", (if (session ~ target == "js") then "JS" else "PHP"), " · ", timing]),
+      phase: (if (session ~ intent == "run") then Build Running else (if (session ~ intent == "preview") then Build Preview else Build Done)),
+      output: (if (session ~ intent == "run") then "Esecuzione…" else (if (session ~ intent == "preview") then "Preparazione anteprima…" else ""))})
+  else (update: session, with: {phase: Build Done, code: "", status: message, failed: true});
+
+ide executed: session (Ide Session), ok: ok (Boolean), output: output (Text), timing: timing (Text) -> Ide Session =
+  if ((ide phase name: (session ~ phase)) == "run") then
+    (update: session, with: {phase: Build Done, failed: (NOT ok),
+      status: (join text: [(if (ok) then "Esecuzione riuscita" else "Esecuzione fallita"), timing]),
+      output: (if (ok) then output else (join text: ["Errore: ", output]))})
+  else session;
+
+ide preview event: event (Text), message: message (Text), in: session (Ide Session) -> Ide Session =
+  if ((ide phase name: (session ~ phase)) == "preview") then
+    (if (event == "error") then (update: session, with: {failed: true, output: (join text: ["Errore UI: ", message])})
+     else (if (event == "log") then (update: session, with: {output: message})
+     else (if ((event == "ready") AND (NOT (session ~ failed))) then (update: session, with: {output: "Anteprima pronta."}) else session)))
+  else session;
+
+ide interrupt: message (Text), in: session (Ide Session) -> Ide Session =
+  update: session, with: {phase: Build Done, output: message, serial: (session ~ serial + 1)};
+
+# One view projection for the native editor shell. Only this projection
+# determines visibility, enabled actions and output. No HTML concatenation.
+ide build view: session (Ide Session) -> {visible: Boolean, runEnabled: Boolean, previewEnabled: Boolean,
+  stopEnabled: Boolean, previewVisible: Boolean, code: Text, status: Text, output: Text, effect: Text} =
+  () >> {|
+    phase name = ide phase name: (session ~ phase);
+    {visible: (phase name != "idle"), runEnabled: (ide build allowed: "run", in: session),
+      previewEnabled: (ide build allowed: "preview", in: session),
+      stopEnabled: ((phase name == "run") OR (phase name == "preview")),
+      previewVisible: (phase name == "preview"), code: (session ~ code), status: (session ~ status),
+      output: (session ~ output), effect: phase name}
+  };

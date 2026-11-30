@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
-import {load,persist,update,get,modulesFor,newFile,validate,saveDisk,readFolder} from '../studio/ide/workspace-host.js';
+import {load,persist,update,get,modulesFor,newFile,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
 const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
 let w=load(storage,'result = 1;');w=newFile(w,'Music/Intervals.mira');
 w=update(w,w.active,'module Music / Intervals;\ninterface\noctave;\nimplementation\noctave = 12;');
@@ -23,3 +23,79 @@ const opened=await readFolder(root);const baseline=new Map(opened.workspace.file
 await saveDisk(root,{path:'App.mira',source:'new'},baseline);assert.equal(bytes,'new');bytes='external';
 await assert.rejects(()=>saveDisk(root,{path:'App.mira',source:'unsaved'},baseline),/Conflitto/);assert.equal(bytes,'external');
 console.log('Verified multifile persistence, real compiler module map, JS/PHP model parity, disk adapter conflict handling.');
+
+const original=JSON.stringify(w);
+const recovered=recoverWorkbench(w,'result = 42;');assert.equal(recovered.active,'Workbench.mira');assert.equal(get(recovered,recovered.active).source,'result = 42;');assert.equal(JSON.stringify(w),original);
+assert.deepEqual(recoverWorkbench(recovered,'result = 42;'),recovered);
+const second=recoverWorkbench(recovered,'result = 43;');assert.equal(second.active,'Workbench_2.mira');assert.equal(get(second,'Workbench.mira').source,'result = 42;');
+for(const target of ['js','php']){const built=c.MiraStudioCompiler.compile(get(w,w.active).source,target,null,true,modules,true);assert.equal(built.ok,true,built.message);assert.equal(built.resultBinding,'__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase());}
+
+// Real checked Mira policy; no DOM and identical transitions on both targets.
+const sessionFixture=`s0 = ide initial;
+s1 = ide request build: "run", in: s0;
+s2 = ide compiled: s1, ok: true, code: "code", message: "", timing: "1 ms";
+s3 = ide executed: s2, ok: true, output: "42", timing: " · 2 ms";
+s4 = ide document changed: s3;
+s5 = ide choose target: "php", in: s4;
+s6 = ide request build: "run", in: s5;
+s7 = ide choose gui: true, in: s4;
+s8 = ide request build: "preview", in: s7;
+s9 = ide compiled: s8, ok: true, code: "gui", message: "", timing: "1 ms";
+s10 = ide preview event: "error", message: "failure", in: s9;
+s11 = ide preview event: "ready", message: "", in: s10;
+s12 = ide interrupt: "stop", in: s11;
+result = {running: (ide build view: s2), completed: (ide build view: s3), invalidated: (ide build view: s4),
+  stale: (ide accepts build: (s1 ~ serial), revision: (s1 ~ revision), in: s4),
+  denied: (ide build view: s6), preview: (ide build view: s9), error: (ide build view: s11),
+  stopped: (ide build view: s12)};`;
+const sessionHost=readFileSync("studio/ide/editor-host.json","utf8");
+const sessionSource=readFileSync('studio/ide/ide-session.mira','utf8')+'\n'+sessionFixture;
+const values=[];
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(sessionSource,target,sessionHost,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+ if(target==='js')values.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{__miraHost:{'join text:':parts=>parts.join('')}})));
+ else{
+  const run=spawnSync('php',['-r',compiled.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n$__miraHost = ["join text:" => static fn($parts) => implode("", $parts)];\n')+'\necho json_encode($result);'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);values.push(JSON.parse(run.stdout));
+ }
+}
+assert.deepEqual(values[0],values[1]);const v=values[0];
+assert.equal(v.running.stopEnabled,true);assert.equal(v.running.effect,'run');
+assert.equal(v.completed.output,'42');assert.equal(v.completed.stopEnabled,false);
+assert.equal(v.invalidated.visible,false);assert.equal(v.stale,false);
+assert.equal(v.denied.visible,false);assert.equal(v.denied.runEnabled,false);
+assert.equal(v.preview.previewVisible,true);assert.equal(v.error.output,'Errore UI: failure');
+assert.equal(v.stopped.previewVisible,false);assert.equal(v.stopped.output,'stop');
+console.log('Verified checked Mira IDE session policy and JS/PHP parity.');
+
+const chromeSource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {links: studio navigation, palettes: studio palettes, selected: (studio palette: "Notturno"), fallback: (studio palette: "unknown")};';
+const chromeValues=[];
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(chromeSource,target,null,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+ if(target==='js')chromeValues.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{})));
+ else{const run=spawnSync('php',['-r',compiled.output.replace(/^<\?php\s*/, '')+'\necho json_encode($result);'],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);chromeValues.push(JSON.parse(run.stdout));}
+}
+assert.deepEqual(chromeValues[0],chromeValues[1]);const chrome=chromeValues[0];
+assert.deepEqual(chrome.links.map(x=>x.label),['Sviluppa','Impara','Conoscenza','Laboratori']);
+assert.equal(chrome.links.filter(x=>x.active).length,1);
+assert.equal(chrome.selected.dark,true);assert.equal(chrome.fallback.name,'Prisma');
+
+const layoutSource=readFileSync('studio/ide/ide-layout.mira','utf8');
+const layoutHost=readFileSync('studio/ide/ide-layout-host.json','utf8');
+const layoutValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(layoutSource,target,layoutHost,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')layoutValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify(ideLayout)',{__miraHost:{'native slot:':slot=>({type:'native',slot})}})));
+ else {
+  const php=built.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n$__miraHost = ["native slot:" => static fn($slot) => ["type"=>"native", "slot"=>$slot]];\n');
+  const run=spawnSync('php',['-r',php+'\necho json_encode($ideLayout);'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);layoutValues.push(JSON.parse(run.stdout));
+ }
+}
+assert.deepEqual(layoutValues[0],layoutValues[1]);assert.deepEqual(layoutValues[0],{type:'row',children:['workspace','editor','inspector'].map(slot=>({type:'native',slot}))});
+assert.equal(c.MiraStudioCompiler.compile(layoutSource,'js',null,false,null,true).ok,false);
+assert.equal(c.MiraStudioCompiler.compile(layoutSource.replace('"workspace"','42'),'js',layoutHost,false,null,true).ok,false);
+console.log('Verified checked native-slot GUI composition on JS and PHP.');

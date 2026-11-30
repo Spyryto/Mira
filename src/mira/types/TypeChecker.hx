@@ -755,6 +755,9 @@ class TypeChecker {
     function hostType(name:String):Type {
         if (hasGui && name == "render" && host.callables.indexOf(name) >= 0 && !host.types.exists(name))
             return GuiTypes.renderType();
+        // Explicit GUI capability; only a static root-state View.
+        if (hasGui && name == "native slot:" && host.selectors.indexOf(name) >= 0 && !host.types.exists(name))
+            return FunctionType([TextType],GuiTypes.view(GuiTypes.root()));
         if (!host.types.exists(name)) return fail("host type signature required: " + name);
         return host.types.get(name);
     }

@@ -44,7 +44,7 @@ function labelOf(node) {
   }
 }
 
-function renderTree(parent, ast) {
+export function renderTree(parent, ast) {
   parent.replaceChildren();
   let rendered = 0;
   function visit(node, target) {

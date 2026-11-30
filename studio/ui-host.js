@@ -92,7 +92,7 @@
     return sync;
   }
 
-  function createUiHost(doc, mount, onError = () => {}, bindControl = connectControl, onRootCommit = () => {}) {
+  function createUiHost(doc, mount, onError = () => {}, bindControl = connectControl, onRootCommit = () => {}, nativeSlots = {}) {
     const MAX_NODES = 1000;
     const MAX_DEPTH = 24;
     const uiHost = Object.create(null);
@@ -170,6 +170,16 @@
         prepare(value, oldChildren[index], owner, budget, depth + 1);
 
       switch (type) {
+        // Static, explicit host capability; ordinary previews have no registry.
+        case 'native':
+          if (parentState) throw new Error('Native slots require a static layout');
+          if (typeof spec.slot !== 'string' || !Object.hasOwn(nativeSlots,spec.slot) ||
+              typeof nativeSlots[spec.slot] !== 'function')
+            throw new Error('Unknown native slot: ' + String(spec.slot));
+          budget.native ??= new Set();
+          if (budget.native.has(spec.slot)) throw new Error('Duplicate native slot: ' + spec.slot);
+          budget.native.add(spec.slot);
+          break;
         case 'title':
         case 'text':
         case 'led':
@@ -342,8 +352,14 @@
       if (node.textContent !== value) node.textContent = value;
     }
 
-    function build(instance, type) {
+    function build(instance, type, spec) {
       switch (type) {
+        case 'native': {
+          const node = nativeSlots[spec.slot]();
+          if (!node || node.ownerDocument !== doc || node.parentNode != null)
+            throw new Error('Native slot must provide a detached element: ' + spec.slot);
+          return node;
+        }
         case 'title': return addText('h2', '', 'mira-ui-title');
         case 'text': return addText('p', '', 'mira-ui-text');
         case 'led': { const node = addText('span', '', 'mira-ui-led'); node.setAttribute('role','status'); return node; }
@@ -386,7 +402,7 @@
       const {instance, spec} = plan;
       const previous = instance.spec;
       const type = spec.type;
-      if (!instance.node) instance.node = build(instance, type);
+      if (!instance.node) instance.node = build(instance, type, spec);
       const node = instance.node;
       instance.spec = spec;
       instance.source = plan.source;

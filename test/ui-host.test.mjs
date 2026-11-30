@@ -110,7 +110,7 @@ function findAll(node, tag) {
 function findButtons(root) {
   return findAll(root, 'button');
 }
-function setup() {
+function setup(nativeSlots) {
   const context = {};
   runInNewContext(read('ui-host.js'), context);
   const root = new FakeElement('root');
@@ -122,7 +122,7 @@ function setup() {
   }};
   root.ownerDocument = document;
   const errors = [];
-  const host = context.MiraUiHost.createUiHost(document, root, msg => errors.push(msg));
+  const host = context.MiraUiHost.createUiHost(document, root, msg => errors.push(msg),undefined,undefined,nativeSlots);
   return {host, root, errors, document};
 }
 function compileAndRun(example, host) {
@@ -1482,4 +1482,22 @@ test('GUI explicit View annotations preserve output and state ownership on both 
  // A source annotation is not a trust grant for a modified GUI library.
  const tampered=readFileSync(resolve(site,'../../lib/gui.mira'),'utf8').replace('type: "column"','type: "forged"');
  assert.equal(compiler.compile(header+body,'js',manifest,false,JSON.stringify({'lib/gui.mira':tampered}),true).ok,false);
+});
+
+// Native slots are opt-in and static. Names are checked before mounting.
+test('native slot composition uses only explicit host capabilities',()=>{
+ const registry={};
+ const {root,host,document}=setup(registry);
+ let created=0;registry.editor=()=>{created++;return document.createElement('editor');};
+ registry.inspector=()=>document.createElement('aside');
+ const slot=name=>({type:'native',slot:name});
+ host.render({type:'row',children:[slot('editor'),slot('inspector')]});
+ const layout=root.children[0];
+ assert.equal(layout.children[0].tagName,'editor');assert.equal(layout.children[1].tagName,'aside');
+ assert.equal(created,1);
+ assert.throws(()=>host.render({type:'row',children:[slot('editor'),slot('unknown')]}),/Unknown native slot/);
+ assert.throws(()=>host.render({type:'row',children:[slot('editor'),slot('editor')]}),/Duplicate native slot/);
+ assert.throws(()=>host.render({type:'state',initial:0,view:()=>slot('editor')}),/static layout/);
+ assert.equal(root.children[0],layout);assert.equal(created,1);
+ const normal=setup();assert.throws(()=>normal.host.render(slot('editor')),/Unknown native slot/);
 });

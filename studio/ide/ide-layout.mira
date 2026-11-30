@@ -1,0 +1,8 @@
+# Native capabilities supply the views; no DOM handles in the layout.
+import "lib/gui.mira";
+
+ide layout (View (No State)) = row: [
+  (native slot: "workspace"),
+  (native slot: "editor"),
+  (native slot: "inspector")
+];

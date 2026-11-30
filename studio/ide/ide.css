@@ -7,3 +7,22 @@ nav summary{cursor:pointer;font-weight:650;color:#554471}nav details:not([open])
 .cm-completionLabel{font-weight:600}.mira-completion-signature{display:inline-block;margin-left:.65em;vertical-align:baseline;max-width:100%;overflow-wrap:anywhere}
 
 .workspace-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:.6rem 0}.workspace-actions button{font-size:11px;margin:0;padding:7px;overflow-wrap:anywhere}#files{max-height:28vh;overflow:auto}#files button.selected{font-weight:650}#persistence{display:block;overflow-wrap:anywhere;color:#655570;margin:6px 0}#active-file{overflow-wrap:anywhere;min-width:0}
+
+.build-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px;border-top:1px solid var(--line)}.build-toolbar select{font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--panel)}.build-toolbar button:disabled{opacity:.55;cursor:default}#build-panel{border:0;border-top:1px solid var(--line);border-radius:0;padding:12px}#build-panel h2{font-size:14px;margin:.8rem 0 .3rem}#build-panel pre{font:12px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;margin:.6rem 0;background:#eee8f0;padding:10px;border-radius:6px}#build-status{font-size:12px;margin:0 0 .6rem}#recover-workbench[hidden],#build-panel[hidden]{display:none}header a{font-size:12px}
+
+#ast-details{margin:1rem 0;border-top:1px solid var(--line);padding-top:.8rem}#ast-details summary{cursor:pointer;font-weight:650}#ide-ast{font:12px/1.5 ui-monospace,Consolas,monospace;max-height:50vh;overflow:auto;overflow-wrap:anywhere;padding:6px 0}.ast-children{padding-left:10px;border-left:1px solid var(--line)}.ast-leaf,.ast-branch{margin:3px 0}#preview-mount iframe{width:100%;min-height:320px;border:1px solid var(--line);border-radius:8px;background:white}#preview-mount[hidden]{display:none}
+
+/* Semantic presentation tokens projected from ide-chrome.mira. CSS owns
+   browser layout and native widget styling, not the palette selection. */
+:root{--canvas:#f2edf0;--header:#e8e0eb;--ink:#393343;--muted:#635a6e;--button:#f7f2f8;--selected:#e5dced;--editor:#fffdfd;--gutter:#f1ebf2;--error:#943d49;--keyword:#724e98;--string:#36734f;--number:#a05c27;background:var(--canvas);color:var(--ink)}
+header{background:var(--header)}header .brand,nav summary,a{color:var(--accent)}.version,footer,.status,nav p,#persistence,.mira-tooltip small{color:var(--muted)}
+button{background:var(--button);border-color:var(--line)}button:hover,button.selected{background:var(--selected)}aside input,#studio-theme,.build-toolbar select{background:var(--editor);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px}
+.status.error{color:var(--error)}.cm-editor{background:var(--editor);color:var(--ink)}.cm-gutters{background:var(--gutter)!important;color:var(--muted)!important}.cm-activeLine{background:var(--selected)!important}.cm-activeLineGutter{background:var(--selected)!important}.cm-tooltip{background:var(--panel)!important;color:var(--ink);border-color:var(--line)!important}.cm-tooltip-autocomplete ul li[aria-selected=true]{background:var(--selected)!important;color:var(--ink)!important}.cm-cursor,.cm-dropCursor{border-left-color:var(--ink)!important}
+#inspect pre,.mira-tooltip pre,#build-panel pre{background:var(--gutter);color:var(--ink)}.mira-syntax-keyword,.mira-syntax-selector,.mira-syntax-boolean,.mira-signature-selector{color:var(--keyword)}.mira-syntax-string,.mira-signature-type{color:var(--string)}.mira-syntax-number,.mira-syntax-operator{color:var(--number)}.mira-syntax-comment{color:var(--muted)}.mira-signature-parameter{color:var(--ink)}
+#studio-navigation{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}#studio-navigation a{padding:5px 8px;border-radius:6px;text-decoration:none}#studio-navigation a[aria-current=page]{background:var(--selected);font-weight:650}#studio-navigation a:hover{text-decoration:underline}
+@media(max-width:850px){#studio-navigation{order:3;flex-basis:100%}}
+
+/* Mira owns panel composition; CSS projects the same row responsively. */
+#ide-layout{display:flex;min-width:0;padding:0}
+#ide-layout>.mira-ui-row{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) minmax(210px,280px);gap:9px;padding:9px;flex:1;min-width:0;align-items:stretch}
+@media(max-width:850px){#ide-layout>.mira-ui-row{grid-template-columns:minmax(0,1fr)}}
