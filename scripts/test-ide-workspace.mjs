@@ -29,3 +29,41 @@ const recovered=recoverWorkbench(w,'result = 42;');assert.equal(recovered.active
 assert.deepEqual(recoverWorkbench(recovered,'result = 42;'),recovered);
 const second=recoverWorkbench(recovered,'result = 43;');assert.equal(second.active,'Workbench_2.mira');assert.equal(get(second,'Workbench.mira').source,'result = 42;');
 for(const target of ['js','php']){const built=c.MiraStudioCompiler.compile(get(w,w.active).source,target,null,true,modules,true);assert.equal(built.ok,true,built.message);assert.equal(built.resultBinding,'__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase());}
+
+// Real checked Mira policy; no DOM and identical transitions on both targets.
+const sessionFixture=`s0 = ide initial;
+s1 = ide request build: "run", in: s0;
+s2 = ide compiled: s1, ok: true, code: "code", message: "", timing: "1 ms";
+s3 = ide executed: s2, ok: true, output: "42", timing: " · 2 ms";
+s4 = ide document changed: s3;
+s5 = ide choose target: "php", in: s4;
+s6 = ide request build: "run", in: s5;
+s7 = ide choose gui: true, in: s4;
+s8 = ide request build: "preview", in: s7;
+s9 = ide compiled: s8, ok: true, code: "gui", message: "", timing: "1 ms";
+s10 = ide preview event: "error", message: "failure", in: s9;
+s11 = ide preview event: "ready", message: "", in: s10;
+s12 = ide interrupt: "stop", in: s11;
+result = {running: (ide build view: s2), completed: (ide build view: s3), invalidated: (ide build view: s4),
+  stale: (ide accepts build: (s1 ~ serial), revision: (s1 ~ revision), in: s4),
+  denied: (ide build view: s6), preview: (ide build view: s9), error: (ide build view: s11),
+  stopped: (ide build view: s12)};`;
+const sessionSource=readFileSync('studio/ide/ide-session.mira','utf8')+'\n'+sessionFixture;
+const values=[];
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(sessionSource,target,null,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+ if(target==='js')values.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{})));
+ else{
+  const run=spawnSync('php',['-r',compiled.output.replace(/^<\?php\s*/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);values.push(JSON.parse(run.stdout));
+ }
+}
+assert.deepEqual(values[0],values[1]);const v=values[0];
+assert.equal(v.running.stopEnabled,true);assert.equal(v.running.effect,'run');
+assert.equal(v.completed.output,'42');assert.equal(v.completed.stopEnabled,false);
+assert.equal(v.invalidated.visible,false);assert.equal(v.stale,false);
+assert.equal(v.denied.visible,false);assert.equal(v.denied.runEnabled,false);
+assert.equal(v.preview.previewVisible,true);assert.equal(v.error.output,'Errore UI: failure');
+assert.equal(v.stopped.previewVisible,false);assert.equal(v.stopped.output,'stop');
+console.log('Verified checked Mira IDE session policy and JS/PHP parity.');
