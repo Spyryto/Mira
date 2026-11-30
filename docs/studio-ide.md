@@ -121,3 +121,7 @@ Il progetto contiene ora un campo opzionale `options` con `target` (js/php) e `g
 ### Operazioni quotidiane — download e scorciatoia contestuale
 
 La toolbar centrale mostra il nome del progetto (o cartella) sopra il file attivo, anche in Focus. Scarica .mira esporta la copia corrente dell'editor, senza scrivere sulla cartella originale; il pulsante Scarica codice generato esporta esclusivamente l'output della compilazione corrente, con estensione js/php, e viene disabilitato dopo invalidazione. Il download del progetto riusa lo stesso piccolo adattatore Blob. Ctrl/⌘+Invio nell'editor invoca la funzione checked `ide primary intent:` (JS console → run, JS GUI → preview, PHP → compile); non inserisce una riga, ignora composizione e ripetizione, non intercetta input esterni all'editor. Il testo della scorciatoia è contestuale. Nessuna esecuzione PHP nel browser, nessuna nuova capability o dipendenza. Test JS/PHP della scelta e browser su sorgente invariato, nomi e byte dei download, GUI interattiva e identità in Focus. Collaudo fisico Safari/iOS da fare.
+
+### Design — Cozy Balanced
+
+La fonte dei temi dell'IDE è ora il Theme Lab canonico: tutte le dodici palette, materiale neutro/primario, campi incassati e schede. Vedi `docs/theme.md` per la distinzione tra regole riusate e adattamenti specifici dell'editor. Il tema non cambia densità, dimensione del codice, sessione di editing o impostazioni del progetto.

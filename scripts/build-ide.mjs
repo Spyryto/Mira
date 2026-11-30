@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync,copyFileSync,mkdirSync,statSync,readdirSync} 
 import {resolve} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {build} from 'esbuild';
+import {ideCozyCss} from './cozy-native-css.mjs';
 const site=resolve('dist/studio'), source=resolve('studio/ide');
 const read=name=>readFileSync(resolve(source,name),'utf8');
 const context={};runInNewContext(readFileSync(resolve(site,'compiler.js'),'utf8'),context);
@@ -12,7 +13,7 @@ const php=context.MiraStudioCompiler.compile(code,'php',host,false,null,true);
 if(!js.ok||!php.ok)throw Error(js.message||php.message);
 mkdirSync('dist/ide',{recursive:true});
 writeFileSync('dist/ide/editor-services.php',php.output);
-writeFileSync('dist/ide/editor-services.js', 'const __miraHost=Object.freeze({"starts with:in:":(a,b)=>b.startsWith(a),"join text:":parts=>parts.join("")});\n'+js.output+'\nexport {editor_complete__from,editor_lookup__from,editor_tooltip,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals,workspace_save__in,workspace_find__in,workspace_dependencies__in,editorTemplates as editor_templates,ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view,studioNavigation,studioPalettes,studio_palette,studioDensities,studio_density,studio_workspace_actions,tree_rows__selected};\n');
+writeFileSync('dist/ide/editor-services.js', 'const __miraHost=Object.freeze({"starts with:in:":(a,b)=>b.startsWith(a),"join text:":parts=>parts.join("")});\n'+js.output+'\nexport {editor_complete__from,editor_lookup__from,editor_tooltip,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals,workspace_save__in,workspace_find__in,workspace_dependencies__in,editorTemplates as editor_templates,ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view,studioNavigation,studio_syntax_palette,studioDensities,studio_density,studio_workspace_actions,tree_rows__selected};\n');
 const layout=readFileSync('lib/gui-components.mira','utf8')+'\n'+read('ide-layout.mira'),layoutHost=read('ide-layout-host.json');
 const layoutJs=context.MiraStudioCompiler.compile(layout,'js',layoutHost,false,null,true);
 const layoutPhp=context.MiraStudioCompiler.compile(layout,'php',layoutHost,false,null,true);
@@ -42,12 +43,17 @@ for(const name of [...packages].sort()){
  licenses.push(name+' '+manifest.version+'\n'+files.map(file=>readFileSync(resolve(dir,file),'utf8')).join('\n'));
 }
 writeFileSync(resolve(site,'ide-third-party-licenses.txt'),licenses.join('\n\n----------------\n\n')+'\n');
-for(const name of ['ide.html','ide.css','ide-analysis-worker.js'])copyFileSync(resolve(source,name),resolve(site,name));
+await build({entryPoints:[resolve(source,'ide-theme-lab.js')],outfile:resolve(site,'ide-theme-lab.js'),bundle:true,minify:true,format:'esm',target:'es2020'});
+for(const name of ['ide.html','ide-analysis-worker.js','ide-theme-lab.html'])copyFileSync(resolve(source,name),resolve(site,name));
+writeFileSync(resolve(site,'ide.css'),read('ide.css')+'\n'+ideCozyCss(readFileSync(resolve('studio/mira-theme.css'),'utf8'))+'\n'+read('ide-cozy.css'));
 let index=readFileSync(resolve(site,'index.html'),'utf8');
 index=index.replace('<div class="editor-toolbar">', '<div class="editor-toolbar"><a class="icon-button" href="./ide.html">IDE</a>');
 writeFileSync(resolve(site,'index.html'),index);
+let lab=readFileSync(resolve(site,'theme-lab.html'),'utf8');
+lab=lab.replace('Renderer nativo (sperimentale)</a>','Renderer nativo (sperimentale)</a> · <a href="./ide-theme-lab.html">Widget IDE</a>');
+writeFileSync(resolve(site,'theme-lab.html'),lab);
 let sw=readFileSync(resolve(site,'sw.js'),'utf8');
-sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./ide.html", "./ide.css", "./ide-bundle.js", "./ide-analysis-worker.js",');
-sw=sw.replace("const page = url.pathname.endsWith('/projection-lab.html')", "const page = url.pathname.endsWith('/ide.html') ? './ide.html' : url.pathname.endsWith('/projection-lab.html')");
+sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./ide.html", "./ide.css", "./ide-bundle.js", "./ide-analysis-worker.js", "./ide-theme-lab.html", "./ide-theme-lab.js",');
+sw=sw.replace("const page = url.pathname.endsWith('/projection-lab.html')", "const page = url.pathname.endsWith('/ide-theme-lab.html') ? './ide-theme-lab.html' : url.pathname.endsWith('/ide.html') ? './ide.html' : url.pathname.endsWith('/projection-lab.html')");
 writeFileSync(resolve(site,'sw.js'),sw);
 console.log('IDE bundle bytes: '+statSync(resolve(site,'ide-bundle.js')).size);
