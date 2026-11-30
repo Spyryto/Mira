@@ -1483,3 +1483,24 @@ test('GUI explicit View annotations preserve output and state ownership on both 
  const tampered=readFileSync(resolve(site,'../../lib/gui.mira'),'utf8').replace('type: "column"','type: "forged"');
  assert.equal(compiler.compile(header+body,'js',manifest,false,JSON.stringify({'lib/gui.mira':tampered}),true).ok,false);
 });
+
+test('declared GUI state predicate: generic button with a typed transition and safe ownership',()=>{
+ const header='import "lib/gui.mira";\n';
+ const body='action button (S where GUI state): update: :: (Text, Transition (S)) -> View (S); action button: caption, update: transition = button: caption, update: transition; counter: n (Number) -> View (Number) = column: [text: n, action button: "+1", update: {old | old+1}]; render (state: 0, view: (counter: _));';
+ const inferred=body.replace('action button (S where GUI state): update: :: (Text, Transition (S)) -> View (S); ','');
+ const checked=compiler.check(header+body,manifest);assert.equal(checked.ok,true,checked.message);
+ assert.match(JSON.parse(checked.output).find(r=>r.name==='action button:update:').type,/GUI state/);
+ for(const target of ['js','php']){
+  const typed=compiler.compile(header+body,target,manifest,false,undefined,true);
+  const plain=compiler.compile(header+inferred,target,manifest,false,undefined,true);
+  assert.equal(typed.ok,true,typed.message);assert.equal(plain.ok,true,plain.message);assert.equal(typed.output,plain.output);
+  for(const bad of [
+   body.replace('S where GUI state','S'),
+   body.replace('S where GUI state','S where ScalarEq'),
+   body.replace('render (state: 0, view: (counter: _));','render (action button: "bad", update: {old | old});')
+  ])assert.equal(compiler.compile(header+bad,target,manifest,false,undefined,true).ok,false,bad);
+ }
+ const {root,host,errors}=setup();
+ runInNewContext(compiler.compile(header+body,'js',manifest,false,undefined,true).output,{__miraHost:host});
+ findButtons(root)[0].click();assert.match(root.textContent,/1/);assert.deepEqual(errors,[]);
+});

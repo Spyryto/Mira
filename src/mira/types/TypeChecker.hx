@@ -661,6 +661,25 @@ class TypeChecker {
         return scheme;
     }
 
+    // A declaration assumes only its explicitly stated predicates.
+    // Use the same maps as inferred predicates so instantiation, unification
+    // and public schema reporting enforce the obligations at every use.
+    function declaredSlots(d:Definition,rigidSlots:Bool):Map<Int,Type> {
+        final slots = new Map<Int,Type>();
+        for (i in 0...d.typeParameters.length) {
+            final id = nextId++;
+            if (rigidSlots) rigid.set(id,true);
+            switch (d.typeConstraints[i]) {
+                case "GUI state": guiState.set(id,true);
+                case "ScalarEq": scalarEq.set(id,true);
+                case null:
+                default: fail("Unknown declared type constraint");
+            }
+            slots.set(-i-1,Variable(id));
+        }
+        return slots;
+    }
+
     function checkGroup(group:Array<String>,recursive:Bool):Void {
         // A cyclic global value would require recursive initialization semantics,
         // which neither Mira emitter currently promises.
@@ -677,7 +696,7 @@ class TypeChecker {
             }
             if (d.isAbstractContract) {
                 final signature:Type = d.isFunction() ? FunctionType([for (a in d.parameterAnnotations) a],d.resultAnnotation) : d.resultAnnotation;
-                active.set(name,instantiate(signature));
+                active.set(name,instantiate(signature,declaredSlots(d,false)));
                 continue;
             }
             // Each synthesized constructor gets its own fresh template instance.
@@ -698,12 +717,7 @@ class TypeChecker {
             }
             if (d.typeParameters.length > 0) {
                 if (recursive) fail("Recursive explicitly generic functions are not yet supported");
-                final slots = new Map<Int,Type>();
-                for (i in 0...d.typeParameters.length) {
-                    final id = nextId++;
-                    rigid.set(id,true);
-                    slots.set(-i-1,Variable(id));
-                }
+                final slots = declaredSlots(d,true);
                 final signature:Type = FunctionType([for (a in d.parameterAnnotations) a],d.resultAnnotation);
                 active.set(name,instantiate(signature,slots));
                 continue;
@@ -793,7 +807,7 @@ class TypeChecker {
     function requireGuiState(type:Type):Void {
         switch (prune(type)) {
             case Variable(id):
-                if (rigid.exists(id)) fail("Explicit type parameter does not guarantee a GUI state owner");
+                if (rigid.exists(id) && !guiState.exists(id)) fail("Explicit type parameter does not guarantee a GUI state owner");
                 guiState.set(id,true);
             case OpaqueType(name,_) if (name == "#GUI.NoState"):
                 fail("GUI binding requires a state owner");
@@ -809,7 +823,7 @@ class TypeChecker {
             case GrammarRefinedType(_,_): requireScalarEq(TextType);
             case IntegerType | NumberType | TextType | BooleanType:
             case Variable(id):
-                if (rigid.exists(id)) fail("Explicit type parameter does not guarantee scalar equality");
+                if (rigid.exists(id) && !scalarEq.exists(id)) fail("Explicit type parameter does not guarantee scalar equality");
                 if (lacks.exists(id)) fail("scalar equality cannot constrain a record row");
                 scalarEq.set(id,true);
             default: fail("ScalarEq requires Number, Text or Boolean, got " + show(type));

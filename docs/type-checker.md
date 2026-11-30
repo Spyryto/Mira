@@ -1379,3 +1379,34 @@ concreto. I report conservano i nomi canonici #GUI.View e
 #GUI.NoState; il sistema GUI legacy resta piatto e non viene
 migrato a moduli da questo incremento. Il catalogo aggiorna
 l'esempio Transizioni e binding tipizzati con firme esplicite.
+
+## Vincoli espliciti dei parametri di funzione
+
+Un parametro può dichiarare uno dei predicati già presenti nel checker,
+con `where` dentro l'elenco dei parametri di tipo:
+
+```mira
+same (T where ScalarEq): left (T), as: right (T) -> Boolean =
+  left == right;
+
+action button (S where GUI state): update: ::
+  (Text, Transition (S)) -> View (S);
+
+action button: caption, update: transition =
+  button: caption, update: transition;
+```
+
+ScalarEq consente il confronto scalare nei domini già supportati dal
+checker; GUI state esclude il marcatore No State. Un parametro rigido
+può usare soltanto i predicati dichiarati; il corpo non può assumere
+implicitamente ulteriori proprietà. Ogni istanziazione eredita
+l'obbligo, anche attraverso chiamate generiche, firme pubbliche e
+contratti indipendenti. Le annotazioni inline e separate eventualmente
+compresenti devono concordare anche sui predicati. La superficie
+pubblica riusa i campi scalarEq e guiState dello schema delle variabili.
+Nessun nuovo Type, dizionario, dispatch o wrapper runtime.
+
+Primo incremento: un predicato built-in per parametro di funzione.
+Non sono ancora supportati congiunzioni, predicati definiti dall'utente
+o vincoli sui parametri di alias e tipi nominali. Le dichiarazioni
+senza where e l'inferenza mantengono la semantica precedente.
