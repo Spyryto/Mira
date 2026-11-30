@@ -1570,3 +1570,20 @@ test('native layout styles compose, remove and reject invalid values',()=>{
   assert.equal(findAll(root,'p')[0],node);
   assert.deepEqual(errors,[]);
 });
+
+
+test('semantic layout composes ordinary Mira views identically on JS and PHP',()=>{
+  const source=readFileSync(resolve(root,'lib/gui.mira'),'utf8')+
+    '\nresult = adaptive row: [text: "A", scroll: (column: [text: "B"]), height: 150], preferred width: 240;';
+  const js=compiler.compile(source,'js'),php=compiler.compile(source,'php');
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const actual=JSON.parse(runInNewContext(js.output+'\nJSON.stringify(result)',{}));
+  const executed=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+  assert.equal(executed.status,0,executed.stderr);
+  assert.deepEqual(JSON.parse(executed.stdout),actual);
+  const {host,root:mount}=setup();host.render(actual);
+  const row=findAll(mount,'div').find(n=>n.className==='mira-ui-row');
+  assert.equal(row.style.getPropertyValue('flex-wrap'),'wrap');
+  assert.equal(row.children[0].style.getPropertyValue('flex-basis'),'240px');
+  assert.equal(row.children[1].style.getPropertyValue('overflow'),'auto');
+});
