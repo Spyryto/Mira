@@ -35,11 +35,6 @@ symbol nodes: rows ([{occurrenceId: Text, file: Text, symbolId: Text, symbol: Te
       {ids: (append: id, to: (state ~ ids)), nodes: (append: (symbol node: row), to: (state ~ nodes))}
   }, from: {ids: [], nodes: []}) ~ nodes;
 
-append knowledge nodes: initial ([Graph Node (Knowledge Entity)]), with: added ([Graph Node (Knowledge Entity)]) -> [Graph Node (Knowledge Entity)] =
-  fold: added, with: {xs ([Graph Node (Knowledge Entity)]), n (Graph Node (Knowledge Entity)) | append: n, to: xs}, from: initial;
-append knowledge edges: initial ([Graph Edge (Knowledge Relation)]), with: added ([Graph Edge (Knowledge Relation)]) -> [Graph Edge (Knowledge Relation)] =
-  fold: added, with: {xs ([Graph Edge (Knowledge Relation)]), e (Graph Edge (Knowledge Relation)) | append: e, to: xs}, from: initial;
-
 # Contains describes a source location; References includes both calls and sections.
 # Illustrates is catalog provenance, not a proof of which feature a call implements.
 occurrence edges: row ({occurrenceId: Text, file: Text, symbolId: Text, symbol: Text, category: Text, kind: Text, caller: Text, line: Number, column: Number, features: [Text]}) -> [Graph Edge (Knowledge Relation)] =
@@ -76,7 +71,7 @@ usage knowledge graph: historical (Graph (Knowledge Entity, Knowledge Relation))
     make graph: nodes, edges: all edges
   };
 
-combined knowledge = usage knowledge graph: knowledge, files: indexed files, occurrences: indexed occurrences, features: indexed features;
+combined knowledge = usage knowledge graph: historical knowledge, files: indexed files, occurrences: indexed occurrences, features: indexed features;
 combined audit = audit graph indexed: combined knowledge;
 combined invalid relations = invalid knowledge relations: combined knowledge;
 combined result = {graph: combined knowledge, audit: combined audit, invalidRelations: combined invalid relations, valid: ((audit valid: combined audit) AND ((length of: combined invalid relations) <= 0))};

@@ -2,7 +2,11 @@
   "values": [
     "indexed files",
     "indexed occurrences",
-    "indexed features"
+    "indexed features",
+    "historical versions",
+    "historical prs",
+    "historical questions",
+    "historical question links"
   ],
   "selectors": [
     "join text:",
@@ -81,6 +85,47 @@
         "Number"
       ],
       "result": "Text"
+    },
+    "historical versions": {
+      "list": {
+        "record": {
+          "number": "Text",
+          "description": "Text"
+        }
+      }
+    },
+    "historical prs": {
+      "list": {
+        "record": {
+          "number": "Number",
+          "title": "Text",
+          "url": "Text",
+          "createdAt": "Text",
+          "mergedAt": "Text",
+          "status": "Text",
+          "version": "Text",
+          "placement": "Text"
+        }
+      }
+    },
+    "historical questions": {
+      "list": {
+        "record": {
+          "code": "Text",
+          "status": "Text",
+          "origin": "Text",
+          "description": "Text",
+          "source": "Text"
+        }
+      }
+    },
+    "historical question links": {
+      "list": {
+        "record": {
+          "code": "Text",
+          "version": "Text"
+        }
+      }
     }
   }
 }

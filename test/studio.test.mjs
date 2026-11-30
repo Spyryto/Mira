@@ -2739,3 +2739,35 @@ test('Studio functional types: offline library, module aliases and actual execut
  assert.match(read('module-explorer.js'),/alias trasparente/);
  assert.ok(!read('module-explorer.js').includes('__MIRA_FUNCTIONAL_EXAMPLE__'));
 });
+
+test('Knowledge Graph historical import: exact source rows, states, associations and pilot evidence',()=>{
+ const atlas=JSON.parse(readFileSync(resolve(root,'docs/evolution/data.json'),'utf8'));
+ const evidence=JSON.parse(readFileSync(resolve(root,'docs/evolution/evidence.json'),'utf8'));
+ const {graph,valid}=JSON.parse(read('docs/knowledge/graph.json'));
+ assert.equal(valid,true);
+ const nodes=new Map(graph.nodes.map(n=>[n.id,n.value]));
+ const rel=(e,name)=>e.relation===name||e.relation.tag===name;
+ const versions=atlas.ere.flatMap(e=>e.versioni);
+ assert.equal(graph.nodes.filter(n=>n.id.startsWith('v-')).length,versions.length);
+ for(const v of versions)assert.deepEqual(nodes.get('v-'+v.versione).value,{number:v.versione,description:v.innovazione});
+ assert.equal(graph.nodes.filter(n=>n.id.startsWith('pr-')).length,evidence.pullRequest.length);
+ for(const p of evidence.pullRequest){
+  const {state,...info}=nodes.get('pr-'+p.numero).value;
+  assert.deepEqual(info,{number:p.numero,title:p.titolo,url:p.url,createdAt:p.creata,version:p.versione,placement:p.collocazione});
+  const tag=typeof state==='string'?state:state.tag;
+  assert.equal(tag,p.stato==='integrata'?'Integrated':p.stato==='aperta'?'Open':'Closed');
+  if(p.integrata===null)assert.ok(typeof state==='string'||!Object.hasOwn(state,'value'));
+  else assert.equal(state.value,p.integrata);
+  const association=graph.edges.filter(e=>e.source==='pr-'+p.numero&&rel(e,'Associated'));
+  assert.deepEqual(association.map(e=>e.target),nodes.has('v-'+p.versione)?['v-'+p.versione]:[]);
+ }
+ assert.equal(graph.nodes.filter(n=>n.id.startsWith('proposal-')).length,evidence.questioni.length);
+ for(const q of evidence.questioni)assert.deepEqual(nodes.get('proposal-'+q.id).value,{code:q.id,status:q.statoStorico,origin:q.origine,description:q.testo,source:q.fonte});
+ assert.equal(graph.edges.filter(e=>rel(e,'Successor')).length,versions.length-1);
+ for(let i=1;i<versions.length;i++)assert.ok(graph.edges.some(e=>rel(e,'Successor')&&e.source==='v-'+versions[i-1].versione&&e.target==='v-'+versions[i].versione));
+ for(const [version,qs] of Object.entries(evidence.questioniPerVersione))for(const q of qs)
+  assert.ok(graph.edges.some(e=>rel(e,'Question At')&&e.source==='proposal-'+q&&e.target==='v-'+version));
+ assert.ok(!nodes.has('v-0.109'));
+ assert.ok(graph.edges.some(e=>rel(e,'Documents')&&e.source==='pr-127'&&e.target==='v-0.89.3'));
+ assert.ok(graph.edges.some(e=>rel(e,'Resumes')&&e.source==='pr-173'&&e.target==='proposal-TOOL-01'));
+});

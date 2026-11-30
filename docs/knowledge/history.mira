@@ -1,0 +1,92 @@
+# Import of the authoritative historical catalog. The host only decodes JSON
+# and maps column names; identities, semantic nodes and edges are Mira.
+History Version Row := {number: Text, description: Text};
+History PR Row := {number: Number, title: Text, url: Text, createdAt: Text, mergedAt: Text, status: Text, version: Text, placement: Text};
+History Question Row := {code: Text, status: Text, origin: Text, description: Text, source: Text};
+History Question Link := {code: Text, version: Text};
+
+history version id: number (Text) -> Node Id = node id: (join text: ["v-", number]);
+history pr id: number (Number) -> Node Id = node id: (join text: ["pr-", (show number: number)]);
+history question id: code (Text) -> Node Id = node id: (join text: ["proposal-", code]);
+
+history version node: row (History Version Row) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    info (Version Info) = {number: (row ~ number), description: (row ~ description)};
+    make node: (history version id: (row ~ number)), value: (Version: info)
+  };
+
+# The adapter rejects unknown states or inconsistent nullable dates before
+# this conversion. The sum prevents unmerged PRs from carrying merge dates.
+history pr state: row (History PR Row) -> Historical PR State =
+  if ((row ~ status) == "integrata") then (Integrated: (row ~ mergedAt))
+  else (if ((row ~ status) == "aperta") then Open else Closed);
+
+history pr node: row (History PR Row) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    info (Historical PR Info) = {number: (row ~ number), title: (row ~ title), url: (row ~ url),
+      createdAt: (row ~ createdAt), state: (history pr state: row), version: (row ~ version), placement: (row ~ placement)};
+    make node: (history pr id: (row ~ number)), value: (Historical PR: info)
+  };
+
+history question node: row (History Question Row) -> Graph Node (Knowledge Entity) =
+  () >> {|
+    info (Historical Question Info) = {code: (row ~ code), status: (row ~ status), origin: (row ~ origin),
+      description: (row ~ description), source: (row ~ source)};
+    make node: (history question id: (row ~ code)), value: (Historical Question: info)
+  };
+
+history successor edges: rows ([History Version Row]) -> [Graph Edge (Knowledge Relation)] =
+  () >> {|
+    initial ({previous: Text, edges: [Graph Edge (Knowledge Relation)]}) = {previous: "", edges: []};
+    result = fold: rows, with: {acc ({previous: Text, edges: [Graph Edge (Knowledge Relation)]}), row (History Version Row) |
+      number = row ~ number;
+      next edges = if ((acc ~ previous) == "") then (acc ~ edges) else
+        (append: (make edge: (edge id: (join text: ["history:successor:", number])),
+          source: (history version id: (acc ~ previous)), target: (history version id: number), relation: Successor), to: (acc ~ edges));
+      {previous: number, edges: next edges}
+    }, from: initial;
+    result ~ edges
+  };
+
+# The associated version is editorial, NOT a proof of implementation.
+# The hypothetical 0.109 is preserved in the PR's payload, not invented as
+# an implemented Version node. Unmatched associations are reported below.
+history associations: rows ([History PR Row]), versions: versions ([History Version Row]) -> [Graph Edge (Knowledge Relation)] =
+  () >> {|
+    lookup = index: versions, by: {v (History Version Row) | v ~ number};
+    known = select: rows, with: {p (History PR Row) | (length of: ((p ~ version) >> lookup)) > 0};
+    collect: known, with: {p (History PR Row) |
+      make edge: (edge id: (join text: ["history:associated:", (show number: (p ~ number))])),
+        source: (history pr id: (p ~ number)), target: (history version id: (p ~ version)), relation: Associated
+    }
+  };
+
+history question edges: rows ([History Question Link]) -> [Graph Edge (Knowledge Relation)] =
+  collect: rows, with: {row (History Question Link) |
+    make edge: (edge id: (join text: ["history:question:", (row ~ code), ":", (row ~ version)])),
+      source: (history question id: (row ~ code)), target: (history version id: (row ~ version)), relation: Question At
+  };
+
+history is successor: r (Knowledge Relation) -> Boolean =
+  match: r {
+    successor: {| true}, narrative: {| false}, implements: {| false}, documents: {| false},
+    resumes: {| false}, contains: {| false}, references: {| false}, exposes: {| false},
+    illustrates: {| false}, associated: {| false}, question at: {| false}
+  };
+
+# Reuse the explicitly attested pilot relations, not its abbreviated
+# copies of the entities. Rebuild the complete version chain exactly once.
+# Narrative still denotes the old pilot path until the journey import.
+historical knowledge graph: pilot graph (Graph (Knowledge Entity, Knowledge Relation)), versions: versions ([History Version Row]), prs: prs ([History PR Row]), questions: questions ([History Question Row]), links: links ([History Question Link]) -> Graph (Knowledge Entity, Knowledge Relation) =
+  () >> {|
+    version nodes = collect: versions, with: (history version node: _);
+    pr nodes = append knowledge nodes: version nodes, with: (collect: prs, with: (history pr node: _));
+    nodes = append knowledge nodes: pr nodes, with: (collect: questions, with: (history question node: _));
+    pilot edges = select: (pilot graph ~ edges), with: {e (Graph Edge (Knowledge Relation)) | NOT (history is successor: (e ~ relation))};
+    succession = append knowledge edges: pilot edges, with: (history successor edges: versions);
+    associations = append knowledge edges: succession, with: (history associations: prs, versions: versions);
+    edges = append knowledge edges: associations, with: (history question edges: links);
+    make graph: nodes, edges: edges
+  };
+
+historical knowledge = historical knowledge graph: knowledge, versions: historical versions, prs: historical prs, questions: historical questions, links: historical question links;
