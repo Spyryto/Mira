@@ -47,6 +47,7 @@ const assets = [
   'ui-preview.html',
   'mira-theme.css',
   'cozy-palette.js',
+  'atelier-lab.html',
   'theme-lab.html',
   'theme-native-lab.html',
   'theme-lab.js',

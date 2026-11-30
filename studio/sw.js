@@ -41,6 +41,7 @@ const ASSETS = [
   './compiler.js',
   './worker.js',
   './ui-preview.html',
+  './atelier-lab.html',
   './theme-lab.html',
   './theme-native-lab.html',
   './theme-lab.js',
@@ -152,7 +153,8 @@ self.addEventListener('fetch', event => {
           .then(hit => hit || fetch(request))));
       return;
     }
-    const page = url.pathname.endsWith('/projection-lab.html') ? './projection-lab.html'
+    const page = url.pathname.endsWith('/atelier-lab.html') ? './atelier-lab.html'
+      : url.pathname.endsWith('/projection-lab.html') ? './projection-lab.html'
       : url.pathname.endsWith('/design-notes.html') ? './design-notes.html'
       : url.pathname.endsWith('/host-module-lab.html') ? './host-module-lab.html'
       : url.pathname.endsWith('/module-explorer.html') ? './module-explorer.html'
