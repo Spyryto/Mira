@@ -69,7 +69,7 @@ assert.equal(v.preview.previewVisible,true);assert.equal(v.error.output,'Errore 
 assert.equal(v.stopped.previewVisible,false);assert.equal(v.stopped.output,'stop');
 console.log('Verified checked Mira IDE session policy and JS/PHP parity.');
 
-const chromeSource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {links: studio navigation, palettes: studio palettes, selected: (studio palette: "Notturno"), fallback: (studio palette: "unknown")};';
+const chromeSource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {links: studio navigation, palettes: studio palettes, selected: (studio palette: "Notturno"), fallback: (studio palette: "unknown"), browser: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: false, directoryPicker: true, draftAvailable: true}), folder: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: true, directoryPicker: true, draftAvailable: true}), offline: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: false, directoryPicker: false, draftAvailable: false}), loading: (studio workspace actions: {desktop: true, desktopReady: false, folderOpen: false, directoryPicker: false, draftAvailable: false}), desktop: (studio workspace actions: {desktop: true, desktopReady: true, folderOpen: false, directoryPicker: false, draftAvailable: false})};';
 const chromeValues=[];
 for(const target of ['js','php']){
  const compiled=c.MiraStudioCompiler.compile(chromeSource,target,null,false,null,true);
@@ -81,6 +81,17 @@ assert.deepEqual(chromeValues[0],chromeValues[1]);const chrome=chromeValues[0];
 assert.deepEqual(chrome.links.map(x=>x.label),['Sviluppa','Impara','Conoscenza','Laboratori']);
 assert.equal(chrome.links.filter(x=>x.active).length,1);
 assert.equal(chrome.selected.dark,true);assert.equal(chrome.fallback.name,'Prisma');
+const actionIds=['new-file','open-folder','save-disk','recover-workbench','export-project','import-project'];
+const enabled=actions=>actions.filter(a=>a.enabled).map(a=>a.id);
+for(const mode of ['browser','folder','offline','loading','desktop'])assert.deepEqual(chrome[mode].map(a=>a.id),actionIds);
+assert.deepEqual(enabled(chrome.browser),['new-file','open-folder','recover-workbench','export-project','import-project']);
+assert.deepEqual(enabled(chrome.folder),['new-file','open-folder','save-disk','export-project','import-project']);
+assert.deepEqual(enabled(chrome.offline),['new-file','export-project','import-project']);
+assert.deepEqual(enabled(chrome.loading),['export-project']);
+assert.deepEqual(enabled(chrome.desktop),['new-file','save-disk','export-project']);
+assert.equal(chrome.offline.find(a=>a.id==='recover-workbench').visible,false);
+assert.equal(chrome.folder.find(a=>a.id==='recover-workbench').visible,true);
+console.log('Verified Mira workspace action descriptors and capability policy on JS/PHP.');
 
 const layoutSource=readFileSync('lib/gui-components.mira','utf8')+'\n'+readFileSync('studio/ide/ide-layout.mira','utf8');
 const layoutHost=readFileSync('studio/ide/ide-layout-host.json','utf8');
