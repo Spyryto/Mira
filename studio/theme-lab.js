@@ -8,7 +8,29 @@
     if(plan.mode!=='specialized') throw Error('Expected static Cozy control plan: '+plan.reason);
     return specializer.mountAuto(plan,root,initial(),report);
   }
-  global.MiraThemeLab = Object.freeze({source, mount});
+  // A second real Mira view: native CSS controls the layout, not the theme.
+  const layoutSource = `layout view: n = {type: "styled", styles: [{wrap: "wrap", align: "start", gap: 8}], view: {type: "row", children: [
+    {type: "styled", styles: [{flex: 1, flexBasis: 240, minWidth: 0, alignSelf: "stretch", padding: 8}], view: {type: "column", children: [
+      {type: "title", text: "Progetto"},
+      {type: "text", text: "File e cartelle"},
+      {type: "button", label: "Aggiungi", update: {old | old + 1}}
+    ]}},
+    {type: "styled", styles: [{flex: 1, flexBasis: 240, minWidth: 0, height: 150, overflow: "auto", padding: 8}], view: {type: "column", children: [
+      {type: "title", text: "Editor"},
+      {type: "text", text: n},
+      {type: "text", text: "Contenuto del pannello"},
+      {type: "text", text: "Riga 1"},
+      {type: "text", text: "Riga 2"},
+      {type: "text", text: "Riga 3"},
+      {type: "text", text: "Riga 4"}
+    ]}}
+  ]}};`;
+  function mountLayout(compiler,root,report){
+    const specializer=global.MiraGuiSpecialize;
+    const plan=specializer.compileAuto(compiler,layoutSource,'layout view:');
+    return specializer.mountAuto(plan,root,0,report);
+  }
+  global.MiraThemeLab = Object.freeze({source, mount, layoutSource, mountLayout});
   if(!global.document) return;
   const doc = global.document, root = doc.getElementById('theme-preview');
   if(!root) return;
@@ -16,6 +38,8 @@
   const report = error => {status.textContent=String(error);};
   try {
     mount(global.MiraStudioCompiler, root, report);
+    const layout=doc.getElementById('layout-preview');
+    if(layout){mountLayout(global.MiraStudioCompiler,layout,report);doc.getElementById('layout-source').textContent=layoutSource;}
     doc.getElementById('theme-source').textContent=source;
     const theme=global.MiraCozyTheme, scope=doc.getElementById('native-theme');
     const palette=doc.getElementById('native-palette'), font=doc.getElementById('native-font'),
