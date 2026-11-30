@@ -327,7 +327,7 @@ Nuove voci correnti (separate dal registro storico nell'evidence JSON):
 - KG-01 [P] — Importazione lossless del patrimonio storico, integrità tipologica e provenienza; pilot e Usage Index integrati.
 - KG-02 [P] — Copertura degli utilizzi reali e navigazione/ricerca scalabili; 11 righe di contesto e selettori risolti già presenti.
 - CORE-01 [A] — Core Lists, Text, Numbers, Set/Dictionary: necessità e benchmark prima delle rappresentazioni.
-- TYPE-10 [P] — Alias diagnostici, ricorsione/forward, firme di valori e tra unità, vincoli su tipi/alias.
+- TYPE-13 [P] — Alias diagnostici, ricorsione/forward, firme di valori e tra unità, vincoli su tipi/alias.
 - TYPE-11 [A] — Predicati utente: composizione nominata e prove strutturali, semantica e sintassi da definire.
 - TYPE-12 [A] — Metaprogrammazione statica limitata, purezza e terminazione, risorse e diagnostica; nessuna typeclass adottata.
 - GUI-11 [P] — Contratti GUI esprimibili, proprietà di stato, conservazione dell'opacità e ABI; nessun Validator speculativo.

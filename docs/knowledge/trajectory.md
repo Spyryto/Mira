@@ -97,7 +97,7 @@ KG-02 — Uso reale come documentazione automatica: estendere il corpus e le cat
 
 CORE-01 — Completare la libreria da casi concreti (find, slice, accesso sicuro Option, concatenazione, sort; Text/Numbers; Set e Dictionary). Prima verificare semantica, rappresentazioni target, immutabilità e misure. Rivedere uniformità Number/Integer separatamente.
 
-TYPE-10 — Alias forward/ricorsivi, nomi originali in diagnostiche e Studio; firme separate di valori e tra file, vincoli su parametri di tipi nominali e alias. Non confondere le forme già integrate con questi residui.
+TYPE-13 — Alias forward/ricorsivi, nomi originali in diagnostiche e Studio; firme separate di valori e tra file, vincoli su parametri di tipi nominali e alias. Non confondere le forme già integrate con questi residui.
 
 TYPE-11 — Predicati utente. Primo passo plausibile: nominare congiunzioni di predicati esistenti, espanse staticamente; la sintassi, scope, export/import, cicli e fingerprint non sono ancora decisi. Poi predicati strutturali (T possiede campo id di tipo K) che dimostrino una proprietà del tipo astratto. Una proprietà del valore, come maggiore di zero, appartiene invece ai refinement. OR/NOT richiedono un modello esplicito di disgiunzione e implicazione, non scelta arbitraria di ramo. Comparable, Serializable, Numeric sono esempi ipotetici, non primitive implementate.
 
