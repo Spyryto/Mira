@@ -17,6 +17,14 @@ class TypeTemplates {
         };
     }
 
+    // Aliases expand to ordinary types, never a new semantic Type variant.
+    public static function instantiateAlias(body:Type,arguments:Array<Type>):Type {
+        if (arguments.length == 0) return body;
+        final slots = new Map<Int,Type>();
+        for (i in 0...arguments.length) slots.set(-i-1,arguments[i]);
+        return substitute(body,slots);
+    }
+
     // Expand exactly one layer when a consumer needs the alternatives.
     public static function unfold(type:Type):Type {
         return switch (type) {

@@ -21,10 +21,12 @@ class ExpressionParser {
     final allowOperatorArgument:Bool;
     final origins:Null<ExpressionOrigins>;
     final types:Map<String,Type>;
+    final aliases:Map<String,AliasTemplate>;
 
     public function new(tokens:Array<Token>, symbols:Symbols, localNames:Array<String>,
-        ?allowOperatorArgument:Bool = false, ?pendingLocals:Array<String>, ?origins:ExpressionOrigins, ?types:Map<String,Type>) {
+        ?allowOperatorArgument:Bool = false, ?pendingLocals:Array<String>, ?origins:ExpressionOrigins, ?types:Map<String,Type>, ?aliases:Map<String,AliasTemplate>) {
         this.origins = origins;
+        this.aliases = aliases;
         this.types = types == null ? new Map<String,Type>() : types;
         this.tokens = tokens.copy();
         final last = tokens.length > 0 ? tokens[tokens.length - 1] : new Token(End, "", 1, 1);
@@ -280,7 +282,7 @@ class ExpressionParser {
                     holes++;
                 } else {
                     args.push(new ExpressionParser(argumentTokens, symbols, localNames,
-                        true, pendingLocals, origins,types).parse());
+                        true, pendingLocals, origins,types,aliases).parse());
                 }
             }
             if (symbols.isHostSelector(matched.selector)) {
@@ -344,7 +346,7 @@ class ExpressionParser {
         }
         if (start == position) throw new MiraError("Expected then expression", current());
         final whenTrue = new ExpressionParser(tokens.slice(start, position), symbols,
-            localNames, allowOperatorArgument, pendingLocals, origins,types).parse();
+            localNames, allowOperatorArgument, pendingLocals, origins,types,aliases).parse();
 
         optionalSymbol(",");
         requireWord("else");
@@ -378,7 +380,7 @@ class ExpressionParser {
 
     function matchExpression(opening:Int):Expr {
         final input = new ExpressionParser(tokens.slice(position+2,opening),symbols,
-            localNames.copy(),false,pendingLocals.copy(),origins,types).parse();
+            localNames.copy(),false,pendingLocals.copy(),origins,types,aliases).parse();
         position = opening + 1;
         final tags:Array<String> = [];
         final handlers:Array<Expr> = [];
@@ -421,7 +423,7 @@ class ExpressionParser {
             if (depth > 0) consume();
         }
         if (depth != 0) throw new MiraError("Unclosed validation type",anchor);
-        final required = new TypeParser(tokens.slice(start,position),anchor,types).parse();
+        final required = new TypeParser(tokens.slice(start,position),anchor,types,true,null,aliases).parse();
         consume();
         if (mira.types.NumericRange.ofType(required) == null && mira.types.TextChoices.ofType(required) == null && mira.grammar.GrammarMachine.ofType(required) == null && mira.types.ListLengths.ofType(required) == null)
             throw new MiraError("Validation currently requires a numeric type or text or list cardinality refinement",anchor);
@@ -537,7 +539,7 @@ class ExpressionParser {
             final parameterToken = current();
             final end = bindingEnd(position);
             if (end < 0) throw new MiraError("Expected block parameter",parameterToken);
-            final binding = DefinitionParser.annotatedName(tokens.slice(position,end),types);
+            final binding = DefinitionParser.annotatedName(tokens.slice(position,end),types,aliases);
             position = end;
             final parameter = binding.name;
             annotations.push(binding.type);
@@ -577,7 +579,7 @@ class ExpressionParser {
             final nameEnd = localAssignmentEnd();
             if (nameEnd >= 0) {
                 final nameToken = current();
-                final binding = DefinitionParser.annotatedName(tokens.slice(position,nameEnd),types);
+                final binding = DefinitionParser.annotatedName(tokens.slice(position,nameEnd),types,aliases);
                 position = nameEnd;
                 final name = binding.name;
                 final symbol = Mangle.name(name);

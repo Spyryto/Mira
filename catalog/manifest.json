@@ -34,7 +34,8 @@
       "examples": [
         "cash-discount",
         "scale-estimate",
-        "function-type-annotations"
+        "function-type-annotations",
+        "transparent-type-aliases"
       ],
       "since": "0.1"
     },
@@ -1799,6 +1800,14 @@
         "value": 12
       },
       "path": "catalog/examples/function-type-annotations.mira"
+    },
+    {
+      "feature": "functions",
+      "id": "transparent-type-aliases",
+      "title": "Alias trasparenti parametrici",
+      "description": "Un nome per una firma di funzione senza introdurre un nuovo tipo nominale.",
+      "expect": {"kind": "result", "value": [3, 7]},
+      "path": "catalog/examples/transparent-type-aliases.mira"
     }
   ],
   "additionalCapabilities": [

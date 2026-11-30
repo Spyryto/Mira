@@ -7,8 +7,9 @@ import mira.types.Type;
 import mira.types.NativeVariants;
 
 class DefinitionParser {
-    public static function parse(tokens:Array<Token>, ?names:Map<String,Type>, ?modulePath:String, ?typeIdentities:Map<String,String>,?prefix:Array<Definition>):Array<Definition> {
+    public static function parse(tokens:Array<Token>, ?names:Map<String,Type>, ?modulePath:String, ?typeIdentities:Map<String,String>,?prefix:Array<Definition>, ?aliases:Map<String,AliasTemplate>):Array<Definition> {
         if (names == null) names = new Map<String,Type>();
+        if (aliases == null) aliases = new Map<String,AliasTemplate>();
         final definitions:Array<Definition> = [];
         var start = 0;
         var index = 0;
@@ -30,27 +31,39 @@ class DefinitionParser {
             if (token.isSymbol(";") && brackets.length == 0) {
                 if (start < index) {
                     final segment = tokens.slice(start,index);
+                    final aliasMarker = topLevel(segment,":=");
                     final marker = topLevel(segment,"::");
-                    if (marker >= 0) {
+                    if (aliasMarker >= 0) {
+                        if (modulePath != null) throw new MiraError("Type aliases are currently supported only in flat programs",segment[aliasMarker]);
+                        if (aliasMarker == 0 || aliasMarker == segment.length-1 || marker >= 0)
+                            throw new MiraError("Expected name := Type",segment[aliasMarker]);
+                        final header = typeHeader(segment.slice(0,aliasMarker),names,aliases);
+                        if (["Number","Integer","Text","Boolean"].indexOf(header.name) >= 0 || names.exists(header.name) || aliases.exists(header.name))
+                            throw new MiraError("Duplicate or reserved type " + header.name,segment[0]);
+                        final local = names.copy();
+                        for (i in 0...header.parameters.length) local.set(header.parameters[i],Variable(-i-1));
+                        final body = new TypeParser(segment.slice(aliasMarker+1),segment[aliasMarker+1],local,false,null,aliases).parse();
+                        aliases.set(header.name,{arity:header.parameters.length,body:body});
+                    } else if (marker >= 0) {
                         if (marker == 0 || marker == segment.length-1)
                             throw new MiraError("Expected name :: Type",segment[marker]);
-                        final header = typeHeader(segment.slice(0,marker),names);
+                        final header = typeHeader(segment.slice(0,marker),names,aliases);
                         final name = header.name;
                         final identity = typeIdentities != null && typeIdentities.exists(name) ? typeIdentities.get(name) : mira.resolve.ModuleIdentity.qualify(modulePath,name);
-                        if (["Number","Integer","Text","Boolean"].indexOf(name) >= 0 || names.exists(name))
+                        if (["Number","Integer","Text","Boolean"].indexOf(name) >= 0 || names.exists(name) || aliases.exists(name))
                             throw new MiraError("Duplicate or reserved type " + name,segment[0]);
                         final rhs = segment.slice(marker+1);
                         if (topLevel(rhs,"|") >= 0) {
-                            declareSum(name,identity,rhs,names,definitions,header.parameters);
+                            declareSum(name,identity,rhs,names,definitions,header.parameters,aliases);
                         } else {
                             if (header.parameters.length == 0) {
-                                final base = new TypeParser(rhs,segment[marker+1],names,false,modulePath == null ? name -> mira.types.ConstantData.grammarPrefix((prefix == null ? [] : prefix).concat(definitions),names,name) : null).parse();
+                                final base = new TypeParser(rhs,segment[marker+1],names,false,modulePath == null ? name -> mira.types.ConstantData.grammarPrefix((prefix == null ? [] : prefix).concat(definitions),names,name) : null,aliases).parse();
                                 names.set(name,NamedType(identity,base));
                             } else {
                                 final local = names.copy();
                                 final arguments:Array<Type> = [for (i in 0...header.parameters.length) Variable(-i-1)];
                                 for (i in 0...arguments.length) local.set(header.parameters[i],arguments[i]);
-                                final base = new TypeParser(rhs,segment[marker+1],local,false).parse();
+                                final base = new TypeParser(rhs,segment[marker+1],local,false,null,aliases).parse();
                                 switch (base) {
                                     case RecordType(_,null) | OptionalRecordType(_,_) | ListType(_):
                                         names.set(name,ParametricNamedType(identity,base,arguments));
@@ -59,7 +72,7 @@ class DefinitionParser {
                                 }
                             }
                         }
-                    } else definitions.push(parseOne(segment,names));
+                    } else definitions.push(parseOne(segment,names,aliases));
                 }
                 start = index + 1;
             }
@@ -97,7 +110,7 @@ class DefinitionParser {
     }
 
     // Parameter names are lexical to a sum declaration, not global type names.
-    public static function typeHeader(tokens:Array<Token>,names:Map<String,Type>):{name:String,parameters:Array<String>} {
+    public static function typeHeader(tokens:Array<Token>,names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):{name:String,parameters:Array<String>} {
         final opening = topLevel(tokens,"(");
         if (opening < 0) return {name:readWords(tokens),parameters:[]};
         final name = readWords(tokens.slice(0,opening));
@@ -110,7 +123,7 @@ class DefinitionParser {
             final parameter = readWords(part);
             for (word in part) if (word.value == "where")
                 throw new MiraError("Invalid or duplicate type parameter " + parameter,word);
-            if (parameter == "_" || names.exists(parameter)
+            if (parameter == "_" || names.exists(parameter) || (aliases != null && aliases.exists(parameter))
                 || ["Number","Integer","Text","Boolean"].indexOf(parameter) >= 0
                 || parameter == name || parameters.indexOf(parameter) >= 0)
                 throw new MiraError("Invalid or duplicate type parameter " + parameter,part[0]);
@@ -121,7 +134,7 @@ class DefinitionParser {
 
     // Sum declarations synthesize ordinary constructor definitions, with a
     // trusted canonical Variant body rather than user-forgeable records.
-    static function declareSum(name:String,identity:String,tokens:Array<Token>,names:Map<String,Type>,definitions:Array<Definition>,parameters:Array<String>):Void {
+    static function declareSum(name:String,identity:String,tokens:Array<Token>,names:Map<String,Type>,definitions:Array<Definition>,parameters:Array<String>,aliases:Map<String,AliasTemplate>):Void {
         final local = names.copy();
         // Negative ids are declaration-local template slots, never checker ids.
         final arguments:Array<Type> = [for (i in 0...parameters.length) Variable(-i-1)];
@@ -141,7 +154,7 @@ class DefinitionParser {
             final part = separator < 0 ? rest : rest.slice(0,separator);
             if (part.length == 0) throw new MiraError("Empty sum alternative",tokens[0]);
             final equals = topLevel(part,"=");
-            final variant = annotatedName(equals < 0 ? part : part.slice(0,equals),local);
+            final variant = annotatedName(equals < 0 ? part : part.slice(0,equals),local,aliases);
             if (equals >= 0) {
                 if (parameters.length != 0)
                     throw new MiraError("Scalar variants currently require a nonparametric type",part[0]);
@@ -208,7 +221,7 @@ class DefinitionParser {
         }
     }
 
-    static function parseOne(tokens:Array<Token>,names:Map<String,Type>):Definition {
+    static function parseOne(tokens:Array<Token>,names:Map<String,Type>,aliases:Map<String,AliasTemplate>):Definition {
         var equals = -1;
         var depth = 0;
         for (i in 0...tokens.length) {
@@ -239,7 +252,7 @@ class DefinitionParser {
             final first = header.slice(0,colon);
             final opening = topLevel(first,"(");
             if (opening >= 0) {
-                final generic = typeHeader(first,names);
+                final generic = typeHeader(first,names,aliases);
                 names = names.copy();
                 for (i in 0...generic.parameters.length) {
                     final parameter = generic.parameters[i];
@@ -254,7 +267,7 @@ class DefinitionParser {
         final arrow = topLevel(header,"->");
         if (arrow >= 0) {
             resultOrigin = arrow + 1 < header.length ? header[arrow+1] : header[arrow];
-            resultType = new TypeParser(header.slice(arrow+1),resultOrigin,names).parse();
+            resultType = new TypeParser(header.slice(arrow+1),resultOrigin,names,true,null,aliases).parse();
             header = header.slice(0,arrow);
             if (header.length == 0) throw new MiraError("Expected definition name before ->",tokens[0]);
         }
@@ -263,7 +276,7 @@ class DefinitionParser {
 
         if (parts.length == 1 && !containsColon(parts[0])) {
             if (arrow >= 0) throw new MiraError("Use name (Type) for a value annotation",resultOrigin);
-            final value = annotatedName(header,names);
+            final value = annotatedName(header,names,aliases);
             final d = new Definition(value.name, [], [], body, tokens[0]);
             d.resultAnnotation = value.type;
             d.resultAnnotationOrigin = value.typeOrigin;
@@ -280,7 +293,7 @@ class DefinitionParser {
                 throw new MiraError("Expected label: parameter", part[0]);
             }
             labels.push(readWords(part.slice(0, colon)));
-            final parameter = annotatedName(part.slice(colon+1),names);
+            final parameter = annotatedName(part.slice(colon+1),names,aliases);
             parameters.push(parameter.name);
             parameterOrigins.push(part[colon+1]);
             annotations.push(parameter.type);
@@ -300,7 +313,7 @@ class DefinitionParser {
 
     // A binding has the same grammar in both value and parameter headers:
     // multiword name, optionally followed by a single parenthesized type.
-    public static function annotatedName(tokens:Array<Token>,?names:Map<String,Type>):{name:String,type:Null<Type>,typeOrigin:Null<Token>} {
+    public static function annotatedName(tokens:Array<Token>,?names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):{name:String,type:Null<Type>,typeOrigin:Null<Token>} {
         final opening = topLevel(tokens,"(");
         if (opening < 0) return {name:readWords(tokens),type:null,typeOrigin:null};
         if (opening == 0) throw new MiraError("Expected name before type annotation",tokens[0]);
@@ -308,7 +321,7 @@ class DefinitionParser {
         if (!tokens[tokens.length-1].isSymbol(")"))
             throw new MiraError("Expected closing ) after type annotation",tokens[opening]);
         final origin = opening + 1 < tokens.length - 1 ? tokens[opening+1] : tokens[opening];
-        final type = new TypeParser(tokens.slice(opening+1,tokens.length-1),origin,names).parse();
+        final type = new TypeParser(tokens.slice(opening+1,tokens.length-1),origin,names,true,null,aliases).parse();
         return {name:name,type:type,typeOrigin:origin};
     }
 

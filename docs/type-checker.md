@@ -1261,3 +1261,18 @@ result = apply twice: 3, with: double;
 ```
 
 Il parser riutilizza FunctionType, già impiegato dall'inferenza e dai contratti host; non cambia la regola di compatibilità (invarianza delle firme), non aggiunge wrapper o guardie runtime. Sono possibili annotazioni di parametri, valori, risultati di selettori, binding locali, campi e liste, nonché contratti pubblici e funzioni genericamente annotate. L'inferenza rimane disponibile. Non sono introdotti currying implicito, tipi funzione varianti o grouping generico di tipi. Test positivi e negativi, parità JS/PHP, uguaglianza del codice emesso nel caso dimostrativo e utilizzo reale nella vista Knowledge Graph.
+
+## Alias trasparenti di tipo
+
+`:=` introduce un nome per un tipo esistente, senza creare identità nominale. `::` mantiene la semantica nominale.
+
+```mira
+Predicate (T) := (T) -> Boolean;
+Number Predicate := Predicate (Number);
+positive (Number Predicate) = {x | x > 0};
+result = select: [1, 0, 3], with: positive;
+```
+
+Gli alias possono essere parametrici e comporsi con funzioni, liste, record, tipi nominali e somme già dichiarate. Un alias di un tipo nominale mantiene l'identità originale, non la cancella. L'ambiente delle dichiarazioni conserva un template sintattico con arità e corpo; TypeParser lo espande con la sostituzione dei parametri già usata dal compilatore. Il checker e gli emitter ricevono soltanto i tipi canonici esistenti. I test confrontano anche il codice emesso con quello dell'annotazione espansa.
+
+Primo incremento: scope piatto (incluse annotazioni locali e file legacy importati); dichiarazioni prima dell'uso nelle firme, nessun alias ricorsivo o forward, esportazione/import logico nei moduli rinviati e rifiutati esplicitamente. Il report dei tipi mostra l'espansione canonica: conservare l'alias nel report di Studio e nella diagnostica è un miglioramento distinto. Nessuna modifica alle regole nominali o alla compatibilità dei tipi funzione. Le firme separate restano un incremento successivo.
