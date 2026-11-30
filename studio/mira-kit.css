@@ -76,3 +76,9 @@
 .mira-kit .mk-eyebrow{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.08em}
 .mira-kit .mk-surface{padding:var(--mk-pad);border:1px solid var(--mk-border);border-radius:12px;background:var(--mk-surface)}
 @media(pointer:coarse){.mira-kit{--mk-control-floor:44px}.mira-kit button,.mira-kit select,.mira-kit input[type=text],.mira-kit input[type=search],.mira-kit .mira-ui-check,.mira-kit .mira-ui-toggle{min-height:max(var(--mk-control),44px)}.mira-kit .mira-ui-step-button{min-width:max(var(--mk-control),44px)}}
+
+.mira-kit .mk-switcher{display:flex;gap:8px;align-items:center}
+.mira-kit .mk-switcher button{flex:1;min-width:0}
+.mira-kit .mk-switcher button[aria-pressed=true]{background:var(--mk-selected);color:var(--mk-on-selected)}
+.mira-kit .mk-surface>.mk-header{margin-bottom:var(--mk-gap)}
+.mira-kit .mk-surface .mira-ui-row{align-items:stretch}

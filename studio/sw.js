@@ -53,6 +53,8 @@ const ASSETS = [
   './kit-lab.js',
   './kit-demo.mira',
   './kit-demo-program.js',
+  './kit-widgets.mira',
+  './kit-widget-program.js',
   './ui-host.js',
   './persistent-state.js',
   './persistent-ledger.html',
@@ -149,6 +151,13 @@ self.addEventListener('fetch', event => {
       event.respondWith(caches.open(CACHE).then(cache =>
         cache.match(url.pathname.endsWith('/lab-gui-rendering.json') ? './lab-gui-rendering.json' : './laboratory.html')
           .then(hit => hit || fetch(request))));
+      return;
+    }
+    // These application/design pages and their CSS/JS are one installed build.
+    // Avoid mixing network-new HTML with the old precached style vocabulary.
+    const kitPage=['kit-lab.html','ide-theme-lab.html','ide.html'].find(name=>url.pathname===new URL(name,scope).pathname);
+    if(kitPage){
+      event.respondWith(caches.open(CACHE).then(cache=>cache.match('./'+kitPage).then(hit=>hit||fetch(request))));
       return;
     }
     const page = url.pathname.endsWith('/projection-lab.html') ? './projection-lab.html'

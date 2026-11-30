@@ -490,6 +490,21 @@ try{
   await page.locator('#kit-theme').selectOption('Lichene');
   assert.equal(await kitApp.getByRole('button',{name:'Registra lezione',exact:true}).evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(40, 94, 76)');
   await page.screenshot({path:resolve(out,name+'-application-kit.png'),fullPage:true});
+  await page.locator('#kit-show-widgets').click();
+  const widgets=page.locator('#kit-widgets');
+  await widgets.getByRole('textbox').fill('Widget');
+  await widgets.getByRole('button',{name:'Applica',exact:true}).click();
+  await widgets.getByText('Widget',{exact:true}).waitFor();
+  await page.locator('#kit-dialog').click();
+  await widgets.locator('dialog').waitFor({state:'visible'});
+  await page.keyboard.press('Escape');
+  await widgets.locator('dialog').waitFor({state:'detached'});
+  await page.locator('#kit-theme').selectOption('Grafite');
+  assert.equal(await widgets.getByRole('textbox').inputValue(),'Widget');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.screenshot({path:resolve(out,name+'-application-kit-widgets.png'),fullPage:true});
+  await page.locator('#kit-show-app').click();
+  assert.equal(await kitField.inputValue(),'Armonia');
   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),snapshot);
   await context.close();
  }
