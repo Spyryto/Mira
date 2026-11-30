@@ -20,6 +20,19 @@ export function load(storage,initial){
  return {format:1,active:'programma.mira',files:[{path:'programma.mira',source:storage.getItem('mira-ide:source:v1')??initial}]};
 }
 export function persist(storage,workspace){storage.setItem(key,JSON.stringify(validate(workspace)))}
+// Keep the exact loaded bytes as an optimistic lease. A detected external
+// change is never overwritten; localStorage is not a transactional CAS.
+export function openWorkspaceStorage(storage,initial){
+ let expected=storage.getItem(key);
+ const workspace=load({getItem:k=>k===key?expected:storage.getItem(k)},initial);
+ function save(next){
+  const current=storage.getItem(key);
+  if(current!==expected)throw Error('Il workspace è cambiato in un’altra scheda. Esporta questa copia prima di ricaricare.');
+  const bytes=JSON.stringify(validate(next));
+  if(bytes!==expected){storage.setItem(key,bytes);expected=bytes;}
+ }
+ return {workspace,save};
+}
 export function update(workspace,path,source){return {...workspace,files:workspace_save__in({path,source},workspace.files)}}
 export function get(workspace,path){return workspace_find__in(path,workspace.files)[0]}
 export function modulesFor(workspace){
