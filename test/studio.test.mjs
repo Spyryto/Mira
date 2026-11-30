@@ -2552,13 +2552,21 @@ test('0.105 grammar refinement validation agrees with Grammar Lab and native JS/
 });
 
 
-test('0.106 typed styles contain all 20 fields and colors have one grammar-backed nominal type',()=>{
+test('typed styles expose the complete field set and colors share a grammar-backed nominal type',()=>{
   const source='import "lib/gui.mira"; import "lib/gui-typed-styles.mira"; ink (GUI Color) = "#abc"; paper (GUI Color) = "#12345678"; stroke (GUI Color) = "currentColor"; panel (GUI Style) = {color: ink, background: paper, borderColor: stroke}; layers (Style Layers) = [panel]; result = styled: (text: "Mira"), with styles: layers;';
   const checked=bridge.check(source);
   assert.equal(checked.ok,true,checked.message);
   const rows=JSON.parse(checked.output);
   const fields=rows.find(x=>x.name==='panel').schema.base.fields;
-  assert.equal(fields.length,20);
+  const expectedFields = [
+    'padding','margin','gap','paddingTop','paddingRight','paddingBottom','paddingLeft',
+    'marginTop','marginRight','marginBottom','marginLeft','rowGap','columnGap',
+    'radius','borderWidth','fontSize','fontWeight','flex','width','minWidth','maxWidth',
+    'height','minHeight','maxHeight','background','color','borderColor','borderStyle',
+    'align','justify','wrap','textAlign','shadow'
+  ];
+  assert.deepEqual(fields.map(f=>f.name).sort(),expectedFields.sort());
+  assert.ok(fields.every(f=>f.optional), 'all GUI Style fields remain optional');
   for(const key of ['color','background','borderColor']){
     const field=fields.find(f=>f.name===key);
     assert.equal(field.optional,true);

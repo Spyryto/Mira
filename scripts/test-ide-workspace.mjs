@@ -95,7 +95,7 @@ for(const target of ['js','php']){
   assert.equal(run.status,0,run.stderr);layoutValues.push(JSON.parse(run.stdout));
  }
 }
-assert.deepEqual(layoutValues[0],layoutValues[1]);assert.deepEqual(layoutValues[0],{type:'row',children:['workspace','editor','inspector'].map(slot=>({type:'native',slot}))});
+assert.deepEqual(layoutValues[0],layoutValues[1]);assert.deepEqual(layoutValues[0],{type:'row',children:[{type:'collapsible',label:'Workspace',initial:true,content:{type:'native',slot:'workspace'}},{type:'native',slot:'editor'},{type:'collapsible',label:'Inspector',initial:true,content:{type:'native',slot:'inspector'}}]});
 assert.equal(c.MiraStudioCompiler.compile(layoutSource,'js',null,false,null,true).ok,false);
 assert.equal(c.MiraStudioCompiler.compile(layoutSource.replace('"workspace"','42'),'js',layoutHost,false,null,true).ok,false);
 console.log('Verified checked native-slot GUI composition on JS and PHP.');
@@ -137,3 +137,32 @@ assert.deepEqual(buildToolbarValues[0],[
  {label:'Anteprima UI',enabled:false,command:'preview'},{label:'Interrompi',enabled:false,command:'stop'}]);
 assert.equal(c.MiraStudioCompiler.compile('import "lib/gui.mira"; bad = button: "x", enabled: 1, on click: {| 0};','js',null,false,null,true).ok,false);
 console.log('Verified checked build toolbar callbacks and JS/PHP parity.');
+
+// Responsive initial disclosure policy is Mira, not browser-specific code.
+const compactSource=layoutSource+'\ncompact layout = ide panel layout: true;';
+const compactLayouts=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(compactSource,target,layoutHost,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')compactLayouts.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify(compactLayout)',{__miraHost:{'native slot:':slot=>({type:'native',slot})}})));
+ else {
+  const php=built.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n$__miraHost = ["native slot:" => static fn($slot) => ["type"=>"native","slot"=>$slot]];\n');
+  const run=spawnSync('php',['-r',php+'\necho json_encode($compactLayout);'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);compactLayouts.push(JSON.parse(run.stdout));
+ }
+}
+assert.deepEqual(compactLayouts[0],compactLayouts[1]);
+assert.deepEqual(compactLayouts[0].children.map(x=>x.initial??null),[false,null,false]);
+console.log('Verified responsive Mira disclosure layout on both targets.');
+
+const densitySource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {densities: studio densities, selected: (studio density: "Compatta"), fallback: (studio density: "unknown")};';
+const densityValues=[];
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(densitySource,target,null,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+ if(target==='js')densityValues.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{})));
+ else{const run=spawnSync('php',['-r',compiled.output.replace(/^<\?php\s*/, '')+'\necho json_encode($result);'],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);densityValues.push(JSON.parse(run.stdout));}
+}
+assert.deepEqual(densityValues[0],densityValues[1]);
+assert.deepEqual(densityValues[0].densities.map(d=>d.name),['Compatta','Normale','Comoda']);
+assert.equal(densityValues[0].selected.shellGap,4);assert.equal(densityValues[0].fallback.name,'Normale');

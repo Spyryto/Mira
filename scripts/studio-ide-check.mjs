@@ -17,9 +17,15 @@ try{
   const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
   await page.goto('http://127.0.0.1:'+server.address().port+'/ide.html');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
-  assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['NAV','SECTION','ASIDE']);
+  assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['DETAILS','SECTION','DETAILS']);
+  assert.equal(await page.locator('#workspace-tree').evaluate(e=>e.open),name==='desktop');
+  assert.equal(await page.locator('#inspector-panel').evaluate(e=>e.open),name==='desktop');
+  await page.evaluate(()=>{window.originalEditor=document.querySelector('.cm-editor');window.originalApi=document.querySelector('#api-search');});
+  await page.locator('#inspector-panel > summary').click();
+  await page.locator('#inspector-panel > summary').click();
+  assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')&&window.originalApi===document.querySelector('#api-search')),true);
   assert.deepEqual(await page.locator('#editor-commands .mira-ui-button').allTextContents(),['Suggerimenti','Firma']);
-  assert.equal(await page.locator('#editor-commands>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),'6px');
+  assert.equal(await page.locator('#editor-commands>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),name==='phone'?'3px':'6px');
   await page.getByRole('button',{name:'Esegui',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='[\n  2,\n  4,\n  6\n]');
   await page.evaluate(()=>{window.originalBuildButton=document.querySelector('#build-commands button');});
@@ -40,9 +46,19 @@ try{
   await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.equal(await page.locator('#studio-theme').inputValue(),'Notturno');
   await page.locator('#studio-theme').selectOption('Prisma');
+  assert.equal(await page.locator('#studio-density').inputValue(),name==='phone'?'Compatta':'Normale');
+  await page.evaluate(()=>{window.densityEditor=document.querySelector('.cm-editor');});
+  await page.locator('#studio-density').selectOption('Comoda');
+  assert.equal(await page.locator('#ide-layout>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),'14px');
+  assert.equal(await page.evaluate(()=>window.densityEditor===document.querySelector('.cm-editor')),true);
+  assert.equal(await page.locator('#studio-theme').inputValue(),'Prisma');
+  await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.equal(await page.locator('#studio-density').inputValue(),'Comoda');
+  await page.locator('#studio-density').selectOption(name==='phone'?'Compatta':'Normale');
   console.log(name+' initial analysis: '+await page.locator('#status').textContent());
   if(name==='phone')await page.locator('#workspace-tree summary').click();
   await page.locator('#symbols button',{hasText:'double:'}).click();
+  assert.equal(await page.locator('#inspector-panel').evaluate(e=>e.open),true);
   assert.match(await page.locator('#inspect').textContent(),/Number/);
   const parameter=page.locator('#inspect .mira-signature em');assert.equal(await parameter.textContent(),'x');assert.equal(await parameter.evaluate(e=>getComputedStyle(e).fontStyle),'italic');
   assert.equal(await page.locator('#inspect .mira-signature-type').first().evaluate(e=>getComputedStyle(e).fontStyle),'normal');
@@ -144,6 +160,7 @@ try{
   if(name==='phone')await page.locator('#workspace-tree summary').click();
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
   assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
+  if(!(await page.locator('#inspector-panel').evaluate(e=>e.open)))await page.locator('#inspector-panel > summary').click();
   await page.locator('#ast-details summary').click();
   await page.waitForFunction(()=>document.querySelector('#ide-ast')?.textContent.includes('Program'));
   // A separate unsaved browser file, not a replacement for the module.

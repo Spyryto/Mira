@@ -57,3 +57,8 @@ Binding (S, V) := (S, V) -> S;
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
 };
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
+};

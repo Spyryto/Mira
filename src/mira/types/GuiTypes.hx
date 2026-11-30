@@ -6,9 +6,12 @@ import mira.types.Type;
 // The fingerprint pins the checked signatures to the actual descriptor bodies.
 // No runtime representation is added: View is an unforgeable phantom type.
 class GuiTypes {
-    static inline final currentLength = 2665;
-    static inline final currentDigest = "1e7fc0bf37a3aee1fa020db1ae57b2adddd08c5a2fb8e0e05aa4adc38362e69b";
-    static inline final currentLines = 59;
+    static inline final currentLength = 2893;
+    static inline final currentDigest = "8b466128178028f8c1892133b4ddc638a693b639c28aea610b0ab6f4cfee3d00";
+    static inline final currentLines = 64;
+    static inline final enabledLength = 2665;
+    static inline final enabledDigest = "1e7fc0bf37a3aee1fa020db1ae57b2adddd08c5a2fb8e0e05aa4adc38362e69b";
+    static inline final enabledLines = 59;
     static inline final libraryLength = 2454;
     // Only these original lines contain trusted executable constructors.
     public static inline final libraryLines = 50;
@@ -17,10 +20,12 @@ class GuiTypes {
     static inline final previousDigest = "4abb49088320d14f200c042d14c5d2c6370d26e9f3b261c03b5c7dc714819021";
     public static function matches(source:String):Bool
         return (source.length == currentLength && haxe.crypto.Sha256.encode(source) == currentDigest)
+            || (source.length == enabledLength && haxe.crypto.Sha256.encode(source) == enabledDigest)
             || (source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest)
             || (source.length == previousLength && haxe.crypto.Sha256.encode(source) == previousDigest);
     public static function prefixLines(source:String):Int {
         if (source.length >= currentLength && matches(source.substr(0,currentLength))) return currentLines;
+        if (source.length >= enabledLength && matches(source.substr(0,enabledLength))) return enabledLines;
         if ((source.length >= libraryLength && matches(source.substr(0,libraryLength)))
             || (source.length >= previousLength && matches(source.substr(0,previousLength)))) return libraryLines;
         return 0;
@@ -56,6 +61,7 @@ class GuiTypes {
         }
         return switch (selector) {
             case "column:" | "row:": FunctionType([ListType(v)],v);
+            case "collapsible:initially open:content:": FunctionType([TextType,BooleanType,v],v);
             case "title:" | "text:" | "led:": FunctionType([scalarValue()],v);
             case "button:on click:": FunctionType([TextType,FunctionType([],fresh())],v);
             case "button:enabled:on click:": FunctionType([TextType,BooleanType,FunctionType([],fresh())],v);

@@ -1168,6 +1168,7 @@ test('GUI checked style vocabulary agrees with the actual host for known values'
   const header='import "lib/gui.mira";\n';
   const cases=[
     ['padding',0,true],['margin',4096,true],['gap',1.5,true],['radius',4097,false],
+    ['paddingTop',8,true],['marginLeft',0,true],['rowGap',4,true],['columnGap',1.5,true],['paddingBottom',-1,false],['marginRight',4097,false],['height','auto',true],['minHeight',240,true],['maxHeight','fill',true],['height','20em',false],
     ['padding',-1,false],['borderWidth','12',false],['fontSize',true,false],
     ['fontWeight',100,true],['fontWeight',900,true],['fontWeight',450.5,false],['fontWeight',99,false],
     ['flex',100,true],['flex',101,false],['width','fill',true],['minWidth','auto',true],
@@ -1517,4 +1518,31 @@ test('button enabled is checked, reconciled and enforced',()=>{
  control.dispatch(()=>false);assert.equal(findButtons(root)[0],button);button.click();assert.equal(clicks,1);
  assert.throws(()=>host.render({type:'button',label:'bad',enabled:1}),/button.enabled must be boolean/);
  assert.equal(findButtons(root)[0],button);assert.deepEqual(errors,[]);
+});
+
+// Disclosure's initial property is mount-only; later state changes keep the
+// native open flag and the child identity, even when the panel is closed.
+test('checked collapsible keeps child identity and native disclosure state',()=>{
+ const source='import "lib/gui.mira"; factory: value (Number) -> View (Number) = collapsible: "Panel", initially open: false, content: (text: value);';
+ for(const target of ['js','php']){
+  assert.equal(compiler.compile(source,target,null,false,null,true).ok,true);
+  assert.equal(compiler.compile(source.replace('initially open: false','initially open: 1'),target,null,false,null,true).ok,false);
+ }
+ const {host,root}=setup();
+ const owner=host.renderState(value=>({type:'collapsible',label:'Panel',initial:false,content:{type:'text',text:value}}),1);
+ const panel=root.children[0].children[0],child=panel.children[1];
+ assert.equal(panel.tagName,'details');assert.equal(panel.children[0].tagName,'summary');assert.equal(panel.open,false);
+ panel.open=true;owner.dispatch(()=>2);assert.equal(panel.open,true);assert.equal(panel.children[1],child);assert.equal(child.textContent,'2');
+ panel.open=false;owner.dispatch(()=>3);assert.equal(panel.open,false);assert.equal(panel.children[1],child);assert.equal(child.textContent,'3');
+ assert.throws(()=>host.render({type:'collapsible',label:'bad',initial:'true',content:{type:'text',text:'x'}}),/boolean initial/);
+ assert.equal(root.children[0].children[0],panel);
+});
+
+test('asymmetric spacing layers respect later shorthand and longhand overrides',()=>{
+ const {host,root}=setup();
+ const view=styles=>({type:'styled',view:{type:'text',text:'x'},styles});
+ host.render(view([{padding:12,paddingLeft:4},{padding:8},{paddingTop:2,gap:6,rowGap:3}]));
+ let node=root.children[0];assert.equal(node.style.getPropertyValue('padding-left'),'8px');
+ assert.equal(node.style.getPropertyValue('padding-top'),'2px');
+ assert.equal(node.style.getPropertyValue('row-gap'),'3px');assert.equal(node.style.getPropertyValue('column-gap'),'6px');
 });
