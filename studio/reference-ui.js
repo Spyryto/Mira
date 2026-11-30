@@ -1,7 +1,7 @@
 import {highlightCode} from './syntax-highlight.js';
 // Searchable, offline documentation viewer. All content comes from the
 // generated reference.json catalog; nothing here parses Mira source.
-export function mountReference(root, dataset, onOpenExample) {
+export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy) {
   const examples = new Map(dataset.examples.map(item => [item.id, item]));
   const api = new Map(dataset.api.map(item => [item.id, item]));
   const features = new Map(dataset.features.map(item => [item.id, item]));
@@ -232,6 +232,11 @@ export function mountReference(root, dataset, onOpenExample) {
     open.type = 'button';
     open.addEventListener('click', () => onOpenExample(example));
     root.append(open);
+    if(onOpenIdeCopy){
+      const copy=element('button','reference-try','Apri copia nell’IDE');
+      copy.type='button';copy.addEventListener('click',()=>onOpenIdeCopy(example));root.append(copy);
+      root.append(element('p','reference-note','L’IDE crea un progetto locale indipendente. Per esempi con host particolari o invocazioni automatiche, il Workbench resta disponibile.'));
+    }
   }
 
   function nativeApiPage(id) {
@@ -366,6 +371,7 @@ export function mountReference(root, dataset, onOpenExample) {
     };
     const open=(s,id)=>{
       const b=element('button','reference-try','Prova nell’editor');b.type='button';b.addEventListener('click',()=>onOpenExample({id}));s.append(b);
+      if(onOpenIdeCopy){const copy=element('button','reference-try','Apri copia nell’IDE');copy.type='button';copy.addEventListener('click',()=>onOpenIdeCopy({id}));s.append(copy);}
     };
     let s=section('1. Il tuo primo script',[
       'hours e rate sono nomi di valori. Il segno = li associa a un’espressione; il punto e virgola termina la dichiarazione.',

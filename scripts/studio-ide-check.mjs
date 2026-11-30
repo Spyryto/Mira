@@ -279,6 +279,30 @@ try{
   if(!(await page.locator('#workspace-tree').evaluate(e=>e.open)))await page.locator('#workspace-tree > summary').click();
   await page.locator('#browser-project').selectOption('');
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),legacy);
+  // Transfer the existing Workbench draft without changing the original IDE project.
+  await page.goto(new URL('./index.html',page.url()).href);
+  await page.locator('#source').waitFor();
+  const draft=await page.locator('#source').inputValue();
+  assert.equal(draft,'result = 99;');
+  await page.locator('#openIdeCopy').click();
+  await page.waitForURL('**/ide.html');
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.equal(await page.locator('#browser-project').inputValue(),'Copia · Workbench');
+  await expectEditorSource(page,'App.mira',draft);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),draft);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),legacy);
+  await page.getByRole('button',{name:'Esegui',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='99');
+  // Open a real documentation example. It must not replace the old draft.
+  await page.goto(new URL('./index.html#/guide/quickstart',page.url()).href);
+  const copies=page.getByRole('button',{name:'Apri copia nell’IDE',exact:true});
+  await copies.last().waitFor();
+  await copies.last().click();
+  await page.waitForURL('**/ide.html?gui=1');
+  assert.equal(await page.locator('#gui-host').isChecked(),true);
+  assert.equal(await page.locator('#browser-project').inputValue(),'Copia · Quickstart · Contatore');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),draft);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),legacy);
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}

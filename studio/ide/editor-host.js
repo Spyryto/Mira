@@ -15,7 +15,7 @@ import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,projectSelectionKey,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 const $=id=>document.getElementById(id);
 // Mount once, before initializing CodeMirror inside the native editor slot.
@@ -58,7 +58,6 @@ densitySelect.onchange=()=>{applyDensity(densitySelect.value);try{localStorage.s
 
 const initial='double: x (Number) -> Number = x * 2;\nitems = [1, 2, 3];\nresult = collect: items, with: {x | double: x};';
 let workspace,localSession=null,localError='',selectedProject='';
-const projectSelectionKey='mira-ide:selected-project:v1';
 try{
  if(desktopEnabled)workspace={format:1,active:'App.mira',files:[{path:'App.mira',source:''}]};
  else{
@@ -71,6 +70,11 @@ const saved=get(workspace,workspace.active).source;
 const moduleJson=()=>JSON.stringify(modulesFor(workspace));
 // Opt-in checked render capability. No unrestricted host manifest.
 let session=ideInitial;
+// A copied GUI example opts into the existing checked render capability.
+// This query never executes code or changes a desktop session.
+if(!desktopEnabled&&new URLSearchParams(location.search).get('gui')==='1'){
+ session=ide_choose_gui__in(true,session);$('gui-host').checked=true;
+}
 const hostJson=()=> session.gui?JSON.stringify({callables:['render']}):null;
 function dirtyDiskCount(){return (desktopEnabled||folder)?workspace.files.filter(f=>baseline.get(f.path)!==f.source).length:0;}
 function hasUnsavedDisk(){return dirtyDiskCount()>0;}
