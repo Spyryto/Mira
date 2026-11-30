@@ -1546,3 +1546,16 @@ test('asymmetric spacing layers respect later shorthand and longhand overrides',
  assert.equal(node.style.getPropertyValue('padding-top'),'2px');
  assert.equal(node.style.getPropertyValue('row-gap'),'3px');assert.equal(node.style.getPropertyValue('column-gap'),'6px');
 });
+
+test('application theme color aliases are finite and resolve to safe scoped variables',()=>{
+ const {host,root}=setup();
+ const view=styles=>({type:'styled',view:{type:'text',text:'sample'},styles});
+ host.render(view([{background:'theme:accent',color:'theme:on-accent',borderColor:'theme:border'}]));
+ const node=root.children[0];
+ assert.equal(node.style.getPropertyValue('background-color'),'var(--mk-accent, #285e4c)');
+ assert.equal(node.style.getPropertyValue('color'),'var(--mk-on-accent, #ffffff)');
+ assert.equal(node.style.getPropertyValue('border-color'),'var(--mk-border, #a9b5a7)');
+ assert.throws(()=>host.render(view([{background:'theme:unknown'}])),/Invalid style value/);
+ assert.throws(()=>host.render(view([{background:'var(--anything)'}])),/Invalid style value/);
+ assert.equal(root.children[0],node);
+});
