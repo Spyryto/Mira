@@ -105,7 +105,8 @@ const ASSETS = [
 // Match the versioned Theme Lab dependency URLs emitted by the build.
 const THEME_ASSETS = [
   './mira-theme.css', './mira-native-theme.css', './cozy-palette.js',
-  './compiler.js', './ui-host.js', './gui-specialize.js', './theme-lab.js'
+  './compiler.js', './ui-host.js', './gui-specialize.js', './theme-lab.js',
+  './lab-highlight.css', './lab-highlight.js'
 ].map(path => path + '?v=__CACHE_VERSION__');
 
 self.addEventListener('install', event => {
