@@ -2888,7 +2888,7 @@ class GuiTypes
 public static function annotation(name:String):Null<Type> return switch (name)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L31)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L36)
 
 <a id="api-mira-types-guitypes-matches"></a>
 ### `mira.types.GuiTypes.matches`
@@ -2896,10 +2896,10 @@ public static function annotation(name:String):Null<Type> return switch (name)
 **method** · Membro pubblico di mira.types.GuiTypes.
 
 ```haxe
-public static function matches(source:String):Bool return (source.length == currentLength && haxe.crypto.Sha256.encode(source) == currentDigest) || (source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest) || (source.length == previousLength && haxe.crypto.Sha256.encode(source) == previousDigest); public static function prefixLines(source:String):Int
+public static function matches(source:String):Bool return (source.length == currentLength && haxe.crypto.Sha256.encode(source) == currentDigest) || (source.length == enabledLength && haxe.crypto.Sha256.encode(source) == enabledDigest) || (source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest) || (source.length == previousLength && haxe.crypto.Sha256.encode(source) == previousDigest); public static function prefixLines(source:String):Int
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L18)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L21)
 
 <a id="api-mira-types-guitypes-signature"></a>
 ### `mira.types.GuiTypes.signature`
@@ -2910,7 +2910,7 @@ public static function matches(source:String):Bool return (source.length == curr
 public static function signature(selector:String, fresh:Void->Type, scalar:Type->Void, needsState:Type->Void, ?annotations:Array<Null<Type>>):Null<Type>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L44)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L49)
 
 <a id="api-mira-types-guitypes-view"></a>
 ### `mira.types.GuiTypes.view`
@@ -2921,7 +2921,7 @@ public static function signature(selector:String, fresh:Void->Type, scalar:Type-
 public static function view(state:Type):Type return OpaqueType("#GUI.View",[state]); public static function root():Type return OpaqueType("#GUI.NoState",[]); public static function renderType():Type
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L37)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L42)
 
 <a id="api-mira-types-hosttypecodec"></a>
 ### `mira.types.HostTypeCodec`

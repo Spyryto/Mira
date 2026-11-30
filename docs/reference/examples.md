@@ -1458,6 +1458,11 @@ button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
 };
 
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
+};
+
 # Un input con binding e un pulsante che cattura lo stato.
 greeting: name = column: [
   title: "Salutami",
@@ -1539,6 +1544,11 @@ Binding (S, V) := (S, V) -> S;
 # Disabled is behavior, not a visual style. The same view state can change it.
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
+};
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
 };
 
 # Una piccola scheda lezione, con stato immutabile e componenti.
@@ -1653,6 +1663,11 @@ button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
 };
 
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
+};
+
 # Il genitore cambia il passo, non lo stato dei contatori figli.
 counter: caption, step: amount = state: 0, view: {n | row: [
   button: caption, update: {old | old + amount},
@@ -1740,6 +1755,11 @@ button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
 };
 
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
+};
+
 # La chiave identifica la sessione: cambiare chiave azzera il figlio.
 counter view: n = row: [
   text: n,
@@ -1824,6 +1844,11 @@ Binding (S, V) := (S, V) -> S;
 # Disabled is behavior, not a visual style. The same view state can change it.
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
+};
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
 };
 
 # Stili riutilizzabili, layout e componenti in Mira.
@@ -1918,6 +1943,11 @@ Binding (S, V) := (S, V) -> S;
 # Disabled is behavior, not a visual style. The same view state can change it.
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
+};
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
 };
 
 # Cambia i colori senza rimontare il componente.
@@ -2037,6 +2067,11 @@ Binding (S, V) := (S, V) -> S;
 # Disabled is behavior, not a visual style. The same view state can change it.
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
+};
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
 };
 
 view: model = column: [
@@ -2160,6 +2195,11 @@ button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
 };
 
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
+};
+
 lesson row: item = text: (item ~ name);
 view: model = column: [
   title: "Registro lezioni",
@@ -2250,6 +2290,11 @@ button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
 };
 
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
+};
+
 students = [{id: 7, name: "Ada"}, {id: 9, name: "Lia"}];
 student row: item = text: (item ~ name);
 result = each: students, identified by: (_ ~ id), view: (student row: _);
@@ -2325,6 +2370,11 @@ Binding (S, V) := (S, V) -> S;
 # Disabled is behavior, not a visual style. The same view state can change it.
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
+};
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
 };
 
 ada = {id: 1, name: "Ada"};
@@ -2433,6 +2483,11 @@ button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
 };
 
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
+};
+
 # Attiva GUI checked in Mira Studio.
 counter: n = column: [
   title: "Contatore verificato",
@@ -2512,6 +2567,11 @@ Binding (S, V) := (S, V) -> S;
 # Disabled is behavior, not a visual style. The same view state can change it.
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
+};
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
 };
 
 # Attiva GUI checked in Mira Studio.
@@ -2596,6 +2656,11 @@ button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
 };
 
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
+};
+
 # Attiva GUI checked in Mira Studio.
 render (styled: (column: [
   title: "Stili verificati",
@@ -2673,6 +2738,11 @@ Binding (S, V) := (S, V) -> S;
 # Disabled is behavior, not a visual style. The same view state can change it.
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
+};
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
 };
 
 # Attiva GUI checked in Mira Studio.
@@ -2862,6 +2932,11 @@ Binding (S, V) := (S, V) -> S;
 # Disabled is behavior, not a visual style. The same view state can change it.
 button: caption, enabled: available, on click: action = {
   type: "button", label: caption, enabled: available, onClick: action
+};
+
+# Native disclosure preserves its mounted content; initial is read only at mount.
+collapsible: caption, initially open: initial, content: content = {
+  type: "collapsible", label: caption, initial: initial, content: content
 };
 
 # Attiva GUI checked in Mira Studio.
