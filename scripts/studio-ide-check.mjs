@@ -17,6 +17,7 @@ try{
   const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
   await page.goto('http://127.0.0.1:'+server.address().port+'/ide.html');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['NAV','SECTION','ASIDE']);
   await page.locator('#run-code').click();
   await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='[\n  2,\n  4,\n  6\n]');
   await page.locator('#build-target').selectOption('php');
@@ -26,7 +27,9 @@ try{
   await page.locator('#build-target').selectOption('js');
   assert.equal(await page.locator('#build-panel').isHidden(),true);
   assert.deepEqual(await page.locator('#studio-navigation a').allTextContents(),['Sviluppa','Impara','Conoscenza','Laboratori']);
+  await page.evaluate(()=>{window.originalEditor=document.querySelector('.cm-editor');});
   await page.locator('#studio-theme').selectOption('Notturno');
+  assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
   await page.screenshot({path:resolve(out,name+'-ide-notturno.png'),fullPage:true});
   await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();

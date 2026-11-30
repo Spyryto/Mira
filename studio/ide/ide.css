@@ -21,3 +21,8 @@ button{background:var(--button);border-color:var(--line)}button:hover,button.sel
 #inspect pre,.mira-tooltip pre,#build-panel pre{background:var(--gutter);color:var(--ink)}.mira-syntax-keyword,.mira-syntax-selector,.mira-syntax-boolean,.mira-signature-selector{color:var(--keyword)}.mira-syntax-string,.mira-signature-type{color:var(--string)}.mira-syntax-number,.mira-syntax-operator{color:var(--number)}.mira-syntax-comment{color:var(--muted)}.mira-signature-parameter{color:var(--ink)}
 #studio-navigation{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}#studio-navigation a{padding:5px 8px;border-radius:6px;text-decoration:none}#studio-navigation a[aria-current=page]{background:var(--selected);font-weight:650}#studio-navigation a:hover{text-decoration:underline}
 @media(max-width:850px){#studio-navigation{order:3;flex-basis:100%}}
+
+/* Mira owns panel composition; CSS projects the same row responsively. */
+#ide-layout{display:flex;min-width:0;padding:0}
+#ide-layout>.mira-ui-row{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) minmax(210px,280px);gap:9px;padding:9px;flex:1;min-width:0;align-items:stretch}
+@media(max-width:850px){#ide-layout>.mira-ui-row{grid-template-columns:minmax(0,1fr)}}

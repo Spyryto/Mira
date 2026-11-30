@@ -5,6 +5,7 @@ import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from 
 import {setDiagnostics} from '@codemirror/lint';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {renderTree} from '../ast-inspector.js';
+import {ideLayout} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioPalettes,studio_palette} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
@@ -13,6 +14,12 @@ import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_template
 import {load,persist,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 const $=id=>document.getElementById(id);
+// Mount once, before initializing CodeMirror inside the native editor slot.
+const slots=Object.fromEntries(['workspace','editor','inspector'].map(name=>[
+ name,()=>document.importNode($('slot-'+name).content.firstElementChild,true)
+]));
+const shell=globalThis.MiraUiHost.createUiHost(document,$('ide-layout'),console.error,undefined,undefined,slots);
+shell.render(ideLayout);
 // Native binding of semantic link and palette descriptors from Mira.
 $('studio-navigation').replaceChildren(...studioNavigation.map(item=>{
  const a=document.createElement('a');a.textContent=item.label;a.href=item.href;

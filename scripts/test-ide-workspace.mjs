@@ -81,3 +81,21 @@ assert.deepEqual(chromeValues[0],chromeValues[1]);const chrome=chromeValues[0];
 assert.deepEqual(chrome.links.map(x=>x.label),['Sviluppa','Impara','Conoscenza','Laboratori']);
 assert.equal(chrome.links.filter(x=>x.active).length,1);
 assert.equal(chrome.selected.dark,true);assert.equal(chrome.fallback.name,'Prisma');
+
+const layoutSource=readFileSync('studio/ide/ide-layout.mira','utf8');
+const layoutHost=readFileSync('studio/ide/ide-layout-host.json','utf8');
+const layoutValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(layoutSource,target,layoutHost,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')layoutValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify(ideLayout)',{__miraHost:{'native slot:':slot=>({type:'native',slot})}})));
+ else {
+  const php=built.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n$__miraHost = ["native slot:" => static fn($slot) => ["type"=>"native", "slot"=>$slot]];\n');
+  const run=spawnSync('php',['-r',php+'\necho json_encode($ideLayout);'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);layoutValues.push(JSON.parse(run.stdout));
+ }
+}
+assert.deepEqual(layoutValues[0],layoutValues[1]);assert.deepEqual(layoutValues[0],{type:'row',children:['workspace','editor','inspector'].map(slot=>({type:'native',slot}))});
+assert.equal(c.MiraStudioCompiler.compile(layoutSource,'js',null,false,null,true).ok,false);
+assert.equal(c.MiraStudioCompiler.compile(layoutSource.replace('"workspace"','42'),'js',layoutHost,false,null,true).ok,false);
+console.log('Verified checked native-slot GUI composition on JS and PHP.');
