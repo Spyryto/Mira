@@ -3,6 +3,7 @@
 const all=(root,selector)=>[...root.querySelectorAll(selector)];
 const add=(root,selector,...classes)=>all(root,selector).forEach(n=>n.classList.add(...classes));
 export const adapters={
+ minimal(){}, // Native renderer markup; no DOM transformation.
  pico(root){
   add(root,'.mira-ui-row > button:not(:first-child)','secondary');
   add(root,'.mira-ui-step-button,.mira-ui-tabs button','secondary');
