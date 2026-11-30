@@ -23,6 +23,10 @@ for(const [id,pkg,version,css] of packages){
  for(const file of files)licenses.push(pkg+' '+version+'\n'+readFileSync(join(dir,file),'utf8'));
  assets[id]={version,css:'vendor/'+id+'/'+css.split('/').pop(),...size(bytes)};
 }
+const minimal=readFileSync('studio/mira-minimal.css');
+copyFileSync('studio/mira-minimal.css',join(out,'minimal.css'));
+copyFileSync('studio/mira-layout.css',join(out,'mira-layout.css'));
+assets.minimal={version:'Mira native minimal',css:'minimal.css',...size(minimal)};
 const cozy=readFileSync(join(site,'mira-native-theme.css'));
 copyFileSync(join(site,'mira-native-theme.css'),join(out,'cozy.css'));
 copyFileSync(join(site,'cozy-palette.js'),join(out,'cozy-palette.js'));
@@ -43,11 +47,11 @@ for(const [source,output,exports] of [
 }
 for(const name of ['index.html','comparison.js','structure.css','adapters.js'])copyFileSync(join('studio/ui-compare',name),join(out,name));
 writeFileSync(join(out,'assets.json'),JSON.stringify(assets,null,2));
-const overhead={};for(const name of ['adapters.js','structure.css','comparison.js','ui-host.js','app-program.js','widget-program.js'])overhead[name]=size(readFileSync(join(out,name)));
+const overhead={};for(const name of ['adapters.js','structure.css','mira-layout.css','comparison.js','ui-host.js','app-program.js','widget-program.js'])overhead[name]=size(readFileSync(join(out,name)));
 writeFileSync(join(out,'overhead.json'),JSON.stringify(overhead,null,2));
 writeFileSync(join(out,'LICENSES.txt'),licenses.join('\n\n----------------\n\n'));
 const lab=join(site,'theme-lab.html'),html=readFileSync(lab,'utf8');
-writeFileSync(lab,html.replace('</body>','<p><a href="./ui-compare/index.html">Confronto UI: Pico, Beer, Bulma, Cozy</a></p></body>'));
+writeFileSync(lab,html.replace('</body>','<p><a href="./ui-compare/index.html">Confronto UI: Minimal, Pico, Beer, Bulma, Cozy</a></p></body>'));
 const sw=join(site,'sw.js'),source=readFileSync(sw,'utf8');
 const anchor="  // Historical editions own their service workers and cache namespaces.";
 if(!source.includes(anchor))throw Error('Missing service worker routing anchor');
