@@ -31,6 +31,11 @@ ide build allowed: intent (Text), in: session (Ide Session) -> Boolean =
   (intent == "compile") OR ((session ~ target == "js") AND
     (((intent == "run") AND (NOT (session ~ gui))) OR ((intent == "preview") AND (session ~ gui))));
 
+# One contextual action for the keyboard and any future primary button.
+ide primary intent: session (Ide Session) -> Text =
+  if (ide build allowed: "preview", in: session) then "preview"
+  else (if (ide build allowed: "run", in: session) then "run" else "compile");
+
 ide request build: intent (Text), in: session (Ide Session) -> Ide Session =
   if (ide build allowed: intent, in: session)
   then (update: (ide invalidate: session), with: {phase: Build Pending, intent: intent, status: "Compilazione…"})
