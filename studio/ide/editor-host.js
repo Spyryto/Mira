@@ -13,7 +13,7 @@ import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {load,persist,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,key as workspaceStorageKey,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 const $=id=>document.getElementById(id);
 // Mount once, before initializing CodeMirror inside the native editor slot.
@@ -55,15 +55,33 @@ densitySelect.onchange=()=>{applyDensity(densitySelect.value);try{localStorage.s
 
 
 const initial='double: x (Number) -> Number = x * 2;\nitems = [1, 2, 3];\nresult = collect: items, with: {x | double: x};';
-let workspace,storageBlocked=false;try{workspace=desktopEnabled?{format:1,active:'App.mira',files:[{path:'App.mira',source:''}]}:load(localStorage,initial)}catch(error){storageBlocked=true;workspace={format:1,active:'programma.mira',files:[{path:'programma.mira',source:initial}]};$('persistence').textContent=error.message+' · esporta per non perdere il lavoro.'}
-const states=new Map();let folder=null,baseline=new Map();
+let workspace,localSession=null,localError='';
+try{
+ if(desktopEnabled)workspace={format:1,active:'App.mira',files:[{path:'App.mira',source:''}]};
+ else{localSession=openWorkspaceStorage(localStorage,initial);workspace=localSession.workspace;}
+}catch(error){localError=error.message;workspace={format:1,active:'programma.mira',files:[{path:'programma.mira',source:initial}]};}
+const states=new Map();let folder=null,baseline=new Map(),diskBusy=false;
 const saved=get(workspace,workspace.active).source;
 const moduleJson=()=>JSON.stringify(modulesFor(workspace));
 // Opt-in checked render capability. No unrestricted host manifest.
 let session=ideInitial;
 const hostJson=()=> session.gui?JSON.stringify({callables:['render']}):null;
-function hasUnsavedDisk(){return (desktopEnabled||folder)&&workspace.files.some(f=>baseline.get(f.path)!==f.source);}
-function saveLocal(){if(desktopEnabled){$('persistence').textContent=hasUnsavedDisk()?'Modifiche non salvate su disco':'Workspace desktop · tutti i file salvati';return;}if(storageBlocked)return;try{persist(localStorage,workspace);$('persistence').textContent='Salvato nel browser'+(folder?' · '+folder.name:'');}catch(error){$('persistence').textContent='Salvataggio locale fallito: '+error.message+' · esporta il progetto.'}}
+function dirtyDiskCount(){return (desktopEnabled||folder)?workspace.files.filter(f=>baseline.get(f.path)!==f.source).length:0;}
+function hasUnsavedDisk(){return dirtyDiskCount()>0;}
+function renderSaveState(){
+ const status=$('save-state'),dirty=dirtyDiskCount();
+ const state=localError?'error':diskBusy?'busy':(desktopEnabled&&!desktopReady)?'busy':dirty?'dirty':'saved';
+ status.dataset.state=state;
+ status.textContent=localError?'⚠ Non salvato nel browser · esporta il progetto':diskBusy?'Salvataggio su disco…':(desktopEnabled&&!desktopReady)?'Apertura cartella…':dirty?'● '+dirty+(dirty===1?' file da salvare su disco':' file da salvare su disco'):desktopEnabled||folder?'✓ Salvato su disco':'✓ Salvato nel browser';
+ status.title=localError||'';
+ $('active-file').classList.toggle('unsaved',Boolean((desktopEnabled||folder)&&baseline.get(workspace.active)!==get(workspace,workspace.active).source));
+}
+function saveLocal(){
+ if(!desktopEnabled&&localSession)try{localSession.save(workspace);localError='';}catch(error){localError=error.message;}
+ if(localError)$('persistence').textContent='Salvataggio locale non disponibile: '+localError+' · esporta il progetto.';
+ else $('persistence').textContent=desktopEnabled?(hasUnsavedDisk()?'Modifiche non salvate su disco':'Workspace desktop · tutti i file salvati'):'Salvato nel browser'+(folder?' · '+folder.name:'');
+ renderSaveState();
+}
 const fileTree=createTreeHost($('files'),id=>switchFile(id.slice(5)));
 function renderFiles(){
  $('active-file').textContent=workspace.active;
@@ -399,7 +417,7 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
    if(!button){button=document.createElement('button');button.type='button';button.id=action.id;
     workspaceButtons.set(action.id,button);$('workspace-actions').append(button);}
    if(button.textContent!==action.label)button.textContent=action.label;
-   button.disabled=!action.enabled;button.hidden=!action.visible;
+   button.disabled=!action.enabled||(diskBusy&&['save-disk','open-folder','import-project'].includes(action.id));button.hidden=!action.visible;
   }
  }
  renderWorkspaceActions();
@@ -423,28 +441,44 @@ if($('open-folder').disabled)$('open-folder').title='Richiede un browser con Fil
 $('open-folder').onclick=async()=>{
  try{const handle=await window.showDirectoryPicker({mode:'readwrite'});
   const result=await readFolder(handle);
+  if(diskBusy)throw Error('Attendi la conclusione del salvataggio su disco.');
   if(!confirm('Aprire '+handle.name+' e sostituire il workspace locale? Esporta prima eventuali modifiche da conservare.'))return;
   folder=handle;baseline=new Map(result.workspace.files.map(f=>[f.path,f.source]));renderWorkspaceActions();replaceWorkspace(result.workspace);
   if(result.skipped.length)$('persistence').textContent='File ignorati: '+result.skipped.join(', ');
  }catch(error){if(error.name!=='AbortError')$('persistence').textContent=error.message}
 };
 $('save-disk').onclick=async()=>{
- try{const file=get(workspace,workspace.active);if(desktopEnabled){await saveDesktop(file,baseline.get(file.path)??null);baseline.set(file.path,file.source)}else await saveDisk(folder,file,baseline);$('persistence').textContent='Scritto su disco: '+file.path;}
- catch(error){$('persistence').textContent=error.message}
+ if(diskBusy||$('save-disk').disabled)return;
+ const file=get(workspace,workspace.active);
+ diskBusy=true;renderWorkspaceActions();renderSaveState();
+ try{
+  if(desktopEnabled){await saveDesktop(file,baseline.get(file.path)??null);baseline.set(file.path,file.source);}
+  else await saveDisk(folder,file,baseline);
+  $('persistence').textContent='Scritto su disco: '+file.path;
+ }catch(error){$('persistence').textContent=error.message;}
+ finally{diskBusy=false;renderWorkspaceActions();renderSaveState();}
 };
-window.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'&&(desktopEnabled||folder)){event.preventDefault();if(!$('save-disk').disabled)$('save-disk').click();}});
-window.addEventListener('beforeunload',event=>{if(hasUnsavedDisk()){event.preventDefault();event.returnValue='';}});
+window.addEventListener('keydown',event=>{
+ if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
+  event.preventDefault();
+  if(desktopEnabled||folder){if(!$('save-disk').disabled)$('save-disk').click();}
+  else saveLocal();
+ }
+});
+window.addEventListener('storage',event=>{if(!desktopEnabled&&(event.key===workspaceStorageKey||event.key===null))saveLocal();});
+window.addEventListener('beforeunload',event=>{if(localError||diskBusy||hasUnsavedDisk()){event.preventDefault();event.returnValue='';}});
 $('export-project').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(workspace,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='mira-workspace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 $('import-project').onclick=()=>$('project-input').click();
 if(desktopEnabled){
  $('editor').inert=true;
- openDesktop().then(data=>{baseline=new Map(Object.entries(data.baseline));replaceWorkspace(data.workspace);desktopReady=true;renderWorkspaceActions();$('editor').inert=false;$('persistence').textContent='Cartella desktop: '+data.name;}).catch(error=>{$('persistence').textContent=error.message;});
+ openDesktop().then(data=>{baseline=new Map(Object.entries(data.baseline));replaceWorkspace(data.workspace);desktopReady=true;renderWorkspaceActions();renderSaveState();$('editor').inert=false;$('persistence').textContent='Cartella desktop: '+data.name;}).catch(error=>{$('persistence').textContent=error.message;});
 }
 $('project-input').onchange=async()=>{
  try{const file=$('project-input').files[0];if(!file)return;const next=validate(JSON.parse(await file.text()));
- if(!confirm('Sostituire il workspace locale con il progetto importato?'))return;
+ if(diskBusy)throw Error('Attendi la conclusione del salvataggio su disco.');
+  if(!confirm('Sostituire il workspace locale con il progetto importato?'))return;
  folder=null;baseline=new Map();renderWorkspaceActions();replaceWorkspace(next);
  }catch(error){$('persistence').textContent=error.message}finally{$('project-input').value=''}
 };
