@@ -11,7 +11,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch(),results=[];
 try{
  for(const [name,width,height] of [['phone',390,844],['tablet',768,1024],['desktop',1440,900]]){
-  for(const theme of ['pico','beer','bulma','cozy']){
+  for(const theme of ['minimal','pico','beer','bulma','cozy']){
    const context=await browser.newContext({viewport:{width,height},hasTouch:name!=='desktop',isMobile:name==='phone'});
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
@@ -39,6 +39,11 @@ try{
    await page.keyboard.press('Escape');await page.locator('#widgets dialog').waitFor({state:'detached'});
    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(out,name+'-'+theme+'-widgets.png'),fullPage:true});
    const widgetOverflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
+   if(theme==='minimal'){
+    assert.equal(geometry.overflow,false,'Minimal app horizontal overflow');
+    assert.equal(widgetOverflow,false,'Minimal widgets horizontal overflow');
+    assert.ok(geometry.height >= (name==='desktop'?32:44),'Minimal field target size');
+   }
    await page.locator('#show-app').click();assert.equal(await field.inputValue(),'Armonia');
    assert.deepEqual(errors,[]);
    results.push({viewport:name,width,...metrics,fieldHeight:geometry.height,overflow:geometry.overflow,widgetOverflow});
