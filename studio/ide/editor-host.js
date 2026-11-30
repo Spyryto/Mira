@@ -3,7 +3,7 @@ import {EditorState,RangeSetBuilder} from '@codemirror/state';
 import {EditorView,Decoration,ViewPlugin,hoverTooltip,keymap} from '@codemirror/view';
 import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from '@codemirror/autocomplete';
 import {setDiagnostics} from '@codemirror/lint';
-import {indentWithTab,indentMore,indentLess,history,undo,redo,undoDepth,redoDepth} from '@codemirror/commands';
+import {indentWithTab,indentMore,indentLess,undo,redo} from '@codemirror/commands';
 import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
 import {tokenizeMira} from '../syntax-highlight.js';
@@ -16,7 +16,7 @@ import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,projectSelectionKey,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 const $=id=>document.getElementById(id);
 // Mount once, before initializing CodeMirror inside the native editor slot.
@@ -59,7 +59,6 @@ densitySelect.onchange=()=>{applyDensity(densitySelect.value);try{localStorage.s
 
 const initial='double: x (Number) -> Number = x * 2;\nitems = [1, 2, 3];\nresult = collect: items, with: {x | double: x};';
 let workspace,localSession=null,localError='',selectedProject='';
-const projectSelectionKey='mira-ide:selected-project:v1';
 try{
  if(desktopEnabled)workspace={format:1,active:'App.mira',files:[{path:'App.mira',source:''}]};
  else{
@@ -72,6 +71,11 @@ const saved=get(workspace,workspace.active).source;
 const moduleJson=()=>JSON.stringify(modulesFor(workspace));
 // Opt-in checked render capability. No unrestricted host manifest.
 let session=ideInitial;
+// A copied GUI example opts into the existing checked render capability.
+// This query never executes code or changes a desktop session.
+if(!desktopEnabled&&new URLSearchParams(location.search).get('gui')==='1'){
+ session=ide_choose_gui__in(true,session);$('gui-host').checked=true;
+}
 const hostJson=()=> session.gui?JSON.stringify({callables:['render']}):null;
 function dirtyDiskCount(){return (desktopEnabled||folder)?workspace.files.filter(f=>baseline.get(f.path)!==f.source).length:0;}
 function hasUnsavedDisk(){return dirtyDiskCount()>0;}
@@ -250,10 +254,10 @@ function analyze(view){
  timer=setTimeout(()=>worker.postMessage({revision:rev,source,modules:moduleJson(),host:hostJson()}),220);
 }
 const extensions=[
- basicSetup,history(),syntax,autocompletion({override:[complete],activateOnTyping:true,addToOptions:[{position:90,render:option=>{if(!option.rich)return null;const span=document.createElement('span');span.className='mira-completion-signature';appendSignature(span,option.rich,true);return span}}]}),keymap.of(completionKeymap),indentUnit.of('  '),keymap.of([indentWithTab]),
+ basicSetup,syntax,autocompletion({override:[complete],activateOnTyping:true,addToOptions:[{position:90,render:option=>{if(!option.rich)return null;const span=document.createElement('span');span.className='mira-completion-signature';appendSignature(span,option.rich,true);return span}}]}),keymap.of(completionKeymap),indentUnit.of('  '),keymap.of([indentWithTab]),
  hoverTooltip(async(view,pos)=>{const state=view.state,w=wordAt(state,pos),items=await lookupAt(state,pos);return view.state.doc===state.doc&&items.length?{pos:w.from,end:w.to,above:true,create:()=>{const dom=document.createElement('div');dom.append(...items.map(renderTooltip));return {dom}}}:null}),
  EditorView.contentAttributes.of({'aria-label':'Codice sorgente Mira','spellcheck':'false','autocapitalize':'off'}),
- EditorView.updateListener.of(update=>{if(update.docChanged){$('editing-commands').dataset.undoDepth=String(undoDepth(update.state));$('editing-commands').dataset.redoDepth=String(redoDepth(update.state));workspace=updateWorkspaceSource(update.state.doc.toString());saveLocal();fieldCache=null;analyze(update.view)}})
+ EditorView.updateListener.of(update=>{if(update.docChanged){workspace=updateWorkspaceSource(update.state.doc.toString());saveLocal();fieldCache=null;analyze(update.view)}})
 ];
 function updateWorkspaceSource(source){return update(workspace,workspace.active,source)}
 const editor=new EditorView({parent:$('editor'),state:EditorState.create({doc:saved,extensions})});
@@ -336,8 +340,8 @@ worker.onmessage=({data})=>{
 // A native capability adapter for commands, not a second toolbar model.
 // The Mira component owns labels, order, styles and click callbacks.
 const editorCommands=Object.freeze({
- undo:()=>{const depth=undoDepth(editor.state);if(!undo(editor)&&depth>0)console.warn('Undo failed with depth '+depth);editor.focus()},
- redo:()=>{const depth=redoDepth(editor.state);if(!redo(editor)&&depth>0)console.warn('Redo failed with depth '+depth);editor.focus()},
+ undo:()=>{undo(editor);editor.focus()},
+ redo:()=>{redo(editor);editor.focus()},
  indent:()=>{indentMore(editor);editor.focus()},
  dedent:()=>{indentLess(editor);editor.focus()},
  search:()=>{editor.focus();openSearchPanel(editor)},

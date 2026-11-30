@@ -40,8 +40,12 @@ jobs:
           node --test test/catalog.test.mjs test/dogfood.test.mjs
       - name: Install browser test runner
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1 codemirror@6.0.2 @codemirror/state@6.5.2 @codemirror/view@6.38.6 @codemirror/autocomplete@6.18.7 @codemirror/lint@6.8.5 esbuild@0.25.12
+          npm install --no-save --package-lock=false playwright@1.56.1 codemirror@6.0.2 @codemirror/state@6.7.6 @codemirror/view@6.38.6 @codemirror/commands@6.10.3 @codemirror/language@6.12.3 @codemirror/search@6.6.0 @codemirror/autocomplete@6.18.7 @codemirror/lint@6.8.5 esbuild@0.25.12
           npx playwright install --with-deps chromium
+      - name: Verify native CodeMirror history and dependency tree
+        run: |
+          npm ls @codemirror/state @codemirror/commands @codemirror/view
+          node scripts/test-ide-history.mjs
       - name: Bundle CodeMirror and checked Mira editor services
         run: npm run build:ide
       - name: Verify checked record completion services on JS and PHP
