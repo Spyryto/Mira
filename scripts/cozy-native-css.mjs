@@ -85,13 +85,13 @@ export function ideCozyCss(source){
  };
  return '/* Generated Cozy material for Studio IDE; canonical source: mira-theme.css */\n'+[
   pick('#cozy .stage','body.ide-cozy',['padding','border-radius']),
-  pick('#cozy .panel','body.ide-cozy .editor-panel,body.ide-cozy #workspace-tree,body.ide-cozy #inspector-panel',['padding','min-height']),
+  pick('#cozy .panel','body.ide-cozy .editor-panel,body.ide-cozy #ide-layout #workspace-tree,body.ide-cozy #ide-layout #inspector-panel',['padding','min-height']),
   pick('#cozy .btn','body.ide-cozy button',['height','padding']),
   pick('#cozy .btn.primary','body.ide-cozy #build-commands[data-primary="compile"] .mira-ui-button:nth-child(1),body.ide-cozy #build-commands[data-primary="run"] .mira-ui-button:nth-child(2),body.ide-cozy #build-commands[data-primary="preview"] .mira-ui-button:nth-child(3)'),
   pick('#cozy .btn:active:not(:disabled)','body.ide-cozy button:active:not(:disabled)'),
-  pick('#cozy select','body.ide-cozy select'),
+  pick('#cozy select','body.ide-cozy select,body.ide-cozy #studio-theme,body.ide-cozy #studio-density,body.ide-cozy #code-font-size,body.ide-cozy #build-target,body.ide-cozy #browser-project'),
   pick('#cozy select option','body.ide-cozy select option'),
-  pick('#cozy input[type=text]','body.ide-cozy input[type=search],body.ide-cozy input.cm-textfield'),
+  pick('#cozy input[type=text]','body.ide-cozy #api-search,body.ide-cozy input.cm-textfield'),
   pick('#cozy .check','body.ide-cozy #gui-host'),
   pick('#cozy .check:checked','body.ide-cozy #gui-host:checked'),
   pick('#cozy .check:checked:after','body.ide-cozy #gui-host:checked::after'),
