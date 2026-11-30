@@ -24,6 +24,11 @@ try{
   await page.locator('#inspector-panel > summary').click();
   await page.locator('#inspector-panel > summary').click();
   assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')&&window.originalApi===document.querySelector('#api-search')),true);
+  assert.deepEqual(await page.locator('#workspace-actions button').evaluateAll(nodes=>nodes.map(n=>n.id)),['new-file','open-folder','save-disk','recover-workbench','export-project','import-project']);
+  assert.equal(await page.locator('#save-disk').isDisabled(),true);
+  assert.equal(await page.locator('#recover-workbench').evaluate(n=>n.hidden),true);
+  assert.equal(await page.locator('#open-folder').isDisabled(),await page.evaluate(()=>typeof window.showDirectoryPicker!=='function'));
+  await page.evaluate(()=>{window.originalWorkspaceAction=document.querySelector('#new-file');});
   assert.deepEqual(await page.locator('#editor-commands .mira-ui-button').allTextContents(),['Suggerimenti','Firma']);
   assert.equal(await page.locator('#editor-commands>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),name==='phone'?'3px':'6px');
   await page.getByRole('button',{name:'Esegui',exact:true}).click();
@@ -47,11 +52,12 @@ try{
   assert.equal(await page.locator('#studio-theme').inputValue(),'Notturno');
   await page.locator('#studio-theme').selectOption('Prisma');
   assert.equal(await page.locator('#studio-density').inputValue(),name==='phone'?'Compatta':'Normale');
-  await page.evaluate(()=>{window.densityEditor=document.querySelector('.cm-editor');});
+  await page.evaluate(()=>{window.densityEditor=document.querySelector('.cm-editor');window.originalWorkspaceAction=document.querySelector('#new-file');});
   await page.locator('#studio-density').selectOption('Comoda');
   assert.equal(await page.locator('#ide-layout>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),'14px');
   assert.equal(await page.evaluate(()=>window.densityEditor===document.querySelector('.cm-editor')),true);
   assert.equal(await page.locator('#studio-theme').inputValue(),'Prisma');
+  assert.equal(await page.evaluate(()=>window.originalWorkspaceAction===document.querySelector('#new-file')),true);
   await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.equal(await page.locator('#studio-density').inputValue(),'Comoda');
   await page.locator('#studio-density').selectOption(name==='phone'?'Compatta':'Normale');

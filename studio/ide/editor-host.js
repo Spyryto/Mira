@@ -6,7 +6,7 @@ import {setDiagnostics} from '@codemirror/lint';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {renderTree} from '../ast-inspector.js';
 import {ide_panel_layout,ide_editor_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
-import {studioNavigation,studioPalettes,studio_palette,studioDensities,studio_density} from '../../dist/ide/editor-services.js';
+import {studioNavigation,studioPalettes,studio_palette,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
@@ -378,7 +378,21 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
  });
  let workbenchDraft=null;
  if(!desktopEnabled)try{workbenchDraft=localStorage.getItem('mira-studio:source:v1')}catch{}
- $('recover-workbench').hidden=workbenchDraft===null;
+ // Bind checked descriptors once; native capability facts remain in the host.
+ let desktopReady=false;
+ const workspaceCapabilities=()=>({desktop:desktopEnabled,desktopReady,folderOpen:folder!==null,
+  directoryPicker:typeof window.showDirectoryPicker==='function',draftAvailable:workbenchDraft!==null});
+ const workspaceButtons=new Map();
+ function renderWorkspaceActions(){
+  for(const action of studio_workspace_actions(workspaceCapabilities())){
+   let button=workspaceButtons.get(action.id);
+   if(!button){button=document.createElement('button');button.type='button';button.id=action.id;
+    workspaceButtons.set(action.id,button);$('workspace-actions').append(button);}
+   if(button.textContent!==action.label)button.textContent=action.label;
+   button.disabled=!action.enabled;button.hidden=!action.visible;
+  }
+ }
+ renderWorkspaceActions();
  $('recover-workbench').onclick=()=>{
   try{
    if(folder||desktopEnabled)throw Error('Recupera la bozza in un workspace browser, non nella cartella su disco.');
@@ -395,13 +409,12 @@ $('new-file').onclick=()=>{
  if(!path)return;
  try{const next=newFile(workspace,path.trim());workspace={...next,active:workspace.active};switchFile(next.active)}catch(error){$('persistence').textContent=error.message;}
 };
-$('open-folder').disabled=desktopEnabled||typeof window.showDirectoryPicker!=='function';
 if($('open-folder').disabled)$('open-folder').title='Richiede un browser con File System Access; usa Importa/Esporta progetto.';
 $('open-folder').onclick=async()=>{
  try{const handle=await window.showDirectoryPicker({mode:'readwrite'});
   const result=await readFolder(handle);
   if(!confirm('Aprire '+handle.name+' e sostituire il workspace locale? Esporta prima eventuali modifiche da conservare.'))return;
-  folder=handle;baseline=new Map(result.workspace.files.map(f=>[f.path,f.source]));$('save-disk').disabled=false;replaceWorkspace(result.workspace);
+  folder=handle;baseline=new Map(result.workspace.files.map(f=>[f.path,f.source]));renderWorkspaceActions();replaceWorkspace(result.workspace);
   if(result.skipped.length)$('persistence').textContent='File ignorati: '+result.skipped.join(', ');
  }catch(error){if(error.name!=='AbortError')$('persistence').textContent=error.message}
 };
@@ -416,13 +429,13 @@ $('export-project').onclick=()=>{
 };
 $('import-project').onclick=()=>$('project-input').click();
 if(desktopEnabled){
- $('editor').inert=true;$('new-file').disabled=true;$('import-project').disabled=true;
- openDesktop().then(data=>{baseline=new Map(Object.entries(data.baseline));replaceWorkspace(data.workspace);$('editor').inert=false;$('new-file').disabled=false;$('save-disk').disabled=false;$('persistence').textContent='Cartella desktop: '+data.name;}).catch(error=>{$('persistence').textContent=error.message;});
+ $('editor').inert=true;
+ openDesktop().then(data=>{baseline=new Map(Object.entries(data.baseline));replaceWorkspace(data.workspace);desktopReady=true;renderWorkspaceActions();$('editor').inert=false;$('persistence').textContent='Cartella desktop: '+data.name;}).catch(error=>{$('persistence').textContent=error.message;});
 }
 $('project-input').onchange=async()=>{
  try{const file=$('project-input').files[0];if(!file)return;const next=validate(JSON.parse(await file.text()));
  if(!confirm('Sostituire il workspace locale con il progetto importato?'))return;
- folder=null;baseline=new Map();$('save-disk').disabled=true;replaceWorkspace(next);
+ folder=null;baseline=new Map();renderWorkspaceActions();replaceWorkspace(next);
  }catch(error){$('persistence').textContent=error.message}finally{$('project-input').value=''}
 };
 
