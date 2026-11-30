@@ -22,14 +22,15 @@ export function load(storage,initial){
 export function persist(storage,workspace){storage.setItem(key,JSON.stringify(validate(workspace)))}
 // Keep the exact loaded bytes as an optimistic lease. A detected external
 // change is never overwritten; localStorage is not a transactional CAS.
-export function openWorkspaceStorage(storage,initial){
- let expected=storage.getItem(key);
+export function openWorkspaceStorage(storage,initial,storageKey=key){
+ let expected=storage.getItem(storageKey);
+ if(storageKey!==key&&expected===null)throw Error('Progetto non trovato.');
  const workspace=load({getItem:k=>k===key?expected:storage.getItem(k)},initial);
  function save(next){
-  const current=storage.getItem(key);
+  const current=storage.getItem(storageKey);
   if(current!==expected)throw Error('Il workspace è cambiato in un’altra scheda. Esporta questa copia prima di ricaricare.');
   const bytes=JSON.stringify(validate(next));
-  if(bytes!==expected){storage.setItem(key,bytes);expected=bytes;}
+  if(bytes!==expected){storage.setItem(storageKey,bytes);expected=bytes;}
  }
  return {workspace,save};
 }
@@ -92,4 +93,26 @@ export function recoverWorkbench(workspace,source){
  let path='Workbench.mira',n=2;
  while(workspace.files.some(f=>f.path.toLowerCase()===path.toLowerCase()))path='Workbench_'+(n++)+'.mira';
  return validate({...update(workspace,path,source),active:path});
+}
+
+// One independent snapshot per named browser project. The legacy workspace
+// remains at its original key and is never migrated destructively.
+export const projectPrefix='mira-ide:project:v1:';
+export function projectStorageKey(name){return name===''?key:projectPrefix+encodeURIComponent(name);}
+export function browserProjects(storage){
+ const names=[];
+ for(let i=0;i<storage.length;i++){
+  const k=storage.key(i);if(!k?.startsWith(projectPrefix))continue;
+  try{const name=decodeURIComponent(k.slice(projectPrefix.length));if(name&&projectStorageKey(name)===k)names.push(name);}catch{}
+ }
+ return ['',...names.sort((a,b)=>a.localeCompare(b,'it'))];
+}
+export function createBrowserProject(storage,input){
+ const name=typeof input==='string'?input.trim():'';
+ if(!name||name.length>80||/[\u0000-\u001f\u007f]/.test(name))throw Error('Usa un nome di progetto da 1 a 80 caratteri.');
+ if(name.toLocaleLowerCase('it')==='workspace iniziale'||browserProjects(storage).some(n=>n.toLocaleLowerCase('it')===name.toLocaleLowerCase('it')))throw Error('Il progetto esiste già.');
+ const k=projectStorageKey(name);
+ if(storage.getItem(k)!==null)throw Error('Il progetto esiste già.');
+ storage.setItem(k,JSON.stringify(validate({format:1,active:'App.mira',files:[{path:'App.mira',source:'result = 42;'}]})));
+ return name;
 }

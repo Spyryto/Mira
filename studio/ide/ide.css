@@ -63,3 +63,5 @@ button,.workspace-actions button{padding:var(--density-buttonPaddingY) var(--den
 #save-state{font-size:11px;font-weight:600;color:var(--muted);max-width:100%;overflow-wrap:anywhere}#save-state[data-state="error"],#save-state[data-state="dirty"]{color:var(--error)}#active-file.unsaved::after{content:" ●";color:var(--error)}
 
 #save-recovery{font-size:11px}#save-recovery[hidden]{display:none}
+
+#project-shelf{padding:0 0 var(--density-controlGap);border-bottom:1px solid var(--line);margin-bottom:var(--density-controlGap)}#project-shelf[hidden],#close-folder[hidden]{display:none}#project-shelf label{display:block;font-size:11px;font-weight:650;margin-bottom:4px;color:var(--muted)}.project-controls{display:flex;gap:var(--density-controlGap);align-items:stretch}.project-controls select{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--editor);border:1px solid var(--line);border-radius:6px;padding:4px 6px}#new-project{width:auto;margin:0;font-weight:700;font-size:16px;flex-shrink:0;text-align:center}#close-folder{margin-top:5px}

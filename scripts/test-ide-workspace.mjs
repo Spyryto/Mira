@@ -4,7 +4,7 @@ import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {fileTreeNodes} from '../studio/tree-host.js';
 import {astTreeNodes} from '../studio/ast-inspector.js';
-import {load,persist,openWorkspaceStorage,key as workspaceKey,update,get,modulesFor,newFile,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
+import {load,persist,openWorkspaceStorage,key as workspaceKey,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
 const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
 let w=load(storage,'result = 1;');w=newFile(w,'Music/Intervals.mira');
 w=update(w,w.active,'module Music / Intervals;\ninterface\noctave;\nimplementation\noctave = 12;');
@@ -219,3 +219,22 @@ assert.deepEqual(normalizedAst.map(x=>[x.id,x.parent,x.branch]),[['ast:0','',tru
 assert.equal(normalizedAst[2].label,'Number · 42');
 assert.equal(normalizedAst.every(x=>!x.selectable),true);
 console.log('Verified checked reusable tree projection on JS/PHP and both domain adapters.');
+
+// Independent browser project snapshots; the original workspace is untouched.
+const shelfMap=new Map([[workspaceKey,JSON.stringify(w)]]);
+const shelf={get length(){return shelfMap.size},key:i=>[...shelfMap.keys()][i]??null,getItem:k=>shelfMap.get(k)??null,setItem:(k,v)=>shelfMap.set(k,v)};
+const originalBytes=shelf.getItem(workspaceKey);
+assert.equal(createBrowserProject(shelf,' Armonia '),'Armonia');
+assert.equal(createBrowserProject(shelf,'Metrònomo'),'Metrònomo');
+assert.deepEqual(browserProjects(shelf),['','Armonia','Metrònomo']);
+assert.throws(()=>createBrowserProject(shelf,'armonia'),/esiste già/);
+assert.throws(()=>createBrowserProject(shelf,''),/nome/);
+assert.throws(()=>createBrowserProject(shelf,'Workspace iniziale'),/esiste già/);
+const pa=openWorkspaceStorage(shelf,'',projectStorageKey('Armonia'));
+const pb=openWorkspaceStorage(shelf,'',projectStorageKey('Metrònomo'));
+pa.save(update(pa.workspace,'App.mira','result = 88;'));
+assert.equal(get(openWorkspaceStorage(shelf,'',projectStorageKey('Armonia')).workspace,'App.mira').source,'result = 88;');
+assert.equal(get(pb.workspace,'App.mira').source,'result = 42;');
+assert.equal(shelf.getItem(workspaceKey),originalBytes);
+assert.throws(()=>openWorkspaceStorage(shelf,'',projectStorageKey('Non esiste')),/non trovato/);
+console.log('Verified independent local projects, duplicate names, Unicode names and legacy snapshot preservation.');
