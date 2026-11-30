@@ -1,0 +1,17 @@
+# Identical program for all four experimental adapters.
+compare initial = {name: "Armonia e improvvisazione", instrument: "Chitarra", minutes: 45, remote: false, last: "Nessuna lezione registrata"};
+compare view: n = {type: "column", children: [
+ {type: "title", text: "Nuova lezione"},
+ {type: "text", text: "Organizza il prossimo incontro."},
+ {type: "input", label: "Titolo della lezione", value: (n ~ name), update: {old, value | update: old, with: {name: value}}},
+ {type: "select", label: "Strumento", value: (n ~ instrument), options: ["Chitarra", "Pianoforte", "Basso"], update: {old, value | update: old, with: {instrument: value}}},
+ {type: "stepper", label: "Durata (minuti)", value: (n ~ minutes), update: {old, value | if (value > 0) then (update: old, with: {minutes: value}) else old}},
+ {type: "toggle", label: "Lezione online", checked: (n ~ remote), update: {old, value | update: old, with: {remote: value}}},
+ {type: "row", children: [
+  {type: "button", label: "Registra lezione", enabled: ((n ~ name) != ""), update: {old | update: old, with: {last: (old ~ name)}}},
+  {type: "button", label: "Ripristina", update: {old | compare initial}}
+ ]},
+ {type: "title", text: "Ultima lezione"},
+ {type: "text", text: (n ~ last)},
+ {type: "collapsible", label: "Informazioni", initial: false, content: {type: "text", text: "Stato dimostrativo in memoria."}}
+]};
