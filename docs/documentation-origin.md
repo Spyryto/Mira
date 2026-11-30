@@ -7,11 +7,11 @@
 
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
-| Generata automaticamente dal tooling | 33.659 | 28,1% | 4 |
-| Redatta con assistenza IA (dichiarata) | 76.898 | 64,1% | 25 |
+| Generata automaticamente dal tooling | 33.659 | 28,0% | 4 |
+| Redatta con assistenza IA (dichiarata) | 77.070 | 64,2% | 25 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9316 | 7,8% | 3 |
-| **Totale** | **119.873** | **100%** | **31** |
+| **Totale** | **120.045** | **100%** | **31** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -23,7 +23,7 @@ arrotondamenti).
 | Documento | Parte | Categoria | Parole | Generatore |
 | --- | --- | --- | ---: | --- |
 | [`docs/atlas.md`](../docs/atlas.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 921 | — |
-| [`docs/browser-interop.md`](../docs/browser-interop.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 5395 | — |
+| [`docs/browser-interop.md`](../docs/browser-interop.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 5567 | — |
 | [`docs/consolidation-089.md`](../docs/consolidation-089.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2433 | — |
 | [`docs/core-library.md`](../docs/core-library.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 798 | — |
 | [`docs/decisions.md`](../docs/decisions.md) | Intero documento | Provenienza non verificata | 1357 | — |
@@ -94,5 +94,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **886.709 byte UTF-8**,
+Dimensione totale classificata: **887.974 byte UTF-8**,
 in **31 documenti** e **32 sezioni attribuite**.
