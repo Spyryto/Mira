@@ -1552,12 +1552,15 @@ test('native layout styles compose, remove and reject invalid values',()=>{
   const {host,root,errors}=setup();
   const view={type:'text',text:'panel'};
   const styled=styles=>({type:'styled',view,styles});
-  host.render(styled([{flexBasis:240,alignSelf:'stretch',overflow:'auto',minWidth:0},{flexBasis:180}]));
+  host.render({type:'state',initial:0,view:n=>({type:'column',children:[
+    styled(n===0?[{flexBasis:240,alignSelf:'stretch',overflow:'auto',minWidth:0},{flexBasis:180}]:[{flexBasis:'auto'}]),
+    {type:'button',label:'next',update:old=>old+1}
+  ]})});
   const node=findAll(root,'p')[0];
   assert.equal(node.style.getPropertyValue('flex-basis'),'180px');
   assert.equal(node.style.getPropertyValue('align-self'),'stretch');
   assert.equal(node.style.getPropertyValue('overflow'),'auto');
-  host.render(styled([{flexBasis:'auto'}]));
+  findButtons(root)[0].click();
   assert.equal(findAll(root,'p')[0],node);
   assert.equal(node.style.getPropertyValue('flex-basis'),'auto');
   assert.equal(node.style.getPropertyValue('align-self'),'');
