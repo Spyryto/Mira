@@ -45,14 +45,16 @@ function labelOf(node) {
 }
 
 // Snapshot-local path identities; not semantic identities across AST revisions.
-export function astTreeNodes(ast) {
+export function astTreeNodes(ast, rangeFor = () => null) {
  const rows=[],stack=[{node:ast,id:'ast:0',parent:'',depth:0}];
  while(stack.length&&rows.length<4000){
   const {node,id,parent,depth}=stack.pop();
   const children=childrenOf(node);
   const limited=depth>=127&&children.length>0;
+  const range=rangeFor(node.anchor);
   rows.push({id,parent,label:labelOf(node),branch:children.length>0,
-   initiallyOpen:['Program','Function','Value'].includes(node.kind),selectable:false});
+   initiallyOpen:['Program','Function','Value'].includes(node.kind),selectable:range!==null,
+   ...(range?{anchor:{id,start:range.start,end:range.end,depth}}:{})});
   if(limited){rows.push({id:id+'/limit',parent:id,label:'Profondità massima raggiunta.',branch:false,initiallyOpen:false,selectable:false});continue;}
   for(let i=children.length-1;i>=0;i--)stack.push({node:children[i],id:id+'/'+i,parent:id,depth:depth+1});
  }
@@ -256,4 +258,17 @@ export function createAstInspector(compiler) {
   });
 
   return {refresh, cancel};
+}
+
+// Compiler token coordinates, not guessed full expression spans.
+// Imported/synthetic anchors and out-of-range columns cannot select this document.
+export function astAnchorRange(doc,anchor) {
+ if(!anchor||anchor.file!=null)return null;
+ function offset(line,column){
+  if(!Number.isInteger(line)||!Number.isInteger(column)||line<1||line>doc.lines||column<1)return null;
+  const row=doc.line(line),pos=row.from+column-1;
+  return pos<=row.to?pos:null;
+ }
+ const start=offset(anchor.line,anchor.column),end=offset(anchor.endLine,anchor.endColumn);
+ return start!==null&&end!==null&&end>start?{start,end}:null;
 }
