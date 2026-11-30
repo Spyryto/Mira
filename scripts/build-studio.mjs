@@ -114,8 +114,8 @@ copyFileSync(resolve(root,'lib/date/date-host.js'),resolve(destination,'date-hos
 
 // Publish the design notebook from the canonical Markdown documents. It uses a
 // deliberately small, escaped subset: headings, paragraphs and fenced code.
-const notebook = ['docs/design-notes.md', 'docs/module-design.md', 'docs/consolidation-089.md', 'docs/open-questions.md', 'docs/theme.md', 'docs/projection-editor.md']
-  .map(path => readFileSync(resolve(root, path), 'utf8')).join('\n\n');
+const notebookPaths = ['docs/knowledge/trajectory.md', 'docs/core-library.md', 'docs/knowledge/README.md', 'docs/usage-index.md', 'docs/type-checker.md', 'docs/design-notes.md', 'docs/module-design.md', 'docs/decisions.md', 'docs/consolidation-089.md', 'docs/open-questions.md', 'docs/theme.md', 'docs/projection-editor.md'];
+const notebook = notebookPaths.map((path,i) => '# NOTEBOOK_SECTION_'+i+'\n'+readFileSync(resolve(root,path),'utf8')).join('\n\n');
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const sections = [];
 let paragraph = [];
@@ -130,7 +130,11 @@ for (const line of notebook.split('\n')) {
     if (code === null) { flushParagraph(); code = []; codeLanguage=line.slice(3).trim().toLowerCase(); }
     else { const lang=/^(mira|js|javascript|php|haxe|json|html|css)$/.test(codeLanguage)?codeLanguage:'text'; sections.push('<pre><code data-code-language="'+lang+'">' + escape(code.join('\n')) + '</code></pre>'); code = null; }
   } else if (code !== null) code.push(line);
-  else if (line.startsWith('# ') || line.startsWith('## ')) {
+  else if (line.startsWith('# NOTEBOOK_SECTION_')) {
+    flushParagraph();
+    const index=Number(line.slice('# NOTEBOOK_SECTION_'.length));
+    sections.push('<div id="notebook-'+index+'"></div>');
+  } else if (line.startsWith('# ') || line.startsWith('## ')) {
     flushParagraph();
     const tag = line.startsWith('## ') ? 'h2' : 'h1';
     sections.push('<' + tag + '>' + escape(line.replace(/^#+ /, '')) + '</' + tag + '>');
@@ -139,7 +143,7 @@ for (const line of notebook.split('\n')) {
 }
 if (code !== null) throw Error('Unclosed code fence in design notebook');
 flushParagraph();
-writeFileSync(resolve(destination, 'design-notes.html'), '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mira · Quaderno di progettazione</title><link rel="stylesheet" href="styles.css"><style>.notebook{max-width:800px;margin:auto;padding:1rem;line-height:1.65}.notebook h2{margin-top:2rem;border-top:1px solid #718096;padding-top:1rem}.notebook pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;border:1px solid #718096;border-radius:.6rem}</style></head><body><main class="notebook"><a href="./index.html">← Mira Studio</a>' + sections.join('\n') + '</main></body></html>');
+writeFileSync(resolve(destination, 'design-notes.html'), '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mira · Quaderno di progettazione</title><link rel="stylesheet" href="styles.css"><style>.notebook{max-width:800px;margin:auto;padding:1rem;line-height:1.65}.notebook h2{margin-top:2rem;border-top:1px solid #718096;padding-top:1rem}.notebook pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;border:1px solid #718096;border-radius:.6rem}</style></head><body><main class="notebook"><a href="./index.html">← Mira Studio</a>' + '<nav aria-label="Indice del quaderno">'+notebookPaths.map((path,i)=>'<a href="#notebook-'+i+'">'+escape(path.slice(5))+'</a>').join(' · ')+'</nav>' + sections.join('\n') + '</main></body></html>');
 
 // Bundle the canonical GUI library in the benchmark source generator.
 // No separate fetch: the lab works offline and from a local file URL.

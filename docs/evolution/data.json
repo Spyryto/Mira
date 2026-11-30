@@ -2,14 +2,15 @@
   "schemaVersion": 1,
   "lingua": "it",
   "titolo": "Mira — Atlante dell’evoluzione",
-  "periodo": "Dal 22 al 29 novembre 2026",
-  "fotografia": "2026-11-29",
+  "periodo": "Dal 22 al 30 novembre 2026",
+  "fotografia": "2026-11-30",
   "versioneAttuale": "0.108",
-  "pullRequestEsaminate": 176,
+  "pullRequestEsaminate": 203,
   "provenienza": "Redazione assistita da IA; trasposizione della ricostruzione nella conversazione Mira del 29 novembre 2026.",
   "introduzione": [
     "Ho ricostruito la storia di Mira incrociando le 176 pull request del repository, la documentazione delle decisioni architetturali, il registro delle questioni aperte e le nostre conversazioni di progettazione.",
-    "La storia di Mira è particolarmente interessante perché non segue una roadmap lineare: spesso abbiamo iniziato a sviluppare una funzionalità, incontrato un limite architetturale, approfondito un’altra area del linguaggio e successivamente ripreso il percorso originale."
+    "La storia di Mira è particolarmente interessante perché non segue una roadmap lineare: spesso abbiamo iniziato a sviluppare una funzionalità, incontrato un limite architetturale, approfondito un’altra area del linguaggio e successivamente ripreso il percorso originale.",
+    "Consolidamento del 30 novembre: aggiunte le PR 177–203 e i percorsi Knowledge Graph → Core Library → Usage Index → tipi funzione, alias, firme, GUI e vincoli. Le nove ere e le venti roadmap originali restano una fotografia editoriale; nessuna nuova versione è inventata."
   ],
   "legenda": {
     "integrato": "Implementato",
@@ -1144,6 +1145,41 @@
       "pr": "176",
       "stato": "integrato",
       "nota": "Integrata il 28 novembre, senza release pubblicata al momento del merge"
+    },
+    {
+      "titolo": "Documentazione centrale e percorsi",
+      "descrizione": "Atlante consultabile e sequenze narrative con proposte senza data propria.",
+      "pr": "177–179",
+      "stato": "integrato",
+      "nota": "Non è il grafo dei commit."
+    },
+    {
+      "titolo": "Knowledge Graph e Core Library",
+      "descrizione": "Grafo checked, length/any/all/index, profili, visita indicizzata, audit semantico e lookup tipizzati.",
+      "pr": "180–184, 186–187, 192–194, 196",
+      "stato": "integrato",
+      "nota": "Importazione storica lossless ancora aperta."
+    },
+    {
+      "titolo": "Usage Index",
+      "descrizione": "Riferimenti risolti, posizione, contesto e link dalle feature; proiezioni in Mira.",
+      "pr": "188–191",
+      "stato": "integrato",
+      "nota": "Corpus e categorie AST parziali."
+    },
+    {
+      "titolo": "Tipi funzione, alias e GUI",
+      "descrizione": "Firme esplicite e separate, alias modulari, Functional / Types, Transition, Binding, View e No State.",
+      "pr": "195, 197–202",
+      "stato": "integrato",
+      "nota": "Gli alias conservano identità."
+    },
+    {
+      "titolo": "Vincoli generici espliciti e AND",
+      "descrizione": "ScalarEq e GUI state, propagazione e normalizzazione.",
+      "pr": "203",
+      "stato": "aperto",
+      "nota": "Fotografia della PR, non promessa di integrazione."
     }
   ],
   "alternative": [
@@ -1333,11 +1369,16 @@
     {
       "titolo": "Documentazione IDE",
       "url": "https://github.com/Spyryto/Mira/blob/main/docs/studio-ide.md"
+    },
+    {
+      "titolo": "Knowledge Graph, Core Library e tipi — percorso progettuale",
+      "url": "https://github.com/Spyryto/Mira/blob/main/docs/knowledge/trajectory.md"
     }
   ],
   "limiti": [
     "Ho verificato i titoli e gli stati delle PR e approfondito quelle rilevanti per i rami incompiuti, ma non ho riesaminato ogni singolo diff né rieseguito tutte le CI storiche. La suddivisione in nove ere e il raggruppamento delle venti roadmap sono mie scelte editoriali. Qualche idea discussa ma mai documentata potrebbe ancora mancare.",
-    "Non ho modificato il repository. (Nota storica riferita alla ricostruzione originale; questa pubblicazione è invece una modifica documentale.)"
+    "Non ho modificato il repository. (Nota storica riferita alla ricostruzione originale; questa pubblicazione è invece una modifica documentale.)",
+    "L'aggiornamento del 30 novembre non pretende di trascrivere ogni turno delle conversazioni. Le proposte non ricevono date inventate; associazione editoriale non significa implementazione."
   ],
   "conclusione": "La cosa che più emerge da questa storia è che Mira sta evolvendo attraverso cicli di approfondimento e ritorno: partiamo da un’esigenza applicativa, sviluppiamo una soluzione generale nel linguaggio e torniamo all’applicazione con strumenti più potenti. Visualizzare questi cicli ci permetterebbe di conservare la memoria progettuale senza perdere nessuna delle strade già intraprese.",
   "relazioni": [

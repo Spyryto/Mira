@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "lingua": "it",
-  "fotografia": "2026-11-29",
+  "fotografia": "2026-11-30",
   "titolo": "Mira — Percorsi di sviluppo",
-  "nota": "Ricostruzione della sequenza progettuale dalle discussioni recuperabili, PR e registro storico. Ordine narrativo, non asse temporale; i passi ipotizzati non hanno data. Le PR sono unità di lavoro effettive, non singoli commit Git. Le collocazioni dedotte dal registro sono esplicitamente editoriali. Il ritorno al tronco è narrativo, non un merge Git. Le proposte del registro possono essere parzialmente superate: stato storico, non audit attuale.",
+  "nota": "Ricostruzione della sequenza progettuale dalle discussioni recuperabili, PR e registro storico. Ordine narrativo, non asse temporale; i passi ipotizzati non hanno data. Le PR sono unità di lavoro effettive, non singoli commit Git. Le collocazioni dedotte dal registro sono esplicitamente editoriali. Il ritorno al tronco è narrativo, non un merge Git. Le proposte del registro possono essere parzialmente superate: stato storico, non audit attuale. Aggiornamento PR 177–203: passi ricostruiti da fonti e discussioni recuperabili; l'ordine dei merge può differire dal numero PR.",
   "percorsi": [
     {
       "id": "phx",
@@ -744,6 +744,176 @@
           "questioni": [
             "APP-04"
           ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "live-docs-177",
+      "titolo": "Atlante vivo e percorsi consultabili",
+      "dopo": 176,
+      "pr": [
+        177,
+        178,
+        179
+      ],
+      "esito": "concluso-nel-perimetro",
+      "ordine": "chat-documentata",
+      "fonte": "Discussioni sulla documentazione viva e PR 177–179.",
+      "passi": [
+        {
+          "id": "knowledge-unify-views",
+          "titolo": "Unificare il modello semantico Mira e le proiezioni",
+          "questioni": [],
+          "realizzatoPiuTardi": [
+            180,
+            192,
+            193
+          ]
+        }
+      ]
+    },
+    {
+      "id": "knowledge-core-180",
+      "titolo": "Knowledge Graph e prime primitive Core Lists",
+      "dopo": 179,
+      "pr": [
+        180,
+        181,
+        182,
+        183,
+        184
+      ],
+      "esito": "ripreso-altrove",
+      "ordine": "chat-documentata",
+      "fonte": "Discussione Knowledge/Grafo/Liste; README Knowledge Graph e Core Library.",
+      "passi": [
+        {
+          "id": "knowledge-index",
+          "titolo": "Indici di adiacenza senza presumere O(V+E)",
+          "questioni": [],
+          "realizzatoPiuTardi": [
+            186,
+            187
+          ]
+        },
+        {
+          "id": "knowledge-collections",
+          "titolo": "Valutare Set, Dictionary, builder e strutture persistenti dopo le misure",
+          "questioni": [
+            "DATA-03"
+          ],
+          "realizzatoPiuTardi": []
+        }
+      ]
+    },
+    {
+      "id": "indexed-graph-186",
+      "titolo": "Core Index e raggiungibilità indicizzata",
+      "dopo": 185,
+      "pr": [
+        186,
+        187
+      ],
+      "esito": "concluso-nel-perimetro",
+      "ordine": "chat-documentata",
+      "fonte": "PR 186–187; #185 è una correzione Studio indipendente.",
+      "passi": [
+        {
+          "id": "usage-real-context",
+          "titolo": "Indicizzare utilizzi reali, posizione e 11 righe di contesto",
+          "questioni": [],
+          "realizzatoPiuTardi": [
+            188,
+            189,
+            190,
+            191
+          ]
+        }
+      ]
+    },
+    {
+      "id": "knowledge-usage-188",
+      "titolo": "Usage Index, proiezioni e integrità del Knowledge Graph",
+      "dopo": 187,
+      "pr": [
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194
+      ],
+      "esito": "sospeso",
+      "ordine": "chat-documentata",
+      "fonte": "Discussione Knowledge/Grafo/Liste e PR 188–194.",
+      "passi": [
+        {
+          "id": "knowledge-full-history",
+          "titolo": "Importare lossless versioni, PR non integrate, diramazioni, questioni, roadmap e percorsi",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "knowledge-dynamic-navigation",
+          "titolo": "Ricerca, filtri e navigazione scalabili sullo stesso modello",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "knowledge-typed-lookups",
+          "titolo": "Nominare la firma delle factory di lookup",
+          "questioni": [],
+          "realizzatoPiuTardi": [
+            195,
+            196,
+            197
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-vocabulary-195",
+      "titolo": "Dai lookup al vocabolario statico e alle GUI generiche",
+      "dopo": 194,
+      "pr": [
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        203
+      ],
+      "esito": "sospeso",
+      "ordine": "chat-documentata",
+      "fonte": "Discussione firme, alias, nominalità, GUI e vincoli; PR 195–203.",
+      "passi": [
+        {
+          "id": "type-user-predicates",
+          "titolo": "Predicati utente: nomi di congiunzioni, poi proprietà strutturali",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "type-predicate-evaluation",
+          "titolo": "Metaprogrammazione statica: purezza, terminazione, risorse e diagnostica",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "type-alias-residuals",
+          "titolo": "Nomi degli alias nelle diagnostiche, vincoli su alias e nominali, firme di valori",
+          "questioni": [],
+          "realizzatoPiuTardi": []
+        },
+        {
+          "id": "gui-view-contracts",
+          "titolo": "Contratti GUI esprimibili senza indebolire View opaco",
+          "questioni": [],
           "realizzatoPiuTardi": []
         }
       ]
