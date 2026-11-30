@@ -7,11 +7,11 @@
 
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
-| Generata automaticamente dal tooling | 31.885 | 29,0% | 4 |
-| Redatta con assistenza IA (dichiarata) | 68.838 | 62,6% | 24 |
+| Generata automaticamente dal tooling | 31.885 | 28,9% | 4 |
+| Redatta con assistenza IA (dichiarata) | 69.064 | 62,7% | 24 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9199 | 8,4% | 3 |
-| **Totale** | **109.922** | **100%** | **30** |
+| **Totale** | **110.148** | **100%** | **30** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -32,7 +32,7 @@ arrotondamenti).
 | [`docs/dogfooding.md`](../docs/dogfooding.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 652 | — |
 | [`docs/grammar.md`](../docs/grammar.md) | Intero documento | Provenienza non verificata | 6121 | — |
 | [`docs/gui-rendering.md`](../docs/gui-rendering.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 3386 | — |
-| [`docs/knowledge/README.md`](../docs/knowledge/README.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1651 | — |
+| [`docs/knowledge/README.md`](../docs/knowledge/README.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1877 | — |
 | [`docs/mira04.md`](../docs/mira04.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 699 | — |
 | [`docs/module-design.md`](../docs/module-design.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2762 | — |
 | [`docs/open-questions.md`](../docs/open-questions.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 5647 | — |
@@ -93,5 +93,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **815.179 byte UTF-8**,
+Dimensione totale classificata: **816.713 byte UTF-8**,
 in **30 documenti** e **31 sezioni attribuite**.
