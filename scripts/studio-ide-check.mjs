@@ -148,9 +148,9 @@ try{
   const folderNode=page.locator('#files details[data-tree-id="folder:Music"]');
   assert.equal(await folderNode.count(),1);
   await page.evaluate(()=>{window.originalFileNode=document.querySelector('[data-tree-id="file:Music/Intervals.mira"]');});
+  await folderNode.locator('summary').click();
   await page.locator('#files button',{hasText:'programma.mira'}).click();
   assert.equal(await page.evaluate(()=>window.originalFileNode===document.querySelector('[data-tree-id="file:Music/Intervals.mira"]')),true);
-  await folderNode.locator('summary').click();
   assert.equal(await folderNode.evaluate(n=>n.open),false);
   await folderNode.locator('summary').click();
   await replaceEditorSource(page,'programma.mira','double: amount (Number) -> Number = am','module App;\ninterface\nresult;\nimport Music / I');
