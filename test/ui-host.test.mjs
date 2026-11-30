@@ -1426,3 +1426,35 @@ test('Cozy controls reject invalid descriptors before changing the mounted view'
     assert.equal(root.children[0],old);
   }
 });
+
+test('GUI callback aliases: catalog form mounts, keeps controlled nodes and updates state',()=>{
+ const source=demo('gui-checked-callbacks').source;
+ const expanded=source.replaceAll('Transition (Lesson State)','(Lesson State) -> Lesson State')
+   .replaceAll('Binding (Lesson State, Text)','(Lesson State, Text) -> Lesson State')
+   .replaceAll('Binding (Lesson State, Boolean)','(Lesson State, Boolean) -> Lesson State');
+ for(const target of ['js','php']){
+  const aliased=compiler.compile(source,target,manifest,false,undefined,true);
+  const plain=compiler.compile(expanded,target,manifest,false,undefined,true);
+  assert.equal(aliased.ok,true,aliased.message);assert.equal(plain.ok,true,plain.message);
+  assert.equal(aliased.output,plain.output);
+  assert.equal(aliased.output,compiler.compile(source,target,manifest).output);
+  for(const bad of [
+   source.replace('Binding (Lesson State, Text)','Binding (Lesson State, Number)'),
+   source.replace('update: increment','update: rename student'),
+   source.replace('update: rename student','update: set paid'),
+   source.replace('update: old, with: {hours: (old ~ hours + 1)}','"wrong"')
+  ])assert.equal(compiler.compile(bad,target,manifest,false,undefined,true).ok,false,bad);
+ }
+ const {root,host,errors}=setup();
+ const compiled=compiler.compile(source,'js',manifest,false,undefined,true);
+ runInNewContext(compiled.output,{__miraHost:host});
+ const [input,checkbox]=findAll(root,'input');
+ findButtons(root)[0].click();findButtons(root)[0].click();
+ assert.match(root.textContent,/4/);
+ input.value='Mira';input.dispatch('input');
+ checkbox.checked=true;checkbox.dispatch('change');
+ assert.match(root.textContent,/Mira/);assert.match(root.textContent,/Pagato/);
+ assert.doesNotMatch(root.textContent,/Da pagare/);
+ assert.equal(findAll(root,'input')[0],input);assert.equal(findAll(root,'input')[1],checkbox);
+ assert.deepEqual(errors,[]);
+});

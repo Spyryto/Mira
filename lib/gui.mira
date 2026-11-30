@@ -48,3 +48,7 @@ led: caption = {type: "led", text: caption};
 stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;

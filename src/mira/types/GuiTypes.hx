@@ -6,13 +6,18 @@ import mira.types.Type;
 // The fingerprint pins the checked signatures to the actual descriptor bodies.
 // No runtime representation is added: View is an unforgeable phantom type.
 class GuiTypes {
-    static inline final libraryLength = 2336;
+    static inline final libraryLength = 2454;
+    // Only these original lines contain trusted executable constructors.
     public static inline final libraryLines = 50;
-    static inline final digest = "4abb49088320d14f200c042d14c5d2c6370d26e9f3b261c03b5c7dc714819021";
+    static inline final digest = "94b2586c41de417742024d346c31b0a1c96143edd1f67f6426fa134fb85a5277";
+    static inline final previousLength = 2336;
+    static inline final previousDigest = "4abb49088320d14f200c042d14c5d2c6370d26e9f3b261c03b5c7dc714819021";
     public static function matches(source:String):Bool
-        return source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest;
+        return (source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest)
+            || (source.length == previousLength && haxe.crypto.Sha256.encode(source) == previousDigest);
     public static function hasPrefix(source:String):Bool
-        return source.length >= libraryLength && matches(source.substr(0,libraryLength));
+        return (source.length >= libraryLength && matches(source.substr(0,libraryLength)))
+            || (source.length >= previousLength && matches(source.substr(0,previousLength)));
 
     public static function view(state:Type):Type return OpaqueType("#GUI.View",[state]);
     public static function root():Type return OpaqueType("#GUI.NoState",[]);

@@ -1,0 +1,26 @@
+# Attiva GUI checked in Mira Studio.
+Lesson State := {hours: Number, student: Text, paid: Boolean};
+
+increment (Transition (Lesson State)) = {old |
+  update: old, with: {hours: (old ~ hours + 1)}
+};
+
+rename student (Binding (Lesson State, Text)) = {old, entered |
+  update: old, with: {student: entered}
+};
+
+set paid (Binding (Lesson State, Boolean)) = {old, checked |
+  update: old, with: {paid: checked}
+};
+
+lesson view: model (Lesson State) = column: [
+  title: "Lezione",
+  text: (model ~ hours),
+  button: "+1", update: increment,
+  text input: "Allievo", value: (model ~ student), update: rename student,
+  checkbox: "Pagato", checked: (model ~ paid), update: set paid,
+  text: (model ~ student),
+  text: (if (model ~ paid) then "Pagato" else "Da pagare")
+];
+
+render (state: {hours: 2, student: "Ada", paid: false}, view: (lesson view: _));
