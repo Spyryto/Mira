@@ -2927,12 +2927,51 @@ test('transparent aliases: identical checked emission and execution on JS/PHP',(
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
 
+test('separate signatures: generic aliases, before or after definition, complete signature aliases',()=>{
+ const source="Transformation (A, B) := (A) -> B;\n\napply twice (T): with: ::\n  (T, Transformation (T, T)) -> T;\n\napply twice: value, with: f =\n  (value >> f) >> f;\n\nresult = apply twice: 3, with: {x | x * 2};\n";
+ assert.equal(check(source).result,'Number');
+ const after='increment: x = x+1; increment: :: (Number) -> Number; result = increment: 2;';
+ assert.equal(check(after).result,'Number');
+ const whole='Transformation (A,B) := (A) -> B; identity (T): :: Transformation (T,T); identity: x = x; n = identity: 3; s = identity: "ok";';
+ const types=check(whole);assert.equal(types.n,'Number');assert.equal(types.s,'Text');
+ assert.equal(check('inc: :: (Number) -> Number; inc: x (Number) -> Number = x+1; result = inc: 2;').result,'Number');
+});
+
+test('separate signatures reject duplicates, missing bodies, wrong arity, conflicting annotations and invalid bodies',()=>{
+ for(const [source,pattern] of [
+  ['f: :: (Number) -> Number; f: :: (Number) -> Number; f: x = x;',/Duplicate separate signature/],
+  ['f: :: (Number) -> Number; result = 1;',/Missing implementation/],
+  ['f: with: :: (Number) -> Number; f: x, with: y = x;',/arity mismatch/],
+  ['f: :: (Number) -> Number; f: x (Text) = x;',/conflicts with separate signature/],
+  ['f: :: (Number) -> Text; f: x = x+1;',/Type check:/],
+  ['f: :: (Number) -> Number; f: x = x; f: y = y;',/Duplicate implementation/],
+  ['Scalar := Number; f: :: Scalar; f: x = x;',/Expected function type/],
+  ['module Test; f: :: (Number) -> Number; f: x = x;',/only in flat programs/]
+ ])assert.throws(()=>check(source),pattern,source);
+});
+
+test('separate signatures emit identical checked JS/PHP to inline annotations',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-separated-signatures-'));
+ try{
+  const file=join(dir,'program.mira');
+  const separate="Transformation (A, B) := (A) -> B;\n\napply twice (T): with: ::\n  (T, Transformation (T, T)) -> T;\n\napply twice: value, with: f =\n  (value >> f) >> f;\n\nresult = apply twice: 3, with: {x | x * 2};\n";
+  const inline='apply twice (T): value (T), with: f ((T) -> T) -> T = (value >> f) >> f; result = apply twice: 3, with: {x | x * 2};';
+  for(const target of ['js','php']){
+   const build=source=>{writeFileSync(file,source);return spawnSync('node',['dist/mira.cjs',file,target,'--checked'],{encoding:'utf8'})};
+   const a=build(separate),b=build(inline);
+   assert.equal(a.status,0,a.stderr);assert.equal(b.status,0,b.stderr);assert.equal(a.stdout,b.stdout);
+   const result=target==='js'?spawnSync('node',['-e',a.stdout+'\nconsole.log(JSON.stringify(result));'],{encoding:'utf8'}):spawnSync('php',['-r',a.stdout.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+   assert.equal(result.status,0,result.stderr);assert.equal(JSON.parse(result.stdout),12);
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
 test('modular aliases: public, renamed import, re-export, local annotations and nominal identity',()=>{
  const dir=mkdtempSync(join(tmpdir(),'mira-module-alias-'));
  try{
   const app=join(dir,'App.mira');
   writeFileSync(join(dir,'Types.mira'),'module Types; interface Node Id :: Text; Edge Id :: Text; Position := Node Id; Transform (A,B) := (A) -> B; implementation');
-  writeFileSync(join(dir,'Facade.mira'),'module Facade; interface export Types {Transform as Mapping; Position; Node Id; Edge Id;}; implementation');
+  writeFileSync(join(dir,'Facade.mira'),'module Facade; interface export Types {Transform => Mapping; Position; Node Id; Edge Id;}; implementation');
   const source='module App; import Facade {Mapping; Position; Node Id; Edge Id;}; Predicate := Mapping (Number,Boolean); pos (Position) = "a"; check positive: n (Number), using: f (Predicate) -> Boolean = n >> f; result = () >> {| predicate (Predicate) = {n | n > 0}; check positive: 3, using: predicate};';
   writeFileSync(app,source);
   const run=(...args)=>spawnSync('node',['dist/mira.cjs',app,...args],{encoding:'utf8'});

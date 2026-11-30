@@ -2647,3 +2647,26 @@ result = select: [0, 3, 7], with: positive;
 
 [Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/transparent-type-aliases)
 
+<a id="example-separate-function-signatures"></a>
+## Firma separata dal corpo
+
+Contratto generico con un alias di callback, indipendente dai nomi dei parametri.
+
+Feature: [Funzioni con parametri](language.md#feature-functions)
+
+```mira
+Transformation (A, B) := (A) -> B;
+
+apply twice (T): with: ::
+  (T, Transformation (T, T)) -> T;
+
+apply twice: value, with: f =
+  (value >> f) >> f;
+
+result = apply twice: 3, with: {x | x * 2};
+```
+
+**Risultato:** result = 12
+
+[Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/separate-function-signatures)
+
