@@ -117,3 +117,23 @@ for(const target of ['js','php']){
 assert.deepEqual(toolbarValues[0],toolbarValues[1]);
 assert.deepEqual(toolbarValues[0],{type:'styled',styles:[{gap:6,wrap:'wrap',align:'center'}],labels:['Suggerimenti','Firma'],commands:['complete','signature']});
 console.log('Verified Mira generic toolbar, injected callbacks and JS/PHP parity.');
+
+// Real checked build toolbar; compare the view and callback identities on both targets.
+const buildToolbarFixture=layoutSource+'\nbuild toolbar demo = ide build toolbar: {runEnabled: true, previewEnabled: false, stopEnabled: false}, command: {name (Text) | name};';
+const buildToolbarValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(buildToolbarFixture,target,layoutHost,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')buildToolbarValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify(buildToolbarDemo.view.children.map(b=>({label:b.label,enabled:b.enabled??true,command:b.onClick(null)})))',{__miraHost:{'native slot:':slot=>({type:'native',slot})}})));
+ else {
+  const php=built.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n$__miraHost = ["native slot:" => static fn($slot) => ["type"=>"native","slot"=>$slot]];\n');
+  const run=spawnSync('php',['-r',php+'\necho json_encode(array_map(static fn($b)=>["label"=>$b["label"],"enabled"=>$b["enabled"]??true,"command"=>$b["onClick"](null)],$buildToolbarDemo["view"]["children"]));'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);buildToolbarValues.push(JSON.parse(run.stdout));
+ }
+}
+assert.deepEqual(buildToolbarValues[0],buildToolbarValues[1]);
+assert.deepEqual(buildToolbarValues[0],[
+ {label:'Compila',enabled:true,command:'compile'},{label:'Esegui',enabled:true,command:'run'},
+ {label:'Anteprima UI',enabled:false,command:'preview'},{label:'Interrompi',enabled:false,command:'stop'}]);
+assert.equal(c.MiraStudioCompiler.compile('import "lib/gui.mira"; bad = button: "x", enabled: 1, on click: {| 0};','js',null,false,null,true).ok,false);
+console.log('Verified checked build toolbar callbacks and JS/PHP parity.');

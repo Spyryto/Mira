@@ -20,7 +20,7 @@ class Compiler {
         final bindings = new Map<String,Array<mira.resolve.ImportBinding>>();
         // Trust the typed GUI ABI only for the exact library implementation.
         // The same AST is emitted; checking never rewrites a descriptor.
-        final gui = origins != null && mira.types.GuiTypes.hasPrefix(source);
+        final guiLines = origins != null ? mira.types.GuiTypes.prefixLines(source) : 0;
         var importedGui = false;
         var importedTypedStyles = false;
         var importedGrammar = false;
@@ -53,11 +53,11 @@ class Compiler {
             definition.body = new ExpressionParser(definition.bodyTokens, scopes.get(key), locals, false, null, origins,localTypes,key == "" ? aliases : moduleAliases.get(key)).parse();
         }
         final result = [for (definition in definitions) definition.canonical()];
-        if (gui || importedGui || importedTypedStyles) for (definition in result) {
+        if (guiLines > 0 || importedGui || importedTypedStyles) for (definition in result) {
             final token = definition.origin;
             definition.guiPrimitive = definition.isFunction() && definition.modulePath == null &&
                 ((importedGui && token.file == "lib/gui.mira") ||
-                 (gui && token.file == null && token.line <= mira.types.GuiTypes.libraryLines) ||
+                 (guiLines > 0 && token.file == null && token.line <= guiLines) ||
                  (importedTypedStyles && importedGrammar && token.file == "lib/gui-typed-styles.mira" && definition.selector() == "styled:with styles:"));
         }
         if (profile != null) profile.mark("expressions");

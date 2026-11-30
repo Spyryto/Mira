@@ -52,3 +52,8 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};

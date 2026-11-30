@@ -17,7 +17,7 @@ const layout=readFileSync('lib/gui-components.mira','utf8')+'\n'+read('ide-layou
 const layoutJs=context.MiraStudioCompiler.compile(layout,'js',layoutHost,false,null,true);
 const layoutPhp=context.MiraStudioCompiler.compile(layout,'php',layoutHost,false,null,true);
 if(!layoutJs.ok||!layoutPhp.ok)throw Error(layoutJs.message||layoutPhp.message);
-writeFileSync('dist/ide/ide-layout.js','const __miraHost=Object.freeze({"native slot:":slot=>({type:"native",slot})});\n'+layoutJs.output+'\nexport {ideLayout,ide_editor_toolbar};\n');
+writeFileSync('dist/ide/ide-layout.js','const __miraHost=Object.freeze({"native slot:":slot=>({type:"native",slot})});\n'+layoutJs.output+'\nexport {ideLayout,ide_editor_toolbar,ide_build_toolbar__command};\n');
 writeFileSync('dist/ide/ide-layout.php',layoutPhp.output);
 const bundled=await build({metafile:true,entryPoints:[resolve(source,'editor-host.js')],outfile:resolve(site,'ide-bundle.js'),bundle:true,minify:true,format:'esm',target:'es2020',legalComments:'linked'});
 // Redistribute the actual license files of every bundled dependency.

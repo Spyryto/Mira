@@ -30,3 +30,5 @@ button{background:var(--button);border-color:var(--line)}button:hover,button.sel
 /* Ordinary Mira GUI descriptors rendered inside the native editor panel.
    Colors are inherited from the shared theme; geometry is set in Mira. */
 #editor-commands{min-width:0;max-width:100%}#editor-commands>.mira-ui-row{display:flex}#editor-commands .mira-ui-button{white-space:normal}
+
+#build-commands{min-width:0;max-width:100%}#build-commands .mira-ui-row{display:flex}#build-commands .mira-ui-button:disabled{opacity:.55;cursor:default}
