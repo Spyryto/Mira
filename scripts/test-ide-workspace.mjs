@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
+import {fileTreeNodes} from '../studio/tree-host.js';
+import {astTreeNodes,astAnchorRange} from '../studio/ast-inspector.js';
 import {load,persist,update,get,modulesFor,newFile,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
 const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
 let w=load(storage,'result = 1;');w=newFile(w,'Music/Intervals.mira');
@@ -177,3 +179,58 @@ for(const target of ['js','php']){
 assert.deepEqual(densityValues[0],densityValues[1]);
 assert.deepEqual(densityValues[0].densities.map(d=>d.name),['Compatta','Normale','Comoda']);
 assert.equal(densityValues[0].selected.shellGap,4);assert.equal(densityValues[0].fallback.name,'Normale');
+
+ 
+// Same checked row projection for filesystem and AST-shaped input.
+const treeSource=readFileSync('lib/tree.mira','utf8')+`\n
+test nodes ([GUI Tree Node]) = [
+ {id: "folder", parent: "", label: "Music", branch: true, initiallyOpen: true, selectable: false},
+ {id: "file", parent: "folder", label: "Intervals.mira", branch: false, initiallyOpen: false, selectable: true}
+];
+result = {file: (tree rows: test nodes, selected: "file"), branch: (tree rows: test nodes, selected: "folder")};`;
+const treeValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(treeSource,target,null,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')treeValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify(result)',{})));
+ else{const run=spawnSync('php',['-r',built.output.replace(/^<\?php\s*/,'')+'\necho json_encode($result);'],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);treeValues.push(JSON.parse(run.stdout));}
+}
+assert.deepEqual(treeValues[0],treeValues[1]);
+assert.deepEqual(treeValues[0].file.map(x=>x.selected),[false,true]);
+assert.deepEqual(treeValues[0].branch.map(x=>x.selected),[false,false]);
+assert.equal(treeValues[0].file[1].parent,'folder');
+const normalized=fileTreeNodes([{path:'Music/Intervals.mira'},{path:'Music/Scales.mira'},{path:'App.mira'}]);
+assert.equal(normalized.filter(x=>x.id==='folder:Music').length,1);
+assert.equal(normalized.find(x=>x.id==='file:Music/Scales.mira').parent,'folder:Music');
+const sampleAst={kind:'Program',definitions:[{kind:'Value',name:'answer',body:{kind:'Number',value:42}}]};
+const normalizedAst=astTreeNodes(sampleAst);
+assert.deepEqual(normalizedAst.map(x=>[x.id,x.parent,x.branch]),[['ast:0','',true],['ast:0/0','ast:0',true],['ast:0/0/0','ast:0/0',false]]);
+assert.equal(normalizedAst[2].label,'Number · 42');
+assert.equal(normalizedAst.every(x=>!x.selectable),true);
+console.log('Verified checked reusable tree projection on JS/PHP and both domain adapters.');
+
+const locatedAst=c.MiraStudioCompiler.ast('result = 12 + 3;',null,null,true);
+assert.equal(locatedAst.ok,true,locatedAst.message);
+const located=JSON.parse(locatedAst.output).definitions[0];
+assert.deepEqual(located.body.anchor,{file:null,line:1,column:13,endLine:1,endColumn:14});
+assert.equal(located.body.left.anchor.column,10);
+assert.equal(located.body.left.anchor.endColumn,12);
+assert.equal(JSON.parse(c.MiraStudioCompiler.ast('result = 12 + 3;').output).definitions[0].body.anchor,undefined);
+const mockDoc={lines:1,line:()=>({from:0,to:16})};
+assert.deepEqual(astAnchorRange(mockDoc,located.body.left.anchor),{start:9,end:11});
+assert.equal(astAnchorRange(mockDoc,{...located.body.left.anchor,file:'Other.mira'}),null);
+assert.equal(astAnchorRange(mockDoc,{...located.body.left.anchor,endColumn:100}),null);
+const anchorFixture=readFileSync('lib/tree.mira','utf8')+`\n
+anchors ([Tree Source Anchor]) = [
+ {id: "outer", start: 0, end: 10, depth: 0},
+ {id: "inner", start: 2, end: 5, depth: 1},
+ {id: "deep", start: 2, end: 5, depth: 2}
+];
+result = [(tree anchor at: 2, in: anchors), (tree anchor at: 5, in: anchors), (tree anchor at: 10, in: anchors)];`;
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(anchorFixture,target,null,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ const json=target==='js'?runInNewContext(built.output+'\nJSON.stringify(result)',{}):spawnSync('php',['-r',built.output.replace(/^<\?php\s*/,'')+'\necho json_encode($result);'],{encoding:'utf8'}).stdout;
+ assert.deepEqual(JSON.parse(json),['deep','outer','']);
+}
+console.log('Verified opt-in compiler AST anchors and checked cursor-to-node policy.');
