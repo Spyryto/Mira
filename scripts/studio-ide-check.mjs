@@ -201,6 +201,20 @@ try{
   assert.match(await page.locator('.cm-content').textContent(),/result = 99/);
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'result = 99;');
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
+  // Simulate an unavailable browser store; the editor remains usable and warns
+  // even when the Workspace panel is closed. Ctrl+S retries after recovery.
+  await page.evaluate(()=>{
+   window.originalSetItem=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(k,v){if(k==='mira-ide:workspace:v1')throw Error('quota test');return window.originalSetItem.call(this,k,v);};
+  });
+  await editor.press('Control+End');await editor.press('Enter');await editor.pressSequentially('# retry');
+  await page.locator('#save-state[data-state="error"]').waitFor();
+  assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
+  await page.evaluate(()=>{Storage.prototype.setItem=window.originalSetItem;});
+  await editor.press('Control+s');
+  await page.locator('#save-state[data-state="saved"]').waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mira-ide:workspace:v1')).files.some(f=>f.source.includes('# retry'))),true);
+  assert.equal(await page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
   await page.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}
