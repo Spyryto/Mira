@@ -44,6 +44,22 @@ function labelOf(node) {
   }
 }
 
+// Snapshot-local path identities; not semantic identities across AST revisions.
+export function astTreeNodes(ast) {
+ const rows=[],stack=[{node:ast,id:'ast:0',parent:'',depth:0}];
+ while(stack.length&&rows.length<4000){
+  const {node,id,parent,depth}=stack.pop();
+  const children=childrenOf(node);
+  const limited=depth>=127&&children.length>0;
+  rows.push({id,parent,label:labelOf(node),branch:children.length>0,
+   initiallyOpen:['Program','Function','Value'].includes(node.kind),selectable:false});
+  if(limited){rows.push({id:id+'/limit',parent:id,label:'Profondità massima raggiunta.',branch:false,initiallyOpen:false,selectable:false});continue;}
+  for(let i=children.length-1;i>=0;i--)stack.push({node:children[i],id:id+'/'+i,parent:id,depth:depth+1});
+ }
+ if(stack.length)rows.push({id:'ast:limit',parent:'',label:'Albero troppo grande da visualizzare.',branch:false,initiallyOpen:false,selectable:false});
+ return rows;
+}
+
 export function renderTree(parent, ast) {
   parent.replaceChildren();
   let rendered = 0;
