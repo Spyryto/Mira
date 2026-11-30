@@ -13,7 +13,7 @@ import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {openWorkspaceStorage,key as workspaceStorageKey,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 const $=id=>document.getElementById(id);
 // Mount once, before initializing CodeMirror inside the native editor slot.
