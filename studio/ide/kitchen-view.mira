@@ -1,5 +1,5 @@
 # Kitchen sink: real renderer descriptors, independent of theme and IDE state.
-kitchen initial = {name: "Hello, Mira!", target: "JavaScript", preview: true, amount: 65, active: true, tab: "Controlli", count: 0};
+kitchen initial = {name: "Hello, Mira!", target: "JavaScript", preview: true, amount: 65, active: true, tab: "Controlli", count: 0, applied: "Nessuno"};
 kitchen view: n = {type: "column", children: [
   {type: "title", text: "Controlli e stati"},
   {type: "text", text: "Interagisci con i widget e cambia il materiale: lo stato rimane."},
@@ -13,9 +13,13 @@ kitchen view: n = {type: "column", children: [
   {type: "tabs", label: "Sezione", value: (n ~ tab), options: ["Controlli", "Dati", "Opzioni"], update: {old, value | update: old, with: {tab: value}}},
   {type: "stepper", label: "Contatore", value: (n ~ count), update: {old, value | update: old, with: {count: value}}},
   {type: "led", text: (n ~ tab)},
+  {type: "text", text: (if ((n ~ name) == "") then "Inserisci un nome per abilitare Applica." else "Nome valido · puoi applicare le modifiche.")},
   {type: "row", children: [
+    {type: "button", label: "Applica", enabled: ((n ~ name) != ""), update: {old | update: old, with: {applied: (old ~ name)}}},
     {type: "button", label: "Ripristina", update: {old | kitchen initial}},
     {type: "button", label: "Non disponibile", enabled: false, update: {old | old}}
   ]},
+  {type: "text", text: "Ultimo nome applicato:"},
+  {type: "text", text: (n ~ applied)},
   {type: "collapsible", label: "Dettagli", initial: false, content: {type: "text", text: "Un contenuto espandibile senza rimontare la view."}}
 ]};

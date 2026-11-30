@@ -638,6 +638,13 @@
     uiHost.alert = message => {
       const dialog = doc.createElement('dialog');
       dialog.className = 'mira-ui-dialog';
+      dialog.setAttribute('aria-label','Messaggio Mira');
+      const opener = doc.activeElement;
+      // Escape and native close() must release the modal just like its button.
+      dialog.addEventListener('close', () => {
+        dialog.remove();
+        if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
+      }, {once:true});
       dialog.append(addText('p', message, 'mira-ui-dialog-message'));
       const close = addText('button', 'Chiudi', 'mira-ui-button');
       close.type = 'button';
