@@ -1276,3 +1276,21 @@ result = select: [1, 0, 3], with: positive;
 Gli alias possono essere parametrici e comporsi con funzioni, liste, record, tipi nominali e somme già dichiarate. Un alias di un tipo nominale mantiene l'identità originale, non la cancella. L'ambiente delle dichiarazioni conserva un template sintattico con arità e corpo; TypeParser lo espande con la sostituzione dei parametri già usata dal compilatore. Il checker e gli emitter ricevono soltanto i tipi canonici esistenti. I test confrontano anche il codice emesso con quello dell'annotazione espansa.
 
 Primo incremento: scope piatto (incluse annotazioni locali e file legacy importati); dichiarazioni prima dell'uso nelle firme, nessun alias ricorsivo o forward, esportazione/import logico nei moduli rinviati e rifiutati esplicitamente. Il report dei tipi mostra l'espansione canonica: conservare l'alias nel report di Studio e nella diagnostica è un miglioramento distinto. Nessuna modifica alle regole nominali o alla compatibilità dei tipi funzione. Le firme separate restano un incremento successivo.
+
+## Firme separate dall'implementazione
+
+Il selettore identifica la funzione, i nomi dei parametri appartengono al corpo. La dichiarazione separata usa la stessa notazione delle firme pubbliche dei moduli.
+
+```mira
+Transformation (A, B) := (A) -> B;
+
+apply twice (T): with: ::
+  (T, Transformation (T, T)) -> T;
+
+apply twice: value, with: f =
+  (value >> f) >> f;
+
+result = apply twice: 3, with: {x | x * 2};
+```
+
+Una firma può precedere o seguire la definizione nello stesso file piatto. Le dichiarazioni dei tipi usati dalla firma devono precedere la firma, come per le annotazioni inline. Si possono indicare i parametri di tipo sul primo segmento del selettore; è possibile anche usare un alias trasparente per l'intero tipo funzione, per esempio `identity (T): :: Transformation (T,T);`. Il parser riusa PublicSignature per applicare le annotazioni alla Definition esistente, senza creare un simbolo eseguibile e senza marcare la funzione come esportata. Il checker e i backend restano invariati. Le annotazioni inline eventualmente presenti devono coincidere con la firma separata. Sono errori firme duplicate, corpi mancanti o duplicati, arità incompatibile e conflitti di annotazione. In questo incremento sono supportati soltanto selettori di funzioni in file piatti, non firme separate di valori, né dichiarazioni attraverso file distinti, né nuove forme nelle implementazioni di moduli logici. Le interfacce pubbliche mantengono le regole esistenti. Il catalogo e i test confrontano l'emissione checked JS/PHP con la forma inline.
