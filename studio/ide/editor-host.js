@@ -5,7 +5,7 @@ import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from 
 import {setDiagnostics} from '@codemirror/lint';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {renderTree} from '../ast-inspector.js';
-import {ideLayout,ide_editor_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
+import {ide_panel_layout,ide_editor_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioPalettes,studio_palette} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
@@ -19,7 +19,11 @@ const slots=Object.fromEntries(['workspace','editor','inspector'].map(name=>[
  name,()=>document.importNode($('slot-'+name).content.firstElementChild,true)
 ]));
 const shell=globalThis.MiraUiHost.createUiHost(document,$('ide-layout'),console.error,undefined,undefined,slots);
-shell.render(ideLayout);
+const compact=matchMedia('(max-width:850px)');
+shell.render(ide_panel_layout(compact.matches));
+// Name the native disclosure wrappers for the editor's existing adapters.
+document.querySelector('#ide-layout nav').closest('details').id='workspace-tree';
+document.querySelector('#ide-layout aside').closest('details').id='inspector-panel';
 // Native binding of semantic link and palette descriptors from Mira.
 $('studio-navigation').replaceChildren(...studioNavigation.map(item=>{
  const a=document.createElement('a');a.textContent=item.label;a.href=item.href;
@@ -36,7 +40,6 @@ let savedTheme='Prisma';try{savedTheme=localStorage.getItem('mira-ide:theme:v1')
 applyTheme(savedTheme);
 themeSelect.onchange=()=>{applyTheme(themeSelect.value);try{localStorage.setItem('mira-ide:theme:v1',themeSelect.value)}catch{}};
 
-if(matchMedia('(max-width:850px)').matches)$('workspace-tree').open=false;
 const initial='double: x (Number) -> Number = x * 2;\nitems = [1, 2, 3];\nresult = collect: items, with: {x | double: x};';
 let workspace,storageBlocked=false;try{workspace=desktopEnabled?{format:1,active:'App.mira',files:[{path:'App.mira',source:''}]}:load(localStorage,initial)}catch(error){storageBlocked=true;workspace={format:1,active:'programma.mira',files:[{path:'programma.mira',source:initial}]};$('persistence').textContent=error.message+' · esporta per non perdere il lavoro.'}
 const states=new Map();let folder=null,baseline=new Map();
@@ -103,7 +106,7 @@ function refreshInspector(){
  const items=inspected.map(item=>item.origin==='Documento verificato'||item.origin==='Ultima analisi valida (non aggiornata)'?{...(lastValid.find(s=>s.label===item.label)||item),origin:lastValid.some(s=>s.label===item.label)?provenance():'Simbolo non presente nell’ultima analisi'}:item);
  $('inspect').replaceChildren(...items.map(renderTooltip));if(!items.length)$('inspect').textContent='Nessuna informazione semantica disponibile per questa selezione.';
 }
-function inspect(items){inspected=items;refreshInspector();if(matchMedia('(max-width:850px)').matches)$('inspect').scrollIntoView({block:'nearest'});}
+function inspect(items){inspected=items;refreshInspector();$('inspector-panel').open=true;if(compact.matches)$('inspect').scrollIntoView({block:'nearest'});}
 function wordAt(state,pos){
  const line=state.doc.lineAt(pos),offset=pos-line.from;
  const left=line.text.slice(0,offset).match(/[A-Za-z_][A-Za-z_0-9]*$/)?.[0]||'';

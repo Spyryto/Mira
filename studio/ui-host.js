@@ -180,6 +180,12 @@
           if (budget.native.has(spec.slot)) throw new Error('Duplicate native slot: ' + spec.slot);
           budget.native.add(spec.slot);
           break;
+        case 'collapsible':
+          if (typeof spec.label !== 'string' || typeof spec.initial !== 'boolean')
+            throw new Error('collapsible requires a text label and boolean initial');
+          plan.text = spec.label;
+          plan.children = [child(spec.content, 0)];
+          break;
         case 'title':
         case 'text':
         case 'led':
@@ -362,6 +368,14 @@
             throw new Error('Native slot must provide a detached element: ' + spec.slot);
           return node;
         }
+        case 'collapsible': {
+          const node = doc.createElement('details');
+          node.className = 'mira-ui-collapsible';
+          instance.summary = addText('summary', '', 'mira-ui-summary');
+          node.append(instance.summary);
+          node.open = spec.initial;
+          return node;
+        }
         case 'title': return addText('h2', '', 'mira-ui-title');
         case 'text': return addText('p', '', 'mira-ui-text');
         case 'led': { const node = addText('span', '', 'mira-ui-led'); node.setAttribute('role','status'); return node; }
@@ -414,6 +428,7 @@
       instance.depth = plan.depth;
       instance.active = true;
       if (type === 'state') instance.state = plan.state;
+      if (type === 'collapsible') setText(instance.summary, plan.text);
       if (type === 'title' || type === 'text' || type === 'button' || type === 'led') {
         setText(node, plan.text);
         if (type === 'button' && node.disabled !== (spec.enabled === false))

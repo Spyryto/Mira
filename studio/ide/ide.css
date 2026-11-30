@@ -32,3 +32,14 @@ button{background:var(--button);border-color:var(--line)}button:hover,button.sel
 #editor-commands{min-width:0;max-width:100%}#editor-commands>.mira-ui-row{display:flex}#editor-commands .mira-ui-button{white-space:normal}
 
 #build-commands{min-width:0;max-width:100%}#build-commands .mira-ui-row{display:flex}#build-commands .mira-ui-button:disabled{opacity:.55;cursor:default}
+
+/* Native disclosure: only the content visibility changes; no remount. */
+#ide-layout>.mira-ui-row>.mira-ui-collapsible{min-width:0;align-self:start;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+#ide-layout .mira-ui-summary{padding:10px 12px;cursor:pointer;font-weight:650;color:var(--accent)}
+#ide-layout .mira-ui-summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+#ide-layout>.mira-ui-row>.mira-ui-collapsible>nav,#ide-layout>.mira-ui-row>.mira-ui-collapsible>aside{border:0;border-radius:0;padding:0 12px 12px}
+@media(min-width:851px){
+ #ide-layout>.mira-ui-row:has(>#workspace-tree:not([open])){grid-template-columns:112px minmax(0,1fr) minmax(210px,280px)}
+ #ide-layout>.mira-ui-row:has(>#inspector-panel:not([open])){grid-template-columns:minmax(150px,220px) minmax(0,1fr) 105px}
+ #ide-layout>.mira-ui-row:has(>#workspace-tree:not([open])):has(>#inspector-panel:not([open])){grid-template-columns:112px minmax(0,1fr) 105px}
+}
