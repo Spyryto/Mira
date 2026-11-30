@@ -55,7 +55,7 @@ Studio Workspace Capabilities :: {desktop: Boolean, desktopReady: Boolean, folde
 Studio Workspace Action :: {id: Text, label: Text, enabled: Boolean, visible: Boolean};
 studio workspace action: id (Text), label: label (Text), enabled: enabled (Boolean), visible: visible (Boolean) -> Studio Workspace Action =
   {id: id, label: label, enabled: enabled, visible: visible};
-studio workspace actions: caps (Studio Workspace Capabilities) -> [Studio Workspace Action] = {
+studio workspace actions: caps (Studio Workspace Capabilities) -> [Studio Workspace Action] = () >> {|
   editable = (NOT (caps ~ desktop)) OR (caps ~ desktopReady);
   disk ready = (caps ~ folderOpen) OR ((caps ~ desktop) AND (caps ~ desktopReady));
   browser workspace = NOT (caps ~ desktop);
