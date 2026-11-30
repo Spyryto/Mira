@@ -145,7 +145,14 @@ try{
   const library='module Music / Intervals;\ninterface\noctave;\ntranspose: by: :: (Number, Number) -> Number;\nimplementation\noctave = 12;\ntranspose: note, by: interval = note + interval;\nsecret = 99;';
   await replaceEditorSource(page,'Music/Intervals.mira','module Music / Intervals;\ninterface\nimplementation\n',library);
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  const folderNode=page.locator('#files details[data-tree-id="folder:Music"]');
+  assert.equal(await folderNode.count(),1);
+  await page.evaluate(()=>{window.originalFileNode=document.querySelector('[data-tree-id="file:Music/Intervals.mira"]');});
   await page.locator('#files button',{hasText:'programma.mira'}).click();
+  assert.equal(await page.evaluate(()=>window.originalFileNode===document.querySelector('[data-tree-id="file:Music/Intervals.mira"]')),true);
+  await folderNode.locator('summary').click();
+  assert.equal(await folderNode.evaluate(n=>n.open),false);
+  await folderNode.locator('summary').click();
   await replaceEditorSource(page,'programma.mira','double: amount (Number) -> Number = am','module App;\ninterface\nresult;\nimport Music / I');
   await editor.press('Control+End');await editor.press('Control+Space');
   await list.waitFor();await page.waitForFunction(()=>document.querySelector('.cm-tooltip-autocomplete')?.textContent.includes('Music / Intervals'));
@@ -169,6 +176,7 @@ try{
   if(!(await page.locator('#inspector-panel').evaluate(e=>e.open)))await page.locator('#inspector-panel > summary').click();
   await page.locator('#ast-details summary').click();
   await page.waitForFunction(()=>document.querySelector('#ide-ast')?.textContent.includes('Program'));
+  assert.equal(await page.locator('#ide-ast [data-tree-id="ast:0"]').count(),1);
   // A separate unsaved browser file, not a replacement for the module.
   page.once('dialog',dialog=>dialog.accept('Counter.mira'));
   await page.locator('#new-file').click();
