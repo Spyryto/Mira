@@ -32,3 +32,19 @@ studio palettes = [studio prisma, studio notturno];
 
 studio palette: name (Text) -> Studio Palette =
   if (name == "Notturno") then studio notturno else studio prisma;
+
+# Density is independent of the palette. All sizes are in CSS pixels.
+Studio Density :: {name: Text, shellGap: Number, panelPadding: Number, headerPadding: Number,
+  controlGap: Number, buttonPaddingY: Number, buttonPaddingX: Number, radius: Number};
+
+studio compact (Studio Density) = {name: "Compatta", shellGap: 4, panelPadding: 6,
+  headerPadding: 6, controlGap: 3, buttonPaddingY: 5, buttonPaddingX: 8, radius: 6};
+studio normal (Studio Density) = {name: "Normale", shellGap: 9, panelPadding: 12,
+  headerPadding: 10, controlGap: 6, buttonPaddingY: 7, buttonPaddingX: 10, radius: 10};
+studio comfortable (Studio Density) = {name: "Comoda", shellGap: 14, panelPadding: 18,
+  headerPadding: 14, controlGap: 10, buttonPaddingY: 10, buttonPaddingX: 14, radius: 14};
+
+studio densities = [studio compact, studio normal, studio comfortable];
+studio density: name (Text) -> Studio Density =
+  if (name == "Compatta") then studio compact else
+    (if (name == "Comoda") then studio comfortable else studio normal);

@@ -43,3 +43,18 @@ button{background:var(--button);border-color:var(--line)}button:hover,button.sel
  #ide-layout>.mira-ui-row:has(>#inspector-panel:not([open])){grid-template-columns:minmax(150px,220px) minmax(0,1fr) 105px}
  #ide-layout>.mira-ui-row:has(>#workspace-tree:not([open])):has(>#inspector-panel:not([open])){grid-template-columns:112px minmax(0,1fr) 105px}
 }
+
+/* Geometry tokens are projected from Mira independently of the palette.
+   Keep native touch targets usable; density does not shrink the editor font. */
+:root{--density-shellGap:9px;--density-panelPadding:12px;--density-headerPadding:10px;--density-controlGap:6px;--density-buttonPaddingY:7px;--density-buttonPaddingX:10px;--density-radius:10px}
+#ide-layout>.mira-ui-row{gap:var(--density-shellGap);padding:var(--density-shellGap)}
+#ide-layout>.mira-ui-row>.mira-ui-collapsible,.editor-panel{border-radius:var(--density-radius)}
+header,footer,.toolbar,.build-toolbar,.status{padding:var(--density-headerPadding);gap:var(--density-controlGap)}
+#ide-layout .mira-ui-summary{padding:var(--density-headerPadding) var(--density-panelPadding)}
+#ide-layout>.mira-ui-row>.mira-ui-collapsible>nav,#ide-layout>.mira-ui-row>.mira-ui-collapsible>aside{padding:0 var(--density-panelPadding) var(--density-panelPadding)}
+#build-panel{padding:var(--density-panelPadding)}
+.workspace-actions,#studio-navigation{gap:var(--density-controlGap)}
+button,.workspace-actions button{padding:var(--density-buttonPaddingY) var(--density-buttonPaddingX)}
+#editor-commands .mira-ui-row,#build-commands .mira-ui-row{gap:var(--density-controlGap)!important}
+#studio-density{font:inherit;background:var(--editor);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px}
+@media(pointer:coarse){button,#studio-theme,#studio-density,.mira-ui-summary{min-height:44px}}

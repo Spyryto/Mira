@@ -46,6 +46,15 @@ try{
   await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.equal(await page.locator('#studio-theme').inputValue(),'Notturno');
   await page.locator('#studio-theme').selectOption('Prisma');
+  assert.equal(await page.locator('#studio-density').inputValue(),name==='phone'?'Compatta':'Normale');
+  await page.evaluate(()=>{window.densityEditor=document.querySelector('.cm-editor');});
+  await page.locator('#studio-density').selectOption('Comoda');
+  assert.equal(await page.locator('#ide-layout>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),'14px');
+  assert.equal(await page.evaluate(()=>window.densityEditor===document.querySelector('.cm-editor')),true);
+  assert.equal(await page.locator('#studio-theme').inputValue(),'Prisma');
+  await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.equal(await page.locator('#studio-density').inputValue(),'Comoda');
+  await page.locator('#studio-density').selectOption(name==='phone'?'Compatta':'Normale');
   console.log(name+' initial analysis: '+await page.locator('#status').textContent());
   if(name==='phone')await page.locator('#workspace-tree summary').click();
   await page.locator('#symbols button',{hasText:'double:'}).click();
@@ -151,6 +160,7 @@ try{
   if(name==='phone')await page.locator('#workspace-tree summary').click();
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
   assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
+  if(!(await page.locator('#inspector-panel').evaluate(e=>e.open)))await page.locator('#inspector-panel > summary').click();
   await page.locator('#ast-details summary').click();
   await page.waitForFunction(()=>document.querySelector('#ide-ast')?.textContent.includes('Program'));
   // A separate unsaved browser file, not a replacement for the module.

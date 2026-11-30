@@ -14,11 +14,22 @@
   const styles = {
     background: ['background-color', color], color: ['color', color],
     padding: ['padding', length], margin: ['margin', length], gap: ['gap', length],
+    paddingTop: ['padding-top', length],
+    paddingRight: ['padding-right', length],
+    paddingBottom: ['padding-bottom', length],
+    paddingLeft: ['padding-left', length],
+    marginTop: ['margin-top', length],
+    marginRight: ['margin-right', length],
+    marginBottom: ['margin-bottom', length],
+    marginLeft: ['margin-left', length],
+    rowGap: ['row-gap', length],
+    columnGap: ['column-gap', length],
     radius: ['border-radius', length], borderWidth: ['border-width', length],
     borderColor: ['border-color', color], borderStyle: ['border-style', choice('solid', 'none', 'dashed')],
     fontSize: ['font-size', length],
     fontWeight: ['font-weight', value => Number.isInteger(value) && value >= 100 && value <= 900 ? String(value) : null],
     width: ['width', size], maxWidth: ['max-width', size], minWidth: ['min-width', size],
+    height: ['height', size], minHeight: ['min-height', size], maxHeight: ['max-height', size],
     flex: ['flex-grow', value => Number.isFinite(value) && value >= 0 && value <= 100 ? String(value) : null],
     align: ['align-items', choice('start', 'center', 'end', 'stretch', 'baseline')],
     justify: ['justify-content', choice('start', 'center', 'end', 'space-between', 'space-around')],
@@ -44,6 +55,26 @@
   function resolveStyles(layers) {
     const css = Object.create(null);
     for (const layer of layers) for (const record of layer) styleRecord(record, css);
+    // CSS shorthands overlap longhands. Normalize only mixed groups in
+    // layer order, so a later shorthand also overrides earlier sides.
+    const groups = [
+      ['padding', ['padding-top','padding-right','padding-bottom','padding-left']],
+      ['margin', ['margin-top','margin-right','margin-bottom','margin-left']],
+      ['gap', ['row-gap','column-gap']]
+    ];
+    for (const [short, sides] of groups) {
+      if (!Object.hasOwn(css, short) || !sides.some(side=>Object.hasOwn(css,side))) continue;
+      const values = Object.create(null);
+      for (const layer of layers) for (const record of layer) {
+        for (const [key,value] of Object.entries(record)) {
+          const [property] = styles[key];
+          if (property === short) for (const side of sides) values[side] = length(value);
+          else if (sides.includes(property)) values[property] = length(value);
+        }
+      }
+      delete css[short];
+      for (const side of sides) css[side]=values[side];
+    }
     return css;
   }
 

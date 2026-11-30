@@ -154,3 +154,15 @@ for(const target of ['js','php']){
 assert.deepEqual(compactLayouts[0],compactLayouts[1]);
 assert.deepEqual(compactLayouts[0].children.map(x=>x.initial??null),[false,null,false]);
 console.log('Verified responsive Mira disclosure layout on both targets.');
+
+const densitySource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {densities: studio densities, selected: (studio density: "Compatta"), fallback: (studio density: "unknown")};';
+const densityValues=[];
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(densitySource,target,null,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+ if(target==='js')densityValues.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{})));
+ else{const run=spawnSync('php',['-r',compiled.output.replace(/^<\?php\s*/, '')+'\necho json_encode($result);'],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);densityValues.push(JSON.parse(run.stdout));}
+}
+assert.deepEqual(densityValues[0],densityValues[1]);
+assert.deepEqual(densityValues[0].densities.map(d=>d.name),['Compatta','Normale','Comoda']);
+assert.equal(densityValues[0].selected.shellGap,4);assert.equal(densityValues[0].fallback.name,'Normale');
