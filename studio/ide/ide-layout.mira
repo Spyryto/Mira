@@ -24,3 +24,12 @@ ide build toolbar: controls (Build Controls), command: command ((Text) -> Text) 
   (button: "Anteprima UI", enabled: (controls ~ previewEnabled), on click: {| "preview" >> command}),
   (button: "Interrompi", enabled: (controls ~ stopEnabled), on click: {| "stop" >> command})
 ];
+
+# Native editing commands exposed as a second small, reusable toolbar.
+ide editing toolbar: command ((Text) -> Text) -> View (No State) = gui toolbar: [
+  (button: "Annulla", on click: {| "undo" >> command}),
+  (button: "Ripeti", on click: {| "redo" >> command}),
+  (button: "Indenta", on click: {| "indent" >> command}),
+  (button: "Disindenta", on click: {| "dedent" >> command}),
+  (button: "Cerca", on click: {| "search" >> command})
+];

@@ -17,9 +17,21 @@ const layout=readFileSync('lib/gui-components.mira','utf8')+'\n'+read('ide-layou
 const layoutJs=context.MiraStudioCompiler.compile(layout,'js',layoutHost,false,null,true);
 const layoutPhp=context.MiraStudioCompiler.compile(layout,'php',layoutHost,false,null,true);
 if(!layoutJs.ok||!layoutPhp.ok)throw Error(layoutJs.message||layoutPhp.message);
-writeFileSync('dist/ide/ide-layout.js','const __miraHost=Object.freeze({"native slot:":slot=>({type:"native",slot})});\n'+layoutJs.output+'\nexport {ideLayout,ide_panel_layout,ide_editor_toolbar,ide_build_toolbar__command};\n');
+writeFileSync('dist/ide/ide-layout.js','const __miraHost=Object.freeze({"native slot:":slot=>({type:"native",slot})});\n'+layoutJs.output+'\nexport {ideLayout,ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command};\n');
 writeFileSync('dist/ide/ide-layout.php',layoutPhp.output);
 const bundled=await build({metafile:true,entryPoints:[resolve(source,'editor-host.js')],outfile:resolve(site,'ide-bundle.js'),bundle:true,minify:true,format:'esm',target:'es2020',legalComments:'linked'});
+// A CodeMirror extension must share the same package instances as the editor.
+// In particular duplicate state/commands packages can invalidate StateField identity.
+const cmRoots=new Map();
+for(const path of Object.keys(bundled.metafile.inputs)){
+ const match=path.replaceAll('\\','/').match(/^(.*node_modules\/(@codemirror\/[^/]+))\//);
+ if(!match)continue;
+ const [,root,name]=match;
+ if(!cmRoots.has(name))cmRoots.set(name,new Set());
+ cmRoots.get(name).add(root);
+}
+for(const [name,roots] of cmRoots)if(roots.size!==1)throw Error('Multiple CodeMirror instances: '+name+' '+[...roots].join(', '));
+console.log('Verified single bundled instance of '+cmRoots.size+' CodeMirror packages.');
 // Redistribute the actual license files of every bundled dependency.
 const packages=new Set(Object.keys(bundled.metafile.inputs).map(path=>path.replaceAll('\\','/').match(/(?:^|\/)node_modules\/(@[^/]+\/[^/]+|[^/]+)/)?.[1]).filter(Boolean));
 const licenses=[];
