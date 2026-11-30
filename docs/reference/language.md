@@ -48,6 +48,7 @@ API collegata: [`mira.syntax.DefinitionParser.parse`](api.md#api-mira-syntax-def
 - [Stima scalata](examples.md#example-scale-estimate) — result = 72
 - [Callback con firma esplicita](examples.md#example-function-type-annotations) — result = 12
 - [Alias trasparenti parametrici](examples.md#example-transparent-type-aliases) — result = [3,7]
+- [Firma separata dal corpo](examples.md#example-separate-function-signatures) — result = 12
 
 <a id="feature-selectors"></a>
 ## Selettori con più keyword

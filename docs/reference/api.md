@@ -1797,7 +1797,7 @@ class DefinitionParser
 public static function annotatedName(tokens:Array<Token>,?names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):{name:String,type:Null<Type>,typeOrigin:Null<Token>} { final opening = topLevel(tokens,"("); if (opening < 0) return {name:readWords(tokens),type:null,typeOrigin:null}; if (opening == 0) throw new MiraError("Expected name before type annotation",tokens[0]); final name = readWords(tokens.slice(0,opening)); if (!tokens[tokens.length-1].isSymbol(")")) throw new MiraError("Expected closing ) after type annotation",tokens[opening]); final origin = opening + 1 < tokens.length - 1 ? tokens[opening+1] : tokens[opening]; final type = new TypeParser(tokens.slice(opening+1,tokens.length-1),origin,names,true,null,aliases).parse(); return {name:name,type:type,typeOrigin:origin}; } public static function splitHeader(tokens:Array<Token>):Array<Array<Token>>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L316)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L344)
 
 <a id="api-mira-syntax-definitionparser-parse"></a>
 ### `mira.syntax.DefinitionParser.parse`
@@ -1821,7 +1821,7 @@ Feature: [Definizioni di valori](language.md#feature-values), [Funzioni con para
 public static function topLevel(tokens:Array<Token>,symbol:String):Int
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L351)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L379)
 
 <a id="api-mira-syntax-definitionparser-typeheader"></a>
 ### `mira.syntax.DefinitionParser.typeHeader`
@@ -1832,7 +1832,7 @@ public static function topLevel(tokens:Array<Token>,symbol:String):Int
 public static function typeHeader(tokens:Array<Token>,names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):{name:String,parameters:Array<String>} { final opening = topLevel(tokens,"("); if (opening < 0) return {name:readWords(tokens),parameters:[]}; final name = readWords(tokens.slice(0,opening)); if (!tokens[tokens.length-1].isSymbol(")")) throw new MiraError("Expected closing ) in type declaration",tokens[opening]); final parameters:Array<String> = []; final arguments = tokens.slice(opening + 1,tokens.length-1); if (arguments.length == 0) throw new MiraError("Expected type parameter",tokens[opening]); for (part in splitHeader(arguments))
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L113)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L141)
 
 <a id="api-mira-syntax-definitionparser-typeheaders"></a>
 ### `mira.syntax.DefinitionParser.typeHeaders`
@@ -1843,7 +1843,7 @@ public static function typeHeader(tokens:Array<Token>,names:Map<String,Type>,?al
 public static function typeHeaders(tokens:Array<Token>):Map<String,Int>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L91)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L119)
 
 <a id="api-mira-syntax-expr"></a>
 ### `mira.syntax.Expr`
@@ -2456,10 +2456,10 @@ class PublicSignature
 **method** · Membro pubblico di mira.syntax.PublicSignature.
 
 ```haxe
-public function apply(d:Definition):Void
+public function apply(d:Definition,isPublic:Bool = true):Void
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/PublicSignature.hx#L96)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/PublicSignature.hx#L109)
 
 <a id="api-mira-syntax-publicsignature-name"></a>
 ### `mira.syntax.PublicSignature.name`
@@ -2511,7 +2511,7 @@ public final parameters:Array<Type>
 **method** · Membro pubblico di mira.syntax.PublicSignature.
 
 ```haxe
-public static function read(tokens:Array<Token>,names:Map<String,Type>):PublicSignature
+public static function read(tokens:Array<Token>,names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):PublicSignature
 ```
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/PublicSignature.hx#L24)
