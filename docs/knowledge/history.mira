@@ -38,14 +38,14 @@ history question node: row (History Question Row) -> Graph Node (Knowledge Entit
 history successor edges: rows ([History Version Row]) -> [Graph Edge (Knowledge Relation)] =
   () >> {|
     initial ({previous: Text, edges: [Graph Edge (Knowledge Relation)]}) = {previous: "", edges: []};
-    result = fold: rows, with: {acc ({previous: Text, edges: [Graph Edge (Knowledge Relation)]}), row (History Version Row) |
+    successor accumulation = fold: rows, with: {acc ({previous: Text, edges: [Graph Edge (Knowledge Relation)]}), row (History Version Row) |
       number = row ~ number;
       next edges = if ((acc ~ previous) == "") then (acc ~ edges) else
         (append: (make edge: (edge id: (join text: ["history:successor:", number])),
           source: (history version id: (acc ~ previous)), target: (history version id: number), relation: Successor), to: (acc ~ edges));
       {previous: number, edges: next edges}
     }, from: initial;
-    result ~ edges
+    successor accumulation ~ edges
   };
 
 # The associated version is editorial, NOT a proof of implementation.
@@ -71,7 +71,7 @@ history is successor: r (Knowledge Relation) -> Boolean =
   match: r {
     successor: {| true}, narrative: {| false}, implements: {| false}, documents: {| false},
     resumes: {| false}, contains: {| false}, references: {| false}, exposes: {| false},
-    illustrates: {| false}, associated: {| false}, question at: {| false}
+    illustrates: {| false}, associated: {| false}, question At: {| false}
   };
 
 # Reuse the explicitly attested pilot relations, not its abbreviated

@@ -17,8 +17,8 @@ Knowledge Relation :: Narrative | Implements | Documents | Resumes | Successor |
 
 knowledge title: e (Knowledge Entity) -> Text =
   match: e {
-    historical pr: {v | v ~ title},
-    historical question: {v | v ~ code},
+    historical PR: {v | v ~ title},
+    historical Question: {v | v ~ code},
     version: {v | v ~ description},
     merged: {p | p ~ title},
     proposal: {p | p ~ title},
@@ -38,7 +38,7 @@ narrative relation: r (Knowledge Relation) -> Boolean =
     contains: {| false},
     references: {| false},
     exposes: {| false},
-    illustrates: {| false}, associated: {| false}, question at: {| false}
+    illustrates: {| false}, associated: {| false}, question At: {| false}
   };
 
 narrative graph: g (Graph (Knowledge Entity, Knowledge Relation)) -> Graph (Knowledge Entity, Knowledge Relation) =
@@ -57,10 +57,10 @@ narrative view: g (Graph (Knowledge Entity, Knowledge Relation)), from: root (No
 # Endpoint categories are semantic, not inferred from the spelling of IDs.
 knowledge entity kind: e (Knowledge Entity) -> Text =
   match: e {
-    historical pr: {p | match: (p ~ state) {
+    historical PR: {p | match: (p ~ state) {
       integrated: {date | "Merged"}, open: {| "Open PR"}, closed: {| "Closed PR"}
     }},
-    historical question: {v | "Proposal"},
+    historical Question: {v | "Proposal"},
     version: {v | "Version"}, merged: {v | "Merged"},
     proposal: {v | "Proposal"}, source: {v | "Source"},
     symbol: {v | "Symbol"}, occurrence: {v | "Occurrence"},
@@ -84,7 +84,7 @@ knowledge relation valid: r (Knowledge Relation), source: a (Text), target: b (T
     exposes: {| (a == "Feature") AND (b == "Symbol")},
     illustrates: {| (a == "Occurrence") AND (b == "Feature")},
     associated: {| ((a == "Merged") OR (a == "Open PR") OR (a == "Closed PR")) AND (b == "Version")},
-    question at: {| (a == "Proposal") AND (b == "Version")}
+    question At: {| (a == "Proposal") AND (b == "Version")}
   };
 
 # Require exactly one endpoint at each side, even when called independently

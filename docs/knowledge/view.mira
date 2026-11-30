@@ -12,14 +12,14 @@ knowledge relation label: r (Knowledge Relation) -> Text =
     documents: {| "Documents"}, resumes: {| "Resumes"},
     successor: {| "Successor"}, contains: {| "Contains"},
     references: {| "References"}, exposes: {| "Exposes"},
-    illustrates: {| "Illustrates"}, associated: {| "Associated"}, question at: {| "Question At"}
+    illustrates: {| "Illustrates"}, associated: {| "Associated"}, question At: {| "Question At"}
   };
 
 # An occurrence is identified by its original coordinates, not its opaque key.
 knowledge short title: e (Knowledge Entity) -> Text =
   match: e {
-    historical pr: {v | join text: ["#", (show number: (v ~ number)), " · ", (v ~ title)]},
-    historical question: {v | join text: [(v ~ code), " · ", (v ~ origin)]},
+    historical PR: {v | join text: ["#", (show number: (v ~ number)), " · ", (v ~ title)]},
+    historical Question: {v | join text: [(v ~ code), " · ", (v ~ origin)]},
     version: {v | v ~ description}, merged: {v | v ~ title},
     proposal: {v | v ~ title}, source: {v | v ~ file},
     symbol: {v | v ~ selector},
@@ -43,7 +43,7 @@ knowledge edge row: e (Graph Edge (Knowledge Relation)), other: id (Node Id), no
 
 knowledge extra link: e (Knowledge Entity) -> Text =
   match: e {
-    historical pr: {v |
+    historical PR: {v |
       join text: [
         "<p>Stato: ", (match: (v ~ state) {
           integrated: {date | join text: ["integrata · ", (escape html: date)]},
@@ -53,7 +53,7 @@ knowledge extra link: e (Knowledge Entity) -> Text =
         "</p><p><a href=\"../journeys/#pr-", (show number: (v ~ number)), "\">Percorso di sviluppo</a></p>"
       ]
     },
-    historical question: {v |
+    historical Question: {v |
       join text: ["<p>Stato storico: ", (escape html: (v ~ status)), " · ", (escape html: (v ~ origin)),
         "</p><p>", (escape html: (v ~ description)), "</p><p><a href=\"../evolution/evidence.json\">Fonte nel registro storico</a></p>"]
     },
