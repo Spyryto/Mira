@@ -4,7 +4,9 @@ import {EditorView,Decoration,ViewPlugin,hoverTooltip,keymap} from '@codemirror/
 import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from '@codemirror/autocomplete';
 import {setDiagnostics} from '@codemirror/lint';
 import {tokenizeMira} from '../syntax-highlight.js';
-import {renderTree} from '../ast-inspector.js';
+import {astTreeNodes} from '../ast-inspector.js';
+import {createTreeHost,fileTreeNodes} from '../tree-host.js';
+import {tree_rows__selected} from '../../dist/ide/editor-services.js';
 import {ide_panel_layout,ide_editor_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioPalettes,studio_palette,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
@@ -62,9 +64,10 @@ let session=ideInitial;
 const hostJson=()=> session.gui?JSON.stringify({callables:['render']}):null;
 function hasUnsavedDisk(){return (desktopEnabled||folder)&&workspace.files.some(f=>baseline.get(f.path)!==f.source);}
 function saveLocal(){if(desktopEnabled){$('persistence').textContent=hasUnsavedDisk()?'Modifiche non salvate su disco':'Workspace desktop · tutti i file salvati';return;}if(storageBlocked)return;try{persist(localStorage,workspace);$('persistence').textContent='Salvato nel browser'+(folder?' · '+folder.name:'');}catch(error){$('persistence').textContent='Salvataggio locale fallito: '+error.message+' · esporta il progetto.'}}
+const fileTree=createTreeHost($('files'),id=>switchFile(id.slice(5)));
 function renderFiles(){
  $('active-file').textContent=workspace.active;
- $('files').replaceChildren(...workspace.files.slice().sort((a,b)=>a.path.localeCompare(b.path)).map(f=>{const b=document.createElement('button');b.type='button';b.textContent=f.path;b.className=f.path===workspace.active?'selected':'';b.setAttribute('aria-pressed',String(f.path===workspace.active));b.onclick=()=>switchFile(f.path);return b}));
+ fileTree.render(tree_rows__selected(fileTreeNodes(workspace.files),'file:'+workspace.active));
 }
 function switchFile(path){
  if(path===workspace.active)return;
@@ -213,7 +216,7 @@ const syntax=ViewPlugin.fromClass(class{constructor(view){this.decorations=marks
 function analyze(view){
  session=ide_document_changed(session);detachExecution();renderBuild();
  clearTimeout(timer);
- latestAst=null;$('ide-ast').textContent='Analisi…';
+ latestAst=null;astTree=null;$('ide-ast').textContent='Analisi…';
  const rev=session.revision,source=view.state.doc.toString();
  inspected=inspected.filter(item=>item.kind!=='property'&&item.origin!=='Scope lessicale verificato'&&item.origin!=='Contesto con segnaposto');
  refreshInspector();
@@ -244,7 +247,7 @@ worker.onmessage=({data})=>{
  const checked=data.checked;
  latestAst=data.ast.ok?JSON.parse(data.ast.output):null;
  $('ide-ast').textContent=latestAst?'Apri per esplorare la struttura.':data.ast.message;
- if(latestAst&&$('ast-details').open)renderTree($('ide-ast'),latestAst);
+ if(latestAst&&$('ast-details').open)renderCurrentAst();
  if(checked.ok){
   const defs=data.ast.ok?JSON.parse(data.ast.output).definitions:[];
   lastValid=JSON.parse(checked.output).filter(x=>!x.file).map(x=>{
@@ -304,8 +307,15 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
 
  // Native adapters: deliver events to the Mira session and project its view.
  // Handles never enter the pure model.
- let execution=null,executionTimer=null,previewFrame=null,latestAst=null;
- $('ast-details').ontoggle=()=>{if($('ast-details').open&&latestAst)renderTree($('ide-ast'),latestAst);};
+ let execution=null,executionTimer=null,previewFrame=null,latestAst=null,astTree=null;
+ function renderCurrentAst(){
+  if(!astTree){
+   $('ide-ast').replaceChildren();
+   astTree=createTreeHost($('ide-ast'));
+   astTree.render(tree_rows__selected(astTreeNodes(latestAst),''));
+  }
+ }
+ $('ast-details').ontoggle=()=>{if($('ast-details').open&&latestAst)renderCurrentAst();};
  // A single authoritative session. The renderer receives a projection,
  // never a second mutable copy of the application state.
  const buildActions=Object.freeze({compile:()=>requestBuild('compile'),run:()=>requestBuild('run'),

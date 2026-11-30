@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
+import {fileTreeNodes} from '../studio/tree-host.js';
+import {astTreeNodes} from '../studio/ast-inspector.js';
 import {load,persist,update,get,modulesFor,newFile,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
 const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
 let w=load(storage,'result = 1;');w=newFile(w,'Music/Intervals.mira');
@@ -177,3 +179,32 @@ for(const target of ['js','php']){
 assert.deepEqual(densityValues[0],densityValues[1]);
 assert.deepEqual(densityValues[0].densities.map(d=>d.name),['Compatta','Normale','Comoda']);
 assert.equal(densityValues[0].selected.shellGap,4);assert.equal(densityValues[0].fallback.name,'Normale');
+
+ 
+// Same checked row projection for filesystem and AST-shaped input.
+const treeSource=readFileSync('lib/tree.mira','utf8')+`\n
+test nodes ([GUI Tree Node]) = [
+ {id: "folder", parent: "", label: "Music", branch: true, initiallyOpen: true, selectable: false},
+ {id: "file", parent: "folder", label: "Intervals.mira", branch: false, initiallyOpen: false, selectable: true}
+];
+result = {file: (tree rows: test nodes, selected: "file"), branch: (tree rows: test nodes, selected: "folder")};`;
+const treeValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(treeSource,target,null,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')treeValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify(result)',{})));
+ else{const run=spawnSync('php',['-r',built.output.replace(/^<\?php\s*/,'')+'\necho json_encode($result);'],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);treeValues.push(JSON.parse(run.stdout));}
+}
+assert.deepEqual(treeValues[0],treeValues[1]);
+assert.deepEqual(treeValues[0].file.map(x=>x.selected),[false,true]);
+assert.deepEqual(treeValues[0].branch.map(x=>x.selected),[false,false]);
+assert.equal(treeValues[0].file[1].parent,'folder');
+const normalized=fileTreeNodes([{path:'Music/Intervals.mira'},{path:'Music/Scales.mira'},{path:'App.mira'}]);
+assert.equal(normalized.filter(x=>x.id==='folder:Music').length,1);
+assert.equal(normalized.find(x=>x.id==='file:Music/Scales.mira').parent,'folder:Music');
+const sampleAst={kind:'Program',definitions:[{kind:'Value',name:'answer',body:{kind:'Number',value:42}}]};
+const normalizedAst=astTreeNodes(sampleAst);
+assert.deepEqual(normalizedAst.map(x=>[x.id,x.parent,x.branch]),[['ast:0','',true],['ast:0/0','ast:0',true],['ast:0/0/0','ast:0/0',false]]);
+assert.equal(normalizedAst[2].label,'Number · 42');
+assert.equal(normalizedAst.every(x=>!x.selectable),true);
+console.log('Verified checked reusable tree projection on JS/PHP and both domain adapters.');
