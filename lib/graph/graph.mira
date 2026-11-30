@@ -44,13 +44,17 @@ outgoing (T, R): g (Graph (T, R)), from: id (Node Id) -> [Graph Edge (R)] =
 incoming (T, R): g (Graph (T, R)), to: id (Node Id) -> [Graph Edge (R)] =
   select: (g ~ edges), with: {e | same node id: (edge target: e), as: id};
 
+# Transparent aliases preserve the nominal key and generic payload.
+Node Lookup (T) := (Node Id) -> [Graph Node (T)];
+Edge Lookup (R) := (Node Id) -> [Graph Edge (R)];
+
 # Reusable lookup factories; index once, query many times.
 # Buckets preserve input order and multiplicity; unknown IDs return [].
-index nodes (T, R): g (Graph (T, R)) -> (Node Id) -> [Graph Node (T)] =
+index nodes (T, R): g (Graph (T, R)) -> Node Lookup (T) =
   index: (g ~ nodes), by: (node identifier: _);
-index incoming (T, R): g (Graph (T, R)) -> (Node Id) -> [Graph Edge (R)] =
+index incoming (T, R): g (Graph (T, R)) -> Edge Lookup (R) =
   index: (g ~ edges), by: (edge target: _);
-index outgoing (T, R): g (Graph (T, R)) -> (Node Id) -> [Graph Edge (R)] =
+index outgoing (T, R): g (Graph (T, R)) -> Edge Lookup (R) =
   index: (g ~ edges), by: (edge source: _);
 
 # Report each duplicate once, in first-occurrence order; this scan is quadratic.

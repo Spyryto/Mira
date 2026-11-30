@@ -40,6 +40,8 @@ class ModuleSections {
             while (tokens[cursor].kind != End) {
                 final token = tokens[cursor];
                 if (depth == 0 && token.isSymbol(";")) break;
+                if (depth == 0 && token.isSymbol(":="))
+                    throw new MiraError("Type aliases are currently supported only in flat programs",token);
                 if (depth == 0 && token.isSymbol("::")) marker = cursor;
                 if (depth == 0 && token.isSymbol(":") && marker < 0) selector = true;
                 if (token.isSymbol("(") || token.isSymbol("[") || token.isSymbol("{")) depth++;

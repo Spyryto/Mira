@@ -47,6 +47,7 @@ API collegata: [`mira.syntax.DefinitionParser.parse`](api.md#api-mira-syntax-def
 - [Sconto su fattura](examples.md#example-cash-discount) — result = 165
 - [Stima scalata](examples.md#example-scale-estimate) — result = 72
 - [Callback con firma esplicita](examples.md#example-function-type-annotations) — result = 12
+- [Alias trasparenti parametrici](examples.md#example-transparent-type-aliases) — result = [3,7]
 
 <a id="feature-selectors"></a>
 ## Selettori con più keyword

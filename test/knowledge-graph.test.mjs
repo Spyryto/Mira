@@ -121,14 +121,14 @@ test('typed graph lookup factories preserve bucket order, duplicates and missing
 });
 
 test('typed graph lookup factories reject sibling identity and incompatible payload contracts',()=>{
- const source=library+ns+es+'g = make graph: [n1,n2], edges: [e1]; test lookup = index nodes: g; ';
+ const source=library+ns+es+'g = make graph: [n1,n2], edges: [e1]; test lookup (Node Lookup (Number)) = index nodes: g; ';
  for(const target of ['js','php']){
   const ok=compile(source+'result = a >> test lookup;',target,'graph-lookup-positive-'+target);
   assert.equal(ok.status,0,ok.stderr);
   for(const [name,bad] of [
    ['wrong-key','result = (edge id: "a") >> test lookup;'],
-   ['wrong-node-type','wrong ((Node Id) -> [Graph Node (Text)]) = test lookup;'],
-   ['wrong-edge-type','wrong ((Node Id) -> [Graph Edge (Number)]) = index outgoing: g;']
+   ['wrong-node-type','wrong (Node Lookup (Text)) = test lookup;'],
+   ['wrong-edge-type','wrong (Edge Lookup (Number)) = index outgoing: g;']
   ]){
    const r=compile(source+bad,target,'graph-lookup-'+name+'-'+target);
    assert.notEqual(r.status,0,name);assert.match(r.stderr,/Type check:/);

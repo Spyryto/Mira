@@ -22,8 +22,9 @@ class Modules {
     public static function collect(source:String, ?read:String->Null<String>,
         ?entry:String, ?types:Map<String,mira.types.Type>,
         ?moduleTypes:Map<String,Map<String,mira.types.Type>>,
-        ?publicTypes:Map<String,Array<String>>, ?bindings:Map<String,Array<ImportBinding>>, ?visibility:TypeVisibility, ?reexports:Map<String,Array<Dynamic>>, ?moduleEdges:Array<Dynamic>, ?providers:ProviderBindings, allowContracts:Bool = true, allowUnbound:Bool = false, ?abstractModules:Array<String>):Array<Definition> {
+        ?publicTypes:Map<String,Array<String>>, ?bindings:Map<String,Array<ImportBinding>>, ?visibility:TypeVisibility, ?reexports:Map<String,Array<Dynamic>>, ?moduleEdges:Array<Dynamic>, ?providers:ProviderBindings, allowContracts:Bool = true, allowUnbound:Bool = false, ?abstractModules:Array<String>, ?aliases:Map<String,mira.syntax.AliasTemplate>):Array<Definition> {
         if (types == null) types = new Map<String,mira.types.Type>();
+        if (aliases == null) aliases = new Map<String,mira.syntax.AliasTemplate>();
         if (moduleTypes == null) moduleTypes = new Map<String,Map<String,mira.types.Type>>();
         if (publicTypes == null) publicTypes = new Map<String,Array<String>>();
         if (bindings == null) bindings = new Map<String,Array<ImportBinding>>();
@@ -48,7 +49,7 @@ class Modules {
             if (header) {
                 var cursor = 1;
                 while (tokens[cursor].kind != End && !tokens[cursor].isSymbol(";")) {
-                    if (tokens[cursor].isSymbol("=") || tokens[cursor].isSymbol(":") || tokens[cursor].isSymbol("::")
+                    if (tokens[cursor].isSymbol("=") || tokens[cursor].isSymbol(":") || tokens[cursor].isSymbol("::") || tokens[cursor].isSymbol(":=")
                         || tokens[cursor].isSymbol("(")) { header = false; break; }
                     cursor++;
                 }
@@ -332,7 +333,7 @@ class Modules {
                 if (localTypes.exists(name)) throw new MiraError("Imported type conflicts with local type " + name,tokens[offset]);
                 localTypes.set(name,type);
             }
-            for (d in DefinitionParser.parse(implementation,localTypes,modulePath,implementationIdentities,modulePath == null ? definitions : null))
+            for (d in DefinitionParser.parse(implementation,localTypes,modulePath,implementationIdentities,modulePath == null ? definitions : null,modulePath == null ? aliases : null))
                 local.push(d);
             if (sections != null) {
                 final byName = new Map<String,Definition>();

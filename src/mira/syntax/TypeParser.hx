@@ -14,13 +14,15 @@ class TypeParser {
     var position = 0;
     final names:Map<String,Type>;
     final allowProjection:Bool;
+    final aliases:Map<String,AliasTemplate>;
     final grammarResolver:Null<String->mira.grammar.GrammarMachine>;
 
-    public function new(tokens:Array<Token>, fallback:Token, ?names:Map<String,Type>, ?allowProjection:Bool = true,?grammarResolver:String->mira.grammar.GrammarMachine) {
+    public function new(tokens:Array<Token>, fallback:Token, ?names:Map<String,Type>, ?allowProjection:Bool = true,?grammarResolver:String->mira.grammar.GrammarMachine, ?aliases:Map<String,AliasTemplate>) {
         this.tokens = tokens;
         this.fallback = fallback;
         this.names = names == null ? new Map<String,Type>() : names;
         this.allowProjection = allowProjection;
+        this.aliases = aliases == null ? new Map<String,AliasTemplate>() : aliases;
         this.grammarResolver = grammarResolver;
     }
 
@@ -214,6 +216,19 @@ class TypeParser {
             case "Text": TextType;
             case "Boolean": BooleanType;
             default:
+                if (aliases.exists(name)) {
+                    final alias = aliases.get(name);
+                    final arguments:Array<Type> = [];
+                    if (alias.arity > 0) {
+                        if (!take("(")) return fail("Type alias " + name + " requires " + alias.arity + " type arguments");
+                        for (i in 0...alias.arity) {
+                            if (i > 0) require(",");
+                            arguments.push(readType(depth+1));
+                        }
+                        require(")");
+                    }
+                    return mira.types.TypeTemplates.instantiateAlias(alias.body,arguments);
+                }
                 if (!names.exists(name)) throw new MiraError("Unknown annotation type " + name,token);
                 final declared = names.get(name);
                 switch (declared) {

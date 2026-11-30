@@ -34,12 +34,12 @@ knowledge short title: e (Knowledge Entity) -> Text =
 knowledge node category: n (Graph Node (Knowledge Entity)) -> Text = knowledge category: (n ~ value);
 knowledge node title: n (Graph Node (Knowledge Entity)) -> Text = knowledge short title: (n ~ value);
 
-knowledge node link: id (Node Id), nodes: lookup ((Node Id) -> [Graph Node (Knowledge Entity)]) -> Text =
+knowledge node link: id (Node Id), nodes: lookup (Node Lookup (Knowledge Entity)) -> Text =
   join text: (collect: (id >> lookup), with: {n (Graph Node (Knowledge Entity)) |
     join text: ["<a class=\"kg-neighbor\" href=\"#", (knowledge anchor: id), "\">", (escape html: (knowledge node title: n)), "</a>"]
   });
 
-knowledge edge row: e (Graph Edge (Knowledge Relation)), other: id (Node Id), nodes: lookup ((Node Id) -> [Graph Node (Knowledge Entity)]) -> Text =
+knowledge edge row: e (Graph Edge (Knowledge Relation)), other: id (Node Id), nodes: lookup (Node Lookup (Knowledge Entity)) -> Text =
   join text: [
     "<li><span class=\"kg-relation\">", (knowledge relation label: (e ~ relation)), "</span> ",
     (knowledge node link: id, nodes: lookup), "</li>"
@@ -53,7 +53,7 @@ knowledge extra link: e (Knowledge Entity) -> Text =
     occurrence: {v | join text: ["<p>Chiamante: ", (escape html: (v ~ caller)), "</p><p><a href=\"../usage/#", (fragment key: (join text: ["usage-", (v ~ symbolId)])), "\">Contesto nel Usage Index</a></p>"]}
   };
 
-knowledge card: n (Graph Node (Knowledge Entity)), nodes: lookup ((Node Id) -> [Graph Node (Knowledge Entity)]), incoming: ins ((Node Id) -> [Graph Edge (Knowledge Relation)]), outgoing: outs ((Node Id) -> [Graph Edge (Knowledge Relation)]) -> Text =
+knowledge card: n (Graph Node (Knowledge Entity)), nodes: lookup (Node Lookup (Knowledge Entity)), incoming: ins (Edge Lookup (Knowledge Relation)), outgoing: outs (Edge Lookup (Knowledge Relation)) -> Text =
   () >> {|
     id = node identifier: n;
     incoming edges = id >> ins;
@@ -72,7 +72,7 @@ knowledge card: n (Graph Node (Knowledge Entity)), nodes: lookup ((Node Id) -> [
     ]
   };
 
-knowledge section: category (Text), cards: cards ([Graph Node (Knowledge Entity)]), nodes: lookup ((Node Id) -> [Graph Node (Knowledge Entity)]), incoming: ins ((Node Id) -> [Graph Edge (Knowledge Relation)]), outgoing: outs ((Node Id) -> [Graph Edge (Knowledge Relation)]) -> Text =
+knowledge section: category (Text), cards: cards ([Graph Node (Knowledge Entity)]), nodes: lookup (Node Lookup (Knowledge Entity)), incoming: ins (Edge Lookup (Knowledge Relation)), outgoing: outs (Edge Lookup (Knowledge Relation)) -> Text =
   join text: [
     "<details class=\"kg-category\"><summary>", (escape html: category), " · ", (show number: (length of: cards)), "</summary>",
     (join text: (collect: cards, with: {n (Graph Node (Knowledge Entity)) | knowledge card: n, nodes: lookup, incoming: ins, outgoing: outs})),
