@@ -12,12 +12,18 @@ knowledge relation label: r (Knowledge Relation) -> Text =
     documents: {| "Documents"}, resumes: {| "Resumes"},
     successor: {| "Successor"}, contains: {| "Contains"},
     references: {| "References"}, exposes: {| "Exposes"},
-    illustrates: {| "Illustrates"}, associated: {| "Associated"}, question At: {| "Question At"}
+    illustrates: {| "Illustrates"}, associated: {| "Associated"}, question At: {| "Question At"},
+    era Member: {| "Era Member"}, branch Origin: {| "Branch Origin"}, branch Destination: {| "Branch Destination"}, branch Evidence: {| "Branch Evidence"}, branch Question: {| "Branch Question"}, journey Anchor: {| "Journey Anchor"}, journey PR: {| "Journey PR"}, journey Step: {| "Journey Step"}, step Question: {| "Step Question"}, step Resumption: {| "Step Resumption"}
   };
 
 # An occurrence is identified by its original coordinates, not its opaque key.
 knowledge short title: e (Knowledge Entity) -> Text =
   match: e {
+    era: {v | v ~ title},
+    branch: {v | v ~ title},
+    roadmap: {v | v ~ title},
+    journey: {v | v ~ title},
+    design Step: {v | v ~ title},
     historical PR: {v | join text: ["#", (show number: (v ~ number)), " · ", (v ~ title)]},
     historical Question: {v | join text: [(v ~ code), " · ", (v ~ origin)]},
     version: {v | v ~ description}, merged: {v | v ~ title},
@@ -43,6 +49,11 @@ knowledge edge row: e (Graph Edge (Knowledge Relation)), other: id (Node Id), no
 
 knowledge extra link: e (Knowledge Entity) -> Text =
   match: e {
+    era: {v | join text: ["<p>", (escape html: (v ~ dates)), " · ", (escape html: (v ~ range)), "</p><p>", (escape html: (v ~ comment)), "</p>"]},
+    branch: {v | join text: ["<p>", (escape html: (v ~ status)), " · ", (escape html: (v ~ anchor)), "</p><p>Versione ipotizzata: ", (escape html: (v ~ planned)), "</p><p>", (escape html: (v ~ note)), "</p><p><a href=\"../evolution/#", (fragment key: (v ~ id)), "\">Atlante</a></p>"]},
+    roadmap: {v | join text: ["<p>", (escape html: (v ~ status)), " · ", (escape html: (v ~ origin)), "</p><p>Realizzato: ", (escape html: (v ~ achieved)), "</p><p>Da completare: ", (escape html: (v ~ remaining)), "</p><p><a href=\"../evolution/#", (fragment key: (v ~ id)), "\">Atlante</a></p>"]},
+    journey: {v | join text: ["<p>", (escape html: (v ~ outcome)), " · ", (escape html: (v ~ order)), "</p><p>", (escape html: (v ~ source)), "</p><p><a href=\"../journeys/#start-", (fragment key: (v ~ id)), "\">Percorso di sviluppo</a></p>"]},
+    design Step: {v | join text: ["<p>Passo progettuale senza data propria.</p><p><a href=\"../journeys/#idea-", (fragment key: (v ~ id)), "\">Percorso di sviluppo</a></p>"]},
     historical PR: {v |
       join text: [
         "<p>Stato: ", (match: (v ~ state) {
@@ -101,8 +112,8 @@ knowledge page: g (Graph (Knowledge Entity, Knowledge Relation)) -> Text =
       "<p class=\"eyebrow\">MIRA / DOCUMENTAZIONE / KNOWLEDGE GRAPH</p><h1>Knowledge Graph</h1>",
       "<p>Apri una categoria e un nodo per seguire le relazioni in entrambe le direzioni.</p>",
       "<div class=\"stats\"><div><strong>", (show number: (length of: nodes)), "</strong>nodi</div><div><strong>", (show number: (length of: edges)), "</strong>archi</div></div>",
-      "<p class=\"meta\">Versioni, PR e questioni del patrimonio storico, relazioni attestate dal pilot e riferimenti statici del corpus attuale. I collegamenti non sono una traccia di esecuzione.</p>",
-      (join text: (collect: ["Feature", "Symbol", "Source", "Occurrence", "Version", "Merged", "Open PR", "Closed PR", "Proposal"], with: {category (Text) |
+      "<p class=\"meta\">Versioni, PR, questioni, ere, diramazioni, roadmap, percorsi e passi progettuali, relazioni attestate dal pilot e riferimenti statici del corpus attuale. I collegamenti non sono una traccia di esecuzione.</p>",
+      (join text: (collect: ["Feature", "Symbol", "Source", "Occurrence", "Version", "Merged", "Open PR", "Closed PR", "Proposal", "Era", "Branch", "Roadmap", "Journey", "Design Step"], with: {category (Text) |
         knowledge section: category, cards: (category >> groups), nodes: lookup, incoming: ins, outgoing: outs
       }))
     ]

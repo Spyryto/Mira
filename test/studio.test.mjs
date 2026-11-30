@@ -2771,3 +2771,41 @@ test('Knowledge Graph historical import: exact source rows, states, associations
  assert.ok(graph.edges.some(e=>rel(e,'Documents')&&e.source==='pr-127'&&e.target==='v-0.89.3'));
  assert.ok(graph.edges.some(e=>rel(e,'Resumes')&&e.source==='pr-173'&&e.target==='proposal-TOOL-01'));
 });
+
+test('Knowledge Graph planning import: payloads and relations match every atlas and journey row',()=>{
+ const atlas=JSON.parse(readFileSync(resolve(root,'docs/evolution/data.json'),'utf8'));
+ const evidence=JSON.parse(readFileSync(resolve(root,'docs/evolution/evidence.json'),'utf8'));
+ const journeys=JSON.parse(readFileSync(resolve(root,'docs/journeys/paths.json'),'utf8'));
+ const {graph,valid}=JSON.parse(read('docs/knowledge/graph.json'));
+ assert.equal(valid,true);
+ const nodes=new Map(graph.nodes.map(n=>[n.id,n.value]));
+ const edge=(source,target,kind)=>assert.ok(graph.edges.some(e=>e.source===source&&e.target===target&&(e.relation===kind||e.relation.tag===kind)),[source,target,kind].join(' '));
+ const counts={'Era':atlas.ere.length,'Branch':atlas.albero.rami.length,'Roadmap':atlas.roadmap.length,'Journey':journeys.percorsi.length,'Design Step':journeys.percorsi.flatMap(p=>p.passi).length};
+ for(const [kind,count] of Object.entries(counts))assert.equal(graph.nodes.filter(n=>n.value.tag===kind).length,count,kind);
+ for(const e of atlas.ere){
+  const id='era-'+e.id;
+  assert.deepEqual(nodes.get(id).value,{id:e.id,title:e.titolo,dates:e.date,range:e.intervallo,comment:e.commento,versions:e.versioni.map(v=>v.versione)});
+  for(const v of e.versioni)edge(id,'v-'+v.versione,'Era Member');
+ }
+ for(const b of atlas.albero.rami){
+  assert.deepEqual(nodes.get(b.id).value,{id:b.id,origin:b.origine,anchor:b.ancoraggio,title:b.titolo,status:b.stato,planned:b.versioneIpotizzata??'',destination:b.destinazione,source:b.fonte,kind:b.tipo,note:b.nota??''});
+  edge(b.id,'v-'+b.origine,'Branch Origin');edge(b.id,b.destinazione,'Branch Destination');
+  for(const n of evidence.prPerRamo[b.id]??[])edge(b.id,'pr-'+n,'Branch Evidence');
+  for(const q of evidence.questioniPerRamo[b.id]??[])edge(b.id,'proposal-'+q,'Branch Question');
+ }
+ for(const r of atlas.roadmap)assert.deepEqual(nodes.get(r.id).value,{id:r.id,title:r.titolo,origin:r.origine,status:r.stato,achieved:r.realizzato,remaining:r.daCompletare});
+ for(const p of journeys.percorsi){
+  const id='journey-'+p.id;
+  assert.deepEqual(nodes.get(id).value,{id:p.id,title:p.titolo,anchor:p.dopo,outcome:p.esito,order:p.ordine,source:p.fonte,prs:p.pr,steps:p.passi.map(s=>s.id)});
+  edge(id,'pr-'+p.dopo,'Journey Anchor');
+  for(const n of p.pr)edge(id,'pr-'+n,'Journey PR');
+  for(const s of p.passi){
+   const step='idea-'+s.id;
+   assert.deepEqual(nodes.get(step).value,{id:s.id,title:s.titolo,questions:s.questioni,resumedBy:s.realizzatoPiuTardi});
+   edge(id,step,'Journey Step');
+   for(const q of s.questioni)edge(step,'proposal-'+q,'Step Question');
+   for(const n of s.realizzatoPiuTardi)edge('pr-'+n,step,'Step Resumption');
+  }
+ }
+ assert.ok(!nodes.has('v-0.109'));
+});
