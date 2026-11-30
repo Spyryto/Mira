@@ -1,0 +1,17 @@
+/* Native GUI geometry; opt in with a mira-layout ancestor. No theme. */
+.mira-layout .mira-ui-column,.mira-layout .mira-ui-grid{display:grid;gap:12px;min-width:0}
+.mira-layout .mira-ui-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mira-layout .mira-ui-control{display:grid;gap:4px;min-width:0}
+.mira-layout .mira-ui-check,.mira-layout .mira-ui-toggle{display:flex;align-items:center;gap:8px}
+.mira-layout .mira-ui-check input,.mira-layout .mira-ui-toggle input{order:-1}
+.mira-layout .mira-ui-rangebox,.mira-layout .mira-ui-stepper,.mira-layout .mira-ui-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mira-layout .mira-ui-slider-input{flex:1;min-width:0}
+.mira-layout .mira-ui-switch{display:inline-flex;align-items:center}
+.mira-layout .mira-ui-dialog{max-width:min(420px,calc(100% - 32px))}
+.mira-layout .mira-ui-title,.mira-layout .mira-ui-text{margin-block:0}
+.mira-layout .mira-ui-grid>*{min-width:0}
+.mira-layout input[type=text],.mira-layout select{max-width:100%}
+.mira-layout .mira-ui-state{min-width:0}
+.mira-layout .mira-ui-led{overflow-wrap:anywhere}
+.mira-layout .mira-ui-step-value{min-width:2ch;text-align:center}
+.mira-layout .mira-ui-control select{width:100%}
