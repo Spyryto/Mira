@@ -5,8 +5,23 @@ GUI Tree Row := {id: Text, parent: Text, label: Text, branch: Boolean, initially
 
 tree row: item (GUI Tree Node), selected: selection (Text) -> GUI Tree Row =
   {id: (item ~ id), parent: (item ~ parent), label: (item ~ label), branch: (item ~ branch),
-   initiallyOpen: (item ~ initiallyOpen), selectable: ((NOT (item ~ branch)) AND (item ~ selectable)),
-   selected: ((NOT (item ~ branch)) AND (item ~ selectable) AND (item ~ id == selection))};
+   initiallyOpen: (item ~ initiallyOpen), selectable: (item ~ selectable),
+   selected: ((item ~ selectable) AND (item ~ id == selection))};
 
 tree rows: nodes ([GUI Tree Node]), selected: selection (Text) -> [GUI Tree Row] =
   collect: nodes, with: {item (GUI Tree Node) | tree row: item, selected: selection};
+
+# Offsets are supplied by the text host; choose the narrowest matching anchor.
+# If equal spans overlap, prefer the deepest node, then preserve source order.
+Tree Source Anchor := {id: Text, start: Number, end: Number, depth: Number};
+tree anchor at: offset (Number), in: anchors ([Tree Source Anchor]) -> Text = () >> {|
+  empty anchor (Tree Source Anchor) = {id: "", start: 0, end: 0, depth: -1};
+  best = fold: anchors, with: {current (Tree Source Anchor), candidate (Tree Source Anchor) |
+    if ((candidate ~ start <= offset) AND (offset < candidate ~ end) AND
+      ((current ~ id == "") OR
+       ((candidate ~ end - candidate ~ start) < (current ~ end - current ~ start)) OR
+       (((candidate ~ end - candidate ~ start) == (current ~ end - current ~ start)) AND (candidate ~ depth > current ~ depth))))
+    then candidate else current
+  }, from: empty anchor;
+  best ~ id
+};
