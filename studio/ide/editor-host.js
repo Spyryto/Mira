@@ -18,7 +18,7 @@ import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_template
 
 import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
-import {applyIdeTheme} from './ide-theme.js';
+import {applyIdeTheme,ideThemeNames} from './ide-theme.js';
 const $=id=>document.getElementById(id);
 // Mount once, before initializing CodeMirror inside the native editor slot.
 const slots=Object.fromEntries(['workspace','editor','inspector'].map(name=>[
@@ -35,8 +35,8 @@ $('studio-navigation').replaceChildren(...studioNavigation.map(item=>{
  const a=document.createElement('a');a.textContent=item.label;a.href=item.href;
  if(item.active)a.setAttribute('aria-current','page');return a;
 }));
-const themeSelect=$('studio-theme'),cozy=globalThis.MiraCozyTheme;
-themeSelect.replaceChildren(...cozy.presets.map(p=>new Option(p[0],p[0])));
+const themeSelect=$('studio-theme');
+themeSelect.replaceChildren(...ideThemeNames().map(name=>new Option(name,name)));
 function applyTheme(name){themeSelect.value=applyIdeTheme(document.documentElement,name);}
 
 let savedTheme='Prisma';try{savedTheme=localStorage.getItem('mira-ide:theme:v1')??savedTheme}catch{}

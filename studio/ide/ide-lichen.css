@@ -1,0 +1,52 @@
+/* Lichene: an independent matte material, layered over shared semantic roles. */
+html[data-theme-family=lichen] body.ide-cozy{background:var(--top);color:var(--pInk);letter-spacing:0}
+html[data-theme-family=lichen] body.ide-cozy>header{background:#e0e5d9;border-bottom:1px solid var(--edge)}
+html[data-theme-family=lichen] body.ide-cozy>footer{background:transparent}
+html[data-theme-family=lichen] body.ide-cozy .editor-panel,
+html[data-theme-family=lichen] body.ide-cozy #ide-layout #workspace-tree,
+html[data-theme-family=lichen] body.ide-cozy #ide-layout #inspector-panel,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .panel{background:var(--panel);box-shadow:none;border:1px solid var(--edge);border-radius:8px}
+html[data-theme-family=lichen] body.ide-cozy button,
+html[data-theme-family=lichen] body.ide-cozy select,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme select.mira-ui-input{background:var(--neutral);color:var(--bInk);box-shadow:none;text-shadow:none;border:1px solid var(--edge);border-radius:6px;letter-spacing:0}
+html[data-theme-family=lichen] body.ide-cozy button:active:not(:disabled){transform:none;background:var(--tabTop);box-shadow:none}
+html[data-theme-family=lichen] body.ide-cozy button:hover:not(:disabled){background:var(--tabTop);filter:none}
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=compile] .mira-ui-button:nth-child(1),
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=run] .mira-ui-button:nth-child(2),
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=preview] .mira-ui-button:nth-child(3){background:var(--accent);color:var(--aInk);border-color:var(--accent);text-shadow:none;font-weight:650}
+html[data-theme-family=lichen] body.ide-cozy #files button.selected,
+html[data-theme-family=lichen] body.ide-cozy #focus-mode[aria-pressed=true],
+html[data-theme-family=lichen] body.ide-cozy #studio-navigation a[aria-current=page],
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-tabs button[aria-pressed=true]{background:var(--tabTop);color:var(--tabInk);box-shadow:none;font-weight:650}
+html[data-theme-family=lichen] body.ide-cozy #api-search,
+html[data-theme-family=lichen] body.ide-cozy input.cm-textfield,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme input.mira-ui-input[type=text]{background:var(--well);color:var(--wellInk);border:1px solid var(--edge);box-shadow:none;border-radius:6px}
+html[data-theme-family=lichen] body.ide-cozy .cm-editor{background:#fafbf5;color:var(--editor-ink)}
+html[data-theme-family=lichen] body.ide-cozy .cm-tooltip{box-shadow:0 6px 18px var(--shadow);border-radius:8px}
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-switch i,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-slider-input,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-stepper,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme input.mira-ui-input[type=checkbox],
+html[data-theme-family=lichen] body.ide-cozy #gui-host{box-shadow:none}
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-switch input:checked+i,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme input.mira-ui-input[type=checkbox]:checked,
+html[data-theme-family=lichen] body.ide-cozy #gui-host:checked{background:var(--accent)}
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-switch i:before{background:var(--knob);box-shadow:none}
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-led::before{background:var(--accent);box-shadow:none}
+html[data-theme-family=lichen] body.ide-cozy :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+html[data-theme-family=lichen] body.ide-cozy #active-project{color:var(--accent)}
+/* Shared specimen layout, independent of material. */
+.ide-theme-lab #kitchen-sink{width:min(calc(100% - 24px),976px);margin:12px auto;padding:12px;background:var(--panel);border-color:var(--edge);color:var(--pInk);border-radius:12px}
+.ide-theme-lab .sink-heading h2{margin:0 0 6px;font-size:21px}
+.ide-theme-lab .sink-heading p{margin:0 0 8px;font-size:14px}
+.ide-theme-lab .lab-jumps{display:flex;gap:12px;margin-top:8px}
+.ide-theme-lab .lab-jumps a{color:var(--ink)}
+.ide-theme-lab #sink-theme{max-width:none;margin-top:12px}
+.ide-theme-lab #sink-view{min-height:0}
+.ide-theme-lab #sink-view .mira-ui-collapsible{border:1px solid var(--edge);padding:10px;border-radius:8px}
+.ide-theme-lab #sink-status{font-size:12px;margin:10px 0 0}
+.ide-theme-lab #sink-view .mira-ui-row{gap:10px}
+.ide-theme-lab #sink-view .mira-ui-tabs{margin:0}
+.ide-theme-lab #sink-view .mira-ui-tabs button{font-size:14px}
+.ide-theme-lab #sink-view .mira-ui-dialog{max-width:min(420px,calc(100% - 24px))}
+@media(max-width:520px){.ide-theme-lab #sink-view .mira-ui-grid{gap:8px}.ide-theme-lab #sink-view .mira-ui-toggle,.ide-theme-lab #sink-view .mira-ui-check{flex-wrap:wrap}}
