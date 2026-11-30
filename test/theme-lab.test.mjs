@@ -172,8 +172,9 @@ test('Theme Lab responsive example is compiled from Mira',()=>{
   const view=runInNewContext(compiled.output+'\nlayout_view',context);
   const [left,right]=view(0).view.children;
   assert.equal(left.styles[0].flexBasis,240);assert.equal(left.styles[0].alignSelf,'stretch');
-  assert.equal(right.styles[0].overflow,'auto');assert.equal(left.view.children[2].update(0),1);
-  assert.equal(view(1).view.children[1].view.children[1].text,1);
+  assert.equal(right.view.styles[0].overflow,'auto');assert.equal(left.view.view.children[2].update(0),1);
+  assert.equal(view(1).view.children[1].view.view.view.children[1].text,1);
+  assert.doesNotMatch(context.MiraThemeLab.layoutSource,/flexBasis|alignSelf|overflow|flex:/);
   for(const name of ['theme-lab.html','theme-native-lab.html'])assert.match(read(name),/id="layout-preview"/);
 });
 

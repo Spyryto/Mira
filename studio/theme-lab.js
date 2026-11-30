@@ -9,22 +9,23 @@
     return specializer.mountAuto(plan,root,initial(),report);
   }
   // A second real Mira view: native CSS controls the layout, not the theme.
-  const layoutSource = `layout view: n = {type: "styled", styles: [{wrap: "wrap", align: "start", gap: 8}], view: {type: "row", children: [
-    {type: "styled", styles: [{flex: 1, flexBasis: 240, minWidth: 0, alignSelf: "stretch", padding: 8}], view: {type: "column", children: [
-      {type: "title", text: "Progetto"},
-      {type: "text", text: "File e cartelle"},
-      {type: "button", label: "Aggiungi", update: {old | old + 1}}
-    ]}},
-    {type: "styled", styles: [{flex: 1, flexBasis: 240, minWidth: 0, height: 150, overflow: "auto", padding: 8}], view: {type: "column", children: [
-      {type: "title", text: "Editor"},
-      {type: "text", text: n},
-      {type: "text", text: "Contenuto del pannello"},
-      {type: "text", text: "Riga 1"},
-      {type: "text", text: "Riga 2"},
-      {type: "text", text: "Riga 3"},
-      {type: "text", text: "Riga 4"}
-    ]}}
-  ]}};`;
+  const layoutSource = `import "lib/gui.mira";
+layout view: n = adaptive row: [
+  styled: (column: [
+    title: "Progetto",
+    text: "File e cartelle",
+    button: "Aggiungi", update: {old | old + 1}
+  ]), with: [{padding: 8}],
+  scroll: (styled: (column: [
+    title: "Editor",
+    text: n,
+    text: "Contenuto del pannello",
+    text: "Riga 1",
+    text: "Riga 2",
+    text: "Riga 3",
+    text: "Riga 4"
+  ]), with: [{padding: 8}]), height: 150
+], preferred width: 240;`;
   function mountLayout(compiler,root,report){
     const specializer=global.MiraGuiSpecialize;
     const plan=specializer.compileAuto(compiler,layoutSource,'layout view:');
