@@ -61,3 +61,5 @@ button,.workspace-actions button{padding:var(--density-buttonPaddingY) var(--den
 
 /* Always-visible save provenance, even when Workspace is collapsed. */
 #save-state{font-size:11px;font-weight:600;color:var(--muted);max-width:100%;overflow-wrap:anywhere}#save-state[data-state="error"],#save-state[data-state="dirty"]{color:var(--error)}#active-file.unsaved::after{content:" ●";color:var(--error)}
+
+#save-recovery{font-size:11px}#save-recovery[hidden]{display:none}
