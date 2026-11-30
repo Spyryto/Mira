@@ -13,6 +13,8 @@ const sources={
   'gui-benchmark.html':{code:{'form-source':'mira','hybrid-source':'mira'}},
 };
 export function decorateStudioHtml(filename,html){
+  // Atelier is a standalone native toolkit: do not inject Studio styles or scripts.
+  if(filename==='atelier-lab.html')return html;
   const config=sources[filename]||{};
   for(const [tag,items] of [['pre',config.code||{}],['textarea',config.edit||{}]]){
     html=html.replace(new RegExp('<'+tag+'\\b[^>]*>','gi'),opening=>{

@@ -2817,3 +2817,16 @@ test('Knowledge Graph planning import: payloads and relations match every atlas 
  }
  assert.ok(!nodes.has('v-0.109'));
 });
+
+
+test('Atelier UI Lab is standalone and available offline',()=>{
+  const html=read('atelier-lab.html');
+  assert.match(read('index.html'),/href="\.\/atelier-lab\.html"/);
+  assert.match(read('theme-lab.html'),/href="\.\/atelier-lab\.html"/);
+  assert.match(read('sw.js'),/endsWith\('\/atelier-lab\.html'\)/);
+  assert.ok(read('sw.js').includes("'./atelier-lab.html'"));
+  assert.match(html,/href="\.\/index\.html"/);
+  for(const id of ['gallery','inspector','cms','remote','form'])assert.ok(html.includes('id="'+id+'"'));
+  assert.doesNotMatch(html,/<(?:link|script)\b[^>]*(?:href|src)\s*=/i);
+  for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
+});

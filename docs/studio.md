@@ -527,3 +527,8 @@ Il build di Importa una lezione usa examples/lesson-import/mira.project.json e s
 ## Mira 0.91: nucleo dati tipizzati indipendente
 
 Il laboratorio JSON e Importa una lezione caricano typed-data.js invece di dipendere da effects.js. Il service worker include l'asset, il worker JSON usa lo stesso runtime puro, il bundle full-stack copia TypedData.php e typed-data.js accanto ai relativi host RPC. Test di codec indipendenti con round-trip su JS/PHP, controlli negativi, test precedenti del decoder e del trasporto RPC. L'encoder è disponibile nell'API host; non è ancora un controllo UI o una nuova API Mira. Non è un formato JSON canonico.
+
+
+## Atelier UI Lab
+
+Atelier UI 0.1 è un toolkit HTML/CSS/JavaScript nativo, autonomo rispetto a Mira. Il laboratorio include Widget Lab, Inspector Delphi/Godot, CMS, Remote control e Web form, con temi chiaro/scuro e tre densità. Si apre dalla directory dei laboratori o dal Theme Lab. Il file `studio/atelier-lab.html` è autosufficiente, viene copiato nel bundle Pages e incluso nella cache offline. Gli stili di Studio non vengono iniettati. CMS e controllo remoto sono simulazioni locali; non sono connessi a servizi reali.
