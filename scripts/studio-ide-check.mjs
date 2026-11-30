@@ -129,6 +129,23 @@ try{
   if(name==='phone')await page.locator('#workspace-tree summary').click();
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
   assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
+  await page.locator('#ast-details summary').click();
+  await page.waitForFunction(()=>document.querySelector('#ide-ast')?.textContent.includes('Program'));
+  // A separate unsaved browser file, not a replacement for the module.
+  page.once('dialog',dialog=>dialog.accept('Counter.mira'));
+  await page.locator('#new-file').click();
+  const gui='import "lib/gui.mira";\nview counter: n (Number) -> View (Number) = column: [text: n, button: "+1", update: {old | old + 1}];\nrender (state: 0, view: (view counter: _));';
+  await replaceEditorSource(page,'Counter.mira','module Counter;\ninterface\nimplementation\n',gui);
+  await page.locator('#gui-host').check();
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await page.locator('#preview-code').click();
+  const preview=page.frameLocator('#preview-mount iframe');
+  await preview.getByRole('button',{name:'+1',exact:true}).click();
+  await preview.locator('#mira-root').getByText('1',{exact:true}).waitFor();
+  await page.locator('#stop-code').click();
+  assert.equal(await page.locator('#preview-mount iframe').count(),0);
+  await page.locator('#gui-host').uncheck();
+  await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
   await page.evaluate(()=>localStorage.setItem('mira-studio:source:v1','result = 99;'));
   await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   if(name==='phone')await page.locator('#workspace-tree summary').click();

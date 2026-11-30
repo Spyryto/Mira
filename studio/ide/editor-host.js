@@ -4,6 +4,7 @@ import {EditorView,Decoration,ViewPlugin,hoverTooltip,keymap} from '@codemirror/
 import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from '@codemirror/autocomplete';
 import {setDiagnostics} from '@codemirror/lint';
 import {tokenizeMira} from '../syntax-highlight.js';
+import {renderTree} from '../ast-inspector.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
@@ -16,6 +17,8 @@ let workspace,storageBlocked=false;try{workspace=desktopEnabled?{format:1,active
 const states=new Map();let folder=null,baseline=new Map();
 const saved=get(workspace,workspace.active).source;
 const moduleJson=()=>JSON.stringify(modulesFor(workspace));
+// Opt-in checked render capability. No unrestricted host manifest.
+const hostJson=()=> $('gui-host').checked?JSON.stringify({callables:['render']}):null;
 function hasUnsavedDisk(){return (desktopEnabled||folder)&&workspace.files.some(f=>baseline.get(f.path)!==f.source);}
 function saveLocal(){if(desktopEnabled){$('persistence').textContent=hasUnsavedDisk()?'Modifiche non salvate su disco':'Workspace desktop · tutti i file salvati';return;}if(storageBlocked)return;try{persist(localStorage,workspace);$('persistence').textContent='Salvato nel browser'+(folder?' · '+folder.name:'');}catch(error){$('persistence').textContent='Salvataggio locale fallito: '+error.message+' · esporta il progetto.'}}
 function renderFiles(){
@@ -87,16 +90,16 @@ const pendingFields=new Map();
 function fieldsFor(base){
  if(fieldCache?.base===base)return fieldCache.promise;
  const request=++requestId;
- const promise=new Promise(resolve=>{pendingFields.set(request,resolve);worker.postMessage({kind:'fields',request,source:base,modules:moduleJson()});});
+ const promise=new Promise(resolve=>{pendingFields.set(request,resolve);worker.postMessage({kind:'fields',request,source:base,modules:moduleJson(),host:hostJson()});});
  fieldCache={base,promise};return promise;
 }
 const pendingScopes=new Map();
 let scopeCache=null;
 function queryScope(source,line,column){
- const key=JSON.stringify([source,line,column,moduleJson()]);
+ const key=JSON.stringify([source,line,column,moduleJson(),hostJson()]);
  if(scopeCache?.key===key)return scopeCache.promise;
  const request=++requestId;
- const promise=new Promise(resolve=>{pendingScopes.set(request,resolve);worker.postMessage({kind:'scope',request,source,line,column,modules:moduleJson()});});
+ const promise=new Promise(resolve=>{pendingScopes.set(request,resolve);worker.postMessage({kind:'scope',request,source,line,column,modules:moduleJson(),host:hostJson()});});
  scopeCache={key,promise};return promise;
 }
 function localSuggestions(report,probe=false){
@@ -169,11 +172,12 @@ const syntax=ViewPlugin.fromClass(class{constructor(view){this.decorations=marks
 function analyze(view){
  invalidateBuild();
  clearTimeout(timer);revision++;
+ latestAst=null;$('ide-ast').textContent='Analisi…';
  const rev=revision,source=view.state.doc.toString();
  inspected=inspected.filter(item=>item.kind!=='property'&&item.origin!=='Scope lessicale verificato'&&item.origin!=='Contesto con segnaposto');
  refreshInspector();
  $('status').textContent='Analisi…';$('status').className='status';
- timer=setTimeout(()=>worker.postMessage({revision:rev,source,modules:moduleJson()}),220);
+ timer=setTimeout(()=>worker.postMessage({revision:rev,source,modules:moduleJson(),host:hostJson()}),220);
 }
 const extensions=[
  basicSetup,syntax,autocompletion({override:[complete],activateOnTyping:true,addToOptions:[{position:90,render:option=>{if(!option.rich)return null;const span=document.createElement('span');span.className='mira-completion-signature';appendSignature(span,option.rich,true);return span}}]}),keymap.of(completionKeymap),
@@ -197,6 +201,9 @@ worker.onmessage=({data})=>{
  if(data.revision!==revision)return;
  $('version').textContent='Mira '+data.version;
  const checked=data.checked;
+ latestAst=data.ast.ok?JSON.parse(data.ast.output):null;
+ $('ide-ast').textContent=latestAst?'Apri per esplorare la struttura.':data.ast.message;
+ if(latestAst&&$('ast-details').open)renderTree($('ide-ast'),latestAst);
  if(checked.ok){
   const defs=data.ast.ok?JSON.parse(data.ast.output).definitions:[];
   lastValid=JSON.parse(checked.output).filter(x=>!x.file).map(x=>{
@@ -246,10 +253,12 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
  // Build and execute the exact active document and module snapshot. Analysis
  // and compilation share the real compiler worker; execution reuses Workbench's
  // bounded worker. A change of file, source or target invalidates stale output.
- let buildSerial=0,execution=null,executionTimer=null;
+ let buildSerial=0,execution=null,executionTimer=null,previewFrame=null,latestAst=null;
+ $('ast-details').ontoggle=()=>{if($('ast-details').open&&latestAst)renderTree($('ide-ast'),latestAst);};
  function stopExecution(){
   clearTimeout(executionTimer);executionTimer=null;
   if(execution)execution.terminate();execution=null;
+  previewFrame=null;$('preview-mount').replaceChildren();$('preview-mount').hidden=true;
   $('stop-code').disabled=true;
  }
  function invalidateBuild(){
@@ -259,11 +268,12 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
  }
  function requestBuild(run){
   if(run&&$('build-target').value!=='js')return;
+  if(run===true&&$('gui-host').checked)return;
   invalidateBuild();
   const id=buildSerial,target=$('build-target').value;
   $('build-panel').hidden=false;$('build-status').textContent='Compilazione…';
   $('generated-details').open=!run;
-  worker.postMessage({kind:'build',request:id,revision,source:editor.state.doc.toString(),modules:moduleJson(),target,run});
+  worker.postMessage({kind:'build',request:id,revision,source:editor.state.doc.toString(),modules:moduleJson(),host:hostJson(),target,run});
  }
  function receiveBuild(data){
   if(data.request!==buildSerial||data.revision!==revision)return;
@@ -271,6 +281,17 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
   $('build-status').textContent=built.ok?'Compilato · '+data.target.toUpperCase()+' · '+data.elapsed.toFixed(1)+' ms':built.message;
   $('generated-code').textContent=built.ok?built.output:'';
   if(!built.ok||!data.run)return;
+  if(data.run==='preview'){
+   const frame=document.createElement('iframe');previewFrame=frame;
+   frame.title='Anteprima interattiva Mira';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';
+   frame.src='./ui-preview.html';
+   $('preview-mount').hidden=false;$('preview-mount').append(frame);$('stop-code').disabled=false;
+   $('run-result').textContent='Preparazione anteprima…';
+   // Generic renderer consumes the already compiled multifile program.
+   // Automatic specialization currently has no workspace resolver.
+   frame.addEventListener('load',()=>{if(previewFrame===frame)frame.contentWindow.postMessage({type:'mira-ui:run',code:built.output,mode:'generic'},'*');},{once:true});
+   return;
+  }
   const current=new Worker('./worker.js');execution=current;
   $('stop-code').disabled=false;$('run-result').textContent='Esecuzione…';
   executionTimer=setTimeout(()=>{if(execution!==current)return;stopExecution();$('run-result').textContent='Interrotto: limite 2 secondi.';},2000);
@@ -283,7 +304,19 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
   current.onerror=()=>{if(execution!==current)return;$('run-result').textContent='Errore durante l’esecuzione.';stopExecution();};
   current.postMessage({code:built.output,locations:built.locations,resultBinding:built.resultBinding??null});
  }
- $('build-target').onchange=()=>{invalidateBuild();$('run-code').disabled=$('build-target').value!=='js';};
+ function buildControls(){
+  const js=$('build-target').value==='js',gui=$('gui-host').checked;
+  $('run-code').disabled=!js||gui;$('preview-code').disabled=!js||!gui;
+ }
+ $('build-target').onchange=()=>{invalidateBuild();buildControls();};
+ $('gui-host').onchange=()=>{fieldCache=null;scopeCache=null;lastValid=[];inspected=[];validRevision=-1;$('symbols').replaceChildren();buildControls();analyze(editor);};
+ $('preview-code').onclick=()=>requestBuild('preview');
+ window.addEventListener('message',event=>{
+  if(!previewFrame||event.source!==previewFrame.contentWindow)return;
+  if(event.data?.type==='mira-ui:ready'&&!$('run-result').textContent.startsWith('Errore'))$('run-result').textContent='Anteprima pronta.';
+  else if(event.data?.type==='mira-ui:error')$('run-result').textContent='Errore UI: '+String(event.data.message);
+  else if(event.data?.type==='mira-ui:log')$('run-result').textContent=String(event.data.message);
+ });
  $('build-code').onclick=()=>requestBuild(false);
  $('run-code').onclick=()=>requestBuild(true);
  $('stop-code').onclick=()=>{stopExecution();$('run-result').textContent='Esecuzione interrotta.';};
