@@ -56,7 +56,7 @@ for(const target of ['js','php']){
  assert.equal(compiled.ok,true,compiled.message);
  if(target==='js')values.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{__miraHost:{'join text:':parts=>parts.join('')}})));
  else{
-  const run=spawnSync('php',['-r','$__miraHost = ["join text:" => static fn($parts) => implode("", $parts)];\n'+ compiled.output.replace(/^<\?php\s*/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+  const run=spawnSync('php',['-r',compiled.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n$__miraHost = ["join text:" => static fn($parts) => implode("", $parts)];\n')+'\necho json_encode($result);'],{encoding:'utf8'});
   assert.equal(run.status,0,run.stderr);values.push(JSON.parse(run.stdout));
  }
 }
