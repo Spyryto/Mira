@@ -406,6 +406,22 @@ try{
   assert.equal(await page.locator('#build-target').inputValue(),'php');
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),draft);
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),legacy);
+  // The specimen sheet shares theme projection and does not read or write projects.
+  const snapshot=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  await page.goto(new URL('./ide-theme-lab.html',page.url()).href);
+  await page.locator('#lab-status').filter({hasText:'Pronto'}).waitFor();
+  assert.equal(await page.locator('#lab-theme option').count(),12);
+  await page.locator('#lab-theme').selectOption('Bosco');
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.cozyPreset),'Bosco');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
+  await page.locator('#lab-save-state').selectOption('error');
+  assert.equal(await page.locator('#save-state').getAttribute('data-state'),'error');
+  await page.locator('#lab-target').selectOption('php');
+  assert.equal(await page.locator('#build-commands').getAttribute('data-primary'),'compile');
+  await page.locator('#files button').last().click();
+  assert.equal(await page.locator('#files button.selected').textContent(),'Music/Intervals.mira');
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),snapshot);
+  await page.screenshot({path:resolve(out,name+'-ide-widget-lab.png'),fullPage:true});
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}
