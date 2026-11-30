@@ -15,8 +15,8 @@ studio navigation = [
 # IDE-specific syntax roles are checked Mira data, independent of geometry.
 Studio Syntax Palette :: {error: Text, keyword: Text, string: Text, number: Text};
 studio syntax palette: dark (Boolean) -> Studio Syntax Palette =
-  if dark then {error: "#ffb8b8", keyword: "#dcc3ff", string: "#a6e3b0", number: "#ffd099"}
-  else {error: "#8b2638", keyword: "#59327a", string: "#225936", number: "#80431a"};
+  if (dark) then ({error: "#ffb8b8", keyword: "#dcc3ff", string: "#a6e3b0", number: "#ffd099"})
+  else ({error: "#8b2638", keyword: "#59327a", string: "#225936", number: "#80431a"});
 
 # Density is independent of the palette. All sizes are in CSS pixels.
 Studio Density :: {name: Text, shellGap: Number, panelPadding: Number, headerPadding: Number,
