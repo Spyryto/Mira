@@ -4,7 +4,7 @@ import {adapters} from './adapters.js';
 const $=id=>document.getElementById(id);
 const assets=await fetch('./assets.json').then(r=>{if(!r.ok)throw Error('Assets unavailable');return r.json();});
 const requested=new URLSearchParams(location.search).get('theme');
-const theme=Object.hasOwn(assets,requested)?requested:'pico';
+const theme=Object.hasOwn(assets,requested)?requested:'minimal';
 const asset=assets[theme];
 await new Promise((ok,fail)=>{const link=$('material');link.onload=ok;link.onerror=()=>fail(Error('CSS unavailable: '+theme));link.href=asset.css;});
 for(const a of document.querySelectorAll('.comparison-nav a'))if(new URL(a.href).searchParams.get('theme')===theme)a.setAttribute('aria-current','page');
