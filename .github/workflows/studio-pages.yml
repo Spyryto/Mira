@@ -44,7 +44,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Build isolated UI framework comparison with pinned packages
         run: |
-          npm install --prefix dist/ui-comparison-deps --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @picocss/pico@2.1.1 beercss@5.0.3 bulma@1.0.4
+          npm install --prefix dist/ui-comparison-deps --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @picocss/pico@2.1.1 beercss@5.0.3 bulma@1.0.4 daisyui@5.7.48 @tabler/core@1.4.0 @adobe/spectrum-css@2.15.1 fundamental-styles@0.41.4
           node scripts/build-ui-comparison.mjs
       - name: Capture UI framework comparison and measure actual updates
         run: node scripts/ui-comparison-check.mjs
