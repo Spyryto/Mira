@@ -2407,14 +2407,14 @@ test('0.102 Studio text refinements expose canonical choices and validate native
 
 
 test('0.103 Studio bundles typed styles and emits the native GUI descriptor on both targets',()=>{
-  const source="import \"lib/gui.mira\"; import \"lib/gui-typed-styles.mira\"; px (GUI Pixels) = 12; weight (GUI Font Weight) = 600; flex amount (GUI Flex) = 1; border (GUI Border Style) = \"solid\"; justify value (GUI Justify) = \"space-between\"; wrapping (GUI Wrap) = \"nowrap\"; text alignment (GUI Text Align) = \"center\"; shadow value (GUI Shadow) = \"soft\"; panel (GUI Style) = {padding: px, margin: px, gap: px, radius: px, borderWidth: px, fontSize: px, fontWeight: weight, flex: flex amount, width: Style Fill, minWidth: (Style Fixed: px), maxWidth: Style Auto, borderStyle: border, align: Align Center, justify: justify value, wrap: wrapping, textAlign: text alignment, shadow: shadow value}; extra (GUI Style) = {}; layers (Style Layers) = [panel]; result = styled: (text: \"Mira\"), with styles: layers;";
+  const source="import \"lib/gui.mira\"; import \"lib/gui-typed-styles.mira\"; px (GUI Pixels) = 12; weight (GUI Font Weight) = 600; flex amount (GUI Flex) = 1; border (GUI Border Style) = \"solid\"; justify value (GUI Justify) = \"space-between\"; wrapping (GUI Wrap) = \"nowrap\"; text alignment (GUI Text Align) = \"center\"; shadow value (GUI Shadow) = \"soft\"; panel (GUI Style) = {flexBasis: (Style Fixed: px), alignSelf: "stretch", overflow: "auto", padding: px, margin: px, gap: px, radius: px, borderWidth: px, fontSize: px, fontWeight: weight, flex: flex amount, width: Style Fill, minWidth: (Style Fixed: px), maxWidth: Style Auto, borderStyle: border, align: Align Center, justify: justify value, wrap: wrapping, textAlign: text alignment, shadow: shadow value}; extra (GUI Style) = {}; layers (Style Layers) = [panel]; result = styled: (text: \"Mira\"), with styles: layers;";
   assert.equal(bridge.typedStylesSource(),readFileSync(resolve(root,'lib/gui-typed-styles.mira'),'utf8'));
   const checked=bridge.check(source);assert.equal(checked.ok,true,checked.message);
   assert.equal(JSON.parse(checked.output).find(x=>x.name==='layers').type,'Style Layers');
   for(const target of ['js','php']){
     const built=bridge.compile(source,target,null,false,null,true);assert.equal(built.ok,true,built.message);
     const actual=target==='js'?JSON.stringify(runInNewContext(built.output+'\nresult',{})):spawnSync('php',['-r',built.output.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'}).stdout;
-    const d=JSON.parse(actual);assert.equal(d.type,'styled');assert.equal(d.styles[0].width,'fill');assert.equal(d.styles[0].minWidth,12);assert.equal(d.styles[0].align,'center');assert.equal(Object.keys(d.styles[0]).length,17);
+    const d=JSON.parse(actual);assert.equal(d.type,'styled');assert.equal(d.styles[0].width,'fill');assert.equal(d.styles[0].minWidth,12);assert.equal(d.styles[0].align,'center');assert.equal(d.styles[0].flexBasis,12);assert.equal(d.styles[0].alignSelf,'stretch');assert.equal(d.styles[0].overflow,'auto');assert.equal(Object.keys(d.styles[0]).length,20);
   }
 });
 
@@ -2561,7 +2561,7 @@ test('typed styles expose the complete field set and colors share a grammar-back
   const expectedFields = [
     'padding','margin','gap','paddingTop','paddingRight','paddingBottom','paddingLeft',
     'marginTop','marginRight','marginBottom','marginLeft','rowGap','columnGap',
-    'radius','borderWidth','fontSize','fontWeight','flex','width','minWidth','maxWidth',
+    'radius','borderWidth','fontSize','fontWeight','flex','flexBasis','alignSelf','overflow','width','minWidth','maxWidth',
     'height','minHeight','maxHeight','background','color','borderColor','borderStyle',
     'align','justify','wrap','textAlign','shadow'
   ];
