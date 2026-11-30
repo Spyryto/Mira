@@ -210,6 +210,7 @@ try{
   await second.locator('.cm-content').press('Enter');
   await second.locator('.cm-content').pressSequentially('# other tab');
   await page.locator('#save-state[data-state="error"]').waitFor();
+  assert.equal(await page.locator('#save-recovery').isVisible(),true);
   const otherBytes=await second.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1'));
   assert.notEqual(otherBytes,originalBytes);
   await editor.press('Control+s');
@@ -219,6 +220,7 @@ try{
   await page.evaluate(bytes=>localStorage.setItem('mira-ide:workspace:v1',bytes),originalBytes);
   await editor.press('Control+s');
   await page.locator('#save-state[data-state="saved"]').waitFor();
+  assert.equal(await page.locator('#save-recovery').isHidden(),true);
   // Simulate an unavailable browser store; the editor remains usable and warns
   // even when the Workspace panel is closed. Ctrl+S retries after recovery.
   await page.evaluate(()=>{
