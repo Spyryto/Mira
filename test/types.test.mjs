@@ -3057,7 +3057,7 @@ test('module-local signatures remain private, and cannot override a public contr
 test('GUI callback aliases: static transition and binding contracts, descriptor execution on JS/PHP',()=>{
  const library=readFileSync('lib/gui.mira','utf8');
  const example=readFileSync('catalog/examples/gui-checked-callbacks.mira','utf8')
-   .replace('render (state: {hours: 2, student: "Ada", paid: false}, view: (lesson view: _));','result = state: {hours: 2, student: "Ada", paid: false}, view: (lesson view: _);');
+   .replace('render app;','result = app;');
  const dir=mkdtempSync(join(tmpdir(),'mira-gui-callbacks-'));
  try{
   const input=join(dir,'App.mira');writeFileSync(input,library+'\n'+example);
@@ -3073,5 +3073,48 @@ test('GUI callback aliases: static transition and binding contracts, descriptor 
   }
   // Exact previously trusted GUI source stays compatible.
   assert.doesNotThrow(()=>check(library.slice(0,2336)+'\nresult = state: 0, view: {n | button: "Increment", update: {old | old+1}};'));
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('explicit opaque View annotations: ordinary type aliases, generic forwarding and root state',()=>{
+ const gui=readFileSync('lib/gui.mira','utf8')+'\n';
+ const source=gui+
+  'View Factory (S) := (S) -> View (S); '+
+  'wrap (S): :: (View (S)) -> View (S); wrap: child = column: [child]; '+
+  'counter: n (Number) -> View (Number) = wrap: (button: "+1", update: {old | old+1}); '+
+  'factory (View Factory (Number)) = (counter: _); '+
+  'result (View (No State)) = state: 0, view: factory;';
+ const t=check(source);
+ assert.equal(t.result,'#GUI.View (#GUI.NoState)');
+ assert.equal(t.factory,'(Number) -> #GUI.View (Number)');
+ assert.match(t['wrap:'],/#GUI.View/);
+ for(const bad of [
+  'fake (View (Number)) = {type:"text", text:"forged"};',
+  'fake (View (Number)) = 42;',
+  'fake (View (No State)) = button: "bad", update: {old | old};',
+  'wrong: n (Number) -> View (Text) = button: "bad", update: {old | old+1};',
+  'bad (View) = text: "x";',
+  'bad (View (Number,Text)) = text: "x";',
+  'fake (View (Number)) = text: "x"; result = fake ~ type;',
+  'bad (View (Number)) = text: "x"; result (~ View (Number)) = bad;',
+  'bad (S): n (S) -> View (S) = button: "bad", update: {old | old};'
+ ])assert.throws(()=>check(gui+bad),undefined,bad);
+ assert.equal(check('View :: Text; value (View) = "old application";').value,'View');
+ assert.equal(check('No State := Number; value (No State) = 2;').value,'Number');
+});
+
+test('explicit View contracts cross module interfaces without introducing a nominal declaration',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-view-contract-'));
+ try{
+  const app=join(dir,'App.mira');
+  writeFileSync(join(dir,'Layout.mira'),'module Layout; interface pass (S): :: (View (S)) -> View (S); implementation pass: child = child;');
+  writeFileSync(app,'module App; interface forward (S): :: (View (S)) -> View (S); import Layout {pass: ;}; implementation forward: child = pass: child;');
+  const r=spawnSync('node',['dist/mira.cjs',app,'--interfaces'],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);
+  const report=JSON.parse(r.stdout).interfaces;
+  const surface=report.find(x=>x.module==='Layout').surface;
+  assert.deepEqual(surface.types,[]);
+  const signature=surface.symbols.find(x=>x.name==='pass:').schema;
+  assert.equal(signature.parameters[0].kind,'Opaque');assert.equal(signature.parameters[0].name,'#GUI.View');
+  assert.deepEqual(signature.parameters[0],signature.result);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });

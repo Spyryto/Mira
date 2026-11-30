@@ -19,6 +19,14 @@ class GuiTypes {
         return (source.length >= libraryLength && matches(source.substr(0,libraryLength)))
             || (source.length >= previousLength && matches(source.substr(0,previousLength)));
 
+    // Expose a type name, never a constructor or a structural representation.
+    // TypeParser uses the ordinary parametric opaque template substitution.
+    public static function annotation(name:String):Null<Type> return switch (name) {
+        case "View": view(Variable(-1));
+        case "No State": root();
+        default: null;
+    };
+
     public static function view(state:Type):Type return OpaqueType("#GUI.View",[state]);
     public static function root():Type return OpaqueType("#GUI.NoState",[]);
     public static function renderType():Type {

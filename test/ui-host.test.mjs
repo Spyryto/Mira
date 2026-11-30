@@ -1458,3 +1458,28 @@ test('GUI callback aliases: catalog form mounts, keeps controlled nodes and upda
  assert.equal(findAll(root,'input')[0],input);assert.equal(findAll(root,'input')[1],checkbox);
  assert.deepEqual(errors,[]);
 });
+
+test('GUI explicit View annotations preserve output and state ownership on both targets',()=>{
+ const header='import "lib/gui.mira";\n';
+ const body='View Factory (S) := (S) -> View (S); wrap (S): :: (View (S)) -> View (S); wrap: child = column: [child]; counter: n (Number) -> View (Number) = wrap: (button: "+1", update: {old | old+1}); factory (View Factory (Number)) = (counter: _); app (View (No State)) = state: 0, view: factory; render app;';
+ for(const target of ['js','php']){
+  const typed=compiler.compile(header+body,target,manifest,false,undefined,true);
+  assert.equal(typed.ok,true,typed.message);
+  assert.equal(typed.output,compiler.compile(header+body,target,manifest).output);
+  for(const bad of [
+   'fake (View (Number)) = {type:"button", label:"forged"};',
+   'root (View (No State)) = button: "bad", update: {old | old}; render root;',
+   'child: n (Number) -> View (Number) = button: "bad", update: {old | old+1}; render (child: 0);',
+   'child: n (Text) -> View (Text) = text: n; render (state: 0, view: (child: _));',
+   'fake (View (Number)) = validate: ({type:"text",text:"fake"}), as: (View (Number)), then: {v | v}, else: {e | text: e};'
+  ])assert.equal(compiler.compile(header+bad,target,manifest,false,undefined,true).ok,false,bad);
+ }
+ const {root,host,errors}=setup();
+ const compiled=compiler.compile(header+body,'js',manifest,false,undefined,true);
+ runInNewContext(compiled.output,{__miraHost:host});
+ const button=findButtons(root)[0];assert.ok(button);button.click();
+ assert.equal(findButtons(root)[0],button);assert.deepEqual(errors,[]);
+ // A source annotation is not a trust grant for a modified GUI library.
+ const tampered=readFileSync(resolve(site,'../../lib/gui.mira'),'utf8').replace('type: "column"','type: "forged"');
+ assert.equal(compiler.compile(header+body,'js',manifest,false,JSON.stringify({'lib/gui.mira':tampered}),true).ok,false);
+});
