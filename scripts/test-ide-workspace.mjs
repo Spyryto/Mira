@@ -27,5 +27,5 @@ console.log('Verified multifile persistence, real compiler module map, JS/PHP mo
 const original=JSON.stringify(w);
 const recovered=recoverWorkbench(w,'result = 42;');assert.equal(recovered.active,'Workbench.mira');assert.equal(get(recovered,recovered.active).source,'result = 42;');assert.equal(JSON.stringify(w),original);
 assert.deepEqual(recoverWorkbench(recovered,'result = 42;'),recovered);
-const second=recoverWorkbench(recovered,'result = 43;');assert.equal(second.active,'Workbench 2.mira');assert.equal(get(second,'Workbench.mira').source,'result = 42;');
+const second=recoverWorkbench(recovered,'result = 43;');assert.equal(second.active,'Workbench_2.mira');assert.equal(get(second,'Workbench.mira').source,'result = 42;');
 for(const target of ['js','php']){const built=c.MiraStudioCompiler.compile(get(w,w.active).source,target,null,true,modules,true);assert.equal(built.ok,true,built.message);assert.equal(built.resultBinding,'__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase());}
