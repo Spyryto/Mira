@@ -201,6 +201,24 @@ try{
   assert.match(await page.locator('.cm-content').textContent(),/result = 99/);
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'result = 99;');
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
+  // A second tab changes the stored project. The first tab must not overwrite it.
+  const second=await page.context().newPage();
+  const originalBytes=await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1'));
+  await second.goto(page.url());
+  await second.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await second.locator('.cm-content').press('Control+End');
+  await second.locator('.cm-content').press('Enter');
+  await second.locator('.cm-content').pressSequentially('# other tab');
+  await page.locator('#save-state[data-state="error"]').waitFor();
+  const otherBytes=await second.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1'));
+  assert.notEqual(otherBytes,originalBytes);
+  await editor.press('Control+s');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),otherBytes);
+  await second.close();
+  // Restore fixture explicitly to continue exercising the retry case.
+  await page.evaluate(bytes=>localStorage.setItem('mira-ide:workspace:v1',bytes),originalBytes);
+  await editor.press('Control+s');
+  await page.locator('#save-state[data-state="saved"]').waitFor();
   // Simulate an unavailable browser store; the editor remains usable and warns
   // even when the Workspace panel is closed. Ctrl+S retries after recovery.
   await page.evaluate(()=>{
