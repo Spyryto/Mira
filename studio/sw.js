@@ -102,9 +102,16 @@ const ASSETS = [
   './icon-512.png'
 ];
 
+// Match the versioned Theme Lab dependency URLs emitted by the build.
+const THEME_ASSETS = [
+  './mira-theme.css', './mira-native-theme.css', './cozy-palette.js',
+  './compiler.js', './ui-host.js', './gui-specialize.js', './theme-lab.js',
+  './lab-highlight.css', './lab-highlight.js'
+].map(path => path + '?v=__CACHE_VERSION__');
+
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(ASSETS))
+    caches.open(CACHE).then(cache => cache.addAll([...ASSETS, ...THEME_ASSETS].map(path => new Request(path, {cache:'reload'}))))
   );
 });
 
@@ -171,7 +178,7 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith(
-    caches.match(request).then(hit => hit || fetch(request).then(response => {
+    caches.open(CACHE).then(cache => cache.match(request)).then(hit => hit || fetch(request).then(response => {
       if (response.ok) {
         const copy = response.clone();
         caches.open(CACHE).then(cache => cache.put(request, copy));
