@@ -21,10 +21,10 @@ class PublicSignature {
         this.result = result;
     }
 
-    public static function read(tokens:Array<Token>,names:Map<String,Type>):PublicSignature {
+    public static function read(tokens:Array<Token>,names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):PublicSignature {
         final marker = DefinitionParser.topLevel(tokens,"::");
         if (marker < 0) {
-            final value = DefinitionParser.annotatedName(tokens,names);
+            final value = DefinitionParser.annotatedName(tokens,names,aliases);
             if (value.type == null) throw new MiraError("Expected public value annotation",tokens[0]);
             return new PublicSignature(value.name,tokens[0],[],[],value.type);
         }
@@ -35,7 +35,7 @@ class PublicSignature {
         final opening = DefinitionParser.topLevel(first,"(");
         var generics:Array<String> = [];
         if (opening >= 0) {
-            final generic = DefinitionParser.typeHeader(first,names);
+            final generic = DefinitionParser.typeHeader(first,names,aliases);
             generics = generic.parameters;
             names = names.copy();
             for (i in 0...generics.length) names.set(generics[i],Variable(-i-1));
@@ -43,14 +43,27 @@ class PublicSignature {
         }
         final name = ModuleSections.reference(header);
         final signature = tokens.slice(marker+1);
+        // A complete transparent alias can name the entire function type.
+        // Keep the existing tuple parser for explicit contracts, including
+        // the existing per-parameter refinement syntax.
+        if (aliases != null && signature.length > 0 && !signature[0].isSymbol("(")) {
+            final type = new TypeParser(signature,signature[0],names,true,null,aliases).parse();
+            switch (type) {
+                case FunctionType(parameters,result):
+                    if (parameters.length != name.split(":").length-1)
+                        throw new MiraError("Signature arity mismatch for " + name,tokens[0]);
+                    return new PublicSignature(name,tokens[0],generics,parameters,result);
+                default: throw new MiraError("Expected function type for selector " + name,tokens[marker]);
+            }
+        }
         final arrow = DefinitionParser.topLevel(signature,"->");
         if (arrow < 3 || !signature[0].isSymbol("(") || !signature[arrow-1].isSymbol(")") || arrow == signature.length-1)
             throw new MiraError("Expected (parameter types) -> result type",tokens[marker]);
         final parameters = [for (part in DefinitionParser.splitHeader(signature.slice(1,arrow-1)))
-            new TypeParser(part,part[0],names).parse()];
+            new TypeParser(part,part[0],names,true,null,aliases).parse()];
         if (parameters.length != name.split(":").length-1)
             throw new MiraError("Public signature arity mismatch for " + name,tokens[0]);
-        final result = new TypeParser(signature.slice(arrow+1),signature[arrow],names).parse();
+        final result = new TypeParser(signature.slice(arrow+1),signature[arrow],names,true,null,aliases).parse();
         return new PublicSignature(name,tokens[0],generics,parameters,result);
     }
 
@@ -93,22 +106,23 @@ class PublicSignature {
         return true;
     }
 
-    public function apply(d:Definition):Void {
+    public function apply(d:Definition,isPublic:Bool = true):Void {
+        final kind = isPublic ? "public signature" : "separate signature";
         if (d.parameters.length != parameters.length)
-            throw new MiraError("Public signature arity mismatch for " + name,origin);
+            throw new MiraError("Signature arity mismatch for " + name,origin);
         if (d.typeParameters.length > 0 && d.typeParameters.length != typeParameters.length)
-            throw new MiraError("Implementation type parameter count conflicts with public signature " + name,d.origin);
+            throw new MiraError("Implementation type parameter count conflicts with " + kind + " " + name,d.origin);
         for (i in 0...parameters.length) {
             final annotation = d.parameterAnnotations[i];
             if (annotation != null && !same(annotation,parameters[i]))
-                throw new MiraError("Implementation parameter annotation conflicts with public signature " + name,d.parameterOrigins[i]);
+                throw new MiraError("Implementation parameter annotation conflicts with " + kind + " " + name,d.parameterOrigins[i]);
         }
         if (d.resultAnnotation != null && !same(d.resultAnnotation,result))
-            throw new MiraError("Implementation result annotation conflicts with public signature " + name,d.resultAnnotationOrigin);
+            throw new MiraError("Implementation result annotation conflicts with " + kind + " " + name,d.resultAnnotationOrigin);
         d.parameterAnnotations = [for (parameter in parameters) parameter];
         d.resultAnnotation = result;
         d.resultAnnotationOrigin = origin;
         d.typeParameters = typeParameters.copy();
-        d.hasPublicSignature = true;
+        if (isPublic) d.hasPublicSignature = true;
     }
 }

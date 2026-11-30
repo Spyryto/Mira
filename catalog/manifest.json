@@ -35,7 +35,8 @@
         "cash-discount",
         "scale-estimate",
         "function-type-annotations",
-        "transparent-type-aliases"
+        "transparent-type-aliases",
+        "separate-function-signatures"
       ],
       "since": "0.1"
     },
@@ -1808,6 +1809,14 @@
       "description": "Un nome per una firma di funzione senza introdurre un nuovo tipo nominale.",
       "expect": {"kind": "result", "value": [3, 7]},
       "path": "catalog/examples/transparent-type-aliases.mira"
+    },
+    {
+      "feature": "functions",
+      "id": "separate-function-signatures",
+      "title": "Firma separata dal corpo",
+      "description": "Contratto generico con un alias di callback, indipendente dai nomi dei parametri.",
+      "expect": {"kind": "result", "value": 12},
+      "path": "catalog/examples/separate-function-signatures.mira"
     }
   ],
   "additionalCapabilities": [

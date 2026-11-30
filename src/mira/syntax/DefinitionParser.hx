@@ -11,6 +11,8 @@ class DefinitionParser {
         if (names == null) names = new Map<String,Type>();
         if (aliases == null) aliases = new Map<String,AliasTemplate>();
         final definitions:Array<Definition> = [];
+        final signatures:Array<PublicSignature> = [];
+        final signatureNames = new Map<String,Bool>();
         var start = 0;
         var index = 0;
         final brackets:Array<String> = [];
@@ -44,6 +46,14 @@ class DefinitionParser {
                         for (i in 0...header.parameters.length) local.set(header.parameters[i],Variable(-i-1));
                         final body = new TypeParser(segment.slice(aliasMarker+1),segment[aliasMarker+1],local,false,null,aliases).parse();
                         aliases.set(header.name,{arity:header.parameters.length,body:body});
+                    } else if (marker > 0 && topLevel(segment.slice(0,marker),":") >= 0) {
+                        if (modulePath != null)
+                            throw new MiraError("Separate implementation signatures are currently supported only in flat programs",segment[marker]);
+                        final signature = PublicSignature.read(segment,names,aliases);
+                        if (signatureNames.exists(signature.name))
+                            throw new MiraError("Duplicate separate signature " + signature.name,signature.origin);
+                        signatureNames.set(signature.name,true);
+                        signatures.push(signature);
                     } else if (marker >= 0) {
                         if (marker == 0 || marker == segment.length-1)
                             throw new MiraError("Expected name :: Type",segment[marker]);
@@ -83,6 +93,24 @@ class DefinitionParser {
         if (start != index) {
             throw new MiraError("Expected ; after definition", tokens[index - 1]);
         }
+        // Match only declarations from this source unit. A signature adds
+        // annotations to an ordinary definition; it is not a declaration
+        // of a new value and cannot accidentally annotate an imported body.
+        if (signatures.length > 0) {
+            final byName = new Map<String,Definition>();
+            for (d in definitions) if (d.isFunction()) {
+                final name = d.selector();
+                if (byName.exists(name) && signatureNames.exists(name))
+                    throw new MiraError("Duplicate implementation for separate signature " + name,d.origin);
+                byName.set(name,d);
+            }
+            for (signature in signatures) {
+                final d = byName.get(signature.name);
+                if (d == null || d.body != null)
+                    throw new MiraError("Missing implementation for separate signature " + signature.name,signature.origin);
+                signature.apply(d,false);
+            }
+        }
         return definitions;
     }
 
@@ -99,7 +127,7 @@ class DefinitionParser {
             else if (depth == 0 && t.isSymbol(";")) {
                 final item = tokens.slice(start,i);
                 final marker = topLevel(item,"::");
-                if (marker > 0) {
+                if (marker > 0 && topLevel(item.slice(0,marker),":") < 0) {
                     final header = typeHeader(item.slice(0,marker),new Map<String,Type>());
                     result.set(header.name,header.parameters.length);
                 }
