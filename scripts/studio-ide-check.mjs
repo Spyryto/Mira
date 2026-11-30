@@ -52,7 +52,7 @@ try{
   assert.equal(await page.locator('#studio-theme').inputValue(),'Notturno');
   await page.locator('#studio-theme').selectOption('Prisma');
   assert.equal(await page.locator('#studio-density').inputValue(),name==='phone'?'Compatta':'Normale');
-  await page.evaluate(()=>{window.densityEditor=document.querySelector('.cm-editor');});
+  await page.evaluate(()=>{window.densityEditor=document.querySelector('.cm-editor');window.originalWorkspaceAction=document.querySelector('#new-file');});
   await page.locator('#studio-density').selectOption('Comoda');
   assert.equal(await page.locator('#ide-layout>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),'14px');
   assert.equal(await page.evaluate(()=>window.densityEditor===document.querySelector('.cm-editor')),true);
