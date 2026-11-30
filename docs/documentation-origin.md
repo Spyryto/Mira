@@ -8,10 +8,10 @@
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
 | Generata automaticamente dal tooling | 33.659 | 28,1% | 4 |
-| Redatta con assistenza IA (dichiarata) | 76.763 | 64,1% | 25 |
+| Redatta con assistenza IA (dichiarata) | 76.898 | 64,1% | 25 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9316 | 7,8% | 3 |
-| **Totale** | **119.738** | **100%** | **31** |
+| **Totale** | **119.873** | **100%** | **31** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -48,7 +48,7 @@ arrotondamenti).
 | [`docs/studio-ide.md`](../docs/studio-ide.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 4617 | — |
 | [`docs/studio.md`](../docs/studio.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 6288 | — |
 | [`docs/syntax.md`](../docs/syntax.md) | Intero documento | Provenienza non verificata | 1838 | — |
-| [`docs/theme.md`](../docs/theme.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1048 | — |
+| [`docs/theme.md`](../docs/theme.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1183 | — |
 | [`docs/type-checker.md`](../docs/type-checker.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 9850 | — |
 | [`docs/type-representation.md`](../docs/type-representation.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7120 | — |
 | [`docs/usage-index.md`](../docs/usage-index.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 756 | — |
@@ -94,5 +94,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **885.832 byte UTF-8**,
+Dimensione totale classificata: **886.709 byte UTF-8**,
 in **31 documenti** e **32 sezioni attribuite**.
