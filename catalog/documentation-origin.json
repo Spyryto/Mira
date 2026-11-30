@@ -124,6 +124,10 @@
     "docs/usage-index.md": {
       "kind": "ai_assisted",
       "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
+    },
+    "docs/knowledge/trajectory.md": {
+      "kind": "ai_assisted",
+      "note": "Ricostruzione editoriale da discussioni recuperabili, documentazione tecnica e metadati PR 177–203; non trascrizione integrale."
     }
   },
   "generatedSections": {

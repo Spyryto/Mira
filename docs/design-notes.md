@@ -783,3 +783,7 @@ Si estrae la parte comune a JSON e RPC in runtime/js/typed-data.js e runtime/php
 ## Projection Lab — direzione concordata (27 novembre 2026)
 
 Vedi il documento [Proiezione strutturale, UX e dogfooding](projection-editor.md) per l'editing diretto dell'AST, la proiezione HTML, gli snippet semantici e i typed holes, la navigazione, il toolkit grafico e i criteri ergonomici. La persistenza primaria AST/JSON/database resta una scelta aperta. Si tratta di una direzione progettuale, non di funzionalità implementate.
+
+## 30 novembre — Knowledge Graph, Core Library e astrazioni statiche
+
+Il [capitolo trasversale](knowledge/trajectory.md) ricostruisce il ciclo dal grafo scritto in Mira alla libreria nativa di liste/indici, allo Usage Index e ai tipi funzione, alias, firme separate, contratti GUI e vincoli generici. Integra le motivazioni, le alternative non adottate e i limiti del lavoro. Le PR 177–203 sono consultabili nell'Atlante e nei Percorsi; #203 rimane aperta alla fotografia. Non è una nuova versione del linguaggio.
