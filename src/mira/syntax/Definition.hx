@@ -19,6 +19,8 @@ class Definition {
     public var guiPrimitive:Bool = false;
     public var importedGlobals:Array<String> = [];
     public var typeParameters:Array<String> = [];
+    // Declaration-local predicates, aligned with typeParameters.
+    public var typeConstraints:Array<Array<String>> = [];
     public var parameterAnnotations:Array<Null<Type>> = [];
     public var resultAnnotation:Null<Type> = null;
     public var resultAnnotationOrigin:Null<Token> = null;
@@ -58,6 +60,7 @@ class Definition {
         d.isAbstractContract = isAbstractContract;
         d.importedGlobals = importedGlobals;
         d.typeParameters = typeParameters;
+        d.typeConstraints = typeConstraints;
         d.parameterAnnotations = parameterAnnotations;
         d.resultAnnotation = resultAnnotation;
         d.resultAnnotationOrigin = resultAnnotationOrigin;

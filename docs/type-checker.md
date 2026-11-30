@@ -1379,3 +1379,63 @@ concreto. I report conservano i nomi canonici #GUI.View e
 #GUI.NoState; il sistema GUI legacy resta piatto e non viene
 migrato a moduli da questo incremento. Il catalogo aggiorna
 l'esempio Transizioni e binding tipizzati con firme esplicite.
+
+## Vincoli espliciti dei parametri di funzione
+
+Un parametro può dichiarare uno dei predicati già presenti nel checker,
+con `where` dentro l'elenco dei parametri di tipo:
+
+```mira
+same (T where ScalarEq): left (T), as: right (T) -> Boolean =
+  left == right;
+
+action button (S where GUI state): update: ::
+  (Text, Transition (S)) -> View (S);
+
+action button: caption, update: transition =
+  button: caption, update: transition;
+```
+
+ScalarEq consente il confronto scalare nei domini già supportati dal
+checker; GUI state esclude il marcatore No State. Un parametro rigido
+può usare soltanto i predicati dichiarati; il corpo non può assumere
+implicitamente ulteriori proprietà. Ogni istanziazione eredita
+l'obbligo, anche attraverso chiamate generiche, firme pubbliche e
+contratti indipendenti. Le annotazioni inline e separate eventualmente
+compresenti devono concordare anche sui predicati. La superficie
+pubblica riusa i campi scalarEq e guiState dello schema delle variabili.
+Nessun nuovo Type, dizionario, dispatch o wrapper runtime.
+
+I predicati possono essere congiunti con AND, per esempio
+`S where ScalarEq AND GUI state`: il checker deve dimostrare entrambe
+le proprietà, anche per un componente grafico generico che confronta
+stato corrente e stato desiderato. L'ordine non è significativo,
+i duplicati sono errori, la superficie pubblica canonica e il suo
+fingerprint non dipendono dall'ordine scritto. OR e NOT non fanno
+parte di questa grammatica. Le dichiarazioni senza where e
+l'inferenza mantengono la semantica precedente.
+
+Non sono ancora supportati predicati definiti dall'utente o vincoli
+sui parametri di alias e tipi nominali.
+
+### Prossimo passo: predicati definiti in Mira (proposta)
+
+Separare la dichiarazione di un predicato sui tipi da un normale
+alias di tipo e da una funzione che restituisce Boolean.
+Un primo predicato utente potrebbe essere un nome per una
+congiunzione di proprietà, espansa prima dell'inferenza nello stesso
+insieme canonico usato da AND. Non deve creare una nuova identità,
+una funzione runtime o un dizionario di metodi. La sintassi della
+dichiarazione e il suo export/import non sono ancora stabiliti.
+
+Prima di introdurre un valutatore di programmi a compile time,
+individuare un'esigenza reale che non sia già coperta dai due
+predicati primitivi. Un predicato strutturale come "possiede un
+campo id di tipo K" richiederebbe una regola di prova sul tipo
+astratto, non un controllo di un valore concreto; una proprietà
+di valori come "maggiore di zero" appartiene invece ai refinement.
+Una futura composizione con OR richiederebbe gestione esplicita
+delle disgiunzioni e delle implicazioni, non una scelta arbitraria
+di un ramo. Errori, cicli, visibilità e fingerprint sono requisiti
+prima dell'esportazione modulare. Nessuna esecuzione arbitraria
+né estensione al runtime in questo incremento.

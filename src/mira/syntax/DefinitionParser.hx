@@ -135,7 +135,7 @@ class DefinitionParser {
     }
 
     // Parameter names are lexical to a sum declaration, not global type names.
-    public static function typeHeader(tokens:Array<Token>,names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):{name:String,parameters:Array<String>} {
+    public static function typeHeader(tokens:Array<Token>,names:Map<String,Type>,?aliases:Map<String,AliasTemplate>,?constraints:Array<Array<String>>):{name:String,parameters:Array<String>} {
         final opening = topLevel(tokens,"(");
         if (opening < 0) return {name:readWords(tokens),parameters:[]};
         final name = readWords(tokens.slice(0,opening));
@@ -145,14 +145,39 @@ class DefinitionParser {
         final arguments = tokens.slice(opening + 1,tokens.length-1);
         if (arguments.length == 0) throw new MiraError("Expected type parameter",tokens[opening]);
         for (part in splitHeader(arguments)) {
-            final parameter = readWords(part);
-            for (word in part) if (word.value == "where")
-                throw new MiraError("Invalid or duplicate type parameter " + parameter,word);
+            final predicates:Array<String> = [];
+            var where = -1;
+            for (i in 0...part.length) if (part[i].kind == Word && part[i].value == "where") {
+                if (where >= 0) throw new MiraError("Duplicate where in type parameter",part[i]);
+                where = i;
+            }
+            if (where >= 0) {
+                if (constraints == null)
+                    throw new MiraError("Invalid or duplicate type parameter: constraints are currently supported only on functions",part[where]);
+                if (where == 0 || where == part.length-1)
+                    throw new MiraError("Expected type parameter and predicate around where",part[where]);
+                var start = where+1;
+                // AND is the existing logical symbol, not part of a predicate name.
+                for (i in start...part.length+1) if (i == part.length || part[i].isSymbol("AND")) {
+                    if (i == start) throw new MiraError("Expected predicate after where or AND",part[i-1]);
+                    final predicate = readWords(part.slice(start,i));
+                    if (predicate != "GUI state" && predicate != "ScalarEq")
+                        throw new MiraError("Unknown type parameter constraint " + predicate,part[start]);
+                    if (predicates.indexOf(predicate) >= 0)
+                        throw new MiraError("Duplicate type parameter constraint " + predicate,part[start]);
+                    predicates.push(predicate);
+                    start = i+1;
+                }
+                // Canonical order: contracts compare sets, not spelling order.
+                predicates.sort(Reflect.compare);
+            }
+            final parameter = readWords(where < 0 ? part : part.slice(0,where));
             if (parameter == "_" || names.exists(parameter) || (aliases != null && aliases.exists(parameter))
                 || ["Number","Integer","Text","Boolean"].indexOf(parameter) >= 0
                 || parameter == name || parameters.indexOf(parameter) >= 0)
                 throw new MiraError("Invalid or duplicate type parameter " + parameter,part[0]);
             parameters.push(parameter);
+            if (constraints != null) constraints.push(predicates);
         }
         return {name:name,parameters:parameters};
     }
@@ -273,11 +298,12 @@ class DefinitionParser {
         // Explicit generics belong to the first selector label, not to its identity.
         final colon = topLevel(header,":");
         final typeParameters:Array<String> = [];
+        final typeConstraints:Array<Array<String>> = [];
         if (colon >= 0) {
             final first = header.slice(0,colon);
             final opening = topLevel(first,"(");
             if (opening >= 0) {
-                final generic = typeHeader(first,names,aliases);
+                final generic = typeHeader(first,names,aliases,typeConstraints);
                 names = names.copy();
                 for (i in 0...generic.parameters.length) {
                     final parameter = generic.parameters[i];
@@ -329,6 +355,7 @@ class DefinitionParser {
             if (resultType == null || Lambda.exists(annotations, a -> a == null))
                 throw new MiraError("Explicit generic functions require all parameter and result annotations",tokens[0]);
             d.typeParameters = typeParameters;
+            d.typeConstraints = typeConstraints;
         }
         d.parameterAnnotations = annotations;
         d.resultAnnotation = resultType;

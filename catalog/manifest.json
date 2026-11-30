@@ -36,7 +36,8 @@
         "scale-estimate",
         "function-type-annotations",
         "transparent-type-aliases",
-        "separate-function-signatures"
+        "separate-function-signatures",
+        "explicit-generic-constraints"
       ],
       "since": "0.1"
     },
@@ -1839,6 +1840,21 @@
       "expect": {
         "kind": "ui",
         "description": "Aggiorna ore, allievo e stato del pagamento."
+      }
+    },
+    {
+      "id": "explicit-generic-constraints",
+      "feature": "functions",
+      "title": "Vincoli generici espliciti",
+      "description": "ScalarEq dichiara il requisito di uguaglianza scalare e lo propaga a una funzione generica.",
+      "path": "catalog/examples/explicit-generic-constraints.mira",
+      "expect": {
+        "kind": "result",
+        "value": {
+          "numbers": true,
+          "texts": false,
+          "booleans": true
+        }
       }
     }
   ],

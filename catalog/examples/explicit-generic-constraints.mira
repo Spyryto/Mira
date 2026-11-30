@@ -1,0 +1,8 @@
+same (T where ScalarEq): left (T), as: right (T) -> Boolean =
+  left == right;
+
+same again (T where ScalarEq): as: :: (T, T) -> Boolean;
+
+same again: left, as: right = same: left, as: right;
+
+result = {numbers: (same again: 3, as: 3), texts: (same again: "Mira", as: "Nail"), booleans: (same: true, as: true)};

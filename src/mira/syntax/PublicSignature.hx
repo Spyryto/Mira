@@ -10,13 +10,15 @@ class PublicSignature {
     public final name:String;
     public final origin:Token;
     public final typeParameters:Array<String>;
+    public final typeConstraints:Array<Array<String>>;
     public final parameters:Array<Type>;
     public final result:Type;
 
-    public function new(name:String,origin:Token,typeParameters:Array<String>,parameters:Array<Type>,result:Type) {
+    public function new(name:String,origin:Token,typeParameters:Array<String>,parameters:Array<Type>,result:Type,?constraints:Array<Array<String>>) {
         this.name = name;
         this.origin = origin;
         this.typeParameters = typeParameters;
+        this.typeConstraints = constraints == null ? [] : constraints;
         this.parameters = parameters;
         this.result = result;
     }
@@ -34,8 +36,9 @@ class PublicSignature {
         final first = header.slice(0,colon);
         final opening = DefinitionParser.topLevel(first,"(");
         var generics:Array<String> = [];
+        final constraints:Array<Array<String>> = [];
         if (opening >= 0) {
-            final generic = DefinitionParser.typeHeader(first,names,aliases);
+            final generic = DefinitionParser.typeHeader(first,names,aliases,constraints);
             generics = generic.parameters;
             names = names.copy();
             for (i in 0...generics.length) names.set(generics[i],Variable(-i-1));
@@ -52,7 +55,7 @@ class PublicSignature {
                 case FunctionType(parameters,result):
                     if (parameters.length != name.split(":").length-1)
                         throw new MiraError("Signature arity mismatch for " + name,tokens[0]);
-                    return new PublicSignature(name,tokens[0],generics,parameters,result);
+                    return new PublicSignature(name,tokens[0],generics,parameters,result,constraints);
                 default: throw new MiraError("Expected function type for selector " + name,tokens[marker]);
             }
         }
@@ -64,7 +67,7 @@ class PublicSignature {
         if (parameters.length != name.split(":").length-1)
             throw new MiraError("Public signature arity mismatch for " + name,tokens[0]);
         final result = new TypeParser(signature.slice(arrow+1),signature[arrow],names,true,null,aliases).parse();
-        return new PublicSignature(name,tokens[0],generics,parameters,result);
+        return new PublicSignature(name,tokens[0],generics,parameters,result,constraints);
     }
 
     // Exact equality of written annotations, not assignability. Nominal
@@ -112,6 +115,9 @@ class PublicSignature {
             throw new MiraError("Signature arity mismatch for " + name,origin);
         if (d.typeParameters.length > 0 && d.typeParameters.length != typeParameters.length)
             throw new MiraError("Implementation type parameter count conflicts with " + kind + " " + name,d.origin);
+        if (d.typeParameters.length > 0) for (i in 0...typeParameters.length)
+            if (d.typeConstraints[i].join(" AND ") != typeConstraints[i].join(" AND "))
+                throw new MiraError("Implementation type parameter constraint conflicts with " + kind + " " + name,d.origin);
         for (i in 0...parameters.length) {
             final annotation = d.parameterAnnotations[i];
             if (annotation != null && !same(annotation,parameters[i]))
@@ -123,6 +129,7 @@ class PublicSignature {
         d.resultAnnotation = result;
         d.resultAnnotationOrigin = origin;
         d.typeParameters = typeParameters.copy();
+        d.typeConstraints = typeConstraints.copy();
         if (isPublic) d.hasPublicSignature = true;
     }
 }

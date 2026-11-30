@@ -3118,3 +3118,75 @@ test('explicit View contracts cross module interfaces without introducing a nomi
   assert.deepEqual(signature.parameters[0],signature.result);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test('declared scalar predicates: explicit, separate and transitive constraints',()=>{
+ const source="same (T where ScalarEq): left (T), as: right (T) -> Boolean =\n  left == right;\n\nsame again (T where ScalarEq): as: :: (T, T) -> Boolean;\n\nsame again: left, as: right = same: left, as: right;\n\nresult = {numbers: (same again: 3, as: 3), texts: (same again: \"Mira\", as: \"Nail\"), booleans: (same: true, as: true)};\n";
+ const types=check(source);
+ assert.match(types['same:as:'],/ScalarEq/);assert.match(types['same again:as:'],/ScalarEq/);
+ for(const bad of [
+  source+'bad = same: {x:1}, as: {x:1};',
+  'same (T): left (T), as: right (T) -> Boolean = left == right;',
+  'same (T where Unknown): x (T) -> T = x;',
+  'P (T where ScalarEq) := (T) -> Boolean;',
+  'Pair (T where ScalarEq) :: {item:T};',
+  'same (T where ScalarEq): :: (T) -> T; same (T): x (T) -> T = x;',
+  'same (T where ScalarEq): :: (T) -> T; same (T where GUI state): x (T) -> T = x;',
+  'same (T where ScalarEq): x (T) -> T = x; wrong (T): x (T) -> T = same: x;'
+ ])assert.throws(()=>check(bad),undefined,bad);
+});
+
+test('declared predicates survive independent and implemented module contracts',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-generic-predicates-'));
+ try{
+  const app=join(dir,'App.mira'),lib=join(dir,'Equality.mira');
+  const header='module Equality; interface same (T where ScalarEq): as: :: (T,T) -> Boolean;';
+  const source='module App; import Equality {same: as: ;}; result = same: 3, as: 3;';
+  writeFileSync(app,source);
+  const run=(...args)=>spawnSync('node',['dist/mira.cjs',app,...args],{encoding:'utf8'});
+  for(const implementation of ['', ' implementation same: x, as: y = x == y;']){
+   writeFileSync(lib,header+implementation);
+   const r=run('--interfaces');assert.equal(r.status,0,r.stderr);
+   const report=JSON.parse(r.stdout).interfaces.find(x=>x.module==='Equality');
+   const schema=report.surface.symbols.find(x=>x.name==='same:as:').schema;
+   assert.equal(schema.parameters[0].scalarEq,true);
+   writeFileSync(app,source.replace('3, as: 3','{x:1}, as: {x:1}'));
+   assert.notEqual(run('--interfaces').status,0);
+   writeFileSync(app,source);
+  }
+  writeFileSync(lib,header+' implementation same (T): x (T), as: y (T) -> Boolean = true;');
+  const bad=run('--check');assert.notEqual(bad.status,0);assert.match(bad.stderr,/constraint conflicts/);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('conjunctions of type predicates are canonical, scoped and propagated',()=>{
+ const source='same (T where ScalarEq AND GUI state): as: :: (T,T) -> Boolean; same (T where GUI state AND ScalarEq): x (T), as: y (T) -> Boolean = x == y; result = same: "Mira", as: "Mira";';
+ const types=check(source);assert.match(types['same:as:'],/ScalarEq/);assert.match(types['same:as:'],/GUI state/);
+ for(const bad of [
+  source+'bad = same: {x:1}, as: {x:1};',
+  'same (T where ScalarEq AND): x (T) -> T = x;',
+  'same (T where AND ScalarEq): x (T) -> T = x;',
+  'same (T where ScalarEq AND ScalarEq): x (T) -> T = x;',
+  'same (T where ScalarEq OR GUI state): x (T) -> T = x;',
+  'same (T where ScalarEq AND Missing): x (T) -> T = x;',
+  'same (T where ScalarEq AND GUI state): :: (T) -> T; same (T where ScalarEq): x (T) -> T = x;',
+  'same (T where ScalarEq AND GUI state): x (T) -> T = x; bad (T where GUI state): x (T) -> T = same: x;'
+ ])assert.throws(()=>check(bad),undefined,bad);
+});
+
+test('reordering conjuncts leaves public interface fingerprints identical',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-constraint-order-'));
+ try{
+  const app=join(dir,'App.mira'),lib=join(dir,'Equality.mira');
+  writeFileSync(app,'module App; import Equality {same: as: ;}; result = same: 3, as: 3;');
+  const get=predicate=>{
+   writeFileSync(lib,'module Equality; interface same (T where '+predicate+'): as: :: (T,T) -> Boolean; implementation same: x, as: y = x == y;');
+   const r=spawnSync('node',['dist/mira.cjs',app,'--interfaces'],{encoding:'utf8'});
+   assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout).interfaces.find(x=>x.module==='Equality');
+  };
+  const a=get('ScalarEq AND GUI state'),b=get('GUI state AND ScalarEq');
+  assert.equal(a.fingerprint,b.fingerprint);assert.equal(a.canonical,b.canonical);
+  const variable=a.surface.symbols.find(x=>x.name==='same:as:').schema.parameters[0];
+  assert.equal(variable.scalarEq,true);assert.equal(variable.guiState,true);
+  const c=get('ScalarEq');assert.notEqual(a.fingerprint,c.fingerprint);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
