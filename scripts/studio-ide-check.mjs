@@ -16,6 +16,8 @@ try{
  for(const [name,width,height] of [['phone',390,844],['desktop',1440,900]]){
   const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
   const page=await context.newPage();
+  page.on('pageerror',error=>console.error('IDE page error: '+error.message));
+  page.on('console',message=>{if(['error','warning'].includes(message.type()))console.log('IDE browser '+message.type()+': '+message.text());});
   await page.goto('http://127.0.0.1:'+server.address().port+'/ide.html');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['DETAILS','SECTION','DETAILS']);
@@ -102,8 +104,10 @@ try{
   const expectLines=async lines=>page.waitForFunction(expected=>Array.from(document.querySelectorAll('.cm-content > .cm-line'),line=>line.textContent).join('\n')===expected,lines.join('\n'));
   await page.getByRole('button',{name:'Indenta',exact:true}).click();
   await expectLines(indented);
+  assert.ok(Number(await page.locator('#editing-commands').getAttribute('data-undo-depth'))>0,'Indent must create an undo event');
   await page.getByRole('button',{name:'Annulla',exact:true}).click();
   await expectLines(original);
+  assert.ok(Number(await page.locator('#editing-commands').getAttribute('data-redo-depth'))>0,'Undo must create a redo event');
   await page.getByRole('button',{name:'Ripeti',exact:true}).click();
   await expectLines(indented);
   await page.getByRole('button',{name:'Disindenta',exact:true}).click();
