@@ -26,3 +26,7 @@ button{background:var(--button);border-color:var(--line)}button:hover,button.sel
 #ide-layout{display:flex;min-width:0;padding:0}
 #ide-layout>.mira-ui-row{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) minmax(210px,280px);gap:9px;padding:9px;flex:1;min-width:0;align-items:stretch}
 @media(max-width:850px){#ide-layout>.mira-ui-row{grid-template-columns:minmax(0,1fr)}}
+
+/* Ordinary Mira GUI descriptors rendered inside the native editor panel.
+   Colors are inherited from the shared theme; geometry is set in Mira. */
+#editor-commands{min-width:0;max-width:100%}#editor-commands>.mira-ui-row{display:flex}#editor-commands .mira-ui-button{white-space:normal}

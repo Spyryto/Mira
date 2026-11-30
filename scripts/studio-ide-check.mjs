@@ -18,6 +18,8 @@ try{
   await page.goto('http://127.0.0.1:'+server.address().port+'/ide.html');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['NAV','SECTION','ASIDE']);
+  assert.deepEqual(await page.locator('#editor-commands .mira-ui-button').allTextContents(),['Suggerimenti','Firma']);
+  assert.equal(await page.locator('#editor-commands>.mira-ui-row').evaluate(e=>getComputedStyle(e).gap),'6px');
   await page.locator('#run-code').click();
   await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='[\n  2,\n  4,\n  6\n]');
   await page.locator('#build-target').selectOption('php');
@@ -75,7 +77,7 @@ try{
   await editor.press('Enter');
   await page.waitForFunction(()=>document.querySelector('.cm-content').textContent.includes('invoice ~ hours'));
   await editor.press('End');await editor.press('ArrowLeft');
-  await page.locator('#signature').click();
+  await page.getByRole('button',{name:'Firma',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#inspect')?.textContent.includes('Tipo del record verificato'));
   assert.match(await page.locator('#inspect').textContent(),/Number/);
   await editor.fill(record+'client ~ ');
@@ -102,7 +104,7 @@ try{
   await editor.press('Control+End');await editor.press('Home');
   // Navigate to the final occurrence of the parameter, not its declaration.
   await editor.press('End');for(let i=0;i<7;i++)await editor.press('ArrowLeft');
-  await page.locator('#signature').click();
+  await page.getByRole('button',{name:'Firma',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#inspect')?.textContent.includes('Scope lessicale verificato'));
   assert.match(await page.locator('#inspect').textContent(),/Number/);
   await editor.fill('double: amount (Number) -> Number = am');

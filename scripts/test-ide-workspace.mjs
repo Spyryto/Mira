@@ -82,7 +82,7 @@ assert.deepEqual(chrome.links.map(x=>x.label),['Sviluppa','Impara','Conoscenza',
 assert.equal(chrome.links.filter(x=>x.active).length,1);
 assert.equal(chrome.selected.dark,true);assert.equal(chrome.fallback.name,'Prisma');
 
-const layoutSource=readFileSync('studio/ide/ide-layout.mira','utf8');
+const layoutSource=readFileSync('lib/gui-components.mira','utf8')+'\n'+readFileSync('studio/ide/ide-layout.mira','utf8');
 const layoutHost=readFileSync('studio/ide/ide-layout-host.json','utf8');
 const layoutValues=[];
 for(const target of ['js','php']){
@@ -99,3 +99,21 @@ assert.deepEqual(layoutValues[0],layoutValues[1]);assert.deepEqual(layoutValues[
 assert.equal(c.MiraStudioCompiler.compile(layoutSource,'js',null,false,null,true).ok,false);
 assert.equal(c.MiraStudioCompiler.compile(layoutSource.replace('"workspace"','42'),'js',layoutHost,false,null,true).ok,false);
 console.log('Verified checked native-slot GUI composition on JS and PHP.');
+
+// The actual toolbar is pure Mira. Test its callback dispatch, not just the
+// serialized descriptor (JSON does not preserve a function).
+const toolbarFixture=layoutSource+'\ntest toolbar = ide editor toolbar: {name (Text) | name};';
+const toolbarValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(toolbarFixture,target,layoutHost,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')toolbarValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify({type:testToolbar.type,styles:testToolbar.styles,labels:testToolbar.view.children.map(b=>b.label),commands:testToolbar.view.children.map(b=>b.onClick(null))})',{__miraHost:{'native slot:':slot=>({type:'native',slot})}})));
+ else {
+  const php=built.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n$__miraHost = ["native slot:" => static fn($slot) => ["type"=>"native","slot"=>$slot]];\n');
+  const run=spawnSync('php',['-r',php+'\n$buttons = $testToolbar["view"]["children"]; echo json_encode(["type"=>$testToolbar["type"],"styles"=>$testToolbar["styles"],"labels"=>array_column($buttons,"label"),"commands"=>array_map(static fn($button)=>$button["onClick"](null),$buttons)]);'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);toolbarValues.push(JSON.parse(run.stdout));
+ }
+}
+assert.deepEqual(toolbarValues[0],toolbarValues[1]);
+assert.deepEqual(toolbarValues[0],{type:'styled',styles:[{gap:6,wrap:'wrap',align:'center'}],labels:['Suggerimenti','Firma'],commands:['complete','signature']});
+console.log('Verified Mira generic toolbar, injected callbacks and JS/PHP parity.');
