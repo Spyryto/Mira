@@ -50,7 +50,7 @@ studio density: name (Text) -> Studio Density =
     (if (name == "Comoda") then studio comfortable else studio normal);
 
 # Workspace actions: checked presentation and availability, independent of I/O.
-Studio Workspace Capabilities :: {desktop: Boolean, desktopReady: Boolean, folderOpen: Boolean,
+Studio Workspace Capabilities := {desktop: Boolean, desktopReady: Boolean, folderOpen: Boolean,
   directoryPicker: Boolean, draftAvailable: Boolean};
 Studio Workspace Action :: {id: Text, label: Text, enabled: Boolean, visible: Boolean};
 studio workspace action: id (Text), label: label (Text), enabled: enabled (Boolean), visible: visible (Boolean) -> Studio Workspace Action =
