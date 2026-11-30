@@ -440,3 +440,36 @@ generano un errore di effetto. successful: classifica lo status in Mira.
 Il PHP adapter sincrono usa stream nativo e timeout di inattività.
 Non è un sostituto del protocollo RPC; niente URL, header o credenziali
 scelti dal programma. La demo same-origin è disponibile offline.
+
+
+## Layout nativo leggero
+
+Non occorre un nuovo framework: `row`, `column`, `grid` e
+`styled:with:` restano le primitive. Il browser gestisce Flexbox,
+Grid e lo scorrimento. Le proprietà aggiuntive sono:
+
+| Stile | Valori | CSS |
+| --- | --- | --- |
+| flexBasis | pixel (0–4096), auto, fill | flex-basis |
+| alignSelf | auto, start, center, end, stretch, baseline | align-self |
+| overflow | visible, auto, hidden, scroll | overflow |
+
+Esempio di due pannelli che si affiancano quando c'è spazio e
+si dispongono su righe separate quando non ce n'è:
+
+```mira
+import "lib/gui.mira";
+pane style = {flex: 1, flexBasis: 240, minWidth: 0};
+render (styled: (row: [
+  styled: (column: [title: "Progetto", text: "File e cartelle"]),
+    with: [pane style],
+  styled: (column: [title: "Editor", text: "Contenuto"]),
+    with: [pane style, {height: 180, overflow: "auto"}]
+]), with: [{wrap: "wrap", align: "stretch", gap: 8}]);
+```
+
+Per gli stili checked, `flexBasis` usa il tipo GUI Size già esistente;
+`alignSelf` e `overflow` hanno tipi nominali con valori ammessi.
+Le colonne restano Grid: flex e flexBasis agiscono sui figli di row,
+non sui figli di column. Una dimensione limitata è necessaria affinché
+overflow auto produca scorrimento. Nessun cambio al tema.
