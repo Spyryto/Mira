@@ -92,3 +92,7 @@ body.ide-focus #editor,body.ide-focus #editor .cm-editor{min-height:min(65dvh,72
 .output-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--density-controlGap);margin-bottom:6px}
 .output-actions #build-status{margin:0}
 #primary-shortcut{font-size:11px;color:var(--muted);max-width:100%;overflow-wrap:anywhere}
+
+/* Independent IDE widget laboratory: preserve native editor and tree layout. */
+#kitchen-editing-toolbar{padding:8px;min-width:0}
+#kitchen-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}

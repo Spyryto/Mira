@@ -419,6 +419,27 @@ try{
   await page.locator('#lab-status').filter({hasText:'Pronto'}).waitFor();
   assert.equal(await page.locator('#lab-theme option').count(),13);
   await page.locator('#sink-status').filter({hasText:'Pronto'}).waitFor();
+  // Live native editor, real tree, and reused Mira editing toolbar.
+  await page.locator('#editor .cm-content[contenteditable=true]').waitFor();
+  await page.evaluate(()=>{window.kitchenEditor=document.querySelector('#editor .cm-editor');});
+  await page.locator('#build-commands button').nth(1).click();
+  await page.locator('#kitchen-output').filter({hasText:'42'}).waitFor();
+  const code=page.locator('#editor .cm-content');
+  await code.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText('result = 84;');
+  await page.locator('#build-commands button').nth(1).click();
+  await page.locator('#kitchen-output').filter({hasText:'84'}).waitFor();
+  await page.locator('#kitchen-editing-toolbar').getByRole('button',{name:'Annulla',exact:true}).click();
+  await page.locator('#build-commands button').nth(1).click();
+  await page.locator('#kitchen-output').filter({hasText:'42'}).waitFor();
+  await page.locator('#kitchen-editing-toolbar').getByRole('button',{name:'Ripeti',exact:true}).click();
+  await page.locator('#files button').last().click();
+  await page.locator('#editor .cm-content').filter({hasText:'semitones'}).waitFor();
+  await page.locator('#files button').first().click();
+  await page.locator('#editor .cm-content').filter({hasText:'84'}).waitFor();
+  await page.locator('#lab-theme').selectOption('Salvia');
+  assert.equal(await page.evaluate(()=>window.kitchenEditor===document.querySelector('#editor .cm-editor')),true);
   const sink=page.locator('#sink-view');
   const field=sink.locator('input[type=text]');
   const applyButton=sink.getByRole('button',{name:'Applica',exact:true});
