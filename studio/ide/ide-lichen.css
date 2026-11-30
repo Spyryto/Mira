@@ -50,3 +50,45 @@ html[data-theme-family=lichen] body.ide-cozy #active-project{color:var(--accent)
 .ide-theme-lab #sink-view .mira-ui-tabs button{font-size:14px}
 .ide-theme-lab #sink-view .mira-ui-dialog{max-width:min(420px,calc(100% - 24px))}
 @media(max-width:520px){.ide-theme-lab #sink-view .mira-ui-grid{gap:8px}.ide-theme-lab #sink-view .mira-ui-toggle,.ide-theme-lab #sink-view .mira-ui-check{flex-wrap:wrap}}
+
+/* Distinguish functional borders from decorative panel edges. Keep Cozy intact. */
+html[data-theme-family=lichen] body.ide-cozy button,
+html[data-theme-family=lichen] body.ide-cozy select,
+html[data-theme-family=lichen] body.ide-cozy #studio-theme,
+html[data-theme-family=lichen] body.ide-cozy #studio-density,
+html[data-theme-family=lichen] body.ide-cozy #code-font-size,
+html[data-theme-family=lichen] body.ide-cozy #build-target,
+html[data-theme-family=lichen] body.ide-cozy #browser-project,
+html[data-theme-family=lichen] body.ide-cozy #api-search,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme input.mira-ui-input[type=text],
+html[data-theme-family=lichen] body.ide-cozy .mira-theme input.mira-ui-input[type=checkbox],
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-switch i,
+html[data-theme-family=lichen] body.ide-cozy #gui-host{border-color:var(--control-edge)}
+html[data-theme-family=lichen] body.ide-cozy #studio-theme,
+html[data-theme-family=lichen] body.ide-cozy #studio-density,
+html[data-theme-family=lichen] body.ide-cozy #code-font-size,
+html[data-theme-family=lichen] body.ide-cozy #build-target,
+html[data-theme-family=lichen] body.ide-cozy #browser-project{background:var(--neutral);color:var(--bInk);box-shadow:none}
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=compile] button:nth-child(1),
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=run] button:nth-child(2),
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=preview] button:nth-child(3){border-color:var(--accent)}
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=compile] button:nth-child(1):hover,
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=run] button:nth-child(2):hover,
+html[data-theme-family=lichen] body.ide-cozy #build-commands[data-primary=preview] button:nth-child(3):hover{background:#214c3e;color:white}
+html[data-theme-family=lichen] body.ide-cozy :focus-visible,
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-switch input:focus-visible+i{outline:2px solid var(--focus-ring);outline-offset:3px}
+html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-dialog{border-color:var(--control-edge);box-shadow:0 12px 30px var(--shadow)}
+/* Specimen geometry uses the same density tokens as the IDE; the first
+   button of the specimen action row is intentionally the primary example. */
+.ide-theme-lab #sink-view .mira-ui-column,.ide-theme-lab #sink-view .mira-ui-grid{gap:calc(var(--density-panelPadding) + 4px)}
+.ide-theme-lab #sink-view .mira-ui-row{gap:var(--density-controlGap)}
+.ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button{height:auto;min-height:36px;padding:var(--density-buttonPaddingY) var(--density-buttonPaddingX)}
+.ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button:first-child{background:linear-gradient(var(--aTop),var(--accent) 15%,var(--accent) 85%,var(--aBottom));color:var(--aInk);text-shadow:var(--textShadow)}
+html[data-theme-family=lichen] .ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button:first-child{background:var(--accent);color:var(--aInk);border-color:var(--accent);text-shadow:none}
+html[data-theme-family=lichen] .ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button:first-child:hover:not(:disabled){background:#214c3e}
+.ide-theme-lab #sink-view .mira-ui-button:disabled{opacity:.55}
+@media(pointer:coarse){
+ .ide-theme-lab #sink-view .mira-ui-button,.ide-theme-lab #sink-view .mira-ui-step-button,.ide-theme-lab #sink-view .mira-ui-tabs button,.ide-theme-lab #sink-view select,.ide-theme-lab #sink-view input[type=text]{min-height:44px}
+ .ide-theme-lab #sink-view .mira-ui-step-button{min-width:44px}
+ .ide-theme-lab #sink-view .mira-ui-check,.ide-theme-lab #sink-view .mira-ui-toggle{min-height:44px}
+}
