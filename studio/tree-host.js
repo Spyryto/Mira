@@ -27,24 +27,30 @@ export function createTreeHost(mount, onSelect = () => {}) {
   function reconcile(parent,id){
    let cursor=parent.firstChild;
    for(const row of children.get(id)||[]){
-    const kind=row.branch?'branch':row.selectable?'button':'leaf';
+    const kind=row.branch?(row.selectable?'selectable-branch':'branch'):row.selectable?'button':'leaf';
+    const branch=row.branch;
     let item=mounted.get(row.id);
     if(!item||item.kind!==kind){
      if(item){if(cursor===item.element)cursor=item.element.nextSibling;item.element.remove();}
-     const element=doc.createElement(kind==='branch'?'details':kind==='button'?'button':'div');
-     const label=kind==='branch'?doc.createElement('summary'):element;
-     const body=kind==='branch'?doc.createElement('div'):null;
-     if(body){element.className='ast-branch';body.className='ast-children';element.open=row.initiallyOpen;element.append(label,body);}
+     const element=doc.createElement(branch?'details':kind==='button'?'button':'div');
+     const label=branch?doc.createElement('summary'):element;
+     const body=branch?doc.createElement('div'):null;
+     let action=null;
+     if(body){element.className='ast-branch';body.className='ast-children';element.open=row.initiallyOpen;element.append(label);
+      if(row.selectable){action=doc.createElement('button');action.type='button';action.className='tree-select';action.textContent='Seleziona';action.onclick=()=>onSelect(row.id);element.append(action);}
+      element.append(body);}
      else if(kind==='button'){element.type='button';element.onclick=()=>onSelect(row.id);}
      else element.className='ast-leaf';
      element.dataset.treeId=row.id;
-     item={kind,element,label,body,parent:row.parent};mounted.set(row.id,item);
+     item={kind,element,label,body,action,parent:row.parent};mounted.set(row.id,item);
     }
     item.parent=row.parent;
     if(item.label.textContent!==row.label)item.label.textContent=row.label;
-    if(kind==='button'){
+    if(row.selectable){
      item.element.classList.toggle('selected',row.selected);
-     item.element.setAttribute('aria-pressed',String(row.selected));
+     const control=item.action||item.element;
+     control.setAttribute('aria-pressed',String(row.selected));
+     if(item.action)control.setAttribute('aria-label','Seleziona '+row.label);
     }
     if(item.element!==cursor)parent.insertBefore(item.element,cursor);
     cursor=item.element.nextSibling;
@@ -55,7 +61,8 @@ export function createTreeHost(mount, onSelect = () => {}) {
   reconcile(mount,'');
   for(const id of mounted.keys())if(!byId.has(id))mounted.delete(id);
  }
- return {render};
+ function reveal(id){let item=mounted.get(id);while(item&&item.parent){item=mounted.get(item.parent);if(item?.body)item.element.open=true;}}
+ return {render,reveal};
 }
 
 // Normalize paths, not view state. Folder and file identities occupy distinct namespaces.
