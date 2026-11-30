@@ -1,12 +1,12 @@
 # A renderer-independent tree projection. The empty parent identifies roots.
 # IDs belong to the data source; labels are not identities.
-GUI Tree Node :: {id: Text, parent: Text, label: Text, branch: Boolean, initiallyOpen: Boolean, selectable: Boolean};
-GUI Tree Row :: {id: Text, parent: Text, label: Text, branch: Boolean, initiallyOpen: Boolean, selectable: Boolean, selected: Boolean};
+GUI Tree Node := {id: Text, parent: Text, label: Text, branch: Boolean, initiallyOpen: Boolean, selectable: Boolean};
+GUI Tree Row := {id: Text, parent: Text, label: Text, branch: Boolean, initiallyOpen: Boolean, selectable: Boolean, selected: Boolean};
 
 tree row: item (GUI Tree Node), selected: selection (Text) -> GUI Tree Row =
   {id: (item ~ id), parent: (item ~ parent), label: (item ~ label), branch: (item ~ branch),
-   initiallyOpen: (item ~ initiallyOpen), selectable: (item ~ selectable),
-   selected: ((item ~ selectable) AND (item ~ id == selection))};
+   initiallyOpen: (item ~ initiallyOpen), selectable: ((NOT (item ~ branch)) AND (item ~ selectable)),
+   selected: ((NOT (item ~ branch)) AND (item ~ selectable) AND (item ~ id == selection))};
 
 tree rows: nodes ([GUI Tree Node]), selected: selection (Text) -> [GUI Tree Row] =
   collect: nodes, with: {item (GUI Tree Node) | tree row: item, selected: selection};
