@@ -317,3 +317,17 @@ Refinement su liste con (length of: _) e intervalli interi, prove statiche, vali
 ### 0.108 — Unified style domains (candidata)
 
 Unica fonte attiva dei vincoli statici: GUI Style e Style Layers. Proiezione temporanea dei domini nativi per styled:with:; contratto 0.96 solo storico. Specializzatore esteso ad alias di dati letterali e varianti native. Restano il controllo contestuale legacy, validazione host, limite del sottoinsieme specializzabile e costo del ponte (+17 righe Haxe nette). Vedi [unified style domains](type-representation.md#unified-style-domains-0108).
+
+## Aggiornamento corrente — 30 novembre 2026 (non retroattivo)
+
+Il registro 0.89.3 e le sue voci storiche restano immutati. La [ricostruzione Knowledge Graph → Core Library → tipi](knowledge/trajectory.md) distingue decisioni, implementazioni e residui. TYPE-09 è parzialmente realizzato: PR 195–202 (tipi funzione, alias trasparenti parametrici/modulari, firme separate e View opaco); #203 (vincoli espliciti e AND) ancora aperta. DATA-03 resta da valutare con misure; le PR 181–187 introducono length/any/all/index e visita indicizzata, non un contenitore persistente generale. TOOL: Usage Index PR 188–191 e Knowledge Graph PR 180–196 sono integrati nel perimetro pilot, non copertura storica/AST completa.
+
+Nuove voci correnti (separate dal registro storico nell'evidence JSON):
+
+- KG-01 [P] — Importazione lossless del patrimonio storico, integrità tipologica e provenienza; pilot e Usage Index integrati.
+- KG-02 [P] — Copertura degli utilizzi reali e navigazione/ricerca scalabili; 11 righe di contesto e selettori risolti già presenti.
+- CORE-01 [A] — Core Lists, Text, Numbers, Set/Dictionary: necessità e benchmark prima delle rappresentazioni.
+- TYPE-13 [P] — Alias diagnostici, ricorsione/forward, firme di valori e tra unità, vincoli su tipi/alias.
+- TYPE-11 [A] — Predicati utente: composizione nominata e prove strutturali, semantica e sintassi da definire.
+- TYPE-12 [A] — Metaprogrammazione statica limitata, purezza e terminazione, risorse e diagnostica; nessuna typeclass adottata.
+- GUI-11 [P] — Contratti GUI esprimibili, proprietà di stato, conservazione dell'opacità e ABI; nessun Validator speculativo.

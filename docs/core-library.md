@@ -54,3 +54,7 @@ Nomi, firme e primitive future non sono ancora contratti. Implementare in Mira c
 ## Compatibilità
 
 `length of:` diventa un selettore riservato per liste. Il precedente esempio del Projection Lab definiva una funzione omonima per Text: è stata rinominata `text length of:` (conta punti di codice Unicode mediante il servizio esistente). Non si introduce overload implicito; i programmi che definivano il vecchio selettore devono rinominarlo.
+
+## Riscontro dal Knowledge Graph (30 novembre 2026)
+
+PR #181, #183 e #186 integrate; #184 e #187 usano rispettivamente arresto anticipato e adiacenze indicizzate. La factory di lookup (#196) usa firme funzione esplicite e alias parametrici (#195, #197). La scelta di una closure di sola lettura precede un Dictionary generale. Il [percorso consolidato](knowledge/trajectory.md) collega le esigenze reali, i benchmark e le scelte di tipo. Il significato Smalltalk di select (selezionare gli elementi che soddisfano il predicato) e collect (trasformare ciascun elemento) rimane il riferimento, come nelle primitive attuali. Le proposte della tabella roadmap non sono ancora tutte implementate.

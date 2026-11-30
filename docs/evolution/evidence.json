@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "lingua": "it",
-  "fotografia": "2026-11-29",
-  "nota": "Metadati GitHub delle PR 1–176, titoli originali; associazioni editoriali esplicite per PR prive di numero versione. Registro originale del 27 novembre (baseline 0.89.3): gli stati sono storici, non un audit attuale. Gli identificativi SYN/TYPE ecc. sono proposte o questioni documentate, non PR GitHub create.",
+  "fotografia": "2026-11-30",
+  "nota": "Metadati GitHub delle PR 1–176, titoli originali; associazioni editoriali esplicite per PR prive di numero versione. Registro originale del 27 novembre (baseline 0.89.3): gli stati sono storici, non un audit attuale. Gli identificativi SYN/TYPE ecc. sono proposte o questioni documentate, non PR GitHub create. Estensione del 30 novembre: metadati GitHub delle PR 177–203; conservate le 176 voci e le questioni storiche. 0.108 è l'ancora editoriale post-release, non una nuova versione attribuita alle PR.",
   "fonteRegistro": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
   "pullRequest": [
     {
@@ -1762,6 +1762,276 @@
       "stato": "integrata",
       "creata": "2026-11-28T07:24:35Z",
       "integrata": "2026-11-28T08:55:54Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 177,
+      "titolo": "Documentation: central Italian Evolution Atlas at /docs/evolution/",
+      "url": "https://github.com/Spyryto/Mira/pull/177",
+      "stato": "integrata",
+      "creata": "2026-11-29T10:24:40Z",
+      "integrata": "2026-11-29T11:30:26Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 178,
+      "titolo": "Evolution Atlas: expandable version and branch nodes with PRs and historical questions",
+      "url": "https://github.com/Spyryto/Mira/pull/178",
+      "stato": "integrata",
+      "creata": "2026-11-29T11:55:44Z",
+      "integrata": "2026-11-29T13:32:12Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 179,
+      "titolo": "Docs: narrative development journeys with sequential branches and undated proposals",
+      "url": "https://github.com/Spyryto/Mira/pull/179",
+      "stato": "integrata",
+      "creata": "2026-11-29T16:22:52Z",
+      "integrata": "2026-11-29T16:34:00Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 180,
+      "titolo": "Knowledge Graph 1: generic checked graph and real historical pilot in Mira",
+      "url": "https://github.com/Spyryto/Mira/pull/180",
+      "stato": "integrata",
+      "creata": "2026-11-29T18:46:23Z",
+      "integrata": "2026-11-29T21:41:28Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 181,
+      "titolo": "Core Library 1 — native list length and cardinality facts",
+      "url": "https://github.com/Spyryto/Mira/pull/181",
+      "stato": "integrata",
+      "creata": "2026-11-29T21:24:31Z",
+      "integrata": "2026-11-29T21:31:03Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 182,
+      "titolo": "Knowledge Graph 2 — profile graph stages and edge ordering",
+      "url": "https://github.com/Spyryto/Mira/pull/182",
+      "stato": "integrata",
+      "creata": "2026-11-29T21:41:30Z",
+      "integrata": "2026-11-29T21:46:04Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 183,
+      "titolo": "Core Library 2 — short-circuit any and all",
+      "url": "https://github.com/Spyryto/Mira/pull/183",
+      "stato": "integrata",
+      "creata": "2026-11-29T21:43:41Z",
+      "integrata": "2026-11-29T21:48:23Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 184,
+      "titolo": "Knowledge Graph 3 — short-circuit membership and paired benchmarks",
+      "url": "https://github.com/Spyryto/Mira/pull/184",
+      "stato": "integrata",
+      "creata": "2026-11-29T21:48:26Z",
+      "integrata": "2026-11-29T21:52:19Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 185,
+      "titolo": "Studio — investigate Windows editor replacement and save race",
+      "url": "https://github.com/Spyryto/Mira/pull/185",
+      "stato": "integrata",
+      "creata": "2026-11-29T21:53:48Z",
+      "integrata": "2026-11-29T22:02:35Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 186,
+      "titolo": "Core Library 3 — typed read-only text-key index",
+      "url": "https://github.com/Spyryto/Mira/pull/186",
+      "stato": "integrata",
+      "creata": "2026-11-29T21:57:15Z",
+      "integrata": "2026-11-29T22:01:19Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 187,
+      "titolo": "Knowledge Graph 4 — indexed breadth-first reachability",
+      "url": "https://github.com/Spyryto/Mira/pull/187",
+      "stato": "integrata",
+      "creata": "2026-11-29T22:02:11Z",
+      "integrata": "2026-11-29T22:15:04Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 188,
+      "titolo": "Usage Index 1 — resolved references and source context",
+      "url": "https://github.com/Spyryto/Mira/pull/188",
+      "stato": "integrata",
+      "creata": "2026-11-29T22:17:39Z",
+      "integrata": "2026-11-29T22:22:37Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 189,
+      "titolo": "Usage Index 2 — static documentation view in Mira",
+      "url": "https://github.com/Spyryto/Mira/pull/189",
+      "stato": "integrata",
+      "creata": "2026-11-29T22:22:40Z",
+      "integrata": "2026-11-29T22:30:41Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 190,
+      "titolo": "Usage Index 3 — catalog corpus, real programs and JS/PHP parity",
+      "url": "https://github.com/Spyryto/Mira/pull/190",
+      "stato": "integrata",
+      "creata": "2026-11-29T22:32:24Z",
+      "integrata": "2026-11-29T22:43:22Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 191,
+      "titolo": "Usage Index 4 — feature cards link to real code",
+      "url": "https://github.com/Spyryto/Mira/pull/191",
+      "stato": "integrata",
+      "creata": "2026-11-29T22:39:27Z",
+      "integrata": "2026-11-29T22:48:25Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 192,
+      "titolo": "Knowledge Graph 5 — source usage and feature evidence in Mira",
+      "url": "https://github.com/Spyryto/Mira/pull/192",
+      "stato": "integrata",
+      "creata": "2026-11-29T22:50:44Z",
+      "integrata": "2026-11-29T23:00:14Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 193,
+      "titolo": "Knowledge Graph 6 — indexed neighborhood browser in Mira",
+      "url": "https://github.com/Spyryto/Mira/pull/193",
+      "stato": "integrata",
+      "creata": "2026-11-29T22:55:06Z",
+      "integrata": "2026-11-29T23:08:01Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 194,
+      "titolo": "Knowledge Graph 7 — semantic relation audit",
+      "url": "https://github.com/Spyryto/Mira/pull/194",
+      "stato": "integrata",
+      "creata": "2026-11-29T23:02:19Z",
+      "integrata": "2026-11-29T23:21:34Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 195,
+      "titolo": "Core Types — explicit function type annotations",
+      "url": "https://github.com/Spyryto/Mira/pull/195",
+      "stato": "integrata",
+      "creata": "2026-11-29T23:10:19Z",
+      "integrata": "2026-11-29T23:27:42Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 196,
+      "titolo": "Knowledge Graph 8 — reusable typed lookup contracts",
+      "url": "https://github.com/Spyryto/Mira/pull/196",
+      "stato": "integrata",
+      "creata": "2026-11-29T23:28:51Z",
+      "integrata": "2026-11-30T00:05:35Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 197,
+      "titolo": "Core Types — transparent parameterized type aliases",
+      "url": "https://github.com/Spyryto/Mira/pull/197",
+      "stato": "integrata",
+      "creata": "2026-11-29T23:53:33Z",
+      "integrata": "2026-11-30T00:00:35Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 198,
+      "titolo": "Core Types — separate function signatures",
+      "url": "https://github.com/Spyryto/Mira/pull/198",
+      "stato": "integrata",
+      "creata": "2026-11-30T00:03:08Z",
+      "integrata": "2026-11-30T00:08:10Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 199,
+      "titolo": "Core Types — transparent aliases across modules",
+      "url": "https://github.com/Spyryto/Mira/pull/199",
+      "stato": "integrata",
+      "creata": "2026-11-30T00:07:53Z",
+      "integrata": "2026-11-30T00:13:14Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 200,
+      "titolo": "Core Types — functional vocabulary and modular signatures",
+      "url": "https://github.com/Spyryto/Mira/pull/200",
+      "stato": "integrata",
+      "creata": "2026-11-30T00:15:35Z",
+      "integrata": "2026-11-30T00:20:44Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 201,
+      "titolo": "GUI — transparent transition and binding contracts",
+      "url": "https://github.com/Spyryto/Mira/pull/201",
+      "stato": "integrata",
+      "creata": "2026-11-30T00:23:07Z",
+      "integrata": "2026-11-30T00:29:02Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 202,
+      "titolo": "GUI — explicit opaque View and No State annotations",
+      "url": "https://github.com/Spyryto/Mira/pull/202",
+      "stato": "integrata",
+      "creata": "2026-11-30T00:31:10Z",
+      "integrata": "2026-11-30T00:36:06Z",
+      "versione": "0.108",
+      "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 203,
+      "titolo": "Core Types — explicit generic predicates",
+      "url": "https://github.com/Spyryto/Mira/pull/203",
+      "stato": "aperta",
+      "creata": "2026-11-30T00:36:20Z",
+      "integrata": null,
       "versione": "0.108",
       "collocazione": "ecosistema-post-0.108"
     }
