@@ -176,3 +176,25 @@ test('Theme Lab responsive example is compiled from Mira',()=>{
   assert.equal(view(1).view.children[1].view.children[1].text,1);
   for(const name of ['theme-lab.html','theme-native-lab.html'])assert.match(read(name),/id="layout-preview"/);
 });
+
+
+test('Theme Lab uses build-versioned assets and precaches their exact URLs',()=>{
+  const sw=read('sw.js'),version=sw.match(/const CACHE = 'mira-studio-([^']+)'/)[1];
+  for(const name of ['theme-lab.html','theme-native-lab.html']){
+    const html=read(name),urls=[...html.matchAll(/(?:src|href)="(\.\/[^" ]+\.(?:js|css)(?:\?[^"]*)?)"/g)].map(m=>m[1]);
+    assert.ok(urls.length>=6);
+    for(const url of urls)assert.ok(url.endsWith('?v='+version),name+': '+url);
+  }
+  let install;let paths;
+  const ctx={self:{addEventListener:(name,fn)=>{if(name==='install')install=fn;}},
+    caches:{open:async()=>({addAll:async requests=>{paths=requests.map(r=>r.path);}})},
+    Request:class{constructor(path,options){this.path=path;assert.equal(options.cache,'reload');}}};
+  runInNewContext(sw,ctx);
+  let promise;install({waitUntil:p=>{promise=p;}});
+  return promise.then(()=>{
+    for(const name of ['theme-lab.html','theme-native-lab.html']){
+      const urls=[...read(name).matchAll(/(?:src|href)="(\.\/[^" ]+\.(?:js|css)\?[^"]+)"/g)].map(m=>m[1]);
+      for(const url of urls)assert.ok(paths.includes(url),'missing offline asset: '+url);
+    }
+  });
+});
