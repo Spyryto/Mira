@@ -7,21 +7,33 @@ mkdirSync(out,{recursive:true});
 const packages=[
  ['pico','@picocss/pico','2.1.1','css/pico.classless.min.css'],
  ['beer','beercss','5.0.3','dist/cdn/beer.min.css'],
- ['bulma','bulma','1.0.4','css/bulma.min.css']
+ ['bulma','bulma','1.0.4','css/bulma.min.css'],
+ ['daisy','daisyui','5.7.48','daisyui.css'],
+ ['tabler','@tabler/core','1.4.0','dist/css/tabler.min.css'],
+ ['spectrum','@adobe/spectrum-css','2.15.1','dist/standalone/spectrum-light.css'],
+ ['fundamental','fundamental-styles','0.41.4','dist/fundamental-styles.css',['dist/theming/sap_horizon.css']]
 ];
 const assets={},licenses=[];
 const size=bytes=>({bytes:bytes.length,gzip:gzipSync(bytes).length});
-for(const [id,pkg,version,css] of packages){
+for(const [id,pkg,version,css,extra=[]] of packages){
  const dir=resolve(deps,pkg),manifest=JSON.parse(readFileSync(join(dir,'package.json'),'utf8'));
  if(manifest.version!==version)throw Error('Unpinned package: '+pkg);
- const bytes=readFileSync(join(dir,css));
- // Preserve the upstream directory layout for any relative font resources.
- const cssDir=dirname(css),dest=join(out,'vendor',id);
- mkdirSync(dest,{recursive:true});cpSync(join(dir,cssDir),dest,{recursive:true});
+ const styles=[...extra,css];
+ const dest=join(out,'vendor',id);
+ // Keep original paths for CSS-relative resources. Only publish stylesheet
+ // trees and their assets; no npm scripts, JS or whole dependency tree.
+ const cssDir=dirname(css),root=css.startsWith('dist/')?'dist':cssDir;
+ mkdirSync(dest,{recursive:true});
+ if(root==='.') {
+  for(const file of styles)copyFileSync(join(dir,file),join(dest,file));
+ } else {
+  cpSync(join(dir,root),join(dest,root),{recursive:true,filter:src=>!(/\.(?:js|mjs|cjs|ts|map)$/i.test(src))});
+ }
+ const sizes=styles.map(file=>size(readFileSync(join(dir,file))));
  const files=readdirSync(dir).filter(x=>/^(licen[cs]e|copying)([.-].*)?$/i.test(x));
  if(!files.length)throw Error('Missing redistribution license: '+pkg);
  for(const file of files)licenses.push(pkg+' '+version+'\n'+readFileSync(join(dir,file),'utf8'));
- assets[id]={version,css:'vendor/'+id+'/'+css.split('/').pop(),...size(bytes)};
+ assets[id]={version,css:'vendor/'+id+'/'+css,styles:styles.map(file=>'vendor/'+id+'/'+file),bytes:sizes.reduce((n,x)=>n+x.bytes,0),gzip:sizes.reduce((n,x)=>n+x.gzip,0)};
 }
 const cozy=readFileSync(join(site,'mira-native-theme.css'));
 copyFileSync(join(site,'mira-native-theme.css'),join(out,'cozy.css'));
@@ -47,7 +59,7 @@ const overhead={};for(const name of ['adapters.js','structure.css','comparison.j
 writeFileSync(join(out,'overhead.json'),JSON.stringify(overhead,null,2));
 writeFileSync(join(out,'LICENSES.txt'),licenses.join('\n\n----------------\n\n'));
 const lab=join(site,'theme-lab.html'),html=readFileSync(lab,'utf8');
-writeFileSync(lab,html.replace('</body>','<p><a href="./ui-compare/index.html">Confronto UI: Pico, Beer, Bulma, Cozy</a></p></body>'));
+writeFileSync(lab,html.replace('</body>','<p><a href="./ui-compare/index.html">Confronto UI: 8 sistemi grafici</a></p></body>'));
 const sw=join(site,'sw.js'),source=readFileSync(sw,'utf8');
 const anchor="  // Historical editions own their service workers and cache namespaces.";
 if(!source.includes(anchor))throw Error('Missing service worker routing anchor');

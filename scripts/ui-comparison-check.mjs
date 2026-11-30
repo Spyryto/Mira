@@ -11,7 +11,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch(),results=[];
 try{
  for(const [name,width,height] of [['phone',390,844],['tablet',768,1024],['desktop',1440,900]]){
-  for(const theme of ['pico','beer','bulma','cozy']){
+  for(const theme of ['pico','beer','bulma','cozy','daisy','tabler','spectrum','fundamental']){
    const context=await browser.newContext({viewport:{width,height},hasTouch:name!=='desktop',isMobile:name==='phone'});
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
@@ -25,6 +25,7 @@ try{
    await page.locator('#app .mira-ui-step-button').last().click();
    assert.equal(await page.locator('#app .mira-ui-step-value').textContent(),'46');
    await page.locator('#app').getByRole('switch').check({force:true});
+   assert.equal(await page.locator('#app').getByRole('switch').isChecked(),true);
    const metrics=await page.evaluate(()=>window.measureComparison());
    assert.equal(await field.inputValue(),'Armonia');
    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(out,name+'-'+theme+'-app.png'),fullPage:true});

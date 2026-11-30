@@ -20,3 +20,8 @@
 .comparison-page .mira-ui-step-value{min-width:2ch;text-align:center}
 .comparison-page .mira-ui-control select{width:100%}
 .comparison-page .select{width:100%}
+
+/* Layout-only adjustments for native selection controls. */
+.comparison-page .mira-ui-control input[type=text]{min-width:0;width:100%}
+.comparison-page .mira-ui-tabs button{min-width:0;max-width:100%}
+body[data-comparison-material=daisy] .comparison-page .mira-ui-control .input,body[data-comparison-material=daisy] .comparison-page .mira-ui-control .select{width:100%}
