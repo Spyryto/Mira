@@ -3053,3 +3053,25 @@ test('module-local signatures remain private, and cannot override a public contr
   const bad=run();assert.notEqual(bad.status,0);assert.match(bad.stderr,/conflicts with public signature/);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test('GUI callback aliases: static transition and binding contracts, descriptor execution on JS/PHP',()=>{
+ const library=readFileSync('lib/gui.mira','utf8');
+ const example=readFileSync('catalog/examples/gui-checked-callbacks.mira','utf8')
+   .replace('render (state: {hours: 2, student: "Ada", paid: false}, view: (lesson view: _));','result = state: {hours: 2, student: "Ada", paid: false}, view: (lesson view: _);');
+ const dir=mkdtempSync(join(tmpdir(),'mira-gui-callbacks-'));
+ try{
+  const input=join(dir,'App.mira');writeFileSync(input,library+'\n'+example);
+  const code=check(library+'\n'+example);
+  assert.match(code.increment,/Number/);
+  const jsHarness='\nlet current=result.initial; const first=result.view(current); current=first.children[2].update(current); current=first.children[3].update(current,"Mira"); current=first.children[4].update(current,true); console.log(JSON.stringify({initial:result.initial,current}));';
+  const phpHarness='\n$current=$result["initial"]; $first=($result["view"])($current); $current=($first["children"][2]["update"])($current); $current=($first["children"][3]["update"])($current,"Mira"); $current=($first["children"][4]["update"])($current,true); echo json_encode(["initial"=>$result["initial"],"current"=>$current]);';
+  for(const target of ['js','php']){
+   const r=spawnSync('node',['dist/mira.cjs',input,target,'--checked'],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);
+   const executed=target==='js'?spawnSync('node',['-e',r.stdout+jsHarness],{encoding:'utf8'}):spawnSync('php',['-r',r.stdout.replace(/^<\?php/,'')+phpHarness],{encoding:'utf8'});
+   assert.equal(executed.status,0,executed.stderr);
+   assert.deepEqual(JSON.parse(executed.stdout),{initial:{hours:2,student:'Ada',paid:false},current:{hours:3,student:'Mira',paid:true}});
+  }
+  // Exact previously trusted GUI source stays compatible.
+  assert.doesNotThrow(()=>check(library.slice(0,2336)+'\nresult = state: 0, view: {n | button: "Increment", update: {old | old+1}};'));
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

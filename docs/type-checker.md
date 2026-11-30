@@ -1312,3 +1312,33 @@ dell'implementazione. Le firme di valori separate rimangono fuori
 dall'incremento. L'esempio `examples/functional-types/App.mira` e i test
 differenziali JS/PHP utilizzano il modulo comune `Functional / Types`
 e confrontano l'emissione con le annotazioni espanse.
+
+## Callback GUI come alias trasparenti
+
+La libreria canonica `lib/gui.mira` dichiara due alias senza aggiungere
+costruttori o wrapper runtime:
+
+```mira
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+```
+
+`Transition` rappresenta il callback di un pulsante con update;
+`Binding` rappresenta il callback dei controlli che ricevono un nuovo
+valore (Text per input/select/tabs, Boolean per checkbox/toggle, Number
+per slider/stepper). Entrambi restituiscono lo stesso tipo di stato.
+Non introducono nuove identità, non cambiano l'ABI dei descrittori e
+non sostituiscono la verifica contestuale del proprietario dello stato.
+Il tipo interno opaco #GUI.View resta inaccessibile come normale record:
+non viene introdotto un alias View artificiale, né un Validator senza
+un concreto contratto di validazione condiviso.
+
+L'esempio interattivo del catalogo GUI checked, **Transizioni e binding
+tipizzati**, condivide tre callback nominati tra costruzione dei
+descrittori ed esecuzione. Le firme espanse devono produrre lo stesso
+codice JS/PHP. I test esercitano gli eventi DOM, la conservazione dei
+controlli e le transizioni dei descrittori anche in PHP, senza DOM.
+Il prefisso eseguibile della libreria rimane identico; il fingerprint
+verifica la nuova libreria completa e conserva la compatibilità con
+la versione precedente esatta. Nessun indebolimento della protezione
+contro descrittori contraffatti.
