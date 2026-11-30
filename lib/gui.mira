@@ -62,3 +62,11 @@ button: caption, enabled: available, on click: action = {
 collapsible: caption, initially open: initial, content: content = {
   type: "collapsible", label: caption, initial: initial, content: content
 };
+
+# Application-facing layout: express intent, not the browser layout algorithm.
+# Preferred width is a wrapping threshold in pixels, not a hard minimum.
+adaptive row: items, preferred width: preferred = styled: (row: (collect: items, with: {item |
+  styled: item, with: [{flex: 1, flexBasis: preferred, minWidth: 0, alignSelf: "stretch"}]
+})), with: [{wrap: "wrap", align: "start", gap: 8}];
+
+scroll: content, height: limit = styled: content, with: [{height: limit, overflow: "auto"}];
