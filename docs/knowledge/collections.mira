@@ -1,0 +1,5 @@
+append knowledge nodes: initial ([Graph Node (Knowledge Entity)]), with: added ([Graph Node (Knowledge Entity)]) -> [Graph Node (Knowledge Entity)] =
+  fold: added, with: {xs ([Graph Node (Knowledge Entity)]), n (Graph Node (Knowledge Entity)) | append: n, to: xs}, from: initial;
+append knowledge edges: initial ([Graph Edge (Knowledge Relation)]), with: added ([Graph Edge (Knowledge Relation)]) -> [Graph Edge (Knowledge Relation)] =
+  fold: added, with: {xs ([Graph Edge (Knowledge Relation)]), e (Graph Edge (Knowledge Relation)) | append: e, to: xs}, from: initial;
+

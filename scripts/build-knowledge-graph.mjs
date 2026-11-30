@@ -7,9 +7,22 @@ import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 export function buildKnowledgeGraph(root,compiler,index,target='js',withView=false){
  const read=path=>readFileSync(resolve(root,path),'utf8');
- const source=['lib/graph/graph.mira','docs/knowledge/model.mira','docs/knowledge/pilot.mira','docs/knowledge/usage.mira',...(withView?['docs/knowledge/view.mira']:[])].map(read).join('\n');
+ const source=['lib/graph/graph.mira','docs/knowledge/model.mira','docs/knowledge/pilot.mira','docs/knowledge/collections.mira','docs/knowledge/history.mira','docs/knowledge/usage.mira',...(withView?['docs/knowledge/view.mira']:[])].map(read).join('\n');
  const manifest=JSON.parse(read('catalog/manifest.json'));
+ const evolution=JSON.parse(read('docs/evolution/data.json'));
+ const evidence=JSON.parse(read('docs/evolution/evidence.json'));
+ // Decode/rename source fields, including the nullable merge date.
+ // No host constructs graph identities or edges.
+ for(const p of evidence.pullRequest){
+  if(!['integrata','aperta','chiusa-non-integrata'].includes(p.stato)||
+    (p.stato==='integrata' ? typeof p.integrata!=='string'||!p.integrata : p.integrata!==null))
+   throw Error('Invalid historical PR state/date: '+p.numero);
+ }
  const input={
+  'historical versions':evolution.ere.flatMap(e=>e.versioni.map(v=>({number:v.versione,description:v.innovazione}))),
+  'historical prs':evidence.pullRequest.map(p=>({number:p.numero,title:p.titolo,url:p.url,createdAt:p.creata,mergedAt:p.integrata??'',status:p.stato,version:p.versione,placement:p.collocazione})),
+  'historical questions':evidence.questioni.map(q=>({code:q.id,status:q.statoStorico,origin:q.origine,description:q.testo,source:q.fonte})),
+  'historical question links':Object.entries(evidence.questioniPerVersione).flatMap(([version,ids])=>ids.map(code=>({version,code}))),
   'indexed files':index.files.map(f=>({file:f.file,sha256:f.sha256,revision:f.revision??''})),
   'indexed occurrences':index.occurrences.map(r=>({occurrenceId:r.occurrenceId,file:r.file,symbolId:r.symbolId,symbol:r.symbol,category:r.category,kind:r.kind,caller:r.caller??'',line:r.line,column:r.column,features:r.features})),
   'indexed features':manifest.features.map(f=>({id:f.id,title:f.title,selectors:f.usageSelectors??[]}))

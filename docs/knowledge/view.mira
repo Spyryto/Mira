@@ -4,13 +4,7 @@
 knowledge id text: id (Node Id) -> Text = id;
 knowledge anchor: id (Node Id) -> Text = anchor key: (knowledge id text: id);
 
-knowledge category: e (Knowledge Entity) -> Text =
-  match: e {
-    version: {v | "Version"}, merged: {v | "Merged"},
-    proposal: {v | "Proposal"}, source: {v | "Source"},
-    symbol: {v | "Symbol"}, occurrence: {v | "Occurrence"},
-    feature: {v | "Feature"}
-  };
+knowledge category: e (Knowledge Entity) -> Text = knowledge entity kind: e;
 
 knowledge relation label: r (Knowledge Relation) -> Text =
   match: r {
@@ -18,12 +12,14 @@ knowledge relation label: r (Knowledge Relation) -> Text =
     documents: {| "Documents"}, resumes: {| "Resumes"},
     successor: {| "Successor"}, contains: {| "Contains"},
     references: {| "References"}, exposes: {| "Exposes"},
-    illustrates: {| "Illustrates"}
+    illustrates: {| "Illustrates"}, associated: {| "Associated"}, question At: {| "Question At"}
   };
 
 # An occurrence is identified by its original coordinates, not its opaque key.
 knowledge short title: e (Knowledge Entity) -> Text =
   match: e {
+    historical PR: {v | join text: ["#", (show number: (v ~ number)), " · ", (v ~ title)]},
+    historical Question: {v | join text: [(v ~ code), " · ", (v ~ origin)]},
     version: {v | v ~ description}, merged: {v | v ~ title},
     proposal: {v | v ~ title}, source: {v | v ~ file},
     symbol: {v | v ~ selector},
@@ -47,6 +43,20 @@ knowledge edge row: e (Graph Edge (Knowledge Relation)), other: id (Node Id), no
 
 knowledge extra link: e (Knowledge Entity) -> Text =
   match: e {
+    historical PR: {v |
+      join text: [
+        "<p>Stato: ", (match: (v ~ state) {
+          integrated: {date | join text: ["integrata · ", (escape html: date)]},
+          open: {| "aperta · non integrata"}, closed: {| "chiusa senza merge"}
+        }), "</p><p>Creata: ", (escape html: (v ~ createdAt)), "</p><p>Collocazione: ",
+        (escape html: (v ~ version)), " · ", (escape html: (v ~ placement)),
+        "</p><p><a href=\"../journeys/#pr-", (show number: (v ~ number)), "\">Percorso di sviluppo</a></p>"
+      ]
+    },
+    historical Question: {v |
+      join text: ["<p>Stato storico: ", (escape html: (v ~ status)), " · ", (escape html: (v ~ origin)),
+        "</p><p>", (escape html: (v ~ description)), "</p><p><a href=\"../evolution/evidence.json\">Fonte nel registro storico</a></p>"]
+    },
     version: {v | ""}, merged: {v | ""}, proposal: {v | ""},
     source: {v | ""}, feature: {v | ""},
     symbol: {v | join text: ["<p><a href=\"../usage/#", (fragment key: (join text: ["usage-", (v ~ identity)])), "\">Frammenti nel Usage Index</a></p>"]},
@@ -91,8 +101,8 @@ knowledge page: g (Graph (Knowledge Entity, Knowledge Relation)) -> Text =
       "<p class=\"eyebrow\">MIRA / DOCUMENTAZIONE / KNOWLEDGE GRAPH</p><h1>Knowledge Graph</h1>",
       "<p>Apri una categoria e un nodo per seguire le relazioni in entrambe le direzioni.</p>",
       "<div class=\"stats\"><div><strong>", (show number: (length of: nodes)), "</strong>nodi</div><div><strong>", (show number: (length of: edges)), "</strong>archi</div></div>",
-      "<p class=\"meta\">Nucleo storico pilota e riferimenti statici del corpus attuale. I collegamenti non sono una traccia di esecuzione.</p>",
-      (join text: (collect: ["Feature", "Symbol", "Source", "Occurrence", "Version", "Merged", "Proposal"], with: {category (Text) |
+      "<p class=\"meta\">Versioni, PR e questioni del patrimonio storico, relazioni attestate dal pilot e riferimenti statici del corpus attuale. I collegamenti non sono una traccia di esecuzione.</p>",
+      (join text: (collect: ["Feature", "Symbol", "Source", "Occurrence", "Version", "Merged", "Open PR", "Closed PR", "Proposal"], with: {category (Text) |
         knowledge section: category, cards: (category >> groups), nodes: lookup, incoming: ins, outgoing: outs
       }))
     ]

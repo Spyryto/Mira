@@ -7,11 +7,18 @@ Source Info :: {file: Text, sha256: Text, revision: Text};
 Symbol Info :: {identity: Text, selector: Text, category: Text};
 Occurrence Info :: {identity: Text, file: Text, symbolId: Text, kind: Text, caller: Text, line: Number, column: Number};
 Feature Info :: {identity: Text, title: Text};
-Knowledge Entity :: Version (Version Info) | Merged (Merged PR Info) | Proposal (Proposal Info) | Source (Source Info) | Symbol (Symbol Info) | Occurrence (Occurrence Info) | Feature (Feature Info);
-Knowledge Relation :: Narrative | Implements | Documents | Resumes | Successor | Contains | References | Exposes | Illustrates;
+# The imported evidence is richer than the fixed pilot. A non-merged PR
+# cannot carry a merge date; the sum records the original GitHub state.
+Historical PR State :: Integrated (Text) | Open | Closed;
+Historical PR Info :: {number: Number, title: Text, url: Text, createdAt: Text, state: Historical PR State, version: Text, placement: Text};
+Historical Question Info :: {code: Text, status: Text, origin: Text, description: Text, source: Text};
+Knowledge Entity :: Historical PR (Historical PR Info) | Historical Question (Historical Question Info) | Version (Version Info) | Merged (Merged PR Info) | Proposal (Proposal Info) | Source (Source Info) | Symbol (Symbol Info) | Occurrence (Occurrence Info) | Feature (Feature Info);
+Knowledge Relation :: Narrative | Implements | Documents | Resumes | Successor | Contains | References | Exposes | Illustrates | Associated | Question At;
 
 knowledge title: e (Knowledge Entity) -> Text =
   match: e {
+    historical PR: {v | v ~ title},
+    historical Question: {v | v ~ code},
     version: {v | v ~ description},
     merged: {p | p ~ title},
     proposal: {p | p ~ title},
@@ -31,7 +38,7 @@ narrative relation: r (Knowledge Relation) -> Boolean =
     contains: {| false},
     references: {| false},
     exposes: {| false},
-    illustrates: {| false}
+    illustrates: {| false}, associated: {| false}, question At: {| false}
   };
 
 narrative graph: g (Graph (Knowledge Entity, Knowledge Relation)) -> Graph (Knowledge Entity, Knowledge Relation) =
@@ -50,6 +57,10 @@ narrative view: g (Graph (Knowledge Entity, Knowledge Relation)), from: root (No
 # Endpoint categories are semantic, not inferred from the spelling of IDs.
 knowledge entity kind: e (Knowledge Entity) -> Text =
   match: e {
+    historical PR: {p | match: (p ~ state) {
+      integrated: {date | "Merged"}, open: {| "Open PR"}, closed: {| "Closed PR"}
+    }},
+    historical Question: {v | "Proposal"},
     version: {v | "Version"}, merged: {v | "Merged"},
     proposal: {v | "Proposal"}, source: {v | "Source"},
     symbol: {v | "Symbol"}, occurrence: {v | "Occurrence"},
@@ -71,7 +82,9 @@ knowledge relation valid: r (Knowledge Relation), source: a (Text), target: b (T
     contains: {| (a == "Source") AND (b == "Occurrence")},
     references: {| (a == "Occurrence") AND (b == "Symbol")},
     exposes: {| (a == "Feature") AND (b == "Symbol")},
-    illustrates: {| (a == "Occurrence") AND (b == "Feature")}
+    illustrates: {| (a == "Occurrence") AND (b == "Feature")},
+    associated: {| ((a == "Merged") OR (a == "Open PR") OR (a == "Closed PR")) AND (b == "Version")},
+    question At: {| (a == "Proposal") AND (b == "Version")}
   };
 
 # Require exactly one endpoint at each side, even when called independently
