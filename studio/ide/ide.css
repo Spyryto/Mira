@@ -58,3 +58,6 @@ button,.workspace-actions button{padding:var(--density-buttonPaddingY) var(--den
 #editor-commands .mira-ui-row,#build-commands .mira-ui-row{gap:var(--density-controlGap)!important}
 #studio-density{font:inherit;background:var(--editor);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px}
 @media(pointer:coarse){button,#studio-theme,#studio-density,.mira-ui-summary{min-height:44px}}
+
+/* Always-visible save provenance, even when Workspace is collapsed. */
+#save-state{font-size:11px;font-weight:600;color:var(--muted);max-width:100%;overflow-wrap:anywhere}#save-state[data-state="error"],#save-state[data-state="dirty"]{color:var(--error)}#active-file.unsaved::after{content:" ●";color:var(--error)}
