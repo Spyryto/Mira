@@ -142,6 +142,22 @@ assert.deepEqual(toolbarValues[0],toolbarValues[1]);
 assert.deepEqual(toolbarValues[0],{type:'styled',styles:[{gap:6,wrap:'wrap',align:'center'}],labels:['Suggerimenti','Firma'],commands:['complete','signature']});
 console.log('Verified Mira generic toolbar, injected callbacks and JS/PHP parity.');
 
+const editingFixture=layoutSource+'\ntest toolbar = ide editing toolbar: {name (Text) | name};';
+const editingValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(editingFixture,target,layoutHost,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')editingValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify({type:testToolbar.type,styles:testToolbar.styles,labels:testToolbar.view.children.map(b=>b.label),commands:testToolbar.view.children.map(b=>b.onClick(null))})',{__miraHost:{'native slot:':slot=>({type:'native',slot})}})));
+ else {
+  const php=built.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n$__miraHost = ["native slot:" => static fn($slot) => ["type"=>"native","slot"=>$slot]];\n');
+  const run=spawnSync('php',['-r',php+'\n$buttons = $testToolbar["view"]["children"]; echo json_encode(["type"=>$testToolbar["type"],"styles"=>$testToolbar["styles"],"labels"=>array_column($buttons,"label"),"commands"=>array_map(static fn($button)=>$button["onClick"](null),$buttons)]);'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);editingValues.push(JSON.parse(run.stdout));
+ }
+}
+assert.deepEqual(editingValues[0],editingValues[1]);
+assert.deepEqual(editingValues[0],{type:'styled',styles:[{gap:6,wrap:'wrap',align:'center'}],labels:['Annulla','Ripeti','Indenta','Disindenta','Cerca'],commands:['undo','redo','indent','dedent','search']});
+console.log('Verified Mira editing toolbar, injected callbacks and JS/PHP parity.');
+
 // Real checked build toolbar; compare the view and callback identities on both targets.
 const buildToolbarFixture=layoutSource+'\nbuild toolbar demo = ide build toolbar: {runEnabled: true, previewEnabled: false, stopEnabled: false}, command: {name (Text) | name};';
 const buildToolbarValues=[];

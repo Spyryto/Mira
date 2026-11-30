@@ -3,13 +3,14 @@ import {EditorState,RangeSetBuilder} from '@codemirror/state';
 import {EditorView,Decoration,ViewPlugin,hoverTooltip,keymap} from '@codemirror/view';
 import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from '@codemirror/autocomplete';
 import {setDiagnostics} from '@codemirror/lint';
-import {indentWithTab} from '@codemirror/commands';
+import {indentWithTab,indentMore,indentLess,undo,redo} from '@codemirror/commands';
+import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
-import {ide_panel_layout,ide_editor_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
+import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioPalettes,studio_palette,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
@@ -146,7 +147,7 @@ function refreshInspector(){
  const items=inspected.map(item=>item.origin==='Documento verificato'||item.origin==='Ultima analisi valida (non aggiornata)'?{...(lastValid.find(s=>s.label===item.label)||item),origin:lastValid.some(s=>s.label===item.label)?provenance():'Simbolo non presente nell’ultima analisi'}:item);
  $('inspect').replaceChildren(...items.map(renderTooltip));if(!items.length)$('inspect').textContent='Nessuna informazione semantica disponibile per questa selezione.';
 }
-function inspect(items){inspected=items;refreshInspector();$('inspector-panel').open=true;if(compact.matches)$('inspect').scrollIntoView({block:'nearest'});}
+function inspect(items){inspected=items;refreshInspector();setFocusMode(false);$('inspector-panel').open=true;if(compact.matches)$('inspect').scrollIntoView({block:'nearest'});}
 function wordAt(state,pos){
  const line=state.doc.lineAt(pos),offset=pos-line.from;
  const left=line.text.slice(0,offset).match(/[A-Za-z_][A-Za-z_0-9]*$/)?.[0]||'';
@@ -256,6 +257,32 @@ const extensions=[
 ];
 function updateWorkspaceSource(source){return update(workspace,workspace.active,source)}
 const editor=new EditorView({parent:$('editor'),state:EditorState.create({doc:saved,extensions})});
+// Presentation-only changes: preserve the same EditorView and EditorState.
+function setFocusMode(enabled){
+ const previous=document.body.classList.contains('ide-focus');
+ if(enabled===previous)return;
+ document.body.classList.toggle('ide-focus',enabled);
+ $('focus-mode').setAttribute('aria-pressed',String(enabled));
+ $('focus-mode').title=enabled?'Ripristina Workspace e Inspector':'Mostra solo il pannello editor';
+ editor.requestMeasure();
+}
+$('focus-mode').onclick=()=>setFocusMode(!document.body.classList.contains('ide-focus'));
+const fontSizes=[12,14,16,18,20,22,24],fontSelect=$('code-font-size');
+const fontStorageKey='mira-ide:font-size:v1';
+fontSelect.replaceChildren(...fontSizes.map(size=>new Option(size+' px',String(size))));
+function applyCodeFont(size){
+ const value=fontSizes.includes(size)?size:compact.matches?16:14;
+ fontSelect.value=String(value);
+ document.documentElement.style.setProperty('--code-font-size',value+'px');
+ editor.requestMeasure();
+}
+let savedFont=compact.matches?16:14;
+try{const stored=localStorage.getItem(fontStorageKey);if(stored!==null)savedFont=Number(stored);}catch{}
+applyCodeFont(savedFont);
+fontSelect.onchange=()=>{
+ applyCodeFont(Number(fontSelect.value));
+ try{localStorage.setItem(fontStorageKey,fontSelect.value);}catch{}
+};
 function position(line,column){if(!Number.isInteger(line)||line<1||line>editor.state.doc.lines||!Number.isInteger(column))return null;const l=editor.state.doc.line(line);return Math.min(l.to,l.from+Math.max(0,column-1))}
 worker.onmessage=({data})=>{
  if(data.kind==='build'){receiveBuild(data);return;}
@@ -309,6 +336,11 @@ worker.onmessage=({data})=>{
 // A native capability adapter for commands, not a second toolbar model.
 // The Mira component owns labels, order, styles and click callbacks.
 const editorCommands=Object.freeze({
+ undo:()=>{editor.focus();undo(editor)},
+ redo:()=>{editor.focus();redo(editor)},
+ indent:()=>{editor.focus();indentMore(editor)},
+ dedent:()=>{editor.focus();indentLess(editor)},
+ search:()=>{editor.focus();openSearchPanel(editor)},
  complete:()=>{editor.focus();startCompletion(editor)},
  signature:async()=>{const state=editor.state,items=await lookupAt(state,state.selection.main.head);if(editor.state.doc===state.doc)inspect(items)}
 });
@@ -319,6 +351,8 @@ function dispatchEditorCommand(name){
 }
 globalThis.MiraUiHost.createUiHost(document,$('editor-commands'),console.error)
  .render(ide_editor_toolbar(dispatchEditorCommand));
+globalThis.MiraUiHost.createUiHost(document,$('editing-commands'),console.error)
+ .render(ide_editing_toolbar(dispatchEditorCommand));
 function renderApi(){
  const prefix=$('api-search').value.trim();
  const items=editor_complete__from(prefix,api).slice(0,40);
