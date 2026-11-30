@@ -1,22 +1,6 @@
-/* Structural bridge only. No palette, radii, shadow, font or widget size overrides. */
+/* Comparison page chrome; generic GUI geometry lives in mira-layout.css. */
 .comparison-page{max-width:760px;margin-inline:auto;padding:16px;box-sizing:border-box}
 .comparison-page [hidden]{display:none!important}
 .comparison-page .comparison-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-block:12px}
 .comparison-page .comparison-nav a[aria-current=page]{font-weight:bold;text-decoration:underline}
-.comparison-page .mira-ui-column,.comparison-page .mira-ui-grid{display:grid;gap:12px;min-width:0}
-.comparison-page .mira-ui-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.comparison-page .mira-ui-control{display:grid;gap:4px;min-width:0}
-.comparison-page .mira-ui-check,.comparison-page .mira-ui-toggle{display:flex;align-items:center;gap:8px}
-.comparison-page .mira-ui-check input,.comparison-page .mira-ui-toggle input{order:-1}
-.comparison-page .mira-ui-rangebox,.comparison-page .mira-ui-stepper,.comparison-page .mira-ui-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.comparison-page .mira-ui-slider-input{flex:1;min-width:0}
-.comparison-page .mira-ui-switch{display:inline-flex;align-items:center}
-.comparison-page .mira-ui-dialog{max-width:min(420px,calc(100% - 32px))}
-.comparison-page .mira-ui-title,.comparison-page .mira-ui-text{margin-block:0}
-.comparison-page .mira-ui-grid>*{min-width:0}
-.comparison-page input[type=text],.comparison-page select{max-width:100%}
-.comparison-page .mira-ui-state{min-width:0}
-.comparison-page .mira-ui-led{overflow-wrap:anywhere}
-.comparison-page .mira-ui-step-value{min-width:2ch;text-align:center}
-.comparison-page .mira-ui-control select{width:100%}
 .comparison-page .select{width:100%}
