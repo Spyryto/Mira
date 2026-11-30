@@ -161,11 +161,12 @@ class Bridge {
         });
     }
 
-    public static function ast(source:String, ?hostJson:String, ?modulesJson:String):Dynamic {
+    public static function ast(source:String, ?hostJson:String, ?modulesJson:String, withAnchors:Bool = false):Dynamic {
         return safely(function() {
             final host = hostJson == null ? HostEnvironment.empty()
                 : HostEnvironment.fromJson(hostJson);
-            final definitions = Compiler.parse(source, host, resolver(modulesJson),null,null,null,null,true);
+            final origins = withAnchors ? new mira.syntax.ExpressionOrigins() : null;
+            final definitions = Compiler.parse(source, host, resolver(modulesJson),null,origins,null,null,true);
             final tree:Array<Dynamic> = [];
             for (definition in definitions) {
                 final node:Dynamic = {
@@ -173,8 +174,9 @@ class Bridge {
                         : definition.isFunction() ? "Function" : "Value",
                     line: definition.origin.line,
                     column: definition.origin.column,
-                    body: expression(definition.body)
+                    body: expression(definition.body,origins)
                 };
+                if (withAnchors) Reflect.setField(node,"anchor",sourceAnchor(definition.origin));
                 if (definition.scalarValue != null) Reflect.setField(node,"scalarEncoding",expression(definition.scalarValue));
                 if (definition.origin.file != null) Reflect.setField(node, "file", definition.origin.file);
                 if (definition.modulePath != null) {
@@ -348,9 +350,14 @@ class Bridge {
         });
     }
 
-    static function expression(value:Null<Expr>):Dynamic {
+    static function sourceAnchor(token:mira.lex.Token):Dynamic {
+        return {file:token.file,line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn};
+    }
+
+    static function expression(value:Null<Expr>, ?origins:mira.syntax.ExpressionOrigins):Dynamic {
         if (value == null) return null;
-        return switch (value) {
+        function child(expr:Null<Expr>):Dynamic return expression(expr,origins);
+        final node:Dynamic = switch (value) {
             case Name(name): {kind: "Name", value: name};
             case HostRef(name): {kind: "HostRef", name: name};
             case Numeric(number): {kind: "Number", value: number};
@@ -358,63 +365,68 @@ class Bridge {
             case BooleanLiteral(value): {kind: "Boolean", value: value};
             case FieldAccessor(key): {kind: "FieldAccessor", key: key};
             case FieldGet(record, key):
-                {kind: "FieldGet", record: expression(record), key: key};
+                {kind: "FieldGet", record: child(record), key: key};
             case OptionalFieldGet(record,key,_):
-                {kind:"OptionalFieldGet",record:expression(record),key:key};
+                {kind:"OptionalFieldGet",record:child(record),key:key};
             case FieldSection(key):
                 {kind: "FieldSection", key: key};
             case Match(input,tags,handlers):
-                {kind:"Match",input:expression(input),alternatives:[for (i in 0...tags.length) {tag:tags[i],handler:expression(handlers[i])}]};
+                {kind:"Match",input:child(input),alternatives:[for (i in 0...tags.length) {tag:tags[i],handler:child(handlers[i])}]};
             case Variant(sum,tag,payload):
-                {kind:"Variant", sum:switch(sum){case SumType(name,_,_):name;default:null;},tag:tag,payload:expression(payload)};
+                {kind:"Variant", sum:switch(sum){case SumType(name,_,_):name;default:null;},tag:tag,payload:child(payload)};
             case ValidateResult(input,required,_):
                 final choices = mira.types.TextChoices.ofType(required);
                 final grammar = mira.grammar.GrammarMachine.ofType(required);
                 final length = mira.types.ListLengths.ofType(required);
-                if (length != null) {kind:"ValidateResult",input:expression(input),length:length.schema()}
-                else if (grammar != null) {kind:"ValidateResult",input:expression(input),grammar:grammar.schema()}
-                else if (choices != null) {kind:"ValidateResult",input:expression(input),textChoices:choices.values}
-                else {kind:"ValidateResult",input:expression(input),numericRange:mira.types.NumericRange.ofType(required).schema()};
+                if (length != null) {kind:"ValidateResult",input:child(input),length:length.schema()}
+                else if (grammar != null) {kind:"ValidateResult",input:child(input),grammar:grammar.schema()}
+                else if (choices != null) {kind:"ValidateResult",input:child(input),textChoices:choices.values}
+                else {kind:"ValidateResult",input:child(input),numericRange:mira.types.NumericRange.ofType(required).schema()};
             case Validate(input,required,success,failure):
                 final choices = mira.types.TextChoices.ofType(required);
                 final grammar = mira.grammar.GrammarMachine.ofType(required);
                 final length = mira.types.ListLengths.ofType(required);
-                if (length != null) {kind:"Validate",input:expression(input),length:length.schema(),success:expression(success),failure:expression(failure)}
-                else if (grammar != null) {kind:"Validate",input:expression(input),grammar:grammar.schema(),success:expression(success),failure:expression(failure)}
-                else if (choices != null) {kind:"Validate",input:expression(input),textChoices:choices.values,success:expression(success),failure:expression(failure)}
-                else {kind:"Validate", input:expression(input), numericRange:mira.types.NumericRange.ofType(required).schema(),
-                    integer:mira.types.NumericRange.integerType(required), success:expression(success), failure:expression(failure)};
+                if (length != null) {kind:"Validate",input:child(input),length:length.schema(),success:child(success),failure:child(failure)}
+                else if (grammar != null) {kind:"Validate",input:child(input),grammar:grammar.schema(),success:child(success),failure:child(failure)}
+                else if (choices != null) {kind:"Validate",input:child(input),textChoices:choices.values,success:child(success),failure:child(failure)}
+                else {kind:"Validate", input:child(input), numericRange:mira.types.NumericRange.ofType(required).schema(),
+                    integer:mira.types.NumericRange.integerType(required), success:child(success), failure:child(failure)};
             case Conditional(predicate, whenTrue, whenFalse):
-                {kind: "Conditional", condition: expression(predicate),
-                    whenTrue: expression(whenTrue), whenFalse: expression(whenFalse)};
+                {kind: "Conditional", condition: child(predicate),
+                    whenTrue: child(whenTrue), whenFalse: child(whenFalse)};
             case Sequence(items):
-                {kind: "Sequence", items: [for (item in items) expression(item)]};
+                {kind: "Sequence", items: [for (item in items) child(item)]};
             case Block(parameters, body):
-                {kind: "Block", parameters: parameters, body: expression(body)};
+                {kind: "Block", parameters: parameters, body: child(body)};
             case Steps(expressions):
-                {kind: "Steps", expressions: [for (item in expressions) expression(item)]};
+                {kind: "Steps", expressions: [for (item in expressions) child(item)]};
             case Local(name, initializer):
-                {kind: "Local", name: name, value: expression(initializer)};
+                {kind: "Local", name: name, value: child(initializer)};
             case Record(keys, values):
                 {kind: "Record", fields: [for (index in 0...keys.length)
-                    {key: keys[index], value: expression(values[index])}]};
+                    {key: keys[index], value: child(values[index])}]};
             case Binary(symbol, left, right):
-                {kind: "Binary", symbol: symbol, left: expression(left), right: expression(right)};
+                {kind: "Binary", symbol: symbol, left: child(left), right: child(right)};
             case OperatorSection(symbol, left, right):
                 {kind: "OperatorSection", symbol: symbol,
-                    left: expression(left), right: expression(right)};
+                    left: child(left), right: child(right)};
             case Call(selector, args):
-                {kind: "Call", selector: selector, arguments: [for (arg in args) expression(arg)]};
+                {kind: "Call", selector: selector, arguments: [for (arg in args) child(arg)]};
             case HostCall(selector, args):
-                {kind: "HostCall", selector: selector, arguments: [for (arg in args) expression(arg)]};
+                {kind: "HostCall", selector: selector, arguments: [for (arg in args) child(arg)]};
             case Section(selector, args):
-                {kind: "Section", selector: selector, arguments: [for (arg in args) expression(arg)]};
+                {kind: "Section", selector: selector, arguments: [for (arg in args) child(arg)]};
             case HostSection(selector, args):
-                {kind: "HostSection", selector: selector, arguments: [for (arg in args) expression(arg)]};
+                {kind: "HostSection", selector: selector, arguments: [for (arg in args) child(arg)]};
             case Placeholder: {kind: "Placeholder"};
             case Apply(callee, arg):
-                {kind: "Apply", callee: expression(callee), argument: expression(arg)};
+                {kind: "Apply", callee: child(callee), argument: child(arg)};
         };
+        if (origins != null) {
+            final token = origins.get(value);
+            if (token != null) Reflect.setField(node,"anchor",sourceAnchor(token));
+        }
+        return node;
     }
 
     static function safely(produce:Void->String):Dynamic {
