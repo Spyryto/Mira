@@ -13,3 +13,12 @@ ide editor toolbar: command ((Text) -> Text) -> View (No State) = gui toolbar: [
   (button: "Suggerimenti", on click: {| "complete" >> command}),
   (button: "Firma", on click: {| "signature" >> command})
 ];
+
+# The build session owns these three flags; the view uses them directly.
+Build Controls := {runEnabled: Boolean, previewEnabled: Boolean, stopEnabled: Boolean};
+ide build toolbar: controls (Build Controls), command: command ((Text) -> Text) -> View (Build Controls) = gui toolbar: [
+  (button: "Compila", on click: {| "compile" >> command}),
+  (button: "Esegui", enabled: (controls ~ runEnabled), on click: {| "run" >> command}),
+  (button: "Anteprima UI", enabled: (controls ~ previewEnabled), on click: {| "preview" >> command}),
+  (button: "Interrompi", enabled: (controls ~ stopEnabled), on click: {| "stop" >> command})
+];

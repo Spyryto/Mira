@@ -5,7 +5,7 @@ import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from 
 import {setDiagnostics} from '@codemirror/lint';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {renderTree} from '../ast-inspector.js';
-import {ideLayout,ide_editor_toolbar} from '../../dist/ide/ide-layout.js';
+import {ideLayout,ide_editor_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioPalettes,studio_palette} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
@@ -291,6 +291,18 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
  // Handles never enter the pure model.
  let execution=null,executionTimer=null,previewFrame=null,latestAst=null;
  $('ast-details').ontoggle=()=>{if($('ast-details').open&&latestAst)renderTree($('ide-ast'),latestAst);};
+ // A single authoritative session. The renderer receives a projection,
+ // never a second mutable copy of the application state.
+ const buildActions=Object.freeze({compile:()=>requestBuild('compile'),run:()=>requestBuild('run'),
+  preview:()=>requestBuild('preview'),stop:()=>interrupt('Esecuzione interrotta.')});
+ function dispatchBuildCommand(name){
+  if(!Object.hasOwn(buildActions,name))throw Error('Unknown build command: '+name);
+  buildActions[name]();return name;
+ }
+ const controlsOf=v=>({runEnabled:v.runEnabled,previewEnabled:v.previewEnabled,stopEnabled:v.stopEnabled});
+ const buildToolbar=globalThis.MiraUiHost.createUiHost(document,$('build-commands'),console.error)
+  .renderState(controls=>ide_build_toolbar__command(controls,dispatchBuildCommand),controlsOf(ide_build_view(session)));
+
  function detachExecution(){
   clearTimeout(executionTimer);executionTimer=null;
   if(execution)execution.terminate();execution=null;
@@ -300,8 +312,8 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
   const v=ide_build_view(session);
   $('build-panel').hidden=!v.visible;
   $('generated-code').textContent=v.code;$('build-status').textContent=v.status;$('run-result').textContent=v.output;
-  $('run-code').disabled=!v.runEnabled;$('preview-code').disabled=!v.previewEnabled;
-  $('stop-code').disabled=!v.stopEnabled;$('preview-mount').hidden=!v.previewVisible;
+  buildToolbar.dispatch(()=>controlsOf(v));
+  $('preview-mount').hidden=!v.previewVisible;
   return v;
  }
  function requestBuild(intent){
@@ -345,14 +357,10 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
  }
  $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);detachExecution();renderBuild();};
  $('gui-host').onchange=()=>{session=ide_choose_gui__in($('gui-host').checked,session);fieldCache=null;scopeCache=null;lastValid=[];inspected=[];validRevision=-1;$('symbols').replaceChildren();analyze(editor);};
- $('preview-code').onclick=()=>requestBuild('preview');
  window.addEventListener('message',event=>{
   if(!previewFrame||event.source!==previewFrame.contentWindow||typeof event.data?.type!=='string'||!event.data.type.startsWith('mira-ui:'))return;
   session=ide_preview_event__message__in(event.data.type.slice(8),String(event.data.message??''),session);renderBuild();
  });
- $('build-code').onclick=()=>requestBuild('compile');
- $('run-code').onclick=()=>requestBuild('run');
- $('stop-code').onclick=()=>interrupt('Esecuzione interrotta.');
  let workbenchDraft=null;
  if(!desktopEnabled)try{workbenchDraft=localStorage.getItem('mira-studio:source:v1')}catch{}
  $('recover-workbench').hidden=workbenchDraft===null;

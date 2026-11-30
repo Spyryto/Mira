@@ -219,6 +219,8 @@
           }
           break;
         case 'button':
+          if (spec.enabled !== undefined && typeof spec.enabled !== 'boolean')
+            throw new Error('button.enabled must be boolean');
           if (spec.update !== undefined && typeof spec.update !== 'function') {
             throw new Error('button.update must be a Mira function');
           }
@@ -383,7 +385,7 @@
           const node = addText('button', '', 'mira-ui-button');
           node.type = 'button';
           node.addEventListener('click', () => {
-            if (!instance.active) return;
+            if (!instance.active || instance.spec.enabled === false) return;
             const {spec, parentState} = instance;
             try {
               if (spec.update) {
@@ -414,6 +416,8 @@
       if (type === 'state') instance.state = plan.state;
       if (type === 'title' || type === 'text' || type === 'button' || type === 'led') {
         setText(node, plan.text);
+        if (type === 'button' && node.disabled !== (spec.enabled === false))
+          node.disabled = spec.enabled === false;
       } else if (type === 'input' || checkedType(type) || choiceType(type) || numericType(type)) {
         setText(instance.label, plan.text);
         const control = instance.control;

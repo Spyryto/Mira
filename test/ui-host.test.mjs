@@ -1501,3 +1501,20 @@ test('native slot composition uses only explicit host capabilities',()=>{
  assert.equal(root.children[0],layout);assert.equal(created,1);
  const normal=setup();assert.throws(()=>normal.host.render(slot('editor')),/Unknown native slot/);
 });
+
+// Host-driven state updates keep the native button and block disabled clicks,
+ // including synthetic events dispatched directly to the listener.
+test('button enabled is checked, reconciled and enforced',()=>{
+ const {host,root,errors}=setup();let clicks=0;
+ const source='import "lib/gui.mira"; factory: available (Boolean) -> View (Boolean) = button: "Run", enabled: available, on click: {| 1};';
+ for(const target of ['js','php']){
+  assert.equal(compiler.compile(source,target,null,false,null,true).ok,true);
+  assert.equal(compiler.compile(source.replace('enabled: available','enabled: "yes"'),target,null,false,null,true).ok,false);
+ }
+ const control=host.renderState(enabled=>({type:'button',label:'Run',enabled,onClick:()=>clicks++}),false);
+ const button=findButtons(root)[0];assert.equal(button.disabled,true);button.click();assert.equal(clicks,0);
+ control.dispatch(()=>true);assert.equal(findButtons(root)[0],button);assert.equal(button.disabled,false);button.click();assert.equal(clicks,1);
+ control.dispatch(()=>false);assert.equal(findButtons(root)[0],button);button.click();assert.equal(clicks,1);
+ assert.throws(()=>host.render({type:'button',label:'bad',enabled:1}),/button.enabled must be boolean/);
+ assert.equal(findButtons(root)[0],button);assert.deepEqual(errors,[]);
+});

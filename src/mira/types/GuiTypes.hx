@@ -6,6 +6,9 @@ import mira.types.Type;
 // The fingerprint pins the checked signatures to the actual descriptor bodies.
 // No runtime representation is added: View is an unforgeable phantom type.
 class GuiTypes {
+    static inline final currentLength = 2665;
+    static inline final currentDigest = "1e7fc0bf37a3aee1fa020db1ae57b2adddd08c5a2fb8e0e05aa4adc38362e69b";
+    static inline final currentLines = 59;
     static inline final libraryLength = 2454;
     // Only these original lines contain trusted executable constructors.
     public static inline final libraryLines = 50;
@@ -13,11 +16,15 @@ class GuiTypes {
     static inline final previousLength = 2336;
     static inline final previousDigest = "4abb49088320d14f200c042d14c5d2c6370d26e9f3b261c03b5c7dc714819021";
     public static function matches(source:String):Bool
-        return (source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest)
+        return (source.length == currentLength && haxe.crypto.Sha256.encode(source) == currentDigest)
+            || (source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest)
             || (source.length == previousLength && haxe.crypto.Sha256.encode(source) == previousDigest);
-    public static function hasPrefix(source:String):Bool
-        return (source.length >= libraryLength && matches(source.substr(0,libraryLength)))
-            || (source.length >= previousLength && matches(source.substr(0,previousLength)));
+    public static function prefixLines(source:String):Int {
+        if (source.length >= currentLength && matches(source.substr(0,currentLength))) return currentLines;
+        if ((source.length >= libraryLength && matches(source.substr(0,libraryLength)))
+            || (source.length >= previousLength && matches(source.substr(0,previousLength)))) return libraryLines;
+        return 0;
+    }
 
     // Expose a type name, never a constructor or a structural representation.
     // TypeParser uses the ordinary parametric opaque template substitution.
@@ -51,6 +58,7 @@ class GuiTypes {
             case "column:" | "row:": FunctionType([ListType(v)],v);
             case "title:" | "text:" | "led:": FunctionType([scalarValue()],v);
             case "button:on click:": FunctionType([TextType,FunctionType([],fresh())],v);
+            case "button:enabled:on click:": FunctionType([TextType,BooleanType,FunctionType([],fresh())],v);
             case "button:update:": FunctionType([TextType,transition()],v);
             case "text input:value:update:": FunctionType([TextType,TextType,transition(TextType)],v);
             case "checkbox:checked:update:" | "toggle:checked:update:": FunctionType([TextType,BooleanType,transition(BooleanType)],v);
