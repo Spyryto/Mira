@@ -1,0 +1,26 @@
+# Standalone example: ordinary views and semantic style tokens.
+kit demo initial = {name: "Chitarra", instrument: "Chitarra", minutes: 45, remote: false, last: "Nessuna lezione registrata"};
+kit demo view: n = {type: "column", children: [
+ {type: "styled", styles: [{background: "theme:paper", borderColor: "theme:border", borderWidth: 1, borderStyle: "solid", radius: 12, padding: 20}], view:
+  {type: "column", children: [
+   {type: "title", text: "Nuova lezione"},
+   {type: "text", text: "Organizza il prossimo incontro."},
+   {type: "input", label: "Titolo della lezione", value: (n ~ name), update: {old, value | update: old, with: {name: value}}},
+   {type: "select", label: "Strumento", value: (n ~ instrument), options: ["Chitarra", "Pianoforte", "Basso"], update: {old, value | update: old, with: {instrument: value}}},
+   {type: "stepper", label: "Durata (minuti)", value: (n ~ minutes), update: {old, value | if (value > 0) then (update: old, with: {minutes: value}) else old}},
+   {type: "toggle", label: "Lezione online", checked: (n ~ remote), update: {old, value | update: old, with: {remote: value}}},
+   {type: "row", children: [
+    {type: "styled", styles: [{background: "theme:accent", color: "theme:on-accent", borderColor: "theme:accent", flex: 1}], view:
+     {type: "button", label: "Registra lezione", enabled: ((n ~ name) != ""), update: {old | update: old, with: {last: (old ~ name)}}}},
+    {type: "button", label: "Ripristina", update: {old | kit demo initial}}
+   ]}
+  ]}},
+ {type: "styled", styles: [{background: "theme:selected", color: "theme:on-selected", padding: 20, radius: 12}], view:
+  {type: "column", children: [
+   {type: "title", text: "Ultima lezione"},
+   {type: "text", text: (n ~ last)},
+   {type: "led", text: "Dati dimostrativi · solo in memoria"}
+  ]}},
+ {type: "collapsible", label: "Informazioni", initial: false, content:
+  {type: "text", text: "Questa applicazione usa i widget normali di Mira e il kit indipendente dall'IDE."}}
+]};
