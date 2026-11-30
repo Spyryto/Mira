@@ -48,3 +48,23 @@ studio densities = [studio compact, studio normal, studio comfortable];
 studio density: name (Text) -> Studio Density =
   if (name == "Compatta") then studio compact else
     (if (name == "Comoda") then studio comfortable else studio normal);
+
+# Workspace actions: checked presentation and availability, independent of I/O.
+Studio Workspace Capabilities :: {desktop: Boolean, desktopReady: Boolean, folderOpen: Boolean,
+  directoryPicker: Boolean, draftAvailable: Boolean};
+Studio Workspace Action :: {id: Text, label: Text, enabled: Boolean, visible: Boolean};
+studio workspace action: id (Text), label: label (Text), enabled: enabled (Boolean), visible: visible (Boolean) -> Studio Workspace Action =
+  {id: id, label: label, enabled: enabled, visible: visible};
+studio workspace actions: caps (Studio Workspace Capabilities) -> [Studio Workspace Action] = {
+  editable = (NOT (caps ~ desktop)) OR (caps ~ desktopReady);
+  disk ready = (caps ~ folderOpen) OR ((caps ~ desktop) AND (caps ~ desktopReady));
+  browser workspace = NOT (caps ~ desktop);
+  [
+    (studio workspace action: "new-file", label: "Nuovo file", enabled: editable, visible: true),
+    (studio workspace action: "open-folder", label: "Apri cartella", enabled: (browser workspace AND (caps ~ directoryPicker)), visible: true),
+    (studio workspace action: "save-disk", label: "Salva su disco", enabled: disk ready, visible: true),
+    (studio workspace action: "recover-workbench", label: "Recupera bozza Workbench", enabled: (browser workspace AND (NOT (caps ~ folderOpen)) AND (caps ~ draftAvailable)), visible: (browser workspace AND (caps ~ draftAvailable))),
+    (studio workspace action: "export-project", label: "Esporta progetto", enabled: true, visible: true),
+    (studio workspace action: "import-project", label: "Importa progetto", enabled: browser workspace, visible: true)
+  ]
+};
