@@ -336,10 +336,10 @@ worker.onmessage=({data})=>{
 // A native capability adapter for commands, not a second toolbar model.
 // The Mira component owns labels, order, styles and click callbacks.
 const editorCommands=Object.freeze({
- undo:()=>{editor.focus();undo(editor)},
- redo:()=>{editor.focus();redo(editor)},
- indent:()=>{editor.focus();indentMore(editor)},
- dedent:()=>{editor.focus();indentLess(editor)},
+ undo:()=>{undo(editor);editor.focus()},
+ redo:()=>{redo(editor);editor.focus()},
+ indent:()=>{indentMore(editor);editor.focus()},
+ dedent:()=>{indentLess(editor);editor.focus()},
  search:()=>{editor.focus();openSearchPanel(editor)},
  complete:()=>{editor.focus();startCompletion(editor)},
  signature:async()=>{const state=editor.state,items=await lookupAt(state,state.selection.main.head);if(editor.state.doc===state.doc)inspect(items)}
