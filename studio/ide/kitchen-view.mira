@@ -1,0 +1,21 @@
+# Kitchen sink: real renderer descriptors, independent of theme and IDE state.
+kitchen initial = {name: "Hello, Mira!", target: "JavaScript", preview: true, amount: 65, active: true, tab: "Controlli", count: 0};
+kitchen view: n = {type: "column", children: [
+  {type: "title", text: "Controlli e stati"},
+  {type: "text", text: "Interagisci con i widget e cambia il materiale: lo stato rimane."},
+  {type: "input", label: "Campo di testo", value: (n ~ name), update: {old, value | update: old, with: {name: value}}},
+  {type: "select", label: "Target", value: (n ~ target), options: ["JavaScript", "PHP"], update: {old, value | update: old, with: {target: value}}},
+  {type: "grid", columns: 2, children: [
+    {type: "checkbox", label: "Anteprima", checked: (n ~ preview), update: {old, value | update: old, with: {preview: value}}},
+    {type: "toggle", label: "Attivo", checked: (n ~ active), update: {old, value | update: old, with: {active: value}}}
+  ]},
+  {type: "slider", label: "Intensità", value: (n ~ amount), update: {old, value | update: old, with: {amount: value}}},
+  {type: "tabs", label: "Sezione", value: (n ~ tab), options: ["Controlli", "Dati", "Opzioni"], update: {old, value | update: old, with: {tab: value}}},
+  {type: "stepper", label: "Contatore", value: (n ~ count), update: {old, value | update: old, with: {count: value}}},
+  {type: "led", text: (n ~ tab)},
+  {type: "row", children: [
+    {type: "button", label: "Ripristina", update: {old | kitchen initial}},
+    {type: "button", label: "Non disponibile", enabled: false, update: {old | old}}
+  ]},
+  {type: "collapsible", label: "Dettagli", initial: false, content: {type: "text", text: "Un contenuto espandibile senza rimontare la view."}}
+]};

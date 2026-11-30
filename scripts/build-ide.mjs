@@ -43,9 +43,15 @@ for(const name of [...packages].sort()){
  licenses.push(name+' '+manifest.version+'\n'+files.map(file=>readFileSync(resolve(dir,file),'utf8')).join('\n'));
 }
 writeFileSync(resolve(site,'ide-third-party-licenses.txt'),licenses.join('\n\n----------------\n\n')+'\n');
+const kitchen=read('kitchen-view.mira');
+const kitchenJs=context.MiraStudioCompiler.compile(kitchen,'js');
+const kitchenPhp=context.MiraStudioCompiler.compile(kitchen,'php');
+if(!kitchenJs.ok||!kitchenPhp.ok)throw Error(kitchenJs.message||kitchenPhp.message);
+writeFileSync('dist/ide/kitchen-view.js',kitchenJs.output+'\nexport {kitchen_view,kitchenInitial};\n');
+writeFileSync('dist/ide/kitchen-view.php',kitchenPhp.output);
 await build({entryPoints:[resolve(source,'ide-theme-lab.js')],outfile:resolve(site,'ide-theme-lab.js'),bundle:true,minify:true,format:'esm',target:'es2020'});
 for(const name of ['ide.html','ide-analysis-worker.js','ide-theme-lab.html'])copyFileSync(resolve(source,name),resolve(site,name));
-writeFileSync(resolve(site,'ide.css'),read('ide.css')+'\n'+ideCozyCss(readFileSync(resolve('studio/mira-theme.css'),'utf8'))+'\n'+read('ide-cozy.css'));
+writeFileSync(resolve(site,'ide.css'),read('ide.css')+'\n'+ideCozyCss(readFileSync(resolve('studio/mira-theme.css'),'utf8'))+'\n'+read('ide-cozy.css')+'\n'+read('ide-lichen.css'));
 let index=readFileSync(resolve(site,'index.html'),'utf8');
 index=index.replace('<div class="editor-toolbar">', '<div class="editor-toolbar"><a class="icon-button" href="./ide.html">IDE</a>');
 writeFileSync(resolve(site,'index.html'),index);

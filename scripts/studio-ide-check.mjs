@@ -80,9 +80,9 @@ try{
   await page.evaluate(()=>{window.originalEditor=document.querySelector('.cm-editor');});
   // The actual IDE uses the canonical palette and materials, not lookalike colors.
   const paletteNames=await page.locator('#studio-theme option').allTextContents();
-  assert.deepEqual(paletteNames,['Prisma','Acqua','Cristallo','Ambra','Salvia','Corallo','Avorio','Laguna','Orchidea','Notturno','Grafite','Bosco']);
+  assert.deepEqual(paletteNames,['Prisma','Acqua','Cristallo','Ambra','Salvia','Corallo','Avorio','Laguna','Orchidea','Notturno','Grafite','Bosco','Lichene']);
   const cozySource=await page.locator('.cm-content > .cm-line').allTextContents();
-  for(const palette of paletteNames){
+  for(const palette of paletteNames.slice(0,12)){
    await page.locator('#studio-theme').selectOption(palette);
    const comparison=await page.evaluate(name=>{
     const theme=globalThis.MiraCozyTheme,i=theme.presets.findIndex(p=>p[0]===name);
@@ -108,7 +108,14 @@ try{
    assert.deepEqual(await page.locator('.cm-content > .cm-line').allTextContents(),cozySource);
    if(['Prisma','Laguna','Grafite','Bosco'].includes(palette))await page.screenshot({path:resolve(out,name+'-ide-cozy-'+palette.toLowerCase()+'.png'),fullPage:true});
   }
+  await page.locator('#studio-theme').selectOption('Lichene');
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.themeFamily),'lichen');
+  assert.equal(await page.locator('#download-source').evaluate(n=>getComputedStyle(n).backgroundImage),'none');
+  assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
+  assert.deepEqual(await page.locator('.cm-content > .cm-line').allTextContents(),cozySource);
+  await page.screenshot({path:resolve(out,name+'-ide-lichene.png'),fullPage:true});
   await page.locator('#studio-theme').selectOption('Notturno');
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.themeFamily),'cozy');
   assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
   await page.screenshot({path:resolve(out,name+'-ide-notturno.png'),fullPage:true});
@@ -410,7 +417,25 @@ try{
   const snapshot=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
   await page.goto(new URL('./ide-theme-lab.html',page.url()).href);
   await page.locator('#lab-status').filter({hasText:'Pronto'}).waitFor();
-  assert.equal(await page.locator('#lab-theme option').count(),12);
+  assert.equal(await page.locator('#lab-theme option').count(),13);
+  await page.locator('#sink-status').filter({hasText:'Pronto'}).waitFor();
+  const sink=page.locator('#sink-view');
+  const field=sink.locator('input[type=text]');
+  await field.fill('Armonia');
+  await sink.locator('select').selectOption('PHP');
+  await sink.locator('.mira-ui-stepper button').last().click();
+  assert.equal(await sink.locator('.mira-ui-step-value').textContent(),'1');
+  await sink.locator('.mira-ui-tabs button').nth(1).click();
+  assert.equal(await sink.locator('.mira-ui-led').textContent(),'Dati');
+  assert.equal(await sink.getByRole('button',{name:'Non disponibile',exact:true}).isDisabled(),true);
+  await page.locator('#sink-dialog').click();
+  await page.locator('#sink-view dialog').waitFor({state:'visible'});
+  await page.locator('#sink-view dialog button').click();
+  await page.locator('#lab-theme').selectOption('Lichene');
+  assert.equal(await field.inputValue(),'Armonia');
+  assert.equal(await sink.locator('select').inputValue(),'PHP');
+  assert.equal(await sink.locator('.mira-ui-step-value').textContent(),'1');
+  await page.screenshot({path:resolve(out,name+'-kitchen-lichene.png'),fullPage:true});
   await page.locator('#lab-theme').selectOption('Bosco');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.cozyPreset),'Bosco');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
