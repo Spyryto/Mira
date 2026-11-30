@@ -5,7 +5,7 @@ import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from 
 import {setDiagnostics} from '@codemirror/lint';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {renderTree} from '../ast-inspector.js';
-import {ideLayout} from '../../dist/ide/ide-layout.js';
+import {ideLayout,ide_editor_toolbar} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioPalettes,studio_palette} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
@@ -263,8 +263,19 @@ worker.onmessage=({data})=>{
  $('status').className=checked.ok?'status':'status error';
  $('status').textContent=checked.ok?'✓ Verificato · '+data.elapsed.toFixed(1)+' ms':checked.message+' · '+provenance();
 };
-$('complete').onclick=()=>{editor.focus();startCompletion(editor)};
-$('signature').onclick=async()=>{const state=editor.state,items=await lookupAt(state,state.selection.main.head);if(editor.state.doc===state.doc)inspect(items);};
+// A native capability adapter for commands, not a second toolbar model.
+// The Mira component owns labels, order, styles and click callbacks.
+const editorCommands=Object.freeze({
+ complete:()=>{editor.focus();startCompletion(editor)},
+ signature:async()=>{const state=editor.state,items=await lookupAt(state,state.selection.main.head);if(editor.state.doc===state.doc)inspect(items)}
+});
+function dispatchEditorCommand(name){
+ if(!Object.hasOwn(editorCommands,name))throw Error('Unknown editor command: '+name);
+ Promise.resolve(editorCommands[name]()).catch(error=>{$('status').textContent=String(error.message??error)});
+ return name;
+}
+globalThis.MiraUiHost.createUiHost(document,$('editor-commands'),console.error)
+ .render(ide_editor_toolbar(dispatchEditorCommand));
 function renderApi(){
  const prefix=$('api-search').value.trim();
  const items=editor_complete__from(prefix,api).slice(0,40);

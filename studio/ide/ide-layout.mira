@@ -1,8 +1,15 @@
 # Native capabilities supply the views; no DOM handles in the layout.
-import "lib/gui.mira";
+# Build includes lib/gui-components.mira (which imports the GUI).
 
 ide layout (View (No State)) = row: [
   (native slot: "workspace"),
   (native slot: "editor"),
   (native slot: "inspector")
+];
+
+# The command bridge is injected by the embedding editor. A toolbar can
+# be tested independently of CodeMirror and reused with other callbacks.
+ide editor toolbar: command ((Text) -> Text) -> View (No State) = gui toolbar: [
+  (button: "Suggerimenti", on click: {| "complete" >> command}),
+  (button: "Firma", on click: {| "signature" >> command})
 ];

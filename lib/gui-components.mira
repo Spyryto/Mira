@@ -1,0 +1,7 @@
+# Small composable GUI building blocks. Use the existing checked GUI
+# descriptors and renderer; no new native type, DOM or runtime.
+import "lib/gui.mira";
+
+gui toolbar (S): :: ([View (S)]) -> View (S);
+gui toolbar: items =
+  styled: (row: items), with: [{gap: 6, wrap: "wrap", align: "center"}];
