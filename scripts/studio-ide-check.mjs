@@ -236,6 +236,28 @@ try{
   await page.locator('#save-state[data-state="saved"]').waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mira-ide:workspace:v1')).files.some(f=>f.source.includes('# retry'))),true);
   assert.equal(await page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
+  // A project is a separate persisted workspace, not a destructive import.
+  if(!(await page.locator('#workspace-tree').evaluate(e=>e.open)))await page.locator('#workspace-tree > summary').click();
+  const legacy=await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1'));
+  page.once('dialog',d=>d.accept('Armonia'));
+  await page.locator('#new-project').click();
+  await page.locator('#browser-project').filter({has:page.locator('option[value="Armonia"]')}).waitFor();
+  assert.equal(await page.locator('#browser-project').inputValue(),'Armonia');
+  await replaceEditorSource(page,'App.mira','result = 42;','result = 88;');
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),legacy);
+  page.once('dialog',d=>d.accept('Metronomo'));
+  await page.locator('#new-project').click();
+  assert.equal(await page.locator('#browser-project').inputValue(),'Metronomo');
+  await expectEditorSource(page,'App.mira','result = 42;');
+  await page.locator('#browser-project').selectOption('Armonia');
+  await expectEditorSource(page,'App.mira','result = 88;');
+  await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.equal(await page.locator('#browser-project').inputValue(),'Armonia');
+  await expectEditorSource(page,'App.mira','result = 88;');
+  if(!(await page.locator('#workspace-tree').evaluate(e=>e.open)))await page.locator('#workspace-tree > summary').click();
+  await page.locator('#browser-project').selectOption('');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),legacy);
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}
