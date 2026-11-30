@@ -177,6 +177,13 @@ try{
   await page.locator('#ast-details summary').click();
   await page.waitForFunction(()=>document.querySelector('#ide-ast')?.textContent.includes('Program'));
   assert.equal(await page.locator('#ide-ast [data-tree-id="ast:0"]').count(),1);
+  const literal=page.locator('#ide-ast button[data-tree-id]').filter({hasText:/Number.*99/});
+  await literal.click();
+  await page.waitForFunction(()=>window.getSelection()?.toString()==='99');
+  assert.equal(await literal.getAttribute('aria-pressed'),'true');
+  await editor.press('Home');
+  await page.waitForFunction(()=>[...document.querySelectorAll('#ide-ast details.selected > summary')].some(n=>n.textContent.includes('secret')));
+  assert.equal(await literal.getAttribute('aria-pressed'),'false');
   // A separate unsaved browser file, not a replacement for the module.
   page.once('dialog',dialog=>dialog.accept('Counter.mira'));
   await page.locator('#new-file').click();
