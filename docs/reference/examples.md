@@ -1453,6 +1453,11 @@ stepper: caption, value: current, update: transition = {
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
 
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
+
 # Un input con binding e un pulsante che cattura lo stato.
 greeting: name = column: [
   title: "Salutami",
@@ -1530,6 +1535,11 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
 
 # Una piccola scheda lezione, con stato immutabile e componenti.
 lesson view: model = column: [
@@ -1638,6 +1648,11 @@ stepper: caption, value: current, update: transition = {
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
 
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
+
 # Il genitore cambia il passo, non lo stato dei contatori figli.
 counter: caption, step: amount = state: 0, view: {n | row: [
   button: caption, update: {old | old + amount},
@@ -1720,6 +1735,11 @@ stepper: caption, value: current, update: transition = {
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
 
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
+
 # La chiave identifica la sessione: cambiare chiave azzera il figlio.
 counter view: n = row: [
   text: n,
@@ -1800,6 +1820,11 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
 
 # Stili riutilizzabili, layout e componenti in Mira.
 panel style = {padding: 16, gap: 8, radius: 14, borderWidth: 2,
@@ -1889,6 +1914,11 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
 
 # Cambia i colori senza rimontare il componente.
 base style = {padding: 18, radius: 14, gap: 12};
@@ -2003,6 +2033,11 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
 
 view: model = column: [
   title: "Registro lezioni",
@@ -2120,6 +2155,11 @@ stepper: caption, value: current, update: transition = {
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
 
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
+
 lesson row: item = text: (item ~ name);
 view: model = column: [
   title: "Registro lezioni",
@@ -2205,6 +2245,11 @@ stepper: caption, value: current, update: transition = {
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
 
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
+
 students = [{id: 7, name: "Ada"}, {id: 9, name: "Lia"}];
 student row: item = text: (item ~ name);
 result = each: students, identified by: (_ ~ id), view: (student row: _);
@@ -2276,6 +2321,11 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
 
 ada = {id: 1, name: "Ada"};
 lia = {id: 2, name: "Lia"};
@@ -2378,6 +2428,11 @@ stepper: caption, value: current, update: transition = {
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
 
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
+
 # Attiva GUI checked in Mira Studio.
 counter: n = column: [
   title: "Contatore verificato",
@@ -2453,6 +2508,11 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
 
 # Attiva GUI checked in Mira Studio.
 profile: model = column: [
@@ -2531,6 +2591,11 @@ stepper: caption, value: current, update: transition = {
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
 
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
+
 # Attiva GUI checked in Mira Studio.
 render (styled: (column: [
   title: "Stili verificati",
@@ -2604,6 +2669,11 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
 
 # Attiva GUI checked in Mira Studio.
 panel: choice = grid: 2, children: [
@@ -2788,6 +2858,11 @@ stepper: caption, value: current, update: transition = {
 # Transparent callback types; no executable declarations.
 Transition (S) := (S) -> S;
 Binding (S, V) := (S, V) -> S;
+
+# Disabled is behavior, not a visual style. The same view state can change it.
+button: caption, enabled: available, on click: action = {
+  type: "button", label: caption, enabled: available, onClick: action
+};
 
 # Attiva GUI checked in Mira Studio.
 Lesson State := {hours: Number, student: Text, paid: Boolean};
