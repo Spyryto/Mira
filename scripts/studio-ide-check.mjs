@@ -482,6 +482,13 @@ try{
   await kitField.fill('Armonia');
   await kitApp.getByRole('button',{name:'Registra lezione',exact:true}).click();
   await kitApp.getByText('Armonia',{exact:true}).waitFor();
+  await kitField.fill('Intervalli');
+  await kitApp.getByRole('button',{name:'Registra lezione',exact:true}).click();
+  await kitApp.getByText('Intervalli',{exact:true}).waitFor();
+  await kitApp.getByRole('button',{name:'Rimuovi',exact:true}).last().click();
+  assert.equal(await kitApp.getByText('Intervalli',{exact:true}).count(),0);
+  await kitApp.getByText('Armonia',{exact:true}).waitFor();
+  await kitField.fill('Armonia');
   const dimensions=await kitField.evaluate(n=>({height:n.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth}));
   assert.ok(dimensions.height>=44);
   assert.equal(dimensions.overflow,false);

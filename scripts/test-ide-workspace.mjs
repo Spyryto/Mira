@@ -279,3 +279,22 @@ assert.throws(()=>validate({...guiSession.workspace,options:{target:'python',gui
 assert.throws(()=>validate({...guiSession.workspace,options:{target:'js',gui:'yes'}}),/Configurazione/);
 assert.equal(shelf.getItem(workspaceKey),originalBytes);
 console.log('Verified per-project build options, default format-1 compatibility and strict capability validation.');
+
+// Pure application compositions, the same library used by the demo.
+const kitFixture=readFileSync('lib/gui-components.mira','utf8')+'\nkit fixture (View (No State)) = gui card: [(gui section: [(title: "Titolo"), (text: "Testo")]), (gui actions: [(gui primary: (button: "Vai", on click: {| 1}))]), (gui list: [(gui list item: [(text: "Elemento")])]), (gui emphasis: [(text: "Info")])];';
+const kitValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(kitFixture,target,null,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')kitValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify(kitFixture)',{})));
+ else {
+  const php=built.output.replace(/^<\?php\s*declare\(strict_types=1\);\s*/, 'declare(strict_types=1);\n');
+  const run=spawnSync('php',['-r',php+'\necho json_encode($kitFixture);'],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);
+  // PHP encodes closures as empty objects; strip only that callback.
+  const value=JSON.parse(run.stdout);delete value.view.children[1].view.children[0].view.onClick;kitValues.push(value);
+ }
+}
+assert.deepEqual(kitValues[0],kitValues[1]);
+assert.equal(kitValues[0].styles[0].background,'theme:paper');
+console.log('Verified reusable application compositions on JS and PHP.');

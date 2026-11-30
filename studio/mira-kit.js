@@ -24,7 +24,7 @@ export function applyMiraKit(root,name='Lichene',density='Normale'){
   'on-well':v.wellInk,focus:organic?v.accent:dark?'#f5f7fa':'#39334e',
   danger:dark?'#ffb8b8':'#8b2638',shadow:v.shadow,track:v.track,knob:v.knob,
   control:d.control+'px',gap:d.gap+'px',pad:d.pad+'px',radius:organic?'8px':'10px',
-  font:organic?'system-ui,sans-serif':cozy.fonts.cozy,
+  font:organic?'system-ui,sans-serif':globalThis.MiraCozyTheme.fonts.cozy,
   'button-shadow':organic?'none':'inset 0 1px 1px '+v.light+',0 1px 2px '+v.contact};
  for(const [key,value] of Object.entries(tokens))root.style.setProperty('--mk-'+key,value);
  root.style.colorScheme=dark?'dark':'light';

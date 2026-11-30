@@ -52,6 +52,7 @@ const ASSETS = [
   './kit-lab.html',
   './kit-lab.js',
   './kit-demo.mira',
+  './kit-components.mira',
   './kit-demo-program.js',
   './kit-widgets.mira',
   './kit-widget-program.js',

@@ -193,7 +193,9 @@ console.log(`Mira Studio Haxe browser bundle built in ${(performance.now() - sta
 const context={};
 runInNewContext(readFileSync(resolve(destination,'compiler.js'),'utf8'),context);
 // A standalone application using the ordinary Mira renderer, independent of IDE.
-const kitSource=readFileSync(resolve(root,'studio/kit-demo.mira'),'utf8');
+const kitComponents=readFileSync(resolve(root,'lib/gui-components.mira'),'utf8');
+writeFileSync(resolve(destination,'kit-components.mira'),kitComponents);
+const kitSource=kitComponents+'\n'+readFileSync(resolve(root,'studio/kit-demo.mira'),'utf8');
 const kitJs=context.MiraStudioCompiler.compile(kitSource,'js');
 const kitPhp=context.MiraStudioCompiler.compile(kitSource,'php');
 if(!kitJs.ok||!kitPhp.ok)throw Error('Application UI kit demo: '+(kitJs.message||kitPhp.message));
