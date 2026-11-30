@@ -2629,3 +2629,21 @@ result = apply twice: 3, with: double;
 
 [Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/function-type-annotations)
 
+<a id="example-transparent-type-aliases"></a>
+## Alias trasparenti parametrici
+
+Un nome per una firma di funzione senza introdurre un nuovo tipo nominale.
+
+Feature: [Funzioni con parametri](language.md#feature-functions)
+
+```mira
+Predicate (T) := (T) -> Boolean;
+Number Predicate := Predicate (Number);
+positive (Number Predicate) = {x | x > 0};
+result = select: [0, 3, 7], with: positive;
+```
+
+**Risultato:** result = [3,7]
+
+[Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/transparent-type-aliases)
+
