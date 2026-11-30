@@ -22,13 +22,15 @@ export function createTreeHost(mount, onSelect = () => {}) {
    for(const child of children.get(row.id)||[])stack.push([child,depth+1]);
   }
   if(seen.size!==rows.length)throw Error('Unreachable tree nodes');
+  // Detach changed-parent nodes before attaching any, including ancestor swaps.
+  for(const [id,item] of mounted){const row=byId.get(id);if(!row||row.parent!==item.parent)item.element.remove();}
   function reconcile(parent,id){
    let cursor=parent.firstChild;
    for(const row of children.get(id)||[]){
     const kind=row.branch?'branch':row.selectable?'button':'leaf';
     let item=mounted.get(row.id);
     if(!item||item.kind!==kind){
-     if(item)item.element.remove();
+     if(item){if(cursor===item.element)cursor=item.element.nextSibling;item.element.remove();}
      const element=doc.createElement(kind==='branch'?'details':kind==='button'?'button':'div');
      const label=kind==='branch'?doc.createElement('summary'):element;
      const body=kind==='branch'?doc.createElement('div'):null;
@@ -36,8 +38,9 @@ export function createTreeHost(mount, onSelect = () => {}) {
      else if(kind==='button'){element.type='button';element.onclick=()=>onSelect(row.id);}
      else element.className='ast-leaf';
      element.dataset.treeId=row.id;
-     item={kind,element,label,body};mounted.set(row.id,item);
+     item={kind,element,label,body,parent:row.parent};mounted.set(row.id,item);
     }
+    item.parent=row.parent;
     if(item.label.textContent!==row.label)item.label.textContent=row.label;
     if(kind==='button'){
      item.element.classList.toggle('selected',row.selected);
