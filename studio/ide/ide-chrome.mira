@@ -1,0 +1,34 @@
+# Reusable native-shell presentation model. The renderer binds DOM primitives.
+# Style is semantic, independent of the component and its behavior.
+Studio Link :: {label: Text, href: Text, active: Boolean};
+studio link: label (Text), to: href (Text), active: active (Boolean) -> Studio Link =
+  {label: label, href: href, active: active};
+
+studio navigation = [
+  (studio link: "Sviluppa", to: "./ide.html", active: true),
+  (studio link: "Impara", to: "./index.html#/guide/quickstart", active: false),
+  (studio link: "Conoscenza", to: "./docs/", active: false),
+  (studio link: "Laboratori", to: "./index.html#lab-directory-title", active: false)
+];
+
+Studio Palette :: {name: Text, canvas: Text, panel: Text, header: Text, line: Text,
+  ink: Text, muted: Text, accent: Text, button: Text, selected: Text,
+  editor: Text, gutter: Text, error: Text, keyword: Text, string: Text, number: Text,
+  dark: Boolean};
+
+studio prisma (Studio Palette) = {name: "Prisma", canvas: "#f2edf0", panel: "#fbf8f9",
+  header: "#e8e0eb", line: "#ded5df", ink: "#393343", muted: "#635a6e",
+  accent: "#614d82", button: "#f7f2f8", selected: "#e5dced",
+  editor: "#fffdfd", gutter: "#f1ebf2", error: "#943d49", keyword: "#724e98",
+  string: "#36734f", number: "#a05c27", dark: false};
+
+studio notturno (Studio Palette) = {name: "Notturno", canvas: "#182532", panel: "#253746",
+  header: "#20303e", line: "#4d6373", ink: "#edf4fa", muted: "#bccbd6",
+  accent: "#9be3cf", button: "#304859", selected: "#3c5969",
+  editor: "#1c2c38", gutter: "#263c4a", error: "#ffb8b8", keyword: "#dcc3ff",
+  string: "#a6e3b0", number: "#ffd099", dark: true};
+
+studio palettes = [studio prisma, studio notturno];
+
+studio palette: name (Text) -> Studio Palette =
+  if (name == "Notturno") then studio notturno else studio prisma;

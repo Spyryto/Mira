@@ -67,3 +67,16 @@ assert.equal(v.denied.visible,false);assert.equal(v.denied.runEnabled,false);
 assert.equal(v.preview.previewVisible,true);assert.equal(v.error.output,'Errore UI: failure');
 assert.equal(v.stopped.previewVisible,false);assert.equal(v.stopped.output,'stop');
 console.log('Verified checked Mira IDE session policy and JS/PHP parity.');
+
+const chromeSource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {links: studio navigation, palettes: studio palettes, selected: (studio palette: "Notturno"), fallback: (studio palette: "unknown")};';
+const chromeValues=[];
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(chromeSource,target,null,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+ if(target==='js')chromeValues.push(JSON.parse(runInNewContext(compiled.output+'\nJSON.stringify(result)',{})));
+ else{const run=spawnSync('php',['-r',compiled.output.replace(/^<\?php\s*/, '')+'\necho json_encode($result);'],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);chromeValues.push(JSON.parse(run.stdout));}
+}
+assert.deepEqual(chromeValues[0],chromeValues[1]);const chrome=chromeValues[0];
+assert.deepEqual(chrome.links.map(x=>x.label),['Sviluppa','Impara','Conoscenza','Laboratori']);
+assert.equal(chrome.links.filter(x=>x.active).length,1);
+assert.equal(chrome.selected.dark,true);assert.equal(chrome.fallback.name,'Prisma');

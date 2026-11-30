@@ -25,6 +25,13 @@ try{
   await page.waitForFunction(()=>document.querySelector('#generated-code')?.textContent.startsWith('<?php'));
   await page.locator('#build-target').selectOption('js');
   assert.equal(await page.locator('#build-panel').isHidden(),true);
+  assert.deepEqual(await page.locator('#studio-navigation a').allTextContents(),['Sviluppa','Impara','Conoscenza','Laboratori']);
+  await page.locator('#studio-theme').selectOption('Notturno');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
+  await page.screenshot({path:resolve(out,name+'-ide-notturno.png'),fullPage:true});
+  await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.equal(await page.locator('#studio-theme').inputValue(),'Notturno');
+  await page.locator('#studio-theme').selectOption('Prisma');
   console.log(name+' initial analysis: '+await page.locator('#status').textContent());
   if(name==='phone')await page.locator('#workspace-tree summary').click();
   await page.locator('#symbols button',{hasText:'double:'}).click();

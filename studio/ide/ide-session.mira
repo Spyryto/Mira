@@ -41,7 +41,7 @@ ide accepts build: request (Number), revision: revision (Number), in: session (I
   ((ide phase name: (session ~ phase)) == "pending");
 
 ide compiled: session (Ide Session), ok: ok (Boolean), code: code (Text), message: message (Text), timing: timing (Text) -> Ide Session =
-  if ok then
+  if (ok) then
     (update: session, with: {code: code,
       status: (join text: ["Compilato · ", (if (session ~ target == "js") then "JS" else "PHP"), " · ", timing]),
       phase: (if (session ~ intent == "run") then Build Running else (if (session ~ intent == "preview") then Build Preview else Build Done)),
@@ -51,8 +51,8 @@ ide compiled: session (Ide Session), ok: ok (Boolean), code: code (Text), messag
 ide executed: session (Ide Session), ok: ok (Boolean), output: output (Text), timing: timing (Text) -> Ide Session =
   if ((ide phase name: (session ~ phase)) == "run") then
     (update: session, with: {phase: Build Done, failed: (NOT ok),
-      status: (join text: [(if ok then "Esecuzione riuscita" else "Esecuzione fallita"), timing]),
-      output: (if ok then output else (join text: ["Errore: ", output]))})
+      status: (join text: [(if (ok) then "Esecuzione riuscita" else "Esecuzione fallita"), timing]),
+      output: (if (ok) then output else (join text: ["Errore: ", output]))})
   else session;
 
 ide preview event: event (Text), message: message (Text), in: session (Ide Session) -> Ide Session =

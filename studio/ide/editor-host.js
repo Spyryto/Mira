@@ -5,6 +5,7 @@ import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from 
 import {setDiagnostics} from '@codemirror/lint';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {renderTree} from '../ast-inspector.js';
+import {studioNavigation,studioPalettes,studio_palette} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
@@ -12,6 +13,22 @@ import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_template
 import {load,persist,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 const $=id=>document.getElementById(id);
+// Native binding of semantic link and palette descriptors from Mira.
+$('studio-navigation').replaceChildren(...studioNavigation.map(item=>{
+ const a=document.createElement('a');a.textContent=item.label;a.href=item.href;
+ if(item.active)a.setAttribute('aria-current','page');return a;
+}));
+const themeSelect=$('studio-theme');
+themeSelect.replaceChildren(...studioPalettes.map(p=>new Option(p.name,p.name)));
+function applyTheme(name){
+ const p=studio_palette(name),root=document.documentElement;
+ for(const [key,value] of Object.entries(p))if(key!=='name'&&key!=='dark')root.style.setProperty('--'+key,value);
+ root.style.colorScheme=p.dark?'dark':'light';themeSelect.value=p.name;
+}
+let savedTheme='Prisma';try{savedTheme=localStorage.getItem('mira-ide:theme:v1')??savedTheme}catch{}
+applyTheme(savedTheme);
+themeSelect.onchange=()=>{applyTheme(themeSelect.value);try{localStorage.setItem('mira-ide:theme:v1',themeSelect.value)}catch{}};
+
 if(matchMedia('(max-width:850px)').matches)$('workspace-tree').open=false;
 const initial='double: x (Number) -> Number = x * 2;\nitems = [1, 2, 3];\nresult = collect: items, with: {x | double: x};';
 let workspace,storageBlocked=false;try{workspace=desktopEnabled?{format:1,active:'App.mira',files:[{path:'App.mira',source:''}]}:load(localStorage,initial)}catch(error){storageBlocked=true;workspace={format:1,active:'programma.mira',files:[{path:'programma.mira',source:initial}]};$('persistence').textContent=error.message+' · esporta per non perdere il lavoro.'}
