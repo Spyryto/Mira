@@ -2729,7 +2729,7 @@ result = apply twice: 3, with: {x | x * 2};
 <a id="example-gui-checked-callbacks"></a>
 ## Transizioni e binding tipizzati
 
-Un modulo di stato immutabile e callback riutilizzabili con alias trasparenti per pulsanti e input.
+Stato immutabile, callback riutilizzabili e tipo opaco della vista esplicito.
 
 Feature: [GUI checked](language.md#feature-gui-checked)
 
@@ -2804,7 +2804,7 @@ set paid (Binding (Lesson State, Boolean)) = {old, checked |
   update: old, with: {paid: checked}
 };
 
-lesson view: model (Lesson State) = column: [
+lesson view: model (Lesson State) -> View (Lesson State) = column: [
   title: "Lezione",
   text: (model ~ hours),
   button: "+1", update: increment,
@@ -2814,7 +2814,8 @@ lesson view: model (Lesson State) = column: [
   text: (if (model ~ paid) then "Pagato" else "Da pagare")
 ];
 
-render (state: {hours: 2, student: "Ada", paid: false}, view: (lesson view: _));
+app (View (No State)) = state: {hours: 2, student: "Ada", paid: false}, view: (lesson view: _);
+render app;
 ```
 
 **Risultato:** Anteprima interattiva (browser JS; PHP compilato soltanto)
