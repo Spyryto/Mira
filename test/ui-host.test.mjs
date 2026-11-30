@@ -1568,7 +1568,8 @@ test('application theme color aliases are finite and resolve to safe scoped vari
   if(valid){host.render(view([{background:'theme:'+alias}]));assert.match(root.children[0].style.getPropertyValue('background-color'),/^var\(--mk-/);}
  }
  host.render(view([{background:'theme:accent'}]));
+ const beforeInvalid=root.children[0];
  assert.throws(()=>host.render(view([{background:'theme:unknown'}])),/Invalid style value/);
  assert.throws(()=>host.render(view([{background:'var(--anything)'}])),/Invalid style value/);
- assert.equal(root.children[0],node);
+ assert.equal(root.children[0],beforeInvalid);
 });
