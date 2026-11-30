@@ -54,11 +54,21 @@ for(const name of ['ide.html','ide-analysis-worker.js','ide-theme-lab.html'])cop
 writeFileSync(resolve(site,'ide.css'),read('ide.css')+'\n'+ideCozyCss(readFileSync(resolve('studio/mira-theme.css'),'utf8'))+'\n'+read('ide-cozy.css')+'\n'+read('ide-lichen.css'));
 let index=readFileSync(resolve(site,'index.html'),'utf8');
 index=index.replace('<div class="editor-toolbar">', '<div class="editor-toolbar"><a class="icon-button" href="./ide.html">IDE</a>');
+index=index.replace('<a class="lab-entry" href="./theme-lab.html">','<a class="lab-entry" href="./ide-theme-lab.html"><span><strong>IDE · Kitchen sink</strong><small>Editor, toolbar, alberi e pannelli interattivi</small></span><span aria-hidden="true">↗</span></a><a class="lab-entry" href="./theme-lab.html">');
 writeFileSync(resolve(site,'index.html'),index);
 let lab=readFileSync(resolve(site,'theme-lab.html'),'utf8');
-lab=lab.replace('Renderer nativo (sperimentale)</a>','Renderer nativo (sperimentale)</a> · <a href="./ide-theme-lab.html">Widget IDE</a>');
+lab=lab.replace('Renderer nativo (sperimentale)</a>','Renderer nativo (sperimentale)</a> · <a href="./ide-theme-lab.html">IDE · Kitchen sink</a>');
 writeFileSync(resolve(site,'theme-lab.html'),lab);
 let sw=readFileSync(resolve(site,'sw.js'),'utf8');
+// Version the independent kitchen sink just like Theme Lab; old PWA caches
+// must not mix a newly downloaded document with an old editor bundle.
+const buildVersion=sw.match(/const CACHE = 'mira-studio-([^']+)'/)[1];
+const kitchenPath=resolve(site,'ide-theme-lab.html');
+const kitchenHtml=readFileSync(kitchenPath,'utf8').replace(/((?:src|href)="\.\/[a-zA-Z0-9-]+\.(?:js|css))"/g,(_,url)=>url+'?v='+encodeURIComponent(buildVersion)+'"');
+writeFileSync(kitchenPath,kitchenHtml);
+const kitchenAssets=[...kitchenHtml.matchAll(/(?:src|href)="(\.\/[^" ]+\.(?:js|css)\?[^" ]+)"/g)].map(m=>m[1]);
+kitchenAssets.push('./worker.js?v='+encodeURIComponent(buildVersion));
+sw=sw.replace('const ASSETS = [','const ASSETS = [\n  '+kitchenAssets.map(path=>JSON.stringify(path)).join(', ')+',');
 sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./ide.html", "./ide.css", "./ide-bundle.js", "./ide-analysis-worker.js", "./ide-theme-lab.html", "./ide-theme-lab.js",');
 sw=sw.replace("const page = url.pathname.endsWith('/projection-lab.html')", "const page = url.pathname.endsWith('/ide-theme-lab.html') ? './ide-theme-lab.html' : url.pathname.endsWith('/ide.html') ? './ide.html' : url.pathname.endsWith('/projection-lab.html')");
 writeFileSync(resolve(site,'sw.js'),sw);
