@@ -62,13 +62,13 @@ try{
   assert.equal(await page.locator('#studio-density').inputValue(),'Comoda');
   await page.locator('#studio-density').selectOption(name==='phone'?'Compatta':'Normale');
   console.log(name+' initial analysis: '+await page.locator('#status').textContent());
-  if(name==='phone')await page.locator('#workspace-tree summary').click();
+  if(name==='phone')await page.locator('#workspace-tree > summary').click();
   await page.locator('#symbols button',{hasText:'double:'}).click();
   assert.equal(await page.locator('#inspector-panel').evaluate(e=>e.open),true);
   assert.match(await page.locator('#inspect').textContent(),/Number/);
   const parameter=page.locator('#inspect .mira-signature em');assert.equal(await parameter.textContent(),'x');assert.equal(await parameter.evaluate(e=>getComputedStyle(e).fontStyle),'italic');
   assert.equal(await page.locator('#inspect .mira-signature-type').first().evaluate(e=>getComputedStyle(e).fontStyle),'normal');
-  if(name==='phone')await page.locator('#workspace-tree summary').click();
+  if(name==='phone')await page.locator('#workspace-tree > summary').click();
   await page.evaluate(()=>scrollTo(0,0));
   await page.screenshot({path:resolve(out,name+'-ide.png'),fullPage:true});
   const editor=page.locator('.cm-content');await editor.click();await editor.press('Control+End');await editor.press('Enter');const completionStart=performance.now();await editor.pressSequentially('coll');
@@ -113,7 +113,7 @@ try{
   await editor.press('Escape');
   await editor.fill('add: a number (Number), and: b (Number) -> Number = a number + b;\nresult = add: 1, and: 2;');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
-  if(name==='phone')await page.locator('#workspace-tree summary').click();
+  if(name==='phone')await page.locator('#workspace-tree > summary').click();
   await page.locator('#symbols button',{hasText:'add:and:'}).click();
   assert.deepEqual(await page.locator('#inspect .mira-signature em').allTextContents(),['a number','b']);
   assert.match(await page.locator('#inspect .mira-signature').textContent(),/add: a number \(Number\), and: b \(Number\) → Number/);
@@ -138,7 +138,7 @@ try{
   await page.screenshot({path:resolve(out,name+'-ide-lexical-completion.png'),fullPage:false});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   await editor.press('Escape');
-  if(name==='phone'&&!(await page.locator('#workspace-tree').evaluate(e=>e.open)))await page.locator('#workspace-tree summary').click();
+  if(name==='phone'&&!(await page.locator('#workspace-tree').evaluate(e=>e.open)))await page.locator('#workspace-tree > summary').click();
   page.once('dialog',dialog=>dialog.accept('Music/Intervals.mira'));
   await page.locator('#new-file').click();
   await page.locator('#active-file').filter({hasText:'Music/Intervals.mira'}).waitFor();
@@ -170,11 +170,11 @@ try{
   await page.reload();
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.match(await page.locator('.cm-content').textContent(),/transpose: 60/);
-  if(name==='phone')await page.locator('#workspace-tree summary').click();
+  if(name==='phone')await page.locator('#workspace-tree > summary').click();
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
   assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
   if(!(await page.locator('#inspector-panel').evaluate(e=>e.open)))await page.locator('#inspector-panel > summary').click();
-  await page.locator('#ast-details summary').click();
+  await page.locator('#ast-details > summary').click();
   await page.waitForFunction(()=>document.querySelector('#ide-ast')?.textContent.includes('Program'));
   assert.equal(await page.locator('#ide-ast [data-tree-id="ast:0"]').count(),1);
   // A separate unsaved browser file, not a replacement for the module.
@@ -196,7 +196,7 @@ try{
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
   await page.evaluate(()=>localStorage.setItem('mira-studio:source:v1','result = 99;'));
   await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
-  if(name==='phone')await page.locator('#workspace-tree summary').click();
+  if(name==='phone')await page.locator('#workspace-tree > summary').click();
   await page.locator('#recover-workbench').click();await page.locator('#active-file').filter({hasText:'Workbench.mira'}).waitFor();
   assert.match(await page.locator('.cm-content').textContent(),/result = 99/);
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'result = 99;');
