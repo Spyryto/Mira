@@ -42,6 +42,21 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1 codemirror@6.0.2 @codemirror/state@6.7.6 @codemirror/view@6.38.6 @codemirror/commands@6.10.3 @codemirror/language@6.12.3 @codemirror/search@6.6.0 @codemirror/autocomplete@6.18.7 @codemirror/lint@6.8.5 esbuild@0.25.12
           npx playwright install --with-deps chromium
+      - name: Build isolated UI framework comparison with pinned packages
+        run: |
+          npm install --prefix dist/ui-comparison-deps --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @picocss/pico@2.1.1 beercss@5.0.3 bulma@1.0.4
+          node scripts/build-ui-comparison.mjs
+      - name: Capture UI framework comparison and measure actual updates
+        run: node scripts/ui-comparison-check.mjs
+      - name: Upload UI comparison report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mira-ui-comparison
+          path: |
+            dist/ui-comparison-report/
+            dist/studio/ui-compare/
+          if-no-files-found: warn
       - name: Verify native CodeMirror history and dependency tree
         run: |
           npm ls @codemirror/state @codemirror/commands @codemirror/view
