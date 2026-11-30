@@ -60,7 +60,7 @@ try{
  if(desktopEnabled)workspace={format:1,active:'App.mira',files:[{path:'App.mira',source:''}]};
  else{localSession=openWorkspaceStorage(localStorage,initial);workspace=localSession.workspace;}
 }catch(error){localError=error.message;workspace={format:1,active:'programma.mira',files:[{path:'programma.mira',source:initial}]};}
-const states=new Map();let folder=null,baseline=new Map(),diskBusy=false;
+const states=new Map();let folder=null,baseline=new Map(),diskBusy=false,desktopError='';
 const saved=get(workspace,workspace.active).source;
 const moduleJson=()=>JSON.stringify(modulesFor(workspace));
 // Opt-in checked render capability. No unrestricted host manifest.
@@ -70,10 +70,11 @@ function dirtyDiskCount(){return (desktopEnabled||folder)?workspace.files.filter
 function hasUnsavedDisk(){return dirtyDiskCount()>0;}
 function renderSaveState(){
  const status=$('save-state'),dirty=dirtyDiskCount();
- const state=localError?'error':diskBusy?'busy':(desktopEnabled&&!desktopReady)?'busy':dirty?'dirty':'saved';
+ const state=localError||desktopError?'error':diskBusy?'busy':(desktopEnabled&&!desktopReady)?'busy':dirty?'dirty':'saved';
  status.dataset.state=state;
- status.textContent=localError?'⚠ Non salvato nel browser · esporta il progetto':diskBusy?'Salvataggio su disco…':(desktopEnabled&&!desktopReady)?'Apertura cartella…':dirty?'● '+dirty+(dirty===1?' file da salvare su disco':' file da salvare su disco'):desktopEnabled||folder?'✓ Salvato su disco':'✓ Salvato nel browser';
- status.title=localError||'';
+ status.textContent=localError?'⚠ '+localError:desktopError?'⚠ '+desktopError:diskBusy?'Salvataggio su disco…':(desktopEnabled&&!desktopReady)?'Apertura cartella…':dirty?'● '+dirty+(dirty===1?' file da salvare su disco':' file da salvare su disco'):desktopEnabled||folder?'✓ Salvato su disco':'✓ Salvato nel browser';
+ status.title=localError||desktopError||'';
+ $('save-recovery').hidden=!localError;
  $('active-file').classList.toggle('unsaved',Boolean((desktopEnabled||folder)&&baseline.get(workspace.active)!==get(workspace,workspace.active).source));
 }
 function saveLocal(){
@@ -467,13 +468,14 @@ window.addEventListener('keydown',event=>{
 });
 window.addEventListener('storage',event=>{if(!desktopEnabled&&(event.key===workspaceStorageKey||event.key===null))saveLocal();});
 window.addEventListener('beforeunload',event=>{if(localError||diskBusy||hasUnsavedDisk()){event.preventDefault();event.returnValue='';}});
+$('save-recovery').onclick=()=>$('export-project').click();
 $('export-project').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(workspace,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='mira-workspace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 $('import-project').onclick=()=>$('project-input').click();
 if(desktopEnabled){
  $('editor').inert=true;
- openDesktop().then(data=>{baseline=new Map(Object.entries(data.baseline));replaceWorkspace(data.workspace);desktopReady=true;renderWorkspaceActions();renderSaveState();$('editor').inert=false;$('persistence').textContent='Cartella desktop: '+data.name;}).catch(error=>{$('persistence').textContent=error.message;});
+ openDesktop().then(data=>{baseline=new Map(Object.entries(data.baseline));replaceWorkspace(data.workspace);desktopReady=true;renderWorkspaceActions();renderSaveState();$('editor').inert=false;$('persistence').textContent='Cartella desktop: '+data.name;}).catch(error=>{desktopError=error.message;$('persistence').textContent=error.message;renderSaveState();});
 }
 $('project-input').onchange=async()=>{
  try{const file=$('project-input').files[0];if(!file)return;const next=validate(JSON.parse(await file.text()));
