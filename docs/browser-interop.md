@@ -444,32 +444,31 @@ scelti dal programma. La demo same-origin è disponibile offline.
 
 ## Layout nativo leggero
 
-Non occorre un nuovo framework: `row`, `column`, `grid` e
-`styled:with:` restano le primitive. Il browser gestisce Flexbox,
-Grid e lo scorrimento. Le proprietà aggiuntive sono:
-
-| Stile | Valori | CSS |
-| --- | --- | --- |
-| flexBasis | pixel (0–4096), auto, fill | flex-basis |
-| alignSelf | auto, start, center, end, stretch, baseline | align-self |
-| overflow | visible, auto, hidden, scroll | overflow |
-
-Esempio di due pannelli che si affiancano quando c'è spazio e
-si dispongono su righe separate quando non ce n'è:
+L'API applicativa esprime la disposizione desiderata, non il motore CSS.
+`row`, `column`, `grid` e `adaptive row:preferred width:`
+compongono view. `scroll:height:` limita l'altezza e consente lo scorrimento.
 
 ```mira
 import "lib/gui.mira";
-pane style = {flex: 1, flexBasis: 240, minWidth: 0};
-render (styled: (row: [
-  styled: (column: [title: "Progetto", text: "File e cartelle"]),
-    with: [pane style],
-  styled: (column: [title: "Editor", text: "Contenuto"]),
-    with: [pane style, {height: 180, overflow: "auto"}]
-]), with: [{wrap: "wrap", align: "stretch", gap: 8}]);
+render (adaptive row: [
+  column: [title: "Progetto", text: "File e cartelle"],
+  scroll: (column: [title: "Editor", text: "Contenuto"]), height: 180
+], preferred width: 240);
 ```
 
-Per gli stili checked, `flexBasis` usa il tipo GUI Size già esistente;
-`alignSelf` e `overflow` hanno tipi nominali con valori ammessi.
-Le colonne restano Grid: flex e flexBasis agiscono sui figli di row,
-non sui figli di column. Una dimensione limitata è necessaria affinché
-overflow auto produca scorrimento. Nessun cambio al tema.
+La larghezza preferita è la soglia per affiancare gli elementi:
+quando lo spazio non basta, vanno a capo; un singolo elemento può
+restringersi ulteriormente. I figli condividono lo spazio disponibile.
+Il Theme Lab mostra lo stesso esempio con stato interattivo.
+
+Le funzioni sono normali definizioni Mira in `lib/gui.mira`.
+Non aggiungono nodi, sintassi o un motore di layout. Il browser
+gestisce Flexbox, Grid e scorrimento. Gli stili nativi `flex`,
+`flexBasis`, `alignSelf`, `wrap` e `overflow` restano un livello
+di interoperabilità compatibile con i programmi esistenti, non
+prerequisiti per usare il layout semantico. Le colonne ordinarie
+rimangono CSS Grid. Una dimensione limitata è necessaria allo scorrimento.
+
+Il costruttore adattivo usa collect per comporre una lista di view;
+la specializzazione statica può ripiegare sul renderer incrementale
+generico quando la forma non è dimostrabile.
