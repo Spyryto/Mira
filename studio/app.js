@@ -276,10 +276,10 @@ function openIdeCopy(example){
  const source=example?example.source:ui.source.value;
  const gui=example?example.expect?.kind==='ui':state.uiExample;
  try{
-  const name=createBrowserProjectCopy(localStorage,title,source);
+  const name=createBrowserProjectCopy(localStorage,title,source,{target:gui||example?'js':state.target,gui:Boolean(gui)});
   try{sessionStorage.setItem(projectSelectionKey,name);}
   catch{setStatus('error','Copia salvata: '+name,'Apri l’IDE e seleziona il progetto manualmente.');return;}
-  location.assign('./ide.html'+(gui?'?gui=1':''));
+  location.assign('./ide.html');
  }catch(error){setStatus('error','Impossibile creare la copia nell’IDE',String(error.message??error));}
 }
 

@@ -1,7 +1,7 @@
 import {workspace_save__in,workspace_find__in,workspace_dependencies__in} from '../../dist/ide/editor-services.js';
 
-import {key} from '../project-storage.js';
-export {key,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey} from '../project-storage.js';
+import {key,withBuildOptions} from '../project-storage.js';
+export {key,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions} from '../project-storage.js';
 const pathPattern=/^[A-Za-z_][A-Za-z_0-9]*(?: [A-Za-z_][A-Za-z_0-9]*)*(?:\/[A-Za-z_][A-Za-z_0-9]*(?: [A-Za-z_][A-Za-z_0-9]*)*)*\.mira$/;
 export function validPath(path){return typeof path==='string'&&path.length<=240&&pathPattern.test(path)&&path.split('/').every(p=>p.trim()===p)}
 export function logical(path){return path.slice(0,-5).split('/').join(' / ')}
@@ -13,7 +13,7 @@ export function validate(value){
   seen.add(file.path.toLowerCase());
  }
  if(!workspace_find__in(value.active,value.files).length)throw Error('File attivo non trovato.');
- return {format:1,active:value.active,files:value.files.map(({path,source})=>({path,source}))};
+ return withBuildOptions({format:1,active:value.active,files:value.files.map(({path,source})=>({path,source}))},value.options);
 }
 export function load(storage,initial){
  try{const raw=storage.getItem(key);if(raw)return validate(JSON.parse(raw));}

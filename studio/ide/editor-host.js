@@ -16,7 +16,7 @@ import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,projectSelectionKey,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 const $=id=>document.getElementById(id);
 // Mount once, before initializing CodeMirror inside the native editor slot.
@@ -71,10 +71,28 @@ const saved=get(workspace,workspace.active).source;
 const moduleJson=()=>JSON.stringify(modulesFor(workspace));
 // Opt-in checked render capability. No unrestricted host manifest.
 let session=ideInitial;
-// A copied GUI example opts into the existing checked render capability.
-// This query never executes code or changes a desktop session.
-if(!desktopEnabled&&new URLSearchParams(location.search).get('gui')==='1'){
- session=ide_choose_gui__in(true,session);$('gui-host').checked=true;
+function restoreBuildOptions(){
+ const options=buildOptions(workspace.options);
+ session=ide_choose_target__in(options.target,session);
+ session=ide_choose_gui__in(options.gui,session);
+ $('build-target').value=options.target;
+ $('gui-host').checked=options.gui;
+}
+// Compatibility with earlier links. Consume the GUI hint once, and only
+// when a named browser project was selected without persisted options.
+if(!desktopEnabled){
+ const url=new URL(location.href);
+ if(url.searchParams.get('gui')==='1'){
+  if(selectedProject&&!workspace.options&&!localError)workspace=withBuildOptions(workspace,{target:'js',gui:true});
+  url.searchParams.delete('gui');try{history.replaceState(null,'',url);}catch{}
+ }
+}
+restoreBuildOptions();
+function saveBuildOptions(){
+ if(!desktopEnabled){
+  workspace=withBuildOptions(workspace,{target:session.target,gui:session.gui});
+  saveLocal();
+ }
 }
 const hostJson=()=> session.gui?JSON.stringify({callables:['render']}):null;
 function dirtyDiskCount(){return (desktopEnabled||folder)?workspace.files.filter(f=>baseline.get(f.path)!==f.source).length:0;}
@@ -108,7 +126,7 @@ function switchFile(path){
 
 }
 function replaceWorkspace(next){
- workspace=validate(next);states.clear();lastValid=[];inspected=[];validRevision=-1;fieldCache=null;scopeCache=null;$('symbols').replaceChildren();
+ workspace=validate(next);restoreBuildOptions();states.clear();lastValid=[];inspected=[];validRevision=-1;fieldCache=null;scopeCache=null;$('symbols').replaceChildren();
  editor.setState(EditorState.create({doc:get(workspace,workspace.active).source,extensions}));renderFiles();saveLocal();analyze(editor);
 }
 const worker=new Worker('./ide-analysis-worker.js');
@@ -443,8 +461,8 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
   current.onerror=()=>finishExecution(current,false,'Errore durante l’esecuzione.','');
   current.postMessage({code:built.output,locations:built.locations,resultBinding:built.resultBinding??null});
  }
- $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);detachExecution();renderBuild();};
- $('gui-host').onchange=()=>{session=ide_choose_gui__in($('gui-host').checked,session);fieldCache=null;scopeCache=null;lastValid=[];inspected=[];validRevision=-1;$('symbols').replaceChildren();analyze(editor);};
+ $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);saveBuildOptions();detachExecution();renderBuild();};
+ $('gui-host').onchange=()=>{session=ide_choose_gui__in($('gui-host').checked,session);saveBuildOptions();fieldCache=null;scopeCache=null;lastValid=[];inspected=[];validRevision=-1;$('symbols').replaceChildren();analyze(editor);};
  window.addEventListener('message',event=>{
   if(!previewFrame||event.source!==previewFrame.contentWindow||typeof event.data?.type!=='string'||!event.data.type.startsWith('mira-ui:'))return;
   session=ide_preview_event__message__in(event.data.type.slice(8),String(event.data.message??''),session);renderBuild();

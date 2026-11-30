@@ -266,3 +266,15 @@ assert.equal(get(openWorkspaceStorage(shelf,'',projectStorageKey('Armonia')).wor
 assert.equal(shelf.getItem(workspaceKey),originalBytes);
 assert.throws(()=>projectModule.createBrowserProjectCopy(shelf,'Bad',null),/Sorgente/);
 console.log('Verified Workbench project copies use shared storage without replacement.');
+
+const guiCopy=projectModule.createBrowserProjectCopy(shelf,'GUI','result = 1;',{target:'js',gui:true});
+const guiSession=openWorkspaceStorage(shelf,'',projectStorageKey(guiCopy));
+assert.deepEqual(guiSession.workspace.options,{target:'js',gui:true});
+guiSession.save(projectModule.withBuildOptions(guiSession.workspace,{target:'php',gui:true}));
+assert.deepEqual(openWorkspaceStorage(shelf,'',projectStorageKey(guiCopy)).workspace.options,{target:'php',gui:true});
+assert.equal(openWorkspaceStorage(shelf,'',projectStorageKey(copy1)).workspace.options,undefined);
+assert.equal(projectModule.withBuildOptions(guiSession.workspace,{target:'js',gui:false}).options,undefined);
+assert.throws(()=>validate({...guiSession.workspace,options:{target:'python',gui:false}}),/Configurazione/);
+assert.throws(()=>validate({...guiSession.workspace,options:{target:'js',gui:'yes'}}),/Configurazione/);
+assert.equal(shelf.getItem(workspaceKey),originalBytes);
+console.log('Verified per-project build options, default format-1 compatibility and strict capability validation.');
