@@ -177,3 +177,24 @@ for(const target of ['js','php']){
 assert.deepEqual(densityValues[0],densityValues[1]);
 assert.deepEqual(densityValues[0].densities.map(d=>d.name),['Compatta','Normale','Comoda']);
 assert.equal(densityValues[0].selected.shellGap,4);assert.equal(densityValues[0].fallback.name,'Normale');
+
+ 
+// Same checked row projection for filesystem and AST-shaped input.
+const treeSource=readFileSync('lib/tree.mira','utf8')+`\n
+test nodes ([GUI Tree Node]) = [
+ {id: "folder", parent: "", label: "Music", branch: true, initiallyOpen: true, selectable: false},
+ {id: "file", parent: "folder", label: "Intervals.mira", branch: false, initiallyOpen: false, selectable: true}
+];
+result = {file: (tree rows: test nodes, selected: "file"), branch: (tree rows: test nodes, selected: "folder")};`;
+const treeValues=[];
+for(const target of ['js','php']){
+ const built=c.MiraStudioCompiler.compile(treeSource,target,null,false,null,true);
+ assert.equal(built.ok,true,built.message);
+ if(target==='js')treeValues.push(JSON.parse(runInNewContext(built.output+'\nJSON.stringify(result)',{})));
+ else{const run=spawnSync('php',['-r',built.output.replace(/^<\?php\s*/,'')+'\necho json_encode($result);'],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);treeValues.push(JSON.parse(run.stdout));}
+}
+assert.deepEqual(treeValues[0],treeValues[1]);
+assert.deepEqual(treeValues[0].file.map(x=>x.selected),[false,true]);
+assert.deepEqual(treeValues[0].branch.map(x=>x.selected),[false,false]);
+assert.equal(treeValues[0].file[1].parent,'folder');
+console.log('Verified checked reusable tree projection on JS/PHP.');
