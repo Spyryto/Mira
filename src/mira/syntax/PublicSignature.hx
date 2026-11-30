@@ -10,11 +10,11 @@ class PublicSignature {
     public final name:String;
     public final origin:Token;
     public final typeParameters:Array<String>;
-    public final typeConstraints:Array<Null<String>>;
+    public final typeConstraints:Array<Array<String>>;
     public final parameters:Array<Type>;
     public final result:Type;
 
-    public function new(name:String,origin:Token,typeParameters:Array<String>,parameters:Array<Type>,result:Type,?constraints:Array<Null<String>>) {
+    public function new(name:String,origin:Token,typeParameters:Array<String>,parameters:Array<Type>,result:Type,?constraints:Array<Array<String>>) {
         this.name = name;
         this.origin = origin;
         this.typeParameters = typeParameters;
@@ -36,7 +36,7 @@ class PublicSignature {
         final first = header.slice(0,colon);
         final opening = DefinitionParser.topLevel(first,"(");
         var generics:Array<String> = [];
-        final constraints:Array<Null<String>> = [];
+        final constraints:Array<Array<String>> = [];
         if (opening >= 0) {
             final generic = DefinitionParser.typeHeader(first,names,aliases,constraints);
             generics = generic.parameters;
@@ -116,7 +116,7 @@ class PublicSignature {
         if (d.typeParameters.length > 0 && d.typeParameters.length != typeParameters.length)
             throw new MiraError("Implementation type parameter count conflicts with " + kind + " " + name,d.origin);
         if (d.typeParameters.length > 0) for (i in 0...typeParameters.length)
-            if (d.typeConstraints[i] != typeConstraints[i])
+            if (d.typeConstraints[i].join(" AND ") != typeConstraints[i].join(" AND "))
                 throw new MiraError("Implementation type parameter constraint conflicts with " + kind + " " + name,d.origin);
         for (i in 0...parameters.length) {
             final annotation = d.parameterAnnotations[i];

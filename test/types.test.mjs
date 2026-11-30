@@ -3157,3 +3157,36 @@ test('declared predicates survive independent and implemented module contracts',
   const bad=run('--check');assert.notEqual(bad.status,0);assert.match(bad.stderr,/constraint conflicts/);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test('conjunctions of type predicates are canonical, scoped and propagated',()=>{
+ const source='same (T where ScalarEq AND GUI state): as: :: (T,T) -> Boolean; same (T where GUI state AND ScalarEq): x (T), as: y (T) -> Boolean = x == y; result = same: "Mira", as: "Mira";';
+ const types=check(source);assert.match(types['same:as:'],/ScalarEq/);assert.match(types['same:as:'],/GUI state/);
+ for(const bad of [
+  source+'bad = same: {x:1}, as: {x:1};',
+  'same (T where ScalarEq AND): x (T) -> T = x;',
+  'same (T where AND ScalarEq): x (T) -> T = x;',
+  'same (T where ScalarEq AND ScalarEq): x (T) -> T = x;',
+  'same (T where ScalarEq OR GUI state): x (T) -> T = x;',
+  'same (T where ScalarEq AND Missing): x (T) -> T = x;',
+  'same (T where ScalarEq AND GUI state): :: (T) -> T; same (T where ScalarEq): x (T) -> T = x;',
+  'same (T where ScalarEq AND GUI state): x (T) -> T = x; bad (T where GUI state): x (T) -> T = same: x;'
+ ])assert.throws(()=>check(bad),undefined,bad);
+});
+
+test('reordering conjuncts leaves public interface fingerprints identical',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-constraint-order-'));
+ try{
+  const app=join(dir,'App.mira'),lib=join(dir,'Equality.mira');
+  writeFileSync(app,'module App; import Equality {same: as: ;}; result = same: 3, as: 3;');
+  const get=predicate=>{
+   writeFileSync(lib,'module Equality; interface same (T where '+predicate+'): as: :: (T,T) -> Boolean; implementation same: x, as: y = x == y;');
+   const r=spawnSync('node',['dist/mira.cjs',app,'--interfaces'],{encoding:'utf8'});
+   assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout).interfaces.find(x=>x.module==='Equality');
+  };
+  const a=get('ScalarEq AND GUI state'),b=get('GUI state AND ScalarEq');
+  assert.equal(a.fingerprint,b.fingerprint);assert.equal(a.canonical,b.canonical);
+  const variable=a.surface.symbols.find(x=>x.name==='same:as:').schema.parameters[0];
+  assert.equal(variable.scalarEq,true);assert.equal(variable.guiState,true);
+  const c=get('ScalarEq');assert.notEqual(a.fingerprint,c.fingerprint);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

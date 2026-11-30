@@ -20,7 +20,7 @@ class Definition {
     public var importedGlobals:Array<String> = [];
     public var typeParameters:Array<String> = [];
     // Declaration-local predicates, aligned with typeParameters.
-    public var typeConstraints:Array<Null<String>> = [];
+    public var typeConstraints:Array<Array<String>> = [];
     public var parameterAnnotations:Array<Null<Type>> = [];
     public var resultAnnotation:Null<Type> = null;
     public var resultAnnotationOrigin:Null<Token> = null;

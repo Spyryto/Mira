@@ -1504,3 +1504,21 @@ test('declared GUI state predicate: generic button with a typed transition and s
  runInNewContext(compiler.compile(header+body,'js',manifest,false,undefined,true).output,{__miraHost:host});
  findButtons(root)[0].click();assert.match(root.textContent,/1/);assert.deepEqual(errors,[]);
 });
+
+test('conjoined predicates allow a reusable scalar-state GUI component',()=>{
+ const header='import "lib/gui.mira";\n';
+ const body='choose value (S where ScalarEq AND GUI state): as: :: (S,S) -> View (S); choose value: current, as: desired = column: [text: (if current == desired then "Selected" else "Not selected"), button: "Choose", update: {old | desired}]; render (state: "A", view: {current | choose value: current, as: "B"});';
+ for(const target of ['js','php']){
+  const typed=compiler.compile(header+body,target,manifest,false,undefined,true);
+  assert.equal(typed.ok,true,typed.message);
+  const reversed=compiler.compile(header+body.replace('ScalarEq AND GUI state','GUI state AND ScalarEq'),target,manifest,false,undefined,true);
+  assert.equal(reversed.ok,true,reversed.message);assert.equal(typed.output,reversed.output);
+  for(const missing of ['ScalarEq','GUI state'])
+   assert.equal(compiler.compile(header+body.replace('ScalarEq AND GUI state',missing),target,manifest,false,undefined,true).ok,false);
+ }
+ const {root,host,errors}=setup();
+ const compiled=compiler.compile(header+body,'js',manifest,false,undefined,true);
+ runInNewContext(compiled.output,{__miraHost:host});
+ assert.match(root.textContent,/Not selected/);
+ findButtons(root)[0].click();assert.match(root.textContent,/Selected/);assert.doesNotMatch(root.textContent,/Not selected/);assert.deepEqual(errors,[]);
+});

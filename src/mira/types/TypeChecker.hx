@@ -669,10 +669,9 @@ class TypeChecker {
         for (i in 0...d.typeParameters.length) {
             final id = nextId++;
             if (rigidSlots) rigid.set(id,true);
-            switch (d.typeConstraints[i]) {
+            for (predicate in d.typeConstraints[i]) switch (predicate) {
                 case "GUI state": guiState.set(id,true);
                 case "ScalarEq": scalarEq.set(id,true);
-                case null:
                 default: fail("Unknown declared type constraint");
             }
             slots.set(-i-1,Variable(id));
