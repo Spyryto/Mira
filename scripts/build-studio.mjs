@@ -286,7 +286,14 @@ if (lab.error || lab.status !== 0) {
 }
 for(const filename of readdirSync(destination).filter(name=>name.endsWith('.html'))){
   const path=resolve(destination,filename);
-  writeFileSync(path,decorateStudioHtml(filename,readFileSync(path,'utf8')));
+  let html=decorateStudioHtml(filename,readFileSync(path,'utf8'));
+  // An older controlling service worker must never serve an older runtime
+  // to a newly downloaded Theme Lab document. Version all local dependencies.
+  if(['theme-lab.html','theme-native-lab.html'].includes(filename)){
+    html=html.replace(/((?:src|href)="\.\/[a-zA-Z0-9-]+\.(?:js|css))"/g,
+      (_,url)=>url+'?v='+encodeURIComponent(buildId)+'"');
+  }
+  writeFileSync(path,html);
 }
 console.log('Mira Studio static assets ready in dist/studio (cache ' + buildId + ')');
 
