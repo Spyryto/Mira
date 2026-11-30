@@ -33,7 +33,7 @@ const groups=[["ink","Intestazione e stato",[top,bottom]],["pInk","Etichette, sl
 const report=groups.map(([k,label,bg])=>{const [c,n]=best(bg);v[k]=c;return {key:k,label,ratio:n};});
 v.textShadow=L(v.aInk)>.5?"0 1px 2px #0008":"0 1px 0 #ffffff40";
 
-return {variables:v,report};
+return {variables:v,report,dark};
 }
 function apply(root,p,selected=0,custom=false){
 const result=derive(p,selected,custom);

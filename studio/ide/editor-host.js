@@ -11,7 +11,7 @@ import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
 import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
-import {studioNavigation,studioPalettes,studio_palette,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
+import {studioNavigation,studio_syntax_palette,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
@@ -29,17 +29,26 @@ shell.render(ide_panel_layout(compact.matches));
 // Name the native disclosure wrappers for the editor's existing adapters.
 document.querySelector('#ide-layout nav').closest('details').id='workspace-tree';
 document.querySelector('#ide-layout aside').closest('details').id='inspector-panel';
-// Native binding of semantic link and palette descriptors from Mira.
+// Native binding of Mira navigation and the shared canonical Cozy provider.
 $('studio-navigation').replaceChildren(...studioNavigation.map(item=>{
  const a=document.createElement('a');a.textContent=item.label;a.href=item.href;
  if(item.active)a.setAttribute('aria-current','page');return a;
 }));
-const themeSelect=$('studio-theme');
-themeSelect.replaceChildren(...studioPalettes.map(p=>new Option(p.name,p.name)));
+const themeSelect=$('studio-theme'),cozy=globalThis.MiraCozyTheme;
+themeSelect.replaceChildren(...cozy.presets.map(p=>new Option(p[0],p[0])));
 function applyTheme(name){
- const p=studio_palette(name),root=document.documentElement;
- for(const [key,value] of Object.entries(p))if(key!=='name'&&key!=='dark')root.style.setProperty('--'+key,value);
- root.style.colorScheme=p.dark?'dark':'light';themeSelect.value=p.name;
+ const index=Math.max(0,cozy.presets.findIndex(p=>p[0]===name));
+ const preset=cozy.presets[index],root=document.documentElement;
+ const {variables:v,dark}=cozy.derive(preset.slice(1),index);
+ for(const [key,value] of Object.entries(v))root.style.setProperty('--'+key,value);
+ const syntax=studio_syntax_palette(dark);
+ const tokens={...syntax,canvas:v.top,header:v.top,line:v.edge,muted:v.pInk,button:v.neutral,selected:v.tabTop,
+  editor:dark?v.well:v.pLight,gutter:dark?v.pBottom:v.well,'editor-active':dark?v.panel:v.panel,
+  'editor-ink':dark?v.wellInk:v.pInk,'accent-text':syntax.keyword};
+ for(const [key,value] of Object.entries(tokens))root.style.setProperty('--'+key,value);
+ root.style.colorScheme=dark?'dark':'light';
+ cozy.typography(root,'cozy',16,5);
+ root.dataset.cozyPreset=preset[0];themeSelect.value=preset[0];
 }
 let savedTheme='Prisma';try{savedTheme=localStorage.getItem('mira-ide:theme:v1')??savedTheme}catch{}
 applyTheme(savedTheme);
@@ -424,6 +433,7 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
   $('generated-code').textContent=v.code;$('build-status').textContent=v.status;$('run-result').textContent=v.output;
   $('download-generated').disabled=!v.code;
   const primary=ide_primary_intent(session);
+  $('build-commands').dataset.primary=primary;
   $('primary-shortcut').textContent='Ctrl/⌘+Invio · '+({run:'Esegui',preview:'Anteprima UI',compile:'Compila'}[primary]);
   buildToolbar.dispatch(()=>controlsOf(v));
   $('preview-mount').hidden=!v.previewVisible;

@@ -72,3 +72,29 @@ export function nativeCozyCss(source) {
     '\n.mira-theme .mira-ui-dialog::backdrop{background:#0008}'+
     '\n@media(max-width:520px){.mira-theme .panel{padding:15px 12px}}\n';
 }
+
+/* IDE-specific projection: copy the actual material declarations, not the
+   lab's fixed dimensions. The IDE's density and layout remain independent. */
+export function ideCozyCss(source){
+ const pick=(selector,target,exclude=[])=>{
+  const prefix=selector+'{',line=source.split('\n').find(line=>line.startsWith(prefix));
+  if(!line||!line.endsWith('}'))throw Error('Missing Cozy IDE rule: '+selector);
+  const declarations=line.slice(prefix.length,-1).replaceAll('!important','').split(';')
+   .filter(part=>part&&!exclude.includes(part.split(':')[0]));
+  return target+'{'+declarations.join(';')+'}';
+ };
+ return '/* Generated Cozy material for Studio IDE; canonical source: mira-theme.css */\n'+[
+  pick('#cozy .stage','body.ide-cozy',['padding','border-radius']),
+  pick('#cozy .panel','body.ide-cozy .editor-panel,body.ide-cozy #workspace-tree,body.ide-cozy #inspector-panel',['padding','min-height']),
+  pick('#cozy .btn','body.ide-cozy button',['height','padding']),
+  pick('#cozy .btn.primary','body.ide-cozy #build-commands[data-primary="compile"] .mira-ui-button:nth-child(1),body.ide-cozy #build-commands[data-primary="run"] .mira-ui-button:nth-child(2),body.ide-cozy #build-commands[data-primary="preview"] .mira-ui-button:nth-child(3)'),
+  pick('#cozy .btn:active:not(:disabled)','body.ide-cozy button:active:not(:disabled)'),
+  pick('#cozy select','body.ide-cozy select'),
+  pick('#cozy select option','body.ide-cozy select option'),
+  pick('#cozy input[type=text]','body.ide-cozy input[type=search],body.ide-cozy input.cm-textfield'),
+  pick('#cozy .check','body.ide-cozy #gui-host'),
+  pick('#cozy .check:checked','body.ide-cozy #gui-host:checked'),
+  pick('#cozy .check:checked:after','body.ide-cozy #gui-host:checked::after'),
+  pick('#cozy .tabs button[aria-selected=true]','body.ide-cozy #studio-navigation a[aria-current=page],body.ide-cozy #focus-mode[aria-pressed=true],body.ide-cozy #files button.selected')
+ ].join('\n')+'\n';
+}

@@ -78,6 +78,36 @@ try{
   assert.equal(await page.locator('#download-generated').isDisabled(),true);
   assert.deepEqual(await page.locator('#studio-navigation a').allTextContents(),['Sviluppa','Impara','Conoscenza','Laboratori']);
   await page.evaluate(()=>{window.originalEditor=document.querySelector('.cm-editor');});
+  // The actual IDE uses the canonical palette and materials, not lookalike colors.
+  const paletteNames=await page.locator('#studio-theme option').allTextContents();
+  assert.deepEqual(paletteNames,['Prisma','Acqua','Cristallo','Ambra','Salvia','Corallo','Avorio','Laguna','Orchidea','Notturno','Grafite','Bosco']);
+  const cozySource=await page.locator('.cm-content > .cm-line').allTextContents();
+  for(const palette of paletteNames){
+   await page.locator('#studio-theme').selectOption(palette);
+   const comparison=await page.evaluate(name=>{
+    const theme=globalThis.MiraCozyTheme,i=theme.presets.findIndex(p=>p[0]===name);
+    const derived=theme.derive(theme.presets[i].slice(1),i),root=document.documentElement;
+    const style=getComputedStyle(root);
+    const rgb=c=>c.slice(1).match(/../g).map(v=>parseInt(v,16)/255);
+    const L=c=>rgb(c).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+    const contrast=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);
+    const bg=style.getPropertyValue('--editor').trim();
+    return {match:Object.entries(derived.variables).every(([key,v])=>style.getPropertyValue('--'+key).trim()===v),
+      dark:style.colorScheme===(derived.dark?'dark':'light'),
+      button:getComputedStyle(document.querySelector('#download-source')).backgroundImage,
+      panel:getComputedStyle(document.querySelector('.editor-panel')).backgroundImage,
+      editor:document.querySelector('.cm-editor')===window.originalEditor,
+      ratios:['editor-ink','keyword','string','number','error'].map(key=>contrast(style.getPropertyValue('--'+key).trim(),bg))};
+   },palette);
+   assert.equal(comparison.match,true,palette+' palette');
+   assert.equal(comparison.dark,true,palette+' color scheme');
+   assert.match(comparison.button,/linear-gradient/);
+   assert.match(comparison.panel,/linear-gradient/);
+   assert.equal(comparison.editor,true,palette+' editor identity');
+   assert.ok(comparison.ratios.every(x=>x>=4.5),palette+' editor contrast '+comparison.ratios.join(','));
+   assert.deepEqual(await page.locator('.cm-content > .cm-line').allTextContents(),cozySource);
+   if(['Prisma','Laguna','Grafite','Bosco'].includes(palette))await page.screenshot({path:resolve(out,name+'-ide-cozy-'+palette.toLowerCase()+'.png'),fullPage:true});
+  }
   await page.locator('#studio-theme').selectOption('Notturno');
   assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');

@@ -83,7 +83,7 @@ assert.equal(v.stopped.previewVisible,false);assert.equal(v.stopped.output,'stop
 assert.deepEqual(v.primary,['run','compile','preview']);
 console.log('Verified checked Mira IDE session policy and JS/PHP parity.');
 
-const chromeSource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {links: studio navigation, palettes: studio palettes, selected: (studio palette: "Notturno"), fallback: (studio palette: "unknown"), browser: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: false, directoryPicker: true, draftAvailable: true}), folder: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: true, directoryPicker: true, draftAvailable: true}), offline: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: false, directoryPicker: false, draftAvailable: false}), loading: (studio workspace actions: {desktop: true, desktopReady: false, folderOpen: false, directoryPicker: false, draftAvailable: false}), desktop: (studio workspace actions: {desktop: true, desktopReady: true, folderOpen: false, directoryPicker: false, draftAvailable: false})};';
+const chromeSource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {links: studio navigation, lightSyntax: (studio syntax palette: false), darkSyntax: (studio syntax palette: true), browser: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: false, directoryPicker: true, draftAvailable: true}), folder: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: true, directoryPicker: true, draftAvailable: true}), offline: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: false, directoryPicker: false, draftAvailable: false}), loading: (studio workspace actions: {desktop: true, desktopReady: false, folderOpen: false, directoryPicker: false, draftAvailable: false}), desktop: (studio workspace actions: {desktop: true, desktopReady: true, folderOpen: false, directoryPicker: false, draftAvailable: false})};';
 const chromeValues=[];
 for(const target of ['js','php']){
  const compiled=c.MiraStudioCompiler.compile(chromeSource,target,null,false,null,true);
@@ -94,7 +94,7 @@ for(const target of ['js','php']){
 assert.deepEqual(chromeValues[0],chromeValues[1]);const chrome=chromeValues[0];
 assert.deepEqual(chrome.links.map(x=>x.label),['Sviluppa','Impara','Conoscenza','Laboratori']);
 assert.equal(chrome.links.filter(x=>x.active).length,1);
-assert.equal(chrome.selected.dark,true);assert.equal(chrome.fallback.name,'Prisma');
+assert.equal(chrome.darkSyntax.keyword,'#dcc3ff');assert.equal(chrome.lightSyntax.keyword,'#59327a');
 const actionIds=['new-file','open-folder','save-disk','recover-workbench','export-project','import-project'];
 const enabled=actions=>actions.filter(a=>a.enabled).map(a=>a.id);
 for(const mode of ['browser','folder','offline','loading','desktop'])assert.deepEqual(chrome[mode].map(a=>a.id),actionIds);
