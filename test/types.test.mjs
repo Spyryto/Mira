@@ -2907,8 +2907,8 @@ test('transparent aliases reject unknown, cyclic, duplicate, reserved and incomp
   'P (T) := (T) -> Boolean; x (P (Number,Text)) = {n | true};',
   'P (T) := (T) -> Boolean; x (P (Number)) = {n | n+1};',
   'Node Id :: Text; Edge Id :: Text; Position := Node Id; e (Edge Id) = "x"; n (Position) = e;',
-  'module A; interface P := Number; implementation result = 1;',
-  'module A; P := Number; result = 1;'
+  'module A; interface P := Missing; implementation result = 1;',
+  'module A; P := Missing; result = 1;'
  ])assert.throws(()=>check(source),undefined,source);
 });
 
@@ -2924,5 +2924,55 @@ test('transparent aliases: identical checked emission and execution on JS/PHP',(
    const r=target==='js'?spawnSync('node',['-e',a.stdout+'\nconsole.log(JSON.stringify(result));'],{encoding:'utf8'}):spawnSync('php',['-r',a.stdout.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
    assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),[3,7]);
   }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('modular aliases: public, renamed import, re-export, local annotations and nominal identity',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-module-alias-'));
+ try{
+  const app=join(dir,'App.mira');
+  writeFileSync(join(dir,'Types.mira'),'module Types; interface Node Id :: Text; Edge Id :: Text; Position := Node Id; Transform (A,B) := (A) -> B; implementation');
+  writeFileSync(join(dir,'Facade.mira'),'module Facade; interface export Types {Transform as Mapping; Position; Node Id; Edge Id;}; implementation');
+  const source='module App; import Facade {Mapping; Position; Node Id; Edge Id;}; Predicate := Mapping (Number,Boolean); pos (Position) = "a"; check positive: n (Number), using: f (Predicate) -> Boolean = n >> f; result = () >> {| predicate (Predicate) = {n | n > 0}; check positive: 3, using: predicate};';
+  writeFileSync(app,source);
+  const run=(...args)=>spawnSync('node',['dist/mira.cjs',app,...args],{encoding:'utf8'});
+  for(const target of ['js','php']){const r=run(target,'--checked');assert.equal(r.status,0,r.stderr);}
+  const report=run('--interfaces');assert.equal(report.status,0,report.stderr);
+  const modules=JSON.parse(report.stdout).interfaces;
+  const aliases=modules.find(x=>x.module==='Facade').surface.aliases;
+  const mapping=aliases.find(x=>x.name==='Mapping');
+  assert.equal(mapping.arity,2);assert.equal(mapping.schema.kind,'Function');
+  assert.equal(mapping.schema.parameters[0].id,0);assert.equal(mapping.schema.result.id,1);
+  writeFileSync(app,source+' e (Edge Id) = "a"; bad (Position) = e;');
+  assert.notEqual(run('--check').status,0);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('modular aliases: signatures use public scope, private aliases cannot be imported',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-alias-visibility-'));
+ try{
+  const app=join(dir,'App.mira'),lib=join(dir,'Lib.mira');
+  const run=(...args)=>spawnSync('node',['dist/mira.cjs',app,...args],{encoding:'utf8'});
+  writeFileSync(lib,'module Lib; interface Predicate (T) := (T) -> Boolean; test: using: :: (Number, Predicate (Number)) -> Boolean; implementation Private := Number; test: n (Private), using: f (Predicate (Number)) -> Boolean = n >> f;');
+  writeFileSync(app,'module App; import Lib {test: using:; Predicate;}; result = test: 3, using: {n | n > 0};');
+  const ok=run('--check');assert.equal(ok.status,0,ok.stderr);
+  writeFileSync(app,'module App; import Lib {Private;}; result = 1;');
+  const bad=run('--check');assert.notEqual(bad.status,0);assert.match(bad.stderr,/not exported/);
+  writeFileSync(lib,'module Lib; interface Exposed := Hidden; implementation Hidden :: Number;');
+  writeFileSync(app,'module App; import Lib {Exposed;}; result = 1;');
+  assert.notEqual(run('--check').status,0);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('modular aliases: independent contract exposes template without a nominal identity',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-contract-alias-'));
+ try{
+  const app=join(dir,'App.mira');
+  writeFileSync(join(dir,'Service.mira'),'module Service; interface Callback (T) := (T) -> T; apply: with: :: (Number, Callback (Number)) -> Number;');
+  writeFileSync(app,'module App; import Service {Callback; apply: with:;}; f (Callback (Number)) = {n | n+1}; result = apply: 2, with: f;');
+  const r=spawnSync('node',['dist/mira.cjs',app,'--interfaces'],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);
+  const service=JSON.parse(r.stdout).interfaces.find(x=>x.module==='Service');
+  assert.equal(service.surface.aliases[0].name,'Callback');
+  assert.deepEqual(service.surface.types,[]);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });

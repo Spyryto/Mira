@@ -89,7 +89,8 @@ class ContractModule {
             final end = DefinitionParser.topLevel(remaining,";");
             if (end < 0) break;
             final item = remaining.slice(0,end);
-            final marker = DefinitionParser.topLevel(item,"::");
+            var marker = DefinitionParser.topLevel(item,"::");
+            if (marker < 0) marker = DefinitionParser.topLevel(item,":=");
             if (marker >= 0) uses.push(item.slice(marker+1));
             remaining = remaining.slice(end+1);
         }
@@ -106,16 +107,17 @@ class ContractModule {
         return false;
     }
 
-    public static function elaborate(sections:ModuleSections,path:String,names:Map<String,Type>,visibility:TypeVisibility):Array<Definition> {
+    public static function elaborate(sections:ModuleSections,path:String,names:Map<String,Type>,visibility:TypeVisibility,?aliases:Map<String,AliasTemplate>):Array<Definition> {
+        if (aliases == null) aliases = new Map<String,AliasTemplate>();
         final classified = classify(sections);
         for (header in classified.headers) {
-            if (names.exists(header.name) || ["Number","Integer","Text","Boolean"].indexOf(header.name) >= 0)
+            if (names.exists(header.name) || aliases.exists(header.name) || ["Number","Integer","Text","Boolean"].indexOf(header.name) >= 0)
                 throw new MiraError("Duplicate or reserved abstract type " + header.name,header.origin);
             final identity = ModuleIdentity.qualify(path,header.name);
             visibility.markOpaque(identity);
             names.set(header.name,OpaqueType(identity,[for (i in 0...header.arity) Variable(-i-1)]));
         }
-        final result = DefinitionParser.parse(sections.typeTokens,names,path);
+        final result = DefinitionParser.parse(sections.typeTokens,names,path,null,null,aliases);
         for (name in names.keys()) switch (names.get(name)) {
             case NamedType(_,OpaqueType(other,_)) if (ModuleIdentity.owner(other) == path):
                 throw new MiraError("Direct public representation alias to local opaque type is not supported: " + name);
@@ -124,8 +126,8 @@ class ContractModule {
         final seen = new Map<String,Bool>();
         for (d in result) seen.set(d.isFunction() ? d.selector() : d.name,true);
         for (item in classified.signatures) {
-            final signature = PublicSignature.read(item,names);
-            if (seen.exists(signature.name) || names.exists(signature.name))
+            final signature = PublicSignature.read(item,names,aliases);
+            if (seen.exists(signature.name) || names.exists(signature.name) || aliases.exists(signature.name))
                 throw new MiraError("Duplicate or ambiguous contract symbol " + signature.name,signature.origin);
             seen.set(signature.name,true);
             final labels = signature.parameters.length == 0 ? [] : signature.name.substr(0,signature.name.length-1).split(":");

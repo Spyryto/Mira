@@ -21,10 +21,10 @@ class PublicSignature {
         this.result = result;
     }
 
-    public static function read(tokens:Array<Token>,names:Map<String,Type>):PublicSignature {
+    public static function read(tokens:Array<Token>,names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):PublicSignature {
         final marker = DefinitionParser.topLevel(tokens,"::");
         if (marker < 0) {
-            final value = DefinitionParser.annotatedName(tokens,names);
+            final value = DefinitionParser.annotatedName(tokens,names,aliases);
             if (value.type == null) throw new MiraError("Expected public value annotation",tokens[0]);
             return new PublicSignature(value.name,tokens[0],[],[],value.type);
         }
@@ -35,7 +35,7 @@ class PublicSignature {
         final opening = DefinitionParser.topLevel(first,"(");
         var generics:Array<String> = [];
         if (opening >= 0) {
-            final generic = DefinitionParser.typeHeader(first,names);
+            final generic = DefinitionParser.typeHeader(first,names,aliases);
             generics = generic.parameters;
             names = names.copy();
             for (i in 0...generics.length) names.set(generics[i],Variable(-i-1));
@@ -47,10 +47,10 @@ class PublicSignature {
         if (arrow < 3 || !signature[0].isSymbol("(") || !signature[arrow-1].isSymbol(")") || arrow == signature.length-1)
             throw new MiraError("Expected (parameter types) -> result type",tokens[marker]);
         final parameters = [for (part in DefinitionParser.splitHeader(signature.slice(1,arrow-1)))
-            new TypeParser(part,part[0],names).parse()];
+            new TypeParser(part,part[0],names,true,null,aliases).parse()];
         if (parameters.length != name.split(":").length-1)
             throw new MiraError("Public signature arity mismatch for " + name,tokens[0]);
-        final result = new TypeParser(signature.slice(arrow+1),signature[arrow],names).parse();
+        final result = new TypeParser(signature.slice(arrow+1),signature[arrow],names,true,null,aliases).parse();
         return new PublicSignature(name,tokens[0],generics,parameters,result);
     }
 

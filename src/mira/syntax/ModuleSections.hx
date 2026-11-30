@@ -40,9 +40,7 @@ class ModuleSections {
             while (tokens[cursor].kind != End) {
                 final token = tokens[cursor];
                 if (depth == 0 && token.isSymbol(";")) break;
-                if (depth == 0 && token.isSymbol(":="))
-                    throw new MiraError("Type aliases are currently supported only in flat programs",token);
-                if (depth == 0 && token.isSymbol("::")) marker = cursor;
+                if (depth == 0 && (token.isSymbol("::") || token.isSymbol(":="))) marker = cursor;
                 if (depth == 0 && token.isSymbol(":") && marker < 0) selector = true;
                 if (token.isSymbol("(") || token.isSymbol("[") || token.isSymbol("{")) depth++;
                 if (token.isSymbol(")") || token.isSymbol("]") || token.isSymbol("}")) depth--;
@@ -63,7 +61,7 @@ class ModuleSections {
                 continue;
             }
             if (marker >= 0 && !selector && anchor.kind == Word) {
-                // Nominal definitions in the interface reuse DefinitionParser.
+                // Nominal declarations and transparent aliases reuse DefinitionParser.
                 for (token in tokens.slice(begin,cursor)) typeTokens.push(token);
             } else if (marker >= 0 || DefinitionParser.topLevel(item,"(") >= 0) {
                 signatures.push(item);
