@@ -14,7 +14,8 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch();
 try{
  for(const [name,width,height] of [['phone',390,844],['desktop',1440,900]]){
-  const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
+  const page=await context.newPage();
   await page.goto('http://127.0.0.1:'+server.address().port+'/ide.html');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['DETAILS','SECTION','DETAILS']);
@@ -222,6 +223,40 @@ try{
   assert.match(await page.locator('.cm-content').textContent(),/result = 99/);
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'result = 99;');
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
-  await page.close();
+  // A second tab changes the stored project. The first tab must not overwrite it.
+  const second=await context.newPage();
+  const originalBytes=await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1'));
+  await second.goto(page.url());
+  await second.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await second.locator('.cm-content').press('Control+End');
+  await second.locator('.cm-content').press('Enter');
+  await second.locator('.cm-content').pressSequentially('# other tab');
+  await page.locator('#save-state[data-state="error"]').waitFor();
+  assert.equal(await page.locator('#save-recovery').isVisible(),true);
+  const otherBytes=await second.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1'));
+  assert.notEqual(otherBytes,originalBytes);
+  await editor.press('Control+s');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),otherBytes);
+  await second.close();
+  // Restore fixture explicitly to continue exercising the retry case.
+  await page.evaluate(bytes=>localStorage.setItem('mira-ide:workspace:v1',bytes),originalBytes);
+  await editor.press('Control+s');
+  await page.locator('#save-state[data-state="saved"]').waitFor();
+  assert.equal(await page.locator('#save-recovery').isHidden(),true);
+  // Simulate an unavailable browser store; the editor remains usable and warns
+  // even when the Workspace panel is closed. Ctrl+S retries after recovery.
+  await page.evaluate(()=>{
+   window.originalSetItem=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(k,v){if(k==='mira-ide:workspace:v1')throw Error('quota test');return window.originalSetItem.call(this,k,v);};
+  });
+  await editor.press('Control+End');await editor.press('Enter');await editor.pressSequentially('# retry');
+  await page.locator('#save-state[data-state="error"]').waitFor();
+  assert.equal(await page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
+  await page.evaluate(()=>{Storage.prototype.setItem=window.originalSetItem;});
+  await editor.press('Control+s');
+  await page.locator('#save-state[data-state="saved"]').waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mira-ide:workspace:v1')).files.some(f=>f.source.includes('# retry'))),true);
+  assert.equal(await page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
+  await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}
