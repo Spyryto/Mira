@@ -46,8 +46,6 @@ class DefinitionParser {
                         final body = new TypeParser(segment.slice(aliasMarker+1),segment[aliasMarker+1],local,false,null,aliases).parse();
                         aliases.set(header.name,{arity:header.parameters.length,body:body});
                     } else if (marker > 0 && topLevel(segment.slice(0,marker),":") >= 0) {
-                        if (modulePath != null)
-                            throw new MiraError("Separate implementation signatures are currently supported only in flat programs",segment[marker]);
                         final signature = PublicSignature.read(segment,names,aliases);
                         if (signatureNames.exists(signature.name))
                             throw new MiraError("Duplicate separate signature " + signature.name,signature.origin);

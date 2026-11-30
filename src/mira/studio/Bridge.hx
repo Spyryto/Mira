@@ -44,6 +44,8 @@ class Bridge {
         final typedStyles = typedStylesSource();
         if (typedStyles != null) files.set("lib/gui-typed-styles.mira",typedStyles);
         files.set("lib/grammar.mira",grammarSource());
+        final functionalTypes = haxe.Resource.getString("lib/common/Functional/Types.mira");
+        if (functionalTypes != null) files.set("Functional / Types",functionalTypes);
         if (modulesJson != null) {
             final supplied:Dynamic = haxe.Json.parse(modulesJson);
             if (supplied == null || !Reflect.isObject(supplied) || Std.isOfType(supplied, Array)
@@ -225,7 +227,7 @@ class Bridge {
                 final exports:Array<Dynamic> = item.exports;
                 for (symbol in exports) Reflect.setField(symbol,"signature",byName.get(symbol.name));
                 final forwarded:Array<Dynamic> = item.reexports;
-                if (forwarded != null) for (symbol in forwarded) if (symbol.kind != "type")
+                if (forwarded != null) for (symbol in forwarded) if (symbol.kind != "type" && symbol.kind != "typeAlias")
                     Reflect.setField(symbol,"signature",byName.get(symbol.target));
                 Reflect.setField(item,"privateDeclarations",privateByModule.exists(item.module) ? privateByModule.get(item.module) : []);
             }

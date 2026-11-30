@@ -1300,3 +1300,15 @@ Una firma può precedere o seguire la definizione nello stesso file piatto. Le d
 `:=` è ammesso sia nella sezione interface (alias pubblico) sia nella implementation (alias privato). Gli alias pubblici sono importabili selettivamente, anche con rinomina, o tramite wildcard; un modulo facade può riesportarli. Le firme pubbliche possono usare gli alias nelle annotazioni, comprese quelle parametriche. I contratti indipendenti condividono lo stesso elaboratore. Gli alias non vengono registrati come tipi nominali: ogni modulo ha un ambiente di template separato e l'espansione mantiene le identità nominali eventualmente contenute nel corpo. Un alias pubblico non può rendere visibile un tipo privato; la verifica di visibilità opera sul tipo espanso.
 
 Il report `--interfaces` aggiunge `surface.aliases` soltanto se il modulo espone alias, con nome, arità e schema canonico del corpo; il fingerprint include questa parte dell'API. Gli indici delle variabili rispettano l'ordine dichiarato anche se il corpo riordina o non usa un parametro. Il trace di Studio aggiunge `typeAliases` senza fabbricare identità nominali. Le rappresentazioni precedenti rimangono invariate per i moduli senza alias. Nessun nuovo nodo Type e nessun cambiamento ai backend. Le firme separate nelle implementazioni e l'alias che nomina l'intera firma sono oggetto dell'incremento dedicato.
+
+## Firme separate nelle implementazioni modulari
+
+La forma `selector: :: (T) -> R;` è ammessa anche nel corpo di un modulo,
+compresa la forma con un alias importato. La firma e il corpo devono
+appartenere alla stessa unità sorgente. L'annotazione non esporta il
+selettore: l'interface rimane l'unica sede delle decisioni di visibilità.
+Se l'interface specifica anche una firma, deve coincidere con quella
+dell'implementazione. Le firme di valori separate rimangono fuori
+dall'incremento. L'esempio `examples/functional-types/App.mira` e i test
+differenziali JS/PHP utilizzano il modulo comune `Functional / Types`
+e confrontano l'emissione con le annotazioni espanse.

@@ -382,3 +382,34 @@ npm run build:project -- examples/lesson-import/mira.project.json dist/lesson-im
 ```
 
 Il comando compila il bridge Haxe di Studio in una directory temporanea, poi riusa scripts/project.mjs, senza costruire l'intera PWA. Scrive program.js, program.php, host.json, bindings-js.json, bindings-php.json e, se previsto, decoder.json soltanto dopo che tutti i target hanno compilato. Non avvia il programma e non impacchetta gli adapter host, non produce un'app autonoma. Non è una scrittura transazionale degli artefatti e non rimuove vecchi file di output; usare una directory dedicata. Le configurazioni CLI precedenti restano valide. La risoluzione dei moduli tramite mappa virtuale riusa il bridge esistente, non introduce un secondo type checker o emitter. Workspace interattivo, packaging, cache, dipendenze versionate e build incrementale restano aperti.
+
+## Vocabolario funzionale condiviso
+
+Il modulo [Functional / Types](../lib/common/Functional/Types.mira) contiene
+quattro alias trasparenti: Predicate (T), Transformation (A, B),
+Reducer (A, T), Action (T). Non introduce identità, valori, wrapper o
+funzioni runtime. Non è un prelude implicito: si importa esplicitamente.
+
+```mira
+import Functional / Types {
+  Predicate;
+  Transformation;
+};
+```
+
+L'esempio reale [App](../examples/functional-types/App.mira) usa tutti e
+quattro gli alias con select, collect, fold e una funzione generica
+con firma separata. Per compilarlo:
+
+```sh
+npm run build
+node dist/mira.cjs examples/functional-types/App.mira js --checked --module-root lib/common
+node dist/mira.cjs examples/functional-types/App.mira php --checked --module-root lib/common
+```
+
+In Studio → Module Explorer → **Tipi funzionali** viene caricato lo stesso
+sorgente dell'esempio. La libreria è inclusa come risorsa del compilatore
+browser, quindi l'import funziona senza rete; un modulo virtuale esplicito
+può ancora sostituirla secondo le regole del resolver esistente. Il modulo
+mostra gli alias pubblici separati dai tipi nominali e dalle funzioni.
+Il report canonico contiene corpo e arità degli alias.

@@ -1,0 +1,11 @@
+module Functional / Types;
+
+interface
+
+# Transparent callback vocabulary. No executable declarations.
+Predicate (T) := (T) -> Boolean;
+Transformation (A, B) := (A) -> B;
+Reducer (A, T) := (A, T) -> A;
+Action (T) := () -> T;
+
+implementation

@@ -148,6 +148,12 @@ writeFileSync(guiBenchmark, readFileSync(guiBenchmark, 'utf8').replace(
   "'__MIRA_GUI_LIBRARY__'", () => JSON.stringify(readFileSync(resolve(root, 'lib/gui.mira'), 'utf8'))
 ));
 
+// Load the same executable example in Studio, not a copied fixture.
+const functionalExplorer=resolve(destination,'module-explorer.js');
+writeFileSync(functionalExplorer,readFileSync(functionalExplorer,'utf8').replace(
+  "'__MIRA_FUNCTIONAL_EXAMPLE__'",()=>JSON.stringify(readFileSync(resolve(root,'examples/functional-types/App.mira'),'utf8'))
+));
+
 // The unique build marker invalidates the service-worker cache on deployments.
 let buildId = process.env.GITHUB_SHA?.slice(0, 12);
 if (!buildId) {

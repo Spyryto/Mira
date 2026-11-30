@@ -2719,3 +2719,23 @@ test('Studio explicit function types: checked compiler parity and errors',()=>{
   const bad=bridge.compile('f ((Number) -> Text) = {x | x+1};',target,null,false,null,true);assert.equal(bad.ok,false);
  }
 });
+
+test('Studio functional types: offline library, module aliases and actual executable example',()=>{
+ const source=readFileSync(resolve(root,'examples/functional-types/App.mira'),'utf8');
+ const name='__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase();
+ for(const target of ['js','php']){
+  const built=bridge.compile(source,target,null,false,null,true);assert.equal(built.ok,true,built.message);
+  const actual=target==='js'?JSON.stringify(runInNewContext(built.output+'\n'+name,{})):spawnSync('php',['-r',built.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+');'],{encoding:'utf8'}).stdout;
+  assert.deepEqual(JSON.parse(actual),{selected:[3,7],mapped:[0,6,14],total:10,twice:12});
+ }
+ const report=bridge.exploreModules(source);assert.equal(report.ok,true,report.message);
+ const lib=JSON.parse(report.output).interfaces.find(m=>m.module==='Functional / Types');
+ assert.deepEqual(lib.typeAliases,[{name:'Action',arity:1},{name:'Predicate',arity:1},{name:'Reducer',arity:2},{name:'Transformation',arity:2}]);
+ assert.deepEqual(lib.typeIdentities,[]);assert.deepEqual(lib.exports,[]);
+ const snapshot=bridge.interfaces(source);assert.equal(snapshot.ok,true,snapshot.message);
+ const surface=JSON.parse(snapshot.output).interfaces.find(m=>m.module==='Functional / Types').surface;
+ assert.equal(surface.aliases.length,4);assert.deepEqual(surface.symbols,[]);
+ assert.match(read('module-explorer.html'),/id="functional-example"/);
+ assert.match(read('module-explorer.js'),/alias trasparente/);
+ assert.ok(!read('module-explorer.js').includes('__MIRA_FUNCTIONAL_EXAMPLE__'));
+});

@@ -2946,7 +2946,7 @@ test('separate signatures reject duplicates, missing bodies, wrong arity, confli
   ['f: :: (Number) -> Text; f: x = x+1;',/Type check:/],
   ['f: :: (Number) -> Number; f: x = x; f: y = y;',/Duplicate implementation/],
   ['Scalar := Number; f: :: Scalar; f: x = x;',/Expected function type/],
-  ['module Test; f: :: (Number) -> Number; f: x = x;',/only in flat programs/]
+  ['module Test; f: :: (Number) -> Number; result = 1;',/Missing implementation/]
  ])assert.throws(()=>check(source),pattern,source);
 });
 
@@ -3013,5 +3013,43 @@ test('modular aliases: independent contract exposes template without a nominal i
   const service=JSON.parse(r.stdout).interfaces.find(x=>x.module==='Service');
   assert.equal(service.surface.aliases[0].name,'Callback');
   assert.deepEqual(service.surface.types,[]);
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('functional type library: actual module compiles and executes on both targets with no alias runtime output',()=>{
+ const app=resolve('examples/functional-types/App.mira');
+ const dir=mkdtempSync(join(tmpdir(),'mira-functional-types-'));
+ try{
+  const source=readFileSync(app,'utf8');
+  const expanded=source.replace(/import Functional \/ Types \{[\s\S]*?\};/,'')
+    .replaceAll('Transformation (T, T)','(T) -> T')
+    .replaceAll('Predicate (Number)','(Number) -> Boolean')
+    .replaceAll('Transformation (Number, Number)','(Number) -> Number')
+    .replaceAll('Reducer (Number, Number)','(Number, Number) -> Number')
+    .replaceAll('Action (Number)','() -> Number');
+  const input=join(dir,'App.mira');writeFileSync(input,expanded);
+  const name='__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase();
+  for(const target of ['js','php']){
+   const build=file=>spawnSync('node',['dist/mira.cjs',file,target,'--checked','--module-root',resolve('lib/common')],{encoding:'utf8'});
+   const a=build(app),b=build(input);assert.equal(a.status,0,a.stderr);assert.equal(b.status,0,b.stderr);assert.equal(a.stdout,b.stdout);
+   const r=target==='js'?spawnSync('node',['-e',a.stdout+'\nconsole.log(JSON.stringify('+name+'));'],{encoding:'utf8'}):spawnSync('php',['-r',a.stdout.replace(/^<\?php/,'')+'\necho json_encode($'+name+');'],{encoding:'utf8'});
+   assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),{selected:[3,7],mapped:[0,6,14],total:10,twice:12});
+  }
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('module-local signatures remain private, and cannot override a public contract',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-module-separate-'));
+ try{
+  const app=join(dir,'App.mira'),lib=join(dir,'Lib.mira');
+  const run=()=>spawnSync('node',['dist/mira.cjs',app,'--check'],{encoding:'utf8'});
+  writeFileSync(lib,'module Lib; interface increment: :: (Number) -> Number; implementation increment: n = n+1; increment: :: (Number) -> Number; private function: x = x; private function: :: (Text) -> Text;');
+  writeFileSync(app,'module App; import Lib {increment: ;}; result = increment: 2;');
+  const ok=run();assert.equal(ok.status,0,ok.stderr);
+  writeFileSync(app,'module App; import Lib {private function: ;}; result = private function: "x";');
+  const hidden=run();assert.notEqual(hidden.status,0);assert.match(hidden.stderr,/not exported/);
+  writeFileSync(app,'module App; import Lib {increment: ;}; result = increment: 2;');
+  writeFileSync(lib,'module Lib; interface increment: :: (Number) -> Number; implementation increment: :: (Text) -> Text; increment: n = n;');
+  const bad=run();assert.notEqual(bad.status,0);assert.match(bad.stderr,/conflicts with public signature/);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
