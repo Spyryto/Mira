@@ -60,7 +60,7 @@ s12 = ide interrupt: "stop", in: s11;
 result = {running: (ide build view: s2), completed: (ide build view: s3), invalidated: (ide build view: s4),
   stale: (ide accepts build: (s1 ~ serial), revision: (s1 ~ revision), in: s4),
   denied: (ide build view: s6), preview: (ide build view: s9), error: (ide build view: s11),
-  stopped: (ide build view: s12)};`;
+  stopped: (ide build view: s12), primary: [(ide primary intent: s0), (ide primary intent: s5), (ide primary intent: s7)]};`;
 const sessionHost=readFileSync("studio/ide/editor-host.json","utf8");
 const sessionSource=readFileSync('studio/ide/ide-session.mira','utf8')+'\n'+sessionFixture;
 const values=[];
@@ -80,6 +80,7 @@ assert.equal(v.invalidated.visible,false);assert.equal(v.stale,false);
 assert.equal(v.denied.visible,false);assert.equal(v.denied.runEnabled,false);
 assert.equal(v.preview.previewVisible,true);assert.equal(v.error.output,'Errore UI: failure');
 assert.equal(v.stopped.previewVisible,false);assert.equal(v.stopped.output,'stop');
+assert.deepEqual(v.primary,['run','compile','preview']);
 console.log('Verified checked Mira IDE session policy and JS/PHP parity.');
 
 const chromeSource=readFileSync('studio/ide/ide-chrome.mira','utf8')+'\nresult = {links: studio navigation, palettes: studio palettes, selected: (studio palette: "Notturno"), fallback: (studio palette: "unknown"), browser: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: false, directoryPicker: true, draftAvailable: true}), folder: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: true, directoryPicker: true, draftAvailable: true}), offline: (studio workspace actions: {desktop: false, desktopReady: false, folderOpen: false, directoryPicker: false, draftAvailable: false}), loading: (studio workspace actions: {desktop: true, desktopReady: false, folderOpen: false, directoryPicker: false, draftAvailable: false}), desktop: (studio workspace actions: {desktop: true, desktopReady: true, folderOpen: false, directoryPicker: false, draftAvailable: false})};';

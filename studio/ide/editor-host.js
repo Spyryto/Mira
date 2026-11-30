@@ -12,7 +12,7 @@ import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
 import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioPalettes,studio_palette,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
-import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
+import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
@@ -66,7 +66,7 @@ try{
   localSession=openWorkspaceStorage(localStorage,initial,projectStorageKey(selectedProject));workspace=localSession.workspace;
  }
 }catch(error){localError=error.message;workspace={format:1,active:'programma.mira',files:[{path:'programma.mira',source:initial}]};}
-const states=new Map();let folder=null,baseline=new Map(),diskBusy=false,desktopError='';
+const states=new Map();let folder=null,baseline=new Map(),diskBusy=false,desktopError='',desktopName='Cartella desktop';
 const saved=get(workspace,workspace.active).source;
 const moduleJson=()=>JSON.stringify(modulesFor(workspace));
 // Opt-in checked render capability. No unrestricted host manifest.
@@ -99,6 +99,10 @@ function dirtyDiskCount(){return (desktopEnabled||folder)?workspace.files.filter
 function hasUnsavedDisk(){return dirtyDiskCount()>0;}
 function renderSaveState(){
  const status=$('save-state'),dirty=dirtyDiskCount();
+ const project=desktopEnabled?desktopName:folder?folder.name:selectedProject||'Workspace iniziale';
+ $('active-project').textContent=project;
+ $('active-project').title=project;
+ $('download-source').disabled=desktopEnabled&&!desktopReady;
  const state=localError||desktopError?'error':diskBusy?'busy':(desktopEnabled&&!desktopReady)?'busy':dirty?'dirty':'saved';
  status.dataset.state=state;
  status.textContent=localError?'⚠ '+localError:desktopError?'⚠ '+desktopError:diskBusy?'Salvataggio su disco…':(desktopEnabled&&!desktopReady)?'Apertura cartella…':dirty?'● '+dirty+(dirty===1?' file da salvare su disco':' file da salvare su disco'):desktopEnabled||folder?'✓ Salvato su disco':'✓ Salvato nel browser';
@@ -418,11 +422,15 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
   const v=ide_build_view(session);
   $('build-panel').hidden=!v.visible;
   $('generated-code').textContent=v.code;$('build-status').textContent=v.status;$('run-result').textContent=v.output;
+  $('download-generated').disabled=!v.code;
+  const primary=ide_primary_intent(session);
+  $('primary-shortcut').textContent='Ctrl/⌘+Invio · '+({run:'Esegui',preview:'Anteprima UI',compile:'Compila'}[primary]);
   buildToolbar.dispatch(()=>controlsOf(v));
   $('preview-mount').hidden=!v.previewVisible;
   return v;
  }
  function requestBuild(intent){
+  if(desktopEnabled&&!desktopReady)return;
   const next=ide_request_build__in(intent,session);
   if(next.serial===session.serial)return;
   session=next;detachExecution();renderBuild();
@@ -566,6 +574,15 @@ $('save-disk').onclick=async()=>{
  finally{diskBusy=false;renderProjects();renderWorkspaceActions();renderSaveState();}
 };
 window.addEventListener('keydown',event=>{
+ if(!(event.ctrlKey||event.metaKey)||event.altKey||event.shiftKey||event.isComposing)return;
+ // Capture before CodeMirror's Mod-Enter insert-blank-line binding. Only
+ // handle the shortcut inside the source editor, not in dialogs or forms.
+ if(event.key==='Enter'&&editor.contentDOM.contains(event.target)){
+  event.preventDefault();event.stopPropagation();
+  if(!event.repeat)requestBuild(ide_primary_intent(session));
+ }
+},true);
+window.addEventListener('keydown',event=>{
  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
   event.preventDefault();
   if(desktopEnabled||folder){if(!$('save-disk').disabled)$('save-disk').click();}
@@ -579,13 +596,26 @@ window.addEventListener('storage',event=>{
 });
 window.addEventListener('beforeunload',event=>{if(localError||diskBusy||hasUnsavedDisk()){event.preventDefault();event.returnValue='';}});
 $('save-recovery').onclick=()=>$('export-project').click();
-$('export-project').onclick=()=>{
- const url=URL.createObjectURL(new Blob([JSON.stringify(workspace,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=selectedProject?selectedProject+'.json':'mira-workspace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+function downloadText(name,source,type='text/plain'){
+ const url=URL.createObjectURL(new Blob([source],{type:type+';charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download=name;
+ document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+}
+$('download-source').onclick=()=>{
+ if(desktopEnabled&&!desktopReady)return;
+ downloadText(workspace.active.split('/').pop(),editor.state.doc.toString());
 };
+$('download-generated').onclick=()=>{
+ const view=ide_build_view(session);
+ if(!view.code)return;
+ const name=workspace.active.split('/').pop().replace(/\.mira$/,'')+'.'+session.target;
+ downloadText(name,view.code);
+};
+$('export-project').onclick=()=>downloadText(selectedProject?selectedProject+'.json':'mira-workspace.json',JSON.stringify(workspace,null,2),'application/json');
 $('import-project').onclick=()=>$('project-input').click();
 if(desktopEnabled){
  $('editor').inert=true;
- openDesktop().then(data=>{baseline=new Map(Object.entries(data.baseline));replaceWorkspace(data.workspace);desktopReady=true;renderWorkspaceActions();renderSaveState();$('editor').inert=false;$('persistence').textContent='Cartella desktop: '+data.name;}).catch(error=>{desktopError=error.message;$('persistence').textContent=error.message;renderSaveState();});
+ openDesktop().then(data=>{desktopName=data.name;baseline=new Map(Object.entries(data.baseline));replaceWorkspace(data.workspace);desktopReady=true;renderWorkspaceActions();renderSaveState();$('editor').inert=false;$('persistence').textContent='Cartella desktop: '+data.name;}).catch(error=>{desktopError=error.message;$('persistence').textContent=error.message;renderSaveState();});
 }
 $('project-input').onchange=async()=>{
  try{const file=$('project-input').files[0];if(!file)return;const next=validate(JSON.parse(await file.text()));
