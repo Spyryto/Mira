@@ -131,6 +131,24 @@ test('browser: native widget styles agree with Cozy and palette changes keep rea
         equal(slider.value,'38','slider state');
         equal(led.textContent,'Dati','LED state');
       }
+      // Both labs mount the same real Mira view. CSS, not JS, reflows its nodes.
+      for(const frame of [ref,native]){
+        const d=frame.contentDocument,w=frame.contentWindow;
+        const row=d.querySelector('#layout-preview .mira-ui-row');
+        if(!row)throw Error('Missing responsive layout: '+d.querySelector('[role=status]')?.textContent);
+        const [left,right]=row.children,button=left.querySelector('button'),value=right.querySelector('p');
+        equal(w.getComputedStyle(left).flexBasis,'240px','flex basis');
+        equal(w.getComputedStyle(left).alignSelf,'stretch','self alignment');
+        equal(w.getComputedStyle(right).overflow,'auto','scroll style');
+        if(right.scrollHeight<=right.clientHeight)throw Error('Expected overflowing editor');
+        equal(left.offsetTop,right.offsetTop,'wide layout side by side');
+        button.click();equal(value.textContent,'1','layout update');
+        frame.style.width='360px';
+        if(right.getBoundingClientRect().top<=left.getBoundingClientRect().top)throw Error('Narrow layout did not wrap');
+        equal(row.children[0],left,'resize retains panel');
+        equal(value.textContent,'1','resize retains state');
+        frame.style.width='650px';
+      }
       const size=q('#native-size');size.value='18';size.dispatchEvent(new native.contentWindow.Event('input',{bubbles:true}));
       equal(native.contentWindow.getComputedStyle(field).fontSize,'18px','font config');
       equal(q('input.mira-ui-input[type=text]'),field,'font preserves node');
@@ -144,4 +162,17 @@ test('browser: native widget styles agree with Cozy and palette changes keep rea
     assert.equal(run.status,0,run.error?.message||run.stderr);
     assert.match(run.stdout,/<pre id="result">MIRA_COZY_PASS<\/pre>/,run.stdout.match(/<pre id="result">[^<]*/)?.[0]||run.stdout.slice(0,500));
   }finally{rmSync(folder,{recursive:true,force:true});}
+});
+
+
+test('Theme Lab responsive example is compiled from Mira',()=>{
+  const context={};runInNewContext(read('compiler.js'),context);runInNewContext(read('theme-lab.js'),context);
+  const compiled=context.MiraStudioCompiler.compile(context.MiraThemeLab.layoutSource,'js');
+  assert.equal(compiled.ok,true,compiled.message);
+  const view=runInNewContext(compiled.output+'\\nlayout_view',context);
+  const [left,right]=view(0).view.children;
+  assert.equal(left.styles[0].flexBasis,240);assert.equal(left.styles[0].alignSelf,'stretch');
+  assert.equal(right.styles[0].overflow,'auto');assert.equal(left.view.children[2].update(0),1);
+  assert.equal(view(1).view.children[1].view.children[1].text,1);
+  for(const name of ['theme-lab.html','theme-native-lab.html'])assert.match(read(name),/id="layout-preview"/);
 });
