@@ -31,8 +31,12 @@ for(const [id,pkg,version,css,extra=[]] of packages){
  }
  const sizes=styles.map(file=>size(readFileSync(join(dir,file))));
  const files=readdirSync(dir).filter(x=>/^(licen[cs]e|copying)([.-].*)?$/i.test(x));
- if(!files.length)throw Error('Missing redistribution license: '+pkg);
- for(const file of files)licenses.push(pkg+' '+version+'\n'+readFileSync(join(dir,file),'utf8'));
+ if(!files.length){
+  // Tabler 1.4.0 npm distribution omits the root license. Use the exact
+  // upstream release's checked-in license, not a generic MIT notice.
+  if(pkg==='@tabler/core'&&version==='1.4.0')licenses.push(pkg+' '+version+' (upstream release LICENSE)\n'+readFileSync('studio/ui-compare/licenses/tabler-1.4.0.txt','utf8'));
+  else throw Error('Missing redistribution license: '+pkg);
+ }else for(const file of files)licenses.push(pkg+' '+version+'\n'+readFileSync(join(dir,file),'utf8'));
  assets[id]={version,css:'vendor/'+id+'/'+css,styles:styles.map(file=>'vendor/'+id+'/'+file),bytes:sizes.reduce((n,x)=>n+x.bytes,0),gzip:sizes.reduce((n,x)=>n+x.gzip,0)};
 }
 const cozy=readFileSync(join(site,'mira-native-theme.css'));
