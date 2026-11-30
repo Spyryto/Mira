@@ -14,7 +14,8 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch();
 try{
  for(const [name,width,height] of [['phone',390,844],['desktop',1440,900]]){
-  const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
+  const page=await context.newPage();
   await page.goto('http://127.0.0.1:'+server.address().port+'/ide.html');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['DETAILS','SECTION','DETAILS']);
@@ -202,7 +203,7 @@ try{
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'result = 99;');
   await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();assert.match(await page.locator('.cm-content').textContent(),/secret = 99/);
   // A second tab changes the stored project. The first tab must not overwrite it.
-  const second=await page.context().newPage();
+  const second=await context.newPage();
   const originalBytes=await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1'));
   await second.goto(page.url());
   await second.locator('#status').filter({hasText:'Verificato'}).waitFor();
@@ -235,6 +236,6 @@ try{
   await page.locator('#save-state[data-state="saved"]').waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mira-ide:workspace:v1')).files.some(f=>f.source.includes('# retry'))),true);
   assert.equal(await page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
-  await page.close();
+  await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}
