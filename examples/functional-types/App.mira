@@ -1,0 +1,27 @@
+module App;
+
+import Functional / Types {
+  Predicate;
+  Transformation;
+  Reducer;
+  Action;
+};
+
+apply twice (T): with: ::
+  (T, Transformation (T, T)) -> T;
+
+apply twice: value, with: f =
+  (value >> f) >> f;
+
+positive (Predicate (Number)) = {n | n > 0};
+double (Transformation (Number, Number)) = {n | n * 2};
+add numbers (Reducer (Number, Number)) = {total, n | total + n};
+seed (Action (Number)) = {| 0};
+
+numbers = [0, 3, 7];
+result = {
+  selected: (select: numbers, with: positive),
+  mapped: (collect: numbers, with: double),
+  total: (fold: numbers, with: add numbers, from: (() >> seed)),
+  twice: (apply twice: 3, with: double)
+};

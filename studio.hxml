@@ -8,3 +8,5 @@
 -resource lib/gui-style-contract.mira@lib/gui-style-contract.mira
 -resource lib/gui-typed-styles.mira@lib/gui-typed-styles.mira
 -resource lib/grammar.mira@lib/grammar.mira
+
+-resource lib/common/Functional/Types.mira@lib/common/Functional/Types.mira
