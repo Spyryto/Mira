@@ -1449,6 +1449,10 @@ stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
 
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+
 # Un input con binding e un pulsante che cattura lo stato.
 greeting: name = column: [
   title: "Salutami",
@@ -1522,6 +1526,10 @@ led: caption = {type: "led", text: caption};
 stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
 
 # Una piccola scheda lezione, con stato immutabile e componenti.
 lesson view: model = column: [
@@ -1626,6 +1634,10 @@ stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
 
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+
 # Il genitore cambia il passo, non lo stato dei contatori figli.
 counter: caption, step: amount = state: 0, view: {n | row: [
   button: caption, update: {old | old + amount},
@@ -1704,6 +1716,10 @@ stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
 
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+
 # La chiave identifica la sessione: cambiare chiave azzera il figlio.
 counter view: n = row: [
   text: n,
@@ -1780,6 +1796,10 @@ led: caption = {type: "led", text: caption};
 stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
 
 # Stili riutilizzabili, layout e componenti in Mira.
 panel style = {padding: 16, gap: 8, radius: 14, borderWidth: 2,
@@ -1865,6 +1885,10 @@ led: caption = {type: "led", text: caption};
 stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
 
 # Cambia i colori senza rimontare il componente.
 base style = {padding: 18, radius: 14, gap: 12};
@@ -1975,6 +1999,10 @@ led: caption = {type: "led", text: caption};
 stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
 
 view: model = column: [
   title: "Registro lezioni",
@@ -2088,6 +2116,10 @@ stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
 
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+
 lesson row: item = text: (item ~ name);
 view: model = column: [
   title: "Registro lezioni",
@@ -2169,6 +2201,10 @@ stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
 
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+
 students = [{id: 7, name: "Ada"}, {id: 9, name: "Lia"}];
 student row: item = text: (item ~ name);
 result = each: students, identified by: (_ ~ id), view: (student row: _);
@@ -2236,6 +2272,10 @@ led: caption = {type: "led", text: caption};
 stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
 
 ada = {id: 1, name: "Ada"};
 lia = {id: 2, name: "Lia"};
@@ -2334,6 +2374,10 @@ stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
 
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+
 # Attiva GUI checked in Mira Studio.
 counter: n = column: [
   title: "Contatore verificato",
@@ -2405,6 +2449,10 @@ led: caption = {type: "led", text: caption};
 stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
 
 # Attiva GUI checked in Mira Studio.
 profile: model = column: [
@@ -2479,6 +2527,10 @@ stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
 
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+
 # Attiva GUI checked in Mira Studio.
 render (styled: (column: [
   title: "Stili verificati",
@@ -2548,6 +2600,10 @@ led: caption = {type: "led", text: caption};
 stepper: caption, value: current, update: transition = {
   type: "stepper", label: caption, value: current, update: transition
 };
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
 
 # Attiva GUI checked in Mira Studio.
 panel: choice = grid: 2, children: [
@@ -2669,4 +2725,99 @@ result = apply twice: 3, with: {x | x * 2};
 **Risultato:** result = 12
 
 [Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/separate-function-signatures)
+
+<a id="example-gui-checked-callbacks"></a>
+## Transizioni e binding tipizzati
+
+Un modulo di stato immutabile e callback riutilizzabili con alias trasparenti per pulsanti e input.
+
+Feature: [GUI checked](language.md#feature-gui-checked)
+
+```mira
+# Mira GUI: ordinary functions; no compiler or DOM dependencies.
+column: items = {type: "column", children: items};
+row: items = {type: "row", children: items};
+title: caption = {type: "title", text: caption};
+text: content = {type: "text", text: content};
+button: caption, on click: action = {
+  type: "button", label: caption, onClick: action
+};
+button: caption, update: transition = {
+  type: "button", label: caption, update: transition
+};
+text input: caption, value: current, update: transition = {
+  type: "input", label: caption, value: current, update: transition
+};
+checkbox: caption, checked: current, update: transition = {
+  type: "checkbox", label: caption, checked: current, update: transition
+};
+choose: caption, value: current, options: choices, update: transition = {
+  type: "select", label: caption, value: current, options: choices, update: transition
+};
+state: initial, view: factory = {type: "state", initial: initial, view: factory};
+# Explicit identity for resetting a state at the same structural position.
+state: initial, key: identity, view: factory = {
+  type: "state", initial: initial, key: identity, view: factory
+};
+
+# Style records compose from left to right; decorators do not add DOM nodes.
+styled: view, with: layers = {type: "styled", view: view, styles: layers};
+grid: count, children: items = {type: "grid", columns: count, children: items};
+
+# Identity belongs to the represented data, not its current position.
+keyed: identity, view: content = {type: "keyed", key: identity, view: content};
+each: items, identified by: identity, view: factory = collect: items, with: {item |
+  keyed: (item >> identity), view: (item >> factory)
+};
+
+# Cozy controls are ordinary descriptors, independent of any theme.
+slider: caption, value: current, update: transition = {
+  type: "slider", label: caption, value: current, update: transition
+};
+toggle: caption, checked: current, update: transition = {
+  type: "toggle", label: caption, checked: current, update: transition
+};
+tabs: caption, value: current, options: choices, update: transition = {
+  type: "tabs", label: caption, value: current, options: choices, update: transition
+};
+led: caption = {type: "led", text: caption};
+stepper: caption, value: current, update: transition = {
+  type: "stepper", label: caption, value: current, update: transition
+};
+
+# Transparent callback types; no executable declarations.
+Transition (S) := (S) -> S;
+Binding (S, V) := (S, V) -> S;
+
+# Attiva GUI checked in Mira Studio.
+Lesson State := {hours: Number, student: Text, paid: Boolean};
+
+increment (Transition (Lesson State)) = {old |
+  update: old, with: {hours: (old ~ hours + 1)}
+};
+
+rename student (Binding (Lesson State, Text)) = {old, entered |
+  update: old, with: {student: entered}
+};
+
+set paid (Binding (Lesson State, Boolean)) = {old, checked |
+  update: old, with: {paid: checked}
+};
+
+lesson view: model (Lesson State) = column: [
+  title: "Lezione",
+  text: (model ~ hours),
+  button: "+1", update: increment,
+  text input: "Allievo", value: (model ~ student), update: rename student,
+  checkbox: "Pagato", checked: (model ~ paid), update: set paid,
+  text: (model ~ student),
+  text: (if (model ~ paid) then "Pagato" else "Da pagare")
+];
+
+render (state: {hours: 2, student: "Ada", paid: false}, view: (lesson view: _));
+```
+
+**Risultato:** Anteprima interattiva (browser JS; PHP compilato soltanto)
+
+[Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/gui-checked-callbacks)
 

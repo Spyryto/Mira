@@ -2885,10 +2885,10 @@ class GuiTypes
 **method** · Membro pubblico di mira.types.GuiTypes.
 
 ```haxe
-public static function matches(source:String):Bool return source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest; public static function hasPrefix(source:String):Bool return source.length >= libraryLength && matches(source.substr(0,libraryLength)); public static function view(state:Type):Type return OpaqueType("#GUI.View",[state]); public static function root():Type return OpaqueType("#GUI.NoState",[]); public static function renderType():Type
+public static function matches(source:String):Bool return (source.length == libraryLength && haxe.crypto.Sha256.encode(source) == digest) || (source.length == previousLength && haxe.crypto.Sha256.encode(source) == previousDigest); public static function hasPrefix(source:String):Bool return (source.length >= libraryLength && matches(source.substr(0,libraryLength))) || (source.length >= previousLength && matches(source.substr(0,previousLength))); public static function view(state:Type):Type return OpaqueType("#GUI.View",[state]); public static function root():Type return OpaqueType("#GUI.NoState",[]); public static function renderType():Type
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L12)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L15)
 
 <a id="api-mira-types-guitypes-signature"></a>
 ### `mira.types.GuiTypes.signature`
@@ -2899,7 +2899,7 @@ public static function matches(source:String):Bool return source.length == libra
 public static function signature(selector:String, fresh:Void->Type, scalar:Type->Void, needsState:Type->Void, ?annotations:Array<Null<Type>>):Null<Type>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L24)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/GuiTypes.hx#L29)
 
 <a id="api-mira-types-hosttypecodec"></a>
 ### `mira.types.HostTypeCodec`
