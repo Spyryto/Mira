@@ -214,16 +214,19 @@ export const defaultSource = examples[0].source;
 /* Both Studio entry points read the same generated reference catalog. */
 export function catalogExamplesFrom(data) {
   const items = (data.examples || []).map(item => ({
-    id: item.id, name: item.title, source: item.source, expect: item.expect
+    id: item.id, name: item.title, source: item.source, expect: item.expect, host: item.host
   }));
   if (data.quickstart) items.push(
-    {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,expect:{kind:'value',value:150}},
+    {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,host:'sdk-console',expect:{kind:'result',value:150}},
     {id:'sdk-counter',name:'Quickstart · Contatore',source:data.quickstart.counter,expect:{kind:'ui'}}
   );
   return items;
 }
-// Invocation fixtures need a runner protocol not yet present in the IDE.
+// Only the checked IDE's existing capabilities are offered here. The old
+// Workbench host and invocation protocol have different contracts.
+const legacyHostExamples = new Set(['block-steps','nullary-block','host-log']);
 export function ideExampleSupported(example) {
-  return typeof example.source === 'string' &&
-    (!example.expect || ['value','ui'].includes(example.expect.kind));
+  return typeof example.source === 'string' && !example.host &&
+    !legacyHostExamples.has(example.id) &&
+    (!example.expect || ['result','ui'].includes(example.expect.kind));
 }
