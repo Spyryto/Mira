@@ -458,6 +458,34 @@ try{
   assert.equal(await page.locator('#build-target').inputValue(),'php');
   await page.locator('#browser-project').selectOption('Armonia');
   await expectEditorSource(page,'App.mira','result = 88;');
+  // Import one source into the active project, through the real Mira button.
+  const sourceImportButton=page.locator('#source-import-command .mira-ui-button');
+  assert.equal(await sourceImportButton.textContent(),'Importa .mira');
+  const importFile=async(name,buffer)=>{
+   const [chooser]=await Promise.all([page.waitForEvent('filechooser'),sourceImportButton.click()]);
+   await chooser.setFiles({name,mimeType:'text/plain',buffer:Buffer.from(buffer)});
+  };
+  await importFile('Imported.mira','result = 123;');
+  await expectEditorSource(page,'Imported.mira','result = 123;');
+  await page.locator('#persistence').filter({hasText:'Importato: Imported.mira'}).waitFor();
+  assert.equal(await page.locator('#active-project').textContent(),'Armonia');
+  await page.getByRole('button',{name:'Esegui',exact:true}).click();
+  await page.locator('#run-result').filter({hasText:/^123$/}).waitFor();
+  await importFile('imported.mira','result = 999;');
+  await page.locator('#persistence').filter({hasText:'Il file esiste già'}).waitFor();
+  await expectEditorSource(page,'Imported.mira','result = 123;');
+  await importFile('Broken.mira',[0xff,0xfe]);
+  await page.locator('#persistence').filter({hasText:'Il file non è codificato in UTF-8'}).waitFor();
+  assert.equal(await page.locator('#files button').filter({hasText:'Broken.mira'}).count(),0);
+  assert.equal(await sourceImportButton.isEnabled(),true);
+  await expectEditorSource(page,'Imported.mira','result = 123;');
+  await page.reload();
+  await expectEditorSource(page,'Imported.mira','result = 123;');
+  if(!(await page.locator('#workspace-tree').evaluate(e=>e.open)))await page.locator('#workspace-tree > summary').click();
+  await page.locator('#files button').filter({hasText:/^App\.mira$/}).click();
+  await expectEditorSource(page,'App.mira','result = 88;');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),draft);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),legacy);
   // The specimen sheet shares theme projection and does not read or write projects.
   const snapshot=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
   await page.goto(new URL('./ide-theme-lab.html',page.url()).href);

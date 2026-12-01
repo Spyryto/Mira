@@ -4,7 +4,7 @@ import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {fileTreeNodes} from '../studio/tree-host.js';
 import {astTreeNodes} from '../studio/ast-inspector.js';
-import {load,persist,openWorkspaceStorage,key as workspaceKey,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
+import {load,persist,openWorkspaceStorage,key as workspaceKey,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,importSource,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
 const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
 let w=load(storage,'result = 1;');w=newFile(w,'Music/Intervals.mira');
 w=update(w,w.active,'module Music / Intervals;\ninterface\noctave;\nimplementation\noctave = 12;');
@@ -22,6 +22,16 @@ failedStore.set(workspaceKey,'{broken');assert.throws(()=>openWorkspaceStorage(f
 persist(storage,w);
 console.log('Verified optimistic browser save lease, quota failure and retry, corrupt snapshot preservation.');
 assert.throws(()=>newFile(w,'../Bad.mira'));assert.throws(()=>newFile(w,'music/intervals.mira'));
+const originalWorkspace=JSON.stringify(w);
+const imported=importSource(w,'Imported.mira','result = 42;');
+assert.equal(imported.active,'Imported.mira');
+assert.equal(get(imported,'Imported.mira').source,'result = 42;');
+assert.deepEqual(imported.files.filter(file=>file.path!=='Imported.mira'),w.files);
+assert.equal(JSON.stringify(w),originalWorkspace);
+for(const [path,source] of [['../Escape.mira',''],['file.txt',''],['music/intervals.mira',''],['Huge.mira','x'.repeat(1000001)],['Invalid.mira',null]])
+ assert.throws(()=>importSource(w,path,source));
+assert.equal(JSON.stringify(w),originalWorkspace);
+assert.deepEqual(importSource({...w,options:{target:'php',gui:true}},'Empty.mira','').options,{target:'php',gui:true});
 const c={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),c);
 const modules=JSON.stringify(modulesFor(w));
 for(const target of ['js','php'])assert.equal(c.MiraStudioCompiler.compile(get(w,w.active).source,target,null,false,modules,true).ok,true);
