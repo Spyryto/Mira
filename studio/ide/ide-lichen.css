@@ -83,7 +83,7 @@ html[data-theme-family=lichen] body.ide-cozy .mira-theme .mira-ui-dialog{border-
 .ide-theme-lab #sink-view .mira-ui-column,.ide-theme-lab #sink-view .mira-ui-grid{gap:calc(var(--density-panelPadding) + 4px)}
 .ide-theme-lab #sink-view .mira-ui-row{gap:var(--density-controlGap)}
 .ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button{height:auto;min-height:36px;padding:var(--density-buttonPaddingY) var(--density-buttonPaddingX)}
-.ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button:first-child{background:linear-gradient(var(--aTop),var(--accent) 15%,var(--accent) 85%,var(--aBottom));color:var(--aInk);text-shadow:var(--textShadow)}
+body.ide-cozy.ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button:first-child{background:linear-gradient(var(--aTop),var(--accent) 15%,var(--accent) 85%,var(--aBottom));color:var(--aInk);text-shadow:var(--textShadow)}
 html[data-theme-family=lichen] .ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button:first-child{background:var(--accent);color:var(--aInk);border-color:var(--accent);text-shadow:none}
 html[data-theme-family=lichen] .ide-theme-lab #sink-view .mira-ui-row>.mira-ui-button:first-child:hover:not(:disabled){background:#214c3e}
 .ide-theme-lab #sink-view .mira-ui-button:disabled{opacity:.55}

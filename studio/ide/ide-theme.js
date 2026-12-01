@@ -22,6 +22,7 @@ export function applyIdeTheme(root,name){
    for(const key of Array.from(root.style))if(key.startsWith('--')&&!key.startsWith('--density-')&&key!=='--code-font-size')root.style.removeProperty(key);
    root.style.removeProperty('font-family');root.style.removeProperty('color-scheme');
    root.dataset.themeFamily='atelier';root.dataset.theme=atelierNames[name];
+   for(const [key,value] of Object.entries(studio_syntax_palette(name!=='Atelier')))root.style.setProperty('--'+key,value);
    delete root.dataset.cozyPreset;return name;
   }
   delete root.dataset.theme;
