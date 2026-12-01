@@ -2932,7 +2932,7 @@ public static function view(state:Type):Type return OpaqueType("#GUI.View",[stat
 class HostTypeCodec
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/HostTypeCodec.hx#L6)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/HostTypeCodec.hx#L7)
 
 <a id="api-mira-types-hosttypecodec-decode"></a>
 ### `mira.types.HostTypeCodec.decode`
@@ -2940,10 +2940,10 @@ class HostTypeCodec
 **method** · Membro pubblico di mira.types.HostTypeCodec.
 
 ```haxe
-public static function decode(value:Dynamic,path:String,depth:Int = 0):Type
+public static function decode(value:Dynamic,path:String,depth:Int = 0,?variables:Map<String,Int>):Type
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/HostTypeCodec.hx#L12)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/HostTypeCodec.hx#L13)
 
 <a id="api-mira-types-hosttypecodec-read"></a>
 ### `mira.types.HostTypeCodec.read`
@@ -2954,7 +2954,7 @@ public static function decode(value:Dynamic,path:String,depth:Int = 0):Type
 public static function read(input:Dynamic,values:Array<String>,callables:Array<String>,selectors:Array<String>):Map<String,Type>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/HostTypeCodec.hx#L46)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/HostTypeCodec.hx#L53)
 
 <a id="api-mira-types-interfacereport"></a>
 ### `mira.types.InterfaceReport`
@@ -3878,7 +3878,7 @@ public function new(origins:ExpressionOrigins,host:HostEnvironment,?guards:haxe.
 public function publicSchema(type:Type):Dynamic return describe(visibility.view(type,null,prune)); // Preserve declared slot order, including unused or reordered parameters. public function publicAliasSchema(alias:mira.syntax.AliasTemplate):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L1431)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L1433)
 
 <a id="api-mira-types-typechecker-scopeat"></a>
 ### `mira.types.TypeChecker.scopeAt`
