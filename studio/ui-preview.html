@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anteprima Mira</title>
   <style>
-    :root { font-family: system-ui, sans-serif; color: #39334e; background: #fff8f4; }
+    :root { font-family: system-ui, sans-serif; color:var(--ui-text); background:var(--ui-panel); }
     body { margin: 0; padding: 15px; }
     #mira-root, #mira-root * { box-sizing: border-box; }
     .mira-ui-column, .mira-ui-grid { display: grid; gap: 12px; }
@@ -34,14 +34,15 @@
     .mira-ui-dialog::backdrop { background: #1e252990; }
     .mira-ui-dialog-message { margin-top: 0; line-height: 1.5; overflow-wrap: anywhere; }
     #renderer-plan { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-    #renderer-inspector { margin-bottom: 12px; border: 1px solid #b9b8ad; border-radius: 8px; padding: 8px; }
+    #renderer-inspector { margin-bottom:12px;border:1px solid #969da5;background:#e5e7eb;border-radius:6px;padding:8px; }
     #renderer-inspector summary { cursor: pointer; font-size: 13px; font-weight: 700; }
     #errors { color: #8f382d; font-size: 12px; white-space: pre-wrap; }
     body.mira-theme {margin:0;max-width:none;padding:15px;color:var(--pInk,#39334e);background:var(--panel,#fff8f4)}
   </style>
-<link rel="stylesheet" href="./mira-native-theme.css">
+<link rel="stylesheet" href="./atelier-tokens.css">
+<link rel="stylesheet" href="./mira-atelier.css">
 </head>
-<body class="mira-theme">
+<body class="mira-atelier">
   <details id="renderer-inspector"><summary id="renderer-status">Renderer</summary><pre id="renderer-plan"></pre></details>
   <div id="mira-root" aria-label="View prodotta da Mira"></div>
   <div id="errors" role="alert" aria-live="assertive"></div>

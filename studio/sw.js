@@ -43,6 +43,8 @@ const ASSETS = [
   './ui-preview.html',
   './atelier-lab.html',
   './atelier-tokens.css',
+  './mira-atelier.css',
+  './studio-ui-status.css',
   './studio-atelier.css',
   './atelier-feedback.js',
   './theme-lab.html',

@@ -428,7 +428,8 @@ try{
   const snapshot=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
   await page.goto(new URL('./ide-theme-lab.html',page.url()).href);
   await page.locator('#lab-status').filter({hasText:'Pronto'}).waitFor();
-  assert.equal(await page.locator('#lab-theme option').count(),13);
+  assert.equal(await page.locator('#lab-theme option').count(),16);
+  assert.equal(await page.locator('#lab-theme').inputValue(),'Atelier');
   await page.locator('#sink-status').filter({hasText:'Pronto'}).waitFor();
   const sink=page.locator('#sink-view');
   const field=sink.locator('input[type=text]');
@@ -455,6 +456,11 @@ try{
   await page.keyboard.press('Escape');
   await page.locator('#sink-view dialog').waitFor({state:'detached'});
   assert.equal(await page.locator('#sink-dialog').evaluate(e=>e===document.activeElement),true);
+  assert.equal(await field.evaluate(e=>getComputedStyle(e).borderRadius),'6px');
+  assert.equal(await sink.locator('.mira-ui-tabs button[aria-pressed=true]').evaluate(e=>getComputedStyle(e).borderBottomColor),'rgb(33, 94, 155)');
+  await page.locator('#lab-theme').selectOption('Atelier scuro incassato');
+  assert.equal(await field.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(19, 27, 36)');
+  assert.equal(await field.inputValue(),'Armonia');
   await page.locator('#lab-theme').selectOption('Lichene');
   assert.equal(await field.inputValue(),'Armonia');
   assert.equal(await sink.locator('select').inputValue(),'PHP');

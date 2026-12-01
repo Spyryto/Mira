@@ -1,0 +1,56 @@
+/* Atelier material for the existing Mira GUI contract. No native HTML widget
+   is promoted to a Mira component just because it has a similar appearance.
+   Scope is opt-in; explicit view styles keep their normal inline precedence. */
+.mira-atelier{font:14px/1.45 var(--ui-font);color:var(--ui-text);--mira-control-h:var(--ui-h)}
+.mira-atelier *, .mira-atelier *::before,.mira-atelier *::after{box-sizing:border-box}
+.mira-atelier :is(.mira-ui-button,.mira-ui-step-button,.mira-ui-tabs button,.mira-ui-input){font:inherit;color:var(--ui-text)}
+.mira-atelier :is(.mira-ui-button,.mira-ui-step-button,.mira-ui-tabs button){
+ min-height:var(--mira-control-h);padding:0 10px;border:1px solid var(--ui-line);
+ border-radius:var(--ui-radius);background:var(--ui-panel);box-shadow:var(--ui-shadow);font-weight:550;cursor:pointer
+}
+.mira-atelier :is(.mira-ui-button,.mira-ui-step-button,.mira-ui-tabs button):hover:not(:disabled){background:var(--ui-hover)}
+.mira-atelier .mira-ui-button.mira-primary{background:var(--ui-accent);color:var(--ui-accent-ink);border-color:var(--ui-accent)}
+.mira-atelier :is(.mira-ui-button,.mira-ui-step-button,.mira-ui-tabs button):disabled{opacity:.5;cursor:not-allowed}
+.mira-atelier :is(.mira-ui-button,.mira-ui-step-button,.mira-ui-tabs button,.mira-ui-input,.mira-ui-summary,.mira-ui-slider-input):focus-visible{outline:2px solid var(--ui-focus);outline-offset:-2px}
+.mira-atelier :is(.mira-ui-column,.mira-ui-grid){display:grid;gap:var(--ui-gap);min-width:0}
+.mira-atelier .mira-ui-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-gap);min-width:0}
+.mira-atelier .mira-ui-state{display:block}
+.mira-atelier .mira-ui-control{display:grid;gap:4px;min-width:0}
+.mira-atelier :is(.mira-ui-title,.mira-ui-text){margin:0;overflow-wrap:anywhere;letter-spacing:normal}
+.mira-atelier .mira-ui-title{font-size:16px;font-weight:650}
+.mira-atelier .mira-ui-text{font-size:14px;line-height:1.45}
+.mira-atelier .mira-ui-label{font-size:13px;font-weight:550}
+.mira-atelier :is(input.mira-ui-input[type=text],select.mira-ui-input){
+ width:100%;min-width:0;max-width:100%;min-height:var(--mira-control-h);padding:5px 9px;
+ background:var(--ui-field);border:1px solid var(--ui-field-line);border-radius:var(--ui-radius);box-shadow:none
+}
+.mira-atelier select.mira-ui-input{padding-block:0;cursor:pointer}
+.mira-atelier :is(.mira-ui-check,.mira-ui-toggle,.mira-ui-rangebox,.mira-ui-stepper,.mira-ui-tabs){display:flex;align-items:center;gap:var(--ui-gap);min-width:0}
+.mira-atelier :is(.mira-ui-check,.mira-ui-toggle){min-height:var(--mira-control-h)}
+.mira-atelier .mira-ui-check input{width:18px;height:18px;flex:none;margin:0;order:-1;accent-color:var(--ui-accent)}
+.mira-atelier .mira-ui-rangebox .mira-ui-slider-input{flex:1;min-width:0;accent-color:var(--ui-accent)}
+.mira-atelier .mira-ui-slider-value,.mira-atelier .mira-ui-step-value{font-variant-numeric:tabular-nums;color:var(--ui-text)}
+.mira-atelier .mira-ui-switch{position:relative;display:inline-flex;flex:none;width:36px;height:20px}
+.mira-atelier .mira-ui-switch input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.mira-atelier .mira-ui-switch i{display:block;position:relative;width:100%;height:100%;border-radius:20px;background:var(--ui-switch-off);border:1px solid var(--ui-switch-off-line);pointer-events:none}
+.mira-atelier .mira-ui-switch i::before{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--ui-switch-thumb)}
+.mira-atelier .mira-ui-switch input:checked+i{background:var(--ui-switch-on);border-color:var(--ui-switch-on-line)}
+.mira-atelier .mira-ui-switch input:checked+i::before{transform:translateX(16px)}
+.mira-atelier .mira-ui-switch input:focus-visible+i{outline:2px solid var(--ui-focus);outline-offset:2px}
+.mira-atelier .mira-ui-tabs{flex-wrap:wrap;gap:0;border-bottom:1px solid var(--ui-line)}
+.mira-atelier .mira-ui-tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;box-shadow:none}
+.mira-atelier .mira-ui-tabs button[aria-pressed=true]{background:var(--ui-soft);border-bottom-color:var(--ui-accent)}
+.mira-atelier .mira-ui-stepper{gap:0;width:max-content;max-width:100%}
+.mira-atelier .mira-ui-stepper .mira-ui-step-value{min-width:3em;text-align:center;padding:0 5px}
+.mira-atelier .mira-ui-stepper .mira-ui-step-button{width:var(--mira-control-h);padding:0}
+.mira-atelier .mira-ui-led{display:inline-flex;align-items:center;gap:7px}
+.mira-atelier .mira-ui-led::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ui-success);flex:none}
+.mira-atelier .mira-ui-collapsible{border:1px solid var(--ui-line);border-radius:var(--ui-radius);background:var(--ui-panel);min-width:0}
+.mira-atelier .mira-ui-summary{display:flex;align-items:center;gap:7px;min-height:var(--mira-control-h);padding:0 var(--ui-pad);background:var(--ui-header);color:var(--ui-text);font-weight:650;cursor:pointer;list-style:none}
+.mira-atelier .mira-ui-summary::-webkit-details-marker{display:none}
+.mira-atelier .mira-ui-summary::before{content:"";border-block:4px solid transparent;border-left:7px solid currentColor}
+.mira-atelier .mira-ui-collapsible[open]>.mira-ui-summary::before{transform:rotate(90deg)}
+.mira-atelier .mira-ui-dialog{background:var(--ui-panel);color:var(--ui-text);border:1px solid var(--ui-line);border-radius:var(--ui-radius);padding:var(--ui-pad);max-width:calc(100% - 24px);box-shadow:var(--ui-shadow)}
+.mira-atelier .mira-ui-dialog::backdrop{background:#0008}
+@media(pointer:coarse){.mira-atelier{--mira-control-h:44px}.mira-atelier :is(input.mira-ui-input[type=text],select.mira-ui-input){font-size:16px}}
+[data-density=compact] .mira-atelier,.mira-atelier[data-density=compact]{--mira-control-h:30px}
