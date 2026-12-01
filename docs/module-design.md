@@ -413,3 +413,20 @@ browser, quindi l'import funziona senza rete; un modulo virtuale esplicito
 può ancora sostituirla secondo le regole del resolver esistente. Il modulo
 mostra gli alias pubblici separati dai tipi nominali e dalle funzioni.
 Il report canonico contiene corpo e arità degli alias.
+
+
+## Checked predefinito e moduli unsafe
+
+Riferimento: [decisione del 27 novembre](decisions.md#checked-predefinito-e-unsafe-module), registrata il 1 dicembre. **Progetto, non grammatica implementata.**
+
+```mira
+module Applicazione;
+```
+
+```mira
+unsafe module Mia Nonna;
+```
+
+L'eccezione deve essere locale al modulo. Il consumatore checked deve continuare ad avere un confine pubblico esplicito; non deve inferire un tipo affidabile dal corpo non verificato. Restano da definire: firme obbligatorie e complete dei simboli esportati, trattamento di tipi nominali/opachi e valori generici, import/riesportazioni transitive, cicli e callback, validazione o fiducia dichiarata al confine, diagnostica e impronte delle interfacce, semantica dei due target. Queste sono questioni progettuali, non requisiti di una soluzione già adottata.
+
+Prima di rimuovere flag globali o checkbox legacy, censire gli esempi non verificati e decidere la loro collocazione; preservare gli strumenti di analisi e test, senza promuovere unchecked a seconda semantica ordinaria. Nessuna migrazione automatica a unsafe per eludere un errore del checker. Test di accettazione futuri: modulo ordinario rifiuta errori di tipo; la deroga resta locale; un confine non dichiarato non fornisce garanzie checked; JS/PHP concordano sul contratto stabilito. La strategia concreta richiede un ulteriore progetto e revisione.

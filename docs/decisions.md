@@ -90,3 +90,12 @@ Decisione esplicita: in Mira le grammatiche sono valori dichiarativi, componibil
 ## Consolidamento Knowledge Graph, Core Library e tipi (30 novembre 2026)
 
 Decisioni recuperate dalle discussioni: un modello semantico tipizzato in Mira e proiezioni, JSON solo serializzazione, host come adattatori; grafi e algoritmi in Mira, primitive native quando motivate; misurare prima di generalizzare le collezioni. Documentare i perché e i riferimenti reali con contesto. La distinzione fra :: (nominalità) e := (trasparenza) è deliberata; firme separate si associano al selettore, gli alias non alterano l'identità, le interfacce determinano la visibilità, niente prelude implicito. View rimane opaco. Le PR 195–202 sono integrate, #203 è ancora aperta alla fotografia. Predicati utente e metaprogrammazione statica restano proposte, non decisioni di sintassi. Vedi [ricostruzione del percorso](knowledge/trajectory.md) per fonti, alternative e limiti.
+
+
+## Checked predefinito e unsafe module
+
+Decisione del 27 novembre 2026, recuperata e registrata il 1 dicembre 2026 dalla discussione di progetto. **Direzione approvata; non ancora implementata.** L'utente ha accettato checked come obiettivo, mantenendo le esigenze degli esempi storici separate, e ha proposto esplicitamente `unsafe module Mia Nonna;`. Il modulo ordinario sarà checked implicitamente; la deroga unsafe sarà locale, dichiarata nel sorgente, non una proprietà contagiosa di tutto il programma. Non occorre una sintassi `checked module`.
+
+La proposta di progettazione al confine è che un consumatore checked non erediti automaticamente l'assenza di verifica del provider unsafe: dovrà accedere tramite un contratto pubblico esplicito, distinguendo una garanzia dimostrata da una promessa. Validazione a runtime e contratto fidato esplicito erano alternative discusse, non una scelta definitiva. La rimozione progressiva delle opzioni globali checked/unchecked dalla CLI e dal normale Studio è una conseguenza progettuale, subordinata alla migrazione e alla verifica degli strumenti; le API interne di analisi e test possono restare distinte.
+
+La sintassi non è accettata dal compilatore attuale. Il tipo checker opera ancora sul programma secondo la modalità scelta. Nessuna garanzia di soundness al confine, nuova versione o scadenza viene dichiarata. Vedi [progetto moduli](module-design.md#checked-predefinito-e-moduli-unsafe), [questione MOD-SAFE-01](open-questions.md#aggiornamento-1-dicembre-2026) e [ramo evolutivo](https://spyryto.github.io/Mira/docs/evolution/#ramo-r21).

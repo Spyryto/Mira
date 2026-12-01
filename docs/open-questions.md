@@ -331,3 +331,8 @@ Nuove voci correnti (separate dal registro storico nell'evidence JSON):
 - TYPE-11 [A] — Predicati utente: composizione nominata e prove strutturali, semantica e sintassi da definire.
 - TYPE-12 [A] — Metaprogrammazione statica limitata, purezza e terminazione, risorse e diagnostica; nessuna typeclass adottata.
 - GUI-11 [P] — Contratti GUI esprimibili, proprietà di stato, conservazione dell'opacità e ABI; nessun Validator speculativo.
+
+
+## Aggiornamento 1 dicembre 2026
+
+- MOD-SAFE-01 [A, discussione 27 novembre] — Checked predefinito e `unsafe module Mia Nonna;` come eccezione locale. Formalizzare il confine pubblico (dimostrato vs promesso), non-contagiosità, import/riesportazioni, errori e parità JS/PHP; scegliere esplicitamente fra validazione a runtime e fiducia dichiarata. Migrare gli esempi legacy prima di ritirare le modalità globali. Decisione di direzione, sintassi proposta, implementazione assente. Vedi [decisioni](decisions.md#checked-predefinito-e-unsafe-module) e [progetto](module-design.md#checked-predefinito-e-moduli-unsafe). Voce successiva alla fotografia storica: non modifica il registro originale né le sue 71 questioni.
