@@ -107,7 +107,7 @@ body.ui{margin:0;min-height:100vh}.demo-shell{max-width:1440px;margin:auto;paddi
             return asc?cmp:-cmp;
           });
           table.tBodies[0].append(...rows);
-          $('th[aria-sort]',table).forEach(cell=>cell.setAttribute('aria-sort',cell===th?(asc?'ascending':'descending'):'none'));
+          table.querySelectorAll('th[aria-sort]').forEach(cell=>cell.setAttribute('aria-sort',cell===th?(asc?'ascending':'descending'):'none'));
         }
       }
       if (t.dataset.toast) toast(t.dataset.toast);

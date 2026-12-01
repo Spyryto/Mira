@@ -73,6 +73,8 @@ try{
    if(name==='small-phone'||name==='desktop'){
     const feedbackPage=name==='small-phone'?await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:true,serviceWorkers:'block'}):page;
     try{
+    const feedbackErrors=[];
+    feedbackPage.on('pageerror',error=>feedbackErrors.push(error.message));
     await feedbackPage.goto(url+'atelier-lab.html');
     const host=feedbackPage.locator('atelier-feedback');
     if(name==='small-phone'){
@@ -115,13 +117,19 @@ try{
           overflow:document.documentElement.scrollWidth>innerWidth+1};
       });
       assert.deepEqual(geometry,{heightOK:true,contained:true,nonOverlap:true,overflow:false});
-      await feedbackPage.locator('[data-sortable] .sort-head').nth(3).click();
-      assert.equal(await feedbackPage.locator('[data-sortable] tbody tr').first().locator('td').first().textContent(),'Canale 02');
-      await feedbackPage.locator('[data-sortable] .sort-head').nth(3).click();
-      assert.equal(await feedbackPage.locator('[data-sortable] tbody tr').first().locator('td').first().textContent(),'Canale 01');
-      await feedbackPage.locator('[data-sortable] .sort-head').nth(3).click();
-      // Restore initial sort direction for the next viewport.
-      await feedbackPage.locator('[data-sortable] .sort-head').first().click();
+      const sortButtons=feedbackPage.locator('[data-sortable] .sort-head');
+      const sortHeaders=feedbackPage.locator('[data-sortable] th');
+      const channelNames=()=>feedbackPage.locator('[data-sortable] tbody tr td:first-child').allTextContents();
+      await sortButtons.nth(3).click();
+      assert.deepEqual(await channelNames(),['Canale 02','Canale 01','Canale 03'],viewport.width+' numeric ascending');
+      assert.equal(await sortHeaders.nth(3).getAttribute('aria-sort'),'ascending');
+      await sortButtons.nth(3).click();
+      assert.deepEqual(await channelNames(),['Canale 01','Canale 02','Canale 03'],viewport.width+' numeric descending');
+      assert.equal(await sortHeaders.nth(3).getAttribute('aria-sort'),'descending');
+      await sortButtons.first().click();
+      assert.equal(await sortHeaders.nth(3).getAttribute('aria-sort'),'none');
+      assert.equal(await sortHeaders.first().getAttribute('aria-sort'),'ascending');
+      assert.deepEqual(await channelNames(),['Canale 01','Canale 02','Canale 03']);
       await feedbackPage.locator('#file-sample').setInputFiles({name:'demo.txt',mimeType:'text/plain',buffer:Buffer.from('test')});
       assert.equal(await feedbackPage.locator('#file-name').textContent(),'demo.txt');
       await feedbackPage.locator('#tab-cms').click();
@@ -137,6 +145,7 @@ try{
       await feedbackPage.screenshot({path:resolve(out,name+'-atelier-'+viewport.width+'.png'),fullPage:true});
     }
     await feedbackPage.setViewportSize({width,height});
+    assert.deepEqual(feedbackErrors,[],'Atelier uncaught JavaScript errors');
     }finally{if(feedbackPage!==page)await feedbackPage.close();}
    }
    await page.goto(url+'theme-native-lab.html');
