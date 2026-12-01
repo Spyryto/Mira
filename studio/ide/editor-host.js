@@ -36,18 +36,21 @@ $('studio-navigation').replaceChildren(...studioNavigation.map(item=>{
  if(item.active)a.setAttribute('aria-current','page');return a;
 }));
 const themeSelect=$('studio-theme');
-themeSelect.replaceChildren(...ideThemeNames().map(name=>new Option(name,name)));
+const atelierThemes=['Atelier','Atelier scuro','Atelier scuro incassato'];
+const alternatives=document.createElement('optgroup');alternatives.label='Temi sperimentali';alternatives.append(...ideThemeNames().map(name=>new Option(name,name)));
+themeSelect.replaceChildren(...atelierThemes.map(name=>new Option(name,name)),alternatives);
 function applyTheme(name){themeSelect.value=applyIdeTheme(document.documentElement,name);}
 
-let savedTheme='Prisma';try{savedTheme=localStorage.getItem('mira-ide:theme:v1')??savedTheme}catch{}
+let savedTheme='Atelier';try{savedTheme=localStorage.getItem('mira-ide:theme:v2')??savedTheme}catch{}
 applyTheme(savedTheme);
-themeSelect.onchange=()=>{applyTheme(themeSelect.value);try{localStorage.setItem('mira-ide:theme:v1',themeSelect.value)}catch{}};
+themeSelect.onchange=()=>{applyTheme(themeSelect.value);try{localStorage.setItem('mira-ide:theme:v2',themeSelect.value)}catch{}};
 const densitySelect=$('studio-density');
 densitySelect.replaceChildren(...studioDensities.map(d=>new Option(d.name,d.name)));
 function applyDensity(name){
  const d=studio_density(name);
  for(const [key,value] of Object.entries(d))if(key!=='name')document.documentElement.style.setProperty('--density-'+key,value+'px');
  densitySelect.value=d.name;
+ document.documentElement.dataset.density=d.name==='Compatta'?'compact':d.name==='Comoda'?'comfortable':'normal';
 }
 let savedDensity=compact.matches?'Compatta':'Normale';
 try{savedDensity=localStorage.getItem('mira-ide:density:v1')??savedDensity}catch{}

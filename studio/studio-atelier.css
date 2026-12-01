@@ -1,0 +1,122 @@
+/* Atelier 0.5 adapters. The canonical tokens live in atelier-tokens.css.
+   These rules style the Studio shell, never user programs in preview iframes. */
+html[data-theme-family=atelier]{
+ --canvas:var(--ui-bg);--header:var(--ui-header);--ink:var(--ui-text);--muted:var(--ui-muted);
+ --panel:var(--ui-panel);--line:var(--ui-line);--accent:var(--ui-accent);--button:var(--ui-panel);
+ --selected:var(--ui-soft);--editor:var(--ui-field);--gutter:var(--ui-sub);--error:var(--ui-danger);
+ --keyword:#59327a;--string:#225936;--number:#80431a;
+ font:14px/1.45 var(--ui-font);color:var(--ui-text);background:var(--ui-bg);
+}
+html[data-theme-family=atelier]:is([data-theme=dark],[data-theme=dark-inset]){
+ --keyword:#dcc3ff;--string:#a6e3b0;--number:#ffd099;
+}
+html:has(>body.workbench-atelier){background:var(--ui-bg)}
+body:is(.ide-atelier,.workbench-atelier){
+ font:14px/1.45 var(--ui-font);letter-spacing:normal;background:var(--ui-bg);color:var(--ui-text);
+ -webkit-text-size-adjust:100%;text-size-adjust:100%;--studio-h:var(--ui-h);
+}
+@media(pointer:coarse){body:is(.ide-atelier,.workbench-atelier){--studio-h:44px}}
+html[data-density=compact] body.ide-atelier{--studio-h:30px}
+html[data-density=comfortable] body.ide-atelier{--studio-h:44px}
+body:is(.ide-atelier,.workbench-atelier) :is(button,input,select,textarea){font-family:inherit}
+body:is(.ide-atelier,.workbench-atelier) :focus-visible{outline:2px solid var(--ui-focus);outline-offset:-2px}
+body:is(.ide-atelier,.workbench-atelier) :is(button,select){min-height:var(--studio-h);max-width:100%;border-radius:var(--ui-radius);border:1px solid var(--ui-line);background:var(--ui-panel);color:var(--ui-text);box-shadow:var(--ui-shadow);font-weight:550;padding:0 10px;line-height:1.45}
+body:is(.ide-atelier,.workbench-atelier) button:hover:not(:disabled){background:var(--ui-hover)}
+body:is(.ide-atelier,.workbench-atelier) :is(button,select):disabled{opacity:.5;cursor:not-allowed}
+body:is(.ide-atelier,.workbench-atelier) select{min-width:0;background-color:var(--ui-field);border-color:var(--ui-field-line);box-shadow:none;padding-block:0}
+body:is(.ide-atelier,.workbench-atelier) :is(input[type=search],input[type=text],input[type=number],textarea:not(#source)){
+ background:var(--ui-field);color:var(--ui-text);border:1px solid var(--ui-field-line);border-radius:var(--ui-radius);min-width:0;max-width:100%;
+}
+body:is(.ide-atelier,.workbench-atelier) :is(input[type=search],input[type=text],input[type=number]){min-height:var(--studio-h);padding:5px 9px}
+body:is(.ide-atelier,.workbench-atelier) input:is([type=checkbox],[type=radio],[type=range]){accent-color:var(--ui-accent)}
+@media(pointer:coarse){body:is(.ide-atelier,.workbench-atelier) :is(select,input[type=text],input[type=search],textarea:not(#source)){font-size:16px}}
+/* IDE: use the existing native layout and CodeMirror, not a second renderer. */
+body.ide-atelier>header{background:var(--ui-header);color:var(--ui-text);border-color:var(--ui-line)}
+body.ide-atelier header .brand,body.ide-atelier header a{color:var(--ui-text)}
+body.ide-atelier>footer,body.ide-atelier>footer a{color:var(--ui-workspace-text)}
+body.ide-atelier #studio-navigation a{border-radius:0;color:var(--ui-text);padding:8px 10px;border-bottom:3px solid transparent}
+body.ide-atelier #studio-navigation a[aria-current=page]{background:var(--ui-soft);border-bottom-color:var(--ui-accent)}
+body.ide-atelier #ide-layout>.mira-ui-row{gap:var(--ui-gap);padding:var(--ui-gap)}
+body.ide-atelier #ide-layout>.mira-ui-row>.mira-ui-collapsible,body.ide-atelier .editor-panel{
+ background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow);
+}
+body.ide-atelier #ide-layout .mira-ui-summary{display:flex;align-items:center;gap:7px;min-height:var(--studio-h);padding:0 var(--ui-pad);background:var(--ui-header);color:var(--ui-text);list-style:none}
+body.ide-atelier #ide-layout .mira-ui-summary::-webkit-details-marker{display:none}
+body.ide-atelier #ide-layout .mira-ui-summary::before{content:"";border-block:4px solid transparent;border-left:7px solid currentColor}
+body.ide-atelier #ide-layout details[open]>.mira-ui-summary::before{transform:rotate(90deg)}
+body.ide-atelier #ide-layout>.mira-ui-row>.mira-ui-collapsible>nav,body.ide-atelier #ide-layout>.mira-ui-row>.mira-ui-collapsible>aside{padding:var(--ui-pad)}
+body.ide-atelier :is(.toolbar,.build-toolbar){background:var(--ui-toolbar);gap:var(--ui-gap);padding:var(--ui-gap)}
+body.ide-atelier #editing-commands{background:var(--ui-sub);padding:4px var(--ui-gap);border-bottom:1px solid var(--ui-line)}
+body.ide-atelier #editing-commands>.mira-ui-row{gap:0!important}
+body.ide-atelier #editing-commands button{border-color:transparent;border-radius:0;box-shadow:none;background:transparent}
+body.ide-atelier #editing-commands button:hover{background:var(--ui-hover)}
+body.ide-atelier #editing-commands button:disabled{opacity:.5}
+body.ide-atelier #build-commands[data-primary=compile] button:nth-child(1),
+body.ide-atelier #build-commands[data-primary=run] button:nth-child(2),
+body.ide-atelier #build-commands[data-primary=preview] button:nth-child(3){background:var(--ui-accent);color:var(--ui-accent-ink);border-color:var(--ui-accent)}
+body.ide-atelier #files button.selected,body.ide-atelier #focus-mode[aria-pressed=true]{background:var(--ui-soft);box-shadow:inset 3px 0 var(--ui-accent)}
+body.ide-atelier #project-shelf select{flex:1}
+body.ide-atelier .status{background:var(--ui-sub)}
+body.ide-atelier #build-panel{background:var(--ui-panel)}
+body.ide-atelier .cm-editor{background:var(--ui-field);color:var(--ui-text)}
+body.ide-atelier .cm-selectionBackground,body.ide-atelier .cm-focused .cm-selectionBackground{background:var(--ui-soft)!important}
+body.ide-atelier .cm-tooltip{border-radius:var(--ui-radius);box-shadow:var(--ui-shadow)}
+body.ide-atelier #studio-theme,body.ide-atelier #studio-density,body.ide-atelier #build-target,body.ide-atelier #browser-project,body.ide-atelier #code-font-size{border-radius:var(--ui-radius);background:var(--ui-field);color:var(--ui-text)}
+body.ide-atelier .editor-view-controls label,body.ide-atelier #primary-shortcut{color:var(--ui-muted)}
+body.ide-atelier #editor-commands,body.ide-atelier #build-commands{max-width:100%;min-width:0}
+body.ide-atelier .workspace-actions button{white-space:normal;overflow-wrap:anywhere;padding:4px 5px}
+body.ide-atelier #active-project{color:var(--ui-text)}
+/* Workbench: preserve all existing tabs, editor mechanics and navigation. */
+body.workbench-atelier{
+ --paper:var(--ui-bg);--ink:var(--ui-text);--sub:var(--ui-muted);--white:var(--ui-panel);--line:var(--ui-line);--shadow:var(--ui-shadow);
+ --orange:var(--ui-accent);--yellow:var(--ui-header);--teal:var(--ui-soft);
+ --studio-accent:var(--ui-accent);--studio-panel:var(--ui-panel);--studio-well:var(--ui-field);
+ --studio-button:var(--ui-panel);--studio-primary:var(--ui-accent);
+}
+body.workbench-atelier .app{width:min(100%,1440px);padding-inline:clamp(9px,2vw,24px)}
+body.workbench-atelier :is(.masthead,.intro,.directory-heading,.footer){color:var(--ui-workspace-text)}
+body.workbench-atelier :is(.masthead,.intro,.directory-heading,.footer) :is(p,.eyebrow,a){color:var(--ui-workspace-muted)}
+body.workbench-atelier .masthead{padding:12px 0;gap:8px}
+body.workbench-atelier .logo{background:var(--ui-accent);color:var(--ui-accent-ink);border-radius:var(--ui-radius);width:38px;height:38px;flex-basis:38px;box-shadow:var(--ui-shadow)}
+body.workbench-atelier .logo span{color:inherit}
+body.workbench-atelier .connection{background:var(--ui-panel);color:var(--ui-text);border:1px solid var(--ui-line)}
+body.workbench-atelier .intro{padding:0 0 12px}
+body.workbench-atelier .intro h1{font-size:22px;font-weight:650;letter-spacing:0;margin:3px 0}
+body.workbench-atelier .intro p{font-size:13px;margin:4px 0}
+body.workbench-atelier :is(.workspace,.guide,.lab-card,.bench-header,.bench-result-card,.reference-list-item,.reference-example-card,.lab-entry){border:1px solid var(--ui-line);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow);background:var(--ui-panel);color:var(--ui-text)}
+body.workbench-atelier :is(.workspace-heading,.editor-toolbar,.output-toolbar,.action-bar,.bench-header,.bench-card-head,.ui-preview-heading){background:var(--ui-header);border-color:var(--ui-line);padding:var(--ui-gap)}
+body.workbench-atelier :is(.editor-footer,.status,.run-result){background:var(--ui-sub);border-color:var(--ui-line)}
+body.workbench-atelier .status.error{background:#f9e1e4;color:var(--ui-danger)}
+body.workbench-atelier .status.busy{background:#f8eed8;color:var(--ui-warning)}
+body.workbench-atelier .status.ready{color:var(--ui-success)}
+body.workbench-atelier .save-status{color:var(--ui-muted)}
+body.workbench-atelier .tabs{display:flex;flex-wrap:wrap;gap:0;padding:0;background:var(--ui-panel);border:0;border-bottom:1px solid var(--ui-line)}
+body.workbench-atelier .tabs .tab{flex:1 1 auto;min-height:var(--studio-h);border:0;border-radius:0;border-bottom:3px solid transparent;box-shadow:none;background:var(--ui-panel);color:var(--ui-muted);padding:0 10px;font-size:0}
+body.workbench-atelier .tabs .tab.active{background:var(--ui-soft);border-bottom-color:var(--ui-accent);color:var(--ui-text);box-shadow:none}
+body.workbench-atelier .tabs .tab strong{font-size:14px;font-weight:550;margin:0}
+body.workbench-atelier .editor-toolbar select{max-width:none;min-width:0}
+body.workbench-atelier .editor-frame{background:var(--ui-field)}
+body.workbench-atelier .line-numbers{background:var(--ui-sub);color:var(--ui-muted)}
+body.workbench-atelier .source-highlight{color:var(--ui-text)}
+body.workbench-atelier.mira-highlight-ready #source{caret-color:var(--ui-text)}
+body.workbench-atelier.mira-highlight-ready #source::selection{background:#9dbbd988}
+body.workbench-atelier :is(.code-output,.reference-code,.comparison,.lab-code-mirror){background:var(--ui-field);color:var(--ui-text);border-color:var(--ui-line);border-radius:var(--ui-radius)}
+body.workbench-atelier :is(.button-compile,.reference-try,.bench-run){background:var(--ui-accent);color:var(--ui-accent-ink);border-color:var(--ui-accent)}
+body.workbench-atelier :is(.button-compile,.reference-try,.bench-run):hover:not(:disabled){background:var(--ui-accent);filter:brightness(.92)}
+body.workbench-atelier .target-picker{gap:0;border:1px solid var(--ui-line);border-radius:var(--ui-radius);overflow:hidden}
+body.workbench-atelier .target-picker .target{border:0;border-radius:0;box-shadow:none}
+body.workbench-atelier .target-picker .target+.target{border-left:1px solid var(--ui-line)}
+body.workbench-atelier .target.active{background:var(--ui-soft);color:var(--ui-text)}
+body.workbench-atelier .reference-controls a.reference-active{background:var(--ui-soft);color:var(--ui-text)}
+body.workbench-atelier .reference-meta :is(span,a){background:var(--ui-sub);color:var(--ui-text)}
+body.workbench-atelier .lab-entry:hover{background:var(--ui-hover)}
+body.workbench-atelier .guide h2 em{color:var(--ui-accent)}
+body.workbench-atelier .workspace.workbench-fullscreen{border-radius:0}
+@media(max-width:620px){
+ body.workbench-atelier .editor-toolbar{display:flex;flex-wrap:wrap}
+ body.workbench-atelier .editor-toolbar select{flex:1 1 160px}
+ body.workbench-atelier .editor-toolbar button{flex:1 1 auto;white-space:normal}
+ body.workbench-atelier .tabs .tab{flex:1 0 30%;padding:0 4px}
+ body.workbench-atelier .action-bar button{min-width:0}
+ body.workbench-atelier .masthead .connection{max-width:100%}
+}

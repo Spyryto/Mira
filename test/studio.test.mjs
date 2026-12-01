@@ -2829,6 +2829,10 @@ test('Atelier UI Lab is standalone and available offline',()=>{
   for(const id of ['gallery','inspector','cms','remote','form'])assert.ok(html.includes('id="'+id+'"'));
   assert.deepEqual([...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]),['./atelier-feedback.js']);
   assert.doesNotMatch(html,/<link\b[^>]*href\s*=/i);
+  assert.ok(html.includes(read('atelier-tokens.css')),'published lab embeds canonical tokens');
+  assert.ok(read('sw.js').includes("'./atelier-tokens.css'"));
+  assert.ok(read('sw.js').includes("'./studio-atelier.css'"));
+  assert.match(read('index.html'),/href="\.\/studio-atelier\.css"/);
   assert.ok(read('sw.js').includes("'./atelier-feedback.js'"));
   new Function(read('atelier-feedback.js'));
   for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
