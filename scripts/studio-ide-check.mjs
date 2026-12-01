@@ -441,7 +441,13 @@ try{
   await page.getByRole('button',{name:'Esegui',exact:true}).click();
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   await page.locator('#run-result').filter({hasText:/^98$/}).waitFor();
-  assert.equal(await page.locator('#ide-examples select option').filter({hasText:'Quickstart · Compenso'}).count(),0);
+  await page.locator('#ide-examples select').selectOption({label:'Quickstart · Compenso'});
+  await page.locator('#ide-examples').getByRole('button',{name:'Apri esempio',exact:true}).click();
+  assert.equal(await page.locator('#active-project').textContent(),'Copia · Quickstart · Compenso');
+  assert.equal(await page.locator('#gui-host').isChecked(),false);
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await page.getByRole('button',{name:'Esegui',exact:true}).click();
+  await page.locator('#run-result').filter({hasText:/^150\s+150$/}).waitFor();
   await page.locator('#ide-examples select').selectOption({label:'Quickstart · Contatore'});
   await page.locator('#ide-examples').getByRole('button',{name:'Apri esempio',exact:true}).click();
   assert.equal(await page.locator('#active-project').textContent(),'Copia · Quickstart · Contatore (2)');

@@ -8,7 +8,7 @@ import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {examples,catalogExamplesFrom,ideExampleSupported} from '../examples.js';
-import {checkedGuiHostJson} from '../../dist/studio/checked-host.js';
+import {checkedGuiHostJson,checkedConsoleHostJson} from '../../dist/studio/checked-host.js';
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
@@ -97,7 +97,7 @@ function saveBuildOptions(){
   saveLocal();
  }
 }
-const hostJson=()=>session.gui?checkedGuiHostJson:null;
+const hostJson=()=>session.gui?checkedGuiHostJson:checkedConsoleHostJson;
 function dirtyDiskCount(){return (desktopEnabled||folder)?workspace.files.filter(f=>baseline.get(f.path)!==f.source).length:0;}
 function hasUnsavedDisk(){return dirtyDiskCount()>0;}
 function renderSaveState(){

@@ -217,14 +217,14 @@ export function catalogExamplesFrom(data) {
     id: item.id, name: item.title, source: item.source, expect: item.expect, host: item.host, ideChecked: item.ideChecked
   }));
   if (data.quickstart) items.push(
-    {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,host:'sdk-console',expect:{kind:'result',value:150}},
+    {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,host:'sdk-console',ideChecked:data.quickstart.helloChecked,expect:{kind:'result',value:150}},
     {id:'sdk-counter',name:'Quickstart · Contatore',source:data.quickstart.counter,expect:{kind:'ui'}}
   );
   return items;
 }
 // Only the checked IDE's existing capabilities are offered here. The old
 // Workbench host and invocation protocol have different contracts.
-const legacyHostExamples = new Set(['block-steps','nullary-block','host-log']);
+const legacyHostExamples = new Set(['block-steps','nullary-block']);
 export function ideExampleSupported(example) {
   if(typeof example.source!=='string'||(example.expect&&!['result','ui'].includes(example.expect.kind)))return false;
   if(typeof example.ideChecked==='boolean')return example.ideChecked;
