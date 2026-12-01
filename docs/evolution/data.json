@@ -1094,6 +1094,14 @@
       "stato": "parziale",
       "realizzato": "Benchmark compilatore, renderer e alcune misure su iPhone/TV.",
       "daCompletare": "RAM, allocazioni, paint, FPS, latenza, grandi progetti e confronti nativi ripetibili."
+    },
+    {
+      "id": "r21",
+      "titolo": "Checked predefinito e unsafe module",
+      "origine": "Discussione 27 novembre 2026 · registrata 1 dicembre",
+      "stato": "pianificata",
+      "realizzato": "Direzione approvata: checked ordinario, eccezione locale proposta dall'utente. Il compilatore attuale conserva ancora la modalità globale.",
+      "daCompletare": "MOD-SAFE-01: formalizzare il confine pubblico checked/unsafe, scegliere validazione o fiducia esplicita, verificare non-contagiosità, import e riesportazioni, JS/PHP e migrazione degli esempi legacy. Nessuna versione assegnata."
     }
   ],
   "ecosistema": [
@@ -1378,7 +1386,8 @@
   "limiti": [
     "Ho verificato i titoli e gli stati delle PR e approfondito quelle rilevanti per i rami incompiuti, ma non ho riesaminato ogni singolo diff né rieseguito tutte le CI storiche. La suddivisione in nove ere e il raggruppamento delle venti roadmap sono mie scelte editoriali. Qualche idea discussa ma mai documentata potrebbe ancora mancare.",
     "Non ho modificato il repository. (Nota storica riferita alla ricostruzione originale; questa pubblicazione è invece una modifica documentale.)",
-    "L'aggiornamento del 30 novembre non pretende di trascrivere ogni turno delle conversazioni. Le proposte non ricevono date inventate; associazione editoriale non significa implementazione."
+    "L'aggiornamento del 30 novembre non pretende di trascrivere ogni turno delle conversazioni. Le proposte non ricevono date inventate; associazione editoriale non significa implementazione.",
+    "Addendum 1 dicembre 2026: r21 e ramo-r21 recuperano la decisione checked/unsafe del 27 novembre. La fotografia delle versioni e delle 203 PR esaminate il 30 novembre resta invariata; il nuovo ramo non documenta una release."
   ],
   "conclusione": "La cosa che più emerge da questa storia è che Mira sta evolvendo attraverso cicli di approfondimento e ritorno: partiamo da un’esigenza applicativa, sviluppiamo una soluzione generale nel linguaggio e torniamo all’applicazione con strumenti più potenti. Visualizzare questi cicli ci permetterebbe di conservare la memoria progettuale senza perdere nessuna delle strade già intraprese.",
   "relazioni": [
@@ -1881,6 +1890,18 @@
         "destinazione": "v-0.44",
         "fonte": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
         "tipo": "registro"
+      },
+      {
+        "id": "ramo-r21",
+        "origine": "0.108",
+        "ancoraggio": "indicativo",
+        "titolo": "Checked predefinito e unsafe module",
+        "stato": "pianificata",
+        "versioneIpotizzata": null,
+        "destinazione": "r21",
+        "fonte": "https://github.com/Spyryto/Mira/blob/main/docs/decisions.md#checked-predefinito-e-unsafe-module",
+        "tipo": "roadmap",
+        "nota": "Decisione del 27 novembre recuperata il 1 dicembre. Aggancio editoriale al termine del tronco, non datazione di una release. La sintassi unsafe module Mia Nonna; è proposta, non implementata; il confine di fiducia resta aperto (MOD-SAFE-01)."
       }
     ]
   }

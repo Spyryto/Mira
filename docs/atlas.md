@@ -129,3 +129,10 @@ spiegazioni editoriali.
 
 Per l'origine della documentazione vedi
 [`docs/documentation-origin.md`](documentation-origin.md).
+
+
+## Atlante dell'evoluzione: albero a corsie
+
+L'[albero delle versioni](https://spyryto.github.io/Mira/docs/evolution/#albero) è distinto dalla mappa degli import del compilatore. Il layout richiesto è quello di un Git tree: un'unica colonna di descrizioni allineate, con corsia grafica stretta a sinistra per tronco e deviazioni. Le deviazioni si spostano verso sinistra rispetto al tronco; i rami fratelli terminano con punte separate e non suggeriscono merge o successioni inventate. I dati del grafo e gli identificativi non cambiano. Le disclosure native, i filtri e la navigazione restano disponibili; la colonna funziona anche senza JavaScript. Questo è un layout documentale CSS, non un nuovo widget Mira; usa il foglio condiviso del sito documentazione e non introduce un materiale grafico alternativo. Test geometrici su viewport mobile/desktop e senza JS.
+
+La CI del nuovo layout ha superato i controlli geometrici mobile/desktop ma si è fermata su un'asserzione di navigazione già esistente: il click aggiorna l'hash, mentre l'apertura del dettaglio avviene nel successivo evento `hashchange`. Il test attende ora hash corretto, dettaglio aperto e visibile per r1 e r21, senza ritardi fissi o click forzati. La verifica completa, inclusa quella senza JS, resta subordinata alla nuova CI.
