@@ -33,3 +33,13 @@ ide editing toolbar: command ((Text) -> Text) -> View (No State) = gui toolbar: 
   (button: "Disindenta", on click: {| "dedent" >> command}),
   (button: "Cerca", on click: {| "search" >> command})
 ];
+
+# Catalog selection is a composition of existing GUI constructors, not a new widget.
+Example Picker := {selected: Text, options: [Text], available: Boolean};
+ide example picker: model (Example Picker), open example: action ((Text) -> Text) -> View (Example Picker) =
+  collapsible: "Esempi", initially open: false, content: (column: [
+    (choose: "Apri una copia indipendente", value: (model ~ selected), options: (model ~ options),
+      update: {old, value | update: old, with: {selected: value}}),
+    (button: "Apri esempio", enabled: ((model ~ available) AND ((model ~ selected) != "Scegli un esempio…")),
+      on click: {| (model ~ selected) >> action})
+  ]);

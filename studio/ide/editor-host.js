@@ -7,16 +7,17 @@ import {indentWithTab,indentMore,indentLess,undo,redo} from '@codemirror/command
 import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
 import {tokenizeMira} from '../syntax-highlight.js';
+import {examples,catalogExamplesFrom,ideExampleSupported} from '../examples.js';
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
-import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command} from '../../dist/ide/ide-layout.js';
+import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 import {applyIdeTheme,ideThemeNames} from './ide-theme.js';
 const $=id=>document.getElementById(id);
@@ -386,10 +387,11 @@ function renderApi(){
  $('api-results').replaceChildren(...items.map(item=>{const b=document.createElement('button');b.textContent=item.label+' · '+item.origin;b.onclick=()=>inspect([item]);return b}));
 }
 $('api-search').addEventListener('input',renderApi);
-fetch('./reference.json').then(r=>r.json()).then(data=>{
+fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(data=>{
+ setExampleCatalog(catalogExamplesFrom(data));
  api=data.nativeApi.flatMap(group=>[...group.symbols,...group.types].map(x=>namedSignature(make(x.name,signature(x.schema),group.description,'',group.name,x.kind==='type'?'type':'function'),x.kind==='selector'?x:undefined,x.schema)));
  renderApi();
-}).catch(()=>{$('api-results').textContent='Catalogo non disponibile.'});
+}).catch(()=>{$('api-results').textContent='Catalogo non disponibile.';$('example-status').textContent='Catalogo non disponibile. Restano gli esempi di base.';});
 
  // Native adapters: deliver events to the Mira session and project its view.
  // Handles never enter the pure model.
@@ -493,8 +495,39 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
    button.disabled=!action.enabled||(diskBusy&&['save-disk','open-folder','import-project'].includes(action.id))||(action.id==='open-folder'&&selectedProject!=='');button.hidden=!action.visible;
   }
  }
+ // The existing Mira GUI renderer owns the picker state. Browser project I/O
+ // remains a native capability and is never part of a view descriptor.
+ const exampleItems=new Map(),examplePlaceholder='Scegli un esempio…';
+ const examplePicker=globalThis.MiraUiHost.createUiHost(document,$('ide-examples'),console.error)
+  .renderState(model=>ide_example_picker__open_example(model,openExample),{selected:examplePlaceholder,options:[examplePlaceholder],available:false});
+ function setExampleCatalog(catalog=[]){
+  exampleItems.clear();
+  for(const item of [...examples,...catalog]){
+   if(!ideExampleSupported(item))continue;
+   let label=item.name,n=2;
+   while(exampleItems.has(label)||label===examplePlaceholder)label=item.name+' ('+(n++)+')';
+   exampleItems.set(label,item);
+  }
+  examplePicker.dispatch(model=>({...model,options:[examplePlaceholder,...exampleItems.keys()],selected:exampleItems.has(model.selected)?model.selected:examplePlaceholder}));
+  updateExampleActions();
+ }
+ function updateExampleActions(){
+  examplePicker.dispatch(model=>({...model,available:!desktopEnabled&&!folder&&!diskBusy}));
+ }
+ function openExample(label){
+  const item=exampleItems.get(label);if(!item)return label;
+  try{
+   requireSavedProject();
+   activateProject(createBrowserProjectCopy(localStorage,item.name,item.source,{target:'js',gui:item.expect?.kind==='ui'}));
+   $('example-status').textContent='Copia aperta: '+selectedProject;
+   examplePicker.dispatch(model=>({...model,selected:examplePlaceholder}));
+  }catch(error){$('example-status').textContent=error.message;}
+  return label;
+ }
+ setExampleCatalog();
  function renderProjects(){
   $('project-shelf').hidden=desktopEnabled;
+  updateExampleActions();
   if(desktopEnabled)return;
   const select=$('browser-project');
   let names=[];

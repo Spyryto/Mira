@@ -279,3 +279,9 @@ assert.throws(()=>validate({...guiSession.workspace,options:{target:'python',gui
 assert.throws(()=>validate({...guiSession.workspace,options:{target:'js',gui:'yes'}}),/Configurazione/);
 assert.equal(shelf.getItem(workspaceKey),originalBytes);
 console.log('Verified per-project build options, default format-1 compatibility and strict capability validation.');
+
+const {catalogExamplesFrom,ideExampleSupported}=await import('../studio/examples.js');
+const examplesFixture=catalogExamplesFrom({examples:[{id:'a',title:'Value',source:'result = 42;',expect:{kind:'result'}},{id:'b',title:'Invocation',source:'f: x = x;',expect:{kind:'invoke'}},{id:'c',title:'Legacy host',source:'log 1;',host:'studio/host.json',expect:{kind:'result'}},{id:'d',title:'Legacy GUI',source:'alert "x";',host:'studio/host.json',expect:{kind:'ui'}}],quickstart:{hello:'result = 150; log result;',counter:'render demo;'}});
+assert.deepEqual(examplesFixture.filter(ideExampleSupported).map(x=>x.id),['a','sdk-counter']);
+assert.equal(ideExampleSupported({id:'host-log',source:'log 1;'}),false);
+assert.equal(ideExampleSupported({source:null}),false);

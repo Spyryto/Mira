@@ -1,4 +1,4 @@
-import { examples, defaultSource } from './examples.js';
+import { examples, defaultSource, catalogExamplesFrom } from './examples.js';
 import {createBrowserProjectCopy,projectSelectionKey} from './project-storage.js';
 import { mountReference } from './reference-ui.js';
 import { createAstInspector } from './ast-inspector.js';
@@ -593,14 +593,7 @@ async function initializeReference() {
       throw new Error('Catalogo incompleto');
     }
 
-    catalogExamples.push(...data.examples.map(item => ({
-      id: item.id, name: item.title, source: item.source, expect: item.expect
-    })));
-
-    if(data.quickstart) catalogExamples.push(
-      {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,expect:{kind:'value',value:150}},
-      {id:'sdk-counter',name:'Quickstart · Contatore',source:data.quickstart.counter,expect:{kind:'ui'}}
-    );
+    catalogExamples.push(...catalogExamplesFrom(data));
     const group = document.createElement('optgroup');
     group.label = 'Catalogo delle feature — ' + data.examples.length + ' esempi';
     for (const example of catalogExamples) {

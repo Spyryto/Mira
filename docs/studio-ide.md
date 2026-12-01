@@ -125,3 +125,8 @@ La toolbar centrale mostra il nome del progetto (o cartella) sopra il file attiv
 ### Design — Cozy Balanced
 
 La fonte dei temi dell'IDE è ora il Theme Lab canonico: tutte le dodici palette, materiale neutro/primario, campi incassati e schede. Vedi `docs/theme.md` per la distinzione tra regole riusate e adattamenti specifici dell'editor. Il tema non cambia densità, dimensione del codice, sessione di editing o impostazioni del progetto.
+
+
+### Integrazione Workbench/IDE — catalogo unico
+
+Riprende e sostituisce la proposta #236, aggiornata al materiale Atelier nativo. `catalogExamplesFrom` è condiviso da Workbench e IDE; `ideExampleSupported` limita la selezione ai protocolli esistenti (esclude host legacy e fixture di invocazione, incluso Quickstart Compenso). L'IDE monta `ide example picker:open example:` in `ide-layout.mira` con `collapsible`, `choose`, `button` e `column` già formalizzati. Nessun componente o CSS locale nuovo. La selezione appartiene allo stato del renderer; il bridge JS passa i dati del catalogo, verifica il salvataggio, crea una copia indipendente con le opzioni JS/GUI appropriate e attiva il workspace esistente. Nessuna esecuzione automatica. Il comando è disabilitato durante accesso a cartella o salvataggio disco; il backend ripete la verifica. I messaggi di stato e il collegamento alla guida sono HTML nativo dichiarato nel guscio misto. La lista è piatta (il contratto `choose` non supporta optgroup), con disambiguazione delle etichette duplicate. Il Workbench resta disponibile per gli esempi non supportati; non si promette compatibilità totale del catalogo. Test di apertura, esecuzione, preview, salvataggi e identità dei progetti. Nessuna modifica al compilatore/ABI.
