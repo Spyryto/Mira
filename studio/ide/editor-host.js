@@ -7,6 +7,7 @@ import {indentWithTab,indentMore,indentLess,undo,redo} from '@codemirror/command
 import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
 import {tokenizeMira} from '../syntax-highlight.js';
+import {examples,catalogExamplesFrom,ideExampleSupported} from '../examples.js';
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
@@ -16,7 +17,7 @@ import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 import {applyIdeTheme,ideThemeNames} from './ide-theme.js';
 const $=id=>document.getElementById(id);
@@ -383,10 +384,11 @@ function renderApi(){
  $('api-results').replaceChildren(...items.map(item=>{const b=document.createElement('button');b.textContent=item.label+' · '+item.origin;b.onclick=()=>inspect([item]);return b}));
 }
 $('api-search').addEventListener('input',renderApi);
-fetch('./reference.json').then(r=>r.json()).then(data=>{
+fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(data=>{
+ setExampleCatalog(catalogExamplesFrom(data));
  api=data.nativeApi.flatMap(group=>[...group.symbols,...group.types].map(x=>namedSignature(make(x.name,signature(x.schema),group.description,'',group.name,x.kind==='type'?'type':'function'),x.kind==='selector'?x:undefined,x.schema)));
  renderApi();
-}).catch(()=>{$('api-results').textContent='Catalogo non disponibile.'});
+}).catch(()=>{$('api-results').textContent='Catalogo non disponibile.';$('example-status').textContent='Catalogo non disponibile. Restano gli esempi di base.';});
 
  // Native adapters: deliver events to the Mira session and project its view.
  // Handles never enter the pure model.
@@ -490,8 +492,43 @@ fetch('./reference.json').then(r=>r.json()).then(data=>{
    button.disabled=!action.enabled||(diskBusy&&['save-disk','open-folder','import-project'].includes(action.id))||(action.id==='open-folder'&&selectedProject!=='');button.hidden=!action.visible;
   }
  }
+ // Native example picker: the workspace remains the sole owner of document state.
+ const exampleItems=new Map();
+ function setExampleCatalog(catalog=[]){
+  const select=$('ide-example'),previous=select.value;
+  exampleItems.clear();
+  select.replaceChildren(new Option('Scegli un esempio…',''));
+  for(const [groupName,items] of [['Esempi di base',examples],['Catalogo e Quickstart',catalog]]){
+   const group=document.createElement('optgroup');group.label=groupName;
+   for(const [index,item] of items.entries()){
+    if(!ideExampleSupported(item))continue;
+    const id=groupName+':'+index;exampleItems.set(id,item);
+    group.append(new Option(item.name,id));
+   }
+   if(group.children.length)select.append(group);
+  }
+  if(exampleItems.has(previous))select.value=previous;
+  updateExampleActions();
+ }
+ function updateExampleActions(){
+  const blocked=desktopEnabled||folder!==null||diskBusy;
+  $('ide-example').disabled=blocked;
+  $('open-example').disabled=blocked||!exampleItems.has($('ide-example').value);
+ }
+ $('ide-example').onchange=updateExampleActions;
+ $('open-example').onclick=()=>{
+  const item=exampleItems.get($('ide-example').value);if(!item)return;
+  try{
+   requireSavedProject();
+   activateProject(createBrowserProjectCopy(localStorage,item.name,item.source,{target:'js',gui:item.expect?.kind==='ui'}));
+   $('example-status').textContent='Copia aperta: '+selectedProject;
+   $('ide-example').value='';updateExampleActions();
+  }catch(error){$('example-status').textContent=error.message;}
+ };
+ setExampleCatalog();
  function renderProjects(){
   $('project-shelf').hidden=desktopEnabled;
+  updateExampleActions();
   if(desktopEnabled)return;
   const select=$('browser-project');
   let names=[];

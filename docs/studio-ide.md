@@ -125,3 +125,8 @@ La toolbar centrale mostra il nome del progetto (o cartella) sopra il file attiv
 ### Design — Cozy Balanced
 
 La fonte dei temi dell'IDE è ora il Theme Lab canonico: tutte le dodici palette, materiale neutro/primario, campi incassati e schede. Vedi `docs/theme.md` per la distinzione tra regole riusate e adattamenti specifici dell'editor. Il tema non cambia densità, dimensione del codice, sessione di editing o impostazioni del progetto.
+
+
+### Studio unificato — esempi direttamente nell’IDE
+
+Il Workspace browser offre un selettore Esempi con i sorgenti di base, il catalogo generato e i due Quickstart. `catalogExamplesFrom` in `studio/examples.js` è riusato dal Workbench e dall’IDE; nessuna duplicazione del catalogo. Il fetch già necessario per le API native alimenta anche il selettore; gli esempi base restano disponibili offline se il catalogo manca. L’apertura esplicita usa `createBrowserProjectCopy` e il normale cambio progetto, conserva il progetto corrente e il draft Workbench, imposta JS e la capability GUI esistente quando necessaria e non esegue il codice automaticamente. Salvataggio fallito, cartelle reali e desktop bloccano il cambio. Gli esempi con expect invoke o altri protocolli non supportati non sono offerti nel selettore; restano nella guida/Workbench. Test browser su apertura senza navigazione, esecuzione console, anteprima GUI interattiva e conservazione dei progetti. Nessuna modifica ad Atelier, al compilatore o al renderer.

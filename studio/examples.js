@@ -210,3 +210,20 @@ result = add first number and second number;`
 ];
 
 export const defaultSource = examples[0].source;
+
+/* Both Studio entry points read the same generated reference catalog. */
+export function catalogExamplesFrom(data) {
+  const items = (data.examples || []).map(item => ({
+    id: item.id, name: item.title, source: item.source, expect: item.expect
+  }));
+  if (data.quickstart) items.push(
+    {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,expect:{kind:'value',value:150}},
+    {id:'sdk-counter',name:'Quickstart · Contatore',source:data.quickstart.counter,expect:{kind:'ui'}}
+  );
+  return items;
+}
+// Invocation fixtures need a runner protocol not yet present in the IDE.
+export function ideExampleSupported(example) {
+  return typeof example.source === 'string' &&
+    (!example.expect || ['value','ui'].includes(example.expect.kind));
+}

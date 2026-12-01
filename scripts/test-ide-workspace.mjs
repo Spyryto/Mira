@@ -279,3 +279,8 @@ assert.throws(()=>validate({...guiSession.workspace,options:{target:'python',gui
 assert.throws(()=>validate({...guiSession.workspace,options:{target:'js',gui:'yes'}}),/Configurazione/);
 assert.equal(shelf.getItem(workspaceKey),originalBytes);
 console.log('Verified per-project build options, default format-1 compatibility and strict capability validation.');
+
+const {catalogExamplesFrom,ideExampleSupported}=await import('../studio/examples.js');
+const examplesFixture=catalogExamplesFrom({examples:[{id:'a',title:'Value',source:'result = 42;',expect:{kind:'value'}},{id:'b',title:'Invocation',source:'f: x = x;',expect:{kind:'invoke'}}],quickstart:{hello:'result = 150;',counter:'render demo;'}});
+assert.deepEqual(examplesFixture.filter(ideExampleSupported).map(x=>x.id),['a','sdk-hello','sdk-counter']);
+assert.equal(ideExampleSupported({source:null}),false);
