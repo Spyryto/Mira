@@ -117,6 +117,25 @@ try{
           overflow:document.documentElement.scrollWidth>innerWidth+1};
       });
       assert.deepEqual(geometry,{heightOK:true,contained:true,nonOverlap:true,overflow:false});
+      assert.deepEqual(await feedbackPage.locator('#density option').evaluateAll(options=>options.map(o=>o.value)),['normal','compact']);
+      const measure=()=>feedbackPage.locator('#text-sample').evaluate(el=>el.getBoundingClientRect().height);
+      const standardHeight=await measure();
+      await feedbackPage.locator('#density').selectOption('compact');
+      assert.equal(await measure(),30);
+      assert.ok(standardHeight>30);
+      await feedbackPage.locator('#density').selectOption('normal');
+      assert.equal(await measure(),standardHeight);
+      await feedbackPage.locator('#combo-sample').fill('Viola');
+      assert.equal(await feedbackPage.locator('#combo-sample').inputValue(),'Viola');
+      await feedbackPage.locator('#combo-options').selectOption('Verde');
+      assert.equal(await feedbackPage.locator('#combo-sample').inputValue(),'Verde');
+      await feedbackPage.locator('#combo-options').selectOption('Blu');
+      assert.equal(await feedbackPage.locator('#combo-sample').inputValue(),'Blu');
+      const flatIcons=feedbackPage.locator('.demo-flat-toolbar .btn.icon');
+      assert.equal(await flatIcons.count(),2);
+      assert.equal(await flatIcons.first().evaluate(el=>{const b=el.getBoundingClientRect();return Math.abs(b.width-b.height)<=1;}),true);
+      assert.equal(await feedbackPage.locator('.demo-flat-toolbar .btn:has(svg):not(.icon)').count(),1);
+
       const sortButtons=feedbackPage.locator('[data-sortable] .sort-head');
       const sortHeaders=feedbackPage.locator('[data-sortable] th');
       const channelNames=()=>feedbackPage.locator('[data-sortable] tbody tr td:first-child').allTextContents();
@@ -142,6 +161,7 @@ try{
       await feedbackPage.locator('#scene-nodes .node').last().click();
       assert.equal(await feedbackPage.locator('#scene-nodes .node').last().getAttribute('aria-current'),'true');
       assert.equal(await feedbackPage.locator('#inspector .fold summary').first().evaluate(el=>getComputedStyle(el).fontSize),'14px');
+      assert.deepEqual(await feedbackPage.locator('#inspector .fold summary').first().evaluate(el=>{const css=getComputedStyle(el);return [css.display,css.alignItems,css.paddingTop,css.paddingBottom];}),['flex','center','0px','0px']);
       await feedbackPage.screenshot({path:resolve(out,name+'-atelier-'+viewport.width+'.png'),fullPage:true});
     }
     await feedbackPage.setViewportSize({width,height});
