@@ -1,0 +1,24 @@
+# Pure typed reducer. The host adapts canonical AST nodes to closed records.
+# No host functions, Dynamic, or second traversal of source code.
+AST Definition Snapshot := {name: Text, kind: Text, kinds: [Text]};
+AST Snapshot := {kinds: [Text], definitions: [AST Definition Snapshot]};
+AST Definition Summary := {name: Text, kind: Text, nodes: Number, calls: Number, hostCalls: Number};
+AST Report := {total: Number, functions: Number, values: Number, calls: Number, hostCalls: Number,
+  binary: Number, sections: Number, hostSections: Number, operatorSections: Number, applies: Number,
+  definitions: [AST Definition Summary]};
+
+ast count: wanted (Text), in: kinds ([Text]) -> Number =
+  length of: (select: kinds, with: {kind | kind == wanted});
+ast summarize: item (AST Definition Snapshot) -> AST Definition Summary =
+  {name: (item ~ name), kind: (item ~ kind), nodes: (length of: (item ~ kinds)),
+   calls: (ast count: "Call", in: (item ~ kinds)), hostCalls: (ast count: "HostCall", in: (item ~ kinds))};
+ast report: snapshot (AST Snapshot) -> AST Report = () >> {|
+  kinds = snapshot ~ kinds;
+  {total: (length of: kinds),
+   functions: (ast count: "Function", in: kinds), values: (ast count: "Value", in: kinds),
+   calls: (ast count: "Call", in: kinds), hostCalls: (ast count: "HostCall", in: kinds),
+   binary: (ast count: "Binary", in: kinds), sections: (ast count: "Section", in: kinds),
+   hostSections: (ast count: "HostSection", in: kinds), operatorSections: (ast count: "OperatorSection", in: kinds),
+   applies: (ast count: "Apply", in: kinds),
+   definitions: (collect: (snapshot ~ definitions), with: (ast summarize: _))}
+};

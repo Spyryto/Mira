@@ -15,8 +15,14 @@ export function childrenOf(node) {
     case 'Function':
     case 'Value':
     case 'ExpressionStatement': return node.body ? [node.body] : [];
-    case 'Binary': return [node.left, node.right].filter(Boolean);
-    case 'FieldGet': return node.record ? [node.record] : [];
+    case 'Binary':
+    case 'OperatorSection': return [node.left, node.right].filter(Boolean);
+    case 'FieldGet':
+    case 'OptionalFieldGet': return node.record ? [node.record] : [];
+    case 'Match': return [node.input,...(node.alternatives??[]).map(a=>a.handler)].filter(Boolean);
+    case 'Variant': return node.payload ? [node.payload] : [];
+    case 'ValidateResult': return node.input ? [node.input] : [];
+    case 'Validate': return [node.input,node.success,node.failure].filter(Boolean);
     case 'Block': return node.body ? [node.body] : [];
     case 'Steps': return Array.isArray(node.expressions) ? node.expressions : [];
     case 'Local': return node.value ? [node.value] : [];
@@ -101,4 +107,30 @@ export function executeInspector(code, ast) {
     }
   }
   return stats;
+}
+
+
+// Adapter from the canonical resolved AST to closed, checked Mira input.
+const astKinds = new Set(['Function','Value','ExpressionStatement','Name','HostRef','Number','Text','Boolean',
+ 'FieldAccessor','FieldGet','OptionalFieldGet','FieldSection','Match','Variant','ValidateResult','Validate',
+ 'Conditional','Sequence','Block','Steps','Local','Record','Binary','OperatorSection','Call','HostCall',
+ 'Section','HostSection','Placeholder','Apply']);
+export function astSnapshot(ast) {
+  if(ast?.kind!=='Program'||!Array.isArray(ast.definitions))throw Error('Expected canonical Mira Program AST');
+  const kinds=['Program'],definitions=[];
+  for(const definition of ast.definitions){
+    if(typeof definition?.name!=='string'||!['Function','Value','ExpressionStatement'].includes(definition.kind))
+      throw Error('Invalid AST definition');
+    const local=[],stack=[definition];
+    while(stack.length){
+      const node=stack.pop();
+      if(!astKinds.has(node?.kind))throw Error('Unsupported AST node: '+node?.kind);
+      if(kinds.length>=10000)throw Error('AST inspector node limit exceeded');
+      kinds.push(node.kind);local.push(node.kind);
+      const children=childrenOf(node);
+      for(let i=children.length-1;i>=0;i--)stack.push(children[i]);
+    }
+    definitions.push({name:definition.name,kind:definition.kind,kinds:local});
+  }
+  return {kinds,definitions};
 }
