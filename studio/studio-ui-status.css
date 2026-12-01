@@ -1,6 +1,6 @@
 /* Deliberately neutral, NOT a material. Native adapters remain native.
    Applied after the old Studio presentation sheets. No behavior changes. */
-body[data-ui-status=provisional]{background:#e5e7eb;color:#25282d}
+html body[data-ui-status=provisional]{background:#e5e7eb;color:#25282d}
 body[data-ui-status=provisional] :is(button,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),textarea):not(.mira-ui-button,.mira-ui-step-button,.mira-ui-input,.mira-ui-slider-input,.mira-ui-toggle-input,.mira-ui-tabs button):not(.cm-content){
  border:1px solid #969da5;background-color:#f0f1f3;background-image:none;color:#25282d;box-shadow:none;border-radius:6px
 }

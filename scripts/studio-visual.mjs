@@ -230,7 +230,13 @@ try{
      await page.goto(url+route+'.html');
      if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-'+route+'.png'),fullPage:false});
      if(['type-lab','grammar-lab','module-explorer','host-module-lab'].includes(route))assert.ok((await page.locator('textarea#source').boundingBox()).height>=180,name+' '+route+' editor too short');
-     if(route==='gui-benchmark')assert.equal(await page.evaluate(()=>{const b=document.body.getBoundingClientRect();return Math.abs(b.left-(innerWidth-b.right))<=2&&getComputedStyle(document.body).backgroundColor===getComputedStyle(document.documentElement).backgroundColor;}),true,name+' benchmark centered and coordinated');
+     if(route==='gui-benchmark'){
+      const presentation=await page.evaluate(()=>{
+       const b=document.body.getBoundingClientRect();
+       return {centered:Math.abs(b.left-(innerWidth-b.right))<=2,body:getComputedStyle(document.body).backgroundColor,root:getComputedStyle(document.documentElement).backgroundColor};
+      });
+      assert.deepEqual(presentation,{centered:true,body:'rgb(229, 231, 235)',root:'rgb(229, 231, 235)'},name+' benchmark centered and neutral');
+     }
     }
    }
   }catch(error){failures.push(name+': '+error.message);}finally{await page.close();}
