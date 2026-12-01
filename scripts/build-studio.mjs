@@ -99,6 +99,13 @@ for (const filename of assets) {
   copyFileSync(resolve(root, 'studio', filename), resolve(destination, filename));
 }
 
+// The published Atelier lab retains its self-contained CSS; its source and
+// Studio still share the same canonical tokens.
+const atelierPath=resolve(destination,'atelier-lab.html');
+const atelierLink='<link rel="stylesheet" href="./atelier-tokens.css">';
+const atelierHtml=readFileSync(atelierPath,'utf8');
+if(!atelierHtml.includes(atelierLink))throw Error('Missing Atelier token link');
+writeFileSync(atelierPath,atelierHtml.replace(atelierLink,()=>'<style>'+readFileSync(resolve(destination,'atelier-tokens.css'),'utf8')+'</style>'));
 copyFileSync(resolve(root,'runtime/js/typed-data.js'),resolve(destination,'typed-data.js'));
 
 writeFileSync(resolve(destination,'mira-native-theme.css'),nativeCozyCss(readFileSync(resolve(destination,'mira-theme.css'),'utf8')));

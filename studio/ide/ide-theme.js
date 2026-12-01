@@ -12,7 +12,7 @@ const lichen=Object.freeze({
 const atelierNames={'Atelier':'light','Atelier scuro':'dark','Atelier scuro incassato':'dark-inset'};
 export function applyIdeTheme(root,name){
  if(root===document.documentElement && !document.body.classList.contains('ide-theme-lab')){
-  const atelier=Object.hasOwn(atelierNames,name);
+  const atelier=Object.prototype.hasOwnProperty.call(atelierNames,name);
   document.body.classList.toggle('ide-atelier',atelier);
   document.body.classList.toggle('ide-cozy',!atelier);
   if(atelier){
