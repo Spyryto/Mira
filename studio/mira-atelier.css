@@ -50,7 +50,9 @@
 .mira-atelier .mira-ui-summary::-webkit-details-marker{display:none}
 .mira-atelier .mira-ui-summary::before{content:"";border-block:4px solid transparent;border-left:7px solid currentColor}
 .mira-atelier .mira-ui-collapsible[open]>.mira-ui-summary::before{transform:rotate(90deg)}
-.mira-atelier .mira-ui-dialog{background:var(--ui-panel);color:var(--ui-text);border:1px solid var(--ui-line);border-radius:var(--ui-radius);padding:var(--ui-pad);max-width:calc(100% - 24px);box-shadow:var(--ui-shadow)}
+.mira-atelier .mira-ui-dialog{background:var(--ui-panel);color:var(--ui-text);border:1px solid var(--ui-line);border-radius:var(--ui-radius);padding:var(--ui-pad);width:min(320px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;box-shadow:var(--ui-shadow)}
+.mira-atelier .mira-ui-dialog[open]{margin:auto}
+.mira-atelier .mira-ui-dialog-message{margin:0 0 var(--ui-gap);overflow-wrap:anywhere;line-height:1.45}
 .mira-atelier .mira-ui-dialog::backdrop{background:#0008}
 @media(pointer:coarse){.mira-atelier{--mira-control-h:44px}.mira-atelier :is(input.mira-ui-input[type=text],select.mira-ui-input){font-size:16px}}
 [data-density=compact] .mira-atelier,.mira-atelier[data-density=compact]{--mira-control-h:30px}

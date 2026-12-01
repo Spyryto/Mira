@@ -479,6 +479,9 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
  window.addEventListener('message',event=>{
   if(!previewFrame||event.source!==previewFrame.contentWindow||typeof event.data?.type!=='string'||!event.data.type.startsWith('mira-ui:'))return;
   session=ide_preview_event__message__in(event.data.type.slice(8),String(event.data.message??''),session);renderBuild();
+  // This is a response to an explicit Preview command, not to ordinary
+  // editor updates. Bring the sandbox into view once its initial UI is ready.
+  if(event.data.type==='mira-ui:ready')previewFrame?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
  });
  let workbenchDraft=null;
  if(!desktopEnabled)try{workbenchDraft=localStorage.getItem('mira-studio:source:v1')}catch{}
