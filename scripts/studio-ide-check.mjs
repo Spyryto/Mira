@@ -317,7 +317,8 @@ try{
   await tokens.getByText(/Token 1–\d+ di \d+/).waitFor();
   assert.ok(await tokens.locator('.mira-ui-text').filter({hasText:'secret'}).count()>0);
   assert.ok(await tokens.locator('.mira-ui-text').filter({hasText:'99'}).count()>0);
-  const intervalSource=await page.locator('.cm-content > .cm-line').allTextContents().then(lines=>lines.join('\n'));
+  const intervalSource=library;
+  await expectEditorSource(page,'Music/Intervals.mira',intervalSource);
   const longSource=Array.from({length:40},(_,i)=>'v'+i+' = '+i+';').join('\n');
   await replaceEditorSource(page,'Music/Intervals.mira',intervalSource,longSource);
   await tokens.getByText(/Token 1–50 di \d+/).waitFor();
