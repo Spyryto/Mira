@@ -531,4 +531,29 @@ Il laboratorio JSON e Importa una lezione caricano typed-data.js invece di dipen
 
 ## Atelier UI Lab
 
-Atelier UI 0.1 è un toolkit HTML/CSS/JavaScript nativo, autonomo rispetto a Mira. Il laboratorio include Widget Lab, Inspector Delphi/Godot, CMS, Remote control e Web form, con temi chiaro/scuro e tre densità. Si apre dalla directory dei laboratori o dal Theme Lab. Il file `studio/atelier-lab.html` è autosufficiente, viene copiato nel bundle Pages e incluso nella cache offline. Gli stili di Studio non vengono iniettati. CMS e controllo remoto sono simulazioni locali; non sono connessi a servizi reali.
+Atelier UI 0.1 è un toolkit HTML/CSS/JavaScript nativo, autonomo rispetto a Mira. Il laboratorio include Widget Lab, Inspector Delphi/Godot, CMS, Remote control e Web form, con temi chiaro/scuro e tre densità. Si apre dalla directory dei laboratori o dal Theme Lab. Il file `studio/atelier-lab.html` contiene il kit e le demo; il solo script opzionale `atelier-feedback.js` aggiunge il feedback. Entrambi sono copiati nel bundle Pages e inclusi nella cache offline. Gli stili di Studio non vengono iniettati. CMS e controllo remoto sono simulazioni locali; non sono connessi a servizi reali.
+
+
+### Feedback visuale di Atelier
+
+Il pulsante flottante Feedback attiva la selezione di un elemento (mouse o touch). Il clic successivo non esegue l'azione del widget: registra il selettore DOM, il contesto, la geometria in CSS px, viewport, schermo, DPR, scroll, tema e densità, quindi apre un commento. L'archivio locale permette copia/scaricamento del JSON (`atelier-feedback/1`) e cancellazione. Nessuna richiesta di rete, nessun invio automatico, nessun valore di campo acquisito. I commenti sono separati per percorso e dispositivo; cancellare i dati del browser li elimina. Lo script `studio/atelier-feedback.js` è indipendente dal runtime Mira e viene incluso nella cache PWA.
+
+
+### Atelier 0.2 — primo round di feedback iPhone (1 dicembre 2026)
+
+Revisione conservativa a partire dalla PR #233, con dati DOM e immagini portrait/landscape (375 e 724 CSS px). Conservare gruppi di pulsanti, intestazioni differenziate, tab con indicatore colorato, notifiche con bordo laterale, statusbar, inspector collassabile, unità di misura, color picker, pannelli riepilogativi e switch con area di tocco ampia. Correzioni: altezza comune anche per select singole e picker data/ora, griglia data/ora con colonne riducibili, prevenzione del text autosizing e input da 16 px su touch per ridurre lo zoom automatico iOS, focus interno, file picker con vero input nativo e superficie coerente, guide grafiche dei rami e percorso selezionato, icone undo/redo SVG, flat buttons nel contesto toolbar, CMS a colonna singola sotto 850 px e tabella adattiva su schermi stretti. Il data grid dimostra ordinamento ascendente/discendente per colonna, non riordino manuale via drag-and-drop. Manteniamo il controllo nativo di date, ore e file; nessun framework. La conferma su Safari iOS reale resta parte della revisione visuale.
+
+
+### Atelier 0.3 — secondo round iPhone (1 dicembre 2026)
+
+Confermati su iPhone dall'utente: geometria select e date/time, focus dei campi, icone Undo/Redo, flat toolbar, file picker, tree view e ordinamento per colonna. Restano due densità esposte: Standard (36 px desktop, 44 px su pointer coarse) e Compatta (30 px). La combobox modificabile combina un input libero e un select nativo attivato da una freccia visibile, con eventi input/change sul valore selezionato; non è un autocomplete con filtro. Allineamento verticale dei picker data/ora tramite line-height proporzionata all'altezza del controllo, anche sul valore interno WebKit; fold con flex e indicatore centrato, mantenendo details/summary nativi. Aggiunti flat button quadrati SVG e icona+testo. Test automatici delle due densità, selezione ripetuta e testo libero, geometria pulsanti quadrati, centratura delle intestazioni. La centratura del testo interno ai picker iOS richiede ancora verifica su dispositivo reale.
+
+
+### Atelier 0.4 — terzo round desktop (1 dicembre 2026)
+
+Revisione del contrasto a 1152 × 1299 CSS px: le superfici di intestazioni e toolbar del tema chiaro sono più distinguibili dal contenuto (`--ui-sub: #e5ebf1`), il tema scuro conserva la testata approvata. Nuovi token separano sfondo/bordo dei campi (`--ui-field`, `--ui-field-line`) e pista/bordo/indicatore degli switch dai colori semantici di testo e stato: in dark la pista off è grigio ardesia e on verde petrolio, con indicatore chiaro e contrasto verificabile. La variante Scuro · Incassato (`dark-inset`) eredita il dark e usa campi più scuri del pannello con bordi discreti. Input, select, textarea e file picker condividono la superficie; focus ed errore mantengono indicatori espliciti. Nessuna modifica alle dimensioni dei widget. Test browser sui colori calcolati, contrasto dell'indicatore degli switch, differenza tra superfici e geometria invariata; il giudizio visivo sul monitor reale resta dell'utente.
+
+
+### Atelier 0.5 — palette e flat toolbar
+
+La palette del tema Chiaro adotta i colori campionati dagli screenshot di revisione (JPEG, quindi approssimati): workspace blu ardesia `#536387`, testate `#b3c5d3`, superfici secondarie `#d0dbe1`, pannelli bianchi. Testo esterno ai pannelli chiaro e colori di stato più profondi per mantenere leggibilità. Token distinti per header, toolbar, superfici secondarie e testo workspace. Il tema Scuro e Scuro · Incassato mantengono le palette precedenti. `.toolbar.flat-toolbar` è una variante riutilizzabile senza padding/gap/margini fra i pulsanti; conserva geometria, hover, focus e bordo esterno, evitando separatori obbligatori. Non si applica alle toolbar ordinarie. Verifiche browser sulla contiguità dei pulsanti, contrasto del titolo e colore delle superfici. La resa sul monitor reale richiede revisione visuale.

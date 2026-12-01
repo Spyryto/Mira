@@ -2827,6 +2827,9 @@ test('Atelier UI Lab is standalone and available offline',()=>{
   assert.ok(read('sw.js').includes("'./atelier-lab.html'"));
   assert.match(html,/href="\.\/index\.html"/);
   for(const id of ['gallery','inspector','cms','remote','form'])assert.ok(html.includes('id="'+id+'"'));
-  assert.doesNotMatch(html,/<(?:link|script)\b[^>]*(?:href|src)\s*=/i);
+  assert.deepEqual([...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]),['./atelier-feedback.js']);
+  assert.doesNotMatch(html,/<link\b[^>]*href\s*=/i);
+  assert.ok(read('sw.js').includes("'./atelier-feedback.js'"));
+  new Function(read('atelier-feedback.js'));
   for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
 });

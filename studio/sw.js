@@ -42,6 +42,7 @@ const ASSETS = [
   './worker.js',
   './ui-preview.html',
   './atelier-lab.html',
+  './atelier-feedback.js',
   './theme-lab.html',
   './theme-native-lab.html',
   './theme-lab.js',
