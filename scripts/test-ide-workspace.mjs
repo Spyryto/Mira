@@ -366,7 +366,7 @@ const extraReport=ast_report(astSnapshot(extraAst));
 assert.equal(extraReport.total,7);assert.equal(extraReport.hostCalls,1);assert.equal(extraReport.definitions[0].hostCalls,1);
 assert.throws(()=>astSnapshot({kind:'Program',definitions:[{kind:'Value',name:'bad',body:{kind:'FutureNode'}}]}),/Unsupported AST node/);
 assert.throws(()=>astSnapshot({kind:'Program',definitions:[{kind:'Value',name:'big',body:{kind:'Sequence',items:Array(10000).fill(leaf)}}]}),/node limit/);
-const statsSource=layoutSource+'\nstat demo = ide ast stats: {status: "Report", metrics: [{label: "Nodi", value: 5}], definitions: [{name: "result", kind: "Value", nodes: 4, calls: 0, hostCalls: 0}]};';
+const statsSource=layoutSource+'\nstat demo = ide ast stats: {status: "Report", metrics: [{label: "Nodi", value: (length of: [1, 2, 3, 4, 5])}], definitions: [{name: "result", kind: "Value", nodes: (length of: [1, 2, 3, 4]), calls: (length of: []), hostCalls: (length of: [])}]};';
 for(const target of ['js','php']){
  const compiled=c.MiraStudioCompiler.compile(statsSource,target,layoutHost,false,null,true);
  assert.equal(compiled.ok,true,compiled.message);
