@@ -233,8 +233,13 @@ try{
   assert.match(await list.textContent(),/Text/);
   if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-nested-fields.png'),fullPage:false});
   await editor.press('Escape');
-  await editor.fill('add: a number (Number), and: b (Number) -> Number = a number + b;\nresult = add: 1, and: 2;');
-  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  const signatureProgram='add: a number (Number), and: b (Number) -> Number = a number + b;\nresult = add: 1, and: 2;';
+  const signaturePath=await page.locator('#active-file').textContent();
+  // Use real CodeMirror keyboard transactions and verify the whole source
+  // before awaiting analysis (fill may leave stale contenteditable ranges).
+  await replaceEditorSource(page,signaturePath,record+'client ~ ',signatureProgram);
+  try{await page.locator('#status').filter({hasText:'Verificato'}).waitFor();}
+  catch(error){throw Error(name+' signature analysis: '+await page.locator('#status').textContent(),{cause:error});}
   if(name==='phone')await page.locator('#workspace-tree > summary').click();
   await page.locator('#symbols button',{hasText:'add:and:'}).click();
   assert.deepEqual(await page.locator('#inspect .mira-signature em').allTextContents(),['a number','b']);
@@ -441,7 +446,13 @@ try{
   await page.getByRole('button',{name:'Esegui',exact:true}).click();
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   await page.locator('#run-result').filter({hasText:/^98$/}).waitFor();
-  assert.equal(await page.locator('#ide-examples select option').filter({hasText:'Quickstart · Compenso'}).count(),0);
+  await page.locator('#ide-examples select').selectOption({label:'Quickstart · Compenso'});
+  await page.locator('#ide-examples').getByRole('button',{name:'Apri esempio',exact:true}).click();
+  assert.equal(await page.locator('#active-project').textContent(),'Copia · Quickstart · Compenso');
+  assert.equal(await page.locator('#gui-host').isChecked(),false);
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await page.getByRole('button',{name:'Esegui',exact:true}).click();
+  await page.locator('#run-result').filter({hasText:/^150\s+150$/}).waitFor();
   await page.locator('#ide-examples select').selectOption({label:'Quickstart · Contatore'});
   await page.locator('#ide-examples').getByRole('button',{name:'Apri esempio',exact:true}).click();
   assert.equal(await page.locator('#active-project').textContent(),'Copia · Quickstart · Contatore (2)');

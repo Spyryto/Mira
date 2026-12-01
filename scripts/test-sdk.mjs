@@ -20,6 +20,15 @@ try{
     call(bin,[script,'install',bundle],env);
     const quick=path.join(home,'versions',version,'quickstart');
     for(const target of ['js','php'])assert.match(call(bin,[script,'run',path.join(quick,'hello.mira'),target],env),/150\s*$/);
+    const polymorphic=path.join(home,'poly.mira');
+    fs.writeFileSync(polymorphic,'n = log 2; s = log "hello"; log (n + 3); log s;');
+    for(const target of ['js','php']){
+      const lines=call(bin,[script,'run',polymorphic,target],env).trimEnd().replace(/\r\n/g,'\n').split('\n');
+      // The SDK announces its existing installation before running a program.
+      // Check that exact boundary and all program output, not merely a suffix.
+      assert.match(lines.shift(),/^Already installed: .+/);
+      assert.deepEqual(lines,['2','hello','5','hello']);
+    }
     const site=path.join(home,'site');
     call(bin,[script,'web',path.join(quick,'counter.mira'),site],env);
     assert.match(fs.readFileSync(path.join(site,'app.js'),'utf8'),/Mira counter/);

@@ -69,7 +69,7 @@ self.onmessage = event => {
 
     const messages = [];
     const host = {
-      log: message => messages.push(String(message)),
+      log: message => { messages.push(String(message)); return message; },
       "get:from:": (key, record) => {
         if (typeof key !== "string" || !record || typeof record !== "object" ||
             !Object.hasOwn(record, key)) {

@@ -17,7 +17,8 @@ mkdirSync(destination, { recursive: true });
 // The SDK owns the GUI capability manifest. Emit a JS module for both Studio
 // entry points, so checked compilation never forks this contract.
 const checkedGuiHostJson=JSON.stringify(JSON.parse(readFileSync(resolve(root,'sdk/gui-host.json'),'utf8')));
-writeFileSync(resolve(destination,'checked-host.js'),'// Generated from sdk/gui-host.json\nexport const checkedGuiHostJson = '+JSON.stringify(checkedGuiHostJson)+';\n');
+const checkedConsoleHostJson=JSON.stringify(JSON.parse(readFileSync(resolve(root,'sdk/console-host.json'),'utf8')));
+writeFileSync(resolve(destination,'checked-host.js'),'// Generated from SDK manifests\nexport const checkedGuiHostJson = '+JSON.stringify(checkedGuiHostJson)+';\nexport const checkedConsoleHostJson = '+JSON.stringify(checkedConsoleHostJson)+';\n');
 
 const assets = [
   'index.html',
@@ -286,7 +287,7 @@ for(const example of reference.examples){
   // legacy manifest's filename. Invocation fixtures still need a runner.
   const kind=example.expect?.kind;
   example.ideChecked=['result','ui'].includes(kind)&&
-    context.MiraStudioCompiler.compile(example.source,'js',kind==='ui'?checkedGuiHostJson:null,false,null,true).ok===true;
+    context.MiraStudioCompiler.compile(example.source,'js',kind==='ui'?checkedGuiHostJson:checkedConsoleHostJson,false,null,true).ok===true;
 }
 reference.nativeApi=buildNativeApi(root,context.MiraStudioCompiler);
  // Read actual SDK fixtures so the tutorial never forks the executable examples.
@@ -297,6 +298,7 @@ reference.nativeApi=buildNativeApi(root,context.MiraStudioCompiler);
    counter: readFileSync(resolve(root,'sdk/quickstart/counter.mira'),'utf8'),
    gui: readFileSync(resolve(root,'lib/gui.mira'),'utf8')
  };
+reference.quickstart.helloChecked=context.MiraStudioCompiler.compile(reference.quickstart.hello,'js',checkedConsoleHostJson,false,null,true).ok===true;
 console.log('Native API groups: '+reference.nativeApi.length);
 reference.callIndex={compilerVersion:reference.version,parsed:reference.examples.filter(e=>e.index.ast.status==='parsed').length,unavailable:reference.examples.filter(e=>e.index.ast.status==='unavailable').map(e=>e.id)};
 console.log('Example call index: '+JSON.stringify(reference.callIndex));

@@ -1379,3 +1379,8 @@ concreto. I report conservano i nomi canonici #GUI.View e
 #GUI.NoState; il sistema GUI legacy resta piatto e non viene
 migrato a moduli da questo incremento. Il catalogo aggiorna
 l'esempio Transizioni e binding tipizzati con firme esplicite.
+
+
+## Firme host polimorfe esplicite
+
+Il codec accetta una quantificazione universale esterna solo sulle firme di callable e selector, per esempio `{"forall":["a"],"parameters":[{"var":"a"}],"result":{"var":"a"}}`. Le occorrenze della stessa variabile condividono il tipo nella singola firma; ogni riferimento o chiamata istanzia variabili fresche con l'inferenza esistente. I template usano identificatori negativi, distinti dagli ID non negativi del checker, e non vengono unificati direttamente. I manifest monomorfi restano validi. Niente Dynamic, riflessione o nuove rappresentazioni runtime; quantificazione annidata, tipi di ordine superiore polimorfi e vincoli sui parametri del manifest non sono introdotti. I valori host generici non sono ammessi. Le firme restano promesse del provider, non prove del comportamento host. Test su variabili condivise, istanziazione indipendente, callback, input invalidi e JS/PHP.
