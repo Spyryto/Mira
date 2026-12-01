@@ -1,0 +1,155 @@
+name: Publish Studio PR preview
+on:
+  workflow_run:
+    workflows: [Mira Studio PWA]
+    types: [completed]
+  pull_request_target:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Mira Studio PWA pull-request run ID
+        required: true
+        type: string
+
+# Only the trusted default-branch workflow handles credentials.
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+concurrency:
+  group: studio-preview-${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check preview hosting configuration
+        id: config
+        env:
+          TOKEN: ${{ secrets.MIRA_PREVIEW_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Preview hosting is not configured. See docs/studio-previews.md." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout trusted deployment code
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Validate source run and PR
+        if: steps.config.outputs.ready == 'true'
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          CLOSED_PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request_target ]; then
+            [[ "$CLOSED_PR" =~ ^[1-9][0-9]*$ ]]
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$CLOSED_PR")
+            if [ "$(jq -r '.state' <<<"$pr")" != closed ]; then exit 0; fi
+            echo "action=delete" >> "$GITHUB_OUTPUT"
+            echo "pr=$CLOSED_PR" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.name=="Mira Studio PWA" and .event=="pull_request" and .conclusion=="success" and .head_repository.full_name==$repo' <<<"$run" >/dev/null
+          sha=$(jq -r '.head_sha' <<<"$run")
+          branch=$(jq -r '.head_branch' <<<"$run")
+          owner=${GITHUB_REPOSITORY%%/*}
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          prs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f "head=$owner:$branch" -f base=main)
+          pr=$(jq -er --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" '[.[]|select(.head.sha==$sha and .head.repo.full_name==$repo)]|if length==1 then .[0].number else empty end' <<<"$prs") || { echo "Stale or closed PR; no deployment"; exit 0; }
+          echo "action=publish" >> "$GITHUB_OUTPUT"
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "run=$RUN_ID" >> "$GITHUB_OUTPUT"
+      - name: Download successful CI artifact without executing it
+        if: steps.source.outputs.action == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.source.outputs.run }}
+          PR: ${{ steps.source.outputs.pr }}
+          SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          gh run download "$RUN_ID" --name mira-studio-preview --dir "$RUNNER_TEMP/preview"
+          node scripts/prepare-pr-preview.mjs "$RUNNER_TEMP/preview" "$PR" "$SHA"
+      - name: Checkout dedicated public Pages repository
+        if: steps.source.outputs.action != ''
+        uses: actions/checkout@v4
+        with:
+          repository: Spyryto/Mira-Preview
+          ref: main
+          token: ${{ secrets.MIRA_PREVIEW_TOKEN }}
+          path: preview-host
+      - name: Publish or remove isolated PR directory
+        if: steps.source.outputs.action != ''
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.source.outputs.pr }}
+          SHA: ${{ steps.source.outputs.sha }}
+          ACTION: ${{ steps.source.outputs.action }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]]
+          cd preview-host
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            git clean -fd
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+            if [ "$ACTION" = publish ]; then
+              jq -e --arg sha "$SHA" --arg repo "$GITHUB_REPOSITORY" '.state=="open" and .head.sha==$sha and .head.repo.full_name==$repo' <<<"$pr" >/dev/null || { echo "PR changed or closed"; exit 0; }
+              mkdir -p "pr-$PR"
+              rsync -a --delete --exclude=.git "$RUNNER_TEMP/preview/" "pr-$PR/"
+            else
+              [ "$(jq -r '.state' <<<"$pr")" = closed ] || exit 0
+              rm -rf "pr-$PR"
+            fi
+            touch .nojekyll
+            {
+              echo '<!doctype html><meta charset="utf-8"><title>Mira PR previews</title><h1>Mira · PR previews</h1><p>Temporary, experimental builds.</p><ul>'
+              for dir in pr-[0-9]*/; do
+                [ -d "$dir" ] || continue
+                [[ "$dir" =~ ^pr-[0-9]+/$ ]] || continue
+                printf '<li><a href="%s">%s</a></li>\n' "$dir" "${dir%/}"
+              done
+              echo '</ul>'
+            } > index.html
+            git add -A
+            if git diff --cached --quiet; then echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            git commit -m "Preview PR #$PR ($ACTION)"
+            if git push origin HEAD:main; then echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep "$attempt"
+          done
+          exit 1
+      - name: Report preview URL on pull request
+        if: steps.push.outputs.changed == 'true' && steps.source.outputs.action == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.source.outputs.pr }}
+          SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          url="https://spyryto.github.io/Mira-Preview/pr-$PR/"
+          marker='<!-- mira-preview-url -->'
+          body=$(printf '%s\n**Studio PR preview:** %s\nCommit: %s\nPublished to preview repository; GitHub Pages deployment may still be running.' "$marker" "$url" "$SHA")
+          comment=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --jq '.[]|select(.user.login=="github-actions[bot]" and (.body|startswith("<!-- mira-preview-url -->")))|.id' | head -n 1)
+          if [ -n "$comment" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" -f "body=$body" >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f "body=$body" >/dev/null
+          fi
+          echo "$url" >> "$GITHUB_STEP_SUMMARY"
