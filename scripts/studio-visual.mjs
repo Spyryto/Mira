@@ -81,8 +81,7 @@ try{
     }else{
       await host.locator('#pick').click();
       await feedbackPage.locator('#tab-inspector').click();
-     }finally{if(feedbackPage!==page)await feedbackPage.close();}
-   }
+    }
     await host.locator('#comment').fill('Test: controllo da rivedere');
     await host.getByRole('button',{name:'Salva commento'}).click();
     assert.equal(await feedbackPage.locator('#tab-gallery').getAttribute('aria-selected'),'true','annotation must not activate tab');
@@ -102,6 +101,7 @@ try{
     await feedbackPage.keyboard.press('Escape');
     assert.equal(await host.locator('#pick').getAttribute('aria-pressed'),'false');
     assert.equal(await feedbackPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+    }finally{if(feedbackPage!==page)await feedbackPage.close();}
    }
    await page.goto(url+'theme-native-lab.html');
    await page.locator('#theme-preview .mira-ui-button').first().waitFor();
