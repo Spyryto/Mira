@@ -1,7 +1,13 @@
 name: Mira Haxe compiler, tests and timings
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -22,21 +28,13 @@ jobs:
       - name: Generate reference and documentation provenance
         run: npm run docs
       - name: Execute correctness and example tests
-        run: node --test test/mira.test.mjs test/catalog.test.mjs test/documentation-origin.test.mjs test/effects.test.mjs test/types.test.mjs test/knowledge-graph.test.mjs test/usage-index.test.mjs
+        run: node --test test/mira.test.mjs test/catalog.test.mjs test/documentation-origin.test.mjs test/effects.test.mjs test/types.test.mjs test/knowledge-graph.test.mjs test/usage-index.test.mjs test/ci-scope.test.mjs
       - name: Verify generated JavaScript and PHP
         run: |
           node dist/mira.cjs examples/arithmetic.mira js > /tmp/mira-generated.mjs
           node dist/mira.cjs examples/arithmetic.mira php > /tmp/mira-generated.php
           node --check /tmp/mira-generated.mjs
           php -l /tmp/mira-generated.php
-      - name: Measure Mira-to-JS and Mira-to-PHP transpilation
-        run: node scripts/benchmark.mjs
-      - name: Measure checked Mira knowledge graph on JS and PHP
-        run: node scripts/benchmark-knowledge.mjs
-      - name: Profile generated Mira graph stages and edge order
-        run: node scripts/profile-knowledge.mjs
-      - name: Compare indexed and scan reachability
-        run: node scripts/profile-knowledge-indexed.mjs
       - name: Publish generated reference and provenance
         uses: actions/upload-artifact@v4
         with:
@@ -45,16 +43,10 @@ jobs:
             docs/reference/
             docs/documentation-origin.md
           if-no-files-found: error
-      - name: Keep per-run timing results
+      - name: Keep compiler build timing
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mira-timings
-          path: |
-            dist/build-metrics.json
-            dist/benchmark-results.json
-            dist/knowledge/benchmark.json
-            dist/knowledge/pilot.json
-            dist/knowledge/profile.json
-            dist/knowledge/indexed-profile.json
+          name: mira-build-timings
+          path: dist/build-metrics.json
           if-no-files-found: warn

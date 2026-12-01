@@ -132,6 +132,10 @@
     "docs/studio-previews.md": {
       "kind": "ai_assisted",
       "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
+    },
+    "docs/ci.md": {
+      "kind": "ai_assisted",
+      "note": "Consolidamento CI e misurazioni dei workflow documentati durante lo sviluppo assistito."
     }
   },
   "generatedSections": {

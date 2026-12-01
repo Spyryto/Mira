@@ -5,6 +5,7 @@ import {resolve,extname,sep} from 'node:path';
 import assert from 'node:assert/strict';
 import {expectEditorSource,replaceEditorSource} from './studio-editor-input.mjs';
 const base=resolve('dist/studio'),out=resolve('dist/studio-screenshots');
+const captureScreenshots=process.env.MIRA_CAPTURE_SCREENSHOTS!=='false';
 await mkdir(out,{recursive:true});
 const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json'};
 const server=createServer(async(req,res)=>{
@@ -50,7 +51,7 @@ try{
   assert.equal(await page.locator('#active-project').isVisible(),true);
   assert.equal(await page.locator('#active-project').textContent(),'Workspace iniziale');
   if(name==='desktop')assert.ok(await page.locator('.cm-editor').evaluate(e=>e.getBoundingClientRect().width)>oldWidth);
-  await page.screenshot({path:resolve(out,name+'-ide-focus.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-focus.png'),fullPage:true});
   await page.locator('#focus-mode').click();
   assert.deepEqual(await page.locator('#workspace-tree,#inspector-panel').evaluateAll(nodes=>nodes.map(n=>n.open)),disclosure);
   assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')&&window.originalApi===document.querySelector('#api-search')),true);
@@ -106,19 +107,19 @@ try{
    assert.equal(comparison.editor,true,palette+' editor identity');
    assert.ok(comparison.ratios.every(x=>x>=4.5),palette+' editor contrast '+comparison.ratios.join(','));
    assert.deepEqual(await page.locator('.cm-content > .cm-line').allTextContents(),cozySource);
-   if(['Prisma','Laguna','Grafite','Bosco'].includes(palette))await page.screenshot({path:resolve(out,name+'-ide-cozy-'+palette.toLowerCase()+'.png'),fullPage:true});
+   if(['Prisma','Laguna','Grafite','Bosco'].includes(palette))if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-cozy-'+palette.toLowerCase()+'.png'),fullPage:true});
   }
   await page.locator('#studio-theme').selectOption('Lichene');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.themeFamily),'lichen');
   assert.equal(await page.locator('#download-source').evaluate(n=>getComputedStyle(n).backgroundImage),'none');
   assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
   assert.deepEqual(await page.locator('.cm-content > .cm-line').allTextContents(),cozySource);
-  await page.screenshot({path:resolve(out,name+'-ide-lichene.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-lichene.png'),fullPage:true});
   await page.locator('#studio-theme').selectOption('Notturno');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.themeFamily),'cozy');
   assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
-  await page.screenshot({path:resolve(out,name+'-ide-notturno.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-notturno.png'),fullPage:true});
   await page.reload();await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.equal(await page.locator('#studio-theme').inputValue(),'Notturno');
   assert.equal(await page.locator('#code-font-size').inputValue(),'20');
@@ -144,7 +145,7 @@ try{
   assert.equal(await page.locator('#inspect .mira-signature-type').first().evaluate(e=>getComputedStyle(e).fontStyle),'normal');
   if(name==='phone')await page.locator('#workspace-tree > summary').click();
   await page.evaluate(()=>scrollTo(0,0));
-  await page.screenshot({path:resolve(out,name+'-ide.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide.png'),fullPage:true});
   const editor=page.locator('.cm-content');
   // Normal Tab/Shift+Tab must not move focus. Test the actual document, not only DOM focus.
   await editor.click();
@@ -180,7 +181,7 @@ try{
   await page.locator('.cm-tooltip-autocomplete').waitFor();
   assert.match(await page.locator('.cm-tooltip-autocomplete').textContent(),/collect:with:/);
   console.log(name+' completion observed after typing four characters: '+(performance.now()-completionStart).toFixed(1)+' ms');
-  await page.screenshot({path:resolve(out,name+'-ide-completion.png')});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-completion.png')});
   await editor.press('Enter');await page.waitForFunction(()=>document.querySelector('.cm-content').textContent.includes('collect: items'));
   await page.waitForFunction(()=>window.getSelection()?.toString()==='items');
   await editor.press('Tab');
@@ -192,7 +193,7 @@ try{
   await page.locator('#status').filter({hasText:'Unexpected character'}).waitFor();
   await page.locator('.cm-lintRange-error').waitFor();
   assert.match(await page.locator('#inspect').textContent(),/Ultima analisi valida/);
-  await page.screenshot({path:resolve(out,name+'-ide-error.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-error.png'),fullPage:true});
   await editor.fill('result = 1 + "a";');
   await page.locator('#status').filter({hasText:'Type check'}).waitFor();
   await page.locator('.cm-lintRange-error').waitFor();
@@ -206,7 +207,7 @@ try{
   const choices=await list.textContent();
   assert.match(choices,/hours/);assert.match(choices,/rate/);assert.match(choices,/client/);
   assert.doesNotMatch(choices,/note/);assert.doesNotMatch(choices,/collect:with:/);
-  await page.screenshot({path:resolve(out,name+'-ide-record-fields.png'),fullPage:false});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-record-fields.png'),fullPage:false});
   await editor.press('Escape');
   await editor.pressSequentially('ho');
   await list.waitFor();await page.waitForFunction(()=>document.querySelector('.cm-tooltip-autocomplete')?.textContent.includes('hours'));
@@ -220,7 +221,7 @@ try{
   await editor.press('Control+End');await editor.press('Control+Space');
   await list.waitFor();await page.waitForFunction(()=>document.querySelector('.cm-tooltip-autocomplete')?.textContent.includes('name'));
   assert.match(await list.textContent(),/Text/);
-  await page.screenshot({path:resolve(out,name+'-ide-nested-fields.png'),fullPage:false});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-nested-fields.png'),fullPage:false});
   await editor.press('Escape');
   await editor.fill('add: a number (Number), and: b (Number) -> Number = a number + b;\nresult = add: 1, and: 2;');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
@@ -228,12 +229,12 @@ try{
   await page.locator('#symbols button',{hasText:'add:and:'}).click();
   assert.deepEqual(await page.locator('#inspect .mira-signature em').allTextContents(),['a number','b']);
   assert.match(await page.locator('#inspect .mira-signature').textContent(),/add: a number \(Number\), and: b \(Number\) → Number/);
-  await page.screenshot({path:resolve(out,name+'-ide-named-signature.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-named-signature.png'),fullPage:true});
   await editor.click();await editor.press('Control+End');await editor.press('Enter');await editor.pressSequentially('ad');
   await page.locator('.cm-tooltip-autocomplete .mira-completion-signature em').first().waitFor();
   assert.deepEqual(await page.locator('.cm-tooltip-autocomplete .mira-completion-signature em').allTextContents(),['a number','b']);
   assert.equal(await page.locator('.cm-tooltip-autocomplete li').first().evaluate(li=>Boolean(li.querySelector('.cm-completionLabel').compareDocumentPosition(li.querySelector('.mira-completion-signature')) & Node.DOCUMENT_POSITION_FOLLOWING)),true);
-  await page.screenshot({path:resolve(out,name+'-ide-named-completion.png'),fullPage:false});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-named-completion.png'),fullPage:false});
   await editor.press('Escape');
   await editor.fill('double: amount (Number) -> Number = amount * 2;');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
@@ -246,7 +247,7 @@ try{
   await editor.fill('double: amount (Number) -> Number = am');
   await editor.press('Control+End');await editor.press('Control+Space');
   await list.waitFor();await page.waitForFunction(()=>document.querySelector('.cm-tooltip-autocomplete')?.textContent.includes('amount'));
-  await page.screenshot({path:resolve(out,name+'-ide-lexical-completion.png'),fullPage:false});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-lexical-completion.png'),fullPage:false});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   await editor.press('Escape');
   if(name==='phone'&&!(await page.locator('#workspace-tree').evaluate(e=>e.open)))await page.locator('#workspace-tree > summary').click();
@@ -267,7 +268,7 @@ try{
   await replaceEditorSource(page,'programma.mira','double: amount (Number) -> Number = am','module App;\ninterface\nresult;\nimport Music / I');
   await editor.press('Control+End');await editor.press('Control+Space');
   await list.waitFor();await page.waitForFunction(()=>document.querySelector('.cm-tooltip-autocomplete')?.textContent.includes('Music / Intervals'));
-  await page.screenshot({path:resolve(out,name+'-ide-module-completion.png'),fullPage:false});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-module-completion.png'),fullPage:false});
   await editor.press('Escape');
   const app='module App;\ninterface\nresult;\nimport Music / Intervals { octave; transpose: by: ; };\nimplementation\nresult = transpose: 60, by: octave;';
   await editor.fill(app);
@@ -277,7 +278,7 @@ try{
   assert.equal(await page.locator('#symbols button',{hasText:'secret'}).count(),0);
   await page.getByRole('button',{name:'Esegui',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='72');
-  await page.screenshot({path:resolve(out,name+'-ide-multifile.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-multifile.png'),fullPage:true});
   await page.reload();
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.match(await page.locator('.cm-content').textContent(),/transpose: 60/);
@@ -460,7 +461,7 @@ try{
   await page.locator('#lab-density').selectOption('Comoda');
   assert.ok(await sink.locator('.mira-ui-column').first().evaluate(n=>parseFloat(getComputedStyle(n).gap))>compactGap);
   assert.equal(await field.inputValue(),'Armonia');
-  await page.screenshot({path:resolve(out,name+'-kitchen-lichene.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-kitchen-lichene.png'),fullPage:true});
   await page.locator('#lab-theme').selectOption('Bosco');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.cozyPreset),'Bosco');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),'dark');
@@ -471,7 +472,7 @@ try{
   await page.locator('#files button').last().click();
   assert.equal(await page.locator('#files button.selected').textContent(),'Music/Intervals.mira');
   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),snapshot);
-  await page.screenshot({path:resolve(out,name+'-ide-widget-lab.png'),fullPage:true});
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-widget-lab.png'),fullPage:true});
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}

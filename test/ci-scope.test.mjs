@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {classify} from '../scripts/ci-scope.mjs';
+const full={sdk:true,ui_comparison:true,screenshots:true};
+
+test('IDE-only change does not rebuild SDK or measure independent comparison',()=>{
+ assert.deepEqual(classify(['studio/ide/ide.html','studio/app.js','studio/examples.js','docs/studio-ide.md','scripts/studio-ide-check.mjs','scripts/test-ide-workspace.mjs']),{sdk:false,ui_comparison:false,screenshots:true});
+});
+test('shared host, unknown paths and CI changes run full checks',()=>{
+ for(const path of ['studio/ui-host.js','package.json','runtime/js/typed-data.js','new-component.js','.github/workflows/ci.yml','scripts/ci-scope.mjs']){
+  assert.deepEqual(classify([path]),full,path);
+ }
+ assert.deepEqual(classify(['studio/ide/ide.html','runtime/js/typed-data.js']),full);
+});
+test('compiler changes keep correctness checks but omit routine screenshots',()=>{
+ assert.deepEqual(classify(['src/mira/Main.hx']),{sdk:true,ui_comparison:true,screenshots:false});
+});
+test('comparison fixture remains covered; docs changes preserve screenshots',()=>{
+ assert.deepEqual(classify(['studio/ide/kitchen-view.mira']),{sdk:false,ui_comparison:true,screenshots:true});
+ assert.deepEqual(classify(['docs/studio-ide.md']),{sdk:false,ui_comparison:false,screenshots:true});
+});
+test('non-PR events and unavailable or empty diffs fail open',()=>{
+ for(const event of ['push','workflow_dispatch','schedule'])assert.deepEqual(classify(['studio/ide/ide.html'],event),full);
+ for(const paths of [null,undefined,[]])assert.deepEqual(classify(paths),full);
+});

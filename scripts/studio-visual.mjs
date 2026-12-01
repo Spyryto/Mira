@@ -5,6 +5,7 @@ import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import assert from 'node:assert/strict';
 const base=resolve('dist/studio'), out=resolve('dist/studio-screenshots');
+const captureScreenshots=process.env.MIRA_CAPTURE_SCREENSHOTS!=='false';
 await mkdir(out,{recursive:true});
 const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=createServer(async(req,res)=>{
@@ -24,7 +25,7 @@ try{
   try{
    await page.goto(url);
    await page.locator('#source').waitFor();
-   await page.screenshot({path:resolve(out,name+'-editor.png'),fullPage:true});
+   if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-editor.png'),fullPage:true});
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
    assert.equal(overflow,false,name+' home horizontal overflow');
    await page.locator('#tab-reference').click();
@@ -38,7 +39,7 @@ try{
    assert.ok(await page.locator('.reference-example-card').count()>0);
    assert.equal(await page.locator('.reference-example-card').first().locator('.reference-meta span').first().textContent(),'GUI',name+' semantic search ranking');
    await page.locator('.reference-search').scrollIntoViewIfNeeded();
-   await page.screenshot({path:resolve(out,name+'-examples.png'),fullPage:false});
+   if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-examples.png'),fullPage:false});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,name+' guide horizontal overflow');
    if(name==='phone'){
      await page.locator('.reference-search').fill('');
@@ -52,7 +53,7 @@ try{
      await page.getByText('Apri lib/gui.mira',{exact:true}).click();
      assert.ok(await page.locator('#reference details').filter({has:page.getByText('Apri lib/gui.mira',{exact:true})}).locator('pre').textContent().then(t=>t.includes('column: items')));
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'quickstart horizontal overflow');
-     await page.screenshot({path:resolve(out,name+'-quickstart.png'),fullPage:false});
+     if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-quickstart.png'),fullPage:false});
      page.once('dialog',d=>d.accept());
      await page.getByRole('button',{name:'Prova nell’editor'}).first().click();
      assert.match(await page.locator('#source').inputValue(),/hours = 3/);
@@ -97,7 +98,7 @@ try{
     assert.equal(record.element.selector,'#tab-inspector');
     assert.equal(record.viewport.width,width);
     assert.equal(record.viewport.height,height);
-    await feedbackPage.screenshot({path:resolve(out,name+'-atelier-feedback.png')});
+    if(captureScreenshots) await feedbackPage.screenshot({path:resolve(out,name+'-atelier-feedback.png')});
     await host.locator('#close').click();
     await host.locator('#pick').click();
     await feedbackPage.keyboard.press('Escape');
@@ -168,7 +169,7 @@ try{
       assert.equal(await feedbackPage.locator('#scene-nodes .node').last().getAttribute('aria-current'),'true');
       assert.equal(await feedbackPage.locator('#inspector .fold summary').first().evaluate(el=>getComputedStyle(el).fontSize),'14px');
       assert.deepEqual(await feedbackPage.locator('#inspector .fold summary').first().evaluate(el=>{const css=getComputedStyle(el);return [css.display,css.alignItems,css.paddingTop,css.paddingBottom];}),['flex','center','0px','0px']);
-      await feedbackPage.screenshot({path:resolve(out,name+'-atelier-'+viewport.width+'.png'),fullPage:true});
+      if(captureScreenshots) await feedbackPage.screenshot({path:resolve(out,name+'-atelier-'+viewport.width+'.png'),fullPage:true});
     }
     // Desktop feedback: compare computed surfaces, switch states and unchanged geometry.
     await feedbackPage.setViewportSize({width:1152,height:1299});
@@ -191,7 +192,7 @@ try{
     assert.ok(contrast(light.panel,light.header)>1.65,'light header distinction');
     const workspace=await feedbackPage.evaluate(()=>[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.querySelector('.section-title')).color]);
     assert.ok(contrast(...workspace)>=4.5,'workspace title readability');
-    await feedbackPage.screenshot({path:resolve(out,name+'-atelier-blue-light.png'),fullPage:true});
+    if(captureScreenshots) await feedbackPage.screenshot({path:resolve(out,name+'-atelier-blue-light.png'),fullPage:true});
     await themeSelect.selectOption('dark');
     await sw.uncheck();
     const darkOff=await palette();
@@ -204,14 +205,14 @@ try{
     assert.ok(contrast(darkOff.thumb,darkOff.switchTrack)>=3);
     assert.ok(contrast(darkOn.thumb,darkOn.switchTrack)>=3);
     assert.notEqual(darkOn.switchTrack,darkOff.switchTrack);
-    await feedbackPage.screenshot({path:resolve(out,name+'-atelier-dark.png'),fullPage:true});
+    if(captureScreenshots) await feedbackPage.screenshot({path:resolve(out,name+'-atelier-dark.png'),fullPage:true});
     await themeSelect.selectOption('dark-inset');
     const inset=await palette();
     assert.ok(lum(inset.field)<lum(inset.panel));
     assert.ok(lum(inset.border)<lum(darkOff.border));
     assert.equal(inset.switchTrack,darkOn.switchTrack);
     assert.deepEqual([inset.width,inset.height],[darkOn.width,darkOn.height]);
-    await feedbackPage.screenshot({path:resolve(out,name+'-atelier-dark-inset.png'),fullPage:true});
+    if(captureScreenshots) await feedbackPage.screenshot({path:resolve(out,name+'-atelier-dark-inset.png'),fullPage:true});
     await themeSelect.selectOption('light');
     await feedbackPage.setViewportSize({width,height});
     assert.deepEqual(feedbackErrors,[],'Atelier uncaught JavaScript errors');
@@ -219,11 +220,11 @@ try{
    }
    await page.goto(url+'theme-native-lab.html');
    await page.locator('#theme-preview .mira-ui-button').first().waitFor();
-   await page.screenshot({path:resolve(out,name+'-widgets.png'),fullPage:true});
+   if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-widgets.png'),fullPage:true});
    if(name==='phone'||name==='desktop'){
     for(const route of ['type-lab','grammar-lab','host-module-lab','module-explorer','projection-lab','lesson-import','persistent-ledger','effects-demo','gui-benchmark','theme-lab','laboratory','design-notes']){
      await page.goto(url+route+'.html');
-     await page.screenshot({path:resolve(out,name+'-'+route+'.png'),fullPage:false});
+     if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-'+route+'.png'),fullPage:false});
      if(['type-lab','grammar-lab','module-explorer','host-module-lab'].includes(route))assert.ok((await page.locator('textarea#source').boundingBox()).height>=180,name+' '+route+' editor too short');
      if(route==='gui-benchmark')assert.equal(await page.evaluate(()=>{const b=document.body.getBoundingClientRect();return Math.abs(b.left-(innerWidth-b.right))<=2&&getComputedStyle(document.body).backgroundColor===getComputedStyle(document.documentElement).backgroundColor;}),true,name+' benchmark centered and coordinated');
     }

@@ -27,6 +27,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Determine affected checks
+        id: scope
+        run: node scripts/ci-scope.mjs
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -47,9 +50,10 @@ jobs:
           npm install --prefix dist/ui-comparison-deps --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @picocss/pico@2.1.1 beercss@5.0.3 bulma@1.0.4
           node scripts/build-ui-comparison.mjs
       - name: Capture UI framework comparison and measure actual updates
+        if: steps.scope.outputs.ui_comparison == 'true'
         run: node scripts/ui-comparison-check.mjs
       - name: Upload UI comparison report and screenshots
-        if: always()
+        if: always() && steps.scope.outputs.ui_comparison == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: mira-ui-comparison
@@ -70,6 +74,8 @@ jobs:
           node scripts/test-ide-workspace.mjs
           node scripts/test-studio-desktop.mjs
       - name: Verify CodeMirror editing and diagnostics
+        env:
+          MIRA_CAPTURE_SCREENSHOTS: ${{ steps.scope.outputs.screenshots }}
         run: node scripts/studio-ide-check.mjs
       - name: Build pinned historical Studio editions
         run: node scripts/studio-archives.mjs
@@ -78,9 +84,11 @@ jobs:
       - name: Verify central documentation and Evolution Atlas
         run: node scripts/test-evolution-docs.mjs
       - name: Responsive Studio screenshots and UX checks
+        env:
+          MIRA_CAPTURE_SCREENSHOTS: ${{ steps.scope.outputs.screenshots }}
         run: node scripts/studio-visual.mjs
       - name: Upload responsive Studio screenshots
-        if: always()
+        if: always() && steps.scope.outputs.screenshots == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: mira-studio-screenshots

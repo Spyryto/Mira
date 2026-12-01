@@ -1,0 +1,87 @@
+name: Mira performance and knowledge profiling
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'lib/**'
+      - 'runtime/**'
+      - 'examples/**'
+      - 'docs/knowledge/**'
+      - 'test/fixtures/**'
+      - 'build*.hxml'
+      - 'package.json'
+      - 'scripts/build.mjs'
+      - 'scripts/benchmark.mjs'
+      - 'scripts/benchmark-knowledge.mjs'
+      - 'scripts/profile-knowledge*.mjs'
+      - 'scripts/knowledge-runner.mjs'
+      - '.github/workflows/performance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'lib/**'
+      - 'runtime/**'
+      - 'examples/**'
+      - 'docs/knowledge/**'
+      - 'test/fixtures/**'
+      - 'build*.hxml'
+      - 'package.json'
+      - 'scripts/build.mjs'
+      - 'scripts/benchmark.mjs'
+      - 'scripts/benchmark-knowledge.mjs'
+      - 'scripts/profile-knowledge*.mjs'
+      - 'scripts/knowledge-runner.mjs'
+      - '.github/workflows/performance.yml'
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: '4.3.7'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Build Haxe and measure compiler duration
+        run: npm run build
+      - name: Measure Mira-to-JS and Mira-to-PHP transpilation
+        run: node scripts/benchmark.mjs
+      - name: Measure checked Mira knowledge graph on JS and PHP
+        run: node scripts/benchmark-knowledge.mjs
+      - name: Profile generated Mira graph stages and edge order
+        run: node scripts/profile-knowledge.mjs
+      - name: Compare indexed and scan reachability
+        run: node scripts/profile-knowledge-indexed.mjs
+      - name: Record measured revision
+        if: always()
+        run: mkdir -p dist && git rev-parse HEAD > dist/benchmark-revision.txt
+      - name: Keep performance results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mira-timings
+          path: |
+            dist/benchmark-revision.txt
+            dist/build-metrics.json
+            dist/benchmark-results.json
+            dist/knowledge/benchmark.json
+            dist/knowledge/pilot.json
+            dist/knowledge/profile.json
+            dist/knowledge/indexed-profile.json
+          if-no-files-found: warn
