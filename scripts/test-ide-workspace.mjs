@@ -322,3 +322,18 @@ for(const item of checkedExamples.filter(e=>typeof e.ideChecked==='boolean')){
 assert.equal(ideExampleSupported({source:'x',host:'studio/host.json',expect:{kind:'ui'},ideChecked:true}),true);
 assert.equal(ideExampleSupported({source:'x',expect:{kind:'result'},ideChecked:false}),false);
 console.log('Verified shared SDK GUI contract, typed alert, and compiler-gated IDE catalog.');
+
+
+// The token panel is an ordinary checked Mira composition, independent of the browser.
+const tokenFixture=layoutSource+'\ntoken demo = ide token inspector: {status: "Token 1–1 di 1", rows: ["1:1 · Identifier · example"], previousEnabled: false, nextEnabled: true}, command: {name (Text) | name};';
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(tokenFixture,target,layoutHost,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+}
+const lexed=c.MiraStudioCompiler.tokens('result = 1 + "text";');
+assert.equal(lexed.ok,true);
+const lexRows=JSON.parse(lexed.output);
+assert.ok(lexRows.some(t=>t.value==='result'&&t.line===1&&t.column===1));
+assert.ok(lexRows.some(t=>t.value==='text'));
+assert.equal(c.MiraStudioCompiler.tokens('result = "unterminated').ok,false);
+assert.equal(c.MiraStudioCompiler.compile('result = 1 + "text";','js',checkedConsoleHostJson,false,null,true).ok,false);

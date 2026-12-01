@@ -12,7 +12,7 @@ import {checkedGuiHostJson,checkedConsoleHostJson} from '../../dist/studio/check
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
-import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command} from '../../dist/ide/ide-layout.js';
+import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
@@ -272,11 +272,15 @@ function analyze(view){
  session=ide_document_changed(session);detachExecution();renderBuild();
  clearTimeout(timer);
  latestAst=null;astTree=null;$('ide-ast').textContent='Analisi…';
+ invalidateTokens();
  const rev=session.revision,source=view.state.doc.toString();
  inspected=inspected.filter(item=>item.kind!=='property'&&item.origin!=='Scope lessicale verificato'&&item.origin!=='Contesto con segnaposto');
  refreshInspector();
  $('status').textContent='Analisi…';$('status').className='status';
- timer=setTimeout(()=>worker.postMessage({revision:rev,source,modules:moduleJson(),host:hostJson()}),220);
+ timer=setTimeout(()=>{
+  worker.postMessage({revision:rev,source,modules:moduleJson(),host:hostJson()});
+  requestTokens();
+ },220);
 }
 const extensions=[
  basicSetup,syntax,autocompletion({override:[complete],activateOnTyping:true,addToOptions:[{position:90,render:option=>{if(!option.rich)return null;const span=document.createElement('span');span.className='mira-completion-signature';appendSignature(span,option.rich,true);return span}}]}),keymap.of(completionKeymap),indentUnit.of('  '),keymap.of([indentWithTab]),
@@ -315,6 +319,7 @@ fontSelect.onchange=()=>{
 function position(line,column){if(!Number.isInteger(line)||line<1||line>editor.state.doc.lines||!Number.isInteger(column))return null;const l=editor.state.doc.line(line);return Math.min(l.to,l.from+Math.max(0,column-1))}
 worker.onmessage=({data})=>{
  if(data.kind==='build'){receiveBuild(data);return;}
+ if(data.kind==='tokens'){receiveTokens(data);return;}
  if(data.kind==='scope'){
    const done=pendingScopes.get(data.request);pendingScopes.delete(data.request);
    if(done)done(data.checked.ok?JSON.parse(data.checked.output):null);return;
@@ -405,6 +410,51 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
   }
  }
  $('ast-details').ontoggle=()=>{if($('ast-details').open&&latestAst)renderCurrentAst();};
+
+ // Token report belongs to the active editor revision. The GUI is a normal
+ // Mira view; the host only requests, pages and normalizes compiler data.
+ const tokenPageSize=50,emptyTokens=status=>({status,rows:[],previousEnabled:false,nextEnabled:false});
+ let tokenReport=null,tokenRevision=-1,tokenPage=0;
+ const tokenView=globalThis.MiraUiHost.createUiHost(document,$('token-inspector'),console.error)
+  .renderState(model=>ide_token_inspector__command(model,tokenCommand),emptyTokens('Apri per analizzare il sorgente.'));
+ const tokenDisclosure=$('token-inspector').querySelector('details');
+ function invalidateTokens(){
+  tokenReport=null;tokenRevision=-1;tokenPage=0;
+  tokenView.dispatch(()=>emptyTokens('Analisi da aggiornare.'));
+ }
+ function requestTokens(){
+  if(!tokenDisclosure.open||!$('inspector-panel').open||tokenRevision===session.revision)return;
+  tokenRevision=session.revision;
+  tokenView.dispatch(()=>emptyTokens('Analisi lessicale…'));
+  worker.postMessage({kind:'tokens',revision:tokenRevision,source:editor.state.doc.toString()});
+ }
+ function receiveTokens(data){
+  if(data.revision!==session.revision||data.revision!==tokenRevision)return;
+  if(!data.tokens.ok){tokenView.dispatch(()=>emptyTokens('Errore lessicale: '+data.tokens.message));return;}
+  try{tokenReport=JSON.parse(data.tokens.output);}
+  catch{tokenView.dispatch(()=>emptyTokens('Report del lexer non leggibile.'));return;}
+  tokenPage=0;renderTokenPage();
+ }
+ function renderTokenPage(){
+  if(!tokenReport)return;
+  const total=tokenReport.length,start=tokenPage*tokenPageSize,end=Math.min(start+tokenPageSize,total);
+  const rows=tokenReport.slice(start,end).map(t=>{
+   const value=JSON.stringify(t.value)??'';
+   return t.line+':'+t.column+' · '+t.kind+' · '+(value.length>240?value.slice(0,240)+'… (anteprima)':value);
+  });
+  tokenView.dispatch(()=>({status:total?'Token '+(start+1)+'–'+end+' di '+total:'Nessun token.',rows,previousEnabled:tokenPage>0,nextEnabled:end<total}));
+ }
+ function tokenCommand(command){
+  if(tokenReport){
+   if(command==='previous'&&tokenPage>0)tokenPage--;
+   if(command==='next'&&(tokenPage+1)*tokenPageSize<tokenReport.length)tokenPage++;
+   renderTokenPage();
+  }
+  return command;
+ }
+ tokenDisclosure.addEventListener('toggle',requestTokens);
+ $('inspector-panel').addEventListener('toggle',requestTokens);
+
  // A single authoritative session. The renderer receives a projection,
  // never a second mutable copy of the application state.
  const buildActions=Object.freeze({compile:()=>requestBuild('compile'),run:()=>requestBuild('run'),
