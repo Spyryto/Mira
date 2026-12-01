@@ -135,6 +135,12 @@ try{
       assert.equal(await flatIcons.count(),2);
       assert.equal(await flatIcons.first().evaluate(el=>{const b=el.getBoundingClientRect();return Math.abs(b.width-b.height)<=1;}),true);
       assert.equal(await feedbackPage.locator('.demo-flat-toolbar .btn:has(svg):not(.icon)').count(),1);
+      const flatLayout=await feedbackPage.locator('.flat-toolbar').last().evaluate(bar=>{
+        const buttons=[...bar.querySelectorAll('button')],r=buttons.map(b=>b.getBoundingClientRect()),css=getComputedStyle(bar);
+        return {gap:css.gap,padding:css.padding,adjacent:r.every((b,i)=>!i||Math.abs(b.left-r[i-1].right)<1||b.top>r[i-1].top),margin:getComputedStyle(buttons[0]).margin};
+      });
+      assert.deepEqual(flatLayout,{gap:'0px',padding:'0px',adjacent:true,margin:'0px'});
+
 
       const sortButtons=feedbackPage.locator('[data-sortable] .sort-head');
       const sortHeaders=feedbackPage.locator('[data-sortable] th');
@@ -181,7 +187,11 @@ try{
     const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
     await themeSelect.selectOption('light');
     const light=await palette();
-    assert.ok(contrast(light.panel,light.header)>1.18,'light header distinction');
+    assert.equal(light.header,'rgb(179, 197, 211)');
+    assert.ok(contrast(light.panel,light.header)>1.65,'light header distinction');
+    const workspace=await feedbackPage.evaluate(()=>[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.querySelector('.section-title')).color]);
+    assert.ok(contrast(...workspace)>=4.5,'workspace title readability');
+    await feedbackPage.screenshot({path:resolve(out,name+'-atelier-blue-light.png'),fullPage:true});
     await themeSelect.selectOption('dark');
     await sw.uncheck();
     const darkOff=await palette();
