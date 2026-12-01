@@ -3,7 +3,7 @@
   'use strict';
   const key = 'atelier-feedback:v1:' + location.pathname;
   const host = document.createElement('atelier-feedback');
-  host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
+  host.style.cssText = 'all:initial;font:14px/1.45 system-ui,sans-serif;color:#233344;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
   const root = host.attachShadow({mode:'open'});
   root.innerHTML = '<style>' +
     ':host{font:14px/1.45 system-ui,sans-serif;color:#233344}' +
@@ -103,7 +103,7 @@
       screen:{width:screen.width,height:screen.height},
       scroll:{x:round(scrollX),y:round(scrollY)},
       point:{x:round(e.clientX),y:round(e.clientY),pointerType:e.pointerType || 'unknown'},
-      element:{selector:selector(el),tag:el.localName,id:el.id||null,classes:Array.from(el.classList),role:el.getAttribute('role'),type:el.getAttribute('type'),label:short(el.getAttribute('aria-label')||labelled?.textContent||semantic),rect:{x:round(b.x),y:round(b.y),width:round(b.width),height:round(b.height)},css:{fontSize:computed.fontSize,lineHeight:computed.lineHeight,padding:computed.padding,border:computed.borderWidth,display:computed.display}}
+      element:{selector:selector(el),clickedSelector:e.target instanceof Element?selector(e.target):null,tag:el.localName,id:el.id||null,classes:Array.from(el.classList),role:el.getAttribute('role'),type:el.getAttribute('type'),label:short(el.getAttribute('aria-label')||labelled?.textContent||semantic),rect:{x:round(b.x),y:round(b.y),width:round(b.width),height:round(b.height)},css:{fontSize:computed.fontSize,lineHeight:computed.lineHeight,padding:computed.padding,border:computed.borderWidth,display:computed.display}}
     };
   }
   pick.addEventListener('click',()=>mode(!selecting));
