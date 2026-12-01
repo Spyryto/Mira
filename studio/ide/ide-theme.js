@@ -9,7 +9,22 @@ const lichen=Object.freeze({
  well:'#edf0e7',track:'#d6e5d4',tabTop:'#d8e9d8',tabBottom:'#d8e9d8',edge:'#a9b5a7',
  light:'#ffffff',shadow:'#263c321c',contact:'#263c3210',knob:'#fafbf5',knobEdge:'#a9b5a7',textShadow:'none'
 });
+const atelierNames={'Atelier':'light','Atelier scuro':'dark','Atelier scuro incassato':'dark-inset'};
 export function applyIdeTheme(root,name){
+ if(root===document.documentElement && !document.body.classList.contains('ide-theme-lab')){
+  const atelier=Object.hasOwn(atelierNames,name);
+  document.body.classList.toggle('ide-atelier',atelier);
+  document.body.classList.toggle('ide-cozy',!atelier);
+  if(atelier){
+   // Remove only palette/typography declarations; keep density and editor state.
+   for(const key of Array.from(root.style))if(key.startsWith('--')&&!key.startsWith('--density-')&&key!=='--code-font-size')root.style.removeProperty(key);
+   root.style.removeProperty('font-family');root.style.removeProperty('color-scheme');
+   root.dataset.themeFamily='atelier';root.dataset.theme=atelierNames[name];
+   delete root.dataset.cozyPreset;return name;
+  }
+  delete root.dataset.theme;
+ }
+
  const cozy=globalThis.MiraCozyTheme;
  const index=Math.max(0,cozy.presets.findIndex(p=>p[0]===name));
  const preset=cozy.presets[index];

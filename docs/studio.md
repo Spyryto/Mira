@@ -557,3 +557,8 @@ Revisione del contrasto a 1152 × 1299 CSS px: le superfici di intestazioni e to
 ### Atelier 0.5 — palette e flat toolbar
 
 La palette del tema Chiaro adotta i colori campionati dagli screenshot di revisione (JPEG, quindi approssimati): workspace blu ardesia `#536387`, testate `#b3c5d3`, superfici secondarie `#d0dbe1`, pannelli bianchi. Testo esterno ai pannelli chiaro e colori di stato più profondi per mantenere leggibilità. Token distinti per header, toolbar, superfici secondarie e testo workspace. Il tema Scuro e Scuro · Incassato mantengono le palette precedenti. `.toolbar.flat-toolbar` è una variante riutilizzabile senza padding/gap/margini fra i pulsanti; conserva geometria, hover, focus e bordo esterno, evitando separatori obbligatori. Non si applica alle toolbar ordinarie. Verifiche browser sulla contiguità dei pulsanti, contrasto del titolo e colore delle superfici. La resa sul monitor reale richiede revisione visuale.
+
+
+### Atelier 0.5 — stile predefinito di Studio
+
+IDE e Workbench adottano la palette approvata di Atelier (workspace ardesia, testate azzurre, pannelli bianchi, accento blu, raggi di 6 px). `atelier-tokens.css` è l'unica fonte dei token anche per il Widget Lab; `studio-atelier.css` adatta il DOM esistente, senza sostituire CodeMirror o il renderer. Il Workbench usa il tema chiaro; l'IDE offre anche Scuro e Scuro incassato. Cozy e Lichene restano alternative sperimentali nell'IDE e nei laboratori. La nuova chiave delle preferenze tema migra il default ad Atelier senza modificare progetti o impostazioni del codice. Il materiale è incluso negli asset offline e verificato dai test browser. Nessun cambiamento ai programmi nelle anteprime iframe o agli altri laboratori.

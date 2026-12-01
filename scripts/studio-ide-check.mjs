@@ -80,7 +80,17 @@ try{
   assert.deepEqual(await page.locator('#studio-navigation a').allTextContents(),['Sviluppa','Impara','Conoscenza','Laboratori']);
   await page.evaluate(()=>{window.originalEditor=document.querySelector('.cm-editor');});
   // The actual IDE uses the canonical palette and materials, not lookalike colors.
-  const paletteNames=await page.locator('#studio-theme option').allTextContents();
+  assert.equal(await page.locator('#studio-theme').inputValue(),'Atelier');
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.themeFamily),'atelier');
+  assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(83, 99, 135)');
+  assert.equal(await page.locator('#workspace-tree > summary').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(179, 197, 211)');
+  assert.equal(await page.locator('#download-source').evaluate(e=>getComputedStyle(e).borderRadius),'6px');
+  await page.locator('#studio-theme').selectOption('Atelier scuro incassato');
+  assert.equal(await page.locator('.cm-editor').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(19, 27, 36)');
+  assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
+  await page.locator('#studio-theme').selectOption('Atelier');
+  if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-atelier.png'),fullPage:true});
+  const paletteNames=(await page.locator('#studio-theme option').allTextContents()).slice(3);
   assert.deepEqual(paletteNames,['Prisma','Acqua','Cristallo','Ambra','Salvia','Corallo','Avorio','Laguna','Orchidea','Notturno','Grafite','Bosco','Lichene']);
   const cozySource=await page.locator('.cm-content > .cm-line').allTextContents();
   for(const palette of paletteNames.slice(0,12)){

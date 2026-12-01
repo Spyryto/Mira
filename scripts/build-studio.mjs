@@ -48,6 +48,8 @@ const assets = [
   'mira-theme.css',
   'cozy-palette.js',
   'atelier-lab.html',
+  'atelier-tokens.css',
+  'studio-atelier.css',
   'atelier-feedback.js',
   'theme-lab.html',
   'theme-native-lab.html',

@@ -25,6 +25,9 @@ try{
   try{
    await page.goto(url);
    await page.locator('#source').waitFor();
+   assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(83, 99, 135)');
+   assert.equal(await page.locator('.workspace-heading').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(179, 197, 211)');
+   assert.equal(await page.locator('#compile').evaluate(e=>getComputedStyle(e).borderRadius),'6px');
    if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-editor.png'),fullPage:true});
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
    assert.equal(overflow,false,name+' home horizontal overflow');
