@@ -475,7 +475,9 @@ try{
   await page.locator('#persistence').filter({hasText:'Il file esiste già'}).waitFor();
   await expectEditorSource(page,'Imported.mira','result = 123;');
   await importFile('Broken.mira',[0xff,0xfe]);
-  await page.waitForFunction(()=>document.querySelector('#source-import-command button')?.disabled===false);
+  await page.locator('#persistence').filter({hasText:'Il file non è codificato in UTF-8'}).waitFor();
+  assert.equal(await page.locator('#files button').filter({hasText:'Broken.mira'}).count(),0);
+  assert.equal(await sourceImportButton.isEnabled(),true);
   await expectEditorSource(page,'Imported.mira','result = 123;');
   await page.reload();
   await expectEditorSource(page,'Imported.mira','result = 123;');

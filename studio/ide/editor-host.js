@@ -548,7 +548,10 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
   sourceImportBusy=true;updateSourceImport();
   try{
    if(file.size>1000000)throw Error('File troppo grande (massimo 1 MB).');
-   const source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+   const bytes=await file.arrayBuffer();
+   let source;
+   try{source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}
+   catch{throw Error('Il file non è codificato in UTF-8.');}
    if(!origin||origin.session!==localSession||origin.workspace!==workspace||desktopEnabled||folder||diskBusy)
     throw Error('Il workspace è cambiato durante l’importazione.');
    requireSavedProject();
