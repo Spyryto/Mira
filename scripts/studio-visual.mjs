@@ -101,6 +101,42 @@ try{
     await feedbackPage.keyboard.press('Escape');
     assert.equal(await host.locator('#pick').getAttribute('aria-pressed'),'false');
     assert.equal(await feedbackPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+    // Geometry from iPhone review: test narrow portrait and short landscape.
+    for(const viewport of [{width:375,height:626},{width:724,height:315},{width:1440,height:900}]){
+      await feedbackPage.setViewportSize(viewport);
+      await feedbackPage.locator('#tab-gallery').click();
+      const geometry=await feedbackPage.evaluate(()=>{
+        const rect=id=>document.getElementById(id).getBoundingClientRect();
+        const field=id=>document.getElementById(id).closest('.field').getBoundingClientRect();
+        const select=rect('select-sample'),text=rect('text-sample'),date=rect('date-sample'),time=rect('time-sample');
+        return {heightOK:Math.abs(select.height-text.height)<=1&&Math.abs(date.height-text.height)<=1&&Math.abs(time.height-text.height)<=1,
+          contained:date.right<=field('date-sample').right+1&&time.right<=field('time-sample').right+1,
+          nonOverlap:time.left>=date.right||time.top>=date.bottom,
+          overflow:document.documentElement.scrollWidth>innerWidth+1};
+      });
+      assert.deepEqual(geometry,{heightOK:true,contained:true,nonOverlap:true,overflow:false});
+      await feedbackPage.locator('[data-sortable] .sort-head').nth(3).click();
+      assert.equal(await feedbackPage.locator('[data-sortable] tbody tr').first().locator('td').first().textContent(),'Canale 02');
+      await feedbackPage.locator('[data-sortable] .sort-head').nth(3).click();
+      assert.equal(await feedbackPage.locator('[data-sortable] tbody tr').first().locator('td').first().textContent(),'Canale 01');
+      await feedbackPage.locator('[data-sortable] .sort-head').nth(3).click();
+      // Restore initial sort direction for the next viewport.
+      await feedbackPage.locator('[data-sortable] .sort-head').first().click();
+      await feedbackPage.locator('#file-sample').setInputFiles({name:'demo.txt',mimeType:'text/plain',buffer:Buffer.from('test')});
+      assert.equal(await feedbackPage.locator('#file-name').textContent(),'demo.txt');
+      await feedbackPage.locator('#tab-cms').click();
+      if(viewport.width===724)assert.equal(await feedbackPage.evaluate(()=>{const a=document.querySelector('#cms .cms-layout').children;return a[1].getBoundingClientRect().top>=a[0].getBoundingClientRect().bottom;}),true);
+      await feedbackPage.locator('#cms-title').focus();
+      assert.equal(await feedbackPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+      await feedbackPage.locator('#tab-form').click();
+      assert.equal(await feedbackPage.evaluate(()=>{const el=document.querySelector('#start-date');return el.getBoundingClientRect().right<=el.closest('.field').getBoundingClientRect().right+1;}),true);
+      await feedbackPage.locator('#tab-inspector').click();
+      await feedbackPage.locator('#scene-nodes .node').last().click();
+      assert.equal(await feedbackPage.locator('#scene-nodes .node').last().getAttribute('aria-current'),'true');
+      assert.equal(await feedbackPage.locator('#inspector .fold summary').first().evaluate(el=>getComputedStyle(el).fontSize),'14px');
+      await feedbackPage.screenshot({path:resolve(out,name+'-atelier-'+viewport.width+'.png'),fullPage:true});
+    }
+    await feedbackPage.setViewportSize({width,height});
     }finally{if(feedbackPage!==page)await feedbackPage.close();}
    }
    await page.goto(url+'theme-native-lab.html');
