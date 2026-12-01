@@ -30,7 +30,13 @@ export function decorateStudioHtml(filename,html){
   if(!['index.html','theme-lab.html','theme-native-lab.html','ui-preview.html'].includes(filename)){
     if(!/href=["'](?:\.\/)?styles\.css["']/.test(html))
       html=html.replace('</head>','<link rel="stylesheet" href="./styles.css"></head>');
-    html=html.replace('</head>','<link rel="stylesheet" href="./cozy-labs.css"></head>');
+    html=html.replace('</head>','<link rel="stylesheet" href="./cozy-labs.css"><link rel="stylesheet" href="./atelier-tokens.css"><link rel="stylesheet" href="./mira-atelier.css"><link rel="stylesheet" href="./studio-ui-status.css"></head>');
+    html=html.replace(/<body\b([^>]*)>/i,(_,attrs)=>{
+      // Theme scope, not a component class. Only actual renderer widgets
+      // match the native material; the rest of the lab remains provisional.
+      const scoped=/\bclass=["']/.test(attrs)?attrs.replace(/(\bclass=["'])([^"']*)/,'$1$2 mira-atelier'):attrs+' class="mira-atelier"';
+      return '<body'+scoped+' data-ui-status="provisional"><p class="ui-status-note">Shell provvisoria · widget Mira solo dove il renderer li produce.</p>';
+    });
   }
   if(!html.includes('data-code-language='))return html;
   // Theme demo pages without the Studio CSS need only its syntax rules.

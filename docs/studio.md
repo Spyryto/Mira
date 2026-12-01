@@ -562,3 +562,8 @@ La palette del tema Chiaro adotta i colori campionati dagli screenshot di revisi
 ### Atelier 0.5 — stile predefinito di Studio
 
 IDE e Workbench adottano la palette approvata di Atelier (workspace ardesia, testate azzurre, pannelli bianchi, accento blu, raggi di 6 px). `atelier-tokens.css` è l'unica fonte dei token anche per il Widget Lab; `studio-atelier.css` adatta il DOM esistente, senza sostituire CodeMirror o il renderer. Il Workbench usa il tema chiaro; l'IDE offre anche Scuro e Scuro incassato. Cozy e Lichene restano alternative sperimentali nell'IDE e nei laboratori. La nuova chiave delle preferenze tema migra il default ad Atelier senza modificare progetti o impostazioni del codice. Il materiale è incluso negli asset offline e verificato dai test browser. Nessun cambiamento ai programmi nelle anteprime iframe o agli altri laboratori.
+
+
+### Provenienza della UI
+
+Atelier è ora un materiale dei descrittori GUI esistenti (`mira-atelier.css`), non soltanto una skin dell'IDE. Vedi `docs/theme.md` per l'inventario iniziale. La UI legacy non è promossa per somiglianza visiva: `data-ui-status=provisional` / `mixed` e `studio-ui-status.css` rendono esplicito il debito. Le conversioni a funzioni Mira avvengono per incrementi testati, senza ricreare CodeMirror o inventare nuovi widget.

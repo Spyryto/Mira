@@ -1,0 +1,39 @@
+/* Deliberately neutral, NOT a material. Native adapters remain native.
+   Applied after the old Studio presentation sheets. No behavior changes. */
+html body[data-ui-status=provisional]{background:#e5e7eb;color:#25282d}
+body[data-ui-status=provisional] :is(button,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),textarea):not(.mira-ui-button,.mira-ui-step-button,.mira-ui-input,.mira-ui-slider-input,.mira-ui-toggle-input,.mira-ui-tabs button):not(.cm-content){
+ border:1px solid #969da5;background-color:#f0f1f3;background-image:none;color:#25282d;box-shadow:none;border-radius:6px
+}
+body[data-ui-status=provisional] :is(button[aria-pressed=true],button.active,button.selected):not(.mira-ui-button,.mira-ui-step-button,.mira-ui-input,.mira-ui-slider-input,.mira-ui-toggle-input,.mira-ui-tabs button){background:#c9cdd2;color:#20242a;border-color:#747b84}
+body[data-ui-status=provisional] :is(.workspace-heading,.editor-toolbar,.output-toolbar,.action-bar,.editor-footer,.status,.guide,.lab-card,.lab-entry,.reference-list-item,.reference-example-card,.bench-header,.bench-result-card,.bench-card-head,.ui-preview-heading,.projection-panel,.projection-code,.lesson-import section,.lab section,.explorer .panel,.tabs,.tabs .tab){
+ background:#e5e7eb;color:#25282d;border-color:#969da5;box-shadow:none
+}
+body[data-ui-status=provisional] .tabs .tab.active{background:#fff;border-bottom-color:#636b75;color:#25282d}
+body[data-ui-status=provisional] :is(.masthead,.intro,.directory-heading,.footer) :is(a,p,.eyebrow){color:#343b44}
+body[data-ui-status=provisional] :is(.masthead,.intro,.directory-heading,.footer){color:#25282d}
+body[data-ui-status=provisional] .source-layer #source{background:transparent;border:0}
+body[data-ui-status=provisional].mira-highlight-ready #source,body[data-ui-status=provisional] textarea.lab-source-highlighted{color:transparent!important;background:transparent!important}
+body[data-ui-status=provisional] .status.error{color:#8b2638}
+body[data-ui-status=provisional] .status.busy{color:#805007}
+body[data-ui-status=provisional] .status.ready{color:#12634e}
+body[data-ui-status=provisional] .projection-code button:not([disabled]){background:transparent;color:inherit;box-shadow:none;border-color:transparent}
+body[data-ui-status=provisional] .projection-code button[aria-pressed=true]:not([disabled]){background:#c9cdd2;border-color:#747b84}
+body[data-ui-status=provisional] .ui-status-note{margin:8px 12px;padding:7px 10px;border:1px dashed #7b828b;background:#f0f1f3;color:#30353b;font:12px/1.45 system-ui,sans-serif}
+html:has(>body[data-ui-status=provisional]){background:#e5e7eb}
+body.ide-atelier :is(.editor-panel,.toolbar,.build-toolbar,.document-identity,#project-shelf,#files,#symbols,#inspect,#api-results,#build-panel,.cm-editor,.status,#editing-commands){border-color:#969da5}
+body.ide-atelier :is(.toolbar,.build-toolbar,.status,#editing-commands){background:#e5e7eb;color:#25282d}
+body.ide-atelier[data-ui-status=mixed] :is(button,select,input[type=search]):not(.mira-ui-button,.mira-ui-step-button,.mira-ui-input,.mira-ui-slider-input,.mira-ui-toggle-input,.mira-ui-tabs button){border-color:#969da5;background:#f0f1f3;color:#25282d;box-shadow:none}
+body.ide-atelier[data-ui-status=mixed] :is(button.selected,button[aria-pressed=true]):not(.mira-ui-button,.mira-ui-step-button,.mira-ui-input,.mira-ui-slider-input,.mira-ui-toggle-input,.mira-ui-tabs button){background:#c9cdd2;color:#25282d}
+body.ide-atelier[data-ui-status=mixed] .cm-editor{outline:1px solid #969da5;outline-offset:-1px}
+body.ide-atelier[data-ui-status=mixed] .ui-status-note{color:var(--ui-workspace-text);font-size:12px}
+html[data-theme-family=atelier]:is([data-theme=dark],[data-theme=dark-inset]) body.ide-atelier :is(.toolbar,.build-toolbar,.status,#editing-commands){background:#35383d;color:#eef0f2}
+html[data-theme-family=atelier]:is([data-theme=dark],[data-theme=dark-inset]) body.ide-atelier[data-ui-status=mixed] :is(button,select,input[type=search]):not(.mira-ui-button,.mira-ui-step-button,.mira-ui-input,.mira-ui-slider-input,.mira-ui-toggle-input,.mira-ui-tabs button){background:#35383d;color:#eef0f2;border-color:#8b9098}
+
+/* Studio outer chrome keeps Atelier; unsupported surfaces are neutral. */
+body.workbench-atelier[data-ui-status=provisional]{background:var(--ui-bg)}
+html:has(>body.workbench-atelier[data-ui-status=provisional]){background:var(--ui-bg)}
+body.workbench-atelier[data-ui-status=provisional] :is(.masthead,.intro,.directory-heading,.footer){color:var(--ui-workspace-text)}
+body.workbench-atelier[data-ui-status=provisional] :is(.masthead,.intro,.directory-heading,.footer) :is(a,p,.eyebrow){color:var(--ui-workspace-muted)}
+body.workbench-atelier[data-ui-status=provisional] .workspace{border-color:#969da5}
+body.workbench-atelier[data-ui-status=provisional] .button-compile:hover:not(:disabled){background:#d6d9dd;color:#25282d;filter:none}
+body.ide-atelier[data-ui-status=mixed] .status.error{color:var(--ui-danger)}

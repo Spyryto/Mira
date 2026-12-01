@@ -20,3 +20,14 @@ test('syntax scanners preserve the exact source',()=>{
 test('nominal declaration retains the double-colon operator',()=>{
  assert.ok(tokenizeMira('Lesson :: Number;').some(t=>t.kind==='operator'&&t.text==='::'));
 });
+
+
+test('legacy labs carry explicit provisional provenance, not a fake Mira widget class',()=>{
+ const html='<html><head></head><body class="lab"><button>Native</button></body></html>';
+ const result=decorateStudioHtml('type-lab.html',html);
+ assert.match(result,/data-ui-status="provisional"/);
+ assert.match(result,/studio-ui-status\.css/);
+ assert.match(result,/<button>Native<\/button>/);
+ assert.doesNotMatch(result,/class="mira-ui-button"/);
+ assert.equal(decorateStudioHtml('atelier-lab.html',html),html);
+});

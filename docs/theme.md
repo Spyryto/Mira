@@ -33,3 +33,23 @@ Il campionario affianca ai pannelli IDE una view Mira compilata durante la build
 ### Lichene — affinamento dei widget
 
 Distinzione fra bordo decorativo e bordo funzionale dei controlli, con un token dedicato per Lichene. Verifica numerica del contrasto del contorno del campo rispetto al suo fondo (almeno 3:1), non certificazione WCAG generale. Primario distinguibile anche in hover, focus visibile, target touch da 44 px nel campionario per i comandi e i campi principali. Le tre densità agiscono ora anche sulla geometria del campionario. La view Mira mostra un esempio di validazione del nome vuoto: Applica si abilita/disabilita e conserva l'ultimo nome applicato; non è una validazione generale di moduli né un nuovo widget. Dialogo con nome accessibile, rimozione anche dopo Escape e restituzione del focus al controllo che lo ha aperto. Test reali del ciclo di vita, dello stato e delle dimensioni. Nessun cambiamento alle dodici palette Cozy.
+
+
+## Atelier — materiale nativo e provenienza della UI
+
+`atelier-tokens.css` è la palette canonica; `mira-atelier.css` è la proiezione esplicita sul contratto DOM del renderer (classi `.mira-ui-*`). Nessuna modifica al compilatore, ABI, riconciliazione o specializzazione. L'IDE e il campionario selezionano lo stesso materiale; il kitchen sink rimane una view realmente compilata, e l'anteprima standard monta il materiale Atelier invece di Cozy. Le view non ricevono un nuovo tipo per ragioni estetiche. I temi Cozy/Lichene e i loro laboratori rimangono esperimenti espliciti.
+
+### Provenienza: non confondere materiale e componente
+
+| Area | Stato | Implementazione |
+|---|---|---|
+| Button, input, select, checkbox, slider, toggle, tabs, stepper, LED, disclosure, dialog, layout | Contratto esistente | `lib/gui.mira`, `studio/ui-host.js`, `mira-atelier.css` |
+| Toolbar IDE e layout Workspace/Inspector | Composizione Mira | `lib/gui-components.mira`, `studio/ide/ide-layout.mira` |
+| CodeMirror | Integrazione nativa intenzionale | `editor-host.js`, non un widget Mira |
+| Workspace tree, ricerca API, selettori nativi, output/status, involucro IDE | Adattatori / provvisori | DOM esistente, bordi/superfici neutri; non rinominare classi in `mira-ui-*` |
+| Workbench e shell dei laboratori legacy | Provvisori | `data-ui-status=provisional`, `studio-ui-status.css` |
+| Widget del laboratorio Atelier HTML | Prototipi | `atelier-lab.html`, non automaticamente parte di `lib/gui.mira` |
+
+Regola vincolante per i successivi incrementi: riusare prima le funzioni GUI formalizzate; se mancano, dichiarare il confine e usare una superficie/bordo grigio, non inventare un componente o un materiale locale per mascherarlo. L'ammissione di un nuovo widget richiede contratto, renderer e test; un colore non equivale a consolidamento. CodeMirror non va riscritto per purezza. La marcatura dei laboratori è conservativa a livello di pagina, non un audit di ogni nodo: stili locali residui e migrazione delle singole view restano da verificare. Nessun aggiornamento automatico delle applicazioni storiche archiviate.
+
+Il campionario usa ora i costruttori di `lib/gui.mira` invece di replicare i record per ogni widget; l'unico record esplicito è il pulsante Applica con `enabled` e `update`, combinazione già supportata dal descrittore ma priva di funzione di convenienza. Le toolbar IDE sono già composte in Mira; in Atelier non usano più selettori posizionali per fingere un primario formalizzato. La cornice Workbench resta Atelier, le sue superfici native sono grigie; i laboratori legacy ricevono lo scope del materiale solo per le classi effettivamente prodotte dal renderer.

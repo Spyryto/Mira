@@ -25,8 +25,9 @@ try{
   try{
    await page.goto(url);
    await page.locator('#source').waitFor();
+   assert.equal(await page.locator('body').getAttribute('data-ui-status'),'provisional');
    assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(83, 99, 135)');
-   assert.equal(await page.locator('.workspace-heading').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(179, 197, 211)');
+   assert.equal(await page.locator('.workspace-heading').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(229, 231, 235)');
    assert.equal(await page.locator('#compile').evaluate(e=>getComputedStyle(e).borderRadius),'6px');
    if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-editor.png'),fullPage:true});
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
@@ -229,7 +230,13 @@ try{
      await page.goto(url+route+'.html');
      if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-'+route+'.png'),fullPage:false});
      if(['type-lab','grammar-lab','module-explorer','host-module-lab'].includes(route))assert.ok((await page.locator('textarea#source').boundingBox()).height>=180,name+' '+route+' editor too short');
-     if(route==='gui-benchmark')assert.equal(await page.evaluate(()=>{const b=document.body.getBoundingClientRect();return Math.abs(b.left-(innerWidth-b.right))<=2&&getComputedStyle(document.body).backgroundColor===getComputedStyle(document.documentElement).backgroundColor;}),true,name+' benchmark centered and coordinated');
+     if(route==='gui-benchmark'){
+      const presentation=await page.evaluate(()=>{
+       const b=document.body.getBoundingClientRect();
+       return {centered:Math.abs(b.left-(innerWidth-b.right))<=2,body:getComputedStyle(document.body).backgroundColor,root:getComputedStyle(document.documentElement).backgroundColor};
+      });
+      assert.deepEqual(presentation,{centered:true,body:'rgb(229, 231, 235)',root:'rgb(229, 231, 235)'},name+' benchmark centered and neutral');
+     }
     }
    }
   }catch(error){failures.push(name+': '+error.message);}finally{await page.close();}

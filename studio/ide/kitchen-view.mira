@@ -1,25 +1,28 @@
-# Kitchen sink: real renderer descriptors, independent of theme and IDE state.
+# Real GUI constructors, independent of theme and IDE state.
+import "lib/gui.mira";
+
 kitchen initial = {name: "Hello, Mira!", target: "JavaScript", preview: true, amount: 65, active: true, tab: "Controlli", count: 0, applied: "Nessuno"};
-kitchen view: n = {type: "column", children: [
-  {type: "title", text: "Controlli e stati"},
-  {type: "text", text: "Interagisci con i widget e cambia il materiale: lo stato rimane."},
-  {type: "input", label: "Campo di testo", value: (n ~ name), update: {old, value | update: old, with: {name: value}}},
-  {type: "select", label: "Target", value: (n ~ target), options: ["JavaScript", "PHP"], update: {old, value | update: old, with: {target: value}}},
-  {type: "grid", columns: 2, children: [
-    {type: "checkbox", label: "Anteprima", checked: (n ~ preview), update: {old, value | update: old, with: {preview: value}}},
-    {type: "toggle", label: "Attivo", checked: (n ~ active), update: {old, value | update: old, with: {active: value}}}
-  ]},
-  {type: "slider", label: "Intensità", value: (n ~ amount), update: {old, value | update: old, with: {amount: value}}},
-  {type: "tabs", label: "Sezione", value: (n ~ tab), options: ["Controlli", "Dati", "Opzioni"], update: {old, value | update: old, with: {tab: value}}},
-  {type: "stepper", label: "Contatore", value: (n ~ count), update: {old, value | update: old, with: {count: value}}},
-  {type: "led", text: (n ~ tab)},
-  {type: "text", text: (if ((n ~ name) == "") then "Inserisci un nome per abilitare Applica." else "Nome valido · puoi applicare le modifiche.")},
-  {type: "row", children: [
+kitchen view: n = column: [
+  title: "Controlli e stati",
+  text: "Interagisci con i widget e cambia il materiale: lo stato rimane.",
+  (text input: "Campo di testo", value: (n ~ name), update: {old, value | update: old, with: {name: value}}),
+  (choose: "Target", value: (n ~ target), options: ["JavaScript", "PHP"], update: {old, value | update: old, with: {target: value}}),
+  (grid: 2, children: [
+    (checkbox: "Anteprima", checked: (n ~ preview), update: {old, value | update: old, with: {preview: value}}),
+    (toggle: "Attivo", checked: (n ~ active), update: {old, value | update: old, with: {active: value}})
+  ]),
+  (slider: "Intensità", value: (n ~ amount), update: {old, value | update: old, with: {amount: value}}),
+  (tabs: "Sezione", value: (n ~ tab), options: ["Controlli", "Dati", "Opzioni"], update: {old, value | update: old, with: {tab: value}}),
+  (stepper: "Contatore", value: (n ~ count), update: {old, value | update: old, with: {count: value}}),
+  led: (n ~ tab),
+  text: (if ((n ~ name) == "") then "Inserisci un nome per abilitare Applica." else "Nome valido · puoi applicare le modifiche."),
+  row: [
+    # Existing descriptor: the library has no enabled + update convenience function.
     {type: "button", label: "Applica", enabled: ((n ~ name) != ""), update: {old | update: old, with: {applied: (old ~ name)}}},
-    {type: "button", label: "Ripristina", update: {old | kitchen initial}},
-    {type: "button", label: "Non disponibile", enabled: false, update: {old | old}}
-  ]},
-  {type: "text", text: "Ultimo nome applicato:"},
-  {type: "text", text: (n ~ applied)},
-  {type: "collapsible", label: "Dettagli", initial: false, content: {type: "text", text: "Un contenuto espandibile senza rimontare la view."}}
-]};
+    (button: "Ripristina", update: {old | kitchen initial}),
+    (button: "Non disponibile", enabled: false, on click: {| "disabled"})
+  ],
+  text: "Ultimo nome applicato:",
+  text: (n ~ applied),
+  (collapsible: "Dettagli", initially open: false, content: (text: "Un contenuto espandibile senza rimontare la view."))
+];
