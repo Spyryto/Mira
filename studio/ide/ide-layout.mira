@@ -61,8 +61,8 @@ ide token inspector: model (Token Inspector), command: command ((Text) -> Text) 
   ]);
 
 # Statistics are a checked projection; the legacy editable reducer is separate.
-AST Metric := {label: Text, value: Number};
-AST Stats Row := {name: Text, kind: Text, nodes: Number, calls: Number, hostCalls: Number};
+AST Metric := {label: Text, value: Integer};
+AST Stats Row := {name: Text, kind: Text, nodes: Integer, calls: Integer, hostCalls: Integer};
 AST Stats View := {status: Text, metrics: [AST Metric], definitions: [AST Stats Row]};
 ide ast stats: model (AST Stats View) -> View (AST Stats View) =
   collapsible: "Statistiche AST", initially open: false, content: (column: [

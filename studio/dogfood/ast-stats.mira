@@ -2,12 +2,12 @@
 # No host functions, Dynamic, or second traversal of source code.
 AST Definition Snapshot := {name: Text, kind: Text, kinds: [Text]};
 AST Snapshot := {kinds: [Text], definitions: [AST Definition Snapshot]};
-AST Definition Summary := {name: Text, kind: Text, nodes: Number, calls: Number, hostCalls: Number};
-AST Report := {total: Number, functions: Number, values: Number, calls: Number, hostCalls: Number,
-  binary: Number, sections: Number, hostSections: Number, operatorSections: Number, applies: Number,
+AST Definition Summary := {name: Text, kind: Text, nodes: Integer, calls: Integer, hostCalls: Integer};
+AST Report := {total: Integer, functions: Integer, values: Integer, calls: Integer, hostCalls: Integer,
+  binary: Integer, sections: Integer, hostSections: Integer, operatorSections: Integer, applies: Integer,
   definitions: [AST Definition Summary]};
 
-ast count: wanted (Text), in: kinds ([Text]) -> Number =
+ast count: wanted (Text), in: kinds ([Text]) -> Integer =
   length of: (select: kinds, with: {kind | kind == wanted});
 ast summarize: item (AST Definition Snapshot) -> AST Definition Summary =
   {name: (item ~ name), kind: (item ~ kind), nodes: (length of: (item ~ kinds)),
