@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   verify:
     strategy:
@@ -15,26 +19,40 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: krdlab/setup-haxe@v1
         with:
-          haxe-version: '4.3.7'
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Determine affected checks
+        id: scope
+        run: node scripts/ci-scope.mjs
+      - uses: krdlab/setup-haxe@v1
+        if: steps.scope.outputs.sdk == 'true'
+        with:
+          haxe-version: '4.3.7'
       - uses: shivammathur/setup-php@v2
+        if: steps.scope.outputs.sdk == 'true'
         with:
           php-version: '8.3'
-      - run: npm run build
-      - run: haxe build-php.hxml
-      - run: node scripts/build-sdk.mjs
-      - run: node scripts/test-sdk.mjs
-      - run: npm install --no-save --package-lock=false playwright@1.56.1
-      - if: runner.os == 'Linux'
+      - if: steps.scope.outputs.sdk == 'true'
+        run: npm run build
+      - if: steps.scope.outputs.sdk == 'true'
+        run: haxe build-php.hxml
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/build-sdk.mjs
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/test-sdk.mjs
+      - if: steps.scope.outputs.sdk == 'true'
+        run: npm install --no-save --package-lock=false playwright@1.56.1
+      - if: steps.scope.outputs.sdk == 'true' && runner.os == 'Linux'
         run: npx playwright install --with-deps chromium
-      - if: runner.os == 'Windows'
+      - if: steps.scope.outputs.sdk == 'true' && runner.os == 'Windows'
         run: npx playwright install chromium
-      - run: node scripts/test-sdk-browser.mjs
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/test-sdk-browser.mjs
       - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.sdk == 'true'
         with:
           name: mira-sdk-${{ matrix.os }}
           path: dist/sdk/
