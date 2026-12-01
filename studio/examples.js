@@ -210,3 +210,23 @@ result = add first number and second number;`
 ];
 
 export const defaultSource = examples[0].source;
+
+/* Both Studio entry points read the same generated reference catalog. */
+export function catalogExamplesFrom(data) {
+  const items = (data.examples || []).map(item => ({
+    id: item.id, name: item.title, source: item.source, expect: item.expect, host: item.host
+  }));
+  if (data.quickstart) items.push(
+    {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,host:'sdk-console',expect:{kind:'result',value:150}},
+    {id:'sdk-counter',name:'Quickstart · Contatore',source:data.quickstart.counter,expect:{kind:'ui'}}
+  );
+  return items;
+}
+// Only the checked IDE's existing capabilities are offered here. The old
+// Workbench host and invocation protocol have different contracts.
+const legacyHostExamples = new Set(['block-steps','nullary-block','host-log']);
+export function ideExampleSupported(example) {
+  return typeof example.source === 'string' && !example.host &&
+    !legacyHostExamples.has(example.id) &&
+    (!example.expect || ['result','ui'].includes(example.expect.kind));
+}
