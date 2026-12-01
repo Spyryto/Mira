@@ -458,6 +458,30 @@ try{
   assert.equal(await page.locator('#build-target').inputValue(),'php');
   await page.locator('#browser-project').selectOption('Armonia');
   await expectEditorSource(page,'App.mira','result = 88;');
+  // A checked GUI program uses the shared SDK contract, including typed alert.
+  await page.locator('#ide-examples select').selectOption({label:'Quickstart · Contatore'});
+  await page.locator('#ide-examples').getByRole('button',{name:'Apri esempio',exact:true}).click();
+  const alertProgram='import "lib/gui.mira";\nrender (text: "Ready");\nalert "Hello";';
+  const originalCounter=await page.locator('.cm-content > .cm-line').allTextContents().then(lines=>lines.join('\n'));
+  await replaceEditorSource(page,'App.mira',originalCounter,alertProgram);
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await page.getByRole('button',{name:'Anteprima UI',exact:true}).click();
+  const alertPreview=page.frameLocator('#preview-mount iframe');
+  await alertPreview.getByRole('dialog',{name:'Messaggio Mira'}).getByText('Hello',{exact:true}).waitFor();
+  await page.locator('#run-result').filter({hasText:'Anteprima pronta.'}).waitFor();
+  // Assert real viewport reachability, not just DOM visibility. Keep an
+  // ordinary click so clipping or hit-testing regressions still fail.
+  const alertClose=alertPreview.getByRole('button',{name:'Chiudi',exact:true});
+  const rect=await alertClose.boundingBox();
+  assert.ok(rect&&rect.x>=0&&rect.y>=0&&rect.x+rect.width<=width&&rect.y+rect.height<=height,
+   name+' dialog close must be reachable after preview: '+JSON.stringify(rect));
+  if(captureScreenshots)await page.screenshot({path:resolve(out,name+'-ide-alert.png')});
+  await alertClose.click();
+  await alertPreview.getByRole('dialog',{name:'Messaggio Mira'}).waitFor({state:'detached'});
+  await alertPreview.getByText('Ready',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Interrompi',exact:true}).click();
+  await page.locator('#browser-project').selectOption('Armonia');
+  await expectEditorSource(page,'App.mira','result = 88;');
   // Import one source into the active project, through the real Mira button.
   const sourceImportButton=page.locator('#source-import-command .mira-ui-button');
   assert.equal(await sourceImportButton.textContent(),'Importa .mira');

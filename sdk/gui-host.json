@@ -5,5 +5,13 @@
     "render",
     "alert"
   ],
-  "selectors": []
+  "selectors": [],
+  "types": {
+    "alert": {
+      "parameters": [
+        "Text"
+      ],
+      "result": "Text"
+    }
+  }
 }

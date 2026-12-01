@@ -214,7 +214,7 @@ export const defaultSource = examples[0].source;
 /* Both Studio entry points read the same generated reference catalog. */
 export function catalogExamplesFrom(data) {
   const items = (data.examples || []).map(item => ({
-    id: item.id, name: item.title, source: item.source, expect: item.expect, host: item.host
+    id: item.id, name: item.title, source: item.source, expect: item.expect, host: item.host, ideChecked: item.ideChecked
   }));
   if (data.quickstart) items.push(
     {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,host:'sdk-console',expect:{kind:'result',value:150}},
@@ -226,7 +226,8 @@ export function catalogExamplesFrom(data) {
 // Workbench host and invocation protocol have different contracts.
 const legacyHostExamples = new Set(['block-steps','nullary-block','host-log']);
 export function ideExampleSupported(example) {
-  return typeof example.source === 'string' && !example.host &&
-    !legacyHostExamples.has(example.id) &&
-    (!example.expect || ['result','ui'].includes(example.expect.kind));
+  if(typeof example.source!=='string'||(example.expect&&!['result','ui'].includes(example.expect.kind)))return false;
+  if(typeof example.ideChecked==='boolean')return example.ideChecked;
+  // Built-in examples and old catalog snapshots have no generated evidence.
+  return !example.host&&!legacyHostExamples.has(example.id);
 }

@@ -8,6 +8,7 @@ import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
 import {tokenizeMira} from '../syntax-highlight.js';
 import {examples,catalogExamplesFrom,ideExampleSupported} from '../examples.js';
+import {checkedGuiHostJson} from '../../dist/studio/checked-host.js';
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
@@ -96,7 +97,7 @@ function saveBuildOptions(){
   saveLocal();
  }
 }
-const hostJson=()=> session.gui?JSON.stringify({callables:['render']}):null;
+const hostJson=()=>session.gui?checkedGuiHostJson:null;
 function dirtyDiskCount(){return (desktopEnabled||folder)?workspace.files.filter(f=>baseline.get(f.path)!==f.source).length:0;}
 function hasUnsavedDisk(){return dirtyDiskCount()>0;}
 function renderSaveState(){
@@ -478,6 +479,9 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
  window.addEventListener('message',event=>{
   if(!previewFrame||event.source!==previewFrame.contentWindow||typeof event.data?.type!=='string'||!event.data.type.startsWith('mira-ui:'))return;
   session=ide_preview_event__message__in(event.data.type.slice(8),String(event.data.message??''),session);renderBuild();
+  // This is a response to an explicit Preview command, not to ordinary
+  // editor updates. Bring the sandbox into view once its initial UI is ready.
+  if(event.data.type==='mira-ui:ready')previewFrame?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
  });
  let workbenchDraft=null;
  if(!desktopEnabled)try{workbenchDraft=localStorage.getItem('mira-studio:source:v1')}catch{}

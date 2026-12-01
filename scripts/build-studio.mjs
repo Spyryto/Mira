@@ -14,6 +14,11 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const destination = resolve(root, 'dist/studio');
 mkdirSync(destination, { recursive: true });
 
+// The SDK owns the GUI capability manifest. Emit a JS module for both Studio
+// entry points, so checked compilation never forks this contract.
+const checkedGuiHostJson=JSON.stringify(JSON.parse(readFileSync(resolve(root,'sdk/gui-host.json'),'utf8')));
+writeFileSync(resolve(destination,'checked-host.js'),'// Generated from sdk/gui-host.json\nexport const checkedGuiHostJson = '+JSON.stringify(checkedGuiHostJson)+';\n');
+
 const assets = [
   'index.html',
   'projection-lab.html',
@@ -277,6 +282,11 @@ for(const example of reference.examples){
   const host=example.host?readFileSync(resolve(root,example.host),'utf8'):undefined;
   const libraryLines=example.library?(readFileSync(resolve(root,example.library),'utf8')+'\n').split('\n').length-1:0;
   example.index.ast=analyzeExampleCalls(context.MiraStudioCompiler,example,host,libraryLines);
+  // Capability compatibility is compiler evidence, not a guess based on a
+  // legacy manifest's filename. Invocation fixtures still need a runner.
+  const kind=example.expect?.kind;
+  example.ideChecked=['result','ui'].includes(kind)&&
+    context.MiraStudioCompiler.compile(example.source,'js',kind==='ui'?checkedGuiHostJson:null,false,null,true).ok===true;
 }
 reference.nativeApi=buildNativeApi(root,context.MiraStudioCompiler);
  // Read actual SDK fixtures so the tutorial never forks the executable examples.

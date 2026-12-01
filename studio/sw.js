@@ -36,6 +36,7 @@ const ASSETS = [
   './inspector.mira',
   './inspector-host.json',
   './host.json',
+  './checked-host.js',
   './reference.json',
   './examples.js',
   './compiler.js',
