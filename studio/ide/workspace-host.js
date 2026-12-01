@@ -41,11 +41,16 @@ export function modulesFor(workspace){
  const files=workspace_dependencies__in(workspace.active,workspace.files);
  return Object.fromEntries(files.map(f=>[logical(f.path),f.source]));
 }
-export function newFile(workspace,path){
+// Add a source without replacing an existing file, including case variants.
+export function importSource(workspace,path,source){
  if(!validPath(path))throw Error('Usa un percorso relativo .mira, per esempio Music/Intervals.mira.');
  if(workspace.files.some(f=>f.path.toLowerCase()===path.toLowerCase()))throw Error('Il file esiste già.');
- const source='module '+logical(path)+';\ninterface\nimplementation\n';
- return {...update(workspace,path,source),active:path};
+ if(typeof source!=='string'||source.length>1000000)throw Error('Sorgente non valido o troppo grande.');
+ return validate({...update(workspace,path,source),active:path});
+}
+export function newFile(workspace,path){
+ if(!validPath(path))throw Error('Usa un percorso relativo .mira, per esempio Music/Intervals.mira.');
+ return importSource(workspace,path,'module '+logical(path)+';\ninterface\nimplementation\n');
 }
 export async function readFolder(root){
  const files=[],skipped=[];

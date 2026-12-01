@@ -43,3 +43,7 @@ ide example picker: model (Example Picker), open example: action ((Text) -> Text
     (button: "Apri esempio", enabled: ((model ~ available) AND ((model ~ selected) != "Scegli un esempio…")),
       on click: {| (model ~ selected) >> action})
   ]);
+
+# Browser file selection is an injected capability; the command is an ordinary button.
+ide source import: available (Boolean), command: command ((Text) -> Text) -> View (Boolean) =
+  button: "Importa .mira", enabled: available, on click: {| "import-source" >> command};

@@ -11,13 +11,13 @@ import {examples,catalogExamplesFrom,ideExampleSupported} from '../examples.js';
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
-import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example} from '../../dist/ide/ide-layout.js';
+import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
-import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
+import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,importSource,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 import {applyIdeTheme,ideThemeNames} from './ide-theme.js';
 const $=id=>document.getElementById(id);
@@ -525,9 +525,46 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
   return label;
  }
  setExampleCatalog();
+ // Native file picker only; no custom file widget or second workspace.
+ let sourceImportOrigin=null,sourceImportBusy=false;
+ const sourceImportControl=globalThis.MiraUiHost.createUiHost(document,$('source-import-command'),console.error)
+  .renderState(available=>ide_source_import__command(available,openSourcePicker),false);
+ function sourceImportAvailable(){return !desktopEnabled&&!folder&&!diskBusy&&!sourceImportBusy&&!!localSession;}
+ function updateSourceImport(){sourceImportControl.dispatch(()=>sourceImportAvailable());}
+ function openSourcePicker(command){
+  if(!sourceImportAvailable())return command;
+  try{
+   requireSavedProject();
+   sourceImportOrigin={session:localSession,workspace};
+   $('source-import-input').click();
+  }catch(error){$('persistence').textContent=error.message;}
+  return command;
+ }
+ $('source-import-input').oncancel=()=>{sourceImportOrigin=null;};
+ $('source-import-input').onchange=async()=>{
+  const input=$('source-import-input'),file=input.files[0],origin=sourceImportOrigin;
+  sourceImportOrigin=null;
+  if(!file){input.value='';return;}
+  sourceImportBusy=true;updateSourceImport();
+  try{
+   if(file.size>1000000)throw Error('File troppo grande (massimo 1 MB).');
+   const source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+   if(!origin||origin.session!==localSession||origin.workspace!==workspace||desktopEnabled||folder||diskBusy)
+    throw Error('Il workspace è cambiato durante l’importazione.');
+   requireSavedProject();
+   const next=importSource(workspace,file.name,source);
+   // Persist first, so a failed lease or quota never replaces the open editor.
+   localSession.save(next);
+   workspace={...next,active:workspace.active};
+   switchFile(next.active);
+   $('persistence').textContent='Importato: '+next.active+' · salvato nel browser';
+  }catch(error){$('persistence').textContent=error.message;}
+  finally{input.value='';sourceImportBusy=false;updateSourceImport();}
+ };
  function renderProjects(){
   $('project-shelf').hidden=desktopEnabled;
   updateExampleActions();
+  updateSourceImport();
   if(desktopEnabled)return;
   const select=$('browser-project');
   let names=[];
