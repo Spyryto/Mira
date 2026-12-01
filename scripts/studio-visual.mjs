@@ -164,6 +164,45 @@ try{
       assert.deepEqual(await feedbackPage.locator('#inspector .fold summary').first().evaluate(el=>{const css=getComputedStyle(el);return [css.display,css.alignItems,css.paddingTop,css.paddingBottom];}),['flex','center','0px','0px']);
       await feedbackPage.screenshot({path:resolve(out,name+'-atelier-'+viewport.width+'.png'),fullPage:true});
     }
+    // Desktop feedback: compare computed surfaces, switch states and unchanged geometry.
+    await feedbackPage.setViewportSize({width:1152,height:1299});
+    await feedbackPage.locator('#tab-inspector').click();
+    const themeSelect=feedbackPage.locator('#theme');
+    const sw=feedbackPage.locator('#prop-visible');
+    await feedbackPage.locator('#inspector .fold').first().evaluate(el=>el.open=true);
+    const palette=()=>feedbackPage.evaluate(()=>{
+      const css=(el,property,pseudo)=>getComputedStyle(el,pseudo).getPropertyValue(property);
+      const q=s=>document.querySelector(s),field=q('#prop-name'),toggle=q('#prop-visible'),panel=field.closest('.panel');
+      const box=field.getBoundingClientRect();
+      return {panel:css(panel,'background-color'),header:css(panel.querySelector('.panel-head'),'background-color'),field:css(field,'background-color'),border:css(field,'border-top-color'),switchTrack:css(toggle,'background-color'),thumb:css(toggle,'background-color','::before'),height:box.height,width:box.width};
+    });
+    const rgb=s=>s.match(/\d+/g).slice(0,3).map(Number);
+    const lum=s=>rgb(s).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+    const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+    await themeSelect.selectOption('light');
+    const light=await palette();
+    assert.ok(contrast(light.panel,light.header)>1.18,'light header distinction');
+    await themeSelect.selectOption('dark');
+    await sw.uncheck();
+    const darkOff=await palette();
+    await sw.check();
+    const darkOn=await palette();
+    assert.equal(darkOff.header,'rgb(28, 38, 49)','preserve dark header');
+    assert.equal(darkOff.field,darkOff.panel);
+    assert.ok(lum(darkOff.switchTrack)<lum('rgb(175, 192, 208)'));
+    assert.ok(lum(darkOn.switchTrack)<lum('rgb(130, 216, 184)'));
+    assert.ok(contrast(darkOff.thumb,darkOff.switchTrack)>=3);
+    assert.ok(contrast(darkOn.thumb,darkOn.switchTrack)>=3);
+    assert.notEqual(darkOn.switchTrack,darkOff.switchTrack);
+    await feedbackPage.screenshot({path:resolve(out,name+'-atelier-dark.png'),fullPage:true});
+    await themeSelect.selectOption('dark-inset');
+    const inset=await palette();
+    assert.ok(lum(inset.field)<lum(inset.panel));
+    assert.ok(lum(inset.border)<lum(darkOff.border));
+    assert.equal(inset.switchTrack,darkOn.switchTrack);
+    assert.deepEqual([inset.width,inset.height],[darkOn.width,darkOn.height]);
+    await feedbackPage.screenshot({path:resolve(out,name+'-atelier-dark-inset.png'),fullPage:true});
+    await themeSelect.selectOption('light');
     await feedbackPage.setViewportSize({width,height});
     assert.deepEqual(feedbackErrors,[],'Atelier uncaught JavaScript errors');
     }finally{if(feedbackPage!==page)await feedbackPage.close();}
