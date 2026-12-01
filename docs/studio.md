@@ -532,3 +532,8 @@ Il laboratorio JSON e Importa una lezione caricano typed-data.js invece di dipen
 ## Atelier UI Lab
 
 Atelier UI 0.1 è un toolkit HTML/CSS/JavaScript nativo, autonomo rispetto a Mira. Il laboratorio include Widget Lab, Inspector Delphi/Godot, CMS, Remote control e Web form, con temi chiaro/scuro e tre densità. Si apre dalla directory dei laboratori o dal Theme Lab. Il file `studio/atelier-lab.html` è autosufficiente, viene copiato nel bundle Pages e incluso nella cache offline. Gli stili di Studio non vengono iniettati. CMS e controllo remoto sono simulazioni locali; non sono connessi a servizi reali.
+
+
+### Feedback visuale di Atelier
+
+Il pulsante flottante Feedback attiva la selezione di un elemento (mouse o touch). Il clic successivo non esegue l'azione del widget: registra il selettore DOM, il contesto, la geometria in CSS px, viewport, schermo, DPR, scroll, tema e densità, quindi apre un commento. L'archivio locale permette copia/scaricamento del JSON (`atelier-feedback/1`) e cancellazione. Nessuna richiesta di rete, nessun invio automatico, nessun valore di campo acquisito. I commenti sono separati per percorso e dispositivo; cancellare i dati del browser li elimina. Lo script `studio/atelier-feedback.js` è indipendente dal runtime Mira e viene incluso nella cache PWA.

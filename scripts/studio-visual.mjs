@@ -70,6 +70,31 @@ try{
      await preview.getByRole('button',{name:'+1',exact:true}).click();
      await preview.getByText('1',{exact:true}).waitFor();
    }
+   if(name==='small-phone'||name==='desktop'){
+    await page.goto(url+'atelier-lab.html');
+    const host=page.locator('atelier-feedback');
+    await host.locator('#pick').click();
+    await page.locator('#tab-inspector').click();
+    await host.locator('#comment').fill('Test: controllo da rivedere');
+    await host.getByRole('button',{name:'Salva commento'}).click();
+    assert.equal(await page.locator('#tab-gallery').getAttribute('aria-selected'),'true','annotation must not activate tab');
+    await page.reload();
+    await host.locator('#archive').click();
+    const exported=JSON.parse(await host.locator('#export').inputValue());
+    assert.equal(exported.schema,'atelier-feedback/1');
+    assert.equal(exported.comments.length,1);
+    const record=exported.comments[0];
+    assert.equal(record.comment,'Test: controllo da rivedere');
+    assert.equal(record.element.selector,'#tab-inspector');
+    assert.equal(record.viewport.width,width);
+    assert.equal(record.viewport.height,height);
+    await page.screenshot({path:resolve(out,name+'-atelier-feedback.png')});
+    await host.locator('#close').click();
+    await host.locator('#pick').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await host.locator('#pick').getAttribute('aria-pressed'),'false');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+   }
    await page.goto(url+'theme-native-lab.html');
    await page.locator('#theme-preview .mira-ui-button').first().waitFor();
    await page.screenshot({path:resolve(out,name+'-widgets.png'),fullPage:true});
