@@ -47,3 +47,15 @@ ide example picker: model (Example Picker), open example: action ((Text) -> Text
 # Browser file selection is an injected capability; the command is an ordinary button.
 ide source import: available (Boolean), command: command ((Text) -> Text) -> View (Boolean) =
   button: "Importa .mira", enabled: available, on click: {| "import-source" >> command};
+
+# Token inspection is a projection of real lexer data, paginated by the host.
+Token Inspector := {status: Text, rows: [Text], previousEnabled: Boolean, nextEnabled: Boolean};
+ide token inspector: model (Token Inspector), command: command ((Text) -> Text) -> View (Token Inspector) =
+  collapsible: "Token del documento", initially open: false, content: (column: [
+    (text: (model ~ status)),
+    (gui toolbar: [
+      (button: "Precedenti", enabled: (model ~ previousEnabled), on click: {| "previous" >> command}),
+      (button: "Successivi", enabled: (model ~ nextEnabled), on click: {| "next" >> command})
+    ]),
+    (column: (collect: (model ~ rows), with: {entry | text: entry}))
+  ]);
