@@ -295,3 +295,25 @@ const examplesFixture=catalogExamplesFrom({examples:[{id:'a',title:'Value',sourc
 assert.deepEqual(examplesFixture.filter(ideExampleSupported).map(x=>x.id),['a','sdk-counter']);
 assert.equal(ideExampleSupported({id:'host-log',source:'log 1;'}),false);
 assert.equal(ideExampleSupported({source:null}),false);
+
+
+// The checked GUI contract is emitted from the SDK, not reproduced in either editor.
+const {checkedGuiHostJson}=await import('../dist/studio/checked-host.js');
+assert.deepEqual(JSON.parse(checkedGuiHostJson),JSON.parse(readFileSync('sdk/gui-host.json','utf8')));
+const alertSource='import "lib/gui.mira";\nrender (text: "Ready");\nalert "Hello";';
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(alertSource,target,checkedGuiHostJson,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+ assert.equal(c.MiraStudioCompiler.compile(alertSource.replace('alert "Hello"','alert 42'),target,checkedGuiHostJson,false,null,true).ok,false);
+ assert.equal(c.MiraStudioCompiler.compile('log 42;',target,checkedGuiHostJson,false,null,true).ok,false);
+}
+const publishedCatalog=JSON.parse(readFileSync('dist/studio/reference.json','utf8'));
+const checkedExamples=catalogExamplesFrom(publishedCatalog);
+assert.ok(checkedExamples.some(e=>e.host==='studio/host.json'&&ideExampleSupported(e)),'checked host-dependent examples are eligible');
+for(const item of checkedExamples.filter(e=>typeof e.ideChecked==='boolean')){
+ assert.equal(ideExampleSupported(item),item.ideChecked);
+ if(item.ideChecked)assert.equal(c.MiraStudioCompiler.compile(item.source,'js',item.expect.kind==='ui'?checkedGuiHostJson:null,false,null,true).ok,true,item.id);
+}
+assert.equal(ideExampleSupported({source:'x',host:'studio/host.json',expect:{kind:'ui'},ideChecked:true}),true);
+assert.equal(ideExampleSupported({source:'x',expect:{kind:'result'},ideChecked:false}),false);
+console.log('Verified shared SDK GUI contract, typed alert, and compiler-gated IDE catalog.');

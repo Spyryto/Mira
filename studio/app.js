@@ -1,4 +1,5 @@
 import { examples, defaultSource, catalogExamplesFrom } from './examples.js';
+import {checkedGuiHostJson} from './checked-host.js';
 import {createBrowserProjectCopy,projectSelectionKey} from './project-storage.js';
 import { mountReference } from './reference-ui.js';
 import { createAstInspector } from './ast-inspector.js';
@@ -144,6 +145,8 @@ function setTarget(target) {
   compile(false);
 }
 
+// Unchecked Workbench remains a documented legacy mode until migration.
+const programHost=()=>$('checkedGui')?.checked===true?checkedGuiHostJson:state.hostJson;
 function compile(revealOutput = false, withLocations = false) {
   if (!compiler?.compile) {
     state.valid = false;
@@ -153,7 +156,7 @@ function compile(revealOutput = false, withLocations = false) {
 
   const begin = performance.now();
   const checked = $('checkedGui')?.checked === true;
-  const result = compiler.compile(ui.source.value, state.target, state.hostJson, withLocations, undefined, checked);
+  const result = compiler.compile(ui.source.value, state.target, programHost(), withLocations, undefined, checked);
   state.locations = result?.locations;
   const elapsed = performance.now() - begin;
 
@@ -183,7 +186,7 @@ function updateStructure() {
     $('astInspector').hidden = false;
     // Use the same compile-time host signatures as the editor.
     // The inspector's own Mira program has a separate host manifest.
-    astInspector.refresh(ui.source.value, state.hostJson);
+    astInspector.refresh(ui.source.value, programHost());
     return;
   }
 
@@ -193,7 +196,7 @@ function updateStructure() {
   const inspector = ui.structureSelect.value === 'tokens'
     ? compiler.tokens : compiler.ast;
   const result = ui.structureSelect.value === 'tokens'
-    ? inspector(ui.source.value) : inspector(ui.source.value, state.hostJson);
+    ? inspector(ui.source.value) : inspector(ui.source.value, programHost());
   ui.structure.textContent = result?.ok
     ? result.output
     : result?.message || 'Impossibile analizzare il sorgente.';
@@ -379,7 +382,7 @@ function runUiPreview() {
       type: 'mira-ui:run',
       code: state.output,
       source: ui.source.value,
-      hostJson: state.hostJson,
+      hostJson: programHost(),
       mode: $('previewRenderer').value
     }, '*');
   });
@@ -570,7 +573,7 @@ function start() {
 
 function initializeAtlas() {
   atlasViewer = mountAtlas($('atlas'), compiler,
-    () => ui.source.value, () => state.hostJson);
+    () => ui.source.value, programHost);
   if (location.hash === '#/atlas') setView('atlas');
 }
 
