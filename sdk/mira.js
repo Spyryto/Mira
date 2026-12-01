@@ -48,8 +48,8 @@ function build(source,target,out) {
   const code=compile(source,target,'console-host.json');
   const output=out||source.replace(/\.mira$/i,target==='js'?'.mjs':'.php');
   if(path.resolve(output)===path.resolve(source))throw Error('Output would overwrite source');
-  const prefix='const __miraHost = {log: value => console.log(value)};\n';
-  const phpHost='$GLOBALS["__miraHost"] = ["log" => function ($value) { echo is_scalar($value) ? (string)$value : json_encode($value); echo PHP_EOL; }];\n';
+  const prefix='const __miraHost = {log: value => { console.log(value); return value; }};\n';
+  const phpHost='$GLOBALS["__miraHost"] = ["log" => function ($value) { echo is_scalar($value) ? (string)$value : json_encode($value); echo PHP_EOL; return $value; }];\n';
   if(target==='php'&&!code.includes('declare(strict_types=1);'))throw Error('Unexpected PHP output');
   fs.writeFileSync(output,target==='js'?prefix+code:code.replace('declare(strict_types=1);','declare(strict_types=1);\n'+phpHost));
   return output;

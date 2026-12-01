@@ -12,6 +12,19 @@
         "Text"
       ],
       "result": "Text"
+    },
+    "log": {
+      "forall": [
+        "a"
+      ],
+      "parameters": [
+        {
+          "var": "a"
+        }
+      ],
+      "result": {
+        "var": "a"
+      }
     }
   }
 }

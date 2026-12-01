@@ -43,7 +43,7 @@
     };
     const ordinary=globalThis.MiraUiHost.createUiHost(document,root,report);
     const host=Object.assign(Object.create(null),ordinary);
-    host.log = message => notify('log', String(message));
+    host.log = message => { notify('log', String(message)); return message; };
     const started=now();
     let plan={mode:'generic',regions:[],reason:'Modalità generica selezionata.'};
     if(message.mode!=='generic'){

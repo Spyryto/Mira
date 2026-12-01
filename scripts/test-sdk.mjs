@@ -20,6 +20,9 @@ try{
     call(bin,[script,'install',bundle],env);
     const quick=path.join(home,'versions',version,'quickstart');
     for(const target of ['js','php'])assert.match(call(bin,[script,'run',path.join(quick,'hello.mira'),target],env),/150\s*$/);
+    const polymorphic=path.join(home,'poly.mira');
+    fs.writeFileSync(polymorphic,'n = log 2; s = log "hello"; log (n + 3); log s;');
+    for(const target of ['js','php'])assert.equal(call(bin,[script,'run',polymorphic,target],env).trim().replace(/\r\n/g,'\n'),'2\nhello\n5\nhello');
     const site=path.join(home,'site');
     call(bin,[script,'web',path.join(quick,'counter.mira'),site],env);
     assert.match(fs.readFileSync(path.join(site,'app.js'),'utf8'),/Mira counter/);

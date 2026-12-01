@@ -759,7 +759,9 @@ class TypeChecker {
         if (hasGui && name == "native slot:" && host.selectors.indexOf(name) >= 0 && !host.types.exists(name))
             return FunctionType([TextType],GuiTypes.view(GuiTypes.root()));
         if (!host.types.exists(name)) return fail("host type signature required: " + name);
-        return host.types.get(name);
+        // Each reference instantiates the immutable host template independently.
+        // Manifest variable IDs are negative; inference allocates nonnegative IDs.
+        return instantiate(host.types.get(name));
     }
 
     function projection(record:Type,key:String):Type {

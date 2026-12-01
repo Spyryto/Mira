@@ -3,5 +3,20 @@
   "callables": [
     "log"
   ],
-  "selectors": []
+  "selectors": [],
+  "types": {
+    "log": {
+      "forall": [
+        "a"
+      ],
+      "parameters": [
+        {
+          "var": "a"
+        }
+      ],
+      "result": {
+        "var": "a"
+      }
+    }
+  }
 }

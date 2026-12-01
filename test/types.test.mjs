@@ -217,6 +217,18 @@ test('types: typed host errors are rejected at call sites; untyped hosts remain 
   assert.throws(()=>check('x = log 1;',{callables:['log']}),/host type signature required/);
   assert.throws(()=>check('x = hidden 1;',{types:{hidden:{parameters:['Number'],result:'Number'}}}),/name is not registered/);
 });
+test('types: explicitly quantified host signatures instantiate independently',()=>{
+  const a={var:'a'},b={var:'b'};
+  const host={callables:['log'],selectors:['transform:with:'],types:{
+    log:{forall:['a'],parameters:[a],result:a},
+    'transform:with:':{forall:['a','b'],parameters:[{list:a},{parameters:[a],result:b}],result:{list:b}}
+  }};
+  const result=check('n = log 42; s = log "hello"; flag = log true; rec = log {name: "Ada"}; xs = transform: [1, 2], with: {x | "text"};',host);
+  assert.equal(result.n,'Number');assert.equal(result.s,'Text');assert.equal(result.flag,'Boolean');
+  assert.equal(result.rec,'{name: Text}');assert.equal(result.xs,'[Text]');
+  assert.throws(()=>check('result = (log "text") + 1;',host),/Number/);
+  assert.throws(()=>check('result = transform: [1, 2], with: {x | x AND true};',host),/Number|Boolean/);
+});
 test('types: malformed host manifests are rejected before inference',()=>{
   const invalid=[
     {values:['x'],types:{x:'Dynamic'}},
@@ -225,6 +237,12 @@ test('types: malformed host manifests are rejected before inference',()=>{
     {values:['x'],types:{x:{parameters:'Number',result:'Text'}}},
     {callables:['x'],types:{x:'Number'}},
     {selectors:['f:with:'],types:{'f:with:':{parameters:['Number'],result:'Number'}}},
+    {values:['x'],types:{x:{var:'a'}}},
+    {values:['x'],types:{x:{forall:['a'],parameters:[],result:{var:'a'}}}},
+    {callables:['x'],types:{x:{forall:['a','a'],parameters:[{var:'a'}],result:'Text'}}},
+    {callables:['x'],types:{x:{forall:['a'],parameters:[{var:'b'}],result:'Text'}}},
+    {callables:['x'],types:{x:{forall:[],parameters:[],result:'Text'}}},
+    {callables:['x'],types:{x:{parameters:[{var:'a'}],result:'Text'}}},
     {types:[]}
   ];
   for(const manifest of invalid)assert.throws(()=>check('x1 = 1;',manifest),/Host type/);

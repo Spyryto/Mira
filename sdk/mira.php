@@ -45,8 +45,8 @@ function build(string $source,string $target,?string $out=null): string {
   $code=compileSource($source,$target,'console-host.json');
   $output=$out??preg_replace('/\.mira$/i',$target==='js'?'.mjs':'.php',$source);
   if(realpath($output)!==false&&realpath($output)===realpath($source))throw new RuntimeException('Output would overwrite source');
-  $prefix="const __miraHost = {log: value => console.log(value)};\n";
-  $phpHost='$GLOBALS["__miraHost"] = ["log" => function ($value) { echo is_scalar($value) ? (string)$value : json_encode($value); echo PHP_EOL; }];';
+  $prefix="const __miraHost = {log: value => { console.log(value); return value; }};\n";
+  $phpHost='$GLOBALS["__miraHost"] = ["log" => function ($value) { echo is_scalar($value) ? (string)$value : json_encode($value); echo PHP_EOL; return $value; }];';
   if($target==='php'&&!str_contains($code,'declare(strict_types=1);'))throw new RuntimeException('Unexpected PHP output');
   put($output,$target==='js'?$prefix.$code:str_replace('declare(strict_types=1);',"declare(strict_types=1);\n".$phpHost."\n",$code));return $output;
 }
