@@ -3,7 +3,7 @@
   'use strict';
   const config = document.currentScript?.dataset || {};
   const studio = config.feedbackScope === 'studio';
-  const base = new URL('./', document.currentScript?.src || location.href).pathname;
+  const base = new URL(config.feedbackBase || './', document.currentScript?.src || location.href).pathname;
   const key = studio ? 'mira-studio-feedback:v1:' + base : 'atelier-feedback:v1:' + location.pathname;
   const schema = studio ? 'mira-studio-feedback/1' : 'atelier-feedback/1';
   if (document.querySelector('atelier-feedback')) return;
@@ -112,8 +112,9 @@
       id:globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),
       timestamp:new Date().toISOString(),
       page:location.origin+location.pathname,
-      ...(studio ? {route: location.hash.startsWith('#/guide') ? location.hash : null,
+      ...(studio ? {route: /^#[\w/.-]+$/.test(location.hash) ? location.hash : null,
         version:config.feedbackVersion||null,build:config.feedbackBuild||null,
+        edition:config.feedbackEdition||'current',editionCommit:config.feedbackEditionCommit||null,
         browser:navigator.userAgent, area:section?.getAttribute('aria-label')||null} : {}),
       lab:section?.id || activeTab?.getAttribute('aria-controls') || null,
       panel:short(panel?.querySelector(':scope > .panel-head')?.textContent),
@@ -167,7 +168,7 @@
     if(!records.length){const p=document.createElement('p');p.textContent='Nessun commento salvato.';entries.append(p);}
     for(const r of records){
       const entry=document.createElement('div');entry.className='entry';
-      const meta=document.createElement('p');meta.className='meta';meta.textContent=[studio ? r.page.split('/').pop() : '',r.lab,r.panel,r.element.label||r.element.selector].filter(Boolean).join(' · ');
+      const meta=document.createElement('p');meta.className='meta';meta.textContent=[studio ? new URL(r.page).pathname.slice(base.length) || '/' : '',r.lab,r.panel,r.element.label||r.element.selector].filter(Boolean).join(' · ');
       const text=document.createElement('p');text.textContent=r.comment;
       const del=document.createElement('button');del.type='button';del.textContent='Elimina';del.onclick=()=>{refreshBeforeWrite();records=records.filter(x=>x.id!==r.id);persist();renderArchive();};
       entry.append(meta,text,del);entries.append(entry);
