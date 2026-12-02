@@ -11,14 +11,13 @@ export const editions=Object.freeze([
 const root=fileURLToPath(new URL('../',import.meta.url));
 const archive=resolve(root,'dist/studio/archive');
 
-export function isolateEdition(directory,edition){
+export function isolateEdition(directory,edition,version){
  const namespace='mira-archive-'+edition.id;
  const tag=readFileSync(resolve(root,'dist/studio/index.html'),'utf8').match(/<script src="\.\/atelier-feedback\.js\?v=([^"]+)" data-feedback-scope="studio"[^>]*><\/script>/);
  // The review overlay belongs to the current deployment, not the pinned compiler.
  if(!tag)throw Error('Missing current feedback tag');
  const build=tag[1],feedback='atelier-feedback.js?v='+build;
  cpSync(resolve(root,'dist/studio/atelier-feedback.js'),join(directory,'atelier-feedback.js'));
- const version=JSON.parse(readFileSync(join(directory,'reference.json'),'utf8')).version;
  const overlay='<script src="./'+feedback+'" data-feedback-scope="studio" data-feedback-base="../../" data-feedback-build="'+build+'" data-feedback-version="'+version+'" data-feedback-edition="'+edition.id+'" data-feedback-edition-commit="'+edition.commit+'"></script>';
  const worker=join(directory,'sw.js');
  let sw=readFileSync(worker,'utf8');
@@ -70,7 +69,7 @@ export function buildArchives(){
        execFileSync('npm',['run','build:studio'],{cwd:checkout,env:{...process.env,GITHUB_SHA:edition.commit},stdio:'inherit'});
        const target=join(archive,edition.id);
        rmSync(target,{recursive:true,force:true});cpSync(join(checkout,'dist/studio'),target,{recursive:true});
-       isolateEdition(target,edition);
+       isolateEdition(target,edition,JSON.parse(readFileSync(join(checkout,'package.json'),'utf8')).version);
      }finally{execFileSync('git',['worktree','remove','--force',checkout],{cwd:root,stdio:'inherit'});}
    }
  }finally{rmSync(work,{recursive:true,force:true});}
