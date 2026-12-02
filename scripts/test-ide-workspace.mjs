@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
+import {editor_diagnostic_advice__proof} from '../dist/ide/editor-services.js';
 import {fileTreeNodes} from '../studio/tree-host.js';
 import {astTreeNodes} from '../studio/ast-inspector.js';
 import {load,persist,openWorkspaceStorage,key as workspaceKey,projectStorageKey,browserProjects,createBrowserProject,update,get,modulesFor,newFile,importSource,validate,saveDisk,readFolder,recoverWorkbench} from '../studio/ide/workspace-host.js';
@@ -36,6 +37,17 @@ const c={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),c);
 const modules=JSON.stringify(modulesFor(w));
 for(const target of ['js','php'])assert.equal(c.MiraStudioCompiler.compile(get(w,w.active).source,target,null,false,modules,true).ok,true);
 const php=readFileSync('dist/ide/editor-services.php','utf8').replace(/^<\?php\s*/,'');
+// The same checked Mira advisory policy runs on both targets.
+const adviceCases=[['type_mismatch',''],['optional_field_access',''],['constraint_proof_failure','violated'],['constraint_proof_failure','unknown'],['constraint_proof_failure',''],['future_kind',''],['','']];
+const adviceResults=adviceCases.map(([kind,proof])=>editor_diagnostic_advice__proof(kind,proof));
+assert.match(adviceResults[0][0],/contratto/);
+assert.match(adviceResults[1][0],/~\?/);
+assert.match(adviceResults[2][0],/violazione/);
+assert.match(adviceResults[3][0],/non è dimostrato/);
+assert.deepEqual(adviceResults.slice(4),[[],[],[]]);
+const advicePhp=spawnSync('php',['-r',php+'\necho json_encode(array_map(function($pair){return editor_diagnostic_advice__proof($pair[0],$pair[1]);},json_decode($argv[1],true)));',JSON.stringify(adviceCases)],{encoding:'utf8'});
+assert.equal(advicePhp.status,0,advicePhp.stderr);
+assert.deepEqual(JSON.parse(advicePhp.stdout),adviceResults);
 const result=spawnSync('php',['-r',php+'\necho json_encode(workspace_save__in(["path"=>"a.mira","source"=>"new"],[["path"=>"a.mira","source"=>"old"]]));'],{encoding:'utf8'});
 assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),[{path:'a.mira',source:'new'}]);
 // In-memory File System Access double: verifies the host protocol, not OS permissions.
