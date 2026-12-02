@@ -106,7 +106,8 @@
     const activeTab=document.querySelector('[data-tabs] > [role=tab][aria-selected=true]');
     const vv=window.visualViewport;
     // Do not export form values, full HTML, browser storage or unrelated page content.
-    const semantic = el.matches('button,summary,a,label,h1,h2,h3,[role=tab],[role=button]') ? short(el.textContent) : '';
+    const isDoc = studio && (location.pathname.startsWith(base+'docs/') || location.pathname.endsWith('/design-notes.html'));
+    const semantic = el.matches('button,summary,a,label,h1,h2,h3,[role=tab],[role=button]') || (isDoc && el.matches('p,li,code,pre,td,th,figcaption,h4,h5')) ? short(el.textContent) : '';
     const labelled = el.id ? document.querySelector('label[for="'+CSS.escape(el.id)+'"]') : null;
     return {
       id:globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),
