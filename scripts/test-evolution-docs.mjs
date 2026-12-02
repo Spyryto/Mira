@@ -84,6 +84,8 @@ for(const [choice,expected] of [['10000','50005000'],['1','10000'],['10','55000'
 assert.ok(await page.locator('#checkpoint-status').isHidden());
 assert.equal(await page.locator('script[src$="compiler.js"]').count(),0,'Mira Doc must use the precompiled program');
 assert.equal(await page.locator('script[src$="checkpoint-program.js"]').count(),1);
+// Semantic inspector checks have their own lexical scope.
+{
 await page.setViewportSize({width:375,height:812});
 await page.locator('#semantic-source summary').click();
 const inspectMode=page.locator('#semantic-inspect-mode');
@@ -122,6 +124,7 @@ assert.equal(await otherChoice.getAttribute('role'),null);
 const originalHref=await refChoice.getAttribute('href');
 await refChoice.click();
 assert.equal(new URL(page.url()).hash,originalHref);
+}
 const specimenPlain=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
