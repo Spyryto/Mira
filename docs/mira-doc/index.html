@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mira Doc · Sistema documentale a componenti</title>
+<link rel="stylesheet" href="../../atelier-tokens.css">
 <link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../../mira-atelier.css">
 <style>
 /* Specimen only; inherit the central docs palette, type and print rules. */
 .doc-specimen { --doc-gap: 1rem; }
@@ -45,7 +47,7 @@
 <p class="eyebrow">MIRA / DOCUMENTAZIONE / PROGETTAZIONE</p>
 <h1>Mira Doc</h1>
 <p>Un linguaggio ricco per documenti leggibili, con un runtime povero. Componenti statici e dinamici nello stesso documento, dati ed evidenze separati dalla presentazione.</p>
-<p class="meta">Proposta del 2 dicembre 2026 · redazione assistita da IA · prototipo HTML/CSS/JS nativo, non ancora un documento compilato da Mira.</p>
+<p class="meta">Proposta del 2 dicembre 2026 · redazione assistita da IA · specimen statico HTML/CSS; laboratorio reattivo compilato da Mira durante la build.</p>
 <nav aria-label="Indice"><a href="#architettura">Architettura</a><a href="#componenti">Componenti</a><a href="#esempio">Esempio Mira</a><a href="#laboratorio">Laboratorio</a><a href="#contratto">Contratto</a><a href="#roadmap">Roadmap</a></nav>
 
 <section id="architettura">
@@ -123,9 +125,9 @@
 <div class="panel" id="checkpoint-lab">
 <h3>Quante versioni conserviamo?</h3>
 <p>Con 10.000 elementi, cambia il numero di checkpoint per calcolare la somma delle lunghezze delle versioni. È una simulazione aritmetica, non una misura di memoria.</p>
-<p class="lab-control"><label for="checkpoint-count">Versioni</label><select id="checkpoint-count" disabled><option value="1">1</option><option value="10">10</option><option value="100" selected>100</option><option value="10000">10.000</option></select></p>
-<output class="lab-result" for="checkpoint-count" id="checkpoint-result" aria-live="polite">505.000</output>
-<small>Slot logici totali (valore iniziale: 100 versioni).</small>
+<div id="checkpoint-fallback"><p>100 versioni</p><p class="lab-result">505.000</p><small>Slot logici totali (valore iniziale).</small></div>
+<div id="checkpoint-view" class="mira-atelier" hidden style="background:var(--ui-panel);color:var(--ui-text);border-radius:var(--ui-radius)" aria-label="Laboratorio Mira"></div>
+<p id="checkpoint-status" role="status" hidden></p>
 <noscript><p>Il risultato iniziale rimane leggibile. Per modificarlo, abilita JavaScript.</p></noscript>
 </div>
 <pre><code># API dinamica proposta, non implementata
@@ -134,7 +136,7 @@ checkpoint lab: initial =
     update: (checkpoint update: _, event: _),
     view: (checkpoint view: _),
     fallback: (checkpoint summary: initial);</code></pre>
-<p>Il prototipo usa un piccolo script JS nativo. In Mira Doc la stessa logica dovrebbe essere una funzione Mira compilata per il browser. Un componente dinamico espone modello iniziale serializzabile, transizione, view e fallback statico. Montaggio e smontaggio appartengono all'host esistente; nessun accesso implicito a rete, storage o compilatore. Un laboratorio che esegue sorgenti utente usa un worker/iframe isolato e limiti espliciti, non il thread del documento.</p>
+<p>Il laboratorio usa <a href="checkpoint.mira">il sorgente Mira effettivo</a> e i compositi di <a href="doc.mira">lib/doc.mira</a>, compilati durante la build. Il renderer GUI e il materiale Atelier sono quelli esistenti. Il piccolo adapter JS monta soltanto la view: non contiene calcoli, stato o widget duplicati. Un componente dinamico espone modello iniziale serializzabile, transizione, view e fallback statico. Montaggio e smontaggio appartengono all'host esistente; nessun accesso implicito a rete, storage o compilatore. Un laboratorio che esegue sorgenti utente usa un worker/iframe isolato e limiti espliciti, non il thread del documento.</p>
 </section>
 
 <section id="contratto">
@@ -150,10 +152,12 @@ checkpoint lab: initial =
 </section>
 <section id="roadmap">
 <h2>6. Implementazione incrementale</h2>
-<ol><li><strong>Specimen:</strong> questa pagina, grafica e contratto editoriale. Nessuna migrazione di documenti esistenti.</li><li><strong>Core documentale statico:</strong> tipi Mira e funzioni componibili, adapter HTML nativo, test deterministici, rendering senza JS.</li><li><strong>Primo report reale:</strong> collezioni immutabili e diagnostica IDE, con i dataset e le fonti originali. Grafici e tabelle derivati dagli stessi dati.</li><li><strong>Prima isola dinamica Mira:</strong> checkpoint lab, compilato in JS e collegato all'host; verifica del fallback e dell'assenza di JS nelle pagine statiche.</li><li><strong>Progressione:</strong> riuso dell'indice, ricerca, offline, feedback e grafi esistenti; migrazione di altri documenti solo dopo evidenza.</li></ol>
+<ol><li><strong>Specimen:</strong> questa pagina, grafica e contratto editoriale. Nessuna migrazione di documenti esistenti.</li><li><strong>Core documentale statico:</strong> tipi Mira e funzioni componibili, adapter HTML nativo, test deterministici, rendering senza JS.</li><li><strong>Primo report reale:</strong> collezioni immutabili e diagnostica IDE, con i dataset e le fonti originali. Grafici e tabelle derivati dagli stessi dati.</li><li><strong>Prima isola dinamica Mira:</strong> checkpoint lab, candidato compilato in JS e PHP nella build e collegato all'host GUI esistente; verifica browser e fallback da validare.</li><li><strong>Progressione:</strong> riuso dell'indice, ricerca, offline, feedback e grafi esistenti; migrazione di altri documenti solo dopo evidenza.</li></ol>
 <p>Fonti: <a href="https://github.com/Spyryto/Mira/pull/255">PR #255</a> (benchmark e ottimizzazione candidata), <a href="https://github.com/Spyryto/Mira/pull/253">PR #253</a> e <a href="https://github.com/Spyryto/Mira/pull/254">#254</a> (diagnostica candidata); principi architetturali del progetto; pipeline centrale esistente. Nessuna di queste PR è dichiarata validata o integrata nella fotografia di questa pagina.</p>
 </section>
 </main>
 <footer><small>Mira Doc · Specimen progettuale · Documentazione centrale</small></footer>
+<script src="../../ui-host.js" defer></script>
+<script src="checkpoint-program.js" defer></script>
 <script src="checkpoint.js" defer></script>
 </body></html>
