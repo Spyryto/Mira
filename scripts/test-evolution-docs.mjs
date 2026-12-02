@@ -71,16 +71,27 @@ for(const width of [375,1152]){
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mira Doc horizontal overflow '+width);
 }
 assert.equal(await page.locator('#componenti .summary li').count(),4);
-await page.locator('#checkpoint-count').selectOption('10000');
-assert.equal((await page.locator('#checkpoint-result').textContent()).replace(/\D/g,''),'50005000');
-await page.locator('#checkpoint-count').selectOption('1');
-assert.equal((await page.locator('#checkpoint-result').textContent()).replace(/\D/g,''),'10000');
+const checkpointView=page.locator('#checkpoint-view');
+await checkpointView.waitFor({state:'visible'});
+assert.ok(await page.locator('#checkpoint-fallback').isHidden());
+assert.ok(await checkpointView.getByText('505000',{exact:true}).isVisible());
+const checkpointSelect=checkpointView.locator('select.mira-ui-input');
+assert.equal(await checkpointSelect.count(),1);
+for(const [choice,expected] of [['10000','50005000'],['1','10000'],['10','55000'],['100','505000']]){
+ await checkpointSelect.selectOption(choice);
+ await checkpointView.getByText(expected,{exact:true}).waitFor();
+}
+assert.ok(await page.locator('#checkpoint-status').isHidden());
+assert.equal(await page.locator('script[src$="compiler.js"]').count(),0,'Mira Doc must use the precompiled program');
+assert.equal(await page.locator('script[src$="checkpoint-program.js"]').count(),1);
 const specimenPlain=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
  await plainDoc.goto(origin+'mira-doc/');
- assert.equal((await plainDoc.locator('#checkpoint-result').textContent()).replace(/\D/g,''),'505000');
- assert.ok(await plainDoc.locator('#checkpoint-count').isDisabled());
+ assert.equal((await plainDoc.locator('#checkpoint-fallback .lab-result').textContent()).replace(/\D/g,''),'505000');
+ assert.ok(await plainDoc.locator('#checkpoint-fallback').isVisible());
+ assert.ok(await plainDoc.locator('#checkpoint-view').isHidden());
+ assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
  assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
  assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }finally{await specimenPlain.close();}
