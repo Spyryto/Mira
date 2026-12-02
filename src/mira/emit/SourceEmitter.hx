@@ -610,7 +610,7 @@ class SourceEmitter {
         if (arguments.length != 3 || guards.exists(arguments[1]) || guards.exists(arguments[2])) return null;
         return switch [arguments[1],arguments[2]] {
             case [Block(parameters,body),Sequence(seed)] if (parameters.length == 2 && seed.length == 0):
-                if (guards.exists(body) || parameters[0] == parameters[1]) null;
+                if (guards.exists(body) || Mangle.name(parameters[0]) == Mangle.name(parameters[1])) null;
                 else switch (body) {
                     case Call("append:to:",[value,Name(accumulator)])
                         if (accumulator == parameters[0] && privateListValue(value,parameters[1])):
