@@ -2,6 +2,7 @@ package mira.lex;
 
 import mira.MiraError;
 import mira.lex.Token.TokenKind;
+import mira.lex.Token.SourceSpan;
 
 class Lexer {
     final source:String;
@@ -15,7 +16,7 @@ class Lexer {
         this.file = file;
     }
 
-    public function tokenize():Array<Token> {
+    public function tokenize(?comments:Array<SourceSpan>):Array<Token> {
         final tokens:Array<Token> = [];
 
         while (offset < source.length) {
@@ -27,9 +28,12 @@ class Lexer {
             }
 
             if (character == "#") {
+                final startLine = line;
+                final startColumn = column;
                 while (offset < source.length && current() != "\n") {
                     advance();
                 }
+                if (comments != null) comments.push({line:startLine,column:startColumn,endLine:line,endColumn:column});
                 continue;
             }
 
