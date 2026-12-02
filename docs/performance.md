@@ -142,3 +142,51 @@ Le operazioni native di calendario sono riusate. Il risultato di successo passa 
 ## Nucleo dati 0.91
 
 La condivisione del validatore elimina dipendenze architetturali, non il lavoro runtime di controllo. L'encoder JS costruisce una copia guidata dallo schema prima di serializzare, PHP converte record/list in valori wire; il decoder usa parser nativi. Limite 16 KiB del testo UTF-8, profondità 30 dei valori. Nessun benchmark di throughput/copie in questa iterazione; misurare su payload realistici prima di specializzare i codec.
+
+
+## Esperimento DATA-03 — costo delle liste immutabili (2 dicembre 2026)
+
+Misura isolata delle rappresentazioni native usate da `SourceEmitter.collectionCall("append:to:")` (spread di array JS, append a una copia per valore PHP con copy-on-write). **Non è un benchmark del compilatore né del codice Mira effettivamente generato**: il microbenchmark riproduce le operazioni native con controllo di lista; non include dispatch, parsing, inferenza o altre trasformazioni.
+
+Eseguire `node scripts/benchmark-immutable-lists.mjs` con Node e PHP disponibili. Output JSON; nessuna dipendenza aggiuntiva. Sette campioni (mediana); singolo append e builder: 30 operazioni per campione; append ripetuto: una costruzione completa per campione. Due warmup con 1000 elementi. Verifica fuori dal cronometro del contenuto finale e dell'immutabilità della lista originale nel caso singolo. Le copie intermedie non vengono conservate. Il builder muta soltanto la propria lista privata; il confronto ha senso quando è osservabile solo il risultato finale. Il caso quadratico è limitato a 10.000 elementi per contenere il costo dell'esperimento.
+
+Misura locale, AMD EPYC 9V74, x86-64, ambiente virtualizzato, Node v22.16.0 e PHP 8.4.24. Tutte le durate sono millisecondi, non soglie di regressione:
+
+| Elementi | JS append singolo | JS append ripetuti | JS builder | PHP append singolo | PHP append ripetuti | PHP builder |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 0.000185 | 0.00961 | 0.00163 | 0.000150 | 0.0110 | 0.000857 |
+| 1000 | 0.00420 | 0.694 | 0.0215 | 0.000865 | 0.436 | 0.00803 |
+| 10000 | 0.0162 | 77.14 | 0.0263 | 0.00731 | 40.03 | 0.0796 |
+| 100000 | 1.109 | — | 1.082 | 0.415 | — | 1.064 |
+
+A 10.000 elementi le operazioni isolate suggeriscono un vantaggio notevole per una costruzione locale: circa 2900x JS e 500x PHP in questo campione, non uno speedup generalizzabile per programmi Mira. L'append ripetuto copia complessivamente un numero quadratico di elementi; il builder privato ha costo ammortizzato lineare. Un append isolato rimane molto più economico. Il copy-on-write di PHP non elimina la copia quando si deve conservare il valore precedente. Tempi piccoli risentono di JIT, risoluzione e ordine; non confrontare direttamente i runtime come classifica. Nessuna misura di memoria, GC separato, snapshot conservati, record o dispositivi mobili.
+
+**Direzione proposta:** non sostituire gli array nativi né introdurre subito HAMT/vettori persistenti. Preferire `collect:`, `select:` e operazioni di costruzione in blocco quando esprimono il problema. Come passo sperimentale successivo verificare sul codice Mira reale il caso di una riduzione che accumula con append; valutare una trasformazione del compilatore soltanto se può dimostrare che l'accumulatore precedente non sfugge, non è catturato e non è osservabile. Non cambiare semantica pubblica né introdurre mutabilità osservabile. Conservare il percorso ordinario quando la prova manca. Prima di decidere misurare anche le versioni storiche conservate, le modifiche puntuali e i carichi reali.
+
+DATA-03 e QA-02: prima misura nativa, restano aperte le misure sul codice emesso e sui record. Nessuna modifica al compilatore o al runtime, nessun nuovo contenitore deciso.
+
+
+### Primo candidato: specializzazione di fold/append checked
+
+Implementazione candidata nello stesso emitter, dopo risoluzione e type checking, senza estensione del parser o del runtime. Riconosce soltanto la chiamata intrinseca `fold:with:from:` con seed letterale `[]`, blocco binario il cui intero corpo è `append: value, to: accumulator`, e value composto esclusivamente da letterali, parametro elemento e aritmetica elementare. Rifiuta letture dell'accumulatore, catture esterne, chiamate, blocchi annidati, proiezioni di record, seed non vuoti, collisioni dei nomi emessi e guardie sul blocco/seed/append. Il proiettore mantiene i nodi AST originali del valore e le relative guardie numeriche. Percorso unchecked invariato; il resto usa l'emissione ordinaria.
+
+JS usa reduce con accumulatore privato e push, non map (preserva il comportamento con buchi); PHP usa foreach con append locale evitando copie COW successive. Mantiene il controllo lista e l'ordine di visita. Si assume il contratto delle liste native ordinarie e degli host fidati; non si promette equivalenza in presenza di override arbitrari di metodi/prototipi JS o mutazione host fuori contratto.
+
+Prova locale separata dei frammenti nativi equivalenti (non compilazione Haxe): 20 confronti JS e 16 PHP, input vuoti, valori frazionari, lista da 10000, proiezione identità/doppio/costante/resto; JS anche array con buchi. Verificata conservazione dell'input e rifiuto di non-liste. Mediana di sette costruzioni per proiezione doppio, input già pronto, checksum fuori dal timer: a 10000 elementi JS 81,99 → 0,130 ms; PHP 40,86 → 0,271 ms. Campioni esplorativi, non throughput universale. Il test CI in types.test.mjs deve compilare ed eseguire sorgenti Mira reali su JS/PHP in entrambe le modalità, verificando risultato e presenza/assenza del builder per casi positivi e fallback. Haxe non disponibile nell'ambiente locale: emissione reale e regressioni compiler/Studio da verificare prima del merge. Nessuna dichiarazione di speedup del compilatore; resta da misurare il codice effettivamente generato e la frequenza del pattern su applicazioni reali.
+
+
+### Snapshot storici: misurare prima di introdurre un persistent vector
+
+Eseguire `node scripts/benchmark-list-history.mjs` (Node 22.16.0, PHP 8.4.24 nel campione locale). Due strategie native, stesso risultato osservabile: append immutabile a ogni passo con conservazione dei checkpoint; builder privato con copia JS / snapshot copy-on-write PHP soltanto ai checkpoint. Cinque campioni alternati, mediana, due warmup piccoli, tutte le versioni verificate fuori dal cronometro. Il caso con tutte le versioni è limitato a 2000 elementi; nessun benchmark di RAM o del compilatore.
+
+| Elementi | Versioni | Slot logici conservati | JS append / builder (ms) | PHP append / builder (ms) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1000 | 1000 | 500500 | 10.099 / 7.009 | 1.405 / 1.365 |
+| 2000 | 2000 | 2001000 | 42.001 / 12.688 | 7.887 / 7.354 |
+| 10000 | 100 | 505000 | 86.188 / 0.304 | 43.162 / 0.550 |
+| 10000 | 10 | 55000 | 85.269 / 0.070 | 41.488 / 0.294 |
+| 10000 | 1 | 10000 | 79.985 / 0.048 | 40.605 / 0.283 |
+
+Gli slot logici sommano le lunghezze delle versioni; non sono byte allocati o una misura del picco di memoria. Conservare tutte le versioni implica n(n+1)/2 elementi logici; con rappresentazione piatta e copie indipendenti il costo resta quadratico anche con builder. Checkpoint più radi consentono invece di evitare gran parte delle copie intermedie. PHP condivide inizialmente l'array e lo copia alla scrittura successiva, mentre JS richiede una copia esplicita per impedire alias mutabili. I numeri non costituiscono un confronto assoluto tra target o una garanzia per programmi applicativi.
+
+Decisione proposta per DATA-03: mantenere array nativi come default e specializzazione conservativa; studiare una struttura con condivisione soltanto per carichi con molte versioni simultaneamente vive e accesso frequente a esse. Prima valutare delta log/checkpoint nei casi di undo, senza assumere che siano equivalenti a un persistent vector con accesso casuale. Il benchmark non autorizza una trasformazione di programmi con accumulatori osservabili: la specializzazione checked della sezione precedente resta invariata.
