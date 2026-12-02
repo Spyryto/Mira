@@ -21,7 +21,8 @@ export function isolateEdition(directory,edition,version){
  const overlay='<script src="./'+feedback+'" data-feedback-scope="studio" data-feedback-base="../../" data-feedback-build="'+build+'" data-feedback-version="'+version+'" data-feedback-edition="'+edition.id+'" data-feedback-edition-commit="'+edition.commit+'"></script>';
  const worker=join(directory,'sw.js');
  let sw=readFileSync(worker,'utf8');
- sw=sw.replaceAll('mira-studio-',namespace+'-feedback-'+build+'-');
+ sw=sw.replaceAll('mira-studio-',namespace+'-');
+ sw=sw.replace(/(const CACHE = '[^']+)'/,(_,cache)=>cache+'-feedback-'+build+"'");
  sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./'+feedback+'",');
  // Relative assets remain inside this worker scope. Cache lookups must
  // never select a response from the live IDE or a sibling edition.
