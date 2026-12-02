@@ -324,12 +324,39 @@ function clearDiagnosticReport(){
  const jump=$('diagnostic-jump');jump.hidden=true;jump.onclick=null;
  const details=$('diagnostic-details');details.hidden=true;details.open=false;
  $('diagnostic-json').textContent='';$('diagnostic-copy-status').textContent='';
+ const locations=$('diagnostic-locations');locations.replaceChildren();locations.hidden=true;
+}
+// Bind every destination to the same revision and exact source snapshot.
+function bindDiagnosticJump(button,location,revision,label){
+ const path=diagnosticPath(location,workspace.active,workspace.files,logical);
+ if(!path)return false;
+ const source=get(workspace,path)?.source;
+ if(typeof source!=='string')return false;
+ const targetDoc=path===workspace.active?editor.state.doc:EditorState.create({doc:source}).doc;
+ if(!diagnosticRange(targetDoc,location))return false;
+ button.textContent=label+' '+path+':'+location.line+':'+location.column;
+ button.onclick=()=>{
+  if(revision!==session.revision||get(workspace,path)?.source!==source)return;
+  if(path!==workspace.active)switchFile(path);
+  const target=diagnosticRange(editor.state.doc,location);if(!target)return;
+  editor.dispatch({selection:{anchor:target.from,head:target.to},scrollIntoView:true});editor.focus();
+ };
+ return true;
 }
 function showDiagnosticReport(d,revision){
  if(!d)return;
  const details=$('diagnostic-details'),json=$('diagnostic-json');
  // Keep the compiler payload intact, without inferred metadata or source.
  json.textContent=JSON.stringify(d,null,2);details.hidden=false;
+ const locations=$('diagnostic-locations');
+ const destinations=[];
+ if(d.expression)destinations.push({location:{...d.expression,file:d.file},label:'Seleziona espressione:'});
+ for(const related of d.related||[])destinations.push({location:related,label:related.role==='value'?'Seleziona valore:':'Vai a '+(related.role||'riferimento')+':'});
+ for(const {location,label} of destinations){
+  const button=document.createElement('button');button.type='button';
+  if(bindDiagnosticJump(button,location,revision,label))locations.append(button);
+ }
+ locations.hidden=!locations.childElementCount;
  $('diagnostic-copy').onclick=async()=>{
   if(revision!==session.revision||details.hidden)return;
   const value=json.textContent;
@@ -350,18 +377,7 @@ function showDiagnostic(checked,revision){
  editor.dispatch(setDiagnostics(editor.state,range?[{...range,severity:'error',message:d.message||checked.message}]:[]));
  clearDiagnosticReport();showDiagnosticReport(d,revision);
  const jump=$('diagnostic-jump');
- if(!d||!path||!Number.isInteger(d.line)||!Number.isInteger(d.column))return;
- const source=get(workspace,path)?.source;
- if(typeof source!=='string')return;
- const targetDoc=path===workspace.active?editor.state.doc:EditorState.create({doc:source}).doc;
- if(!diagnosticRange(targetDoc,d))return;
- jump.textContent='Vai a '+path+':'+d.line+':'+d.column;jump.hidden=false;
- jump.onclick=()=>{
-  if(revision!==session.revision||get(workspace,path)?.source!==source)return;
-  if(path!==workspace.active)switchFile(path);
-  const target=diagnosticRange(editor.state.doc,d);if(!target)return;
-  editor.dispatch({selection:{anchor:target.from,head:target.to},scrollIntoView:true});editor.focus();
- };
+ jump.hidden=!d||!bindDiagnosticJump(jump,d,revision,'Vai a');
 }
 worker.onmessage=({data})=>{
  if(data.kind==='build'){receiveBuild(data);return;}
