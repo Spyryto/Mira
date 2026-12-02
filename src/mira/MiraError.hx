@@ -14,5 +14,7 @@ class MiraError extends haxe.Exception {
         diagnostic = {code:code, message:message, file:token == null ? null : token.file,
             line:token == null ? null : token.line, column:token == null ? null : token.column,
             endLine:token == null ? null : token.endLine, endColumn:token == null ? null : token.endColumn};
+        if (token != null && token.expression != null)
+            diagnostic.expression = token.expression;
     }
 }
