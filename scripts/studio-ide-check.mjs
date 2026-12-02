@@ -440,6 +440,19 @@ try{
   await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='99');
   // Impara is an independent reader, not a second editor or a Workbench view.
   const beforeGuide=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  await page.locator('#studio-navigation a',{hasText:'Laboratori'}).click();
+  await page.waitForURL('**/labs.html');
+  await page.getByRole('heading',{name:'Laboratori e progetti'}).waitFor();
+  assert.equal(await page.locator('#source,.cm-editor').count(),0);
+  assert.equal(await page.evaluate(()=>typeof globalThis.MiraStudioCompiler),'undefined');
+  const labLinks=await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
+  assert.equal(labLinks.length,12);assert.equal(new Set(labLinks).size,labLinks.length);
+  for(const href of labLinks)assert.equal((await page.request.get(new URL(href,page.url()).href)).ok(),true,href);
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeGuide);
+  await page.getByRole('link',{name:'Sviluppa',exact:true}).click();
+  await page.waitForURL('**/ide.html');
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await expectEditorSource(page,'App.mira',draft);
   await page.locator('#studio-navigation a',{hasText:'Impara'}).click();
   await page.waitForURL('**/guide.html#/guide/quickstart');
   await page.getByRole('heading',{name:'Quickstart · Dal codice all’app'}).waitFor();

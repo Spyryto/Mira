@@ -4,6 +4,7 @@ const ASSETS = [
   './',
   './index.html',
   './guide.html',
+  './labs.html',
   './guide.js',
   './projection-lab.html',
   './projection-lab.css',
@@ -162,6 +163,7 @@ self.addEventListener('fetch', event => {
       return;
     }
     const page = url.pathname.endsWith('/guide.html') ? './guide.html'
+      : url.pathname.endsWith('/labs.html') ? './labs.html'
       : url.pathname.endsWith('/atelier-lab.html') ? './atelier-lab.html'
       : url.pathname.endsWith('/projection-lab.html') ? './projection-lab.html'
       : url.pathname.endsWith('/design-notes.html') ? './design-notes.html'
