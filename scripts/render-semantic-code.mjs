@@ -1,6 +1,6 @@
 // Host-side projection only: the compiler owns every range and category.
 // Ranges refer to the unchanged JS source string (one-based UTF-16 columns).
-const kinds=new Set(['comment','string','number','boolean','placeholder','word','operator','punctuation','selector-native','selector-declared','selector-host','binding-parameter','binding-local']);
+const kinds=new Set(['comment','string','number','boolean','placeholder','word','operator','punctuation','selector-native','selector-declared','selector-host','binding-parameter','binding-local','binding-global']);
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function renderSemanticCode(source,report){
  if(report?.schemaVersion!==1||!Array.isArray(report.ranges))throw Error('Invalid semantic report');

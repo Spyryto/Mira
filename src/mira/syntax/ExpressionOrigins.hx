@@ -15,6 +15,7 @@ typedef LexicalBinding = {
 class ExpressionOrigins {
     public final trackBindings:Bool;
     public final bindingOccurrences:Array<{binding:LexicalBinding,tokens:Array<Token>,declaration:Bool}> = [];
+    public final globalReferences:Array<{name:String,tokens:Array<Token>}> = [];
     final anchors = new ObjectMap<Dynamic,Token>();
     final selectorLabels = new ObjectMap<Dynamic,Array<Token>>();
     final bindingTypes = new ObjectMap<Dynamic,Array<Null<Type>>>();
@@ -25,6 +26,10 @@ class ExpressionOrigins {
 
     public function recordBinding(binding:LexicalBinding,tokens:Array<Token>,declaration:Bool):Void {
         if (trackBindings && tokens.length > 0) bindingOccurrences.push({binding:binding,tokens:tokens,declaration:declaration});
+    }
+
+    public function recordGlobal(name:String,tokens:Array<Token>):Void {
+        if (trackBindings && tokens.length > 0) globalReferences.push({name:name,tokens:tokens});
     }
 
     public function remember(expr:Expr, token:Token):Expr {

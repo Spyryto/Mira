@@ -58,7 +58,7 @@ class Compiler {
                     final anchor = definition.parameterOrigins[i];
                     final binding:mira.syntax.ExpressionOrigins.LexicalBinding = {name:definition.parameters[i],kind:"parameter",anchor:anchor};
                     bindingScope.set(binding.name,binding);
-                    origins.recordBinding(binding,[anchor],true);
+                    origins.recordBinding(binding,i < definition.parameterTokens.length ? definition.parameterTokens[i] : [anchor],true);
                 }
             }
             definition.body = new ExpressionParser(definition.bodyTokens, scopes.get(key), locals, false, null, origins,localTypes,key == "" ? aliases : moduleAliases.get(key),bindingScope).parse();

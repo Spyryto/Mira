@@ -10,6 +10,9 @@ class Definition {
     public final bodyTokens:Array<Token>;
     public final origin:Token;
     public final parameterOrigins:Array<Token>;
+    // Exact spelling of ordinary source declarations, not synthesized constructors.
+    public var nameTokens:Array<Token> = [];
+    public var parameterTokens:Array<Array<Token>> = [];
     public final isStatement:Bool;
     public var modulePath:Null<String> = null;
     public var isExported:Bool = false;
@@ -53,6 +56,8 @@ class Definition {
         final d = new Definition(isFunction() ? name : mira.resolve.ModuleIdentity.qualify(modulePath,name),
             labels,parameters,bodyTokens,origin,isStatement,parameterOrigins);
         d.modulePath = modulePath;
+        d.nameTokens = nameTokens;
+        d.parameterTokens = parameterTokens;
         d.isExported = isExported;
         d.hasPublicSignature = hasPublicSignature;
         d.isAbstractContract = isAbstractContract;

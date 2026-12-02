@@ -2931,7 +2931,7 @@ test('semantic highlighting follows all winning selector labels, not argument sp
  assert.deepEqual(on(5),['add','value',':','and',':']);
  assert.ok(tokens.every(r=>r.symbol==='add value:and:'&&r.declaration.line===1));
  assert.ok(tokens.filter(r=>r.line===5).every(r=>r.usage==='section'));
- assert.equal(report.ranges.filter(r=>r.line===4&&r.kind==='word'&&spelling(r)==='and').length,1);
+ assert.equal(report.ranges.filter(r=>r.line===4&&r.kind==='binding-global'&&spelling(r)==='and').length,1);
  const native=bridge.semanticTokens('result = length of: [1,2];');
  assert.equal(native.ok,true,native.message);
  assert.deepEqual(JSON.parse(native.output).ranges.filter(r=>r.kind==='selector-native').map(r=>'result = length of: [1,2];'.slice(r.column-1,r.endColumn-1)),['length','of',':']);
@@ -2964,4 +2964,39 @@ test('semantic lexical identities distinguish shadowing, captured locals and res
  assert.equal(id(at(5,'local value','reference')),local);
  const xs=at(1,'x','declaration');assert.equal(new Set(xs.map(r=>r.bindingId)).size,2);
  assert.equal(id(at(1,'x','reference')),xs[1].bindingId);
+});
+
+test('semantic global bindings retain canonical declarations across module aliases',()=>{
+ const modules=JSON.stringify({
+  'Music / Fees':'module Music / Fees; interface base rate; implementation\nbase rate = 30;',
+  'Other / Fees':'module Other / Fees; interface base rate; implementation\nbase rate = 40;'
+ });
+ const src=[
+  'module App;',
+  'import Music / Fees {base rate => hourly rate;};',
+  'import Other / Fees {base rate => other rate;};',
+  'base rate = 10;',
+  'sum: first value = first value + base rate;',
+  'result = hourly rate + other rate + base rate;'
+ ].join('\n');
+ const response=bridge.semanticTokens(src,null,modules);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors',JSON.stringify(report.diagnostic));
+ const globals=report.ranges.filter(r=>r.kind==='binding-global');
+ const at=(line,name,usage)=>globals.filter(r=>r.line===line&&r.symbol===name&&r.usage===usage);
+ const id=rows=>{assert.equal(rows.length,2);assert.equal(new Set(rows.map(r=>r.bindingId)).size,1);return rows[0].bindingId;};
+ const local=id(at(4,'App / base rate','declaration'));
+ assert.equal(id(at(5,'App / base rate','reference')),local);
+ assert.equal(id(at(6,'App / base rate','reference')),local);
+ const a=at(6,'Music / Fees / base rate','reference'),b=at(6,'Other / Fees / base rate','reference');
+ assert.notEqual(id(a),id(b));
+ assert.notEqual(id(a),local);
+ assert.ok(a.every(r=>r.declaration.file!==null&&r.declaration.line===2));
+ assert.ok(b.every(r=>r.declaration.file!==null&&r.declaration.line===2));
+ assert.notEqual(a[0].declaration.file,b[0].declaration.file);
+ const parameters=report.ranges.filter(r=>r.kind==='binding-parameter'&&r.line===5&&r.symbol==='first value');
+ assert.equal(parameters.filter(r=>r.usage==='declaration').length,2);
+ assert.equal(parameters.filter(r=>r.usage==='reference').length,2);
+ assert.equal(new Set(parameters.map(r=>r.bindingId)).size,1);
 });

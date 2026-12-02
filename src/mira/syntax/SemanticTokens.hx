@@ -38,6 +38,19 @@ class SemanticTokens {
         try {
             final origins = new ExpressionOrigins(true);
             final program = Compiler.parse(source,host,readModule,null,origins,new mira.types.TypeVisibility(),providers,true,true);
+            // Match canonical resolved names against actual source declarations.
+            // Do not guess targets for synthesized constructors or host names.
+            final globals = new Map<String,ExpressionOrigins.LexicalBinding>();
+            for (definition in program) {
+                if (definition.isStatement || definition.isFunction() || definition.nameTokens.length == 0) continue;
+                final binding:ExpressionOrigins.LexicalBinding = {name:definition.name,kind:"global",anchor:definition.nameTokens[0]};
+                globals.set(definition.name,binding);
+                origins.recordBinding(binding,definition.nameTokens,true);
+            }
+            for (reference in origins.globalReferences) {
+                final binding = globals.get(reference.name);
+                if (binding != null) origins.recordBinding(binding,reference.tokens,false);
+            }
             // The parser records exact occurrences while resolving its lexical scope.
             for (occurrence in origins.bindingOccurrences) {
                 final binding = occurrence.binding;

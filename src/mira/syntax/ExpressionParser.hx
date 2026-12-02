@@ -321,8 +321,11 @@ class ExpressionParser {
             if (localNames.indexOf(name) == -1 && symbols.isHostName(name)) {
                 return atRange(HostRef(name),token,first);
             }
-            if (localNames.indexOf(name) >= 0) recordReference(name,first);
-            return atRange(Name(localNames.indexOf(name) >= 0 ? name : symbols.resolvedName(name)),token,first);
+            final local = localNames.indexOf(name) >= 0;
+            final resolved = local ? name : symbols.resolvedName(name);
+            if (local) recordReference(name,first);
+            else if (origins != null && origins.trackBindings) origins.recordGlobal(resolved,tokens.slice(first,position));
+            return atRange(Name(resolved),token,first);
         }
         for (future in pendingLocals) {
             if (Symbols.matchesWords(tokens, position, future)) {

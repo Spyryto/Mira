@@ -303,6 +303,7 @@ class DefinitionParser {
             if (arrow >= 0) throw new MiraError("Use name (Type) for a value annotation",resultOrigin);
             final value = annotatedName(header,names,aliases);
             final d = new Definition(value.name, [], [], body, tokens[0]);
+            d.nameTokens = header.slice(0,value.name.split(" ").length);
             d.resultAnnotation = value.type;
             d.resultAnnotationOrigin = value.typeOrigin;
             return d;
@@ -311,6 +312,7 @@ class DefinitionParser {
         final labels:Array<String> = [];
         final parameters:Array<String> = [];
         final parameterOrigins:Array<Token> = [];
+        final parameterTokens:Array<Array<Token>> = [];
         final annotations:Array<Null<Type>> = [];
         for (part in parts) {
             final colon = topLevel(part,":");
@@ -321,10 +323,12 @@ class DefinitionParser {
             final parameter = annotatedName(part.slice(colon+1),names,aliases);
             parameters.push(parameter.name);
             parameterOrigins.push(part[colon+1]);
+            parameterTokens.push(part.slice(colon+1,colon+1+parameter.name.split(" ").length));
             annotations.push(parameter.type);
         }
 
         final d = new Definition("", labels, parameters, body, tokens[0], false, parameterOrigins);
+        d.parameterTokens = parameterTokens;
         if (typeParameters.length > 0) {
             if (resultType == null || Lambda.exists(annotations, a -> a == null))
                 throw new MiraError("Explicit generic functions require all parameter and result annotations",tokens[0]);
