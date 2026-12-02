@@ -35,9 +35,13 @@ class SemanticTokens {
             endLine:comment.endLine,endColumn:comment.endColumn});
         var resolution = "resolved-selectors";
         var diagnostic:Dynamic = null;
+        var typing = "unavailable";
+        var typeDiagnostic:Dynamic = null;
+        var types:Dynamic = null;
         try {
             final origins = new ExpressionOrigins(true);
-            final program = Compiler.parse(source,host,readModule,null,origins,new mira.types.TypeVisibility(),providers,true,true);
+            final visibility = new mira.types.TypeVisibility();
+            final program = Compiler.parse(source,host,readModule,null,origins,visibility,providers,true,true);
             // Match canonical resolved names against actual source declarations.
             // Do not guess targets for synthesized constructors or host names.
             final globals = new Map<String,ExpressionOrigins.LexicalBinding>();
@@ -86,6 +90,44 @@ class SemanticTokens {
                     anchor.usage = occurrence.kind;
                 }
             }
+            // Checking is independent from resolution: invalid types must
+            // not erase successfully resolved names or lexical highlighting.
+            try {
+                final checker = new mira.types.TypeChecker(origins,host == null ? HostEnvironment.empty() : host,null,visibility);
+                types = checker.inspectSourceTypes(program);
+                typing = "checked";
+                final declarations:Array<Dynamic> = types.declarations;
+                final byName = new Map<String,String>();
+                for (d in declarations) byName.set(d.name,d.type);
+                for (range in ranges) if (range.kind == "binding-global" && range.usage == "declaration" && byName.exists(range.symbol)) {
+                    range.inferredType = byName.get(range.symbol);
+                    range.typeRole = "declaration";
+                }
+                // A source anchor can belong to more than one lowered node.
+                // Keep all expression spans in the report, but never choose
+                // an ambiguous tooltip arbitrarily.
+                final candidates = new Map<String,Dynamic>();
+                final ambiguous = new Map<String,Bool>();
+                final expressions:Array<Dynamic> = types.expressions;
+                for (item in expressions) {
+                    final key = item.anchor.line + ":" + item.anchor.column;
+                    final previous = candidates.get(key);
+                    if (previous != null && (previous.type != item.type || previous.kind != item.kind))
+                        ambiguous.set(key,true);
+                    else candidates.set(key,item);
+                }
+                for (key => item in candidates) {
+                    if (ambiguous.exists(key)) continue;
+                    final range = anchors.get(key);
+                    if (range == null || range.endLine != item.anchor.endLine || range.endColumn != item.anchor.endColumn
+                        || range.kind == "comment" || range.usage == "declaration") continue;
+                    range.inferredType = item.type;
+                    range.typeRole = item.kind;
+                }
+            } catch (error:MiraError) {
+                typing = "error";
+                typeDiagnostic = error.diagnostic;
+            }
         } catch (error:MiraError) {
             resolution = "lexical";
             diagnostic = error.diagnostic;
@@ -94,6 +136,6 @@ class SemanticTokens {
             final order = Reflect.compare(a.line,b.line);
             return order == 0 ? Reflect.compare(a.column,b.column) : order;
         });
-        return {schemaVersion:1,resolution:resolution,diagnostic:diagnostic,ranges:ranges};
+        return {schemaVersion:1,resolution:resolution,diagnostic:diagnostic,typing:typing,typeDiagnostic:typeDiagnostic,types:types,ranges:ranges};
     }
 }

@@ -55,6 +55,11 @@ class TypeChecker {
     var inspectedScope:Null<Map<String,LocalScheme>> = null;
     var inspectedOwner:Null<String> = null;
 
+    // Opt-in source type report: keep unresolved type objects until the
+    // ordinary checking pass has completed. Never re-infer an expression.
+    var collectSourceTypes = false;
+    final sourceTypes:Array<{anchor:Token,type:Type,owner:Null<String>,kind:String}> = [];
+
     final origins:ExpressionOrigins;
 
     final host:HostEnvironment;
@@ -127,6 +132,37 @@ class TypeChecker {
             }
         }
         return result;
+    }
+
+    public function inspectSourceTypes(program:Array<Definition>):Dynamic {
+        collectSourceTypes = true;
+        final declarations = check(program);
+        collectSourceTypes = false;
+        final expressions:Array<Dynamic> = [];
+        for (item in sourceTypes) {
+            final anchor = item.anchor;
+            final span = anchor.expression;
+            final type = visibility.view(item.type,item.owner,prune);
+            expressions.push({
+                kind:item.kind,type:show(type),
+                line:span == null ? anchor.line : span.line,
+                column:span == null ? anchor.column : span.column,
+                endLine:span == null ? anchor.endLine : span.endLine,
+                endColumn:span == null ? anchor.endColumn : span.endColumn,
+                anchor:{line:anchor.line,column:anchor.column,endLine:anchor.endLine,endColumn:anchor.endColumn}
+            });
+        }
+        expressions.sort(function(a,b) {
+            var order = Reflect.compare(a.line,b.line);
+            if (order == 0) order = Reflect.compare(a.column,b.column);
+            if (order == 0) order = Reflect.compare(a.endLine,b.endLine);
+            if (order == 0) order = Reflect.compare(a.endColumn,b.endColumn);
+            if (order == 0) order = Reflect.compare(a.kind,b.kind);
+            if (order == 0) order = Reflect.compare(a.type,b.type);
+            return order;
+        });
+        return {declarations:[for (d in declarations) if (d.file == null && d.name != "<expression>")
+            {name:d.name,type:d.type,line:d.line,column:d.column}],expressions:expressions};
     }
 
     public function scopeAt(program:Array<Definition>,line:Int,column:Int):Dynamic {
@@ -1038,6 +1074,18 @@ class TypeChecker {
             default:
         }
         final type:Type = inferNode(expr,scope);
+        if (collectSourceTypes && anchor != null && anchor.file == null) {
+            final kind = switch (expr) {
+                case Name(_) | HostRef(_): "reference";
+                case FieldGet(_,_) | OptionalFieldGet(_,_,_): "field";
+                case Call(_,_) | HostCall(_,_): "call-result";
+                case Section(_,_) | HostSection(_,_): "section";
+                case Numeric(_) | Text(_) | BooleanLiteral(_): "literal";
+                case Binary(_,_,_): "binary-result";
+                default: "expression";
+            };
+            sourceTypes.push({anchor:anchor,type:type,owner:moduleOwner,kind:kind});
+        }
         final texts:Null<TextChoices> = switch (expr) {
             case Text(value): new TextChoices([value]);
             case Name(name):

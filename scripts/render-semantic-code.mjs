@@ -21,8 +21,9 @@ export function renderSemanticCode(source,report){
   if(start<last||end<=start)throw Error('Invalid or overlapping semantic range');
   parts.push(escape(source.slice(last,start)));
   const value=escape(source.slice(start,end));
-  if(range.kind==='word')parts.push(value);
-  else parts.push('<span class="mira-semantic-'+range.kind+'"'+(typeof range.symbol==='string'?' title="'+escape(range.symbol)+'"':'')+'>'+value+'</span>');
+  const title=[typeof range.symbol==='string'?range.symbol:null,typeof range.inferredType==='string'?'Tipo ('+range.typeRole+'): '+range.inferredType:null].filter(Boolean).join(' · ');
+  if(range.kind==='word'&&!title)parts.push(value);
+  else parts.push('<span class="mira-semantic-'+range.kind+'"'+(title?' title="'+escape(title)+'"':'')+'>'+value+'</span>');
   last=end;
  }
  parts.push(escape(source.slice(last)));

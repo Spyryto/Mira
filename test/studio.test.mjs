@@ -3000,3 +3000,43 @@ test('semantic global bindings retain canonical declarations across module alias
  assert.equal(parameters.filter(r=>r.usage==='reference').length,2);
  assert.equal(new Set(parameters.map(r=>r.bindingId)).size,1);
 });
+
+test('semantic source types use final inference and distinguish polymorphic call sites',()=>{
+ const src=[
+  'double: x = x * 2;',
+  'identity: x = x;',
+  'lesson = {hours: 2};',
+  'result = double: (lesson ~ hours);',
+  'word = identity: "ok";',
+  'number = identity: 7;'
+ ].join('\n');
+ const response=bridge.semanticTokens(src);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors');
+ assert.equal(report.typing,'checked',JSON.stringify(report.typeDiagnostic));
+ const inferred=JSON.parse(bridge.check(src).output);
+ for(const d of report.types.declarations)
+  assert.equal(d.type,inferred.find(x=>x.name===d.name).type);
+ const typeAt=(line,kind)=>{
+  const rows=report.types.expressions.filter(x=>x.line===line&&x.kind===kind);
+  assert.equal(rows.length,1,JSON.stringify(rows));return rows[0].type;
+ };
+ assert.equal(typeAt(1,'reference'),'Number');
+ assert.equal(typeAt(4,'field'),'Number');
+ assert.equal(typeAt(4,'call-result'),'Number');
+ assert.equal(typeAt(5,'call-result'),'Text');
+ assert.equal(typeAt(6,'call-result'),'Number');
+ assert.equal(report.ranges.find(x=>x.line===4&&x.symbol==='double:'&&x.inferredType).typeRole,'call-result');
+ const source='result = 1 + "text";';
+ const invalid=JSON.parse(bridge.semanticTokens(source).output);
+ assert.equal(invalid.resolution,'resolved-selectors');
+ assert.equal(invalid.typing,'error');
+ assert.equal(invalid.types,null);
+ assert.equal(invalid.typeDiagnostic.code,'type_error');
+ assert.ok(invalid.ranges.some(x=>x.kind==='string'));
+ assert.ok(invalid.ranges.some(x=>x.kind==='binding-global'));
+ assert.ok(invalid.ranges.every(x=>x.inferredType===undefined));
+ const unresolved=JSON.parse(bridge.semanticTokens('result = unknown;').output);
+ assert.equal(unresolved.typing,'unavailable');
+});

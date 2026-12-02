@@ -99,6 +99,9 @@ try{
  assert.ok(await code.locator('.mira-semantic-selector-declared').count()>0);
  assert.ok(await code.locator('.mira-semantic-comment').count()>0);
  assert.ok(await code.locator('.mira-semantic-number').count()>0);
+ assert.ok(await code.locator('[title*="Tipo ("]').count()>0);
+ assert.ok(await plainDoc.locator('#checkpoint-types tbody tr').count()>0);
+ assert.match(await plainDoc.locator('#checkpoint-types').textContent(),/checkpoint slots:/);
  assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }finally{await specimenPlain.close();}
 console.log('Mira Doc specimen: navigation, responsive layout, calculator and no-script fallback verified.');
