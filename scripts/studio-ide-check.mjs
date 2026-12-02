@@ -206,6 +206,7 @@ try{
   await diagnostic.locator('summary').click();
   let report=JSON.parse(await page.locator('#diagnostic-json').textContent());
   assert.equal(report.code,'source_error');
+  assert.equal(await page.locator('#diagnostic-advice').isHidden(),true);
   assert.equal(report.line,1);
   assert.equal(report.column,10);
   assert.equal(await diagnostic.evaluate(e=>e.open),true);
@@ -218,6 +219,7 @@ try{
   report=JSON.parse(await page.locator('#diagnostic-json').textContent());
   assert.equal(report.code,'type_error');
   assert.deepEqual(report.expression,{line:1,column:10,endLine:1,endColumn:17});
+  assert.match(await page.locator('#diagnostic-advice').textContent(),/contratto della funzione/);
   await diagnostic.locator('summary').click();
   await page.getByRole('button',{name:'Seleziona espressione: programma.mira:1:10'}).click();
   await page.waitForFunction(()=>window.getSelection()?.toString()==='1 + "a"');
@@ -227,6 +229,7 @@ try{
   assert.equal(report.code,'type_error');
   assert.equal(report.proof,'violated');
   assert.equal(report.reason,'integer_fractional');
+  assert.match(await page.locator('#diagnostic-advice').textContent(),/dimostrato una violazione/);
   await diagnostic.locator('summary').click();
   await page.getByRole('button',{name:/Seleziona valore: programma\.mira:/}).click();
   await page.waitForFunction(()=>window.getSelection()?.toString()==='3 / 2');
@@ -234,6 +237,8 @@ try{
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.equal(await diagnostic.isHidden(),true);
   assert.equal(await page.locator('#diagnostic-json').textContent(),'');
+  assert.equal(await page.locator('#diagnostic-advice').textContent(),'');
+  assert.equal(await page.locator('#diagnostic-advice').isHidden(),true);
   assert.equal(await page.locator('#diagnostic-locations button').count(),0);
   assert.equal(await page.locator('.cm-lintRange-error').count(),0);
   const record='Invoice :: {hours: Number, rate: Number, note?: Text, client: {name: Text}};\ninvoice (Invoice) = {hours: 2, rate: 30, client: {name: "Ada"}};\nresult = invoice ~ ';
