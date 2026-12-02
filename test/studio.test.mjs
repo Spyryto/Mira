@@ -899,15 +899,54 @@ test('browser checker reports structured expression locations and imported files
   const bad=bridge.check('x = 1;\ny = x + "a";');
   assert.equal(bad.ok,false);
   assert.deepEqual(JSON.parse(JSON.stringify(bad.diagnostic)),{
-    code:'type_error',message:'Type check: expected Number, got Text',file:null,line:2,column:7,endLine:2,endColumn:8
+    code:'type_error',message:'Type check: expected Number, got Text',file:null,line:2,column:7,endLine:2,endColumn:8,
+    expression:{line:2,column:5,endLine:2,endColumn:12}
   });
   const missing=bridge.check('import "broken.mira";\na = 1;',null,JSON.stringify({'broken.mira':'f: x = x + "a";'}));
   assert.equal(missing.ok,false);
   assert.equal(missing.diagnostic.file,'broken.mira');
   assert.equal(missing.diagnostic.column,10);
+  assert.deepEqual(JSON.parse(JSON.stringify(missing.diagnostic.expression)),{line:1,column:8,endLine:1,endColumn:15});
+  const multi=bridge.check('x = 1;\ny = x +\n  "bad";');
+  assert.equal(multi.ok,false);
+  assert.deepEqual(JSON.parse(JSON.stringify(multi.diagnostic.expression)),{line:2,column:5,endLine:3,endColumn:8});
+  for(const target of ['js','php']){
+    const result=bridge.compile('x = 1;\ny = x + "a";',target,null,false,null,true);
+    assert.equal(result.ok,false);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.diagnostic)),JSON.parse(JSON.stringify(bad.diagnostic)));
+  }
   const syntax=bridge.check('x = @;');
   assert.equal(syntax.ok,false);
   assert.equal(syntax.diagnostic.code,'source_error');
+});
+
+test('explicit annotation failures preserve both annotation and value locations',()=>{
+  const plain=bridge.check('x (Text) = 1;');
+  assert.equal(plain.ok,false);
+  assert.equal(plain.diagnostic.column,4);
+  assert.deepEqual(JSON.parse(JSON.stringify(plain.diagnostic.related)),[
+    {role:'value',file:null,line:1,column:12,endLine:1,endColumn:13}
+  ]);
+  const composite=bridge.check('x (Text) = 1 + 2;');
+  assert.equal(composite.ok,false);
+  assert.deepEqual(JSON.parse(JSON.stringify(composite.diagnostic.related)),[
+    {role:'value',file:null,line:1,column:12,endLine:1,endColumn:17}
+  ]);
+  const local=bridge.check('r = () >> {|\n  a (Text) = 1;\n  a\n};');
+  assert.equal(local.ok,false);
+  assert.equal(local.diagnostic.column,6);
+  assert.deepEqual(JSON.parse(JSON.stringify(local.diagnostic.related)),[
+    {role:'value',file:null,line:2,column:14,endLine:2,endColumn:15}
+  ]);
+  const inside=bridge.check('x (Text) = 1 + "a";');
+  assert.equal(inside.ok,false);
+  assert.equal(inside.diagnostic.column,14);
+  assert.equal(inside.diagnostic.related,undefined,'inner type errors are not annotation construction failures');
+  for(const target of ['js','php']){
+    const checked=bridge.compile('x (Text) = 1 + 2;',target,null,false,null,true);
+    assert.equal(checked.ok,false);
+    assert.deepEqual(JSON.parse(JSON.stringify(checked.diagnostic)),JSON.parse(JSON.stringify(composite.diagnostic)));
+  }
 });
 
 test('typed host signatures are available in Studio and keep diagnostics',()=>{

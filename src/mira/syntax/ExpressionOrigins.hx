@@ -20,6 +20,19 @@ class ExpressionOrigins {
         return expr;
     }
 
+    // Only composite source ranges need a new anchor record. The original
+    // token coordinates remain unchanged for navigation and lexical queries.
+    public function rememberRange(expr:Expr, anchor:Token, first:Token, last:Token):Expr {
+        if (first.file != anchor.file || last.file != anchor.file)
+            return remember(expr,anchor);
+        if (first.line == anchor.line && first.column == anchor.column
+            && last.endLine == anchor.endLine && last.endColumn == anchor.endColumn)
+            return remember(expr,anchor);
+        return remember(expr,new Token(anchor.kind,anchor.value,anchor.line,anchor.column,
+            anchor.file,anchor.endLine,anchor.endColumn,
+            {line:first.line,column:first.column,endLine:last.endLine,endColumn:last.endColumn}));
+    }
+
     public function get(expr:Expr):Null<Token> return anchors.get(expr);
 
     public function annotate(expr:Expr, types:Array<Null<Type>>):Expr {

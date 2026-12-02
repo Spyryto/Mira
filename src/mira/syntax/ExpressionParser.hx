@@ -42,6 +42,10 @@ class ExpressionParser {
         return origins == null ? expr : origins.remember(expr,token);
     }
 
+    inline function atRange(expr:Expr, token:Token, first:Int):Expr {
+        return origins == null ? expr : origins.rememberRange(expr,token,tokens[first],tokens[position-1]);
+    }
+
     public function parse():Expr {
         if (allowOperatorArgument && tokens[1].kind == End && isOperatorValue(current())) {
             return operatorValue(consume());
@@ -55,27 +59,30 @@ class ExpressionParser {
     }
 
     function expression():Expr {
+        final first = position;
         var left = conjunction();
         while (current().isSymbol("OR")) {
             final token = consume();
-            left = at(Binary("OR",left,conjunction()),token);
+            left = atRange(Binary("OR",left,conjunction()),token,first);
         }
         return left;
     }
 
     function conjunction():Expr {
+        final first = position;
         var left = negation();
         while (current().isSymbol("AND")) {
             final token = consume();
-            left = at(Binary("AND",left,negation()),token);
+            left = atRange(Binary("AND",left,negation()),token,first);
         }
         return left;
     }
 
     function negation():Expr {
+        final first = position;
         if (current().isSymbol("NOT")) {
             final token = consume();
-            return at(Conditional(negation(),BooleanLiteral(false),BooleanLiteral(true)),token);
+            return atRange(Conditional(negation(),BooleanLiteral(false),BooleanLiteral(true)),token,first);
         }
         return nonBooleanExpression();
     }
@@ -92,6 +99,7 @@ class ExpressionParser {
     }
 
     function nonBooleanExpression():Expr {
+        final first = position;
         var left:Expr;
         // () is syntax for zero arguments only, not a primary/value.
         if (current().isSymbol("(") && tokens[position + 1].isSymbol(")")) {
@@ -103,7 +111,7 @@ class ExpressionParser {
             final token = consume();
             final callee = fieldAccess();
             validatePipeline(callee, 0, token);
-            left = at(Apply(callee, null),token);
+            left = atRange(Apply(callee, null),token,first);
         } else {
             left = fieldAccess();
         }
@@ -115,9 +123,9 @@ class ExpressionParser {
             final right = fieldAccess();
             if (token.value == ">>") {
                 validatePipeline(right, 1, token);
-                left = at(Apply(right, left),token);
+                left = atRange(Apply(right, left),token,first);
             } else {
-                left = at(Binary(token.value, left, right),token);
+                left = atRange(Binary(token.value, left, right),token,first);
             }
         }
         return left;
@@ -157,6 +165,7 @@ class ExpressionParser {
     // A field lookup is a postfix operator: a ~ b ~ c means
     // (a ~ b) ~ c, and it binds before all arithmetic operators.
     function fieldAccess():Expr {
+        final first = position;
         var left = application();
         while (current().isSymbol("~") || current().isSymbol("~?")) {
             final op = consume();
@@ -168,12 +177,12 @@ class ExpressionParser {
                     case SumType(_,alternatives,[Variable(id)]) if (id < 0 && Lambda.count(alternatives) == 2 && alternatives.exists("None") && alternatives.get("None") == null):
                         switch (alternatives.get("Some")) {
                             case Variable(slot) if (slot == id):
-                                left = at(OptionalFieldGet(left,key,template),keyToken);
+                                left = atRange(OptionalFieldGet(left,key,template),keyToken,first);
                             default: throw new MiraError("Safe field access requires Option (T) :: Some (T) | None",op);
                         }
                     default: throw new MiraError("Safe field access requires Option (T) :: Some (T) | None",op);
                 }
-            } else left = at(FieldGet(left,key),keyToken);
+            } else left = atRange(FieldGet(left,key),keyToken,first);
         }
         return left;
     }
@@ -181,6 +190,7 @@ class ExpressionParser {
     // Juxtaposition is unary function application: log "hello", double (x).
     // It never consumes operators and never consults inferred types.
     function application():Expr {
+        final first = position;
         var callee = primary();
         while (startsPrimary(current()) && isPotentialCallable(callee)) {
             switch (callee) {
@@ -190,7 +200,7 @@ class ExpressionParser {
             }
             final argumentToken = current();
             final argument = primary();
-            callee = at(Apply(callee, argument),argumentToken);
+            callee = atRange(Apply(callee, argument),argumentToken,first);
         }
         return callee;
     }
@@ -210,9 +220,10 @@ class ExpressionParser {
     }
 
     function primary():Expr {
+        final first = position;
         final token = current();
-        if (token.isSymbol("[")) return at(sequence(),token);
-        if (token.isSymbol("{")) return at(isBlockStart() ? block() : record(),token);
+        if (token.isSymbol("[")) return atRange(sequence(),token,first);
+        if (token.isSymbol("{")) return atRange(isBlockStart() ? block() : record(),token,first);
         if (token.isSymbol("(")) {
             consume();
             if (current().isSymbol(")")) throw new MiraError("Expected expression: Empty () is only allowed before >>", token);
@@ -245,16 +256,16 @@ class ExpressionParser {
         if (token.value == "field" && tokens[position + 1].kind == Text) {
             consume(); // field
             final key = consume().value;
-            return at(FieldAccessor(key),token);
+            return atRange(FieldAccessor(key),token,first);
         }
         if (token.value == "match" && tokens[position + 1].isSymbol(":")) {
             final opening = matchOpening(position + 2);
-            if (opening >= 0) return at(matchExpression(opening),token);
+            if (opening >= 0) return atRange(matchExpression(opening),token,first);
         }
-        if (token.value == "validate" && tokens[position + 1].isSymbol(":")) return at(validation(),token);
+        if (token.value == "validate" && tokens[position + 1].isSymbol(":")) return atRange(validation(),token,first);
         if (token.value == "if" && (tokens[position + 1].isSymbol(":")
             || tokens[position + 1].isSymbol("("))) {
-            return at(conditional(),token);
+            return atRange(conditional(),token,first);
         }
         if (token.value == "_") {
             // Inside an explicit {_ | body} block, every _ is the SAME
@@ -286,11 +297,11 @@ class ExpressionParser {
                 }
             }
             if (symbols.isHostSelector(matched.selector)) {
-                return at(holes == 0 ? HostCall(matched.selector, args)
-                    : HostSection(matched.selector, args),token);
+                return atRange(holes == 0 ? HostCall(matched.selector, args)
+                    : HostSection(matched.selector, args),token,first);
             }
             final selector = symbols.resolvedSelector(matched.selector);
-            return at(holes == 0 ? Call(selector, args) : Section(selector, args),token);
+            return atRange(holes == 0 ? Call(selector, args) : Section(selector, args),token,first);
         }
 
         final name = symbols.resolveName(tokens, position, localNames);
@@ -298,9 +309,9 @@ class ExpressionParser {
             position += name.split(" ").length;
             // Local parameter shadows an external name if explicitly present.
             if (localNames.indexOf(name) == -1 && symbols.isHostName(name)) {
-                return at(HostRef(name),token);
+                return atRange(HostRef(name),token,first);
             }
-            return at(Name(localNames.indexOf(name) >= 0 ? name : symbols.resolvedName(name)),token);
+            return atRange(Name(localNames.indexOf(name) >= 0 ? name : symbols.resolvedName(name)),token,first);
         }
         for (future in pendingLocals) {
             if (Symbols.matchesWords(tokens, position, future)) {

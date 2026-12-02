@@ -336,6 +336,20 @@ class TypeChecker {
 
     // An explicit typed declaration introduces a nominal identity. A sibling
     // is never silently rebranded; the immediate base must be compatible.
+    // At an explicit annotation the expected type and the supplied value
+    // have independently known source locations. Infer the value first;
+    // only a failure of construction itself gets the related value range.
+    function constructAnnotated(expected:Type,actual:Type,expr:Expr):Void {
+        try {
+            construct(expected,actual,expr);
+        } catch (error:MiraError) {
+            final valueOrigin = origins.get(expr);
+            if (valueOrigin != null && error.diagnostic.code == "type_error")
+                error.addRelated("value",valueOrigin);
+            throw error;
+        }
+    }
+
     function construct(expected:Type,actual:Type,?expr:Expr):Void {
         final wanted = visibility.reveal(prune(expected),moduleOwner);
         final given = visibility.reveal(prune(actual),moduleOwner);
@@ -734,7 +748,7 @@ class TypeChecker {
                     case FunctionType(_,result) if (d.isFunction()): result;
                     default: active.get(name);
                 };
-                construct(expected,body,d.body);
+                constructAnnotated(expected,body,d.body);
             } else unify(active.get(name),type);
             if (!d.isFunction() && presentFields.exists(d.body)) globalPresence.set(name,presentFields.get(d.body));
             if (!d.isFunction() && textFacts.exists(d.body)) globalTextFacts.set(name,textFacts.get(d.body));
@@ -1376,7 +1390,7 @@ class TypeChecker {
                             final previous = origin;
                             final anchor = origins.get(e);
                             if (anchor != null) origin = anchor;
-                            construct(annotations[0],type,value);
+                            constructAnnotated(annotations[0],type,value);
                             origin = previous;
                             inner.set(name,mono(annotations[0],presentFields.get(value),textFacts.get(value),lengthFacts.get(value)));
                         } else inner.set(name,localScheme(value,type,inner));
