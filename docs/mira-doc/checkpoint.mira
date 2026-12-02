@@ -14,9 +14,11 @@ checkpoint view: choice (Text) -> View (Text) =
   doc panel: [
     choose: "Versioni", value: choice, options: ["1", "10", "100", "10000"],
       update: {old, entered | entered},
-    text: "Slot logici conservati",
-    title: (checkpoint slots: choice),
-    text: "Non sono byte di memoria."
+    doc summary: [
+      title: "Slot logici conservati",
+      text: (checkpoint slots: choice),
+      text: "Non sono byte di memoria."
+    ]
   ];
 
 result (View (No State)) = state: "100", view: (checkpoint view: _);
