@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {diagnosticPath,diagnosticRange,optionalAccessEdit} from '../studio/ide/diagnostic-location.js';
 const files=['App.mira','Music/Intervals.mira','Other/Intervals.mira'].map(path=>({path}));
 const logical=path=>path.slice(0,-5).split('/').join(' / ');
@@ -29,4 +31,23 @@ test('optional access fix uses exact token and anchor',()=>{
  assert.equal(optionalAccessEdit(doc,{...d,column:6},tokens),null);
  assert.equal(optionalAccessEdit(doc,{...d,kind:'type_mismatch'},tokens),null);
  assert.equal(optionalAccessEdit(doc,d,[tokens[0],{...tokens[1],kind:'Text'},tokens[2]]),null);
+});
+
+test('Quick Fix requires both live check and checked emitter without execution',()=>{
+ const script=readFileSync(new URL('../studio/ide/ide-analysis-worker.js',import.meta.url),'utf8');
+ for(const [checkOk,compileOk] of [[false,true],[true,false],[true,true]]){
+  const calls=[],messages=[];
+  const compiler={
+   check:(...args)=>{calls.push(['check',...args]);return {ok:checkOk};},
+   compile:(...args)=>{calls.push(['compile',...args]);return {ok:compileOk};}
+  };
+  const self={MiraStudioCompiler:compiler,postMessage:message=>messages.push(message)};
+  runInNewContext(script,{self,importScripts:()=>{},performance:{now:()=>0}});
+  self.onmessage({data:{kind:'fix-check',revision:4,request:7,source:'candidate',host:'host',modules:'modules',target:'php'}});
+  assert.deepEqual(calls,checkOk?[
+   ['check','candidate','host','modules'],
+   ['compile','candidate','php','host',false,'modules',true]
+  ]:[['check','candidate','host','modules']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(messages)),[{kind:'fix-check',revision:4,request:7,ok:checkOk&&compileOk}]);
+ }
 });
