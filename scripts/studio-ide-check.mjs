@@ -259,6 +259,17 @@ try{
   await verifyFix.click();
   await applyFix.waitFor();
   await expectEditorSource(page,'programma.mira',optional);
+  // A verified proposal cannot survive a change of compilation target.
+  await page.locator('#build-target').selectOption('php');
+  assert.equal(await applyFix.isHidden(),true);
+  await verifyFix.click();
+  await applyFix.waitFor();
+  assert.match(await fixStatus.textContent(),/\(php\)/);
+  await page.locator('#build-target').selectOption('js');
+  assert.equal(await applyFix.isHidden(),true);
+  await verifyFix.click();
+  await applyFix.waitFor();
+  await expectEditorSource(page,'programma.mira',optional);
   await applyFix.click();
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   await expectEditorSource(page,'programma.mira',fixed);
