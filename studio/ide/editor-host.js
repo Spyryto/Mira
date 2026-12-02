@@ -4,7 +4,7 @@ import {EditorView,Decoration,ViewPlugin,hoverTooltip,keymap} from '@codemirror/
 import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from '@codemirror/autocomplete';
 import {setDiagnostics} from '@codemirror/lint';
 import {diagnosticPath,diagnosticRange,optionalAccessEdit} from './diagnostic-location.js';
-import {indentWithTab,indentMore,indentLess,undo,redo} from '@codemirror/commands';
+import {indentWithTab,indentMore,indentLess,undo,redo,isolateHistory} from '@codemirror/commands';
 import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
 import {tokenizeMira} from '../syntax-highlight.js';
@@ -384,7 +384,7 @@ function receiveFix(data){
  apply.hidden=false;
  apply.onclick=()=>{
   if(!currentFix(f)){apply.hidden=true;status.textContent='Proposta non più attuale.';return;}
-  editor.dispatch({changes:f.edit});editor.focus();
+  editor.dispatch({changes:f.edit,annotations:isolateHistory.of('full')});editor.focus();
  };
 }
 function showDiagnosticReport(d,revision){
@@ -676,7 +676,7 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
   current.onerror=()=>finishExecution(current,false,'Errore durante l’esecuzione.','');
   current.postMessage({code:built.output,locations:built.locations,resultBinding:built.resultBinding??null});
  }
- $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);saveBuildOptions();detachExecution();renderBuild();};
+ $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);saveBuildOptions();pendingFix=null;$('diagnostic-fix-verify').disabled=false;$('diagnostic-fix-apply').hidden=true;$('diagnostic-fix-status').textContent='';detachExecution();renderBuild();};
  $('gui-host').onchange=()=>{session=ide_choose_gui__in($('gui-host').checked,session);saveBuildOptions();fieldCache=null;scopeCache=null;lastValid=[];inspected=[];validRevision=-1;$('symbols').replaceChildren();analyze(editor);};
  window.addEventListener('message',event=>{
   if(!previewFrame||event.source!==previewFrame.contentWindow||typeof event.data?.type!=='string'||!event.data.type.startsWith('mira-ui:'))return;
