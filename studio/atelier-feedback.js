@@ -1,7 +1,12 @@
-/* Atelier Feedback — standalone, local-only DOM annotation tool. */
+/* Visual feedback for Atelier and Mira Studio — standalone, local-only DOM annotations. */
 (() => {
   'use strict';
-  const key = 'atelier-feedback:v1:' + location.pathname;
+  const config = document.currentScript?.dataset || {};
+  const studio = config.feedbackScope === 'studio';
+  const base = new URL(config.feedbackBase || './', document.currentScript?.src || location.href).pathname;
+  const key = studio ? 'mira-studio-feedback:v1:' + base : 'atelier-feedback:v1:' + location.pathname;
+  const schema = studio ? 'mira-studio-feedback/1' : 'atelier-feedback/1';
+  if (document.querySelector('atelier-feedback')) return;
   const host = document.createElement('atelier-feedback');
   host.style.cssText = 'all:initial;font:14px/1.45 system-ui,sans-serif;color:#233344;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
   const root = host.attachShadow({mode:'open'});
@@ -26,21 +31,33 @@
     '<dialog id="note" aria-labelledby="note-title"><form id="note-form"><h2 id="note-title">Commenta questo elemento</h2><p id="target" class="meta"></p><label for="comment">Commento</label><textarea id="comment" rows="5" required placeholder="Cosa sistemeresti?"></textarea><div class="actions"><button id="cancel" type="button">Annulla</button><button class="primary" type="submit">Salva commento</button></div></form></dialog>' +
     '<dialog id="list" aria-labelledby="list-title"><h2 id="list-title">Feedback locale</h2><p class="meta">I commenti restano in questo browser. Esporta il JSON e incollalo in chat. Nessun dato viene inviato automaticamente.</p><div id="entries"></div><label for="export">JSON da condividere</label><textarea id="export" readonly rows="6" spellcheck="false"></textarea><p id="status" class="status" role="status"></p><div class="actions"><button id="copy" type="button" class="primary">Copia JSON</button><button id="download" type="button">Scarica JSON</button><button id="clear" type="button">Cancella tutti</button><button id="close" type="button">Chiudi</button></div></dialog>';
   document.body.append(host);
+  if(studio) root.getElementById('pick').title='Ctrl+Maiusc+.';
   const $ = id => root.getElementById(id);
   const pick = $('pick'), outline = root.querySelector('.outline'), hint = root.querySelector('.hint');
   const note = $('note'), list = $('list'), comment = $('comment');
   let records = [], storageOK = true, selecting = false, pending = null, hovered = null;
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) || '[]');
-    if (Array.isArray(saved)) records = saved.filter(r => r && typeof r.comment === 'string' && r.element && typeof r.id === 'string');
-  } catch { storageOK = false; }
+  function reloadRecords() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(saved)) records = saved.filter(r => r && typeof r.comment === 'string' && r.element && typeof r.id === 'string');
+      storageOK = true;
+    } catch { storageOK = false; }
+  }
+  function refreshBeforeWrite() { if (studio && storageOK) reloadRecords(); }
   function persist() {
     try { localStorage.setItem(key,JSON.stringify(records)); storageOK = true; }
     catch { storageOK = false; }
+    updateCount();
+  }
+  function updateCount() {
     $('archive').textContent = records.length + (records.length === 1 ? ' commento' : ' commenti') + (storageOK ? '' : ' ⚠');
     $('archive').title = storageOK ? 'Commenti salvati in questo browser' : 'Salvataggio locale non disponibile: esporta prima di uscire';
   }
-  persist();
+  reloadRecords();updateCount();
+  if (studio) window.addEventListener('storage',e=>{
+    if(e.key!==key && e.key!==null)return;
+    if(storageOK){reloadRecords();updateCount();if(list.open)renderArchive();}
+  });
   const cursorStyle = document.createElement('style');
   cursorStyle.textContent = 'html[data-atelier-picking],html[data-atelier-picking] *{cursor:crosshair!important}';
   document.head.append(cursorStyle);
@@ -84,21 +101,26 @@
   const round = n => Math.round(n*10)/10;
   function snapshot(el,e) {
     const b=el.getBoundingClientRect(), computed=getComputedStyle(el);
-    const section=el.closest('[role=tabpanel].view,section[id]');
+    const section=el.closest('[role=tabpanel].view,section[id],nav[aria-label],aside[aria-label]');
     const panel=el.closest('.panel');
     const activeTab=document.querySelector('[data-tabs] > [role=tab][aria-selected=true]');
     const vv=window.visualViewport;
     // Do not export form values, full HTML, browser storage or unrelated page content.
-    const semantic = el.matches('button,summary,a,label,h1,h2,h3,[role=tab],[role=button]') ? short(el.textContent) : '';
+    const isDoc = studio && (location.pathname.startsWith(base+'docs/') || location.pathname.endsWith('/design-notes.html'));
+    const semantic = el.matches('button,summary,a,label,h1,h2,h3,[role=tab],[role=button]') || (isDoc && el.matches('p,li,code,pre,td,th,figcaption,h4,h5')) ? short(el.textContent) : '';
     const labelled = el.id ? document.querySelector('label[for="'+CSS.escape(el.id)+'"]') : null;
     return {
       id:globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),
       timestamp:new Date().toISOString(),
       page:location.origin+location.pathname,
+      ...(studio ? {route: /^#[\w/.-]+$/.test(location.hash) ? location.hash : null,
+        version:config.feedbackVersion||null,build:config.feedbackBuild||null,
+        edition:config.feedbackEdition||'current',editionCommit:config.feedbackEditionCommit||null,
+        browser:navigator.userAgent, area:section?.getAttribute('aria-label')||null} : {}),
       lab:section?.id || activeTab?.getAttribute('aria-controls') || null,
       panel:short(panel?.querySelector(':scope > .panel-head')?.textContent),
-      theme:document.body.dataset.theme || 'light',
-      density:document.body.dataset.density || 'normal',
+      theme:document.body.dataset.theme || (studio ? document.documentElement.dataset.theme || document.getElementById('studio-theme')?.value || null : 'light'),
+      density:document.body.dataset.density || (studio ? document.documentElement.dataset.density || document.getElementById('studio-density')?.value || null : 'normal'),
       viewport:{width:innerWidth,height:innerHeight,devicePixelRatio:devicePixelRatio,visualWidth:vv?round(vv.width):innerWidth,visualHeight:vv?round(vv.height):innerHeight,scale:vv?.scale||1},
       screen:{width:screen.width,height:screen.height},
       scroll:{x:round(scrollX),y:round(scrollY)},
@@ -131,6 +153,7 @@
     comment.value='';note.showModal();comment.focus();
   },true);
   document.addEventListener('keydown',e=>{
+    if(studio&&e.ctrlKey&&e.shiftKey&&e.code==='Period'&&!note.open&&!list.open){e.preventDefault();e.stopImmediatePropagation();mode(!selecting);return;}
     if(selecting&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();mode(false);pick.focus();}
   },true);
   $('cancel').onclick=()=>note.close();
@@ -138,23 +161,23 @@
   $('note-form').onsubmit=e=>{
     e.preventDefault();
     if(!pending||!comment.value.trim()){comment.focus();return;}
-    records.push({...pending,comment:comment.value.trim()});persist();note.close();
+    refreshBeforeWrite();records.push({...pending,comment:comment.value.trim()});persist();note.close();
   };
-  function exportText(){return JSON.stringify({schema:'atelier-feedback/1',exportedAt:new Date().toISOString(),comments:records},null,2);}
+  function exportText(){return JSON.stringify({schema,exportedAt:new Date().toISOString(),comments:records},null,2);}
   function renderArchive(){
     const entries=$('entries');entries.replaceChildren();
     if(!records.length){const p=document.createElement('p');p.textContent='Nessun commento salvato.';entries.append(p);}
     for(const r of records){
       const entry=document.createElement('div');entry.className='entry';
-      const meta=document.createElement('p');meta.className='meta';meta.textContent=[r.lab,r.panel,r.element.label||r.element.selector].filter(Boolean).join(' · ');
+      const meta=document.createElement('p');meta.className='meta';meta.textContent=[studio ? new URL(r.page).pathname.slice(base.length) || '/' : '',r.lab,r.panel,r.element.label||r.element.selector].filter(Boolean).join(' · ');
       const text=document.createElement('p');text.textContent=r.comment;
-      const del=document.createElement('button');del.type='button';del.textContent='Elimina';del.onclick=()=>{records=records.filter(x=>x.id!==r.id);persist();renderArchive();};
+      const del=document.createElement('button');del.type='button';del.textContent='Elimina';del.onclick=()=>{refreshBeforeWrite();records=records.filter(x=>x.id!==r.id);persist();renderArchive();};
       entry.append(meta,text,del);entries.append(entry);
     }
     $('export').value=exportText();$('clear').disabled=!records.length;
     $('status').textContent=storageOK?'Salvato su questo dispositivo.':'Memoria locale non disponibile: esporta prima di chiudere.';
   }
-  $('archive').onclick=()=>{mode(false);renderArchive();list.showModal();};
+  $('archive').onclick=()=>{mode(false);refreshBeforeWrite();updateCount();renderArchive();list.showModal();};
   $('close').onclick=()=>list.close();
   $('clear').onclick=()=>{if(confirm('Eliminare tutti i commenti locali?')){records=[];persist();renderArchive();}};
   $('copy').onclick=async()=>{
@@ -165,6 +188,6 @@
   };
   $('download').onclick=()=>{
     const url=URL.createObjectURL(new Blob([$('export').value],{type:'application/json'}));
-    const a=document.createElement('a');a.href=url;a.download='atelier-feedback.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const a=document.createElement('a');a.href=url;a.download=studio?'mira-studio-feedback.json':'atelier-feedback.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
 })();

@@ -68,6 +68,13 @@ try{
  await page.goto(origin+'index.html#lab-directory-title');
  await page.getByRole('heading',{name:'Laboratori e progetti'}).waitFor();
  assert.deepEqual(await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),labLinks);
+ // A documentation note belongs to the same archive as historical and current Studio.
+ await page.goto(origin+'docs/');
+ const feedback=page.locator('atelier-feedback');
+ await feedback.locator('#pick').click();
+ await page.locator('h1').click();
+ await feedback.locator('#comment').fill('Chiarire questa sezione');
+ await feedback.getByRole('button',{name:'Salva commento'}).click();
  await page.goto(origin+'archive/');
  assert.equal(await page.locator('h1').textContent(),'Archivio Mira Studio');
  for(const edition of editions){
@@ -85,6 +92,20 @@ try{
    assert.equal(manifest.name,edition.name);
    await context.setOffline(true);await page.reload();
    await page.locator('#source').waitFor();await page.waitForFunction(()=>!!globalThis.MiraStudioCompiler);
+   await feedback.locator('#archive').click();
+   let data=JSON.parse(await feedback.locator('#export').inputValue());
+   assert.equal(data.comments[0].comment,'Chiarire questa sezione');
+   await feedback.locator('#close').click();
+   await feedback.locator('#pick').click();
+   await page.locator('#source').click();
+   await feedback.locator('#comment').fill('Recuperare questa idea '+edition.id);
+   await feedback.getByRole('button',{name:'Salva commento'}).click();
+   await feedback.locator('#archive').click();
+   data=JSON.parse(await feedback.locator('#export').inputValue());
+   assert.equal(data.comments.at(-1).edition,edition.id);
+   assert.equal(data.comments.at(-1).editionCommit,edition.commit);
+   assert.equal(data.comments.at(-1).version,await page.evaluate(()=>globalThis.MiraStudioCompiler.version));
+   await feedback.locator('#close').click();
    await context.setOffline(false);
  }
  await page.goto(origin);
@@ -92,5 +113,9 @@ try{
  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
  assert.equal(await page.locator('#source').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'live sentinel');
+ await feedback.locator('#archive').click();
+ const all=JSON.parse(await feedback.locator('#export').inputValue()).comments;
+ assert.equal(all.length,1+editions.length);
+ assert.deepEqual(all.map(r=>r.edition),['current',...editions.map(e=>e.id)]);
  await context.close();
 }finally{await browser.close();await new Promise(r=>server.close(r));}

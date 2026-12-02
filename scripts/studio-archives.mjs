@@ -11,11 +11,19 @@ export const editions=Object.freeze([
 const root=fileURLToPath(new URL('../',import.meta.url));
 const archive=resolve(root,'dist/studio/archive');
 
-export function isolateEdition(directory,edition){
+export function isolateEdition(directory,edition,version){
  const namespace='mira-archive-'+edition.id;
+ const tag=readFileSync(resolve(root,'dist/studio/index.html'),'utf8').match(/<script src="\.\/atelier-feedback\.js\?v=([^"]+)" data-feedback-scope="studio"[^>]*><\/script>/);
+ // The review overlay belongs to the current deployment, not the pinned compiler.
+ if(!tag)throw Error('Missing current feedback tag');
+ const build=tag[1],feedback='atelier-feedback.js?v='+build;
+ cpSync(resolve(root,'dist/studio/atelier-feedback.js'),join(directory,'atelier-feedback.js'));
+ const overlay='<script src="./'+feedback+'" data-feedback-scope="studio" data-feedback-base="../../" data-feedback-build="'+build+'" data-feedback-version="'+version+'" data-feedback-edition="'+edition.id+'" data-feedback-edition-commit="'+edition.commit+'"></script>';
  const worker=join(directory,'sw.js');
  let sw=readFileSync(worker,'utf8');
  sw=sw.replaceAll('mira-studio-',namespace+'-');
+ sw=sw.replace(/(const CACHE = '[^']+)'/,(_,cache)=>cache+'-feedback-'+build+"'");
+ sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./'+feedback+'",');
  // Relative assets remain inside this worker scope. Cache lookups must
  // never select a response from the live IDE or a sibling edition.
  sw=sw.replace('caches.match(page)', 'caches.open(CACHE).then(cache => cache.match(page))');
@@ -37,6 +45,11 @@ export function isolateEdition(directory,edition){
    if(file==='reference-ui.js')source=source.replaceAll("https://github.com/Spyryto/Mira/blob/main/","https://github.com/Spyryto/Mira/blob/"+edition.commit+"/");
    writeFileSync(path,source);
  }
+ for(const file of readdirSync(directory).filter(name=>name.endsWith('.html')&&name!=='ui-preview.html')){
+   const path=join(directory,file),html=readFileSync(path,'utf8');
+   if(!/<\/body>/i.test(html))throw Error('Missing archive feedback body: '+file);
+   writeFileSync(path,html.replace(/<\/body>/i,overlay+'</body>'));
+ }
  const manifestPath=join(directory,'manifest.webmanifest');
  const manifest=JSON.parse(readFileSync(manifestPath,'utf8'));
  manifest.name=edition.name;manifest.short_name=edition.id==='classic'?'Mira Classic':'Mira Cozy';manifest.id='./';
@@ -57,11 +70,13 @@ export function buildArchives(){
        execFileSync('npm',['run','build:studio'],{cwd:checkout,env:{...process.env,GITHUB_SHA:edition.commit},stdio:'inherit'});
        const target=join(archive,edition.id);
        rmSync(target,{recursive:true,force:true});cpSync(join(checkout,'dist/studio'),target,{recursive:true});
-       isolateEdition(target,edition);
+       isolateEdition(target,edition,JSON.parse(readFileSync(join(checkout,'package.json'),'utf8')).version);
      }finally{execFileSync('git',['worktree','remove','--force',checkout],{cwd:root,stdio:'inherit'});}
    }
  }finally{rmSync(work,{recursive:true,force:true});}
+ const overlay=readFileSync(resolve(root,'dist/studio/index.html'),'utf8').match(/<script src="\.\/atelier-feedback\.js\?v=[^"]+" data-feedback-scope="studio"[^>]*><\/script>/)?.[0];
+ if(!overlay)throw Error('Missing archive index feedback');
  const cards=editions.map(e=>'<article><h2><a href="./'+e.id+'/">'+e.name+'</a></h2><p>'+e.description+'</p><code>'+e.commit.slice(0,12)+'</code></article>').join('');
- writeFileSync(join(archive,'index.html'),'<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Archivio Mira Studio</title><style>body{font:16px/1.6 system-ui;color:#39334e;background:#f5e9ed;max-width:720px;margin:auto;padding:24px}article{background:#fff8f4;border:1px solid #cbbbc9;border-radius:16px;padding:18px;margin:16px 0}a{color:#514688}h2{margin:0}</style><body><a href="../">← Studio attuale</a><h1>Archivio Mira Studio</h1><p>Edizioni storiche congelate, con compilatore e documentazione della propria revisione.</p>'+cards+'</body></html>');
+ writeFileSync(join(archive,'index.html'),'<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Archivio Mira Studio</title><style>body{font:16px/1.6 system-ui;color:#39334e;background:#f5e9ed;max-width:720px;margin:auto;padding:24px}article{background:#fff8f4;border:1px solid #cbbbc9;border-radius:16px;padding:18px;margin:16px 0}a{color:#514688}h2{margin:0}</style><body><a href="../">← Studio attuale</a><h1>Archivio Mira Studio</h1><p>Edizioni storiche congelate, con compilatore e documentazione della propria revisione.</p>'+cards+overlay.replace('src="./','src="../')+'</body></html>');
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))buildArchives();

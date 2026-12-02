@@ -59,6 +59,13 @@ await build({entryPoints:[resolve(source,'ide-theme-lab.js')],outfile:resolve(si
 for(const name of ['ide.html','ide-analysis-worker.js','ide-theme-lab.html'])copyFileSync(resolve(source,name),resolve(site,name));
 writeFileSync(resolve(site,'ide.css'),read('ide.css')+'\n'+ideCozyCss(readFileSync(resolve('studio/mira-theme.css'),'utf8'))+'\n'+read('ide-cozy.css')+'\n'+read('ide-lichen.css'));
 let index=readFileSync(resolve(site,'index.html'),'utf8');
+const feedbackTag=index.match(/<script src="\.\/atelier-feedback\.js\?v=[^"]+" data-feedback-scope="studio"[^>]*><\/script>/)?.[0];
+if(!feedbackTag)throw Error('Missing Studio feedback integration');
+for(const name of ['ide.html','ide-theme-lab.html']){
+ const path=resolve(site,name),html=readFileSync(path,'utf8');
+ if(!/<\/body>/i.test(html))throw Error('Missing feedback body: '+name);
+ writeFileSync(path,html.replace(/<\/body>/i,feedbackTag+'</body>'));
+}
 index=index.replace('<div class="editor-toolbar">', '<div class="editor-toolbar"><a class="icon-button" href="./ide.html">IDE</a>');
 // The root (including the existing PWA start_url) opens the IDE.
 // Explicit index.html and historical fragment routes still open Workbench.
