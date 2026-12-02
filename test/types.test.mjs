@@ -3136,3 +3136,34 @@ test('explicit View contracts cross module interfaces without introducing a nomi
   assert.deepEqual(signature.parameters[0],signature.result);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+
+test('checked append-fold specialization preserves results and conservatively falls back',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mira-private-builder-'));
+ try{
+  const path=join(dir,'program.mira');
+  const cases=[
+   ['result = fold: [1, 2, 3], with: {items, x | append: (x * 2), to: items}, from: [];',[2,4,6],true],
+   ['result = fold: [], with: {items, x | append: x, to: items}, from: [];',[],true],
+   ['result = fold: [1, 2], with: {items, x | append: x, to: items}, from: [0];',[0,1,2],false],
+   ['result = fold: [1, 2, 3], with: {items, x | append: (length of: items), to: items}, from: [];',[0,1,2],false],
+   ['double: x = x * 2; result = fold: [1, 2], with: {items, x | append: (double: x), to: items}, from: [];',[2,4],false],
+   ['offset = 10; result = fold: [1, 2], with: {items, x | append: (x + offset), to: items}, from: [];',[11,12],false],
+   ['result = fold: ["a", "b"], with: {items, x | append: x, to: items}, from: [];',['a','b'],true]
+  ];
+  for(const [source,expected,specialized] of cases){
+   writeFileSync(path,source);
+   for(const target of ['js','php'])for(const checked of [false,true]){
+    const built=spawnSync('node',['dist/mira.cjs',path,target,...(checked?['--checked']:[])],{encoding:'utf8'});
+    assert.equal(built.status,0,built.stderr+' '+source);
+    const marker=target==='js'?'acc.push(project(item))':'$out[] = $project($item)';
+    assert.equal(built.stdout.includes(marker),checked&&specialized,source+' '+target);
+    const executed=target==='js'
+      ?spawnSync('node',['-e',built.stdout+'\nconsole.log(JSON.stringify(result));'],{encoding:'utf8'})
+      :spawnSync('php',['-r',built.stdout.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+    assert.equal(executed.status,0,executed.stderr+' '+source);
+    assert.deepEqual(JSON.parse(executed.stdout),expected,source+' '+target);
+   }
+  }
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
