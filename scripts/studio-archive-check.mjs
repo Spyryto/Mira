@@ -23,6 +23,18 @@ try{
  await page.evaluate(()=>navigator.serviceWorker.ready);
  await page.reload();
  await page.evaluate(()=>localStorage.setItem('mira-studio:source:v1','live sentinel'));
+ await page.goto(origin+'guide.html#/guide/quickstart');
+ await page.getByRole('heading',{name:'Quickstart · Dal codice all’app'}).waitFor();
+ assert.equal(await page.locator('#source,.cm-editor').count(),0);
+ await context.setOffline(true);
+ await page.reload();
+ await page.getByRole('heading',{name:'Quickstart · Dal codice all’app'}).waitFor();
+ assert.equal(await page.locator('#source,.cm-editor').count(),0);
+ await page.evaluate(()=>location.hash='#/guide/examples');
+ await page.getByRole('heading',{name:'Esempi Mira',exact:true}).waitFor();
+ assert.ok(await page.locator('.reference-list .reference-example-card').count()>0);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'live sentinel');
+ await context.setOffline(false);
  await page.goto(origin+'archive/');
  assert.equal(await page.locator('h1').textContent(),'Archivio Mira Studio');
  for(const edition of editions){

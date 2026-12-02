@@ -438,8 +438,25 @@ try{
   assert.equal(await page.evaluate(()=>localStorage.getItem('mira-ide:workspace:v1')),legacy);
   await page.getByRole('button',{name:'Esegui',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='99');
-  // Open a real documentation example. It must not replace the old draft.
-  await page.goto(new URL('./index.html#/guide/quickstart',page.url()).href);
+  // Impara is an independent reader, not a second editor or a Workbench view.
+  const beforeGuide=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  await page.locator('#studio-navigation a',{hasText:'Impara'}).click();
+  await page.waitForURL('**/guide.html#/guide/quickstart');
+  await page.getByRole('heading',{name:'Quickstart · Dal codice all’app'}).waitFor();
+  assert.equal(await page.locator('#source,.cm-editor').count(),0);
+  assert.equal(await page.evaluate(()=>typeof globalThis.MiraStudioCompiler),'undefined');
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeGuide);
+  const dataset=await page.evaluate(async()=>await (await fetch('./reference.json')).json());
+  const unsupported=dataset.examples.find(e=>e.ideChecked===false&&e.expect.kind==='invoke');
+  assert.ok(unsupported);
+  await page.evaluate(id=>location.hash='#/example/'+encodeURIComponent(id),unsupported.id);
+  await page.getByRole('link',{name:'Consulta nel Workbench (legacy)'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Apri copia nell’IDE',exact:true}).count(),0);
+  assert.equal(await page.getByRole('link',{name:'Consulta nel Workbench (legacy)'}).getAttribute('href'),'./index.html#/example/'+encodeURIComponent(unsupported.id));
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeGuide);
+  await page.evaluate(()=>location.hash='#/guide/quickstart');
+  await page.getByRole('heading',{name:'Quickstart · Dal codice all’app'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Apri copia nell’IDE',exact:true}).count(),2);
   const copies=page.getByRole('button',{name:'Apri copia nell’IDE',exact:true});
   await copies.last().waitFor();
   await copies.last().click();
