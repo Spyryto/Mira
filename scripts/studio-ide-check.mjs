@@ -217,6 +217,7 @@ try{
   assert.equal(await diagnostic.evaluate(e=>e.open),false,'new diagnostic must not keep an old report expanded');
   report=JSON.parse(await page.locator('#diagnostic-json').textContent());
   assert.equal(report.code,'type_error');
+  assert.deepEqual(report.expression,{line:1,column:10,endLine:1,endColumn:17});
   await replaceEditorSource(page,'programma.mira','result = 1 + "a";','x (Integer) = 3 / 2;');
   await page.locator('#status.error').waitFor();
   report=JSON.parse(await page.locator('#diagnostic-json').textContent());
