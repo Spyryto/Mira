@@ -20,9 +20,28 @@ try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
  const page=await context.newPage();
  await page.goto(origin);
+ await page.waitForURL('**/ide.html');
+ await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
  await page.evaluate(()=>navigator.serviceWorker.ready);
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await page.reload();
+ await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
  await page.evaluate(()=>localStorage.setItem('mira-studio:source:v1','live sentinel'));
+ const manifest=await page.evaluate(async()=>await (await fetch('./manifest.webmanifest')).json());
+ assert.equal(manifest.start_url,'./','preserve existing PWA identity and start URL');
+ await context.setOffline(true);
+ await page.goto(origin);
+ await page.waitForURL('**/ide.html');
+ await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+ assert.equal(await page.locator('#source').count(),0);
+ await page.getByRole('link',{name:'Workbench legacy',exact:true}).click();
+ await page.waitForURL('**/index.html');
+ await page.locator('#source').waitFor();
+ assert.equal(await page.locator('#source').inputValue(),'live sentinel');
+ await page.goto(origin+'#/guide/quickstart');
+ await page.getByRole('heading',{name:'Quickstart · Dal codice all’app'}).waitFor();
+ assert.equal(await page.locator('#source').inputValue(),'live sentinel');
+ await context.setOffline(false);
  await page.goto(origin+'guide.html#/guide/quickstart');
  await page.getByRole('heading',{name:'Quickstart · Dal codice all’app'}).waitFor();
  assert.equal(await page.locator('#source,.cm-editor').count(),0);
@@ -69,7 +88,9 @@ try{
    await context.setOffline(false);
  }
  await page.goto(origin);
- await page.locator('#source').waitFor();
+ await page.waitForURL('**/ide.html');
+ await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+ assert.equal(await page.locator('#source').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'live sentinel');
  await context.close();
 }finally{await browser.close();await new Promise(r=>server.close(r));}

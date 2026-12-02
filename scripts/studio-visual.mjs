@@ -23,7 +23,7 @@ try{
  for(const [name,width,height] of [['small-phone',320,720],['phone',390,844],['tablet',768,1024],['desktop',1440,900],['tv',1920,1080]]){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:'block'});
   try{
-   await page.goto(url);
+   await page.goto(url+'index.html');
    await page.locator('#source').waitFor();
    assert.equal(await page.locator('body').getAttribute('data-ui-status'),'provisional');
    assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(83, 99, 135)');
@@ -35,7 +35,7 @@ try{
    await page.locator('#tab-reference').click();
    await page.locator('.reference-search').waitFor();
    await page.locator('.reference-controls a',{hasText:'Esempi'}).click();
-   await page.waitForURL('**/#/guide/examples');
+   await page.waitForURL('**/index.html#/guide/examples');
    await page.locator('.reference-controls a[aria-current="page"]',{hasText:'Esempi'}).waitFor();
    await page.locator('.reference-search').fill('gui');
    await page.waitForFunction(()=>document.querySelector('.reference-search')?.value==='gui'&&document.querySelector('.reference-example-card'));

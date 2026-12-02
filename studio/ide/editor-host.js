@@ -796,3 +796,7 @@ $('project-input').onchange=async()=>{
  }catch(error){$('persistence').textContent=error.message}finally{$('project-input').value=''}
 };
 
+
+// Direct IDE visits must be offline-ready without first visiting Workbench.
+// Desktop uses a session-bound loopback host, not the public PWA cache.
+if(!desktopEnabled&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
