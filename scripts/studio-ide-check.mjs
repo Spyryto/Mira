@@ -250,7 +250,7 @@ try{
   await page.locator('#status.error').waitFor();
   await diagnostic.locator('summary').click();
   await verifyFix.click();
-  await fixStatus.getByText('Nessuna correzione verificata per questo sorgente.').waitFor();
+  await fixStatus.filter({hasText:'Nessuna correzione verificata per questo sorgente.'}).waitFor();
   assert.equal(await applyFix.isHidden(),true);
   await expectEditorSource(page,'programma.mira',noOption);
   await replaceEditorSource(page,'programma.mira',noOption,optional);
