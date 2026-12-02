@@ -297,7 +297,7 @@ class ExpressionParser {
                 }
             }
             final selector = symbols.resolvedSelector(matched.selector);
-            final expr = symbols.isHostSelector(matched.selector)
+            final expr:Expr = symbols.isHostSelector(matched.selector)
                 ? (holes == 0 ? HostCall(matched.selector,args) : HostSection(matched.selector,args))
                 : (holes == 0 ? Call(selector,args) : Section(selector,args));
             final result = atRange(expr,token,first);
