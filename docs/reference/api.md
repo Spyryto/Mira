@@ -612,7 +612,7 @@ Feature: [Letterali numerici](language.md#feature-numbers), [Letterali testuali]
 class Token
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L9)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L17)
 
 <a id="api-mira-lex-token-column"></a>
 ### `mira.lex.Token.column`
@@ -623,7 +623,7 @@ class Token
 public final column:Int
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L15)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L23)
 
 <a id="api-mira-lex-token-endcolumn"></a>
 ### `mira.lex.Token.endColumn`
@@ -634,7 +634,7 @@ public final column:Int
 public final endColumn:Int
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L18)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L26)
 
 <a id="api-mira-lex-token-endline"></a>
 ### `mira.lex.Token.endLine`
@@ -645,7 +645,18 @@ public final endColumn:Int
 public final endLine:Int
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L17)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L25)
+
+<a id="api-mira-lex-token-expression"></a>
+### `mira.lex.Token.expression`
+
+**field** · Token lessicale dotato di valore e posizione.
+
+```haxe
+public final expression:Null<SourceSpan>
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L27)
 
 <a id="api-mira-lex-token-file"></a>
 ### `mira.lex.Token.file`
@@ -656,7 +667,7 @@ public final endLine:Int
 public final file:Null<String>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L16)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L24)
 
 <a id="api-mira-lex-token-issymbol"></a>
 ### `mira.lex.Token.isSymbol`
@@ -667,7 +678,7 @@ public final file:Null<String>
 public function isSymbol(symbol:String):Bool
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L30)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L40)
 
 <a id="api-mira-lex-token-kind"></a>
 ### `mira.lex.Token.kind`
@@ -678,7 +689,7 @@ public function isSymbol(symbol:String):Bool
 public final kind:TokenKind
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L12)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L20)
 
 <a id="api-mira-lex-token-line"></a>
 ### `mira.lex.Token.line`
@@ -689,7 +700,7 @@ public final kind:TokenKind
 public final line:Int
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L14)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L22)
 
 <a id="api-mira-lex-token-new"></a>
 ### `mira.lex.Token.new`
@@ -697,10 +708,10 @@ public final line:Int
 **constructor** · Costruisce un token lessicale con tipo, testo e coordinate.
 
 ```haxe
-public function new(kind:TokenKind, value:String, line:Int, column:Int, ?file:String, ?endLine:Int, ?endColumn:Int)
+public function new(kind:TokenKind, value:String, line:Int, column:Int, ?file:String, ?endLine:Int, ?endColumn:Int, ?expression:SourceSpan)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L20)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L29)
 
 <a id="api-mira-lex-token-tokenkind"></a>
 ### `mira.lex.Token.TokenKind`
@@ -777,7 +788,7 @@ Word
 public final value:String
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L13)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Token.hx#L21)
 
 <a id="api-mira-main"></a>
 ### `mira.Main`
@@ -803,6 +814,17 @@ class MiraError
 
 Feature: [Diagnostica e ambiguità](language.md#feature-diagnostics)
 
+<a id="api-mira-miraerror-addrelated"></a>
+### `mira.MiraError.addRelated`
+
+**method** · Eccezione diagnostica con posizione del token quando disponibile.
+
+```haxe
+public function addRelated(role:String, token:Token):Void
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/MiraError.hx#L8)
+
 <a id="api-mira-miraerror-diagnostic"></a>
 ### `mira.MiraError.diagnostic`
 
@@ -823,7 +845,7 @@ public final diagnostic:Dynamic
 public function new(message:String, ?token:Token, code:String = "source_error")
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/MiraError.hx#L8)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/MiraError.hx#L18)
 
 <a id="api-mira-modules"></a>
 ### `mira.Modules`
@@ -2193,7 +2215,7 @@ class ExpressionOrigins
 public function annotations(expr:Expr):Null<Array<Null<Type>>> return bindingTypes.get(expr); public function inherit(rewritten:Expr, original:Expr):Expr
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L30)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L43)
 
 <a id="api-mira-syntax-expressionorigins-get"></a>
 ### `mira.syntax.ExpressionOrigins.get`
@@ -2204,7 +2226,7 @@ public function annotations(expr:Expr):Null<Array<Null<Type>>> return bindingTyp
 public function get(expr:Expr):Null<Token> return anchors.get(expr); public function annotate(expr:Expr, types:Array<Null<Type>>):Expr
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L23)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L36)
 
 <a id="api-mira-syntax-expressionorigins-new"></a>
 ### `mira.syntax.ExpressionOrigins.new`
@@ -2227,6 +2249,17 @@ public function remember(expr:Expr, token:Token):Expr
 ```
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L15)
+
+<a id="api-mira-syntax-expressionorigins-rememberrange"></a>
+### `mira.syntax.ExpressionOrigins.rememberRange`
+
+**method** · Membro pubblico di mira.syntax.ExpressionOrigins.
+
+```haxe
+public function rememberRange(expr:Expr, anchor:Token, first:Token, last:Token):Expr
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L25)
 
 <a id="api-mira-syntax-expressionparser"></a>
 ### `mira.syntax.ExpressionParser`
@@ -2259,7 +2292,7 @@ public function new(tokens:Array<Token>, symbols:Symbols, localNames:Array<Strin
 public function parse():Expr
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionParser.hx#L45)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionParser.hx#L49)
 
 Feature: [Operatori aritmetici](language.md#feature-arithmetic), [Parentesi](language.md#feature-grouping), [Sezioni di operatori](language.md#feature-operator-sections), [Accesso `~` prima dell'aritmetica](language.md#feature-field-precedence)
 
@@ -3878,7 +3911,7 @@ public function new(origins:ExpressionOrigins,host:HostEnvironment,?guards:haxe.
 public function publicSchema(type:Type):Dynamic return describe(visibility.view(type,null,prune)); // Preserve declared slot order, including unused or reordered parameters. public function publicAliasSchema(alias:mira.syntax.AliasTemplate):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L1433)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L1447)
 
 <a id="api-mira-types-typechecker-scopeat"></a>
 ### `mira.types.TypeChecker.scopeAt`
