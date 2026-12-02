@@ -294,6 +294,28 @@ try{
   await page.getByRole('button',{name:'Esegui',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#run-result')?.textContent.trim()==='72');
   if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-multifile.png'),fullPage:true});
+  // A real compiler error in a dependency must identify the owning file.
+  await page.locator('#files button',{hasText:'Music/Intervals.mira'}).click();
+  const brokenLibrary=library.replace('octave = 12;','octave = 12 + "bad";');
+  await replaceEditorSource(page,'Music/Intervals.mira',library,brokenLibrary);
+  await page.locator('#status.error').waitFor();
+  await page.locator('#files button',{hasText:'programma.mira'}).click();
+  await page.locator('#status.error').waitFor();
+  const jump=page.locator('#diagnostic-jump');
+  await jump.waitFor();
+  assert.match(await jump.textContent(),/^Vai a Music\/Intervals\.mira:6:/);
+  assert.equal(await page.locator('.cm-lintRange-error').count(),0,'do not mark imported error in caller');
+  await jump.click();
+  assert.equal(await page.locator('#active-file').textContent(),'Music/Intervals.mira');
+  assert.equal(await page.locator('.cm-content').evaluate(el=>document.activeElement===el),true);
+  await expectEditorSource(page,'Music/Intervals.mira',brokenLibrary);
+  await replaceEditorSource(page,'Music/Intervals.mira',brokenLibrary,library);
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.equal(await jump.isHidden(),true);
+  await page.locator('#files button',{hasText:'programma.mira'}).click();
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  await expectEditorSource(page,'programma.mira',app);
+
   await page.reload();
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.match(await page.locator('.cm-content').textContent(),/transpose: 60/);
