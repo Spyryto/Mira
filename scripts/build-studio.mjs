@@ -331,6 +331,17 @@ for(const filename of readdirSync(destination).filter(name=>name.endsWith('.html
     html=html.replace(/((?:src|href)="\.\/[a-zA-Z0-9-]+\.(?:js|css))"/g,
       (_,url)=>url+'?v='+encodeURIComponent(buildId)+'"');
   }
+  // Only current, top-level Studio pages are annotated; never inject into
+  // user-program previews, archives or generated documentation subtrees.
+  const feedbackPages = ['index.html','guide.html','labs.html','projection-lab.html',
+    'gui-benchmark.html','theme-lab.html','theme-native-lab.html','persistent-ledger.html',
+    'type-lab.html','grammar-lab.html','host-module-lab.html','lesson-import.html',
+    'module-explorer.html','effects-demo.html','laboratory.html','design-notes.html'];
+  if(feedbackPages.includes(filename)){
+    const tag='<script src="./atelier-feedback.js?v='+encodeURIComponent(buildId)+'" data-feedback-scope="studio" data-feedback-build="'+encodeURIComponent(buildId)+'" data-feedback-version="'+reference.version+'"></script>';
+    if(!/<\/body>/i.test(html))throw Error('Missing feedback body: '+filename);
+    html=html.replace(/<\/body>/i,tag+'</body>');
+  }
   writeFileSync(path,html);
 }
 console.log('Mira Studio static assets ready in dist/studio (cache ' + buildId + ')');
