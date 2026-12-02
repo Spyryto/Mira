@@ -93,6 +93,12 @@ try{
  assert.ok(await plainDoc.locator('#checkpoint-view').isHidden());
  assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
  assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
+ await plainDoc.locator('#semantic-source summary').click();
+ const code=plainDoc.locator('#checkpoint-source');
+ assert.equal(await code.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint.mira'),'utf8'));
+ assert.ok(await code.locator('.mira-semantic-selector-declared').count()>0);
+ assert.ok(await code.locator('.mira-semantic-comment').count()>0);
+ assert.ok(await code.locator('.mira-semantic-number').count()>0);
  assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }finally{await specimenPlain.close();}
 console.log('Mira Doc specimen: navigation, responsive layout, calculator and no-script fallback verified.');
