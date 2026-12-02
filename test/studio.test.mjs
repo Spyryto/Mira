@@ -2909,3 +2909,30 @@ test('semantic HTML projection escapes text and attributes and rejects bad range
  assert.equal(render('',[]),'');assert.equal(render('<&>\n',[]),'&lt;&amp;&gt;\n');
  for(const ranges of [[row('word',1,1,3),row('word',1,2,4)],[row('word',1,1,8)],[row('bad',1,1,2)],[row('word',1,1,1)]])assert.throws(()=>render('abc',ranges));
 });
+
+test('semantic highlighting follows all winning selector labels, not argument spelling',()=>{
+ const src=[
+  'add value: x, and: y = x + y;',
+  'and = 3;',
+  'first = add value 2 and 3;',
+  'second = add value: (add value 1 and 2), and: and;',
+  'third = add value: _, and: 4;'
+ ].join('\n');
+ const response=bridge.semanticTokens(src);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors',JSON.stringify(report.diagnostic));
+ const lines=src.split('\n');
+ const tokens=report.ranges.filter(r=>r.kind==='selector-declared');
+ const spelling=r=>lines[r.line-1].slice(r.column-1,r.endColumn-1);
+ const on=line=>tokens.filter(r=>r.line===line).map(spelling);
+ assert.deepEqual(on(3),['add','value','and']);
+ assert.deepEqual(on(4),['add','value',':','add','value','and','and',':']);
+ assert.deepEqual(on(5),['add','value',':','and',':']);
+ assert.ok(tokens.every(r=>r.symbol==='add value:and:'&&r.declaration.line===1));
+ assert.ok(tokens.filter(r=>r.line===5).every(r=>r.usage==='section'));
+ assert.equal(report.ranges.filter(r=>r.line===4&&r.kind==='word'&&spelling(r)==='and').length,1);
+ const native=bridge.semanticTokens('result = length of: [1,2];');
+ assert.equal(native.ok,true,native.message);
+ assert.deepEqual(JSON.parse(native.output).ranges.filter(r=>r.kind==='selector-native').map(r=>'result = length of: [1,2];'.slice(r.column-1,r.endColumn-1)),['length','of',':']);
+});
