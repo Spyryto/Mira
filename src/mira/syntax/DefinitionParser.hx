@@ -313,6 +313,7 @@ class DefinitionParser {
         final parameters:Array<String> = [];
         final parameterOrigins:Array<Token> = [];
         final parameterTokens:Array<Array<Token>> = [];
+        final labelTokens:Array<Token> = [];
         final annotations:Array<Null<Type>> = [];
         for (part in parts) {
             final colon = topLevel(part,":");
@@ -320,6 +321,7 @@ class DefinitionParser {
                 throw new MiraError("Expected label: parameter", part[0]);
             }
             labels.push(readWords(part.slice(0, colon)));
+            for (token in part.slice(0,colon+1)) labelTokens.push(token);
             final parameter = annotatedName(part.slice(colon+1),names,aliases);
             parameters.push(parameter.name);
             parameterOrigins.push(part[colon+1]);
@@ -329,6 +331,7 @@ class DefinitionParser {
 
         final d = new Definition("", labels, parameters, body, tokens[0], false, parameterOrigins);
         d.parameterTokens = parameterTokens;
+        d.labelTokens = labelTokens;
         if (typeParameters.length > 0) {
             if (resultType == null || Lambda.exists(annotations, a -> a == null))
                 throw new MiraError("Explicit generic functions require all parameter and result annotations",tokens[0]);

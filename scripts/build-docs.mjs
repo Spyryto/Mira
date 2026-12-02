@@ -88,7 +88,7 @@ if(specimen.split(semanticMarker).length!==2)throw Error('Missing or duplicated 
 const typesMarker='<!-- MIRA_DECLARATION_TYPES -->';
 if(specimen.split(typesMarker).length!==2)throw Error('Missing or duplicated declaration types marker');
 const typeRows=semanticReport.types.declarations.map(d=>'<tr><th scope="row"><code>'+esc(d.name)+'</code></th><td><code>'+esc(d.type)+'</code></td></tr>').join('');
-writeFileSync(specimenPath,specimen.replace(semanticMarker,()=>renderSemanticCode(docSource,semanticReport)).replace(typesMarker,()=>typeRows));
+writeFileSync(specimenPath,specimen.replace(semanticMarker,()=>renderSemanticCode(docSource,semanticReport,{idPrefix:'checkpoint-source'})).replace(typesMarker,()=>typeRows));
 writeFileSync(resolve(docSpecimen,'checkpoint-tokens.json'),JSON.stringify(semanticReport,null,2)+'\n');
 const docJs=usageContext.MiraStudioCompiler.compile(docSource,'js',null,false,docModules,true);
 const docPhp=usageContext.MiraStudioCompiler.compile(docSource,'php',null,false,docModules,true);

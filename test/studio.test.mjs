@@ -3040,3 +3040,32 @@ test('semantic source types use final inference and distinguish polymorphic call
  const unresolved=JSON.parse(bridge.semanticTokens('result = unknown;').output);
  assert.equal(unresolved.typing,'unavailable');
 });
+
+test('semantic declaration navigation uses source identity rather than spelling',async()=>{
+ const src=[
+  'add value: x, and: y = x + y;',
+  'result = add value 2 and 3;',
+  'nested = 1 >> {x | 2 >> {x | x}};'
+ ].join('\n');
+ const report=JSON.parse(bridge.semanticTokens(src).output);
+ assert.equal(report.typing,'checked',JSON.stringify(report.typeDiagnostic));
+ const declarations=report.ranges.filter(r=>r.kind==='selector-declaration');
+ assert.deepEqual(declarations.map(r=>src.split('\n')[r.line-1].slice(r.column-1,r.endColumn-1)),['add','value',':','and',':']);
+ assert.ok(declarations.every(r=>r.symbol==='add value:and:'&&r.usage==='declaration'));
+ const {renderSemanticCode}=await import('../scripts/render-semantic-code.mjs');
+ const html=renderSemanticCode(src,report,{idPrefix:'snippet'});
+ assert.match(html,/id="snippet-decl-1-1"/);
+ assert.equal([...html.matchAll(/href="#snippet-decl-1-1"/g)].length,3);
+ const refs=[...html.matchAll(/href="#([^"]+)"/g)].map(x=>x[1]);
+ const ids=[...html.matchAll(/id="([^"]+)"/g)].map(x=>x[1]);
+ assert.equal(new Set(ids).size,ids.length);
+ assert.ok(refs.every(x=>ids.includes(x)));
+ assert.ok(!renderSemanticCode(src,report,{idPrefix:'second'}).includes('snippet-decl'));
+ assert.throws(()=>renderSemanticCode(src,report,{idPrefix:'"><script>'}));
+ const external='module App; import Fees {rate;}; result = rate;';
+ const foreign=JSON.parse(bridge.semanticTokens(external,null,JSON.stringify({Fees:'module Fees; interface rate; implementation rate = 30;'})).output);
+ assert.equal(foreign.resolution,'resolved-selectors');
+ const imported=foreign.ranges.find(x=>x.symbol==='Fees / rate');
+ assert.ok(imported&&imported.declaration.file!==null);
+ assert.doesNotMatch(renderSemanticCode(external,foreign,{idPrefix:'external'}),/href="#/);
+});

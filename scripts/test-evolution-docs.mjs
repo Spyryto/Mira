@@ -100,6 +100,18 @@ try{
  assert.ok(await code.locator('.mira-semantic-comment').count()>0);
  assert.ok(await code.locator('.mira-semantic-number').count()>0);
  assert.ok(await code.locator('[title*="Tipo ("]').count()>0);
+ const jump=code.locator('a.mira-semantic-selector-declared').filter({hasText:'slots'}).first();
+ const href=await jump.getAttribute('href');
+ assert.ok(href?.startsWith('#checkpoint-source-decl-'));
+ const destination=plainDoc.locator(href);
+ assert.equal(await destination.count(),1);
+ assert.equal(await destination.textContent(),'checkpoint');
+ await jump.click();
+ assert.equal(new URL(plainDoc.url()).hash,href);
+ assert.ok(await destination.isVisible());
+ const links=await code.locator('a[href]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
+ for(const link of links)assert.equal(await plainDoc.locator(link).count(),1);
+ assert.equal(await code.locator('a[title^="doc panel:"]').count(),0);
  assert.ok(await plainDoc.locator('#checkpoint-types tbody tr').count()>0);
  assert.match(await plainDoc.locator('#checkpoint-types').textContent(),/checkpoint slots:/);
  assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

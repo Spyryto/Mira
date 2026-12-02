@@ -72,6 +72,21 @@ class SemanticTokens {
                     anchor.bindingId = haxe.Json.stringify([binding.anchor.file,binding.anchor.line,binding.anchor.column]);
                 }
             }
+            for (definition in program) {
+                if (!definition.isFunction() || definition.labelTokens.length == 0) continue;
+                final first = definition.labelTokens[0];
+                final declaration = {file:first.file,line:first.line,column:first.column};
+                for (token in definition.labelTokens) {
+                    if (token.file != null) continue;
+                    final anchor = anchors.get(token.line + ":" + token.column);
+                    if (anchor == null || anchor.endLine != token.endLine || anchor.endColumn != token.endColumn
+                        || (anchor.kind != "word" && anchor.kind != "punctuation")) continue;
+                    anchor.kind = "selector-declaration";
+                    anchor.symbol = definition.selector();
+                    anchor.declaration = declaration;
+                    anchor.usage = "declaration";
+                }
+            }
             final report = UsageReport.build(program,origins,true);
             final occurrences:Array<Dynamic> = report.occurrences;
             for (occurrence in occurrences) {
@@ -99,7 +114,7 @@ class SemanticTokens {
                 final declarations:Array<Dynamic> = types.declarations;
                 final byName = new Map<String,String>();
                 for (d in declarations) byName.set(d.name,d.type);
-                for (range in ranges) if (range.kind == "binding-global" && range.usage == "declaration" && byName.exists(range.symbol)) {
+                for (range in ranges) if ((range.kind == "binding-global" || range.kind == "selector-declaration") && range.usage == "declaration" && byName.exists(range.symbol)) {
                     range.inferredType = byName.get(range.symbol);
                     range.typeRole = "declaration";
                 }
