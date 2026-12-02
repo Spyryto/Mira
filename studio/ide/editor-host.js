@@ -17,7 +17,7 @@ import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolba
 import {studioNavigation,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
-import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
+import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals,editor_diagnostic_advice__proof} from '../../dist/ide/editor-services.js';
 
 import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,importSource,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
@@ -321,6 +321,7 @@ fontSelect.onchange=()=>{
  try{localStorage.setItem(fontStorageKey,fontSelect.value);}catch{}
 };
 function clearDiagnosticReport(){
+ const advice=$('diagnostic-advice');advice.textContent='';advice.hidden=true;
  const jump=$('diagnostic-jump');jump.hidden=true;jump.onclick=null;
  const details=$('diagnostic-details');details.hidden=true;details.open=false;
  $('diagnostic-json').textContent='';$('diagnostic-copy-status').textContent='';
@@ -348,6 +349,9 @@ function showDiagnosticReport(d,revision){
  const details=$('diagnostic-details'),json=$('diagnostic-json');
  // Keep the compiler payload intact, without inferred metadata or source.
  json.textContent=JSON.stringify(d,null,2);details.hidden=false;
+ const advice=$('diagnostic-advice');
+ const hints=editor_diagnostic_advice__proof(typeof d.kind==='string'?d.kind:'',typeof d.proof==='string'?d.proof:'');
+ advice.textContent=hints.join(' ');advice.hidden=!hints.length;
  const locations=$('diagnostic-locations');
  const destinations=[];
  if(d.expression)destinations.push({location:{...d.expression,file:d.file},label:'Seleziona espressione:'});
