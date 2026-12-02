@@ -3,6 +3,7 @@ import {EditorState,RangeSetBuilder} from '@codemirror/state';
 import {EditorView,Decoration,ViewPlugin,hoverTooltip,keymap} from '@codemirror/view';
 import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from '@codemirror/autocomplete';
 import {setDiagnostics} from '@codemirror/lint';
+import {diagnosticPath,diagnosticRange} from './diagnostic-location.js';
 import {indentWithTab,indentMore,indentLess,undo,redo} from '@codemirror/commands';
 import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
@@ -277,6 +278,9 @@ function analyze(view){
  inspected=inspected.filter(item=>item.kind!=='property'&&item.origin!=='Scope lessicale verificato'&&item.origin!=='Contesto con segnaposto');
  refreshInspector();
  $('status').textContent='Analisi…';$('status').className='status';
+ $('diagnostic-jump').hidden=true;$('diagnostic-jump').onclick=null;
+ // A CodeMirror update listener cannot dispatch synchronously.
+ queueMicrotask(()=>{if(rev===session.revision)editor.dispatch(setDiagnostics(editor.state,[]));});
  timer=setTimeout(()=>{
   worker.postMessage({revision:rev,source,modules:moduleJson(),host:hostJson()});
   requestTokens();
@@ -316,7 +320,24 @@ fontSelect.onchange=()=>{
  applyCodeFont(Number(fontSelect.value));
  try{localStorage.setItem(fontStorageKey,fontSelect.value);}catch{}
 };
-function position(line,column){if(!Number.isInteger(line)||line<1||line>editor.state.doc.lines||!Number.isInteger(column))return null;const l=editor.state.doc.line(line);return Math.min(l.to,l.from+Math.max(0,column-1))}
+function showDiagnostic(checked,revision){
+ const d=checked.ok?null:checked.diagnostic,path=diagnosticPath(d,workspace.active,workspace.files,logical);
+ const range=path===workspace.active?diagnosticRange(editor.state.doc,d):null;
+ editor.dispatch(setDiagnostics(editor.state,range?[{...range,severity:'error',message:d.message||checked.message}]:[]));
+ const jump=$('diagnostic-jump');jump.hidden=true;jump.onclick=null;
+ if(!d||!path||!Number.isInteger(d.line)||!Number.isInteger(d.column))return;
+ const source=get(workspace,path)?.source;
+ if(typeof source!=='string')return;
+ const targetDoc=path===workspace.active?editor.state.doc:EditorState.create({doc:source}).doc;
+ if(!diagnosticRange(targetDoc,d))return;
+ jump.textContent='Vai a '+path+':'+d.line+':'+d.column;jump.hidden=false;
+ jump.onclick=()=>{
+  if(revision!==session.revision||get(workspace,path)?.source!==source)return;
+  if(path!==workspace.active)switchFile(path);
+  const target=diagnosticRange(editor.state.doc,d);if(!target)return;
+  editor.dispatch({selection:{anchor:target.from,head:target.to},scrollIntoView:true});editor.focus();
+ };
+}
 worker.onmessage=({data})=>{
  if(data.kind==='build'){receiveBuild(data);return;}
  if(data.kind==='tokens'){receiveTokens(data);return;}
@@ -364,8 +385,7 @@ worker.onmessage=({data})=>{
   }));
  }
  refreshInspector();
- const d=checked.diagnostic,from=d&&!d.file?position(d.line,d.column):null,to=d&&!d.file?position(d.endLine,d.endColumn):null;
- editor.dispatch(setDiagnostics(editor.state,from==null?[]:[{from,to:Math.max(from,to??from),severity:'error',message:d.message||checked.message}]));
+ showDiagnostic(checked,data.revision);
  $('status').className=checked.ok?'status':'status error';
  $('status').textContent=checked.ok?'✓ Verificato · '+data.elapsed.toFixed(1)+' ms':checked.message+' · '+provenance();
 };
