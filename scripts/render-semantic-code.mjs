@@ -38,7 +38,19 @@ export function renderSemanticCode(source,report,{idPrefix}={}){
   const destination=target&&target.symbol===range.symbol?targetId(target.declaration):null;
   const isDefinition=destination&&target===range;
   const isLink=destination&&range.usage!=='declaration'&&(range.kind==='selector-declared'||range.kind.startsWith('binding-'));
-  const attrs=' class="mira-semantic-'+range.kind+'"'+(title?' title="'+escape(title)+'"':'');
+  // Stable only within this source snapshot. Binding IDs distinguish shadowing;
+  // selectors share canonical identity across their declaration and uses.
+  const category=range.kind==='selector-declaration'?'selector-declared':range.kind;
+  const semanticKey=typeof range.bindingId==='string'?JSON.stringify(['binding',range.bindingId]):
+    category.startsWith('selector-')&&typeof range.symbol==='string'?JSON.stringify([category,range.symbol]):null;
+  const location=range.declaration;
+  const metadata=idPrefix&&semanticKey&&typeof range.symbol==='string'?{
+   key:semanticKey,symbol:range.symbol,role:range.kind+' · '+range.usage,
+   type:typeof range.inferredType==='string'?'Tipo ('+range.typeRole+'): '+range.inferredType:'',
+   declaration:location?'Dichiarazione: '+(location.file??'questo sorgente')+' · '+location.line+':'+location.column:''
+  }:null;
+  const data=metadata?Object.entries(metadata).map(([k,v])=>' data-semantic-'+k+'="'+escape(v)+'"').join(''):'';
+  const attrs=' class="mira-semantic-'+range.kind+'"'+(title?' title="'+escape(title)+'"':'')+data;
   if(isLink)parts.push('<a'+attrs+' href="#'+destination+'">'+value+'</a>');
   else if(range.kind==='word'&&!title&&!isDefinition)parts.push(value);
   else parts.push('<span'+attrs+(isDefinition?' id="'+destination+'" tabindex="-1"':'')+'>'+value+'</span>');

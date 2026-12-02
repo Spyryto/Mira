@@ -84,6 +84,44 @@ for(const [choice,expected] of [['10000','50005000'],['1','10000'],['10','55000'
 assert.ok(await page.locator('#checkpoint-status').isHidden());
 assert.equal(await page.locator('script[src$="compiler.js"]').count(),0,'Mira Doc must use the precompiled program');
 assert.equal(await page.locator('script[src$="checkpoint-program.js"]').count(),1);
+await page.setViewportSize({width:375,height:812});
+await page.locator('#semantic-source summary').click();
+const inspectMode=page.locator('#semantic-inspect-mode');
+await inspectMode.waitFor({state:'visible'});
+await inspectMode.click();
+assert.equal(await inspectMode.getAttribute('aria-pressed'),'true');
+const inspectCode=page.locator('#checkpoint-source');
+const refChoice=inspectCode.locator('a.mira-semantic-binding-parameter').filter({hasText:/^choice$/}).first();
+const key=await refChoice.getAttribute('data-semantic-key');
+assert.ok(key);
+const beforeHash=new URL(page.url()).hash;
+await refChoice.click();
+const inspector=page.locator('#semantic-inspector');
+await inspector.waitFor({state:'visible'});
+assert.match(await inspector.textContent(),/choice/);
+assert.match(await inspector.textContent(),/Tipo \(reference\): Text/);
+const groups=await inspectCode.locator('[data-semantic-key]').evaluateAll((nodes,key)=>({
+ matching:nodes.filter(n=>n.dataset.semanticKey===key).length,
+ selected:nodes.filter(n=>n.classList.contains('mira-semantic-selected')).map(n=>n.dataset.semanticKey)
+}),key);
+assert.ok(groups.matching>1);
+assert.deepEqual(groups.selected,Array(groups.matching).fill(key));
+assert.equal(new URL(page.url()).hash,beforeHash);
+const otherChoice=inspectCode.locator('span.mira-semantic-binding-parameter').filter({hasText:/^choice$/}).last();
+const otherKey=await otherChoice.getAttribute('data-semantic-key');
+assert.notEqual(otherKey,key);
+await otherChoice.focus();
+await otherChoice.press('Enter');
+assert.ok(await otherChoice.evaluate(n=>n.classList.contains('mira-semantic-selected')));
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+await inspectMode.click();
+assert.equal(await inspectMode.getAttribute('aria-pressed'),'false');
+assert.ok(await inspector.isHidden());
+assert.equal(await inspectCode.locator('.mira-semantic-selected').count(),0);
+assert.equal(await otherChoice.getAttribute('role'),null);
+const originalHref=await refChoice.getAttribute('href');
+await refChoice.click();
+assert.equal(new URL(page.url()).hash,originalHref);
 const specimenPlain=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
@@ -91,6 +129,8 @@ try{
  assert.equal((await plainDoc.locator('#checkpoint-fallback .lab-result').textContent()).replace(/\D/g,''),'505000');
  assert.ok(await plainDoc.locator('#checkpoint-fallback').isVisible());
  assert.ok(await plainDoc.locator('#checkpoint-view').isHidden());
+ assert.ok(await plainDoc.locator('#semantic-inspect-mode').isHidden());
+ assert.ok(await plainDoc.locator('#semantic-inspector').isHidden());
  assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
  assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
  await plainDoc.locator('#semantic-source summary').click();
