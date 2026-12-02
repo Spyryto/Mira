@@ -60,12 +60,20 @@ for(const name of ['ide.html','ide-analysis-worker.js','ide-theme-lab.html'])cop
 writeFileSync(resolve(site,'ide.css'),read('ide.css')+'\n'+ideCozyCss(readFileSync(resolve('studio/mira-theme.css'),'utf8'))+'\n'+read('ide-cozy.css')+'\n'+read('ide-lichen.css'));
 let index=readFileSync(resolve(site,'index.html'),'utf8');
 index=index.replace('<div class="editor-toolbar">', '<div class="editor-toolbar"><a class="icon-button" href="./ide.html">IDE</a>');
+// The root (including the existing PWA start_url) opens the IDE.
+// Explicit index.html and historical fragment routes still open Workbench.
+// Only the complete Studio build has an IDE to redirect to.
+const entry='<script>if(location.pathname.endsWith("/")&&!location.hash){const target=new URL("./ide.html",location.href);target.search=location.search;location.replace(target.href);}</script>';
+if(!index.includes('<head>'))throw Error('Missing Studio head');
+index=index.replace('<head>','<head>'+entry);
 writeFileSync(resolve(site,'index.html'),index);
 let lab=readFileSync(resolve(site,'theme-lab.html'),'utf8');
 lab=lab.replace('Renderer nativo (sperimentale)</a>','Renderer nativo (sperimentale)</a> · <a href="./ide-theme-lab.html">Widget IDE</a>');
 writeFileSync(resolve(site,'theme-lab.html'),lab);
 let sw=readFileSync(resolve(site,'sw.js'),'utf8');
 sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./ide.html", "./ide.css", "./ide-bundle.js", "./ide-analysis-worker.js", "./ast-stats.js", "./ide-theme-lab.html", "./ide-theme-lab.js",');
-sw=sw.replace("const page = url.pathname.endsWith('/projection-lab.html')", "const page = url.pathname.endsWith('/ide-theme-lab.html') ? './ide-theme-lab.html' : url.pathname.endsWith('/ide.html') ? './ide.html' : url.pathname.endsWith('/projection-lab.html')");
+const routeMarker="const page = url.pathname.endsWith('/guide.html')";
+if(!sw.includes(routeMarker))throw Error('Missing service worker navigation route marker');
+sw=sw.replace(routeMarker,"const page = url.pathname.endsWith('/ide-theme-lab.html') ? './ide-theme-lab.html' : url.pathname.endsWith('/ide.html') ? './ide.html' : url.pathname.endsWith('/guide.html')");
 writeFileSync(resolve(site,'sw.js'),sw);
 console.log('IDE bundle bytes: '+statSync(resolve(site,'ide-bundle.js')).size);
