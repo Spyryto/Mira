@@ -320,10 +320,20 @@ fontSelect.onchange=()=>{
  applyCodeFont(Number(fontSelect.value));
  try{localStorage.setItem(fontStorageKey,fontSelect.value);}catch{}
 };
-let fixSerial=0,pendingFix=null;
+let fixSerial=0,pendingFix=null,fixWorker=null,fixDeadline=null;
+function stopFixWorker(){
+ clearTimeout(fixDeadline);fixDeadline=null;
+ if(fixWorker)fixWorker.terminate();
+ fixWorker=null;
+}
+function resetDiagnosticFix(){
+ stopFixWorker();pendingFix=null;
+ $('diagnostic-fix-verify').disabled=false;
+ $('diagnostic-fix-apply').hidden=true;$('diagnostic-fix-apply').onclick=null;
+ $('diagnostic-fix-status').textContent='';
+}
 function clearDiagnosticReport(){
- pendingFix=null;$('diagnostic-fix').hidden=true;$('diagnostic-fix-verify').onclick=null;$('diagnostic-fix-verify').disabled=false;
- $('diagnostic-fix-apply').hidden=true;$('diagnostic-fix-apply').onclick=null;$('diagnostic-fix-status').textContent='';
+ resetDiagnosticFix();$('diagnostic-fix').hidden=true;$('diagnostic-fix-verify').onclick=null;
  const advice=$('diagnostic-advice');advice.textContent='';advice.hidden=true;
  const jump=$('diagnostic-jump');jump.hidden=true;jump.onclick=null;
  const details=$('diagnostic-details');details.hidden=true;details.open=false;
@@ -359,26 +369,39 @@ function offerDiagnosticFix(d,revision){
  verify.onclick=()=>{
   const f={request:++fixSerial,revision,path:workspace.active,source:editor.state.doc.toString(),host:hostJson(),modules:moduleJson(),target:session.target,d};
   if(revision!==session.revision)return;
-  pendingFix=f;verify.disabled=true;apply.hidden=true;status.textContent='Verifica della proposta…';
-  worker.postMessage({kind:'fix-tokens',revision,request:f.request,source:f.source});
+  resetDiagnosticFix();pendingFix=f;verify.disabled=true;apply.hidden=true;status.textContent='Verifica della proposta…';
+  // Isolate speculative work from the live diagnostic/completion worker.
+  const failed=message=>{
+   if(pendingFix!==f)return;
+   resetDiagnosticFix();status.textContent=message;
+  };
+  try{
+   const current=new Worker('./ide-analysis-worker.js');fixWorker=current;
+   current.onmessage=({data})=>{if(fixWorker===current)receiveFix(data);};
+   current.onerror=event=>{event.preventDefault();failed('Verifica non disponibile: errore del worker.');};
+   current.onmessageerror=()=>failed('Verifica non disponibile: risposta del worker non leggibile.');
+   fixDeadline=setTimeout(()=>failed('Verifica interrotta: tempo limite superato.'),10000);
+   current.postMessage({kind:'fix-tokens',revision,request:f.request,source:f.source});
+  }catch{failed('Verifica non disponibile: impossibile avviare il worker.');}
  };
 }
 function receiveFix(data){
  const f=pendingFix;
  if(!f||data.request!==f.request||data.revision!==f.revision)return;
  const verify=$('diagnostic-fix-verify'),apply=$('diagnostic-fix-apply'),status=$('diagnostic-fix-status');
- if(!currentFix(f)){pendingFix=null;verify.disabled=false;apply.hidden=true;status.textContent='Proposta non più attuale.';return;}
- function rejected(){pendingFix=null;verify.disabled=false;apply.hidden=true;status.textContent='Nessuna correzione verificata per questo sorgente.';}
+ if(!currentFix(f)){resetDiagnosticFix();status.textContent='Proposta non più attuale.';return;}
+ function rejected(){resetDiagnosticFix();status.textContent='Nessuna correzione verificata per questo sorgente.';}
  if(data.kind==='fix-tokens'){
   if(!data.tokens.ok)return rejected();
   try{f.edit=optionalAccessEdit(editor.state.doc,f.d,JSON.parse(data.tokens.output));}catch{return rejected();}
   if(!f.edit)return rejected();
   const {from,to,insert}=f.edit;
   const source=f.source.slice(0,from)+insert+f.source.slice(to);
-  worker.postMessage({kind:'fix-check',revision:f.revision,request:f.request,source,target:f.target,host:f.host,modules:f.modules});
+  fixWorker.postMessage({kind:'fix-check',revision:f.revision,request:f.request,source,target:f.target,host:f.host,modules:f.modules});
   return;
  }
- verify.disabled=false;
+ if(data.kind!=='fix-check')return rejected();
+ stopFixWorker();verify.disabled=false;
  if(!data.ok)return rejected();
  status.textContent='Proposta verificata dal compilatore ('+f.target+'): sostituisci ~ con ~?. Il risultato diventa un Option; verifica che sia quello desiderato.';
  apply.hidden=false;
@@ -428,7 +451,6 @@ function showDiagnostic(checked,revision){
  jump.hidden=!d||!bindDiagnosticJump(jump,d,revision,'Vai a');
 }
 worker.onmessage=({data})=>{
- if(data.kind==='fix-tokens'||data.kind==='fix-check'){receiveFix(data);return;}
  if(data.kind==='build'){receiveBuild(data);return;}
  if(data.kind==='tokens'){receiveTokens(data);return;}
  if(data.kind==='scope'){
@@ -676,7 +698,7 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
   current.onerror=()=>finishExecution(current,false,'Errore durante l’esecuzione.','');
   current.postMessage({code:built.output,locations:built.locations,resultBinding:built.resultBinding??null});
  }
- $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);saveBuildOptions();pendingFix=null;$('diagnostic-fix-verify').disabled=false;$('diagnostic-fix-apply').hidden=true;$('diagnostic-fix-status').textContent='';detachExecution();renderBuild();};
+ $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);saveBuildOptions();resetDiagnosticFix();detachExecution();renderBuild();};
  $('gui-host').onchange=()=>{session=ide_choose_gui__in($('gui-host').checked,session);saveBuildOptions();fieldCache=null;scopeCache=null;lastValid=[];inspected=[];validRevision=-1;$('symbols').replaceChildren();analyze(editor);};
  window.addEventListener('message',event=>{
   if(!previewFrame||event.source!==previewFrame.contentWindow||typeof event.data?.type!=='string'||!event.data.type.startsWith('mira-ui:'))return;
