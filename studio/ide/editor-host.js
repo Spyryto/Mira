@@ -278,7 +278,7 @@ function analyze(view){
  inspected=inspected.filter(item=>item.kind!=='property'&&item.origin!=='Scope lessicale verificato'&&item.origin!=='Contesto con segnaposto');
  refreshInspector();
  $('status').textContent='Analisi…';$('status').className='status';
- $('diagnostic-jump').hidden=true;$('diagnostic-jump').onclick=null;
+ clearDiagnosticReport();
  // A CodeMirror update listener cannot dispatch synchronously.
  queueMicrotask(()=>{if(rev===session.revision)editor.dispatch(setDiagnostics(editor.state,[]));});
  timer=setTimeout(()=>{
@@ -320,11 +320,36 @@ fontSelect.onchange=()=>{
  applyCodeFont(Number(fontSelect.value));
  try{localStorage.setItem(fontStorageKey,fontSelect.value);}catch{}
 };
+function clearDiagnosticReport(){
+ const jump=$('diagnostic-jump');jump.hidden=true;jump.onclick=null;
+ const details=$('diagnostic-details');details.hidden=true;details.open=false;
+ $('diagnostic-json').textContent='';$('diagnostic-copy-status').textContent='';
+}
+function showDiagnosticReport(d,revision){
+ if(!d)return;
+ const details=$('diagnostic-details'),json=$('diagnostic-json');
+ // Keep the compiler payload intact, without inferred metadata or source.
+ json.textContent=JSON.stringify(d,null,2);details.hidden=false;
+ $('diagnostic-copy').onclick=async()=>{
+  if(revision!==session.revision||details.hidden)return;
+  const value=json.textContent;
+  try{
+   await navigator.clipboard.writeText(value);
+   if(revision===session.revision)$('diagnostic-copy-status').textContent='JSON copiato.';
+  }catch{
+   if(revision!==session.revision)return;
+   const range=document.createRange();range.selectNodeContents(json);
+   const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+   $('diagnostic-copy-status').textContent='JSON selezionato: usa il comando Copia del dispositivo.';
+  }
+ };
+}
 function showDiagnostic(checked,revision){
  const d=checked.ok?null:checked.diagnostic,path=diagnosticPath(d,workspace.active,workspace.files,logical);
  const range=path===workspace.active?diagnosticRange(editor.state.doc,d):null;
  editor.dispatch(setDiagnostics(editor.state,range?[{...range,severity:'error',message:d.message||checked.message}]:[]));
- const jump=$('diagnostic-jump');jump.hidden=true;jump.onclick=null;
+ clearDiagnosticReport();showDiagnosticReport(d,revision);
+ const jump=$('diagnostic-jump');
  if(!d||!path||!Number.isInteger(d.line)||!Number.isInteger(d.column))return;
  const source=get(workspace,path)?.source;
  if(typeof source!=='string')return;
