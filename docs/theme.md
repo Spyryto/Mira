@@ -53,3 +53,8 @@ Distinzione fra bordo decorativo e bordo funzionale dei controlli, con un token 
 Regola vincolante per i successivi incrementi: riusare prima le funzioni GUI formalizzate; se mancano, dichiarare il confine e usare una superficie/bordo grigio, non inventare un componente o un materiale locale per mascherarlo. L'ammissione di un nuovo widget richiede contratto, renderer e test; un colore non equivale a consolidamento. CodeMirror non va riscritto per purezza. La marcatura dei laboratori è conservativa a livello di pagina, non un audit di ogni nodo: stili locali residui e migrazione delle singole view restano da verificare. Nessun aggiornamento automatico delle applicazioni storiche archiviate.
 
 Il campionario usa ora i costruttori di `lib/gui.mira` invece di replicare i record per ogni widget; l'unico record esplicito è il pulsante Applica con `enabled` e `update`, combinazione già supportata dal descrittore ma priva di funzione di convenienza. Le toolbar IDE sono già composte in Mira; in Atelier non usano più selettori posizionali per fingere un primario formalizzato. La cornice Workbench resta Atelier, le sue superfici native sono grigie; i laboratori legacy ricevono lo scope del materiale solo per le classi effettivamente prodotte dal renderer.
+
+
+### Guida autonoma di Studio
+
+`guide.html` riusa le classi e il visualizzatore documentale del Workbench, con `data-ui-status="provisional"` e gli stessi fogli Atelier/neutralizzazione già condivisi. Non contiene nuovi widget standard né classi `mira-ui-*` applicate manualmente. La separazione di Impara dall'editor è funzionale, non una nuova proposta estetica. La vista potrà essere migrata a composizioni Mira in seguito senza duplicare il catalogo o il router.

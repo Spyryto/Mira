@@ -372,3 +372,22 @@ for(const target of ['js','php']){
  assert.equal(compiled.ok,true,compiled.message);
 }
 console.log('Verified checked AST reducer parity, canonical traversal, bounds and Mira view.');
+
+
+// Standalone guide requires positive compiler evidence, not legacy heuristics.
+const {guideExampleAction}=await import('../studio/examples.js');
+assert.equal(chrome.links.find(x=>x.label==='Impara').href,'./guide.html#/guide/quickstart');
+const guideItems=catalogExamplesFrom(publishedCatalog);
+for(const id of ['sdk-hello','sdk-counter']){
+ const item=guideItems.find(e=>e.id===id);
+ assert.equal(item.ideChecked,true,id);
+ assert.deepEqual(guideExampleAction(item),{label:'Apri copia nell’IDE'});
+}
+for(const item of guideItems){
+ const action=guideExampleAction(item);
+ if(item.ideChecked===true&&ideExampleSupported(item))assert.equal(action.href,undefined,item.id);
+ else assert.match(action.href,/^\.\/index\.html#\//,item.id);
+}
+assert.ok(guideExampleAction({id:'old',source:'result = 1;'}).href);
+assert.ok(guideExampleAction({id:'invoke',source:'result = 1;',ideChecked:true,expect:{kind:'invoke'}}).href);
+console.log('Verified guide routes and evidence-gated examples.');

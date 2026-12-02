@@ -6,7 +6,7 @@ studio link: label (Text), to: href (Text), active: active (Boolean) -> Studio L
 
 studio navigation = [
   (studio link: "Sviluppa", to: "./ide.html", active: true),
-  (studio link: "Impara", to: "./index.html#/guide/quickstart", active: false),
+  (studio link: "Impara", to: "./guide.html#/guide/quickstart", active: false),
   (studio link: "Conoscenza", to: "./docs/", active: false),
   (studio link: "Laboratori", to: "./index.html#lab-directory-title", active: false)
 ];
