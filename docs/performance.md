@@ -173,3 +173,20 @@ Implementazione candidata nello stesso emitter, dopo risoluzione e type checking
 JS usa reduce con accumulatore privato e push, non map (preserva il comportamento con buchi); PHP usa foreach con append locale evitando copie COW successive. Mantiene il controllo lista e l'ordine di visita. Si assume il contratto delle liste native ordinarie e degli host fidati; non si promette equivalenza in presenza di override arbitrari di metodi/prototipi JS o mutazione host fuori contratto.
 
 Prova locale separata dei frammenti nativi equivalenti (non compilazione Haxe): 20 confronti JS e 16 PHP, input vuoti, valori frazionari, lista da 10000, proiezione identità/doppio/costante/resto; JS anche array con buchi. Verificata conservazione dell'input e rifiuto di non-liste. Mediana di sette costruzioni per proiezione doppio, input già pronto, checksum fuori dal timer: a 10000 elementi JS 81,99 → 0,130 ms; PHP 40,86 → 0,271 ms. Campioni esplorativi, non throughput universale. Il test CI in types.test.mjs deve compilare ed eseguire sorgenti Mira reali su JS/PHP in entrambe le modalità, verificando risultato e presenza/assenza del builder per casi positivi e fallback. Haxe non disponibile nell'ambiente locale: emissione reale e regressioni compiler/Studio da verificare prima del merge. Nessuna dichiarazione di speedup del compilatore; resta da misurare il codice effettivamente generato e la frequenza del pattern su applicazioni reali.
+
+
+### Snapshot storici: misurare prima di introdurre un persistent vector
+
+Eseguire `node scripts/benchmark-list-history.mjs` (Node 22.16.0, PHP 8.4.24 nel campione locale). Due strategie native, stesso risultato osservabile: append immutabile a ogni passo con conservazione dei checkpoint; builder privato con copia JS / snapshot copy-on-write PHP soltanto ai checkpoint. Cinque campioni alternati, mediana, due warmup piccoli, tutte le versioni verificate fuori dal cronometro. Il caso con tutte le versioni è limitato a 2000 elementi; nessun benchmark di RAM o del compilatore.
+
+| Elementi | Versioni | Slot logici conservati | JS append / builder (ms) | PHP append / builder (ms) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1000 | 1000 | 500500 | 10.099 / 7.009 | 1.405 / 1.365 |
+| 2000 | 2000 | 2001000 | 42.001 / 12.688 | 7.887 / 7.354 |
+| 10000 | 100 | 505000 | 86.188 / 0.304 | 43.162 / 0.550 |
+| 10000 | 10 | 55000 | 85.269 / 0.070 | 41.488 / 0.294 |
+| 10000 | 1 | 10000 | 79.985 / 0.048 | 40.605 / 0.283 |
+
+Gli slot logici sommano le lunghezze delle versioni; non sono byte allocati o una misura del picco di memoria. Conservare tutte le versioni implica n(n+1)/2 elementi logici; con rappresentazione piatta e copie indipendenti il costo resta quadratico anche con builder. Checkpoint più radi consentono invece di evitare gran parte delle copie intermedie. PHP condivide inizialmente l'array e lo copia alla scrittura successiva, mentre JS richiede una copia esplicita per impedire alias mutabili. I numeri non costituiscono un confronto assoluto tra target o una garanzia per programmi applicativi.
+
+Decisione proposta per DATA-03: mantenere array nativi come default e specializzazione conservativa; studiare una struttura con condivisione soltanto per carichi con molte versioni simultaneamente vive e accesso frequente a esse. Prima valutare delta log/checkpoint nei casi di undo, senza assumere che siano equivalenti a un persistent vector con accesso casuale. Il benchmark non autorizza una trasformazione di programmi con accumulatori osservabili: la specializzazione checked della sezione precedente resta invariata.
