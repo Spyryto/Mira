@@ -12,7 +12,7 @@ import {checkedGuiHostJson,checkedConsoleHostJson} from '../../dist/studio/check
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
-import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command} from '../../dist/ide/ide-layout.js';
+import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command,ide_ast_stats} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
@@ -272,7 +272,7 @@ function analyze(view){
  session=ide_document_changed(session);detachExecution();renderBuild();
  clearTimeout(timer);
  latestAst=null;astTree=null;$('ide-ast').textContent='Analisi…';
- invalidateTokens();
+ invalidateTokens();invalidateAstStats();
  const rev=session.revision,source=view.state.doc.toString();
  inspected=inspected.filter(item=>item.kind!=='property'&&item.origin!=='Scope lessicale verificato'&&item.origin!=='Contesto con segnaposto');
  refreshInspector();
@@ -334,6 +334,8 @@ worker.onmessage=({data})=>{
  latestAst=data.ast.ok?JSON.parse(data.ast.output):null;
  $('ide-ast').textContent=latestAst?'Apri per esplorare la struttura.':data.ast.message;
  if(latestAst&&$('ast-details').open)renderCurrentAst();
+ if(!latestAst)astStatsView.dispatch(()=>emptyAstStats('AST non disponibile: '+data.ast.message));
+ else requestAstStats();
  if(checked.ok){
   const defs=data.ast.ok?JSON.parse(data.ast.output).definitions:[];
   lastValid=JSON.parse(checked.output).filter(x=>!x.file).map(x=>{
@@ -410,6 +412,46 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
   }
  }
  $('ast-details').ontoggle=()=>{if($('ast-details').open&&latestAst)renderCurrentAst();};
+
+ // A separate, bounded worker runs only the fixed checked AST reducer.
+ // The cached resolved AST belongs to this revision, including imported definitions.
+ const emptyAstStats=status=>({status,metrics:[],definitions:[]});
+ const astStatsView=globalThis.MiraUiHost.createUiHost(document,$('ast-stats'),console.error)
+  .renderState(ide_ast_stats,emptyAstStats('Apri per calcolare le statistiche.'));
+ const astStatsDisclosure=$('ast-stats').querySelector('details');
+ let statsWorker=null,statsDeadline=null,statsRevision=-1;
+ function cancelAstStats(){
+  clearTimeout(statsDeadline);statsDeadline=null;
+  if(statsWorker)statsWorker.terminate();statsWorker=null;
+ }
+ function invalidateAstStats(){
+  cancelAstStats();statsRevision=-1;
+  astStatsView.dispatch(()=>emptyAstStats('Analisi da aggiornare.'));
+ }
+ function requestAstStats(){
+  if(!latestAst||!astStatsDisclosure.open||!$('inspector-panel').open||statsRevision===session.revision)return;
+  const revision=session.revision;statsRevision=revision;
+  astStatsView.dispatch(()=>emptyAstStats('Calcolo in Mira…'));
+  const current=new Worker('./inspector-worker.js',{type:'module'});statsWorker=current;
+  function finish(data){
+   if(statsWorker!==current||revision!==session.revision)return;
+   cancelAstStats();
+   if(!data.ok){astStatsView.dispatch(()=>emptyAstStats('Statistiche non disponibili: '+data.message));return;}
+   const report=data.stats,metrics=[
+    ['Nodi totali',report.total],['Funzioni',report.functions],['Valori',report.values],
+    ['Chiamate',report.calls],['Chiamate host',report.hostCalls],['Operatori binari',report.binary],
+    ['Sezioni',report.sections],['Sezioni host',report.hostSections],['Sezioni operatore',report.operatorSections],['Applicazioni',report.applies]
+   ].map(([label,value])=>({label,value}));
+   const definitions=report.definitions.slice(0,30);
+   astStatsView.dispatch(()=>({status:'Statistiche calcolate da Mira · AST risolto (import inclusi) · '+definitions.length+' di '+report.definitions.length+' definizioni',metrics,definitions}));
+  }
+  current.onmessage=event=>finish(event.data);
+  current.onerror=()=>finish({ok:false,message:'Errore del worker.'});
+  statsDeadline=setTimeout(()=>finish({ok:false,message:'Tempo massimo di 2 secondi superato.'}),2000);
+  current.postMessage({mode:'checked',ast:latestAst});
+ }
+ astStatsDisclosure.addEventListener('toggle',requestAstStats);
+ $('inspector-panel').addEventListener('toggle',requestAstStats);
 
  // Token report belongs to the active editor revision. The GUI is a normal
  // Mira view; the host only requests, pages and normalizes compiler data.

@@ -304,16 +304,26 @@ try{
   await page.locator('#ast-details > summary').click();
   await page.waitForFunction(()=>document.querySelector('#ide-ast')?.textContent.includes('Program'));
   assert.equal(await page.locator('#ide-ast [data-tree-id="ast:0"]').count(),1);
+  // Independent checked AST report uses the same canonical AST snapshot.
+  const stats=page.locator('#ast-stats');
+  await stats.locator('.mira-ui-summary').click();
+  await stats.getByText(/Statistiche calcolate da Mira/).waitFor();
+  await stats.getByText('Nodi totali',{exact:true}).waitFor();
+  assert.ok(await stats.locator('.mira-ui-text').filter({hasText:'secret'}).count()>0);
+  assert.ok(await stats.locator('.mira-ui-text').filter({hasText:'transpose:by:'}).count()>0);
   // Lexer view is mounted with the ordinary Mira disclosure and text controls.
   const tokens=page.locator('#token-inspector');
   await tokens.locator('.mira-ui-summary').click();
   await tokens.getByText(/Token 1–\d+ di \d+/).waitFor();
   assert.ok(await tokens.locator('.mira-ui-text').filter({hasText:'secret'}).count()>0);
   assert.ok(await tokens.locator('.mira-ui-text').filter({hasText:'99'}).count()>0);
-  const intervalSource=await page.locator('.cm-content > .cm-line').allTextContents().then(lines=>lines.join('\n'));
+  const intervalSource=library;
+  await expectEditorSource(page,'Music/Intervals.mira',intervalSource);
   const longSource=Array.from({length:40},(_,i)=>'v'+i+' = '+i+';').join('\n');
   await replaceEditorSource(page,'Music/Intervals.mira',intervalSource,longSource);
   await tokens.getByText(/Token 1–50 di \d+/).waitFor();
+  await stats.getByText(/30 di 40 definizioni/).waitFor();
+  assert.equal(await stats.locator('.mira-ui-text').filter({hasText:/^secret$/}).count(),0);
   assert.equal(await tokens.getByRole('button',{name:'Precedenti',exact:true}).isDisabled(),true);
   await tokens.getByRole('button',{name:'Successivi',exact:true}).click();
   await tokens.getByText(/Token 51–100 di \d+/).waitFor();
@@ -322,13 +332,18 @@ try{
   await replaceEditorSource(page,'Music/Intervals.mira',longSource,'result = 1 + "text";');
   await tokens.getByText(/Token 1–\d+ di \d+/).waitFor();
   await page.locator('#status').filter({hasText:'Type check'}).waitFor();
+  await stats.getByText(/1 di 1 definizioni/).waitFor();
   assert.ok(await tokens.locator('.mira-ui-text').filter({hasText:'text'}).count()>0);
   await replaceEditorSource(page,'Music/Intervals.mira','result = 1 + "text";','result = "unterminated');
   await tokens.getByText(/Errore lessicale:/).waitFor();
+  await stats.getByText(/AST non disponibile:/).waitFor();
+  assert.equal(await stats.getByText('Nodi totali',{exact:true}).count(),0);
   assert.equal(await tokens.getByRole('button',{name:'Successivi',exact:true}).isDisabled(),true);
   await replaceEditorSource(page,'Music/Intervals.mira','result = "unterminated',intervalSource);
   await tokens.locator('.mira-ui-summary').click();
   assert.equal(await tokens.locator('details').evaluate(e=>e.open),false);
+  await stats.locator('.mira-ui-summary').click();
+  assert.equal(await stats.locator('details').evaluate(e=>e.open),false);
   // A separate unsaved browser file, not a replacement for the module.
   page.once('dialog',dialog=>dialog.accept('Counter.mira'));
   await page.locator('#new-file').click();

@@ -337,3 +337,38 @@ assert.ok(lexRows.some(t=>t.value==='result'&&t.line===1&&t.column===1));
 assert.ok(lexRows.some(t=>t.value==='text'));
 assert.equal(c.MiraStudioCompiler.tokens('result = "unterminated').ok,false);
 assert.equal(c.MiraStudioCompiler.compile('result = 1 + "text";','js',checkedConsoleHostJson,false,null,true).ok,false);
+
+
+// Real AST, closed snapshot, and pure checked reducer on both targets.
+const {astSnapshot,childrenOf}=await import('../studio/inspector-host.js');
+const {ast_report}=await import('../dist/studio/ast-stats.js');
+const astFixture=c.MiraStudioCompiler.ast('result = 1 + 2;');
+assert.equal(astFixture.ok,true,astFixture.message);
+const snapshot=astSnapshot(JSON.parse(astFixture.output));
+const report=ast_report(snapshot);
+assert.deepEqual(report,{total:5,functions:0,values:1,calls:0,hostCalls:0,binary:1,sections:0,hostSections:0,operatorSections:0,applies:0,definitions:[{name:'result',kind:'Value',nodes:4,calls:0,hostCalls:0}]});
+const phpAst=readFileSync('dist/ide/ast-stats.php','utf8').replace(/^<\?php\s*/,'');
+const phpReport=spawnSync('php',['-r',phpAst+'\necho json_encode(ast_report(json_decode(base64_decode("'+Buffer.from(JSON.stringify(snapshot)).toString('base64')+'"), true)));'],{encoding:'utf8'});
+assert.equal(phpReport.status,0,phpReport.stderr);
+assert.deepEqual(JSON.parse(phpReport.stdout),report);
+const leaf={kind:'Number',value:1};
+for(const [node,expected] of [
+ [{kind:'OptionalFieldGet',record:leaf},[leaf]],
+ [{kind:'OperatorSection',left:leaf,right:{kind:'Placeholder'}},[leaf,{kind:'Placeholder'}]],
+ [{kind:'Match',input:leaf,alternatives:[{tag:'Some',handler:leaf}]},[leaf,leaf]],
+ [{kind:'Variant',payload:leaf},[leaf]],
+ [{kind:'Variant',payload:null},[]],
+ [{kind:'ValidateResult',input:leaf},[leaf]],
+ [{kind:'Validate',input:leaf,success:leaf,failure:leaf},[leaf,leaf,leaf]]
+])assert.deepEqual(childrenOf(node),expected);
+const extraAst={kind:'Program',definitions:[{kind:'Value',name:'test',body:{kind:'Match',input:{kind:'Variant',payload:leaf},alternatives:[{tag:'Some',handler:{kind:'HostCall',arguments:[leaf]}}]}}]};
+const extraReport=ast_report(astSnapshot(extraAst));
+assert.equal(extraReport.total,7);assert.equal(extraReport.hostCalls,1);assert.equal(extraReport.definitions[0].hostCalls,1);
+assert.throws(()=>astSnapshot({kind:'Program',definitions:[{kind:'Value',name:'bad',body:{kind:'FutureNode'}}]}),/Unsupported AST node/);
+assert.throws(()=>astSnapshot({kind:'Program',definitions:[{kind:'Value',name:'big',body:{kind:'Sequence',items:Array(10000).fill(leaf)}}]}),/node limit/);
+const statsSource=layoutSource+'\nstat demo = ide ast stats: {status: "Report", metrics: [{label: "Nodi", value: (length of: [1, 2, 3, 4, 5])}], definitions: [{name: "result", kind: "Value", nodes: (length of: [1, 2, 3, 4]), calls: (length of: []), hostCalls: (length of: [])}]};';
+for(const target of ['js','php']){
+ const compiled=c.MiraStudioCompiler.compile(statsSource,target,layoutHost,false,null,true);
+ assert.equal(compiled.ok,true,compiled.message);
+}
+console.log('Verified checked AST reducer parity, canonical traversal, bounds and Mira view.');
