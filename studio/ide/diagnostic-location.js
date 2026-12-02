@@ -18,3 +18,16 @@ export function diagnosticRange(doc,d){
  const end=offset(d.endLine,d.endColumn);
  return {from,to:end!==null&&end>=from?end:from};
 }
+
+// Only propose a change to the actual field-access operator identified by the
+// checker anchor and the canonical lexer. Never scan text for a lookalike.
+export function optionalAccessEdit(doc,diagnostic,tokens){
+ if(diagnostic?.kind!=='optional_field_access'||!Array.isArray(tokens))return null;
+ const i=tokens.findIndex(t=>t.line===diagnostic.line&&t.column===diagnostic.column);
+ if(i<=0)return null;
+ const key=tokens[i],op=tokens[i-1];
+ if(!['Word','Text'].includes(key.kind)||op.kind!=='Symbol'||op.value!=='~')return null;
+ const range=diagnosticRange(doc,{line:op.line,column:op.column,endLine:op.line,endColumn:op.column+1});
+ if(!range||doc.sliceString(range.from,range.to)!=='~')return null;
+ return {...range,insert:'~?'};
+}
