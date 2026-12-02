@@ -23,6 +23,7 @@ writeFileSync(resolve(destination,'checked-host.js'),'// Generated from SDK mani
 const assets = [
   'index.html',
   'guide.html',
+  'labs.html',
   'guide.js',
   'projection-lab.html',
   'projection-lab.css',
@@ -107,6 +108,15 @@ copyFileSync(resolve(root, 'studio/dogfood/host.json'),
 
 for (const filename of assets) {
   copyFileSync(resolve(root, 'studio', filename), resolve(destination, filename));
+}
+
+// One static directory shared by the standalone page and the historical Workbench anchor.
+const directory=readFileSync(resolve(root,'studio/lab-directory.html'),'utf8').trim();
+const marker='<!-- STUDIO_LAB_DIRECTORY -->';
+for(const filename of ['index.html','labs.html']){
+ const path=resolve(destination,filename),html=readFileSync(path,'utf8');
+ if(html.split(marker).length!==2)throw Error('Expected exactly one lab directory marker in '+filename);
+ writeFileSync(path,html.replace(marker,()=>directory));
 }
 
 // The published Atelier lab retains its self-contained CSS; its source and

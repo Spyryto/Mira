@@ -391,3 +391,5 @@ for(const item of guideItems){
 assert.ok(guideExampleAction({id:'old',source:'result = 1;'}).href);
 assert.ok(guideExampleAction({id:'invoke',source:'result = 1;',ideChecked:true,expect:{kind:'invoke'}}).href);
 console.log('Verified guide routes and evidence-gated examples.');
+
+assert.equal(chrome.links.find(x=>x.label==='Laboratori').href,'./labs.html');

@@ -34,7 +34,21 @@ try{
  await page.getByRole('heading',{name:'Esempi Mira',exact:true}).waitFor();
  assert.ok(await page.locator('.reference-list .reference-example-card').count()>0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'live sentinel');
+ await page.getByRole('link',{name:'Laboratori',exact:true}).click();
+ await page.waitForURL('**/labs.html');
+ await page.getByRole('heading',{name:'Laboratori e progetti'}).waitFor();
+ const labLinks=await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
+ assert.equal(labLinks.length,12);
+ assert.equal(await page.locator('#source,.cm-editor').count(),0);
+ await page.reload();
+ await page.getByRole('heading',{name:'Laboratori e progetti'}).waitFor();
+ assert.deepEqual(await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),labLinks);
+ assert.equal(await page.evaluate(()=>typeof globalThis.MiraStudioCompiler),'undefined');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'live sentinel');
  await context.setOffline(false);
+ await page.goto(origin+'index.html#lab-directory-title');
+ await page.getByRole('heading',{name:'Laboratori e progetti'}).waitFor();
+ assert.deepEqual(await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),labLinks);
  await page.goto(origin+'archive/');
  assert.equal(await page.locator('h1').textContent(),'Archivio Mira Studio');
  for(const edition of editions){

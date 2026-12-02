@@ -58,3 +58,8 @@ Il campionario usa ora i costruttori di `lib/gui.mira` invece di replicare i rec
 ### Guida autonoma di Studio
 
 `guide.html` riusa le classi e il visualizzatore documentale del Workbench, con `data-ui-status="provisional"` e gli stessi fogli Atelier/neutralizzazione già condivisi. Non contiene nuovi widget standard né classi `mira-ui-*` applicate manualmente. La separazione di Impara dall'editor è funzionale, non una nuova proposta estetica. La vista potrà essere migrata a composizioni Mira in seguito senza duplicare il catalogo o il router.
+
+
+### Indice Laboratori autonomo
+
+`labs.html` usa lo stesso frammento documentale e le classi esistenti del Workbench, dichiarati `data-ui-status="provisional"`. Nessun nuovo materiale o componente standard. I singoli laboratori conservano la provenienza e lo stile già dichiarati.

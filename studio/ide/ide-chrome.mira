@@ -8,7 +8,7 @@ studio navigation = [
   (studio link: "Sviluppa", to: "./ide.html", active: true),
   (studio link: "Impara", to: "./guide.html#/guide/quickstart", active: false),
   (studio link: "Conoscenza", to: "./docs/", active: false),
-  (studio link: "Laboratori", to: "./index.html#lab-directory-title", active: false)
+  (studio link: "Laboratori", to: "./labs.html", active: false)
 ];
 
 # The material/presets belong to the canonical Cozy Theme Lab provider.
