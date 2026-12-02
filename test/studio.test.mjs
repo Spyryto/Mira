@@ -2936,3 +2936,32 @@ test('semantic highlighting follows all winning selector labels, not argument sp
  assert.equal(native.ok,true,native.message);
  assert.deepEqual(JSON.parse(native.output).ranges.filter(r=>r.kind==='selector-native').map(r=>'result = length of: [1,2];'.slice(r.column-1,r.endColumn-1)),['length','of',':']);
 });
+
+test('semantic lexical identities distinguish shadowing, captured locals and restored outer scope',()=>{
+ const src=[
+  'outer: x = {x | x + 1};',
+  'result = 2 >> { outer value |',
+  '  local value = outer value + 1;',
+  '  nested = 4 >> {outer value | local value + outer value};',
+  '  local value + outer value + nested',
+  '};'
+ ].join('\n');
+ const response=bridge.semanticTokens(src);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors',JSON.stringify(report.diagnostic));
+ const binding=report.ranges.filter(r=>r.kind.startsWith('binding-'));
+ const at=(line,name,usage)=>binding.filter(r=>r.line===line&&r.symbol===name&&r.usage===usage);
+ const id=rows=>{assert.ok(rows.length>0);assert.equal(new Set(rows.map(r=>r.bindingId)).size,1);return rows[0].bindingId;};
+ const outer=id(at(2,'outer value','declaration'));
+ const inner=id(at(4,'outer value','declaration'));
+ assert.notEqual(outer,inner);
+ assert.equal(id(at(3,'outer value','reference')),outer);
+ assert.equal(id(at(4,'outer value','reference')),inner);
+ assert.equal(id(at(5,'outer value','reference')),outer);
+ const local=id(at(3,'local value','declaration'));
+ assert.equal(id(at(4,'local value','reference')),local);
+ assert.equal(id(at(5,'local value','reference')),local);
+ const xs=at(1,'x','declaration');assert.equal(new Set(xs.map(r=>r.bindingId)).size,2);
+ assert.equal(id(at(1,'x','reference')),xs[1].bindingId);
+});

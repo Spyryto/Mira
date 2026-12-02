@@ -7,6 +7,7 @@ import mira.resolve.SelectorResolver;
 import mira.resolve.Symbols;
 import mira.resolve.Mangle;
 import mira.types.Type;
+import mira.syntax.ExpressionOrigins.LexicalBinding;
 
 class ExpressionParser {
     final tokens:Array<Token>;
@@ -22,10 +23,12 @@ class ExpressionParser {
     final origins:Null<ExpressionOrigins>;
     final types:Map<String,Type>;
     final aliases:Map<String,AliasTemplate>;
+    var bindingScope:Null<Map<String,LexicalBinding>>;
 
     public function new(tokens:Array<Token>, symbols:Symbols, localNames:Array<String>,
-        ?allowOperatorArgument:Bool = false, ?pendingLocals:Array<String>, ?origins:ExpressionOrigins, ?types:Map<String,Type>, ?aliases:Map<String,AliasTemplate>) {
+        ?allowOperatorArgument:Bool = false, ?pendingLocals:Array<String>, ?origins:ExpressionOrigins, ?types:Map<String,Type>, ?aliases:Map<String,AliasTemplate>, ?bindingScope:Map<String,LexicalBinding>) {
         this.origins = origins;
+        this.bindingScope = bindingScope;
         this.aliases = aliases;
         this.types = types == null ? new Map<String,Type>() : types;
         this.tokens = tokens.copy();
@@ -44,6 +47,12 @@ class ExpressionParser {
 
     inline function atRange(expr:Expr, token:Token, first:Int):Expr {
         return origins == null ? expr : origins.rememberRange(expr,token,tokens[first],tokens[position-1]);
+    }
+
+    function recordReference(name:String,first:Int):Void {
+        if (bindingScope == null || origins == null) return;
+        final binding = bindingScope.get(name);
+        if (binding != null) origins.recordBinding(binding,tokens.slice(first,position),false);
     }
 
     public function parse():Expr {
@@ -272,6 +281,7 @@ class ExpressionParser {
             // lexical variable, not a new implicit section parameter.
             if (localNames.indexOf("_") >= 0) {
                 consume();
+                recordReference("_",first);
                 return at(Name("_"),token);
             }
             if (operatorDepth > 0 || allowOperatorArgument) {
@@ -293,7 +303,7 @@ class ExpressionParser {
                     holes++;
                 } else {
                     args.push(new ExpressionParser(argumentTokens, symbols, localNames,
-                        true, pendingLocals, origins,types,aliases).parse());
+                        true, pendingLocals, origins,types,aliases,bindingScope).parse());
                 }
             }
             final selector = symbols.resolvedSelector(matched.selector);
@@ -311,6 +321,7 @@ class ExpressionParser {
             if (localNames.indexOf(name) == -1 && symbols.isHostName(name)) {
                 return atRange(HostRef(name),token,first);
             }
+            if (localNames.indexOf(name) >= 0) recordReference(name,first);
             return atRange(Name(localNames.indexOf(name) >= 0 ? name : symbols.resolvedName(name)),token,first);
         }
         for (future in pendingLocals) {
@@ -357,7 +368,7 @@ class ExpressionParser {
         }
         if (start == position) throw new MiraError("Expected then expression", current());
         final whenTrue = new ExpressionParser(tokens.slice(start, position), symbols,
-            localNames, allowOperatorArgument, pendingLocals, origins,types,aliases).parse();
+            localNames, allowOperatorArgument, pendingLocals, origins,types,aliases,bindingScope).parse();
 
         optionalSymbol(",");
         requireWord("else");
@@ -391,7 +402,7 @@ class ExpressionParser {
 
     function matchExpression(opening:Int):Expr {
         final input = new ExpressionParser(tokens.slice(position+2,opening),symbols,
-            localNames.copy(),false,pendingLocals.copy(),origins,types,aliases).parse();
+            localNames.copy(),false,pendingLocals.copy(),origins,types,aliases,bindingScope).parse();
         position = opening + 1;
         final tags:Array<String> = [];
         final handlers:Array<Expr> = [];
@@ -543,6 +554,8 @@ class ExpressionParser {
     // Names can have spaces. Repeated _ refers to a single bound parameter.
     function block():Expr {
         consume(); // {
+        final outerScope = bindingScope;
+        if (bindingScope != null) bindingScope = bindingScope.copy();
         final parameters:Array<String> = [];
         final annotations:Array<Null<Type>> = [];
         final emitted:Array<String> = [];
@@ -551,6 +564,7 @@ class ExpressionParser {
             final end = bindingEnd(position);
             if (end < 0) throw new MiraError("Expected block parameter",parameterToken);
             final binding = DefinitionParser.annotatedName(tokens.slice(position,end),types,aliases);
+            final first = position;
             position = end;
             final parameter = binding.name;
             annotations.push(binding.type);
@@ -570,6 +584,11 @@ class ExpressionParser {
                     throw new MiraError("Generated-name collision for block parameter "
                         + parameter + " with visible name " + outer, parameterToken);
                 }
+            }
+            if (bindingScope != null && origins != null) {
+                final identity:LexicalBinding = {name:parameter,kind:"parameter",anchor:parameterToken};
+                bindingScope.set(parameter,identity);
+                origins.recordBinding(identity,tokens.slice(first,first+parameter.split(" ").length),true);
             }
             parameters.push(parameter);
             emitted.push(symbol);
@@ -591,6 +610,7 @@ class ExpressionParser {
             if (nameEnd >= 0) {
                 final nameToken = current();
                 final binding = DefinitionParser.annotatedName(tokens.slice(position,nameEnd),types,aliases);
+                final first = position;
                 position = nameEnd;
                 final name = binding.name;
                 final symbol = Mangle.name(name);
@@ -615,6 +635,11 @@ class ExpressionParser {
                 expressions.push(local);
                 taken.push(symbol);
                 localNames.unshift(name);
+                if (bindingScope != null && origins != null) {
+                    final identity:LexicalBinding = {name:name,kind:"local",anchor:nameToken};
+                    bindingScope.set(name,identity);
+                    origins.recordBinding(identity,tokens.slice(first,first+name.split(" ").length),true);
+                }
                 bindings.push(name);
                 if (current().isSymbol("}")) {
                     throw new MiraError("A block must end with a value expression", current());
@@ -637,6 +662,7 @@ class ExpressionParser {
         for (_ in bindings) localNames.shift();
         for (_ in parameters) localNames.shift();
         for (_ in pending) pendingLocals.pop();
+        bindingScope = outerScope;
         requireSymbol("}");
         final body:Expr = expressions.length == 1 ? expressions[0] : Expr.Steps(expressions);
         final block:Expr = Expr.Block(parameters,body);

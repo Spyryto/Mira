@@ -36,8 +36,25 @@ class SemanticTokens {
         var resolution = "resolved-selectors";
         var diagnostic:Dynamic = null;
         try {
-            final origins = new ExpressionOrigins();
+            final origins = new ExpressionOrigins(true);
             final program = Compiler.parse(source,host,readModule,null,origins,new mira.types.TypeVisibility(),providers,true,true);
+            // The parser records exact occurrences while resolving its lexical scope.
+            for (occurrence in origins.bindingOccurrences) {
+                final binding = occurrence.binding;
+                final declaration = {file:binding.anchor.file,line:binding.anchor.line,column:binding.anchor.column,
+                    endLine:binding.anchor.endLine,endColumn:binding.anchor.endColumn};
+                for (token in occurrence.tokens) {
+                    if (token.file != null) continue;
+                    final anchor = anchors.get(token.line + ":" + token.column);
+                    if (anchor == null || anchor.endLine != token.endLine || anchor.endColumn != token.endColumn
+                        || (anchor.kind != "word" && anchor.kind != "placeholder")) continue;
+                    anchor.kind = "binding-" + binding.kind;
+                    anchor.symbol = binding.name;
+                    anchor.declaration = declaration;
+                    anchor.usage = occurrence.declaration ? "declaration" : "reference";
+                    anchor.bindingId = haxe.Json.stringify([binding.anchor.file,binding.anchor.line,binding.anchor.column]);
+                }
+            }
             final report = UsageReport.build(program,origins,true);
             final occurrences:Array<Dynamic> = report.occurrences;
             for (occurrence in occurrences) {

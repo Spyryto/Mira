@@ -50,7 +50,18 @@ class Compiler {
             final key = definition.modulePath == null ? "" : definition.modulePath;
             final locals = definition.isFunction() ? definition.parameters : [];
             final localTypes = key == "" ? types : moduleTypes.get(key);
-            definition.body = new ExpressionParser(definition.bodyTokens, scopes.get(key), locals, false, null, origins,localTypes,key == "" ? aliases : moduleAliases.get(key)).parse();
+            var bindingScope:Map<String,mira.syntax.ExpressionOrigins.LexicalBinding> = null;
+            if (origins != null && origins.trackBindings) {
+                bindingScope = new Map<String,mira.syntax.ExpressionOrigins.LexicalBinding>();
+                for (i in 0...definition.parameters.length) {
+                    if (i >= definition.parameterOrigins.length) continue;
+                    final anchor = definition.parameterOrigins[i];
+                    final binding:mira.syntax.ExpressionOrigins.LexicalBinding = {name:definition.parameters[i],kind:"parameter",anchor:anchor};
+                    bindingScope.set(binding.name,binding);
+                    origins.recordBinding(binding,[anchor],true);
+                }
+            }
+            definition.body = new ExpressionParser(definition.bodyTokens, scopes.get(key), locals, false, null, origins,localTypes,key == "" ? aliases : moduleAliases.get(key),bindingScope).parse();
         }
         final result = [for (definition in definitions) definition.canonical()];
         if (guiLines > 0 || importedGui || importedTypedStyles) for (definition in result) {
