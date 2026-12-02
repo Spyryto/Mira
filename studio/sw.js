@@ -116,7 +116,7 @@ const ASSETS = [
 const THEME_ASSETS = [
   './mira-theme.css', './mira-native-theme.css', './cozy-palette.js',
   './compiler.js', './ui-host.js', './gui-specialize.js', './theme-lab.js',
-  './lab-highlight.css', './lab-highlight.js'
+  './lab-highlight.css', './lab-highlight.js', './atelier-feedback.js'
 ].map(path => path + '?v=__CACHE_VERSION__');
 
 self.addEventListener('install', event => {
