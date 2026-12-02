@@ -282,7 +282,15 @@ class SourceEmitter {
                 operatorSection(symbol, left, right, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence, comparisons == null ? null : comparisons.get(expr));
 
             case Call(selector, arguments):
-                selectorCall(selector, [
+                // Checked, resolved AST only. A private builder is safe when
+                // the reducer's sole use of the accumulator is append's tail.
+                final projection = selector == "fold:with:from:" && guards != null
+                    ? privateListProjection(arguments,guards) : null;
+                if (projection != null) {
+                    final input = expression(arguments[0],target,scope,reservedHostNames,guards,comparisons,scalarMatches,provenPresence);
+                    final project = expression(projection,target,scope,reservedHostNames,guards,comparisons,scalarMatches,provenPresence);
+                    privateListBuilder(input,project,target);
+                } else selectorCall(selector, [
                     for (arg in arguments) expression(arg, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)
                 ], target, false);
 
@@ -583,6 +591,50 @@ class SourceEmitter {
         return callable + "(" + arguments.join(", ") + ")";
     }
 
+
+    // Deliberately small first proof: no calls, captures, closures, records,
+    // fields or accumulator reads. Arithmetic still uses the original
+    // expression nodes, so checked numeric guards are emitted as usual.
+    static function privateListValue(value:Expr, item:String):Bool {
+        return switch (value) {
+            case Name(name): name == item;
+            case Numeric(_) | Text(_) | BooleanLiteral(_): true;
+            case Binary(op,left,right):
+                ["+","-","*","/","%"].indexOf(op) >= 0
+                    && privateListValue(left,item) && privateListValue(right,item);
+            default: false;
+        };
+    }
+
+    static function privateListProjection(arguments:Array<Expr>, guards:ObjectMap<Dynamic,NumericGuard>):Null<Expr> {
+        if (arguments.length != 3 || guards.exists(arguments[1]) || guards.exists(arguments[2])) return null;
+        return switch [arguments[1],arguments[2]] {
+            case [Block(parameters,body),Sequence(seed)] if (parameters.length == 2 && seed.length == 0):
+                if (guards.exists(body) || parameters[0] == parameters[1]) null;
+                else switch (body) {
+                    case Call("append:to:",[value,Name(accumulator)])
+                        if (accumulator == parameters[0] && privateListValue(value,parameters[1])):
+                        Block([parameters[1]],value);
+                    default: null;
+                }
+            default: null;
+        };
+    }
+
+    // Keep the fold's list checks and traversal order. JS reduce skips holes
+    // just as before; map would preserve them. PHP foreach avoids repeated
+    // copy-on-write of an accumulator passed by value to array_reduce.
+    static function privateListBuilder(input:String, project:String, target:Target):String {
+        final callable = switch (target) {
+            case JavaScript:
+                '((items, project) => { if (!Array.isArray(items)) throw new Error("fold:with:from: expects a list"); '
+                + 'return items.reduce((acc, item) => { acc.push(project(item)); return acc; }, []); })';
+            case Php:
+                "((static function($items, $project) { if (!is_array($items) || !array_is_list($items)) throw new \\RuntimeException('fold:with:from: expects a list'); "
+                + "$out = []; foreach ($items as $item) { $out[] = $project($item); } return $out; }))";
+        };
+        return callable + "(" + input + ", " + project + ")";
+    }
 
     static function collectionCall(selector:String, arguments:Array<String>, target:Target):String {
         if (selector == "length of:") {
