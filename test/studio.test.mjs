@@ -899,12 +899,22 @@ test('browser checker reports structured expression locations and imported files
   const bad=bridge.check('x = 1;\ny = x + "a";');
   assert.equal(bad.ok,false);
   assert.deepEqual(JSON.parse(JSON.stringify(bad.diagnostic)),{
-    code:'type_error',message:'Type check: expected Number, got Text',file:null,line:2,column:7,endLine:2,endColumn:8
+    code:'type_error',message:'Type check: expected Number, got Text',file:null,line:2,column:7,endLine:2,endColumn:8,
+    expression:{line:2,column:5,endLine:2,endColumn:12}
   });
   const missing=bridge.check('import "broken.mira";\na = 1;',null,JSON.stringify({'broken.mira':'f: x = x + "a";'}));
   assert.equal(missing.ok,false);
   assert.equal(missing.diagnostic.file,'broken.mira');
   assert.equal(missing.diagnostic.column,10);
+  assert.deepEqual(JSON.parse(JSON.stringify(missing.diagnostic.expression)),{line:1,column:8,endLine:1,endColumn:15});
+  const multi=bridge.check('x = 1;\ny = x +\n  "bad";');
+  assert.equal(multi.ok,false);
+  assert.deepEqual(JSON.parse(JSON.stringify(multi.diagnostic.expression)),{line:2,column:5,endLine:3,endColumn:8});
+  for(const target of ['js','php']){
+    const result=bridge.compile('x = 1;\ny = x + "a";',target,null,false,null,true);
+    assert.equal(result.ok,false);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.diagnostic)),JSON.parse(JSON.stringify(bad.diagnostic)));
+  }
   const syntax=bridge.check('x = @;');
   assert.equal(syntax.ok,false);
   assert.equal(syntax.diagnostic.code,'source_error');
