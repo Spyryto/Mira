@@ -2898,3 +2898,14 @@ test('semantic source report preserves lexer spans and canonical selector identi
  assert.equal(JSON.parse(unresolved.output).resolution,'lexical');
  assert.equal(bridge.semanticTokens('result = @;').ok,false);
 });
+
+test('semantic HTML projection escapes text and attributes and rejects bad ranges',async()=>{
+ const {renderSemanticCode}=await import('../scripts/render-semantic-code.mjs');
+ const row=(kind,line,column,endColumn,extra={})=>({kind,line,column,endLine:line,endColumn,...extra});
+ const render=(s,ranges)=>renderSemanticCode(s,{schemaVersion:1,ranges});
+ const s='# 😀\r\n  x = "<&>";\n';
+ assert.equal(render(s,[row('comment',1,1,6),row('word',2,3,4),row('operator',2,5,6),row('string',2,7,12)]),'<span class="mira-semantic-comment"># 😀\r</span>\n  x <span class="mira-semantic-operator">=</span> <span class="mira-semantic-string">&quot;&lt;&amp;&gt;&quot;</span>;\n');
+ assert.equal(render('call',[row('selector-declared',1,1,5,{symbol:'"<&>\''})]),'<span class="mira-semantic-selector-declared" title="&quot;&lt;&amp;&gt;&#39;">call</span>');
+ assert.equal(render('',[]),'');assert.equal(render('<&>\n',[]),'&lt;&amp;&gt;\n');
+ for(const ranges of [[row('word',1,1,3),row('word',1,2,4)],[row('word',1,1,8)],[row('bad',1,1,2)],[row('word',1,1,1)]])assert.throws(()=>render('abc',ranges));
+});
