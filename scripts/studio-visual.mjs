@@ -241,5 +241,51 @@ try{
    }
   }catch(error){failures.push(name+': '+error.message);}finally{await page.close();}
  }
+ // Exercise the common feedback archive independently of application state.
+ for(const mobile of [false,true]){
+  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},hasTouch:mobile,serviceWorkers:'allow'});
+  const page=await context.newPage();
+  try{
+   await page.goto(url+'guide.html#/guide');
+   const host=page.locator('atelier-feedback');
+   await host.locator('#pick').waitFor();
+   if(mobile)await host.locator('#pick').tap();
+   else await page.keyboard.press('Control+Shift+Period');
+   assert.equal(await host.locator('#pick').getAttribute('aria-pressed'),'true');
+   const link=page.getByRole('navigation',{name:'Aree di Studio'}).getByRole('link',{name:'Laboratori'});
+   if(mobile)await link.tap();else await link.click();
+   assert.match(page.url(),/guide\.html/,'annotation must not navigate');
+   await host.locator('#comment').fill('Studio visual feedback');
+   await host.getByRole('button',{name:'Salva commento'}).click();
+   await page.goto(url+'labs.html');
+   await host.locator('#archive').click();
+   const data=JSON.parse(await host.locator('#export').inputValue());
+   assert.equal(data.schema,'mira-studio-feedback/1');
+   assert.equal(data.comments.length,1);
+   const record=data.comments[0];
+   assert.equal(record.comment,'Studio visual feedback');
+   assert.match(record.page,/guide\.html$/);
+   assert.equal(record.route,'#/guide');
+   assert.equal(record.element.label,'Laboratori');
+   assert.ok(record.version&&record.build);
+   assert.equal(record.viewport.width,mobile?390:1440);
+   await host.locator('#close').click();
+   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+   assert.ok(await page.evaluate(async()=>!!(await caches.match(document.querySelector('script[data-feedback-scope]').src))));
+   await context.setOffline(true);
+   await page.reload();
+   await host.locator('#archive').click();
+   assert.equal(JSON.parse(await host.locator('#export').inputValue()).comments[0].id,record.id);
+   await host.locator('#close').click();
+   await context.setOffline(false);
+   // IDE may not be present in a compiler-only Studio build.
+   if((await page.request.get(url+'ide.html')).ok()){
+     await page.goto(url+'ide.html');
+     await host.locator('#archive').click();
+     assert.equal(JSON.parse(await host.locator('#export').inputValue()).comments[0].id,record.id);
+   }
+  }catch(error){failures.push('Studio feedback '+(mobile?'mobile':'desktop')+': '+error.message);}
+  finally{await context.close();}
+ }
 }finally{await browser.close();await new Promise(r=>server.close(r));}
 assert.deepEqual(failures,[]);
