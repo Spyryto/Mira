@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mira Doc · Sistema documentale a componenti</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+/* Specimen only; inherit the central docs palette, type and print rules. */
+.doc-specimen { --doc-gap: 1rem; }
+.doc-specimen h2 { margin-top: 2rem; }
+.doc-specimen .summary { list-style:none; margin:0; padding:0; }
+.doc-specimen .summary li { display:grid; grid-template-columns:1.55rem minmax(0,1fr); gap:.7rem; padding:.85rem 0; }
+.doc-specimen .summary li+li { border-top:1px solid var(--line); }
+.doc-specimen .summary h3 { margin:0 0 .2rem; font-size:1.05rem; }
+.doc-specimen .summary p { margin:0; }
+.doc-specimen .summary small { display:block; margin-top:.2rem; }
+.doc-specimen .symbol { font-size:1.2rem; line-height:1.4; font-weight:700; color:var(--blue); }
+.doc-specimen .positive { color:var(--green); }
+.doc-specimen .caution { color:var(--amber); }
+.doc-specimen .layout { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:var(--doc-gap); }
+.doc-specimen .layout>.panel { margin:0; }
+.doc-specimen .layout h3 { margin:.25rem 0; }
+.doc-specimen .flow { list-style:none; margin:0; padding:0; }
+.doc-specimen .flow li { border:1px solid var(--line); border-radius:.6rem; padding:.8rem; text-align:center; }
+.doc-specimen .flow li+li { margin-top:1.6rem; position:relative; }
+.doc-specimen .flow li+li::before { content:"↓"; position:absolute; top:-1.6rem; left:50%; color:var(--muted); transform:translateX(-50%); }
+.doc-specimen .flow small { display:block; }
+.doc-specimen pre { margin:0; overflow-x:auto; padding:.85rem; border:1px solid var(--line); border-radius:.6rem; background:var(--bg); font-size:.88rem; line-height:1.5; }
+.doc-specimen code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+.doc-specimen .metric { font-size:clamp(1.7rem,5vw,2.4rem); line-height:1.2; color:var(--green); font-weight:750; font-variant-numeric:tabular-nums; }
+.doc-specimen .lab-result { display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--blue); }
+.doc-specimen select { font:inherit; max-width:100%; min-height:44px; padding:.3rem; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:.4rem; }
+.doc-specimen .lab-control { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
+.doc-specimen .sample-tag { font-size:.8rem; color:var(--muted); }
+.doc-specimen .icon { width:1.4rem; height:1.4rem; margin:.1rem 0; color:var(--blue); }
+.doc-specimen .icon.positive { color:var(--green); }
+.doc-specimen .icon.caution { color:var(--amber); }
+@media print { .doc-specimen .lab-control { display:none; } .doc-specimen .layout { display:block; } .doc-specimen .layout>.panel { margin:.6rem 0; } }
+</style>
+</head>
+<body>
+<header><nav aria-label="Navigazione principale"><a href="../">Documentazione centrale</a><a href="../../">Mira Studio</a></nav></header>
+<main class="doc-specimen">
+<p class="eyebrow">MIRA / DOCUMENTAZIONE / PROGETTAZIONE</p>
+<h1>Mira Doc</h1>
+<p>Un linguaggio ricco per documenti leggibili, con un runtime povero. Componenti statici e dinamici nello stesso documento, dati ed evidenze separati dalla presentazione.</p>
+<p class="meta">Proposta del 2 dicembre 2026 · redazione assistita da IA · prototipo HTML/CSS/JS nativo, non ancora un documento compilato da Mira.</p>
+<nav aria-label="Indice"><a href="#architettura">Architettura</a><a href="#componenti">Componenti</a><a href="#esempio">Esempio Mira</a><a href="#laboratorio">Laboratorio</a><a href="#contratto">Contratto</a><a href="#roadmap">Roadmap</a></nav>
+
+<section id="architettura">
+<h2>1. Un modello, tre modalità</h2>
+<ol class="flow panel"><li><strong>Sorgente Mira</strong><small>Contenuto, dati, funzioni e componenti tipizzati</small></li><li><strong>Build checked</strong><small>Risoluzione, esecuzione dei generatori fidati e validazione del documento</small></li><li><strong>HTML semantico + CSS condiviso</strong><small>Solo le aree interattive richiedono codice di esecuzione</small></li></ol>
+<div class="layout">
+<article class="panel"><span class="sample-tag">STATICO</span><h3>Contenuto</h3><p>Paragrafi, riepiloghi, decisioni, tabelle, snippet, dettagli nativi.</p><small>Nessun JavaScript necessario.</small></article>
+<article class="panel"><span class="sample-tag">GENERATO ALLA BUILD</span><h3>Dati → grafica</h3><p>Grafici SVG, timeline, grafi, statistiche e riferimenti calcolati da dati versionati.</p><small>Il lettore riceve il risultato, non il generatore.</small></article>
+<article class="panel"><span class="sample-tag">DINAMICO</span><h3>Isola interattiva</h3><p>Filtri, simulazioni, laboratori, benchmark, esempi eseguibili.</p><small>Stato e runtime soltanto nel componente interessato.</small></article>
+</div>
+<p>Una funzione che costruisce un componente statico può essere chiamata durante la build. Una funzione dinamica è compilata e attivata nel browser. Inizialmente la scelta è esplicita, non dedotta da un'analisi di purezza non ancora disponibile. Il generatore usa codice Mira fidato eseguito dal tooling; non si presume che ConstantData supporti funzioni arbitrarie. Nessun nuovo parser, macro, VM o framework.</p>
+</section>
+
+<section id="componenti">
+<h2>2. Catalogo visuale iniziale</h2>
+<p>Il documento è una sequenza ordinata di blocchi semantici. Le funzioni possono restituire un blocco o comporre altri blocchi. Il layout è definito con token condivisi (spazi, tipografia, colori semantici), non con CSS arbitrario per ciascun articolo.</p>
+<h3>Summary — lo specchietto riassuntivo</h3>
+<div class="panel"><ul class="summary">
+<li><svg class="icon positive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9 12 4l9 5-9 5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg><div><h3>Array nativi</h3><p>Rappresentazione predefinita delle collezioni Mira.</p><small>Interoperabilità, runtime minimo.</small></div></li>
+<li><svg class="icon positive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></svg><div><h3>Builder specializzati</h3><p>Generati quando si dimostra che la mutabilità non è osservabile.</p><small>Implementazione candidata, PR #255; CI non validata.</small></div></li>
+<li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6M3 5v7h7M12 7v6l4 2"/></svg><div><h3>Delta e checkpoint</h3><p>Da studiare per Undo/Redo, cronologie e versionamento.</p><small>Esperimenti nativi documentati nella PR #255.</small></div></li>
+<li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M18 7c0 6-12 5-12 10"/></svg><div><h3>Persistent vector e HAMT</h3><p>Da valutare soltanto in presenza di esigenze concrete.</p><small>Non adottati.</small></div></li>
+</ul></div>
+
+<div class="layout">
+<article class="panel"><h3>Decision</h3><p><strong>Problema:</strong> append ripetuto crea copie.</p><p><strong>Scelta:</strong> mantenere array nativi; specializzare solo casi dimostrabili.</p><small>Ragioni, alternative e limiti fanno parte del contenuto.</small></article>
+<article class="panel"><h3>Metric</h3><div class="metric">O(n)</div><p>Builder senza snapshot intermedi.</p><small>Complessità ammortizzata teorica; non tempo misurato.</small></article>
+</div>
+<h3>Before / After</h3>
+<div class="layout"><div><p class="meta">Emissione ordinaria, semplificata</p><pre><code>items.reduce(
+  (acc, x) =&gt; [...acc, x * 2], []
+)</code></pre></div><div><p class="meta">Emissione candidata, semplificata</p><pre><code>items.reduce((acc, x) =&gt; {
+  acc.push(x * 2);
+  return acc;
+}, [])</code></pre></div></div>
+<figure><h3>Chart — confronto generato</h3><svg viewBox="0 0 320 144" role="img" aria-labelledby="chart-title chart-desc"><title id="chart-title">Slot logici conservati con 10.000 elementi</title><desc id="chart-desc">100 checkpoint: 505.000 slot; 10 checkpoint: 55.000; solo versione finale: 10.000.</desc><g font-size="10"><text x="0" y="13">100 versioni · 505.000</text><rect x="0" y="19" width="300" height="16" rx="3" fill="var(--blue)"/><text x="0" y="55">10 versioni · 55.000</text><rect x="0" y="61" width="32.67" height="16" rx="3" fill="var(--blue)"/><text x="0" y="97">1 versione · 10.000</text><rect x="0" y="103" width="5.94" height="16" rx="2" fill="var(--blue)"/></g></svg><figcaption>Valori teorici, non byte di memoria né tempi misurati. Il renderer futuro riceve i dati strutturati e produce SVG e tabella accessibile dalla stessa fonte.</figcaption><details><summary>Dati del grafico</summary><table><thead><tr><th scope="col">Versioni</th><th scope="col">Slot</th></tr></thead><tbody><tr><td>100</td><td>505.000</td></tr><tr><td>10</td><td>55.000</td></tr><tr><td>1</td><td>10.000</td></tr></tbody></table></details></figure>
+<details><summary>Catalogo delle primitive e dei compositi</summary><div class="table-wrap"><table><thead><tr><th scope="col">Componente</th><th scope="col">Responsabilità</th></tr></thead><tbody>
+<tr><td>Document / Section</td><td>Metadati, gerarchia, ancore stabili, indice automatico.</td></tr>
+<tr><td>Paragraph / Inline</td><td>Testo, enfasi, code, link; nessun HTML raw.</td></tr>
+<tr><td>List / Table / Figure / Code</td><td>Strutture semantiche di base, caption e descrizioni.</td></tr>
+<tr><td>Group / Columns / Panel</td><td>Composizione responsiva; non layout rigido.</td></tr>
+<tr><td>Summary / Callout / Decision</td><td>Spiegazioni brevi, evidenze, alternative e limiti.</td></tr>
+<tr><td>Metric / Comparison / Benchmark</td><td>Valori con unità e provenienza, confronto, metodo.</td></tr>
+<tr><td>Chart / Flow / Timeline / Graph</td><td>Grafica SVG o HTML statica, generata da dati.</td></tr>
+<tr><td>Disclosure</td><td>Dettagli espandibili nativi, senza runtime.</td></tr>
+<tr><td>Interactive / Example / Lab</td><td>Isola con fallback statico, stato locale e capability esplicite.</td></tr>
+</tbody></table></div></details>
+</section>
+
+<section id="esempio">
+<h2>3. Come vorrei scrivere un documento in Mira</h2>
+<p><strong>API proposta, non ancora compilabile:</strong> normali funzioni e dati Mira, senza nuova sintassi. I componenti composti come Summary, Decision e Benchmark sono funzioni della libreria, non nuovi costruttori del compilatore.</p>
+<pre><code>document: "Collezioni immutabili",
+  sections: [
+    section: "Direzione architetturale",
+      content: [
+        summary: [
+          summary item: "Array nativi",
+            icon: Layers,
+            body: "Rappresentazione predefinita.",
+            tone: Positive,
+          summary item: "Builder specializzati",
+            icon: Zap,
+            body: "Mutabilità non osservabile.",
+            tone: Positive
+        ],
+        paragraph: "Nessun nuovo contenitore."
+      ]
+  ];</code></pre>
+<p>La libreria dovrebbe definire un albero documentale canonico, nominale e ricorsivo (blocchi, inline e metadati). Il backend serializza e valida i valori, non interpreta nuovamente il sorgente. Le funzioni che restituiscono lo stesso tipo sono componibili; non serve un tipo speciale per ciascun componente composito. Il primo schema deve essere piccolo e verificato sul compilatore reale prima di congelarne la sintassi.</p>
+</section>
+
+<section id="laboratorio">
+<h2>4. Un componente dinamico nel documento</h2>
+<div class="panel" id="checkpoint-lab">
+<h3>Quante versioni conserviamo?</h3>
+<p>Con 10.000 elementi, cambia il numero di checkpoint per calcolare la somma delle lunghezze delle versioni. È una simulazione aritmetica, non una misura di memoria.</p>
+<p class="lab-control"><label for="checkpoint-count">Versioni</label><select id="checkpoint-count" disabled><option value="1">1</option><option value="10">10</option><option value="100" selected>100</option><option value="10000">10.000</option></select></p>
+<output class="lab-result" for="checkpoint-count" id="checkpoint-result" aria-live="polite">505.000</output>
+<small>Slot logici totali (valore iniziale: 100 versioni).</small>
+<noscript><p>Il risultato iniziale rimane leggibile. Per modificarlo, abilita JavaScript.</p></noscript>
+</div>
+<pre><code># API dinamica proposta, non implementata
+checkpoint lab: initial =
+  interactive: initial,
+    update: (checkpoint update: _, event: _),
+    view: (checkpoint view: _),
+    fallback: (checkpoint summary: initial);</code></pre>
+<p>Il prototipo usa un piccolo script JS nativo. In Mira Doc la stessa logica dovrebbe essere una funzione Mira compilata per il browser. Un componente dinamico espone modello iniziale serializzabile, transizione, view e fallback statico. Montaggio e smontaggio appartengono all'host esistente; nessun accesso implicito a rete, storage o compilatore. Un laboratorio che esegue sorgenti utente usa un worker/iframe isolato e limiti espliciti, non il thread del documento.</p>
+</section>
+
+<section id="contratto">
+<h2>5. Contratto editoriale e tecnico</h2>
+<div class="panel"><ul class="summary">
+<li><span class="symbol" aria-hidden="true">§</span><div><h3>Semantica prima dell'estetica</h3><p>Un Summary è un elenco significativo, non soltanto un rettangolo. HTML accessibile e responsive, icone decorative con aria-hidden, stati leggibili anche senza colori.</p></div></li>
+<li><span class="symbol" aria-hidden="true">#</span><div><h3>Identità e riferimenti</h3><p>Documento, sezione e componente con ID stabili quando referenziati. Indice, ricerca e feedback usano questi ID, non la posizione DOM o il testo tradotto.</p></div></li>
+<li><span class="symbol" aria-hidden="true">↗</span><div><h3>Evidenze e stato</h3><p>Versione, commit, PR, run, ambiente, unità e metodo provengono dai dati del documento. Separare stato implementativo, decisione progettuale e stato di validazione. Non mostrare un candidato come integrato.</p></div></li>
+<li><span class="symbol" aria-hidden="true">⊕</span><div><h3>Una sola fonte</h3><p>Tabella, grafico e metriche derivano dallo stesso dataset; nessuna duplicazione manuale a regime. Questo specimen illustra il risultato, non è ancora il generatore.</p></div></li>
+<li><span class="symbol caution" aria-hidden="true">!</span><div><h3>Confini espliciti</h3><p>Escape di testo e attributi, allowlist URL, niente eval o HTML raw per dati non fidati. Build deterministica per dati fissati; cache invalidata da sorgenti, dipendenze, dati e versione renderer/compilatore.</p></div></li>
+</ul></div>
+<p>Statico e generato devono funzionare senza JavaScript. Le isole hanno fallback, bundle locale caricato soltanto dove necessario e stato disaccoppiato. Stampa, link profondi, navigazione da tastiera e contrasto sono requisiti; la cache offline di Studio va verificata. HTML è il formato di pubblicazione, Mira quello di authoring quando la libreria sarà disponibile; JSON è un formato di scambio o evidenza, Markdown rimane un export opzionale.</p>
+</section>
+<section id="roadmap">
+<h2>6. Implementazione incrementale</h2>
+<ol><li><strong>Specimen:</strong> questa pagina, grafica e contratto editoriale. Nessuna migrazione di documenti esistenti.</li><li><strong>Core documentale statico:</strong> tipi Mira e funzioni componibili, adapter HTML nativo, test deterministici, rendering senza JS.</li><li><strong>Primo report reale:</strong> collezioni immutabili e diagnostica IDE, con i dataset e le fonti originali. Grafici e tabelle derivati dagli stessi dati.</li><li><strong>Prima isola dinamica Mira:</strong> checkpoint lab, compilato in JS e collegato all'host; verifica del fallback e dell'assenza di JS nelle pagine statiche.</li><li><strong>Progressione:</strong> riuso dell'indice, ricerca, offline, feedback e grafi esistenti; migrazione di altri documenti solo dopo evidenza.</li></ol>
+<p>Fonti: <a href="https://github.com/Spyryto/Mira/pull/255">PR #255</a> (benchmark e ottimizzazione candidata), <a href="https://github.com/Spyryto/Mira/pull/253">PR #253</a> e <a href="https://github.com/Spyryto/Mira/pull/254">#254</a> (diagnostica candidata); principi architetturali del progetto; pipeline centrale esistente. Nessuna di queste PR è dichiarata validata o integrata nella fotografia di questa pagina.</p>
+</section>
+</main>
+<footer><small>Mira Doc · Specimen progettuale · Documentazione centrale</small></footer>
+<script src="checkpoint.js" defer></script>
+</body></html>
