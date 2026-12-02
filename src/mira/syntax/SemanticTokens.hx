@@ -7,8 +7,8 @@ import mira.lex.Lexer;
 import mira.lex.Token.SourceSpan;
 import mira.resolve.ProviderBindings;
 
-// Presentation-neutral source ranges. Version 1 intentionally annotates only
-// resolved selector anchors, not every word in a multi-part selector or type.
+// Presentation-neutral source ranges. All selector label tokens come from
+// the winning resolver match, including optional colons.
 class SemanticTokens {
     public static function inspect(source:String, ?host:HostEnvironment,
         ?readModule:String->Null<String>, ?providers:ProviderBindings):Dynamic {
@@ -36,17 +36,25 @@ class SemanticTokens {
         var resolution = "resolved-selectors";
         var diagnostic:Dynamic = null;
         try {
-            final report = Compiler.usages(source,host,readModule,null,providers);
+            final origins = new ExpressionOrigins();
+            final program = Compiler.parse(source,host,readModule,null,origins,new mira.types.TypeVisibility(),providers,true,true);
+            final report = UsageReport.build(program,origins,true);
             final occurrences:Array<Dynamic> = report.occurrences;
             for (occurrence in occurrences) {
                 if (occurrence.file != null) continue;
-                final anchor = anchors.get(occurrence.line + ":" + occurrence.column);
-                if (anchor == null || anchor.endLine != occurrence.endLine || anchor.endColumn != occurrence.endColumn
-                    || anchor.kind != "word" || occurrence.category == "unclassified") continue;
-                anchor.kind = "selector-" + occurrence.category;
-                anchor.symbol = occurrence.symbol;
-                anchor.declaration = occurrence.declaration;
-                anchor.usage = occurrence.kind;
+                if (occurrence.category == "unclassified") continue;
+                final labels:Array<Dynamic> = occurrence.labels;
+                final spans = labels.length == 0 ? [occurrence] : labels;
+                for (span in spans) {
+                    if (span.file != null) continue;
+                    final anchor = anchors.get(span.line + ":" + span.column);
+                    if (anchor == null || anchor.endLine != span.endLine || anchor.endColumn != span.endColumn
+                        || (anchor.kind != "word" && anchor.kind != "punctuation")) continue;
+                    anchor.kind = "selector-" + occurrence.category;
+                    anchor.symbol = occurrence.symbol;
+                    anchor.declaration = occurrence.declaration;
+                    anchor.usage = occurrence.kind;
+                }
             }
         } catch (error:MiraError) {
             resolution = "lexical";

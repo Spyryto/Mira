@@ -11,11 +11,14 @@ class SelectorMatch {
     public final selector:String;
     public final arguments:Array<Array<Token>>;
     public final end:Int;
+    // Actual label tokens, including optional colons; never argument tokens.
+    public final labels:Array<Token>;
 
-    public function new(selector:String, arguments:Array<Array<Token>>, end:Int) {
+    public function new(selector:String, arguments:Array<Array<Token>>, end:Int, labels:Array<Token>) {
         this.selector = selector;
         this.arguments = arguments;
         this.end = end;
+        this.labels = labels;
     }
 }
 
@@ -54,15 +57,17 @@ class SelectorResolver {
     function matchDefinition(tokens:Array<Token>, start:Int, definition:Definition):Null<SelectorMatch> {
         var cursor = start;
         final arguments:Array<Array<Token>> = [];
+        final labels:Array<Token> = [];
 
         for (labelIndex in 0...definition.labels.length) {
             final label = definition.labels[labelIndex];
 
             if (!Symbols.matchesWords(tokens, cursor, label)) return null;
-            cursor += label.split(" ").length;
+            final labelEnd = cursor + label.split(" ").length;
+            while (cursor < labelEnd) labels.push(tokens[cursor++]);
 
             final punctuated = cursor < tokens.length && tokens[cursor].isSymbol(":");
-            if (punctuated) cursor++;
+            if (punctuated) labels.push(tokens[cursor++]);
 
             if (cursor >= tokens.length) return null;
             final token = tokens[cursor];
@@ -119,6 +124,6 @@ class SelectorResolver {
             }
         }
 
-        return new SelectorMatch(definition.selector(), arguments, cursor);
+        return new SelectorMatch(definition.selector(), arguments, cursor, labels);
     }
 }

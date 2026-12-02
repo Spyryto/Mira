@@ -8,6 +8,7 @@ import mira.types.Type;
 // different source locations must not share their diagnostic anchor.
 class ExpressionOrigins {
     final anchors = new ObjectMap<Dynamic,Token>();
+    final selectorLabels = new ObjectMap<Dynamic,Array<Token>>();
     final bindingTypes = new ObjectMap<Dynamic,Array<Null<Type>>>();
 
     public function new() {}
@@ -35,6 +36,13 @@ class ExpressionOrigins {
 
     public function get(expr:Expr):Null<Token> return anchors.get(expr);
 
+    public function rememberSelector(expr:Expr, labels:Array<Token>):Expr {
+        selectorLabels.set(expr,labels);
+        return expr;
+    }
+
+    public function labelsOf(expr:Expr):Null<Array<Token>> return selectorLabels.get(expr);
+
     public function annotate(expr:Expr, types:Array<Null<Type>>):Expr {
         if (Lambda.exists(types,t -> t != null)) bindingTypes.set(expr,types);
         return expr;
@@ -44,6 +52,8 @@ class ExpressionOrigins {
 
     public function inherit(rewritten:Expr, original:Expr):Expr {
         final token = get(original);
+        final labels = labelsOf(original);
+        if (labels != null && rewritten != original) rememberSelector(rewritten,labels);
         return token == null ? rewritten : remember(rewritten,token);
     }
 }

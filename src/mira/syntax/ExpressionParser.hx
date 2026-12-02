@@ -296,12 +296,12 @@ class ExpressionParser {
                         true, pendingLocals, origins,types,aliases).parse());
                 }
             }
-            if (symbols.isHostSelector(matched.selector)) {
-                return atRange(holes == 0 ? HostCall(matched.selector, args)
-                    : HostSection(matched.selector, args),token,first);
-            }
             final selector = symbols.resolvedSelector(matched.selector);
-            return atRange(holes == 0 ? Call(selector, args) : Section(selector, args),token,first);
+            final expr = symbols.isHostSelector(matched.selector)
+                ? (holes == 0 ? HostCall(matched.selector,args) : HostSection(matched.selector,args))
+                : (holes == 0 ? Call(selector,args) : Section(selector,args));
+            final result = atRange(expr,token,first);
+            return origins == null ? result : origins.rememberSelector(result,matched.labels);
         }
 
         final name = symbols.resolveName(tokens, position, localNames);
