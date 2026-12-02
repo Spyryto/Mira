@@ -684,7 +684,8 @@ test('Laboratory publishes historical data and precomputed accessible charts off
   const html = read('laboratory.html');
   assert.match(read('index.html'), /href="\.\/laboratory\.html"/);
   assert.match(html, /href="\.\/gui-benchmark\.html"/);
-  assert.doesNotMatch(html, /<script\b/);
+  assert.match(html, /data-feedback-scope="studio"/);
+  assert.doesNotMatch(html.replace(/<script src="\.\/atelier-feedback\.js\?v=[^"]+" data-feedback-scope="studio"[^>]*><\/script>/,''), /<script\b/);
   assert.equal((html.match(/class="lab-track"/g) ?? []).length,64);
   assert.match(html, /3,3 µs/);
   assert.match(html, /910 µs/);
