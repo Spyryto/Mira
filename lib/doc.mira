@@ -1,0 +1,11 @@
+# Mira Doc composition on the ordinary checked GUI contract.
+# Static document semantics (headings, links, figures) remain a separate
+# projection; interactive views use the exact same View and renderer.
+import "lib/gui.mira";
+
+doc panel (S): :: ([View (S)]) -> View (S);
+doc panel: items =
+  styled: (column: items), with: [{gap: 8, padding: 8}];
+
+doc summary (S): :: ([View (S)]) -> View (S);
+doc summary: items = doc panel: items;
