@@ -2876,3 +2876,25 @@ test('Atelier UI Lab is standalone and available offline',()=>{
   new Function(read('atelier-feedback.js'));
   for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
 });
+
+test('semantic source report preserves lexer spans and canonical selector identity',()=>{
+ const src='# note 😀\r\nadd: a, and: b = a + b;\nlabel = "a\\n<&>";\nresult = add 2 and 3;';
+ const response=bridge.semanticTokens(src);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors');
+ const lines=src.split('\n');
+ const spelling=r=>lines[r.line-1].slice(r.column-1,r.endColumn-1);
+ const comment=report.ranges.find(r=>r.kind==='comment');
+ assert.equal(spelling(comment),'# note 😀\r');
+ const literal=report.ranges.find(r=>r.kind==='string');
+ assert.equal(spelling(literal),'"a\\n<&>"');
+ const call=report.ranges.find(r=>r.kind==='selector-declared');
+ assert.equal(call.symbol,'add:and:');
+ assert.equal(spelling(call),'add');
+ assert.equal(call.declaration.line,2);
+ const unresolved=bridge.semanticTokens('result = unknown;');
+ assert.equal(unresolved.ok,true,unresolved.message);
+ assert.equal(JSON.parse(unresolved.output).resolution,'lexical');
+ assert.equal(bridge.semanticTokens('result = @;').ok,false);
+});
