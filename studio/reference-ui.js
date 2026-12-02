@@ -1,7 +1,7 @@
 import {highlightCode} from './syntax-highlight.js';
 // Searchable, offline documentation viewer. All content comes from the
 // generated reference.json catalog; nothing here parses Mira source.
-export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy) {
+export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy, options = {}) {
   const examples = new Map(dataset.examples.map(item => [item.id, item]));
   const api = new Map(dataset.api.map(item => [item.id, item]));
   const features = new Map(dataset.features.map(item => [item.id, item]));
@@ -40,6 +40,22 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy) {
     return 'result → ' + JSON.stringify(result.value);
   }
 
+  // Standalone guide chooses an action from build-time evidence. The
+  // historical Workbench keeps its existing buttons and invocation runner.
+  function exampleAction(example, label) {
+    if(options.actionFor){
+      const action=options.actionFor(example);
+      if(action.href){
+        const anchor=element('a','reference-source',action.label);
+        anchor.href=action.href;return anchor;
+      }
+      label=action.label;
+    }
+    const button=element('button','reference-try',label);
+    button.type='button';button.addEventListener('click',()=>onOpenExample(example));
+    return button;
+  }
+
   function exampleCard(example) {
     const card = element('section', 'reference-example-card');
     card.append(
@@ -49,10 +65,7 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy) {
     );
 
     const actions = element('div', 'reference-actions');
-    const open = element('button', 'reference-try', 'Prova nell’editor');
-    open.type = 'button';
-    open.addEventListener('click', () => onOpenExample(example));
-    actions.append(open);
+    actions.append(exampleAction(example,'Prova nell’editor'));
     card.append(actions);
     return card;
   }
@@ -224,14 +237,11 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy) {
     }
     if (example.expect.kind === 'ui') {
       root.append(element('p', 'reference-note',
-        'Apri nell’editor, scegli JS e premi Esegui oppure Anteprima UI. ' +
+        'Apri nell’editor, scegli JS e premi Anteprima UI. ' +
         'La UI gira in un iframe isolato e usa soltanto le capability host ' +
         'alert e render. Il backend PHP è verificato solo in compilazione.'));
     }
-    const open = element('button', 'reference-try', 'Apri nell’editor');
-    open.type = 'button';
-    open.addEventListener('click', () => onOpenExample(example));
-    root.append(open);
+    root.append(exampleAction(example,'Apri nell’editor'));
     if(onOpenIdeCopy){
       const copy=element('button','reference-try','Apri copia nell’IDE');
       copy.type='button';copy.addEventListener('click',()=>onOpenIdeCopy(example));root.append(copy);
@@ -370,12 +380,12 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy) {
       copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(source);copy.textContent='Copiato';}catch{copy.textContent='Seleziona il testo e copialo';}});s.append(copy);
     };
     const open=(s,id)=>{
-      const b=element('button','reference-try','Prova nell’editor');b.type='button';b.addEventListener('click',()=>onOpenExample({id}));s.append(b);
+      s.append(exampleAction({id},'Prova nell’editor'));
       if(onOpenIdeCopy){const copy=element('button','reference-try','Apri copia nell’IDE');copy.type='button';copy.addEventListener('click',()=>onOpenIdeCopy({id}));s.append(copy);}
     };
     let s=section('1. Il tuo primo script',[
       'hours e rate sono nomi di valori. Il segno = li associa a un’espressione; il punto e virgola termina la dichiarazione.',
-      'result moltiplica ore e tariffa. log invia il risultato all’host. Premi Prova, poi Esegui: il risultato atteso è 150. Modifica rate a 60: otterrai 180. Usa Salva file nell’editor per scaricare il sorgente e rinominalo hello.mira.'
+      'result moltiplica ore e tariffa. log invia il risultato all’host. Premi Prova, poi Esegui: il risultato atteso è 150. Modifica rate a 60: otterrai 180. Scarica il sorgente dall’editor e rinominalo hello.mira.'
     ]);
     code(s,q.hello);open(s,'sdk-hello');
     s.append(link('Valori','feature/values'),element('span','',' · '),link('Operatori aritmetici','feature/arithmetic'));
@@ -416,7 +426,7 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy) {
 
   function render() {
     root.replaceChildren();
-    const route = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    let route;try{route=decodeURIComponent(location.hash.replace(/^#\/?/, ''));}catch{route='guide';}
     const [type, ...parts] = route.split('/');
     const id = parts.join('/');
 

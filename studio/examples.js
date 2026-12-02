@@ -218,7 +218,7 @@ export function catalogExamplesFrom(data) {
   }));
   if (data.quickstart) items.push(
     {id:'sdk-hello',name:'Quickstart · Compenso',source:data.quickstart.hello,host:'sdk-console',ideChecked:data.quickstart.helloChecked,expect:{kind:'result',value:150}},
-    {id:'sdk-counter',name:'Quickstart · Contatore',source:data.quickstart.counter,expect:{kind:'ui'}}
+    {id:'sdk-counter',name:'Quickstart · Contatore',source:data.quickstart.counter,ideChecked:data.quickstart.counterChecked,expect:{kind:'ui'}}
   );
   return items;
 }
@@ -230,4 +230,12 @@ export function ideExampleSupported(example) {
   if(typeof example.ideChecked==='boolean')return example.ideChecked;
   // Built-in examples and old catalog snapshots have no generated evidence.
   return !example.host&&!legacyHostExamples.has(example.id);
+}
+
+// The standalone documentation has a stricter contract than historical
+// catalog fallbacks: only positive compiler evidence permits a checked copy.
+export function guideExampleAction(example){
+  const id=example.id;
+  if(example.ideChecked===true&&ideExampleSupported(example))return {label:'Apri copia nell’IDE'};
+  return {label:'Consulta nel Workbench (legacy)',href:'./index.html#/'+(id==='sdk-hello'||id==='sdk-counter'?'guide/quickstart':'example/'+encodeURIComponent(id))};
 }

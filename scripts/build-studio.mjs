@@ -22,6 +22,8 @@ writeFileSync(resolve(destination,'checked-host.js'),'// Generated from SDK mani
 
 const assets = [
   'index.html',
+  'guide.html',
+  'guide.js',
   'projection-lab.html',
   'projection-lab.css',
   'projection-lab.js',
@@ -299,6 +301,7 @@ reference.nativeApi=buildNativeApi(root,context.MiraStudioCompiler);
    gui: readFileSync(resolve(root,'lib/gui.mira'),'utf8')
  };
 reference.quickstart.helloChecked=context.MiraStudioCompiler.compile(reference.quickstart.hello,'js',checkedConsoleHostJson,false,null,true).ok===true;
+reference.quickstart.counterChecked=context.MiraStudioCompiler.compile(reference.quickstart.counter,'js',checkedGuiHostJson,false,null,true).ok===true;
 console.log('Native API groups: '+reference.nativeApi.length);
 reference.callIndex={compilerVersion:reference.version,parsed:reference.examples.filter(e=>e.index.ast.status==='parsed').length,unavailable:reference.examples.filter(e=>e.index.ast.status==='unavailable').map(e=>e.id)};
 console.log('Example call index: '+JSON.stringify(reference.callIndex));

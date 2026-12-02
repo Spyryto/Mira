@@ -3,6 +3,8 @@ const CACHE = 'mira-studio-__CACHE_VERSION__';
 const ASSETS = [
   './',
   './index.html',
+  './guide.html',
+  './guide.js',
   './projection-lab.html',
   './projection-lab.css',
   './projection-lab.js',
@@ -159,7 +161,8 @@ self.addEventListener('fetch', event => {
           .then(hit => hit || fetch(request))));
       return;
     }
-    const page = url.pathname.endsWith('/atelier-lab.html') ? './atelier-lab.html'
+    const page = url.pathname.endsWith('/guide.html') ? './guide.html'
+      : url.pathname.endsWith('/atelier-lab.html') ? './atelier-lab.html'
       : url.pathname.endsWith('/projection-lab.html') ? './projection-lab.html'
       : url.pathname.endsWith('/design-notes.html') ? './design-notes.html'
       : url.pathname.endsWith('/host-module-lab.html') ? './host-module-lab.html'
