@@ -1,6 +1,6 @@
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
-import {docStaticManifest,docStaticHost} from './doc-static-host.mjs';
+import {createDocStaticEnvironment} from './doc-static-host.mjs';
 import {renderUsage} from './render-usage.mjs';
 import {buildUsageIndex} from './usage-index.mjs';
 import {runInNewContext} from 'node:vm';
@@ -78,6 +78,7 @@ writeFileSync(resolve(docSpecimen,'doc.mira'),docLibrary);
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
 const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
 const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
+const {docStaticManifest,docStaticHost,schema:checkpointSchema,codecSource}=createDocStaticEnvironment(usageContext.MiraStudioCompiler,checkpointModel);
 const semantic=usageContext.MiraStudioCompiler.semanticTokens(docSource,null,docModules);
 if(!semantic.ok)throw Error('Mira Doc semantic source: '+semantic.message);
 const semanticReport=JSON.parse(semantic.output);
@@ -92,11 +93,19 @@ if(specimen.split(typesMarker).length!==2)throw Error('Missing or duplicated dec
 const typeRows=semanticReport.types.declarations.map(d=>'<tr><th scope="row"><code>'+esc(d.name)+'</code></th><td><code>'+esc(d.type)+'</code></td></tr>').join('');
 writeFileSync(specimenPath,specimen.replace(semanticMarker,()=>renderSemanticCode(docSource,semanticReport,{idPrefix:'checkpoint-source'})).replace(typesMarker,()=>typeRows));
 writeFileSync(resolve(docSpecimen,'checkpoint-tokens.json'),JSON.stringify(semanticReport,null,2)+'\n');
+const modelSemantic=usageContext.MiraStudioCompiler.semanticTokens(checkpointModel);
+if(!modelSemantic.ok)throw Error('Mira Doc model semantic source: '+modelSemantic.message);
+const modelReport=JSON.parse(modelSemantic.output);
+if(modelReport.resolution!=='resolved-selectors'||modelReport.typing!=='checked')throw Error('Mira Doc model semantic checking failed: '+JSON.stringify(modelReport));
+const modelMarker='<!-- MIRA_CHECKPOINT_MODEL_SOURCE -->';
+const modelPage=readFileSync(specimenPath,'utf8');
+if(modelPage.split(modelMarker).length!==2)throw Error('Missing or duplicated model source marker');
+writeFileSync(specimenPath,modelPage.replace(modelMarker,()=>renderSemanticCode(checkpointModel,modelReport,{idPrefix:'checkpoint-model-code'})));
+writeFileSync(resolve(docSpecimen,'checkpoint-model-tokens.json'),JSON.stringify(modelReport,null,2)+'\n');
 const docJs=usageContext.MiraStudioCompiler.compile(docSource,'js',null,false,docModules,true);
 const docPhp=usageContext.MiraStudioCompiler.compile(docSource,'php',null,false,docModules,true);
 if(!docJs.ok||!docPhp.ok)throw Error('Mira Doc compilation: '+(docJs.message||docPhp.message));
-const islandPrograms=['checkpoint'];
-const islandBundle='globalThis.MiraDocCheckpoint = function(){\n'+docJs.output+'\nreturn result;\n};\nglobalThis.MiraDocPrograms = Object.freeze({'+JSON.stringify(islandPrograms[0])+':globalThis.MiraDocCheckpoint});\n';
+const islandBundle='globalThis.MiraDocCheckpoint = function(){\n'+docJs.output+'\nreturn result;\n};\nglobalThis.MiraDocPrograms = Object.freeze({checkpoint:Object.freeze({schema:'+JSON.stringify(checkpointSchema)+',factory:globalThis.MiraDocCheckpoint})});\n';
 writeFileSync(resolve(docSpecimen,'checkpoint-program.js'),islandBundle);
 writeFileSync(resolve(root,'dist/doc-checkpoint.php'),docPhp.output);
 const inspectorSource=readFileSync(resolve(root,'docs/mira-doc/inspector.mira'),'utf8');
@@ -121,12 +130,14 @@ if(staticReport.errors.length)throw Error('Invalid document references: '+JSON.s
 const staticHtml=staticReport.html;
 // Validate structural island references with the actual compiled program contract.
 if(!Array.isArray(staticReport.islands))throw Error('Missing document island references');
-runInNewContext(islandBundle+`
+runInNewContext(codecSource+'\n'+islandBundle+`
 for(const ref of islandReferences){
  if(!Object.hasOwn(MiraDocPrograms,ref.program))throw Error('Unregistered Mira Doc island program: '+ref.program);
- if(!MiraDocPrograms[ref.program]().accepts(ref.initial))throw Error('Invalid Mira Doc island initial parameter: '+ref.program);
+ const registered=MiraDocPrograms[ref.program];
+ const initial=MiraTypedData.decodeJson(ref.initial,registered.schema);
+ if(!registered.factory().accepts(initial))throw Error('Invalid Mira Doc island initial parameter: '+ref.program);
 }
-`,{islandReferences:staticReport.islands},{timeout:2000});
+`,{islandReferences:staticReport.islands,TextEncoder},{timeout:2000});
 const staticMarker='<!-- MIRA_STATIC_DOCUMENT -->';
 const staticPage=readFileSync(specimenPath,'utf8');
 if(staticPage.split(staticMarker).length!==2)throw Error('Missing or duplicated static document marker');

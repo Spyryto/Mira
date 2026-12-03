@@ -91,7 +91,7 @@ assert.equal(await page.locator('script[src$="checkpoint-program.js"]').count(),
 const islands=page.locator('#static-document .mira-doc-island');
 assert.equal(await islands.count(),2);
 const islandA=islands.nth(0),islandB=islands.nth(1);
-for(const [island,initial,value] of [[islandA,'10',/^55000$/],[islandB,'10000',/^50005000$/]]){
+for(const [island,initial,value] of [[islandA,'10',/^55000$/],[islandB,'10000',/^10001000$/]]){
  await island.locator('[data-doc-mount] select').waitFor();
  assert.ok(await island.locator('[data-doc-fallback]').isHidden());
  assert.ok(await island.locator('[data-doc-status]').isHidden());
@@ -101,9 +101,9 @@ for(const [island,initial,value] of [[islandA,'10',/^55000$/],[islandB,'10000',/
 await islandA.locator('select').selectOption('100');
 await islandA.locator('p.mira-ui-text').filter({hasText:/^505000$/}).waitFor();
 assert.equal(await islandB.locator('select').inputValue(),'10000');
-assert.ok(await islandB.locator('p.mira-ui-text').filter({hasText:/^50005000$/}).isVisible());
+assert.ok(await islandB.locator('p.mira-ui-text').filter({hasText:/^10001000$/}).isVisible());
 await islandB.locator('select').selectOption('1');
-await islandB.locator('p.mira-ui-text').filter({hasText:/^10000$/}).waitFor();
+await islandB.locator('p.mira-ui-text').filter({hasText:/^2000$/}).waitFor();
 assert.equal(await islandA.locator('select').inputValue(),'100');
 assert.equal(await checkpointSelect.inputValue(),'100');
 // Semantic inspector checks have their own lexical scope.
@@ -173,7 +173,7 @@ try{
  const staticDoc=plainDoc.locator('#static-document');
  const staticIslands=staticDoc.locator('.mira-doc-island');
  assert.equal(await staticIslands.count(),2);
- for(const [index,value] of ['55000','50005000'].entries()){
+ for(const [index,value] of ['55000','10001000'].entries()){
   const island=staticIslands.nth(index);
   assert.ok(await island.locator('[data-doc-fallback]').isVisible());
   assert.match(await island.locator('[data-doc-fallback]').textContent(),new RegExp(value));
@@ -245,7 +245,14 @@ try{
  assert.equal(await code.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint.mira'),'utf8'));
  assert.ok(await code.locator('.mira-semantic-selector-declared').count()>0);
  assert.ok(await code.locator('.mira-semantic-comment').count()>0);
- assert.ok(await code.locator('.mira-semantic-number').count()>0);
+ // Numeric literals now belong to the shared model, not the GUI projection.
+ assert.equal(await code.locator('.mira-semantic-number').count(),0);
+ await plainDoc.locator('#checkpoint-model-source summary').click();
+ const modelCode=plainDoc.locator('#checkpoint-model-code');
+ assert.equal(await modelCode.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint-model.mira'),'utf8'));
+ assert.ok(await modelCode.locator('.mira-semantic-number').count()>0);
+ assert.ok(await modelCode.locator('.mira-semantic-number').filter({hasText:/^100000$/}).isVisible());
+ for(const href of await modelCode.locator('a[href^="#"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))))assert.equal(await plainDoc.locator(href).count(),1);
  assert.ok(await code.locator('[title*="Tipo ("]').count()>0);
  const jump=code.locator('a.mira-semantic-selector-declared').filter({hasText:'slots'}).first();
  const href=await jump.getAttribute('href');

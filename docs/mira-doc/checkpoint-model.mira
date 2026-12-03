@@ -11,3 +11,13 @@ checkpoint count: choice (Text) -> Number =
 
 checkpoint model slots: choice (Text), elements: elements (Number) -> Number =
   elements * ((checkpoint count: choice) + 1) / 2;
+
+# Structural wire contract, closed by the existing TypedData codec.
+Checkpoint Config := {elements: Number, versions: Text};
+
+checkpoint accepts config: config (Checkpoint Config) -> Boolean =
+  ((config ~ elements) >= 1) AND ((config ~ elements) <= 100000) AND
+  (((config ~ elements) % 1) == 0) AND (checkpoint accepts: (config ~ versions));
+
+checkpoint config slots: config (Checkpoint Config) -> Number =
+  checkpoint model slots: (config ~ versions), elements: (config ~ elements);
