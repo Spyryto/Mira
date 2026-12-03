@@ -245,7 +245,14 @@ try{
  assert.equal(await code.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint.mira'),'utf8'));
  assert.ok(await code.locator('.mira-semantic-selector-declared').count()>0);
  assert.ok(await code.locator('.mira-semantic-comment').count()>0);
- assert.ok(await code.locator('.mira-semantic-number').count()>0);
+ // Numeric literals now belong to the shared model, not the GUI projection.
+ assert.equal(await code.locator('.mira-semantic-number').count(),0);
+ await plainDoc.locator('#checkpoint-model-source summary').click();
+ const modelCode=plainDoc.locator('#checkpoint-model-code');
+ assert.equal(await modelCode.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint-model.mira'),'utf8'));
+ assert.ok(await modelCode.locator('.mira-semantic-number').count()>0);
+ assert.ok(await modelCode.locator('.mira-semantic-number').filter({hasText:/^100000$/}).isVisible());
+ for(const href of await modelCode.locator('a[href^="#"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))))assert.equal(await plainDoc.locator(href).count(),1);
  assert.ok(await code.locator('[title*="Tipo ("]').count()>0);
  const jump=code.locator('a.mira-semantic-selector-declared').filter({hasText:'slots'}).first();
  const href=await jump.getAttribute('href');

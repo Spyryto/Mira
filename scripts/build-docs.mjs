@@ -93,6 +93,15 @@ if(specimen.split(typesMarker).length!==2)throw Error('Missing or duplicated dec
 const typeRows=semanticReport.types.declarations.map(d=>'<tr><th scope="row"><code>'+esc(d.name)+'</code></th><td><code>'+esc(d.type)+'</code></td></tr>').join('');
 writeFileSync(specimenPath,specimen.replace(semanticMarker,()=>renderSemanticCode(docSource,semanticReport,{idPrefix:'checkpoint-source'})).replace(typesMarker,()=>typeRows));
 writeFileSync(resolve(docSpecimen,'checkpoint-tokens.json'),JSON.stringify(semanticReport,null,2)+'\n');
+const modelSemantic=usageContext.MiraStudioCompiler.semanticTokens(checkpointModel);
+if(!modelSemantic.ok)throw Error('Mira Doc model semantic source: '+modelSemantic.message);
+const modelReport=JSON.parse(modelSemantic.output);
+if(modelReport.resolution!=='resolved-selectors'||modelReport.typing!=='checked')throw Error('Mira Doc model semantic checking failed: '+JSON.stringify(modelReport));
+const modelMarker='<!-- MIRA_CHECKPOINT_MODEL_SOURCE -->';
+const modelPage=readFileSync(specimenPath,'utf8');
+if(modelPage.split(modelMarker).length!==2)throw Error('Missing or duplicated model source marker');
+writeFileSync(specimenPath,modelPage.replace(modelMarker,()=>renderSemanticCode(checkpointModel,modelReport,{idPrefix:'checkpoint-model-code'})));
+writeFileSync(resolve(docSpecimen,'checkpoint-model-tokens.json'),JSON.stringify(modelReport,null,2)+'\n');
 const docJs=usageContext.MiraStudioCompiler.compile(docSource,'js',null,false,docModules,true);
 const docPhp=usageContext.MiraStudioCompiler.compile(docSource,'php',null,false,docModules,true);
 if(!docJs.ok||!docPhp.ok)throw Error('Mira Doc compilation: '+(docJs.message||docPhp.message));
