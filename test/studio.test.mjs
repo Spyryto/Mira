@@ -3201,3 +3201,29 @@ test('static Mira Doc tables: typed projection, escaped HTML, rectangularity and
   const checked=bridge.compile(header+src,target,docStaticManifest,false,modules,true);assert.equal(checked.ok,false,src);
  }
 });
+
+test('static Mira Doc metric and comparison: semantic structure, escaped evidence, JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const valid='result = render checked document: [(MetricBlock: {label:"<m>",value:"<1>",unit:"ms & s",note:"<note>",source:"<source>"}),(ComparisonBlock: {caption:"<c>",before:{label:"<before>",code:"<script>"},after:{label:"<after>",code:"2 < 3"},note:"<evidence>"})];';
+ for(const src of [header+valid,readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8')]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  assert.deepEqual(report.errors,[]);
+  assert.doesNotMatch(report.html,/<script\b/);
+  if(src===header+valid){
+   for(const expected of ['<h3>&lt;m&gt;</h3>','<p class="metric">&lt;1&gt; ms &amp; s</p>','<p>&lt;note&gt;</p>','<small>&lt;source&gt;</small>','<h3>&lt;c&gt;</h3>','<h4>&lt;before&gt;</h4>','<pre><code>&lt;script&gt;</code></pre>','<h4>&lt;after&gt;</h4>','<pre><code>2 &lt; 3</code></pre>','<figcaption>&lt;evidence&gt;</figcaption>'])assert.ok(report.html.includes(expected),expected);
+  }else assert.ok(report.html.includes('0 script richiesti'));
+ }
+ for(const src of [
+  'result = MetricBlock: {label:"x",value:1,unit:"ms",note:"n",source:"s"};',
+  'result = MetricBlock: {label:"x",value:"1",unit:"ms",note:"n"};',
+  'result = ComparisonBlock: {caption:"x",before:{label:"a",code:"a"},after:{label:"b",code:1},note:"n"};'
+ ])for(const target of ['js','php'])assert.equal(bridge.compile(header+src,target,docStaticManifest,false,modules,true).ok,false,src);
+});

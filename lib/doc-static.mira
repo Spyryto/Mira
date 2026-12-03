@@ -12,6 +12,10 @@ Doc Summary Item := {heading: Text, body: Text, note: Text};
 # Static tables contain escaped text cells, not arbitrary markup.
 Doc Table Data := {caption: Text, headers: [Text], rows: [[Text]]};
 Doc Column (R) := {heading: Text, cell: (R) -> Text};
+# Values are already formatted for display; evidence and units remain explicit.
+Doc Metric Data := {label: Text, value: Text, unit: Text, note: Text, source: Text};
+Doc Comparison Side := {label: Text, code: Text};
+Doc Comparison Data := {caption: Text, before: Doc Comparison Side, after: Doc Comparison Side, note: Text};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -19,6 +23,8 @@ Doc Block ::
   | Code (Text)
   | Summary ([Doc Summary Item])
   | TableBlock (Doc Table Data)
+  | MetricBlock (Doc Metric Data)
+  | ComparisonBlock (Doc Comparison Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -94,6 +100,30 @@ render doc table: data (Doc Table Data) -> Text =
     "</tbody></table></div>"
   ];
 
+# Reuse the document palette and layout; all supplied text is escaped.
+render doc metric: metric (Doc Metric Data), level: level (Number) -> Text =
+  doc join: [
+    "<div class=\"panel\">", (doc heading: (metric ~ label), level: level),
+    "<p class=\"metric\">", (doc escape: (metric ~ value)),
+    " ", (doc escape: (metric ~ unit)), "</p><p>", (doc escape: (metric ~ note)),
+    "</p><small>", (doc escape: (metric ~ source)), "</small></div>"
+  ];
+
+render comparison side: side (Doc Comparison Side), level: level (Number) -> Text =
+  doc join: [
+    "<div class=\"panel\">", (doc heading: (side ~ label), level: level),
+    "<pre><code>", (doc escape: (side ~ code)), "</code></pre></div>"
+  ];
+
+render doc comparison: data (Doc Comparison Data), level: level (Number) -> Text =
+  doc join: [
+    "<figure>", (doc heading: (data ~ caption), level: level),
+    "<div class=\"layout\">",
+    (render comparison side: (data ~ before), level: (level + 1)),
+    (render comparison side: (data ~ after), level: (level + 1)),
+    "</div><figcaption>", (doc escape: (data ~ note)), "</figcaption></figure>"
+  ];
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -106,6 +136,8 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
       "</ul></div>"
     ]},
     tableBlock: {data | render doc table: data},
+    metricBlock: {metric | render doc metric: metric, level: level},
+    comparisonBlock: {data | render doc comparison: data, level: level},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -148,6 +180,8 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     code: {source | []},
     summary: {items | []},
     tableBlock: {data | []},
+    metricBlock: {metric | []},
+    comparisonBlock: {data | []},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -185,6 +219,8 @@ doc toc block: block (Doc Block) -> Text =
     code: {source | ""},
     summary: {items | ""},
     tableBlock: {data | ""},
+    metricBlock: {metric | ""},
+    comparisonBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -231,6 +267,8 @@ doc block table errors: block (Doc Block) -> [Text] =
     code: {source | []},
     summary: {items | []},
     tableBlock: {data | doc table errors: data},
+    metricBlock: {metric | []},
+    comparisonBlock: {data | []},
     section: {part | doc table list errors: (part ~ blocks)},
     group: {blocks | doc table list errors: blocks}
   };

@@ -45,7 +45,21 @@ document ([Doc Block]) = [
         Section: {
           id: "composition",
           heading: "Un componente riutilizzabile",
-          blocks: [Paragraph: "Il gruppo non modifica il livello dei titoli."]
+          blocks: [
+            Paragraph: "Il gruppo non modifica il livello dei titoli.",
+            MetricBlock: {
+              label: "Runtime client dei blocchi statici",
+              value: "0", unit: "script richiesti",
+              note: "Proprietà del rendering HTML statico, non una misura dei tempi di esecuzione.",
+              source: "Build documentale e test con JavaScript disabilitato, PR #257 e #263."
+            },
+            ComparisonBlock: {
+              caption: "Applicare una funzione contenuta in un record",
+              before: {label: "Forma rifiutata dal parser", code: "row >> (column ~ cell)"},
+              after: {label: "Forma accettata", code: "project = column ~ cell;\nrow >> project"},
+              note: "Correzione reale della PR #263: binding locale, senza modifiche alla grammatica."
+            }
+          ]
         }
       ]
     ]
