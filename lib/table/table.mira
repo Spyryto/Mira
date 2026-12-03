@@ -1,0 +1,14 @@
+# In-memory typed tables. Transparent aliases, existing immutable lists.
+# A record row schema is a convention, not a new kind constraint.
+Table (R) := [R];
+Table Lookup (K, R) := (K) -> Table (R);
+Table Relation (L, R) := {row: L, matches: Table (R)};
+
+# Grouped left join: reuse a prebuilt lookup, preserve left and bucket order.
+relate rows (L, K, R): by: using: ::
+  (Table (L), (L) -> K, Table Lookup (K, R)) -> Table (Table Relation (L, R));
+
+relate rows: rows, by: key, using: lookup =
+  collect: rows, with: {row |
+    {row: row, matches: ((row >> key) >> lookup)}
+  };

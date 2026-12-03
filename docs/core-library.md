@@ -72,3 +72,83 @@ Nomi, firme e primitive future non sono ancora contratti. Implementare in Mira c
 ## Riscontro dal Knowledge Graph (30 novembre 2026)
 
 PR #181, #183 e #186 integrate; #184 e #187 usano rispettivamente arresto anticipato e adiacenze indicizzate. La factory di lookup (#196) usa firme funzione esplicite e alias parametrici (#195, #197). La scelta di una closure di sola lettura precede un Dictionary generale. Il [percorso consolidato](knowledge/trajectory.md) collega le esigenze reali, i benchmark e le scelte di tipo. Il significato Smalltalk di select (selezionare gli elementi che soddisfano il predicato) e collect (trasformare ciascun elemento) rimane il riferimento, come nelle primitive attuali. Le proposte della tabella roadmap non sono ancora tutte implementate.
+
+
+## Tabelle tipizzate — primo incremento sperimentale
+
+Una tabella in memoria è una lista immutabile con uno schema di riga.
+`lib/table/table.mira` dichiara `Table (R) := [R]` e
+`Table Lookup (K, R) := (K) -> Table (R)`: alias trasparenti, non nuovi
+tipi runtime. Il parametro R è normalmente un record nominale, ma
+l'alias non impone che sia un record. Il checker già esistente verifica
+campi, predicati, proiezioni e identità nominali. Non richiede una nuova
+grammatica, un interprete di query o modifiche agli emitter.
+
+```mira
+# In-memory typed tables. Transparent aliases, existing immutable lists.
+# A record row schema is a convention, not a new kind constraint.
+Table (R) := [R];
+Table Lookup (K, R) := (K) -> Table (R);
+Table Relation (L, R) := {row: L, matches: Table (R)};
+
+# Grouped left join: reuse a prebuilt lookup, preserve left and bucket order.
+relate rows (L, K, R): by: using: ::
+  (Table (L), (L) -> K, Table Lookup (K, R)) -> Table (Table Relation (L, R));
+
+relate rows: rows, by: key, using: lookup =
+  collect: rows, with: {row |
+    {row: row, matches: ((row >> key) >> lookup)}
+  };
+
+Student Id :: Text;
+Lesson Id :: Text;
+Student :: {id: Student Id, name: Text};
+Lesson :: {id: Lesson Id, student: Student Id, hours: Number};
+
+students (Table (Student)) = [
+  {id: "a", name: "Ada"},
+  {id: "b", name: "Bruno"},
+  {id: "c", name: "Carla"}
+];
+lessons (Table (Lesson)) = [
+  {id: "l1", student: "a", hours: 2},
+  {id: "l2", student: "b", hours: 1},
+  {id: "l3", student: "a", hours: 3}
+];
+student key: s (Student) -> Student Id = s ~ id;
+lesson student: l (Lesson) -> Student Id = l ~ student;
+lesson lookup (Table Lookup (Student Id, Lesson)) =
+  index: lessons, by: (lesson student: _);
+related = relate rows: students, by: (student key: _), using: lesson lookup;
+billable = select: lessons, if: {l (Lesson) | l ~ hours >= 2};
+result = collect: related, with: {entry |
+  {name: (entry ~ row ~ name),
+   hours: (fold: (entry ~ matches), with: {total, l | total + l ~ hours}, from: 0)}
+};
+```
+
+Risultato atteso: Ada 5 ore, Bruno 1, Carla 0. `select:if:` filtra,
+`collect:with:` proietta. L'indice testuale già disponibile
+(`index:by:`) costruisce i bucket una volta; la sua firma preserva
+la chiave nominale (Student Id non è Lesson Id).
+`relate rows:by:using:` è una relazione sinistra raggruppata:
+una riga per elemento di sinistra, lista di corrispondenze eventualmente
+vuota, ordine e duplicati preservati. La funzione accetta una lookup
+tipizzata; la semantica dei bucket dipende dalla lookup fornita.
+Non è una join SQL piatta, né un vincolo di unicità o chiave esterna.
+La costruzione dell'indice costa un passaggio sulle righe destre;
+la relazione invoca una lookup per riga sinistra. Il costo di
+consumare/serializzare tutti i match dipende dalla cardinalità del risultato.
+Nessuna nuova guardia o wrapper dovuta agli alias, ma le primitive
+esistenti mantengono le proprie verifiche; prestazioni da misurare.
+
+Il sorgente dell'esempio è in `examples/typed-tables/lessons.mira`:
+per eseguirlo concatenare prima `lib/table/table.mira`, quindi compilare
+in modalità checked. Test dedicati per entrambi i target e controllo nel
+bridge di Studio. Il documento è pubblicato anche nel notebook Core Library
+di Studio. Stato: candidato sperimentale, validazione CI richiesta.
+
+Prossimi incrementi separati: join piatta e aggregazioni (misurare i costi
+delle liste), chiavi uniche e integrità referenziale, ordinamento tipizzato,
+IR delle query e provider SQL parametrizzato, poi adattatore GUI/Data Grid.
+Non è ancora possibile convertire automaticamente callback arbitrarie in SQL.
