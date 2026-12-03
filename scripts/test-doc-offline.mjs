@@ -55,10 +55,11 @@ try{
  assert.ok(report.status==='not-measured'||report.metrics.mountedNodes>0);
  const stale=await page.evaluate(async()=>await (await fetch('island-note.js?doc-build=wrong-revision')).status);
  assert.equal(stale,409);
- for(const [path,heading] of [['docs/evolution/','Atlante'],['docs/journeys/','Percorsi'],['docs/usage/','Usage'],['docs/knowledge/','Knowledge'],['docs/index.html','Documentazione'],['docs/mira-doc/index.html','Mira Doc']]){
+ for(const [path,heading] of [['docs/evolution/','Atlante'],['docs/journeys/','Percorsi'],['docs/usage/','Utilizzi reali del codice'],['docs/knowledge/','Knowledge'],['docs/index.html','Documentazione'],['docs/mira-doc/index.html','Mira Doc']]){
   const response=await page.goto(origin+path);
   assert.equal(response.status(),200,path);
-  assert.ok((await page.locator('h1').textContent()).toLowerCase().includes(heading.toLowerCase()),path);
+  const actual=await page.locator('h1').textContent();
+  assert.ok(actual.toLowerCase().includes(heading.toLowerCase()),path+': '+actual);
  }
  for(const path of ['docs','docs/mira-doc']){
   const response=await page.goto(origin+path);
