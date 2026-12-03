@@ -16,15 +16,19 @@ document ([Doc Block]) = [
     InlineCode: "Doc Inline",
     Plain: " è un tipo Mira. ",
     ExternalLink: {label: "Repository Mira", url: "https://github.com/Spyryto/Mira"},
+    Plain: ". Vedi anche ",
+    InternalLink: {label: "la struttura gerarchica", id: "structure"},
     Plain: "."
   ],
   Code: "result = 2 < 3;",
   Section: {
+    id: "structure",
     heading: "Struttura gerarchica",
     blocks: [
       Paragraph: "Una sezione contiene altri blocchi, compresi gruppi e sezioni.",
       Group: [
         Section: {
+          id: "composition",
           heading: "Un componente riutilizzabile",
           blocks: [Paragraph: "Il gruppo non modifica il livello dei titoli."]
         }
@@ -33,4 +37,4 @@ document ([Doc Block]) = [
   }
 ];
 
-result = render document: document;
+result = render checked document: document;

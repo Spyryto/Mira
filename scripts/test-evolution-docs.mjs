@@ -142,7 +142,13 @@ try{
  assert.equal(await staticDoc.locator('pre code').textContent(),'result = 2 < 3;');
  assert.equal(await staticDoc.locator('p strong em').textContent(),' e contenuto');
  assert.equal(await staticDoc.locator('p code').textContent(),'Doc Inline');
- assert.equal(await staticDoc.locator('p a').getAttribute('href'),'https://github.com/Spyryto/Mira');
+ assert.equal(await staticDoc.locator('p a[href^="https:"]').getAttribute('href'),'https://github.com/Spyryto/Mira');
+ const toc=staticDoc.locator('nav.mira-doc-toc');
+ assert.equal(await toc.locator('ol > li > ol > li > a').textContent(),'Un componente riutilizzabile');
+ assert.equal(await toc.locator('a').count(),2);
+ for(const href of await staticDoc.locator('a[href^="#mira-doc-"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))))assert.equal(await plainDoc.locator(href).count(),1);
+ await staticDoc.locator('p a[href="#mira-doc-structure"]').click();
+ assert.equal(new URL(plainDoc.url()).hash,'#mira-doc-structure');
  const nestedDoc=staticDoc.locator(':scope > section.mira-doc-section');
  assert.equal(await nestedDoc.locator(':scope > h3').textContent(),'Struttura gerarchica');
  assert.equal(await nestedDoc.locator(':scope > .mira-doc-group > section > h4').textContent(),'Un componente riutilizzabile');

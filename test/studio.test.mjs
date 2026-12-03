@@ -3078,10 +3078,10 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
  const attack='<script>alert("x")</script> & \' 🎸';
  const hostile='import "lib/doc-static.mira";\nresult = render document: [(Heading: '+JSON.stringify(attack)+'), (Paragraph: '+JSON.stringify(attack)+'), (Code: '+JSON.stringify(attack)+'), (Summary: [{heading: '+JSON.stringify(attack)+', body: '+JSON.stringify(attack)+', note: '+JSON.stringify(attack)+'}])];';
  const header='import "lib/doc-static.mira"; result = render document: ';
- const section=(heading,blocks)=>'(Section: {heading: '+JSON.stringify(heading)+', blocks: ['+blocks.join(',')+']})';
+ const section=(id,heading,blocks)=>'(Section: {id: '+JSON.stringify(id)+', heading: '+JSON.stringify(heading)+', blocks: ['+blocks.join(',')+']})';
  let deepest='(Heading: "Bottom")';
- for(let i=5;i>=1;i--)deepest=section('Level '+i,[deepest]);
- const nested=header+'['+section(attack,['(Group: ['+section('Child',[]) +'])',deepest])+'];';
+ for(let i=5;i>=1;i--)deepest=section('level-'+i,'Level '+i,[deepest]);
+ const nested=header+'['+section('root',attack,['(Group: ['+section('child','Child',[]) +'])',deepest])+'];';
  const safeUrl='https://example.org/path?a=1&b="x"';
  const unsafeUrls=['javascript:alert(1)','data:text/html,x','//example.org','http://example.org','https://','https://example.org\\path','https://example.org\n/path','https://user@example.org',' https://example.org'];
  const link=(url,label)=>'(ExternalLink: {label: '+JSON.stringify(label)+', url: '+JSON.stringify(url)+'})';
@@ -3091,8 +3091,10 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
   const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
   assert.equal(js.ok,true,js.message);
   assert.equal(php.ok,true,php.message);
-  const html=runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
-  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho $result;';
+  const result=runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+  if(src===example)assert.equal(result.errors.length,0);
+  const html=src===example?result.html:result;
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+(src===example?'\necho $result["html"];':'\necho $result;');
   const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
   assert.equal(executed.status,0,executed.stderr);
   assert.equal(html,executed.stdout);
@@ -3110,7 +3112,7 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
    assert.doesNotMatch(html,/<script\b/);
   }else if(src===nested){
    assert.ok(html.includes('<h3>'+docStaticHost['doc escape:'](attack)+'</h3>'));
-   assert.ok(html.includes('<div class="mira-doc-group"><section class="mira-doc-section"><h4>Child</h4></section></div>'));
+   assert.ok(html.includes('<div class="mira-doc-group"><section class="mira-doc-section" id="mira-doc-child"><h4>Child</h4></section></div>'));
    assert.ok(html.includes('<h4>Level 1</h4>'));
    assert.ok(html.includes('<h5>Level 2</h5>'));
    assert.ok(html.includes('<h6>Level 3</h6>'));
@@ -3119,10 +3121,33 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
   }else if(src===example){
    assert.match(html,/<h3>Un documento è un valore<\/h3>/);
    assert.match(html,/<pre><code>result = 2 &lt; 3;<\/code><\/pre>/);
-   assert.equal([...html.matchAll(/<li>/g)].length,3);
+   assert.equal([...html.matchAll(/<li>/g)].length,5);
+   assert.ok(html.includes('<a href="#mira-doc-structure">la struttura gerarchica</a>'));
+   assert.ok(html.includes('<a href="#mira-doc-structure">Struttura gerarchica</a><ol><li><a href="#mira-doc-composition">Un componente riutilizzabile</a></li></ol>'));
   }else assert.equal(html,'');
  }
- for(const src of ['result = render document: [1];','result = Heading: 2;','result = Summary: [{heading: "x", body: "y"}];','result = Section: {heading: "x", blocks: [1]};','result = Group: [1];','result = RichParagraph: [(Heading: "x")];','result = Strong: [1];','result = ExternalLink: {label: "x", url: 1};']){
+ const checkedHeader='import "lib/doc-static.mira"; result = render checked document: ';
+ const ref=(id)=>'(RichParagraph: [(Strong: [(InternalLink: {label: "reference", id: '+JSON.stringify(id)+'})])])';
+ const cases=[
+  {blocks:[section('same','First',[]),section('same','Second',[])],error:'Duplicate section: same'},
+  {blocks:[ref('missing')],error:'Missing section: missing'},
+  {blocks:[section('bad id','Invalid',[])],error:'Invalid anchor: bad id'},
+  {blocks:[section('bad\n','Invalid',[])],error:'Invalid anchor: bad\n'},
+  {blocks:[ref('later'),section('later','Renamed',[])],error:null}
+ ];
+ for(const item of cases){
+  const source=checkedHeader+'['+item.blocks.join(',')+'];';
+  const js=bridge.compile(source,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(source,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(item.error){assert.equal(report.html,'');assert.ok(report.errors.includes(item.error));}
+  else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('href="#mira-doc-later"'));assert.ok(report.html.includes('id="mira-doc-later"'));}
+ }
+ for(const src of ['result = render document: [1];','result = Heading: 2;','result = Summary: [{heading: "x", body: "y"}];','result = Section: {id: "x", heading: "x", blocks: [1]};','result = Section: {heading: "x", blocks: []};','result = Group: [1];','result = RichParagraph: [(Heading: "x")];','result = Strong: [1];','result = ExternalLink: {label: "x", url: 1};']){
   const checked=bridge.compile('import "lib/doc-static.mira"; '+src,'js',docStaticManifest,false,modules,true);
   assert.equal(checked.ok,false,src);
  }
