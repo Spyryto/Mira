@@ -285,3 +285,22 @@ Il decoratore opt-in riceve ora Style Layers, nominale su [GUI Style] con cardin
 ## 0.108 — Unificazione delle regole statiche
 
 I due selettori continuano a produrre lo stesso descrittore. Il legacy legge i domini dal record GUI Style e il limite dalla lista Style Layers, anziché dal precedente contratto dati. Il file storico resta un esempio ConstantData. Il percorso nominale rimane preferibile per nuove applicazioni. Il renderer e la validazione al confine host restano invariati. Il renderer specializzato può espandere dati globali letterali tramite alias e codifiche native. Vedi [unified style domains](type-representation.md#unified-style-domains-0108).
+
+## Ciclo di vita esplicito del browser host — candidato
+
+`MiraUiHost.createUiHost(...).unmount()` invalida ricorsivamente la view
+ordinaria o ibrida montata, stacca il DOM posseduto e rende inattive le
+vecchie callback e i vecchi handle di dispatch. Restituisce true se esisteva
+una view da invalidare, false altrimenti. Non elimina il DOM di un altro
+host che abbia già sostituito la view. È un metodo dell'API browser nativa,
+non un selettore Mira o un nuovo widget; il successivo render riutilizza
+l'host come prima. `renderState` permette di leggere il valore del modello
+radice prima di smontare e rimontarlo esplicitamente. Non ripristina lo
+stato locale annidato, il focus, gli input provvisori IME, lo scroll o
+le risorse esterne. Gli handle e i nodi staccati ancora trattenuti dal
+chiamante conservano riferimenti: vanno rilasciati per consentire al GC
+di recuperarli. Nessuna misura di heap o garanzia di GC immediato.
+Il renderer specializzato autonomo non acquisisce un nuovo contratto di
+lifecycle in questo incremento. Mira Doc mantiene ancora montate le isole
+fuori schermo: la virtualizzazione automatica richiederà una policy
+esplicita, misure e test sulla conservazione dello stato e del layout.

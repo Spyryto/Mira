@@ -148,6 +148,27 @@ try {
  await note.locator('input[type="checkbox"]').check();
  await note.locator('p.mira-ui-text').filter({hasText:'Ogni programma viene caricato soltanto quando serve.'}).waitFor();
 } finally { await isolated.close(); }
+// Check the lifecycle API against a real compiled stateful Mira component in the browser.
+const lifecycle=await page.evaluate(()=>{
+ const registration=globalThis.MiraDocPrograms.checkpoint;
+ const program=registration.factory(),config={elements:10000,versions:'10'};
+ const mount=document.createElement('div');
+ const host=globalThis.MiraUiHost.createUiHost(document,mount);
+ const view=state=>program.view(config,state);
+ const owner=host.renderState(view,program.initial(config));
+ owner.dispatch(()=> '100');
+ const snapshot=owner.getState(),oldSelect=mount.querySelector('select');
+ const before=mount.querySelectorAll('*').length;
+ const released=host.unmount(),after=mount.querySelectorAll('*').length;
+ const stale=owner.dispatch(()=> '1');
+ oldSelect.value='1';oldSelect.dispatchEvent(new Event('change'));
+ const resumed=host.renderState(view,snapshot);
+ return {before,after,released,stale,oldActive:owner.isActive(),snapshot,
+  resumed:resumed.getState(),selection:mount.querySelector('select').value,newActive:resumed.isActive(),
+  fresh:oldSelect!==mount.querySelector('select')};
+});
+assert.ok(lifecycle.before>0);
+assert.deepEqual({...lifecycle,before:0},{before:0,after:0,released:true,stale:false,oldActive:false,snapshot:'100',resumed:'100',selection:'100',newActive:true,fresh:true});
 // Semantic inspector checks have their own lexical scope.
 {
 await page.setViewportSize({width:375,height:812});

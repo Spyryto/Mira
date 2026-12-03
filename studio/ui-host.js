@@ -549,6 +549,18 @@
       return spec;
     };
 
+    // Explicit lifecycle boundary for the ordinary and hybrid host.
+    // Invalidate every old owner/callback before releasing the mounted DOM.
+    // If another host has replaced our tree, do not erase its content.
+    uiHost.unmount = () => {
+      if (!mounted) return false;
+      const previous = mounted;
+      mounted = null;
+      deactivate(previous);
+      if (mount.children[0] === previous.node) mount.replaceChildren();
+      return true;
+    };
+
     // Generic fallback keeps the same root shape and state owner.
     uiHost.renderState = (view, initial) => {
       uiHost.render({type: 'state', initial, view});
