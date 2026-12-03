@@ -43,6 +43,22 @@ Doc Block ::
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
+# Benchmark is a composition, not an alternative of Doc Block.
+# Authors choose result blocks appropriate to their measurement domain.
+Doc Benchmark Data := {
+  caption: Text, method: Text, results: [Doc Block],
+  limitations: Text, source: Text
+};
+
+doc benchmark: data (Doc Benchmark Data) -> Doc Block =
+  Group: [
+    Heading: (data ~ caption),
+    Paragraph: (doc join: ["Metodo: ", (data ~ method)]),
+    Group: (data ~ results),
+    Paragraph: (doc join: ["Limiti: ", (data ~ limitations)]),
+    Paragraph: (doc join: ["Fonte: ", (data ~ source)])
+  ];
+
 # One document per reserved mira-doc- namespace in this first renderer.
 Doc Anchor Event := {id: Text, isAnchor: Boolean};
 Doc Render Result := {html: Text, errors: [Text]};
