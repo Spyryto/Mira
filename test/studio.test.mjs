@@ -3290,3 +3290,38 @@ test('static Mira Doc Flow: ordered accessible steps, escaped evidence, validati
  }
  for(const src of [render('['+flow('[{label:1,detail:"x"}]')+']'),render('['+flow('[{label:"x"}]')+']')])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
 });
+
+test('static Mira Doc Decision: explicit rationale, state and evidence, escaping and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const valid='(DecisionBlock: {caption:"<decision>",state:"adopted",problem:"<problem>",choice:"<choice>",rationale:"<why>",alternatives:[{label:"<alt>",reason:"<script>"}],tradeoffs:["x & y"],source:"<source>"})';
+ const render=block=>header+'result = render checked document: ['+block+'];';
+ const emptyLists=valid.replace('alternatives:[{label:"<alt>",reason:"<script>"}],tradeoffs:["x & y"]','alternatives:[],tradeoffs:[]');
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ const cases=[
+  [render(valid),null],[render(emptyLists),null],
+  [render(valid.replace('state:"adopted"','state:"proposed"')),null],
+  [render(valid.replace('state:"adopted"','state:"superseded"')),null],
+  [render(valid.replace('state:"adopted"','state:"unknown"')),"Decision state must be proposed, adopted or superseded"],
+  [render('(Group: ['+valid.replace('source:"<source>"','source:""')+'])'),"Decision requires caption, problem, choice, rationale and source"],
+  [render(valid.replace('reason:"<script>"','reason:""')),"Decision alternative requires label and reason"],
+  [render(valid.replace('tradeoffs:["x & y"]','tradeoffs:[""]')),"Decision tradeoff must not be empty"],
+  [example,null]
+ ];
+ for(const [src,error] of cases){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('<article class="panel mira-doc-decision">'));assert.doesNotMatch(report.html,/<script\b/);}
+  if(src===render(valid))for(const expected of ['&lt;decision&gt;','&lt;problem&gt;','&lt;choice&gt;','&lt;why&gt;','&lt;alt&gt;','&lt;script&gt;','x &amp; y','&lt;source&gt;'])assert.ok(report.html.includes(expected),expected);
+  if(src===render(emptyLists))assert.equal(report.html.split('Non documentati.').length-1,2);
+  if(src===example)assert.ok(report.html.includes('Indice associativo come closure'));
+ }
+ for(const src of [render(valid.replace('state:"adopted"','state:1')),render(valid.replace(',source:"<source>"','')),render(valid.replace('tradeoffs:["x & y"]','tradeoffs:[1]'))])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+});

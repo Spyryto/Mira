@@ -172,6 +172,12 @@ try{
  assert.deepEqual(await generatedFlow.locator('ol.flow > li > strong').allTextContents(),['collect','scopes','expressions','checking','pruning','emission']);
  assert.equal(await generatedFlow.getByRole('listitem').count(),6);
  assert.match(await generatedFlow.locator('figcaption').textContent(),/docs\/performance.md/);
+ const decision=staticDoc.locator('article.mira-doc-decision');
+ assert.equal(await decision.count(),1);
+ assert.deepEqual(await decision.locator('dt').allTextContents(),['Stato','Problema','Scelta','Motivazione','Alternative','Compromessi e limiti','Fonte']);
+ assert.equal(await decision.locator('dd').first().textContent(),'adopted');
+ assert.equal(await decision.locator('ul').count(),2);
+ assert.match(await decision.locator('dd').last().textContent(),/docs\/core-library.md/);
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();
