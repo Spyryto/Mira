@@ -9,12 +9,16 @@ Doc Inline ::
   | InternalLink ({label: Text, id: Text});
 
 Doc Summary Item := {heading: Text, body: Text, note: Text};
+# Static tables contain escaped text cells, not arbitrary markup.
+Doc Table Data := {caption: Text, headers: [Text], rows: [[Text]]};
+Doc Column (R) := {heading: Text, cell: (R) -> Text};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
   | RichParagraph ([Doc Inline])
   | Code (Text)
   | Summary ([Doc Summary Item])
+  | TableBlock (Doc Table Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -58,6 +62,38 @@ render summary item: item (Doc Summary Item), level: level (Number) -> Text =
     (doc escape: (item ~ note)), "</small></div></li>"
   ];
 
+# Project a typed row with each column; the resulting block is ordinary data.
+doc table (R): caption (Text), rows: rows ([R]), columns: columns ([Doc Column (R)]) -> Doc Block =
+  TableBlock: {
+    caption: caption,
+    headers: (collect: columns, with: {column | column ~ heading}),
+    rows: (collect: rows, with: {row |
+      collect: columns, with: {column |
+        project = column ~ cell;
+        row >> project
+      }
+    })
+  };
+
+render table cell: cell (Text) -> Text =
+  doc join: ["<td>", (doc escape: cell), "</td>"];
+
+render table header: cell (Text) -> Text =
+  doc join: ["<th scope=\"col\">", (doc escape: cell), "</th>"];
+
+render table row: cells ([Text]) -> Text =
+  doc join: ["<tr>", (doc join: (collect: cells, with: (render table cell: _))), "</tr>"];
+
+render doc table: data (Doc Table Data) -> Text =
+  doc join: [
+    "<div class=\"table-wrap\"><table><caption>", (doc escape: (data ~ caption)),
+    "</caption><thead><tr>",
+    (doc join: (collect: (data ~ headers), with: (render table header: _))),
+    "</tr></thead><tbody>",
+    (doc join: (collect: (data ~ rows), with: (render table row: _))),
+    "</tbody></table></div>"
+  ];
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -69,6 +105,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
       (doc join: (collect: items, with: {item | render summary item: item, level: level})),
       "</ul></div>"
     ]},
+    tableBlock: {data | render doc table: data},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -110,6 +147,7 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     richParagraph: {items | doc inline list events: items},
     code: {source | []},
     summary: {items | []},
+    tableBlock: {data | []},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -146,6 +184,7 @@ doc toc block: block (Doc Block) -> Text =
     richParagraph: {items | ""},
     code: {source | ""},
     summary: {items | ""},
+    tableBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -174,8 +213,36 @@ doc render with errors: blocks ([Doc Block]), errors: errors ([Text]) -> Doc Ren
   if ((length of: errors) < 1) then {html: (doc render valid: blocks), errors: errors}
   else {html: "", errors: errors};
 
+# Rectangularity is checked at build time, before any HTML is emitted.
+doc table errors: data (Doc Table Data) -> [Text] =
+  if ((length of: (data ~ headers)) < 1) then ["Table requires at least one column"]
+  else (if (any: (data ~ rows), satisfies: {row |
+    (length of: row) != (length of: (data ~ headers))
+  }) then ["Table row width differs from headers"] else []);
+
+doc append errors: left ([Text]), with: right ([Text]) -> [Text] =
+  fold: right, with: {acc, item | append: item, to: acc}, from: left;
+
+doc block table errors: block (Doc Block) -> [Text] =
+  match: block {
+    heading: {caption | []},
+    paragraph: {content | []},
+    richParagraph: {items | []},
+    code: {source | []},
+    summary: {items | []},
+    tableBlock: {data | doc table errors: data},
+    section: {part | doc table list errors: (part ~ blocks)},
+    group: {blocks | doc table list errors: blocks}
+  };
+
+doc table list errors: blocks ([Doc Block]) -> [Text] =
+  fold: blocks, with: {acc, block |
+    doc append errors: acc, with: (doc block table errors: block)
+  }, from: [];
+
 render checked document: blocks ([Doc Block]) -> Doc Render Result =
-  doc render with errors: blocks, errors: (doc errors: (doc block list events: blocks));
+  doc render with errors: blocks, errors: (doc append errors:
+    (doc errors: (doc block list events: blocks)), with: (doc table list errors: blocks));
 
 # Convenience for the previous examples. Use the checked report for diagnostics.
 render document: blocks ([Doc Block]) -> Text =
