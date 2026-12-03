@@ -60,6 +60,14 @@ try{
   assert.equal(response.status(),200,path);
   assert.ok((await page.locator('h1').textContent()).toLowerCase().includes(heading.toLowerCase()),path);
  }
+ for(const path of ['docs','docs/mira-doc']){
+  const response=await page.goto(origin+path);
+  assert.equal(response.status(),200);
+  assert.ok(page.url().endsWith(path+'/'),'directory alias must preserve relative asset base');
+ }
+ const finalBuild=await page.locator('meta[name="mira-doc-build"]').getAttribute('content');
+ assert.ok(finalBuild);
+ assert.equal(await page.evaluate(async version=>(await fetch('island-note.js?doc-build='+version)).status,finalBuild),200);
  assert.equal(networkRequests,before,'offline documentation must not reach network');
  await assert.rejects(()=>page.goto(origin+'docs/not-in-manifest.html'));
  await context.close();

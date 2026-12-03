@@ -168,6 +168,13 @@ self.addEventListener('fetch', event => {
   const docPath=relative==='docs'?'docs/index.html':
     relative.endsWith('/')?relative+'index.html':
     docPaths.has(relative+'/index.html')?relative+'/index.html':relative;
+  // Preserve relative URL bases for directory aliases even without network.
+  if(request.mode==='navigate'&&!relative.endsWith('/')&&docPaths.has(relative+'/index.html')){
+    const canonical=new URL(url.href);
+    canonical.pathname+='/';
+    event.respondWith(Promise.resolve(Response.redirect(canonical.href,308)));
+    return;
+  }
   const stamped=url.searchParams.has('doc-build');
   if(docPaths.has(docPath)||(stamped&&sharedDocPaths.has(relative))){
     if(stamped&&url.searchParams.get('doc-build')!==VERSION){
