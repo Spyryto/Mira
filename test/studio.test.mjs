@@ -3077,7 +3077,12 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
  const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
  const attack='<script>alert("x")</script> & \' 🎸';
  const hostile='import "lib/doc-static.mira";\nresult = render document: [(Heading: '+JSON.stringify(attack)+'), (Paragraph: '+JSON.stringify(attack)+'), (Code: '+JSON.stringify(attack)+'), (Summary: [{heading: '+JSON.stringify(attack)+', body: '+JSON.stringify(attack)+', note: '+JSON.stringify(attack)+'}])];';
- for(const src of [example,hostile,'import "lib/doc-static.mira"; result = render document: [];']){
+ const header='import "lib/doc-static.mira"; result = render document: ';
+ const section=(heading,blocks)=>'(Section: {heading: '+JSON.stringify(heading)+', blocks: ['+blocks.join(',')+']})';
+ let deepest='(Heading: "Bottom")';
+ for(let i=5;i>=1;i--)deepest=section('Level '+i,[deepest]);
+ const nested=header+'['+section(attack,['(Group: ['+section('Child',[]) +'])',deepest])+'];';
+ for(const src of [example,hostile,nested,'import "lib/doc-static.mira"; result = render document: [];']){
   const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
   const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
   assert.equal(js.ok,true,js.message);
@@ -3092,13 +3097,21 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
    assert.equal(html.split(escaped).length-1,6);
    assert.doesNotMatch(html,/<script\b/);
    assert.ok(html.includes('<pre><code>'));
+  }else if(src===nested){
+   assert.ok(html.includes('<h3>'+docStaticHost['doc escape:'](attack)+'</h3>'));
+   assert.ok(html.includes('<div class="mira-doc-group"><section class="mira-doc-section"><h4>Child</h4></section></div>'));
+   assert.ok(html.includes('<h4>Level 1</h4>'));
+   assert.ok(html.includes('<h5>Level 2</h5>'));
+   assert.ok(html.includes('<h6>Level 3</h6>'));
+   assert.ok(html.includes('<h6>Bottom</h6>'));
+   assert.doesNotMatch(html,/<h[7-9]|<script\b/);
   }else if(src===example){
    assert.match(html,/<h3>Un documento è un valore<\/h3>/);
    assert.match(html,/<pre><code>result = 2 &lt; 3;<\/code><\/pre>/);
    assert.equal([...html.matchAll(/<li>/g)].length,3);
   }else assert.equal(html,'');
  }
- for(const src of ['result = render document: [1];','result = Heading: 2;','result = Summary: [{heading: "x", body: "y"}];']){
+ for(const src of ['result = render document: [1];','result = Heading: 2;','result = Summary: [{heading: "x", body: "y"}];','result = Section: {heading: "x", blocks: [1]};','result = Group: [1];']){
   const checked=bridge.compile('import "lib/doc-static.mira"; '+src,'js',docStaticManifest,false,modules,true);
   assert.equal(checked.ok,false,src);
  }

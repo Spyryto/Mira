@@ -140,6 +140,9 @@ try{
  assert.equal(await staticDoc.locator(':scope > h3').textContent(),'Un documento è un valore');
  assert.equal(await staticDoc.locator('ul.summary > li').count(),3);
  assert.equal(await staticDoc.locator('pre code').textContent(),'result = 2 < 3;');
+ const nestedDoc=staticDoc.locator(':scope > section.mira-doc-section');
+ assert.equal(await nestedDoc.locator(':scope > h3').textContent(),'Struttura gerarchica');
+ assert.equal(await nestedDoc.locator(':scope > .mira-doc-group > section > h4').textContent(),'Un componente riutilizzabile');
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();

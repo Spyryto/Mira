@@ -11,6 +11,8 @@
 /* Specimen only; inherit the central docs palette, type and print rules. */
 .doc-specimen { --doc-gap: 1rem; }
 .doc-specimen h2 { margin-top: 2rem; }
+.doc-specimen .mira-doc-section { margin-block:1.25rem; }
+.doc-specimen .mira-doc-group { display:grid; gap:var(--doc-gap); min-width:0; }
 .doc-specimen .summary { list-style:none; margin:0; padding:0; }
 .doc-specimen .summary li { display:grid; grid-template-columns:1.55rem minmax(0,1fr); gap:.7rem; padding:.85rem 0; }
 .doc-specimen .summary li+li { border-top:1px solid var(--line); }
@@ -123,7 +125,7 @@
 <h2>Renderer statico · primo modello reale</h2>
 <p>Questa sezione è generata da un valore Mira di tipo <code>[Doc Block]</code>. Le alternative del tipo somma determinano la struttura HTML; il testo viene sempre escapato. La build esegue il renderer compilato in JavaScript e verifica anche la compilazione PHP. Non viene caricato alcun runtime per questi blocchi.</p>
 <div id="static-document"><!-- MIRA_STATIC_DOCUMENT --></div>
-<p class="meta">Primo incremento: titoli di livello 3, paragrafi, codice e riepiloghi con icona fissa. Gerarchia ricorsiva, inline, link, grafici e riferimenti sono incrementi successivi. Non è un sanitizzatore per HTML arbitrario.</p>
+<p class="meta">Modello ricorsivo: Section contiene un titolo e blocchi figli; Group raggruppa blocchi senza cambiare il livello semantico dei titoli. Il renderer parte da h3 (sotto il titolo h2 della sezione ospite) e avanza fino a h6, mantenendo h6 a profondità maggiori. Inline, link, grafici, ancore e riferimenti sono incrementi successivi. Non è un sanitizzatore per HTML arbitrario.</p>
 <p><a href="static-example.mira">Sorgente del documento</a> · <a href="doc-static.mira">Modello e renderer Mira</a></p>
 </section>
 <section id="esempio">

@@ -1,27 +1,54 @@
 # Static document algebra. Ordinary values only; no raw HTML constructor.
 Doc Summary Item := {heading: Text, body: Text, note: Text};
-Doc Block :: Heading (Text) | Paragraph (Text) | Code (Text) | Summary ([Doc Summary Item]);
+Doc Block ::
+    Heading (Text)
+  | Paragraph (Text)
+  | Code (Text)
+  | Summary ([Doc Summary Item])
+  | Section ({heading: Text, blocks: [Doc Block]})
+  | Group ([Doc Block]);
+
+# The caller embeds the document under an h2. Nesting never invents h7.
+doc heading tag: level (Number) -> Text =
+  if (level <= 3) then "h3" else (if (level == 4) then "h4" else (if (level == 5) then "h5" else "h6"));
+
+doc heading: caption (Text), level: level (Number) -> Text =
+  doc join: ["<", (doc heading tag: level), ">", (doc escape: caption), "</", (doc heading tag: level), ">"];
 
 # Host operations are deliberately limited to text primitives.
-render summary item: item (Doc Summary Item) -> Text =
+render summary item: item (Doc Summary Item), level: level (Number) -> Text =
   doc join: [
-    "<li><span class=\"symbol\" aria-hidden=\"true\">•</span><div><h3>",
-    (doc escape: (item ~ heading)), "</h3><p>",
+    "<li><span class=\"symbol\" aria-hidden=\"true\">•</span><div>",
+    (doc heading: (item ~ heading), level: level), "<p>",
     (doc escape: (item ~ body)), "</p><small>",
     (doc escape: (item ~ note)), "</small></div></li>"
   ];
 
-render doc block: block (Doc Block) -> Text =
+render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
-    heading: {caption | doc join: ["<h3>", (doc escape: caption), "</h3>"]},
+    heading: {caption | doc heading: caption, level: level},
     paragraph: {content | doc join: ["<p>", (doc escape: content), "</p>"]},
     code: {source | doc join: ["<pre><code>", (doc escape: source), "</code></pre>"]},
     summary: {items | doc join: [
       "<div class=\"panel\"><ul class=\"summary\">",
-      (doc join: (collect: items, with: (render summary item: _))),
+      (doc join: (collect: items, with: {item | render summary item: item, level: level})),
       "</ul></div>"
+    ]},
+    section: {part | doc join: [
+      "<section class=\"mira-doc-section\">",
+      (doc heading: (part ~ heading), level: level),
+      (doc join: (collect: (part ~ blocks), with: {child | render doc block: child, level: (level + 1)})),
+      "</section>"
+    ]},
+    group: {blocks | doc join: [
+      "<div class=\"mira-doc-group\">",
+      (doc join: (collect: blocks, with: {child | render doc block: child, level: level})),
+      "</div>"
     ]}
   };
+
+render doc block: block (Doc Block) -> Text =
+  render doc block: block, level: 3;
 
 render document: blocks ([Doc Block]) -> Text =
   doc join: (collect: blocks, with: (render doc block: _));
