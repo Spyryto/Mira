@@ -170,7 +170,8 @@ doc render valid: blocks ([Doc Block]) -> Text =
   ];
 
 doc render with errors: blocks ([Doc Block]), errors: errors ([Text]) -> Doc Render Result =
-  if ((length of: errors) == 0) then {html: (doc render valid: blocks), errors: errors}
+  # Length is a nonnegative Integer; numeric ordering accepts Number literals.
+  if ((length of: errors) < 1) then {html: (doc render valid: blocks), errors: errors}
   else {html: "", errors: errors};
 
 render checked document: blocks ([Doc Block]) -> Doc Render Result =
