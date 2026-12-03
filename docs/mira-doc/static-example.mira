@@ -1,0 +1,40 @@
+# Real static document, evaluated only during the trusted build.
+import "lib/doc-static.mira";
+
+document ([Doc Block]) = [
+  Heading: "Un documento è un valore",
+  Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
+  Summary: [
+    {heading: "Composizione", body: "Blocchi ordinati, funzioni riutilizzabili.", note: "Normali tipi e funzioni Mira."},
+    {heading: "Compile time first", body: "HTML prodotto durante la build.", note: "Nessun runtime per il contenuto statico."},
+    {heading: "Portabilità", body: "Stesso renderer per JavaScript e PHP.", note: "Due primitive native per il testo."}
+  ],
+  RichParagraph: [
+    Plain: "Il modello distingue ",
+    Strong: [Plain: "struttura", Emphasis: [Plain: " e contenuto"]],
+    Plain: ". Anche ",
+    InlineCode: "Doc Inline",
+    Plain: " è un tipo Mira. ",
+    ExternalLink: {label: "Repository Mira", url: "https://github.com/Spyryto/Mira"},
+    Plain: ". Vedi anche ",
+    InternalLink: {label: "la struttura gerarchica", id: "structure"},
+    Plain: "."
+  ],
+  Code: "result = 2 < 3;",
+  Section: {
+    id: "structure",
+    heading: "Struttura gerarchica",
+    blocks: [
+      Paragraph: "Una sezione contiene altri blocchi, compresi gruppi e sezioni.",
+      Group: [
+        Section: {
+          id: "composition",
+          heading: "Un componente riutilizzabile",
+          blocks: [Paragraph: "Il gruppo non modifica il livello dei titoli."]
+        }
+      ]
+    ]
+  }
+];
+
+result = render checked document: document;

@@ -1,0 +1,182 @@
+# Static document algebra. Ordinary values only; no raw HTML constructor.
+# Inline content has no block constructors or arbitrary markup.
+Doc Inline ::
+    Plain (Text)
+  | Strong ([Doc Inline])
+  | Emphasis ([Doc Inline])
+  | InlineCode (Text)
+  | ExternalLink ({label: Text, url: Text})
+  | InternalLink ({label: Text, id: Text});
+
+Doc Summary Item := {heading: Text, body: Text, note: Text};
+Doc Block ::
+    Heading (Text)
+  | Paragraph (Text)
+  | RichParagraph ([Doc Inline])
+  | Code (Text)
+  | Summary ([Doc Summary Item])
+  | Section ({id: Text, heading: Text, blocks: [Doc Block]})
+  | Group ([Doc Block]);
+
+# One document per reserved mira-doc- namespace in this first renderer.
+Doc Anchor Event := {id: Text, isAnchor: Boolean};
+Doc Render Result := {html: Text, errors: [Text]};
+
+doc target: id (Text) -> Text = doc join: ["mira-doc-", id];
+
+# The caller embeds the document under an h2. Nesting never invents h7.
+doc heading tag: level (Number) -> Text =
+  if (level <= 3) then "h3" else (if (level == 4) then "h4" else (if (level == 5) then "h5" else "h6"));
+
+doc heading: caption (Text), level: level (Number) -> Text =
+  doc join: ["<", (doc heading tag: level), ">", (doc escape: caption), "</", (doc heading tag: level), ">"];
+
+# Link labels are plain text: nested anchors are not representable.
+# Unsupported URL syntax degrades to a visible, non-clickable label.
+render external link: link ({label: Text, url: Text}) -> Text =
+  if (doc https allowed: (link ~ url)) then (doc join: [
+    "<a href=\"", (doc escape: (link ~ url)), "\">",
+    (doc escape: (link ~ label)), "</a>"
+  ]) else (doc escape: (link ~ label));
+
+render doc inline: item (Doc Inline) -> Text =
+  match: item {
+    plain: {content | doc escape: content},
+    strong: {items | doc join: ["<strong>", (doc join: (collect: items, with: (render doc inline: _))), "</strong>"]},
+    emphasis: {items | doc join: ["<em>", (doc join: (collect: items, with: (render doc inline: _))), "</em>"]},
+    inlineCode: {source | doc join: ["<code>", (doc escape: source), "</code>"]},
+    externalLink: {link | render external link: link},
+    internalLink: {link | doc join: ["<a href=\"#", (doc escape: (doc target: (link ~ id))), "\">", (doc escape: (link ~ label)), "</a>"]}
+  };
+
+# Host operations are deliberately limited to text and URL policy.
+render summary item: item (Doc Summary Item), level: level (Number) -> Text =
+  doc join: [
+    "<li><span class=\"symbol\" aria-hidden=\"true\">•</span><div>",
+    (doc heading: (item ~ heading), level: level), "<p>",
+    (doc escape: (item ~ body)), "</p><small>",
+    (doc escape: (item ~ note)), "</small></div></li>"
+  ];
+
+render doc block: block (Doc Block), level: level (Number) -> Text =
+  match: block {
+    heading: {caption | doc heading: caption, level: level},
+    paragraph: {content | doc join: ["<p>", (doc escape: content), "</p>"]},
+    richParagraph: {items | doc join: ["<p>", (doc join: (collect: items, with: (render doc inline: _))), "</p>"]},
+    code: {source | doc join: ["<pre><code>", (doc escape: source), "</code></pre>"]},
+    summary: {items | doc join: [
+      "<div class=\"panel\"><ul class=\"summary\">",
+      (doc join: (collect: items, with: {item | render summary item: item, level: level})),
+      "</ul></div>"
+    ]},
+    section: {part | doc join: [
+      "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
+      (doc heading: (part ~ heading), level: level),
+      (doc join: (collect: (part ~ blocks), with: {child | render doc block: child, level: (level + 1)})),
+      "</section>"
+    ]},
+    group: {blocks | doc join: [
+      "<div class=\"mira-doc-group\">",
+      (doc join: (collect: blocks, with: {child | render doc block: child, level: level})),
+      "</div>"
+    ]}
+  };
+
+render doc block: block (Doc Block) -> Text =
+  render doc block: block, level: 3;
+
+# Collect anchor declarations and reference occurrences from the same tree.
+# The list is deliberately simple; no mutable registry or browser resolver.
+doc merge events: left ([Doc Anchor Event]), with: right ([Doc Anchor Event]) -> [Doc Anchor Event] =
+  fold: right, with: {acc, item | append: item, to: acc}, from: left;
+
+doc inline events: item (Doc Inline) -> [Doc Anchor Event] =
+  match: item {
+    plain: {content | []},
+    strong: {items | doc inline list events: items},
+    emphasis: {items | doc inline list events: items},
+    inlineCode: {source | []},
+    externalLink: {link | []},
+    internalLink: {link | [{id: (link ~ id), isAnchor: false}]}
+  };
+
+doc inline list events: items ([Doc Inline]) -> [Doc Anchor Event] =
+  fold: items, with: {acc, item | doc merge events: acc, with: (doc inline events: item)}, from: [];
+
+doc block events: block (Doc Block) -> [Doc Anchor Event] =
+  match: block {
+    heading: {caption | []},
+    paragraph: {content | []},
+    richParagraph: {items | doc inline list events: items},
+    code: {source | []},
+    summary: {items | []},
+    section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
+    group: {blocks | doc block list events: blocks}
+  };
+
+doc block list events: blocks ([Doc Block]) -> [Doc Anchor Event] =
+  fold: blocks, with: {acc, block | doc merge events: acc, with: (doc block events: block)}, from: [];
+
+doc target count: id (Text), in: events ([Doc Anchor Event]) -> Number =
+  length of: (select: events, with: {event | (event ~ isAnchor) AND ((event ~ id) == id)});
+
+doc event errors: event (Doc Anchor Event), in: events ([Doc Anchor Event]) -> [Text] =
+  if (doc anchor allowed: (event ~ id)) then
+    (if (event ~ isAnchor) then
+      (if ((doc target count: (event ~ id), in: events) > 1) then
+        [doc join: ["Duplicate section: ", (event ~ id)]] else [])
+     else
+      (if ((doc target count: (event ~ id), in: events) == 0) then
+        [doc join: ["Missing section: ", (event ~ id)]] else []))
+  else [doc join: ["Invalid anchor: ", (event ~ id)]];
+
+doc errors: events ([Doc Anchor Event]) -> [Text] =
+  fold: events, with: {acc, event |
+    fold: (doc event errors: event, in: events), with: {errors, message | append: message, to: errors}, from: acc
+  }, from: [];
+
+# Outline is a projection of Section nodes; Group is transparent.
+doc toc list: items (Text) -> Text =
+  if (items == "") then "" else (doc join: ["<ol>", items, "</ol>"]);
+
+doc toc block: block (Doc Block) -> Text =
+  match: block {
+    heading: {caption | ""},
+    paragraph: {content | ""},
+    richParagraph: {items | ""},
+    code: {source | ""},
+    summary: {items | ""},
+    section: {part | doc join: [
+      "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
+      (doc escape: (part ~ heading)), "</a>",
+      (doc toc list: (doc toc blocks: (part ~ blocks))), "</li>"
+    ]},
+    group: {blocks | doc toc blocks: blocks}
+  };
+
+doc toc blocks: blocks ([Doc Block]) -> Text =
+  doc join: (collect: blocks, with: (doc toc block: _));
+
+doc toc: items (Text) -> Text =
+  if (items == "") then "" else (doc join: [
+    "<nav class=\"mira-doc-toc\" aria-label=\"Indice del documento\"><p><strong>Indice del documento</strong></p>",
+    (doc toc list: items), "</nav>"
+  ]);
+
+doc render valid: blocks ([Doc Block]) -> Text =
+  doc join: [
+    (doc toc: (doc toc blocks: blocks)),
+    (doc join: (collect: blocks, with: (render doc block: _)))
+  ];
+
+doc render with errors: blocks ([Doc Block]), errors: errors ([Text]) -> Doc Render Result =
+  # Length is a nonnegative Integer; numeric ordering accepts Number literals.
+  if ((length of: errors) < 1) then {html: (doc render valid: blocks), errors: errors}
+  else {html: "", errors: errors};
+
+render checked document: blocks ([Doc Block]) -> Doc Render Result =
+  doc render with errors: blocks, errors: (doc errors: (doc block list events: blocks));
+
+# Convenience for the previous examples. Use the checked report for diagnostics.
+render document: blocks ([Doc Block]) -> Text =
+  (render checked document: blocks) ~ html;

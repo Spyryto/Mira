@@ -11,6 +11,11 @@
 /* Specimen only; inherit the central docs palette, type and print rules. */
 .doc-specimen { --doc-gap: 1rem; }
 .doc-specimen h2 { margin-top: 2rem; }
+.doc-specimen .mira-doc-section { margin-block:1.25rem; }
+.doc-specimen .mira-doc-group { display:grid; gap:var(--doc-gap); min-width:0; }
+.doc-specimen .mira-doc-toc ol { padding-inline-start:1.35rem; }
+.doc-specimen .mira-doc-toc a { overflow-wrap:anywhere; }
+.doc-specimen .mira-doc-section { scroll-margin-block:2rem; }
 .doc-specimen .summary { list-style:none; margin:0; padding:0; }
 .doc-specimen .summary li { display:grid; grid-template-columns:1.55rem minmax(0,1fr); gap:.7rem; padding:.85rem 0; }
 .doc-specimen .summary li+li { border-top:1px solid var(--line); }
@@ -70,7 +75,7 @@
 <h1>Mira Doc</h1>
 <p>Un linguaggio ricco per documenti leggibili, con un runtime povero. Componenti statici e dinamici nello stesso documento, dati ed evidenze separati dalla presentazione.</p>
 <p class="meta">Proposta del 2 dicembre 2026 · redazione assistita da IA · specimen statico HTML/CSS; laboratorio reattivo compilato da Mira durante la build.</p>
-<nav aria-label="Indice"><a href="#architettura">Architettura</a><a href="#componenti">Componenti</a><a href="#esempio">Esempio Mira</a><a href="#laboratorio">Laboratorio</a><a href="#contratto">Contratto</a><a href="#roadmap">Roadmap</a></nav>
+<nav aria-label="Indice"><a href="#architettura">Architettura</a><a href="#componenti">Componenti</a><a href="#statico">Renderer statico</a><a href="#esempio">Esempio Mira</a><a href="#laboratorio">Laboratorio</a><a href="#contratto">Contratto</a><a href="#roadmap">Roadmap</a></nav>
 
 <section id="architettura">
 <h2>1. Un modello, tre modalità</h2>
@@ -119,6 +124,13 @@
 </tbody></table></div></details>
 </section>
 
+<section id="statico">
+<h2>Renderer statico · primo modello reale</h2>
+<p>Questa sezione è generata da un valore Mira di tipo <code>[Doc Block]</code>. Le alternative del tipo somma determinano la struttura HTML; il testo viene sempre escapato. La build esegue il renderer compilato in JavaScript e verifica anche la compilazione PHP. Non viene caricato alcun runtime per questi blocchi.</p>
+<div id="static-document"><!-- MIRA_STATIC_DOCUMENT --></div>
+<p class="meta">Modello ricorsivo: Section contiene un titolo e blocchi figli; Group raggruppa blocchi senza cambiare il livello semantico dei titoli. Il renderer parte da h3 (sotto il titolo h2 della sezione ospite) e avanza fino a h6, mantenendo h6 a profondità maggiori. RichParagraph contiene valori Doc Inline (testo, enfasi annidata, codice e link esterni). Il renderer accetta soltanto un sottoinsieme esplicito di URL HTTPS con host ASCII, senza spazi ASCII, controlli o backslash; gli altri indirizzi diventano testo non cliccabile. Non verifica esistenza o affidabilità della destinazione. Section richiede un id stabile (lettera ASCII minuscola iniziale, poi lettere minuscole, cifre o trattini). InternalLink usa tale id e l’indice annidato è derivato automaticamente dalle sezioni. Prima di produrre HTML, render checked document verifica gli ID e i riferimenti; in caso di errori restituisce HTML vuoto e diagnostica. Per ora un solo documento generato per pagina usa il prefisso riservato mira-doc-. La verifica è a build time, non una prova del type checker; i grafici sono un incremento successivo. Non è un sanitizzatore per HTML arbitrario.</p>
+<p><a href="static-example.mira">Sorgente del documento</a> · <a href="doc-static.mira">Modello e renderer Mira</a></p>
+</section>
 <section id="esempio">
 <h2>3. Come vorrei scrivere un documento in Mira</h2>
 <p><strong>API proposta, non ancora compilabile:</strong> normali funzioni e dati Mira, senza nuova sintassi. I componenti composti come Summary, Decision e Benchmark sono funzioni della libreria, non nuovi costruttori del compilatore.</p>
