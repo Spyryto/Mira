@@ -46,6 +46,24 @@ compiler flow (Doc Block) = FlowBlock: {
   source: "docs/performance.md, Mira 0.80: profilazione della pipeline checked."
 };
 
+# Existing design decision, not a new proposal or a measured performance claim.
+index decision (Doc Block) = DecisionBlock: {
+  caption: "Indice associativo come closure",
+  state: "adopted",
+  problem: "Raggruppare e ritrovare valori per chiavi Text mantenendo il tipo delle righe.",
+  choice: "index:by: restituisce una funzione di ricerca di sola lettura. JS usa Map; PHP usa un array associativo con prefisso fisso sulle chiavi.",
+  rationale: "La closure evita un nuovo tipo nel compilatore e mantiene privata la rappresentazione; prepara la sperimentazione delle adiacenze.",
+  alternatives: [
+    {label: "Dictionary generale", reason: "Rinviato: la scelta di una closure di sola lettura precede un Dictionary generale."}
+  ],
+  tradeoffs: [
+    "Nessun aggiornamento persistente, enumerazione delle chiavi o serializzazione della closure.",
+    "Chiavi Text; nessuna uguaglianza arbitraria. Le guardie runtime rifiutano chiavi non testuali.",
+    "Ricerca hash a costo atteso costante rispetto al numero di chiavi; prestazioni ancora da misurare."
+  ],
+  source: "docs/core-library.md: Index — index:by: (primo incremento associativo)."
+};
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -91,7 +109,8 @@ document ([Doc Block]) = [
               note: "Correzione reale della PR #263: binding locale, senza modifiche alla grammatica."
             },
             checkpoint chart,
-            compiler flow
+            compiler flow,
+            index decision
           ]
         }
       ]

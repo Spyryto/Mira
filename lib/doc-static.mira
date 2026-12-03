@@ -22,6 +22,12 @@ Doc Chart Data := {caption: Text, unit: Text, points: [Doc Chart Point], note: T
 # Ordered processes use semantic HTML; arrows are a visual CSS projection.
 Doc Flow Step := {label: Text, detail: Text};
 Doc Flow Data := {caption: Text, steps: [Doc Flow Step], note: Text, source: Text};
+# Decisions preserve rationale and provenance independently of the visual layout.
+Doc Decision Alternative := {label: Text, reason: Text};
+Doc Decision Data := {
+  caption: Text, state: Text, problem: Text, choice: Text, rationale: Text,
+  alternatives: [Doc Decision Alternative], tradeoffs: [Text], source: Text
+};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -33,6 +39,7 @@ Doc Block ::
   | ComparisonBlock (Doc Comparison Data)
   | ChartBlock (Doc Chart Data)
   | FlowBlock (Doc Flow Data)
+  | DecisionBlock (Doc Decision Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -187,6 +194,33 @@ render doc flow: data (Doc Flow Data), level: level (Number) -> Text =
     (doc escape: (data ~ source)), "</small></figcaption></figure>"
   ];
 
+render decision field: label (Text), content: content (Text) -> Text =
+  doc join: ["<dt><strong>", (doc escape: label), "</strong></dt><dd>", (doc escape: content), "</dd>"];
+
+render decision alternative: item (Doc Decision Alternative) -> Text =
+  doc join: ["<li><strong>", (doc escape: (item ~ label)), "</strong>: ", (doc escape: (item ~ reason)), "</li>"];
+
+render decision tradeoff: item (Text) -> Text =
+  doc join: ["<li>", (doc escape: item), "</li>"];
+
+render decision list: label (Text), items: items (Text) -> Text =
+  doc join: ["<dt><strong>", (doc escape: label), "</strong></dt><dd>",
+    (if (items == "") then "<p>Non documentati.</p>" else (doc join: ["<ul>", items, "</ul>"])), "</dd>"];
+
+render doc decision: data (Doc Decision Data), level: level (Number) -> Text =
+  doc join: [
+    "<article class=\"panel mira-doc-decision\">", (doc heading: (data ~ caption), level: level),
+    "<dl>",
+    (render decision field: "Stato", content: (data ~ state)),
+    (render decision field: "Problema", content: (data ~ problem)),
+    (render decision field: "Scelta", content: (data ~ choice)),
+    (render decision field: "Motivazione", content: (data ~ rationale)),
+    (render decision list: "Alternative", items: (doc join: (collect: (data ~ alternatives), with: (render decision alternative: _)))),
+    (render decision list: "Compromessi e limiti", items: (doc join: (collect: (data ~ tradeoffs), with: (render decision tradeoff: _)))),
+    (render decision field: "Fonte", content: (data ~ source)),
+    "</dl></article>"
+  ];
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -203,6 +237,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
     comparisonBlock: {data | render doc comparison: data, level: level},
     chartBlock: {data | render doc chart: data, level: level},
     flowBlock: {data | render doc flow: data, level: level},
+    decisionBlock: {data | render doc decision: data, level: level},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -249,6 +284,7 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     comparisonBlock: {data | []},
     chartBlock: {data | []},
     flowBlock: {data | []},
+    decisionBlock: {data | []},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -290,6 +326,7 @@ doc toc block: block (Doc Block) -> Text =
     comparisonBlock: {data | ""},
     chartBlock: {data | ""},
     flowBlock: {data | ""},
+    decisionBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -340,6 +377,15 @@ doc flow errors: data (Doc Flow Data) -> [Text] =
   else (if (any: (data ~ steps), satisfies: {step | (step ~ label) == ""})
     then ["Flow step label must not be empty"] else []);
 
+doc decision errors: data (Doc Decision Data) -> [Text] =
+  if (NOT (((data ~ state) == "proposed") OR ((data ~ state) == "adopted") OR ((data ~ state) == "superseded"))) then
+    ["Decision state must be proposed, adopted or superseded"]
+  else (if (any: [(data ~ caption), (data ~ problem), (data ~ choice), (data ~ rationale), (data ~ source)], satisfies: {item | item == ""})
+    then ["Decision requires caption, problem, choice, rationale and source"]
+    else (if (any: (data ~ alternatives), satisfies: {item | ((item ~ label) == "") OR ((item ~ reason) == "")})
+      then ["Decision alternative requires label and reason"]
+      else (if (any: (data ~ tradeoffs), satisfies: {item | item == ""}) then ["Decision tradeoff must not be empty"] else [])));
+
 doc block data errors: block (Doc Block) -> [Text] =
   match: block {
     heading: {caption | []},
@@ -352,6 +398,7 @@ doc block data errors: block (Doc Block) -> [Text] =
     comparisonBlock: {data | []},
     chartBlock: {data | doc chart errors: data},
     flowBlock: {data | doc flow errors: data},
+    decisionBlock: {data | doc decision errors: data},
     section: {part | doc data list errors: (part ~ blocks)},
     group: {blocks | doc data list errors: blocks}
   };
