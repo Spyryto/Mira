@@ -139,7 +139,7 @@ try{
  const staticDoc=plainDoc.locator('#static-document');
  assert.equal(await staticDoc.locator(':scope > h3').textContent(),'Un documento è un valore');
  assert.equal(await staticDoc.locator('ul.summary > li').count(),3);
- assert.equal(await staticDoc.locator('pre code').textContent(),'result = 2 < 3;');
+ assert.equal(await staticDoc.locator(':scope > pre code').textContent(),'result = 2 < 3;');
  assert.equal(await staticDoc.locator('p strong em').textContent(),' e contenuto');
  assert.equal(await staticDoc.locator('p code').textContent(),'Doc Inline');
  assert.equal(await staticDoc.locator('p a[href^="https:"]').getAttribute('href'),'https://github.com/Spyryto/Mira');
@@ -156,6 +156,11 @@ try{
  assert.equal(await staticTable.locator('th[scope="col"]').count(),2);
  assert.equal(await staticTable.locator('tbody tr').count(),3);
  assert.equal(await staticTable.locator('tbody tr').last().locator('td').first().textContent(),'TableBlock');
+ const metric=staticDoc.locator('.metric');
+ assert.equal(await metric.textContent(),'0 script richiesti');
+ const comparison=staticDoc.locator('figure').filter({hasText:'Applicare una funzione contenuta in un record'});
+ assert.deepEqual(await comparison.locator('pre code').allTextContents(),['row >> (column ~ cell)','project = column ~ cell;\nrow >> project']);
+ assert.match(await comparison.locator('figcaption').textContent(),/PR #263/);
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();
