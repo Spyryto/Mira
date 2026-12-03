@@ -322,3 +322,20 @@ i conteggi e la correttezza degli stati con asserzioni deterministiche.
 La CI pubblica tabella e report JSON nella sezione Benchmark di
 Mira Doc prima di confezionare la preview. Il report identifica la
 revisione realmente testata e la versione del browser.
+
+## Documentazione centrale offline — candidato
+
+La build genera il manifesto delle risorse documentali, inserito nel
+service worker esistente. Indice centrale, Atlante, Percorsi, Usage Index,
+Knowledge Graph, Mira Doc, sorgenti, dati JSON e bundle delle isole
+vengono precacheati con gli asset comuni di Studio. I percorsi di
+directory sono alias del proprio index.html, non di Studio. I link
+esterni restano fuori; non si promette la disponibilità di ogni risorsa
+del repository. La navigazione documentale controllata è cache-first
+nell'edizione attiva; i riferimenti a script/stili e ai programmi lazy
+hanno la revisione della build. Un worker aggiornato non sostituisce
+silenziosamente un asset stampato della vecchia edizione.
+Una visita online diretta alla documentazione registra lo stesso worker
+a scope Studio. Non si forza skipWaiting e non si ricarica una pagina
+con stato volatile automaticamente. Se il worker non si installa o il
+browser espelle la cache, la modalità offline non è garantita.
