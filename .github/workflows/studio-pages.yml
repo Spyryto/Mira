@@ -83,6 +83,8 @@ jobs:
         run: node scripts/studio-archive-check.mjs
       - name: Verify central documentation and Evolution Atlas
         run: node scripts/test-evolution-docs.mjs
+      - name: Measure Mira Doc island lifecycle in Chromium
+        run: node scripts/benchmark-doc-islands.mjs
       - name: Responsive Studio screenshots and UX checks
         env:
           MIRA_CAPTURE_SCREENSHOTS: ${{ steps.scope.outputs.screenshots }}

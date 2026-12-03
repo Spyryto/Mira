@@ -304,3 +304,21 @@ Il renderer specializzato autonomo non acquisisce un nuovo contratto di
 lifecycle in questo incremento. Mira Doc mantiene ancora montate le isole
 fuori schermo: la virtualizzazione automatica richiederà una policy
 esplicita, misure e test sulla conservazione dello stato e del layout.
+
+## Benchmark riproducibile del lifecycle documentale — candidato
+
+`node scripts/benchmark-doc-islands.mjs` usa il programma checkpoint
+compilato e il renderer ordinario realmente distribuiti da Studio,
+in Chromium headless, su una pagina isolata con 100 mount. Dopo due
+ripetizioni di warm-up, registra sette ripetizioni: tutti i componenti
+montati, 90 smontati conservando il modello radice, tutti rimontati.
+Conta i discendenti DOM dei mount, verifica ogni scelta ripristinata,
+rileva tempi mediani e campioni grezzi. La misurazione è sincrona
+(JavaScript e manipolazione DOM, senza forzare layout o paint) e non
+misura la strategia di scorrimento/IntersectionObserver, il tempo di
+rete, il GC o la RAM. I tempi dipendono da dispositivo e browser;
+nessuna soglia temporale arbitraria nella CI. La stessa prova verifica
+i conteggi e la correttezza degli stati con asserzioni deterministiche.
+La CI pubblica tabella e report JSON nella sezione Benchmark di
+Mira Doc prima di confezionare la preview. Il report identifica la
+revisione realmente testata e la versione del browser.
