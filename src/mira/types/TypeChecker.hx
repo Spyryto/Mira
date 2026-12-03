@@ -871,6 +871,18 @@ class TypeChecker {
         }
     }
 
+    // Scalar comparison compatibility is not type identity. Only the two
+    // primitive numeric types share this domain; do not erase nominal
+    // identities or widen a unification variable.
+    function comparableScalars(left:Type,right:Type):Void {
+        switch [prune(left),prune(right)] {
+            case [IntegerType,NumberType] | [NumberType,IntegerType]:
+            default:
+                unify(left,right);
+        }
+        requireScalarEq(left);
+    }
+
     function binary(symbol:String,left:Type,right:Type):Type {
         if (symbol == "AND" || symbol == "OR") {
             accept(BooleanType,left);
@@ -878,8 +890,7 @@ class TypeChecker {
             return BooleanType;
         }
         if (symbol == "==" || symbol == "!=") {
-            unify(left,right);
-            requireScalarEq(left);
+            comparableScalars(left,right);
             return BooleanType;
         }
         accept(NumberType,left);

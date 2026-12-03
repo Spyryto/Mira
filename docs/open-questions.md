@@ -70,6 +70,10 @@ NUM-02 [V, 0.89.2–0.89.3] — Estendere test differenziali ai limiti, casi non
 
 NUM-03 [A, 0.34/0.89] — Denaro/compensi: politica di arrotondamento, rappresentazione esatta (centesimi Integer o altro), validazioni di dominio. La tariffa fissa e la moltiplicazione Number del pilota sono dimostrative; nessun tipo Decimal già deciso.
 
+NUM-04 [S, PR #258, 3 dicembre 2026] — Confronto diretto Integer/Number con == e !=: risolto nei due ordini per tipi primitivi concreti, CI verde JS/PHP e Studio. L'unificazione resta distinta e l'identità nominale è preservata. [Regole e prove](type-checker.md#compatibilita-numerica-pr258).
+
+NUM-05 [R, 0.53/PR #258] — Eventuale inferenza dei letterali Integer o inferenza contestuale più specifica, join numerico per liste/rami e vincoli di comparabilità tra due tipi generici. Non adottati nella correzione; la policy Number resta invariata. Valutare impatto su firme, rigidità nominale, prove di integrità, overload e portabilità, separatamente dalla questione NUM-04. Nessuna decisione di introdurre un nuovo solver.
+
 DATA-01 [A, 0.4/Atlas/0.32] — Collezioni portabili più ricche: sort, groupBy, traversal, count e accesso indicizzato dove oggi restano capability host. Definire stabilità dell'ordinamento, comparatori, chiavi e tipi di ritorno; usare select per filtro e collect per trasformazione (decisione Smalltalk già adottata).
 
 DATA-02 [P, 0.31–0.32] — Immutabilità semantica vs copia superficiale, record vuoti e liste vuote PHP, chiavi numeriche, alias e mutabilità dei valori provenienti da host; regole di uguaglianza strutturale non adottate. Valutare rappresentazioni solo se esigenze applicative le richiedono.

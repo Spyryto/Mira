@@ -895,6 +895,22 @@ test('browser checker exposes inferred scalar predicates',()=>{
   assert.match(bad.message,/ScalarEq requires/);
 });
 
+test('browser checker compares primitive Integer and Number in the cardinality example',()=>{
+  const source='empty: items = (length of: items) == 0; a = empty: []; b = empty: [1]; count (Integer) = 2; amount (Number) = 2.0; same = count == amount; reverse = amount != count;';
+  const checked=bridge.check(source);
+  assert.equal(checked.ok,true,checked.message);
+  const types=Object.fromEntries(JSON.parse(checked.output).map(x=>[x.name,x.type]));
+  for(const name of ['a','b','same','reverse'])assert.equal(types[name],'Boolean');
+  assert.equal(types.count,'Integer');
+  assert.equal(types.amount,'Number');
+  for(const target of ['js','php']){
+    const compiled=bridge.compile(source,target,null,false,null,true);
+    assert.equal(compiled.ok,true,compiled.message);
+  }
+  assert.equal(bridge.check('Meters :: Integer; Seconds :: Number; m (Meters) = 2; s (Seconds) = 2; bad = m == s;').ok,false);
+  assert.ok(read('type-lab.js').includes('empty list = empty: [];'));
+});
+
 test('browser checker reports structured expression locations and imported files',()=>{
   const bad=bridge.check('x = 1;\ny = x + "a";');
   assert.equal(bad.ok,false);
@@ -3069,6 +3085,7 @@ test('semantic declaration navigation uses source identity rather than spelling'
  assert.ok(imported&&imported.declaration.file!==null);
  assert.doesNotMatch(renderSemanticCode(external,foreign,{idPrefix:'external'}),/href="#/);
 });
+
 
 test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');

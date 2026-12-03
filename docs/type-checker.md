@@ -141,6 +141,8 @@ vincoli degli operatori, firme host, diagnostica precisa ed effetti.
 L'uguaglianza e la disuguaglianza (==, !=) unificano i tipi degli
 operandi e richiedono il predicato statico ScalarEq. Sono ammessi
 Number, Text e Boolean; liste, record e funzioni sono esclusi.
+Questa sezione descrive la 0.42 storica: per Integer e la compatibilità
+numerica attuale vedere [la correzione #258](#compatibilita-numerica-pr258).
 Il predicato può essere risolto immediatamente oppure associato a
 una variabile ancora libera. Si propaga durante il binding, anche
 attraverso alias; l'istanziazione degli schemi copia il vincolo
@@ -677,6 +679,28 @@ Il tipo nominale Request Id resta distinto da Retry Count. Non
 si cambia il runtime, e si confronta l'emissione JS/PHP con
 l'equivalente non annotato. Codec host/RPC, guardie runtime, narrowing
 e propagazione dei fatti attraverso nomi non annotati restano futuri.
+
+### Compatibilità tra Integer e Number nell'uguaglianza
+
+Vedi anche la [regola attuale e i test](#compatibilita-numerica-pr258)
+per la correzione successiva alla 0.53 (PR #258).
+
+```mira
+empty: items = (length of: items) == 0;
+count (Integer) = 2;
+amount (Number) = 2.0;
+same = count == amount;
+different = amount != count;
+```
+
+Gli operatori `==` e `!=` ammettono operandi dei due tipi numerici
+primitivi Integer e Number, in entrambi gli ordini. La compatibilità
+scalare è distinta dall'unificazione: non cambia i tipi inferiti dei
+letterali, delle liste o delle firme generiche. Il predicato ScalarEq
+continua a richiedere un tipo scalare comune per gli operandi generici;
+l'identità nominale non viene cancellata per rendere confrontabili due
+tipi distinti. La specializzazione numerica JS/PHP introdotta nella
+0.89.2 è riutilizzata senza conversioni o wrapper aggiuntivi.
 
 ## 0.54: narrowing numerico
 
@@ -1223,7 +1247,7 @@ un'annotazione esplicita, ad esempio child (Tree (Number)).
 
 ## Mira 0.89.2: uguaglianza scalare portabile
 
-Sostituisce la limitazione di rappresentazione documentata nella 0.42. Per Number e Integer nel dominio numerico portabile, 1 == 1.0 è vero e 1 != 1.0 è falso su JS e PHP. Text e Boolean usano uguaglianza stretta. Il checker continua a richiedere ScalarEq e unificare gli operandi; non aggiunge nuove conversioni. Durante l'inferenza registra il tipo dell'operando per espressioni e sezioni di uguaglianza; dopo l'inferenza risolve le rappresentazioni note nel contesto del modulo, senza cambiare AST, schemi o fingerprint. PHP checked emette ==/!= nativo per tipi numerici noti, ===/!== per Text/Boolean, senza helper né guardia. Vale la normale premessa di firme host corrette. Un corpo polimorfico non viene monomorfizzato; PHP usa una piccola funzione che valuta ciascun operando una volta, confronta strettamente e consente confronto numerico soltanto per una coppia int/float. Anche unchecked usa il fallback, senza coercizione di Text/Boolean; non cambia il comportamento storico di valori non scalari unchecked, che rimangono fuori dal contratto checked. JS mantiene ===/!==. Non è una promessa di equivalenza di tutta l'aritmetica Number: overflow oltre interi sicuri, divisione per zero, NaN, modulo e arrotondamento restano da verificare separatamente. Nessuna normalizzazione globale o dizionario runtime. Test differenziali su entrambi i target, checked/unchecked/tree-shake e Studio.
+Sostituisce la limitazione di rappresentazione documentata nella 0.42. Per Number e Integer nel dominio numerico portabile, 1 == 1.0 è vero e 1 != 1.0 è falso su JS e PHP. Text e Boolean usano uguaglianza stretta. Storicamente il checker richiedeva ScalarEq e unificava gli operandi; la [correzione #258](#compatibilita-numerica-pr258) ammette anche la coppia primitiva Integer/Number senza unificarla. Non si aggiungono nuove conversioni. Durante l'inferenza registra il tipo dell'operando per espressioni e sezioni di uguaglianza; dopo l'inferenza risolve le rappresentazioni note nel contesto del modulo, senza cambiare AST, schemi o fingerprint. PHP checked emette ==/!= nativo per tipi numerici noti, ===/!== per Text/Boolean, senza helper né guardia. Vale la normale premessa di firme host corrette. Un corpo polimorfico non viene monomorfizzato; PHP usa una piccola funzione che valuta ciascun operando una volta, confronta strettamente e consente confronto numerico soltanto per una coppia int/float. Anche unchecked usa il fallback, senza coercizione di Text/Boolean; non cambia il comportamento storico di valori non scalari unchecked, che rimangono fuori dal contratto checked. JS mantiene ===/!==. Non è una promessa di equivalenza di tutta l'aritmetica Number: overflow oltre interi sicuri, divisione per zero, NaN, modulo e arrotondamento restano da verificare separatamente. Nessuna normalizzazione globale o dizionario runtime. Test differenziali su entrambi i target, checked/unchecked/tree-shake e Studio.
 
 ## Mira 0.89.3: resto numerico e matrice differenziale
 
@@ -1384,3 +1408,118 @@ l'esempio Transizioni e binding tipizzati con firme esplicite.
 ## Firme host polimorfe esplicite
 
 Il codec accetta una quantificazione universale esterna solo sulle firme di callable e selector, per esempio `{"forall":["a"],"parameters":[{"var":"a"}],"result":{"var":"a"}}`. Le occorrenze della stessa variabile condividono il tipo nella singola firma; ogni riferimento o chiamata istanzia variabili fresche con l'inferenza esistente. I template usano identificatori negativi, distinti dagli ID non negativi del checker, e non vengono unificati direttamente. I manifest monomorfi restano validi. Niente Dynamic, riflessione o nuove rappresentazioni runtime; quantificazione annidata, tipi di ordine superiore polimorfi e vincoli sui parametri del manifest non sono introdotti. I valori host generici non sono ammessi. Le firme restano promesse del provider, non prove del comportamento host. Test su variabili condivise, istanziazione indipendente, callback, input invalidi e JS/PHP.
+
+
+<a id="compatibilita-numerica-pr258"></a>
+
+## Compatibilità numerica nell'uguaglianza — PR #258 (3 dicembre 2026)
+
+Stato: implementata e integrata in main, [PR #258](https://github.com/Spyryto/Mira/pull/258), commit di merge [2b945a3](https://github.com/Spyryto/Mira/commit/2b945a3de017bcd176eb84c5e2a7e5b41c3152c1), nella linea 0.108. Nessun nuovo numero di versione attribuito alla correzione.
+
+### Problema e riproduzione
+
+```mira
+empty: items = (length of: items) == 0;
+a = empty: [];
+b = empty: [1];
+```
+
+Risultati attesi: a = true, b = false; entrambi Boolean. `length of:`
+restituisce Integer, mentre il letterale 0 ha tipo Number. Prima della
+correzione il confronto falliva perché l'unificazione richiede tipi
+compatibili per identità, non semplicemente domini numerici comuni.
+
+### Tre relazioni distinte
+
+| Relazione | Responsabilità | Integer e Number |
+| --- | --- | --- |
+| unify | Risoluzione di variabili e uguaglianza dei tipi | Non unificabili come due tipi concreti distinti |
+| accept | Compatibilità direzionale nei confini tipizzati | Integer accettato come Number; non il contrario in generale |
+| comparableScalars | Compatibilità degli operandi di == e != | Ammessi simmetricamente |
+
+L'eventuale costruzione annotata di Integer a partire da Number richiede
+le prove o le guardie già previste; la comparabilità non costituisce una
+conversione o una prova di integrità.
+
+```mira
+count (Integer) = 2;
+amount (Number) = 2.0;
+same = count == amount;
+reverse = amount == count;
+different = count != 2.5;
+fraction = 2.5 == count;
+```
+
+| Espressione | Esito |
+| --- | --- |
+| same, reverse | true |
+| different | true |
+| fraction | false |
+| count == "2" | Errore di tipo |
+| false != count | Errore di tipo |
+| [count, 2] | Errore di unificazione della lista |
+| Meters == Seconds (valori di identità nominali distinte) | Errore di tipo |
+
+La lista è volutamente omogenea; il confronto non modifica la sua inferenza.
+Non si usa la rappresentazione sottostante per cancellare identità nominali.
+Anche il confronto tra un nominale numerico e un primitivo resta soggetto
+alla precedente regola di unificazione.
+
+### Implementazione ed emissione
+
+In [TypeChecker.hx](../src/mira/types/TypeChecker.hx), binary invoca
+comparableScalars per == e !=. Il helper esamina i tipi dopo prune:
+solo la coppia IntegerType/NumberType (nei due ordini) evita unify;
+tutti gli altri casi seguono unify e requireScalarEq come prima.
+Il predicato resta un vincolo statico chiuso, senza dizionari runtime.
+Binary e OperatorSection condividono la regola. Le informazioni di emissione
+già registrate in comparisonInputs vengono risolte dopo l'inferenza.
+
+JS conserva ===/!==, PHP checked usa il confronto numerico nativo per i
+tipi noti e conserva il fallback scalare precedente nei corpi polimorfici.
+Non vengono aggiunti cast, guardie, wrapper, nodi AST, dipendenze o nuovi
+percorsi negli emitter. Nessun nuovo lavoro runtime introdotto dalla
+correzione; non è stato eseguito un microbenchmark isolato del checker.
+
+### Inferenza e limiti deliberati
+
+I letterali numerici non annotati, compresi 0 e 42, mantengono Number.
+La policy della 0.53 conserva separatamente i fatti di intervallo e
+integrità; cambiarla globalmente altererebbe firme e inferenza di liste,
+record e funzioni. Non è stato introdotto un nuovo algoritmo di inferenza
+contestuale, di join numerico, di widening o di vincoli tra coppie generiche.
+
+Per esempio la firma inferita di `same: a, as: b = a == b;` resta
+`('a, 'a) -> Boolean where 'a: ScalarEq`. Le applicazioni passano
+attraverso le regole direzionali esistenti: non si garantisce che una
+funzione generica accetti sempre tipi misti in entrambi gli ordini.
+La compatibilità simmetrica documentata riguarda gli operatori quando i
+due tipi primitivi sono noti. Nessun nuovo narrowing da == o !=, nessuna
+uguaglianza strutturale e nessuna nuova politica per NaN/overflow.
+
+### Verifica e riproducibilità
+
+La regressione in [test/types.test.mjs](../test/types.test.mjs), test
+"scalar equality: primitive Integer and Number are comparable without
+unifying types", controlla i tipi, la lunghezza di liste vuote/non vuote,
+entrambi gli ordini, sezioni, parametri annotati, decimali, errori nominali,
+testo/Boolean e invarianti delle liste/chiamate. Esegue il programma
+generato su Node e PHP, in checked e checked + tree shaking, confrontando
+11 risultati booleani attesi.
+
+CI della PR #258, prima del merge: cinque workflow conclusi con successo:
+
+| Workflow | Evidenza |
+| --- | --- |
+| Compilatore Haxe, test e timing | [Run 47094552104](https://github.com/Spyryto/Mira/actions/runs/47094552104) |
+| Mira Studio PWA | [Run 47094552125](https://github.com/Spyryto/Mira/actions/runs/47094552125) |
+| Full-stack | [Run 47094552135](https://github.com/Spyryto/Mira/actions/runs/47094552135) |
+| Performance e knowledge profiling | [Run 47094552181](https://github.com/Spyryto/Mira/actions/runs/47094552181) |
+| SDK | [Run 47094552237](https://github.com/Spyryto/Mira/actions/runs/47094552237) |
+
+Per riprodurre: `npm run build` e
+`node --test --test-name-pattern="primitive Integer and Number" test/types.test.mjs`.
+In Studio: Laboratorio tipi, esempio di cardinalità, Controlla tipi;
+Compila checked JS/PHP per ispezionare l'emissione. Il notebook della
+PWA include questo documento. La CI verde della PR non equivale da sola
+a una verifica della pubblicazione Pages o a una prova formale generale.

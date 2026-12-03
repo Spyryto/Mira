@@ -3136,3 +3136,47 @@ test('explicit View contracts cross module interfaces without introducing a nomi
   assert.deepEqual(signature.parameters[0],signature.result);
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test('scalar equality: primitive Integer and Number are comparable without unifying types',()=>{
+  const source=[
+    'count (Integer) = 2;',
+    'number (Number) = 2.0;',
+    'empty: items = (length of: items) == 0;',
+    'not empty: items = 0 != (length of: items);',
+    'matches: n (Integer), value: x (Number) = n == x;',
+    'section = (count == number);',
+    'zero section = (_ == 0);',
+    'result = [(empty: []), (empty: [1]), (not empty: [1]), (count == number), (number == count), (count != 2.5), (2.5 == count), (matches: count, value: number), section, ((length of: []) >> zero section), ((length of: [1,2]) == 2.0)];'
+  ].join('\n');
+  const types=check(source);
+  assert.equal(types.count,'Integer');
+  assert.equal(types.number,'Number');
+  assert.equal(types.result,'[Boolean]');
+  assert.equal(check('zero = 0;').zero,'Number');
+  for(const bad of [
+    'n (Integer) = 2; bad = n == "2";',
+    'n (Integer) = 2; bad = false != n;',
+    'n (Integer) = 2; bad = [n, 2];',
+    'Meters :: Integer; Seconds :: Number; m (Meters) = 2; s (Seconds) = 2; bad = m == s;',
+    'Meters :: Integer; m (Meters) = 2; bad = m == 2;',
+    'Meters :: Number; m (Meters) = 2; n (Integer) = 2; bad = n != m;',
+    'take: n (Integer) = n; x (Number) = 2.5; bad = take: x;'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-mixed-equality-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    const expected=[true,false,true,true,true,true,false,true,true,true,true];
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(out.status,0,out.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),expected);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

@@ -30,7 +30,7 @@
   document.getElementById('cardinality-example').addEventListener('click',()=>{
     host.value='';
     modules.value='';
-    source.value='Result (T,E) :: Ok (T) | Err (E);\nSmall :: [Number] where (length of: _) >= 1 AND (length of: _) <= 3;\nraw = [1, 2];\nfirst (Small) = raw;\nexpanded = append: 3, to: first;\nnext (Small) = expanded;\nparse: xs ([Number]) = validate: (xs), as: (Small);\nresult = [(parse: [1]), (parse: [1, 2, 3, 4])];\n# Prova bad (Small) = append: 4, to: next;';
+    source.value='Result (T,E) :: Ok (T) | Err (E);\nSmall :: [Number] where (length of: _) >= 1 AND (length of: _) <= 3;\nraw = [1, 2];\nfirst (Small) = raw;\nexpanded = append: 3, to: first;\nnext (Small) = expanded;\nempty: items = (length of: items) == 0;\nempty list = empty: [];\nnonempty list = empty: raw;\ncount (Integer) = 2;\namount (Number) = 2.0;\nsame = count == amount;\ndifferent = 2.5 != count;\nparse: xs ([Number]) = validate: (xs), as: (Small);\nresult = [(parse: [1]), (parse: [1, 2, 3, 4])];\n# Prova bad (Small) = append: 4, to: next;';
     check();
   });
   document.getElementById('typed-style-example').addEventListener('click',()=>{
