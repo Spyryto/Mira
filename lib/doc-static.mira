@@ -76,10 +76,10 @@ doc graph (T, R): data (Doc Graph Projection (T, R)) -> Doc Block =
     original = data ~ graph;
     node label = data ~ nodeLabel;
     edge label = data ~ edgeLabel;
-    nodes = collect: (original ~ nodes), with: {n (Graph Node (T)) |
+    nodes = collect: (original ~ nodes), with: {n |
       make node: (node identifier: n), value: ((node payload: n) >> node label)
     };
-    edges = collect: (original ~ edges), with: {e (Graph Edge (R)) |
+    edges = collect: (original ~ edges), with: {e |
       make edge: (edge identifier: e), source: (edge source: e), target: (edge target: e), relation: ((e ~ relation) >> edge label)
     };
     GraphBlock: {caption: (data ~ caption), graph: (make graph: nodes, edges: edges),
