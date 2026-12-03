@@ -340,3 +340,7 @@ Nuove voci correnti (separate dal registro storico nell'evidence JSON):
 ## Aggiornamento 1 dicembre 2026
 
 - MOD-SAFE-01 [A, discussione 27 novembre] — Checked predefinito e `unsafe module Mia Nonna;` come eccezione locale. Formalizzare il confine pubblico (dimostrato vs promesso), non-contagiosità, import/riesportazioni, errori e parità JS/PHP; scegliere esplicitamente fra validazione a runtime e fiducia dichiarata. Migrare gli esempi legacy prima di ritirare le modalità globali. Decisione di direzione, sintassi proposta, implementazione assente. Vedi [decisioni](decisions.md#checked-predefinito-e-unsafe-module) e [progetto](module-design.md#checked-predefinito-e-moduli-unsafe). Voce successiva alla fotografia storica: non modifica il registro originale né le sue 71 questioni.
+
+## Aggiornamento SDK — 3 dicembre 2026
+
+SDK-01 [P] — candidata 0.108.1 PR #262: launcher, cache portabile, doctor, new, import fisici lib/ con fallback SDK; CI verde sulla revisione 92dd6af, non ancora integrazione confermata. SDK-02–08 [A/R] — resolver/provider automatici, Files/Paths, bridge ed effetti, editor, SQLite, configuratore scritto in Mira e packaging/WebView opzionale. Vedi [registro SDK e criteri di accettazione](sdk-desktop.md#9-roadmap-incrementale-e-definition-of-done). Collega APP-03, APP-04 e HOST senza sovrascrivere le questioni storiche; non confondere storage chiave-valore con filesystem generale.

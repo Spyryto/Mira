@@ -1073,6 +1073,13 @@ test('design notebook is generated from project documentation and available offl
   assert.match(read('type-lab.html'),/href="\.\/design-notes\.html"/);
   assert.ok(read('sw.js').includes("'./design-notes.html'"));
   assert.match(notebook,/Quaderno di progettazione/);
+  const sdk=notebook.split('id="notebook-13"')[1];
+  assert.ok(sdk);
+  assert.match(sdk,/Mira SDK e applicazioni desktop/);
+  assert.match(sdk,/<table><thead><tr><th scope="col">Capacità<\/th>/);
+  assert.match(sdk,/SDK-08/);
+  assert.ok(read('docs/index.html').includes('design-notes.html#notebook-13'));
+  assert.ok(read('reference-ui.js').includes('design-notes.html#notebook-13'));
   assert.match(notebook,/Moduli Mira — progetto concordato/);
   assert.match(notebook,/Stato: nucleo modulare, contratti indipendenti e impronte pubbliche implementati/);
   assert.match(notebook,/Direzione dopo la 0\.77/);

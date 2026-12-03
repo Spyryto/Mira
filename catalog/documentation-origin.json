@@ -136,6 +136,10 @@
     "docs/ci.md": {
       "kind": "ai_assisted",
       "note": "Consolidamento CI e misurazioni dei workflow documentati durante lo sviluppo assistito."
+    },
+    "docs/sdk-desktop.md": {
+      "kind": "ai_assisted",
+      "note": "Sintesi delle decisioni concordate con l'autore, dei sorgenti e della CI SDK, con roadmap esplicitamente distinta dall'implementazione."
     }
   },
   "generatedSections": {

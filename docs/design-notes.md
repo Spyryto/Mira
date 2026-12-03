@@ -813,3 +813,7 @@ conversione runtime nuova. È un incremento circoscritto, non una
 generalizzazione del subtyping o del sistema dei vincoli. I dettagli,
 gli esempi positivi/negativi, i limiti e le prove CI sono nel
 [manuale del type checker](type-checker.md#compatibilita-numerica-pr258).
+
+## SDK e desktop — direzione concordata il 3 dicembre 2026
+
+SDK leggero, runtime Node o PHP esistente, launcher senza percorsi manuali, import e provider automatici, nessuna configurazione JSON da scrivere a mano. Il compilatore distribuito può essere minificato; le librerie, gli adapter e il codice generato devono rimanere leggibili. Prima integrare Files/Paths e un bridge locale tipizzato e asincrono con l'editor Mira come caso reale, poi SQLite e configuratore Mira; WebView opzionale. [Capitolo SDK e applicazioni desktop](sdk-desktop.md) per architettura, comandi, stato 0.108.1, scelte e Definition of Done. Le proposte non sono feature implementate.

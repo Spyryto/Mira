@@ -146,18 +146,41 @@ copyFileSync(resolve(root,'lib/date/date-host.js'),resolve(destination,'date-hos
 
 // Publish the design notebook from the canonical Markdown documents. It uses a
 // deliberately small, escaped subset: headings, paragraphs and fenced code.
-const notebookPaths = ['docs/knowledge/trajectory.md', 'docs/core-library.md', 'docs/knowledge/README.md', 'docs/usage-index.md', 'docs/type-checker.md', 'docs/design-notes.md', 'docs/module-design.md', 'docs/decisions.md', 'docs/consolidation-089.md', 'docs/open-questions.md', 'docs/theme.md', 'docs/projection-editor.md', 'docs/ci.md'];
+const notebookPaths = ['docs/knowledge/trajectory.md', 'docs/core-library.md', 'docs/knowledge/README.md', 'docs/usage-index.md', 'docs/type-checker.md', 'docs/design-notes.md', 'docs/module-design.md', 'docs/decisions.md', 'docs/consolidation-089.md', 'docs/open-questions.md', 'docs/theme.md', 'docs/projection-editor.md', 'docs/ci.md', 'docs/sdk-desktop.md'];
 const notebook = notebookPaths.map((path,i) => '# NOTEBOOK_SECTION_'+i+'\n'+readFileSync(resolve(root,path),'utf8')).join('\n\n');
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const sections = [];
 let paragraph = [];
 let code = null;
 let codeLanguage='text';
+// SDK chapter has tables and lists; keep the historical notebook renderer
+// unchanged for the older chapters. Render this small Markdown subset safely.
+let sdkChapter=false;
+let sdkRows=[];
+let sdkItems=[];
+const sdkInline=text=>escape(text).replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>');
+function flushSdkBlocks(){
+  if(sdkRows.length){
+    const rows=sdkRows.map(row=>row.slice(1,-1).split('|').map(cell=>cell.trim()));
+    const header=rows.shift();
+    if(rows.length && rows[0].every(cell=>/^:?-{3,}:?$/.test(cell)))rows.shift();
+    sections.push('<div class="notebook-table"><table><thead><tr>'+header.map(cell=>'<th scope="col">'+sdkInline(cell)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+sdkInline(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>');
+    sdkRows=[];
+  }
+  if(sdkItems.length){sections.push('<ul>'+sdkItems.map(item=>'<li>'+sdkInline(item)+'</li>').join('')+'</ul>');sdkItems=[];}
+}
 function flushParagraph() {
   if (paragraph.length) sections.push('<p>' + escape(paragraph.join(' ')) + '</p>');
   paragraph = [];
 }
 for (const line of notebook.split('\n')) {
+  if(sdkChapter && code===null && /^\|.*\|$/.test(line)){
+    flushParagraph();if(sdkItems.length)flushSdkBlocks();sdkRows.push(line);continue;
+  }
+  if(sdkChapter && code===null && line.startsWith('- ')){
+    flushParagraph();if(sdkRows.length)flushSdkBlocks();sdkItems.push(line.slice(2));continue;
+  }
+  flushSdkBlocks();
   if (line.startsWith('```')) {
     if (code === null) { flushParagraph(); code = []; codeLanguage=line.slice(3).trim().toLowerCase(); }
     else { const lang=/^(mira|js|javascript|php|haxe|json|html|css)$/.test(codeLanguage)?codeLanguage:'text'; sections.push('<pre><code data-code-language="'+lang+'">' + escape(code.join('\n')) + '</code></pre>'); code = null; }
@@ -165,6 +188,7 @@ for (const line of notebook.split('\n')) {
   else if (line.startsWith('# NOTEBOOK_SECTION_')) {
     flushParagraph();
     const index=Number(line.slice('# NOTEBOOK_SECTION_'.length));
+    sdkChapter=notebookPaths[index]==='docs/sdk-desktop.md';
     sections.push('<div id="notebook-'+index+'"></div>');
   } else if (line.startsWith('# ') || line.startsWith('## ')) {
     flushParagraph();
@@ -173,9 +197,10 @@ for (const line of notebook.split('\n')) {
   } else if (!line.trim()) flushParagraph();
   else paragraph.push(line);
 }
+flushSdkBlocks();
 if (code !== null) throw Error('Unclosed code fence in design notebook');
 flushParagraph();
-writeFileSync(resolve(destination, 'design-notes.html'), '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mira · Quaderno di progettazione</title><link rel="stylesheet" href="styles.css"><style>.notebook{max-width:800px;margin:auto;padding:1rem;line-height:1.65}.notebook h2{margin-top:2rem;border-top:1px solid #718096;padding-top:1rem}.notebook pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;border:1px solid #718096;border-radius:.6rem}</style></head><body><main class="notebook"><a href="./index.html">← Mira Studio</a>' + '<nav aria-label="Indice del quaderno">'+notebookPaths.map((path,i)=>'<a href="#notebook-'+i+'">'+escape(path.slice(5))+'</a>').join(' · ')+'</nav>' + sections.join('\n') + '</main></body></html>');
+writeFileSync(resolve(destination, 'design-notes.html'), '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mira · Quaderno di progettazione</title><link rel="stylesheet" href="styles.css"><style>.notebook{max-width:800px;margin:auto;padding:1rem;line-height:1.65}.notebook h2{margin-top:2rem;border-top:1px solid #718096;padding-top:1rem} .notebook pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;border:1px solid #718096;border-radius:.6rem}.notebook-table{overflow-x:auto;margin:1rem 0}.notebook-table table{border-collapse:collapse;width:100%}.notebook-table th,.notebook-table td{text-align:left;vertical-align:top;padding:.55rem;border-bottom:1px solid #718096}.notebook-table th{font-weight:bold}</style></head><body><main class="notebook"><a href="./index.html">← Mira Studio</a>' + '<nav aria-label="Indice del quaderno">'+notebookPaths.map((path,i)=>'<a href="#notebook-'+i+'">'+escape(path.slice(5))+'</a>').join(' · ')+'</nav>' + sections.join('\n') + '</main></body></html>');
 
 // Bundle the canonical GUI library in the benchmark source generator.
 // No separate fetch: the lab works offline and from a local file URL.
