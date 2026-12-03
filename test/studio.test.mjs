@@ -3082,7 +3082,11 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
  let deepest='(Heading: "Bottom")';
  for(let i=5;i>=1;i--)deepest=section('Level '+i,[deepest]);
  const nested=header+'['+section(attack,['(Group: ['+section('Child',[]) +'])',deepest])+'];';
- for(const src of [example,hostile,nested,'import "lib/doc-static.mira"; result = render document: [];']){
+ const safeUrl='https://example.org/path?a=1&b="x"';
+ const unsafeUrls=['javascript:alert(1)','data:text/html,x','//example.org','http://example.org','https://','https://example.org\\path','https://example.org\n/path','https://user@example.org',' https://example.org'];
+ const link=(url,label)=>'(ExternalLink: {label: '+JSON.stringify(label)+', url: '+JSON.stringify(url)+'})';
+ const inline=header+'[(RichParagraph: [(Plain: '+JSON.stringify(attack)+'), (Strong: [(Emphasis: [(InlineCode: '+JSON.stringify(attack)+')])]), '+link(safeUrl,attack)+','+unsafeUrls.map(url=>link(url,'blocked')).join(',')+'])];';
+ for(const src of [example,hostile,nested,inline,'import "lib/doc-static.mira"; result = render document: [];']){
   const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
   const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
   assert.equal(js.ok,true,js.message);
@@ -3097,6 +3101,13 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
    assert.equal(html.split(escaped).length-1,6);
    assert.doesNotMatch(html,/<script\b/);
    assert.ok(html.includes('<pre><code>'));
+  }else if(src===inline){
+   const escaped=docStaticHost['doc escape:'](attack);
+   assert.ok(html.includes('<strong><em><code>'+escaped+'</code></em></strong>'));
+   assert.ok(html.includes('<a href="https://example.org/path?a=1&amp;b=&quot;x&quot;">'+escaped+'</a>'));
+   assert.equal([...html.matchAll(/<a href=/g)].length,1);
+   assert.equal(html.split('blocked').length-1,unsafeUrls.length);
+   assert.doesNotMatch(html,/<script\b/);
   }else if(src===nested){
    assert.ok(html.includes('<h3>'+docStaticHost['doc escape:'](attack)+'</h3>'));
    assert.ok(html.includes('<div class="mira-doc-group"><section class="mira-doc-section"><h4>Child</h4></section></div>'));
@@ -3111,7 +3122,7 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
    assert.equal([...html.matchAll(/<li>/g)].length,3);
   }else assert.equal(html,'');
  }
- for(const src of ['result = render document: [1];','result = Heading: 2;','result = Summary: [{heading: "x", body: "y"}];','result = Section: {heading: "x", blocks: [1]};','result = Group: [1];']){
+ for(const src of ['result = render document: [1];','result = Heading: 2;','result = Summary: [{heading: "x", body: "y"}];','result = Section: {heading: "x", blocks: [1]};','result = Group: [1];','result = RichParagraph: [(Heading: "x")];','result = Strong: [1];','result = ExternalLink: {label: "x", url: 1};']){
   const checked=bridge.compile('import "lib/doc-static.mira"; '+src,'js',docStaticManifest,false,modules,true);
   assert.equal(checked.ok,false,src);
  }

@@ -9,6 +9,15 @@ document ([Doc Block]) = [
     {heading: "Compile time first", body: "HTML prodotto durante la build.", note: "Nessun runtime per il contenuto statico."},
     {heading: "Portabilità", body: "Stesso renderer per JavaScript e PHP.", note: "Due primitive native per il testo."}
   ],
+  RichParagraph: [
+    Plain: "Il modello distingue ",
+    Strong: [Plain: "struttura", Emphasis: [Plain: " e contenuto"]],
+    Plain: ". Anche ",
+    InlineCode: "Doc Inline",
+    Plain: " è un tipo Mira. ",
+    ExternalLink: {label: "Repository Mira", url: "https://github.com/Spyryto/Mira"},
+    Plain: "."
+  ],
   Code: "result = 2 < 3;",
   Section: {
     heading: "Struttura gerarchica",

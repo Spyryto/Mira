@@ -1,8 +1,17 @@
 # Static document algebra. Ordinary values only; no raw HTML constructor.
+# Inline content has no block constructors or arbitrary markup.
+Doc Inline ::
+    Plain (Text)
+  | Strong ([Doc Inline])
+  | Emphasis ([Doc Inline])
+  | InlineCode (Text)
+  | ExternalLink ({label: Text, url: Text});
+
 Doc Summary Item := {heading: Text, body: Text, note: Text};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
+  | RichParagraph ([Doc Inline])
   | Code (Text)
   | Summary ([Doc Summary Item])
   | Section ({heading: Text, blocks: [Doc Block]})
@@ -15,7 +24,24 @@ doc heading tag: level (Number) -> Text =
 doc heading: caption (Text), level: level (Number) -> Text =
   doc join: ["<", (doc heading tag: level), ">", (doc escape: caption), "</", (doc heading tag: level), ">"];
 
-# Host operations are deliberately limited to text primitives.
+# Link labels are plain text: nested anchors are not representable.
+# Unsupported URL syntax degrades to a visible, non-clickable label.
+render external link: link ({label: Text, url: Text}) -> Text =
+  if (doc https allowed: (link ~ url)) then (doc join: [
+    "<a href=\"", (doc escape: (link ~ url)), "\">",
+    (doc escape: (link ~ label)), "</a>"
+  ]) else (doc escape: (link ~ label));
+
+render doc inline: item (Doc Inline) -> Text =
+  match: item {
+    plain: {content | doc escape: content},
+    strong: {items | doc join: ["<strong>", (doc join: (collect: items, with: (render doc inline: _))), "</strong>"]},
+    emphasis: {items | doc join: ["<em>", (doc join: (collect: items, with: (render doc inline: _))), "</em>"]},
+    inlineCode: {source | doc join: ["<code>", (doc escape: source), "</code>"]},
+    externalLink: {link | render external link: link}
+  };
+
+# Host operations are deliberately limited to text and URL policy.
 render summary item: item (Doc Summary Item), level: level (Number) -> Text =
   doc join: [
     "<li><span class=\"symbol\" aria-hidden=\"true\">•</span><div>",
@@ -28,6 +54,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
     paragraph: {content | doc join: ["<p>", (doc escape: content), "</p>"]},
+    richParagraph: {items | doc join: ["<p>", (doc join: (collect: items, with: (render doc inline: _))), "</p>"]},
     code: {source | doc join: ["<pre><code>", (doc escape: source), "</code></pre>"]},
     summary: {items | doc join: [
       "<div class=\"panel\"><ul class=\"summary\">",
