@@ -3,8 +3,8 @@ import {EditorState,RangeSetBuilder} from '@codemirror/state';
 import {EditorView,Decoration,ViewPlugin,hoverTooltip,keymap} from '@codemirror/view';
 import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from '@codemirror/autocomplete';
 import {setDiagnostics} from '@codemirror/lint';
-import {diagnosticPath,diagnosticRange} from './diagnostic-location.js';
-import {indentWithTab,indentMore,indentLess,undo,redo} from '@codemirror/commands';
+import {diagnosticPath,diagnosticRange,optionalAccessEdit} from './diagnostic-location.js';
+import {indentWithTab,indentMore,indentLess,undo,redo,isolateHistory} from '@codemirror/commands';
 import {openSearchPanel} from '@codemirror/search';
 import {indentUnit} from '@codemirror/language';
 import {tokenizeMira} from '../syntax-highlight.js';
@@ -17,7 +17,7 @@ import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolba
 import {studioNavigation,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
 import {fieldContext,fieldRows,formatSchema} from './field-context.js';
-import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
+import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals,editor_diagnostic_advice__proof} from '../../dist/ide/editor-services.js';
 
 import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,importSource,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
 import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
@@ -320,7 +320,21 @@ fontSelect.onchange=()=>{
  applyCodeFont(Number(fontSelect.value));
  try{localStorage.setItem(fontStorageKey,fontSelect.value);}catch{}
 };
+let fixSerial=0,pendingFix=null,fixWorker=null,fixDeadline=null;
+function stopFixWorker(){
+ clearTimeout(fixDeadline);fixDeadline=null;
+ if(fixWorker)fixWorker.terminate();
+ fixWorker=null;
+}
+function resetDiagnosticFix(){
+ stopFixWorker();pendingFix=null;
+ $('diagnostic-fix-verify').disabled=false;
+ $('diagnostic-fix-apply').hidden=true;$('diagnostic-fix-apply').onclick=null;
+ $('diagnostic-fix-status').textContent='';
+}
 function clearDiagnosticReport(){
+ resetDiagnosticFix();$('diagnostic-fix').hidden=true;$('diagnostic-fix-verify').onclick=null;
+ const advice=$('diagnostic-advice');advice.textContent='';advice.hidden=true;
  const jump=$('diagnostic-jump');jump.hidden=true;jump.onclick=null;
  const details=$('diagnostic-details');details.hidden=true;details.open=false;
  $('diagnostic-json').textContent='';$('diagnostic-copy-status').textContent='';
@@ -343,11 +357,68 @@ function bindDiagnosticJump(button,location,revision,label){
  };
  return true;
 }
+// A candidate is never applied on the basis of a stale checker result.
+function currentFix(f){
+ return pendingFix===f&&f.revision===session.revision&&f.path===workspace.active&&
+  f.source===editor.state.doc.toString()&&f.host===hostJson()&&f.modules===moduleJson()&&f.target===session.target;
+}
+function offerDiagnosticFix(d,revision){
+ if(d.kind!=='optional_field_access'||diagnosticPath(d,workspace.active,workspace.files,logical)!==workspace.active)return;
+ const panel=$('diagnostic-fix'),verify=$('diagnostic-fix-verify'),apply=$('diagnostic-fix-apply'),status=$('diagnostic-fix-status');
+ panel.hidden=false;
+ verify.onclick=()=>{
+  const f={request:++fixSerial,revision,path:workspace.active,source:editor.state.doc.toString(),host:hostJson(),modules:moduleJson(),target:session.target,d};
+  if(revision!==session.revision)return;
+  resetDiagnosticFix();pendingFix=f;verify.disabled=true;apply.hidden=true;status.textContent='Verifica della proposta…';
+  // Isolate speculative work from the live diagnostic/completion worker.
+  const failed=message=>{
+   if(pendingFix!==f)return;
+   resetDiagnosticFix();status.textContent=message;
+  };
+  try{
+   const current=new Worker('./ide-analysis-worker.js');fixWorker=current;
+   current.onmessage=({data})=>{if(fixWorker===current)receiveFix(data);};
+   current.onerror=event=>{event.preventDefault();failed('Verifica non disponibile: errore del worker.');};
+   current.onmessageerror=()=>failed('Verifica non disponibile: risposta del worker non leggibile.');
+   fixDeadline=setTimeout(()=>failed('Verifica interrotta: tempo limite superato.'),10000);
+   current.postMessage({kind:'fix-tokens',revision,request:f.request,source:f.source});
+  }catch{failed('Verifica non disponibile: impossibile avviare il worker.');}
+ };
+}
+function receiveFix(data){
+ const f=pendingFix;
+ if(!f||data.request!==f.request||data.revision!==f.revision)return;
+ const verify=$('diagnostic-fix-verify'),apply=$('diagnostic-fix-apply'),status=$('diagnostic-fix-status');
+ if(!currentFix(f)){resetDiagnosticFix();status.textContent='Proposta non più attuale.';return;}
+ function rejected(){resetDiagnosticFix();status.textContent='Nessuna correzione verificata per questo sorgente.';}
+ if(data.kind==='fix-tokens'){
+  if(!data.tokens.ok)return rejected();
+  try{f.edit=optionalAccessEdit(editor.state.doc,f.d,JSON.parse(data.tokens.output));}catch{return rejected();}
+  if(!f.edit)return rejected();
+  const {from,to,insert}=f.edit;
+  const source=f.source.slice(0,from)+insert+f.source.slice(to);
+  fixWorker.postMessage({kind:'fix-check',revision:f.revision,request:f.request,source,target:f.target,host:f.host,modules:f.modules});
+  return;
+ }
+ if(data.kind!=='fix-check')return rejected();
+ stopFixWorker();verify.disabled=false;
+ if(!data.ok)return rejected();
+ status.textContent='Proposta verificata dal compilatore ('+f.target+'): sostituisci ~ con ~?. Il risultato diventa un Option; verifica che sia quello desiderato.';
+ apply.hidden=false;
+ apply.onclick=()=>{
+  if(!currentFix(f)){apply.hidden=true;status.textContent='Proposta non più attuale.';return;}
+  editor.dispatch({changes:f.edit,annotations:isolateHistory.of('full')});editor.focus();
+ };
+}
 function showDiagnosticReport(d,revision){
  if(!d)return;
  const details=$('diagnostic-details'),json=$('diagnostic-json');
  // Keep the compiler payload intact, without inferred metadata or source.
  json.textContent=JSON.stringify(d,null,2);details.hidden=false;
+ const advice=$('diagnostic-advice');
+ const hints=editor_diagnostic_advice__proof(typeof d.kind==='string'?d.kind:'',typeof d.proof==='string'?d.proof:'');
+ advice.textContent=hints.join(' ');advice.hidden=!hints.length;
+ offerDiagnosticFix(d,revision);
  const locations=$('diagnostic-locations');
  const destinations=[];
  if(d.expression)destinations.push({location:{...d.expression,file:d.file},label:'Seleziona espressione:'});
@@ -627,7 +698,7 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
   current.onerror=()=>finishExecution(current,false,'Errore durante l’esecuzione.','');
   current.postMessage({code:built.output,locations:built.locations,resultBinding:built.resultBinding??null});
  }
- $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);saveBuildOptions();detachExecution();renderBuild();};
+ $('build-target').onchange=()=>{session=ide_choose_target__in($('build-target').value,session);saveBuildOptions();resetDiagnosticFix();detachExecution();renderBuild();};
  $('gui-host').onchange=()=>{session=ide_choose_gui__in($('gui-host').checked,session);saveBuildOptions();fieldCache=null;scopeCache=null;lastValid=[];inspected=[];validRevision=-1;$('symbols').replaceChildren();analyze(editor);};
  window.addEventListener('message',event=>{
   if(!previewFrame||event.source!==previewFrame.contentWindow||typeof event.data?.type!=='string'||!event.data.type.startsWith('mira-ui:'))return;

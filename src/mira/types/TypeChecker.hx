@@ -195,12 +195,16 @@ class TypeChecker {
 
     function fresh():Type return Variable(nextId++);
 
-    function fail(message:String):Dynamic {
-        throw new MiraError("Type check: " + message, origin, "type_error");
+    function fail(message:String, ?kind:String, ?details:Dynamic):Dynamic {
+        final error = new MiraError("Type check: " + message, origin, "type_error");
+        if (kind != null) error.diagnostic.kind = kind;
+        if (details != null) error.diagnostic.details = details;
+        throw error;
     }
 
     function numericFailure(message:String,proof:NumericProof,?reason:String):Dynamic {
         final error = new MiraError("Type check: " + message, origin, "type_error");
+        error.diagnostic.kind = "constraint_proof_failure";
         error.diagnostic.proof = proof == Violated ? "violated" : "unknown";
         error.diagnostic.reason = reason;
         throw error;
@@ -238,7 +242,7 @@ class TypeChecker {
             default:
         }
         if (rigid.exists(id)) fail("Cannot specialize explicit type parameter " + show(Variable(id)) + " to " + show(type));
-        if (occurs(id,type)) fail("infinite type");
+        if (occurs(id,type)) fail("infinite type","infinite_type");
         if (lacks.exists(id)) constrainRow(type,lacks.get(id));
         if (scalarEq.exists(id)) requireScalarEq(type);
         if (guiState.exists(id)) requireGuiState(type);
@@ -270,14 +274,14 @@ class TypeChecker {
             case [IntegerType,IntegerType] | [NumberType, NumberType] | [TextType,TextType] | [BooleanType,BooleanType]:
             case [ListType(x),ListType(y)]: unify(x,y);
             case [FunctionType(xs,x),FunctionType(ys,y)]:
-                if (xs.length != ys.length) fail("function arity mismatch");
+                if (xs.length != ys.length) fail("function arity mismatch","arity_mismatch",{expectedArity:xs.length,actualArity:ys.length});
                 for (i in 0...xs.length) unify(xs[i],ys[i]);
                 unify(x,y);
             case [RecordType(_, _),RecordType(_, _)]: unifyRecords(left,right);
             case [OptionalRecordType(ar,ao),OptionalRecordType(br,bo)]:
                 unifyRecords(RecordType(ar,null),RecordType(br,null));
                 unifyRecords(RecordType(ao,null),RecordType(bo,null));
-            default: fail("expected " + show(left) + ", got " + show(right));
+            default: fail("expected " + show(left) + ", got " + show(right),"type_mismatch",{expectedType:show(left),actualType:show(right)});
         }
     }
 
@@ -335,7 +339,7 @@ class TypeChecker {
         final keys = [for (key in required.keys()) key];
         keys.sort(Reflect.compare);
         for (key in keys) {
-            if (!available.exists(key)) fail("missing record field " + key);
+            if (!available.exists(key)) fail("missing record field " + key,"missing_field",{field:key});
             accept(required.get(key),available.get(key));
         }
     }
@@ -360,12 +364,12 @@ class TypeChecker {
         final requiredKeys = [for (key in required.keys()) key];
         requiredKeys.sort(Reflect.compare);
         for (key in requiredKeys)
-            if (!present.exists(key)) fail("missing required record field " + key);
+            if (!present.exists(key)) fail("missing required record field " + key,"missing_field",{field:key});
         final keys = [for (key in present.keys()) key].concat([for (key in maybe.keys()) key]);
         keys.sort(Reflect.compare);
         for (key in keys) {
             final expected = required.exists(key) ? required.get(key) : optional.get(key);
-            if (expected == null) fail("unknown record field " + key);
+            if (expected == null) fail("unknown record field " + key,"unknown_field",{field:key});
             unify(expected,present.exists(key) ? present.get(key) : maybe.get(key));
         }
     }
@@ -460,7 +464,7 @@ class TypeChecker {
     function proveInteger(actual:Type,expr:Null<Expr>):Void {
         final known = NumericRange.ofType(prune(actual));
         if (known == null) {
-            fail("expected Integer, got " + show(actual));
+            fail("expected Integer, got " + show(actual),"type_mismatch",{expectedType:"Integer",actualType:show(actual)});
             return;
         }
         final fact = expr == null ? null : ranges.get(expr);
@@ -607,8 +611,8 @@ class TypeChecker {
         final missingY = [for (key in onlyY.keys()) key];
         missingX.sort(Reflect.compare);
         missingY.sort(Reflect.compare);
-        if (x.tail == null && missingY.length > 0) fail("missing record field " + missingY[0]);
-        if (y.tail == null && missingX.length > 0) fail("missing record field " + missingX[0]);
+        if (x.tail == null && missingY.length > 0) fail("missing record field " + missingY[0],"missing_field",{field:missingY[0]});
+        if (y.tail == null && missingX.length > 0) fail("missing record field " + missingX[0],"missing_field",{field:missingX[0]});
         if (x.tail == null && y.tail == null) return;
         if (x.tail == null) {
             unify(y.tail,recordType(onlyX,null));
@@ -808,7 +812,7 @@ class TypeChecker {
         // Explicit GUI capability; only a static root-state View.
         if (hasGui && name == "native slot:" && host.selectors.indexOf(name) >= 0 && !host.types.exists(name))
             return FunctionType([TextType],GuiTypes.view(GuiTypes.root()));
-        if (!host.types.exists(name)) return fail("host type signature required: " + name);
+        if (!host.types.exists(name)) return fail("host type signature required: " + name,"missing_host_signature",{name:name});
         // Each reference instantiates the immutable host template independently.
         // Manifest variable IDs are negative; inference allocates nonnegative IDs.
         return instantiate(host.types.get(name));
@@ -817,11 +821,11 @@ class TypeChecker {
     function projection(record:Type,key:String):Type {
         switch (representation(record)) {
             case StructuralType(_,fields):
-                if (!fields.exists(key)) return fail("missing record field " + key);
+                if (!fields.exists(key)) return fail("missing record field " + key,"missing_field",{field:key});
                 return fields.get(key);
             case OptionalRecordType(required,optional):
-                if (optional.exists(key)) return fail("optional record field may be absent: " + key);
-                if (!required.exists(key)) return fail("missing record field " + key);
+                if (optional.exists(key)) return fail("optional record field may be absent: " + key,"optional_field_access",{field:key});
+                if (!required.exists(key)) return fail("missing record field " + key,"missing_field",{field:key});
                 return required.get(key);
             default:
                 final value = fresh();
@@ -833,7 +837,7 @@ class TypeChecker {
     function call(type:Type,args:Array<Type>):Type {
         switch (prune(type)) {
             case FunctionType(parameters,result):
-                if (parameters.length != args.length) fail("function arity mismatch");
+                if (parameters.length != args.length) fail("function arity mismatch","arity_mismatch",{expectedArity:parameters.length,actualArity:args.length});
                 for (i in 0...args.length) accept(parameters[i],args[i]);
                 return result;
             default:
@@ -947,7 +951,7 @@ class TypeChecker {
                 keys.sort(Reflect.compare);
                 for (key in keys) {
                     final expected = required.exists(key) ? required.get(key) : optional.get(key);
-                    if (expected == null) return fail("unknown record field " + key);
+                    if (expected == null) return fail("unknown record field " + key,"unknown_field",{field:key});
                     unify(expected,changes.fields.get(key));
                 }
                 return base;
@@ -1226,10 +1230,10 @@ class TypeChecker {
         return switch (visibility.view(TypeTemplates.unfold(representation(input)),moduleOwner,prune)) {
             case SumType(name,alternatives,arguments):
                 for (tag in tags) if (!alternatives.exists(tag))
-                    fail("Unknown match alternative " + tag + " for " + name);
+                    fail("Unknown match alternative " + tag + " for " + name,"unknown_match_alternative",{sumType:name,alternative:tag});
                 final missing = [for (tag in alternatives.keys()) if (tags.indexOf(tag) < 0) tag];
                 missing.sort(Reflect.compare);
-                if (missing.length > 0) fail("Non-exhaustive match for " + name + ": missing " + missing.join(", "));
+                if (missing.length > 0) fail("Non-exhaustive match for " + name + ": missing " + missing.join(", "),"non_exhaustive_match",{sumType:name,missingAlternatives:missing});
                 if (scalarMatches != null && scalarEncodings.exists(name)) {
                     final codes = scalarEncodings.get(name);
                     scalarMatches.set(expr,[for (tag in tags) codes.get(tag)]);

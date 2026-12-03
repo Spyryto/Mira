@@ -915,7 +915,7 @@ test('browser checker reports structured expression locations and imported files
   const bad=bridge.check('x = 1;\ny = x + "a";');
   assert.equal(bad.ok,false);
   assert.deepEqual(JSON.parse(JSON.stringify(bad.diagnostic)),{
-    code:'type_error',message:'Type check: expected Number, got Text',file:null,line:2,column:7,endLine:2,endColumn:8,
+    code:'type_error',kind:'type_mismatch',details:{expectedType:'Number',actualType:'Text'},message:'Type check: expected Number, got Text',file:null,line:2,column:7,endLine:2,endColumn:8,
     expression:{line:2,column:5,endLine:2,endColumn:12}
   });
   const missing=bridge.check('import "broken.mira";\na = 1;',null,JSON.stringify({'broken.mira':'f: x = x + "a";'}));
@@ -963,6 +963,30 @@ test('explicit annotation failures preserve both annotation and value locations'
     assert.equal(checked.ok,false);
     assert.deepEqual(JSON.parse(JSON.stringify(checked.diagnostic)),JSON.parse(JSON.stringify(composite.diagnostic)));
   }
+});
+
+test('semantic diagnostic kinds are produced by actual checking, not message parsing',()=>{
+  const cases=[
+    ['x (Text) = 1;', 'type_mismatch', {expectedType:'Text',actualType:'Number'}],
+    ['Style :: {padding?: Number}; a (Style) = {}; result = a ~ padding;', 'optional_field_access', {field:'padding'}],
+    ['Style :: {padding?: Number}; a (Style) = {extra: 1};', 'unknown_field', {field:'extra'}],
+    ['x (Integer) = 3 / 2;', 'constraint_proof_failure', undefined]
+  ];
+  for(const [source,kind,details] of cases){
+    const checked=bridge.check(source);
+    assert.equal(checked.ok,false,source);
+    assert.equal(checked.diagnostic.code,'type_error',source);
+    assert.equal(checked.diagnostic.kind,kind,source);
+    assert.deepEqual(JSON.parse(JSON.stringify(checked.diagnostic.details??null)),details??null,source);
+    for(const target of ['js','php']){
+      const compiled=bridge.compile(source,target,null,false,null,true);
+      assert.equal(compiled.ok,false,source);
+      assert.deepEqual(JSON.parse(JSON.stringify(compiled.diagnostic)),JSON.parse(JSON.stringify(checked.diagnostic)),source);
+    }
+  }
+  const syntax=bridge.check('x = @;');
+  assert.equal(syntax.diagnostic.code,'source_error');
+  assert.equal(syntax.diagnostic.kind,undefined);
 });
 
 test('typed host signatures are available in Studio and keep diagnostics',()=>{

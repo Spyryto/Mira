@@ -38,3 +38,25 @@ editor visible: locals ([Suggestion]), globals: globals ([Suggestion]) -> [Sugge
   fold: (select: globals, with: {global (Suggestion) |
     NOT (fold: locals, with: {found (Boolean), binding (Suggestion) | found OR ((binding ~ label) == (global ~ label))}, from: false)}),
     with: {items ([Suggestion]), item (Suggestion) | append: item, to: items}, from: locals;
+
+
+# Advice is a presentation policy, not a second type checker. The compiler
+# supplies the kind and proof. Unknown categories deliberately give no advice.
+Diagnostic Hint :: {kind: Text, message: Text};
+diagnostic hints ([Diagnostic Hint]) = [
+  {kind: "type_mismatch", message: "Confronta i tipi coinvolti e il contratto della funzione. Verifica quale valore o annotazione rappresenta l'intenzione del programma."},
+  {kind: "arity_mismatch", message: "Confronta i parametri della firma con gli argomenti effettivi. Verifica anche il numero di parametri dei blocchi."},
+  {kind: "missing_field", message: "Verifica che il record fornisca il campo richiesto dal contratto."},
+  {kind: "unknown_field", message: "Confronta il campo con quelli dichiarati nello schema del record."},
+  {kind: "optional_field_access", message: "Il campo potrebbe essere assente. Valuta l'accesso sicuro ~? e gestisci entrambe le alternative di Option, se dichiarato."},
+  {kind: "missing_host_signature", message: "Dichiara nel contratto host una firma coerente con la capability effettiva."},
+  {kind: "infinite_type", message: "Verifica le applicazioni ricorsive e le auto-applicazioni che richiedono un tipo contenente sé stesso."},
+  {kind: "unknown_match_alternative", message: "Confronta le alternative del match con i costruttori del tipo somma."},
+  {kind: "non_exhaustive_match", message: "Gestisci tutte le alternative mancanti indicate dalla diagnostica."}
+];
+
+editor diagnostic advice: kind (Text), proof: proof (Text) -> [Text] =
+  if (kind == "constraint_proof_failure") then
+    (if (proof == "violated") then ["Il compilatore ha dimostrato una violazione del vincolo. Riesamina il valore o il vincolo previsto dal dominio."]
+    else (if (proof == "unknown") then ["Il vincolo non è dimostrato staticamente. Fornisci una prova sufficiente oppure valuta una validazione esplicita, se supportata per questo tipo."] else []))
+  else (collect: (select: diagnostic hints, with: {hint (Diagnostic Hint) | hint ~ kind == kind}), with: {hint (Diagnostic Hint) | hint ~ message});
