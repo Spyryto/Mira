@@ -136,6 +136,12 @@ try{
  assert.ok(await plainDoc.locator('#semantic-inspector').isHidden());
  assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
  assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
+ const staticDoc=plainDoc.locator('#static-document');
+ assert.equal(await staticDoc.locator(':scope > h3').textContent(),'Un documento è un valore');
+ assert.equal(await staticDoc.locator('ul.summary > li').count(),3);
+ assert.equal(await staticDoc.locator('pre code').textContent(),'result = 2 < 3;');
+ assert.equal(await staticDoc.locator('script').count(),0);
+ assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();
  const code=plainDoc.locator('#checkpoint-source');
  assert.equal(await code.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint.mira'),'utf8'));

@@ -3069,3 +3069,37 @@ test('semantic declaration navigation uses source identity rather than spelling'
  assert.ok(imported&&imported.declaration.file!==null);
  assert.doesNotMatch(renderSemanticCode(external,foreign,{idPrefix:'external'}),/href="#/);
 });
+
+test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
+ const library=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
+ const modules=JSON.stringify({'lib/doc-static.mira':library});
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ const attack='<script>alert("x")</script> & \' 🎸';
+ const hostile='import "lib/doc-static.mira";\nresult = render document: [(Heading: '+JSON.stringify(attack)+'), (Paragraph: '+JSON.stringify(attack)+'), (Code: '+JSON.stringify(attack)+'), (Summary: [{heading: '+JSON.stringify(attack)+', body: '+JSON.stringify(attack)+', note: '+JSON.stringify(attack)+'}])];';
+ for(const src of [example,hostile,'import "lib/doc-static.mira"; result = render document: [];']){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  const html=runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho $result;';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);
+  assert.equal(html,executed.stdout);
+  if(src===hostile){
+   const escaped=docStaticHost['doc escape:'](attack);
+   assert.equal(html.split(escaped).length-1,6);
+   assert.doesNotMatch(html,/<script\b/);
+   assert.ok(html.includes('<pre><code>'));
+  }else if(src===example){
+   assert.match(html,/<h3>Un documento è un valore<\/h3>/);
+   assert.match(html,/<pre><code>result = 2 &lt; 3;<\/code><\/pre>/);
+   assert.equal([...html.matchAll(/<li>/g)].length,3);
+  }else assert.equal(html,'');
+ }
+ for(const src of ['result = render document: [1];','result = Heading: 2;','result = Summary: [{heading: "x", body: "y"}];']){
+  const checked=bridge.compile('import "lib/doc-static.mira"; '+src,'js',docStaticManifest,false,modules,true);
+  assert.equal(checked.ok,false,src);
+ }
+});

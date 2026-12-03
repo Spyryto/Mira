@@ -70,7 +70,7 @@
 <h1>Mira Doc</h1>
 <p>Un linguaggio ricco per documenti leggibili, con un runtime povero. Componenti statici e dinamici nello stesso documento, dati ed evidenze separati dalla presentazione.</p>
 <p class="meta">Proposta del 2 dicembre 2026 · redazione assistita da IA · specimen statico HTML/CSS; laboratorio reattivo compilato da Mira durante la build.</p>
-<nav aria-label="Indice"><a href="#architettura">Architettura</a><a href="#componenti">Componenti</a><a href="#esempio">Esempio Mira</a><a href="#laboratorio">Laboratorio</a><a href="#contratto">Contratto</a><a href="#roadmap">Roadmap</a></nav>
+<nav aria-label="Indice"><a href="#architettura">Architettura</a><a href="#componenti">Componenti</a><a href="#statico">Renderer statico</a><a href="#esempio">Esempio Mira</a><a href="#laboratorio">Laboratorio</a><a href="#contratto">Contratto</a><a href="#roadmap">Roadmap</a></nav>
 
 <section id="architettura">
 <h2>1. Un modello, tre modalità</h2>
@@ -119,6 +119,13 @@
 </tbody></table></div></details>
 </section>
 
+<section id="statico">
+<h2>Renderer statico · primo modello reale</h2>
+<p>Questa sezione è generata da un valore Mira di tipo <code>[Doc Block]</code>. Le alternative del tipo somma determinano la struttura HTML; il testo viene sempre escapato. La build esegue il renderer compilato in JavaScript e verifica anche la compilazione PHP. Non viene caricato alcun runtime per questi blocchi.</p>
+<div id="static-document"><!-- MIRA_STATIC_DOCUMENT --></div>
+<p class="meta">Primo incremento: titoli di livello 3, paragrafi, codice e riepiloghi con icona fissa. Gerarchia ricorsiva, inline, link, grafici e riferimenti sono incrementi successivi. Non è un sanitizzatore per HTML arbitrario.</p>
+<p><a href="static-example.mira">Sorgente del documento</a> · <a href="doc-static.mira">Modello e renderer Mira</a></p>
+</section>
 <section id="esempio">
 <h2>3. Come vorrei scrivere un documento in Mira</h2>
 <p><strong>API proposta, non ancora compilabile:</strong> normali funzioni e dati Mira, senza nuova sintassi. I componenti composti come Summary, Decision e Benchmark sono funzioni della libreria, non nuovi costruttori del compilatore.</p>
