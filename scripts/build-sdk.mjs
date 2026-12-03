@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 const {version}=JSON.parse(fs.readFileSync('package.json','utf8'));
-const files={};
+// Feature marker: newer launchers can still invoke older SDK compilers.
+const files={'sdk-library-root.txt':'Supports --sdk-root for bundled legacy library imports.\n'};
 function file(source,target){files[target]=fs.readFileSync(source,'utf8');}
 function directory(source,target){for(const entry of fs.readdirSync(source,{withFileTypes:true})){const s=path.join(source,entry.name),t=target+'/'+entry.name;if(entry.isDirectory())directory(s,t);else if(entry.isFile())file(s,t);}}
 file('dist/mira.cjs','compiler/mira.cjs');

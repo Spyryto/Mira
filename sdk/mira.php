@@ -46,7 +46,9 @@ function launch(array $command,bool $capture=false): string {
 function compileSource(string $source,string $target,string $manifest): string {
   global $root;
   $file=realpath($source);if($file===false)throw new RuntimeException('Source missing');
-  return launch([PHP_BINARY,"$root/compiler/php/index.php",$file,$target,'--host',"$root/$manifest",'--sdk-root',$root],true);
+  $args=[PHP_BINARY,"$root/compiler/php/index.php",$file,$target,'--host',"$root/$manifest"];
+  if(is_file("$root/sdk-library-root.txt"))array_push($args,'--sdk-root',$root);
+  return launch($args,true);
 }
 function build(string $source,string $target,?string $out=null): string {
   $code=compileSource($source,$target,'console-host.json');
@@ -79,6 +81,7 @@ try{
   if($cmd==='new'){
     if(!in_array($source,['hello','gui'],true)||!is_string($option)||!str_ends_with($option,'.mira'))throw new RuntimeException('Usage: mira new hello|gui FILE.mira');
     install(null,false);
+    if($source==='gui'&&!is_file("$root/sdk-library-root.txt"))throw new RuntimeException('This SDK version needs its quickstart lib folder; select a newer SDK for new gui');
     $example=$source==='gui'?'counter.mira':'hello.mira';
     $content=text("$root/quickstart/$example");
     // Exclusive create, also when the path already exists.

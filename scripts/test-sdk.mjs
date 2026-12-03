@@ -61,7 +61,10 @@ try{
   assert.match(launch('node',['run','hello.mira']),/^150\s*$/);
   // A local lib/ file intentionally overrides the bundled fallback.
   fs.mkdirSync(path.join(work,'lib'));
-  fs.writeFileSync(path.join(work,'lib','gui.mira'),'local value = 42;');
-  fs.writeFileSync(path.join(work,'local.mira'),'import "lib/gui.mira"; log local value;');
+  fs.writeFileSync(path.join(work,'lib','gui.mira'),'sentinel = 42;');
+  fs.writeFileSync(path.join(work,'local.mira'),'import "lib/gui.mira"; log sentinel;');
   for(const runtime of ['node','php'])assert.match(launch(runtime,['run','local.mira']),/^42\s*$/);
+  // Old archives do not advertise --sdk-root; do not pass it to their compiler.
+  fs.unlinkSync(path.join(portable,'.mira','versions',version,'sdk-library-root.txt'));
+  for(const runtime of ['node','php'])assert.match(launch(runtime,['run','hello.mira']),/^150\s*$/);
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}

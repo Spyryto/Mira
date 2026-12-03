@@ -42,7 +42,7 @@ Gli import fisici `lib/...` cercano prima nella directory del sorgente e poi nel
 ## Installazione e portabilità
 
 Gli script standalone `mira.js` e `mira.php` restano utilizzabili direttamente, senza launcher.
-Un archivio adiacente viene usato automaticamente per la versione predefinita e la cache resta in `.mira/versions/` accanto agli script. Senza archivio adiacente si usa la cache utente `~/.mira/versions/` e si scarica la release. `MIRA_HOME` sostituisce la cache; `MIRA_VERSION` seleziona la versione. Nessun aggiornamento silenzioso.
+Un archivio adiacente viene usato automaticamente per la versione predefinita e la cache resta in `.mira/versions/` accanto agli script. Senza archivio adiacente si usa la cache utente `~/.mira/versions/` e si scarica la release. `MIRA_HOME` sostituisce la cache; `MIRA_VERSION` seleziona la versione. Nessun aggiornamento silenzioso. Le release precedenti senza supporto per le librerie SDK continuano a usare i propri import locali; `new gui` richiede il nuovo supporto.
 Per download PHP online servono allow_url_fopen, HTTPS streams e OpenSSL. L'archivio offline non ne ha bisogno.
 Il checksum SHA-256 rileva corruzione, non autenticità del publisher: usa release fidate. L'archivio JSON evita dipendenze di estrazione specifiche in fase di installazione.
 

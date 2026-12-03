@@ -50,7 +50,9 @@ async function install(local, announce = true) {
   (announce ? console.log : console.error)('Installed '+root);
 }
 function compile(source,target,manifest) {
-  return spawn(process.execPath,[path.join(root,'compiler/mira.cjs'),path.resolve(source),target,'--host',path.join(root,manifest),'--sdk-root',root],true);
+  const args=[path.join(root,'compiler/mira.cjs'),path.resolve(source),target,'--host',path.join(root,manifest)];
+  if(fs.existsSync(path.join(root,'sdk-library-root.txt')))args.push('--sdk-root',root);
+  return spawn(process.execPath,args,true);
 }
 function build(source,target,out) {
   const code=compile(source,target,'console-host.json');
@@ -86,6 +88,7 @@ async function main(){
   if(cmd==='new'){
     if(!['hello','gui'].includes(source)||!option||!option.endsWith('.mira'))throw Error('Usage: mira new hello|gui FILE.mira');
     await install(undefined,false);
+    if(source==='gui'&&!fs.existsSync(path.join(root,'sdk-library-root.txt')))throw Error('This SDK version needs its quickstart lib folder; select a newer SDK for new gui');
     const example=source==='gui'?'counter.mira':'hello.mira';
     // Exclusive create: a template never overwrites a user's source.
     fs.writeFileSync(option,read(path.join(root,'quickstart',example)),{flag:'wx'});
