@@ -15,3 +15,11 @@ Doc Component (Config) := {
   accepts: (Config) -> Boolean,
   create: (Config) -> View (No State)
 };
+
+# Explicit state boundary: configuration is not the saved model.
+Doc Stateful Component (Config, State) := {
+  accepts: (Config) -> Boolean,
+  initial: (Config) -> State,
+  acceptsState: (Config, State) -> Boolean,
+  view: (Config, State) -> View (State)
+};

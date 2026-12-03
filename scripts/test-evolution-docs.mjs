@@ -110,7 +110,8 @@ for(const [island,initial,value] of [[islandA,'10',/^55000$/],[islandB,'10000',/
  await island.scrollIntoViewIfNeeded();
  await island.locator('[data-doc-mount] select').waitFor();
  assert.ok(await island.locator('[data-doc-fallback]').isHidden());
- assert.ok(await island.locator('[data-doc-status]').isHidden());
+ if(island===islandA)assert.match(await island.locator('[data-doc-status]').textContent(),/Nessun dato salvato/);
+ else assert.ok(await island.locator('[data-doc-status]').isHidden());
  assert.equal(await island.locator('select').inputValue(),initial);
  assert.ok(await island.locator('p.mira-ui-text').filter({hasText:value}).isVisible());
 }
@@ -188,6 +189,36 @@ const originalHref=await refChoice.getAttribute('href');
 await refChoice.click();
 assert.equal(new URL(page.url()).hash,originalHref);
 }
+// Persistent and volatile occurrences of the same program survive reload differently.
+const persistenceContext=await browser.newContext({viewport:{width:375,height:812}});
+try {
+ const p=await persistenceContext.newPage();
+ await p.goto(origin+'mira-doc/');
+ const a=p.locator('[data-doc-storage="checkpoint-a"]'),b=p.locator('#static-document [data-doc-program="checkpoint"]').nth(1);
+ async function mount(island){await island.scrollIntoViewIfNeeded();await island.locator('select').waitFor();}
+ await mount(a);await a.locator('select').selectOption('100');
+ await a.locator('[data-doc-status]').filter({hasText:'Salvato su questo dispositivo'}).waitFor();
+ await mount(b);await b.locator('select').selectOption('1');
+ const keys=await p.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('mira:doc:')));
+ assert.equal(keys.length,1);
+ const storageKey=keys[0];
+ assert.deepEqual(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey),{version:1,data:'100'});
+ await p.reload();await mount(a);await mount(b);
+ assert.equal(await a.locator('select').inputValue(),'100');
+ assert.equal(await b.locator('select').inputValue(),'10000');
+ assert.match(await a.locator('[data-doc-status]').textContent(),/Dati ripristinati/);
+ const broken='{"version":99,"data":"1"}';
+ await p.evaluate(({key,broken})=>localStorage.setItem(key,broken),{key:storageKey,broken});
+ await p.reload();await mount(a);
+ assert.equal(await a.locator('select').inputValue(),'10');
+ assert.match(await a.locator('[data-doc-status]').textContent(),/Archivio non leggibile/);
+ await a.locator('select').selectOption('1');
+ assert.equal(await p.evaluate(key=>localStorage.getItem(key),storageKey),broken);
+ p.once('dialog',dialog=>dialog.accept());
+ await a.getByRole('button',{name:'Azzera stato salvato'}).click();
+ assert.equal(await a.locator('select').inputValue(),'10');
+ assert.equal(await p.evaluate(key=>localStorage.getItem(key),storageKey),null);
+} finally { await persistenceContext.close(); }
 // A failed program load must not erase the static content.
 const unavailableContext=await browser.newContext({viewport:{width:375,height:812}});
 try {

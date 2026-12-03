@@ -43,19 +43,31 @@ function componentSchema(bridge,entry){
  const checked=bridge.check(entry.source,null,entry.modules);
  if(!checked.ok)throw Error('Doc component '+entry.key+': '+checked.message);
  const shape=JSON.parse(checked.output).find(x=>x.name==='result')?.schema;
- const fail=()=>{throw Error('Doc component '+entry.key+' must export accepts: (Config) -> Boolean and create: (Config) -> View (No State)');};
- if(shape?.kind!=='Record'||shape.tail!==null||shape.fields.length!==2||shape.fields.some(f=>f.optional))fail();
- const accepts=shape.fields.find(f=>f.name==='accepts')?.type;
- const create=shape.fields.find(f=>f.name==='create')?.type;
- if(accepts?.kind!=='Function'||accepts.parameters.length!==1||accepts.result.kind!=='Boolean'||
-    create?.kind!=='Function'||create.parameters.length!==1||
-    JSON.stringify(accepts.parameters[0])!==JSON.stringify(create.parameters[0])||
-    create.result.kind!=='Opaque'||create.result.name!=='#GUI.View'||
-    create.result.arguments?.length!==1||create.result.arguments[0].kind!=='Opaque'||
-    create.result.arguments[0].name!=='#GUI.NoState')fail();
+ const fail=()=>{throw Error('Doc component '+entry.key+' must export accepts and a checked create or stateful initial/acceptsState/view contract');};
+ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const fn=(value,parameters)=>value?.kind==='Function'&&value.parameters.length===parameters;
+ const viewOf=(value,state)=>value?.kind==='Opaque'&&value.name==='#GUI.View'&&value.arguments?.length===1&&equal(value.arguments[0],state);
+ if(shape?.kind!=='Record'||shape.tail!==null||shape.fields.some(f=>f.optional))fail();
+ const field=name=>shape.fields.find(f=>f.name===name)?.type;
+ const accepts=field('accepts');
+ if(!fn(accepts,1)||accepts.result.kind!=='Boolean')fail();
  const schema=accepts.parameters[0];
  requirePortable(schema);
- return schema;
+ if(shape.fields.length===2){
+  const create=field('create');
+  if(!fn(create,1)||!equal(create.parameters[0],schema)||!viewOf(create.result,{kind:'Opaque',name:'#GUI.NoState'}))fail();
+  if(entry.stateVersion!==undefined)throw Error('Stateless component cannot declare state version');
+  return {schema,stateSchema:null,stateVersion:null};
+ }
+ if(shape.fields.length!==4)fail();
+ const initial=field('initial'),acceptsState=field('acceptsState'),view=field('view');
+ if(!fn(initial,1)||!equal(initial.parameters[0],schema))fail();
+ const stateSchema=initial.result;
+ requirePortable(stateSchema);
+ if(!fn(acceptsState,2)||!equal(acceptsState.parameters,[schema,stateSchema])||acceptsState.result.kind!=='Boolean'||
+    !fn(view,2)||!equal(view.parameters,[schema,stateSchema])||!viewOf(view.result,stateSchema))fail();
+ if(!Number.isSafeInteger(entry.stateVersion)||entry.stateVersion<1)throw Error('Stateful component requires a positive integer state version');
+ return {schema,stateSchema,stateVersion:entry.stateVersion};
 }
 
 export function createDocStaticEnvironment(bridge,entries){
@@ -71,7 +83,7 @@ export function createDocStaticEnvironment(bridge,entries){
  for(const entry of entries){
   if(typeof entry.key!=='string'||!/^[a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*$/.test(entry.key)||Object.hasOwn(programs,entry.key))
    throw Error('Invalid or duplicate Doc component key: '+entry.key);
-  const schema=componentSchema(bridge,entry);
+  const {schema,stateSchema,stateVersion}=componentSchema(bridge,entry);
   const selector='doc encode '+entry.key.replaceAll('-',' ')+':';
   if(Object.hasOwn(manifest.types,selector))throw Error('Duplicate Doc encoder: '+selector);
   const js=bridge.compile(entry.source,'js',null,false,entry.modules,true);
@@ -81,7 +93,7 @@ export function createDocStaticEnvironment(bridge,entries){
   manifest.types[selector]={parameters:[hostType(schema)],result:'Text'};
   adapters[selector]=value=>context.MiraTypedData.encodeJson(value,schema);
   phpHost+='$GLOBALS["__miraHost"]['+phpString(selector)+']=static fn(mixed $value):string=>\\Mira\\TypedData\\encodeJson($value,json_decode('+phpString(JSON.stringify(schema))+',true,512,JSON_THROW_ON_ERROR));\n';
-  programs[entry.key]={schema,selector,js:js.output,php:php.output};
+  programs[entry.key]={schema,stateSchema,stateVersion,selector,js:js.output,php:php.output};
  }
  // A small generated catalog contains only keys and fixed relative assets.
  // Each independent asset registers exactly its own checked program.
@@ -89,7 +101,7 @@ export function createDocStaticEnvironment(bridge,entries){
  for(const [key,p] of Object.entries(programs)){
   const asset='island-'+key+'.js';
   catalog[key]=asset;
-  bundles[key]='globalThis.MiraDocPrograms['+JSON.stringify(key)+']=Object.freeze({schema:'+JSON.stringify(p.schema)+',factory:function(){\n'+p.js+'\nreturn result;\n}});\n';
+  bundles[key]='globalThis.MiraDocPrograms['+JSON.stringify(key)+']=Object.freeze({schema:'+JSON.stringify(p.schema)+',stateSchema:'+JSON.stringify(p.stateSchema)+',stateVersion:'+JSON.stringify(p.stateVersion)+',factory:function(){\n'+p.js+'\nreturn result;\n}});\n';
  }
  const catalogScript='globalThis.MiraDocPrograms=Object.create(null);\nglobalThis.MiraDocCatalog=Object.freeze('+JSON.stringify(catalog)+');\n';
  return {docStaticManifest:JSON.stringify(manifest),docStaticHost:Object.freeze(adapters),docStaticPhpHost:phpHost,programs,codecSource,catalog,catalogScript,bundles};
@@ -99,10 +111,14 @@ export function createDocStaticEnvironment(bridge,entries){
 export function validateDocIslands(environment,references){
  if(!Array.isArray(references))throw Error('Missing document island references');
  runInNewContext(environment.codecSource+'\n'+environment.catalogScript+Object.values(environment.bundles).join('\n')+
+ 'const identities=new Set();\n'+
  'for(const ref of islandReferences){\n'+
  ' if(!Object.hasOwn(MiraDocPrograms,ref.program))throw Error("Unregistered Mira Doc island program: "+ref.program);\n'+
  ' const registered=MiraDocPrograms[ref.program];\n'+
  ' const initial=MiraTypedData.decodeJson(ref.initial,registered.schema);\n'+
- ' if(!registered.factory().accepts(initial))throw Error("Invalid Mira Doc island initial parameter: "+ref.program);\n'+
+ ' const program=registered.factory();\n'+
+ ' if(!program.accepts(initial))throw Error("Invalid Mira Doc island initial parameter: "+ref.program);\n'+
+ ' if(registered.stateSchema){const state=program.initial(initial);if(!MiraTypedData.matchesType(state,registered.stateSchema)||!program.acceptsState(initial,state))throw Error("Invalid Mira Doc initial state: "+ref.program);}\n'+
+ ' if(ref.storageKey){if(!registered.stateSchema||!/^[a-z][a-z0-9-]*$/.test(ref.storageKey))throw Error("Invalid Mira Doc persistence key: "+ref.program);const identity=ref.program+":"+ref.storageKey;if(identities.has(identity))throw Error("Duplicate Mira Doc persistence key: "+identity);identities.add(identity);}\n'+
  '}\n',{islandReferences:references,TextEncoder},{timeout:2000});
 }
