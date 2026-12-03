@@ -6,7 +6,7 @@ import mira.resolve.Symbols;
 // Static selector occurrences, not a runtime call graph. Canonical names are
 // assigned by the resolver, so aliases and abbreviated calls share identity.
 class UsageReport {
-    public static function build(program:Array<Definition>, origins:ExpressionOrigins):Dynamic {
+    public static function build(program:Array<Definition>, origins:ExpressionOrigins, ?includeLabels:Bool = false):Dynamic {
         final targets = new Map<String,Definition>();
         for (d in program) if (d.isFunction()) targets.set(d.selector(),d);
         final rows:Array<Dynamic> = [];
@@ -20,13 +20,21 @@ class UsageReport {
                     final target = host ? null : targets.get(selector);
                     final category = host ? "host" : target != null ? "declared"
                         : Symbols.nativeSelectors().indexOf(selector) >= 0 ? "native" : "unclassified";
-                    rows.push({
+                    final row:Dynamic = {
                         symbol:selector, kind:kind, category:category,
                         caller:caller, callerModule:d.modulePath,
                         file:token.file, line:token.line, column:token.column,
                         endLine:token.endLine, endColumn:token.endColumn,
                         declaration:target == null ? null : location(target.origin)
-                    });
+                    };
+                    if (includeLabels) {
+                        final labels = origins.labelsOf(expr);
+                        row.labels = labels == null ? [] : [for (label in labels) {
+                            file:label.file,line:label.line,column:label.column,
+                            endLine:label.endLine,endColumn:label.endColumn
+                        }];
+                    }
+                    rows.push(row);
                 }
                 switch (expr) {
                     case Call(selector,args):

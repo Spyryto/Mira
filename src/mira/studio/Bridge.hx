@@ -19,6 +19,7 @@ class Bridge {
             scopeAt: scopeAt,
             specialize: specialize,
             tokens: tokens,
+            semanticTokens: semanticTokens,
             ast: ast,
             usages: usages,
             trace: trace,
@@ -151,6 +152,14 @@ class Bridge {
 
     public static function tokens(source:String):Dynamic {
         return safely(function() return Compiler.inspectTokens(source));
+    }
+
+    public static function semanticTokens(source:String,?hostJson:String,?modulesJson:String,?bindingsJson:String):Dynamic {
+        return safely(function() {
+            final host = hostJson == null ? HostEnvironment.empty() : HostEnvironment.fromJson(hostJson);
+            final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
+            return haxe.Json.stringify(mira.syntax.SemanticTokens.inspect(source,host,resolver(modulesJson),providers),null,"  ");
+        });
     }
 
     public static function usages(source:String,?hostJson:String,?modulesJson:String,?bindingsJson:String):Dynamic {

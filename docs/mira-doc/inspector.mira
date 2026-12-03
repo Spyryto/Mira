@@ -1,0 +1,16 @@
+# Presentation of a selected source token. DOM events remain host adapters.
+import "lib/gui.mira";
+import "lib/doc.mira";
+
+Inspector Selection := {symbol: Text, role: Text, inferred: Text, declaration: Text, count: Number};
+
+inspector view: selection (Inspector Selection) -> View (No State) =
+  doc panel: [
+    title: (selection ~ symbol),
+    text: (selection ~ role),
+    text: (selection ~ inferred),
+    text: (selection ~ declaration),
+    row: [text: "Token correlati:", text: (selection ~ count)]
+  ];
+
+result = (inspector view: _);

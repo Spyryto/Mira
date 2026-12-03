@@ -6,11 +6,31 @@ import mira.types.Type;
 
 // Optional, per-compilation identity map. Equal-looking AST nodes at
 // different source locations must not share their diagnostic anchor.
+typedef LexicalBinding = {
+    final name:String;
+    final kind:String;
+    final anchor:Token;
+}
+
 class ExpressionOrigins {
+    public final trackBindings:Bool;
+    public final bindingOccurrences:Array<{binding:LexicalBinding,tokens:Array<Token>,declaration:Bool}> = [];
+    public final globalReferences:Array<{name:String,tokens:Array<Token>}> = [];
     final anchors = new ObjectMap<Dynamic,Token>();
+    final selectorLabels = new ObjectMap<Dynamic,Array<Token>>();
     final bindingTypes = new ObjectMap<Dynamic,Array<Null<Type>>>();
 
-    public function new() {}
+    public function new(trackBindings:Bool = false) {
+        this.trackBindings = trackBindings;
+    }
+
+    public function recordBinding(binding:LexicalBinding,tokens:Array<Token>,declaration:Bool):Void {
+        if (trackBindings && tokens.length > 0) bindingOccurrences.push({binding:binding,tokens:tokens,declaration:declaration});
+    }
+
+    public function recordGlobal(name:String,tokens:Array<Token>):Void {
+        if (trackBindings && tokens.length > 0) globalReferences.push({name:name,tokens:tokens});
+    }
 
     public function remember(expr:Expr, token:Token):Expr {
         switch (expr) {
@@ -35,6 +55,13 @@ class ExpressionOrigins {
 
     public function get(expr:Expr):Null<Token> return anchors.get(expr);
 
+    public function rememberSelector(expr:Expr, labels:Array<Token>):Expr {
+        selectorLabels.set(expr,labels);
+        return expr;
+    }
+
+    public function labelsOf(expr:Expr):Null<Array<Token>> return selectorLabels.get(expr);
+
     public function annotate(expr:Expr, types:Array<Null<Type>>):Expr {
         if (Lambda.exists(types,t -> t != null)) bindingTypes.set(expr,types);
         return expr;
@@ -44,6 +71,8 @@ class ExpressionOrigins {
 
     public function inherit(rewritten:Expr, original:Expr):Expr {
         final token = get(original);
+        final labels = labelsOf(original);
+        if (labels != null && rewritten != original) rememberSelector(rewritten,labels);
         return token == null ? rewritten : remember(rewritten,token);
     }
 }

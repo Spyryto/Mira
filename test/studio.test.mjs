@@ -2876,3 +2876,196 @@ test('Atelier UI Lab is standalone and available offline',()=>{
   new Function(read('atelier-feedback.js'));
   for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(match[1]);
 });
+
+test('semantic source report preserves lexer spans and canonical selector identity',()=>{
+ const src='# note 😀\r\nadd: a, and: b = a + b;\nlabel = "a\\n<&>";\nresult = add 2 and 3;';
+ const response=bridge.semanticTokens(src);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors');
+ const lines=src.split('\n');
+ const spelling=r=>lines[r.line-1].slice(r.column-1,r.endColumn-1);
+ const comment=report.ranges.find(r=>r.kind==='comment');
+ assert.equal(spelling(comment),'# note 😀\r');
+ const literal=report.ranges.find(r=>r.kind==='string');
+ assert.equal(spelling(literal),'"a\\n<&>"');
+ const call=report.ranges.find(r=>r.kind==='selector-declared');
+ assert.equal(call.symbol,'add:and:');
+ assert.equal(spelling(call),'add');
+ assert.equal(call.declaration.line,2);
+ const unresolved=bridge.semanticTokens('result = unknown;');
+ assert.equal(unresolved.ok,true,unresolved.message);
+ assert.equal(JSON.parse(unresolved.output).resolution,'lexical');
+ assert.equal(bridge.semanticTokens('result = @;').ok,false);
+});
+
+test('semantic HTML projection escapes text and attributes and rejects bad ranges',async()=>{
+ const {renderSemanticCode}=await import('../scripts/render-semantic-code.mjs');
+ const row=(kind,line,column,endColumn,extra={})=>({kind,line,column,endLine:line,endColumn,...extra});
+ const render=(s,ranges)=>renderSemanticCode(s,{schemaVersion:1,ranges});
+ const s='# 😀\r\n  x = "<&>";\n';
+ assert.equal(render(s,[row('comment',1,1,6),row('word',2,3,4),row('operator',2,5,6),row('string',2,7,12)]),'<span class="mira-semantic-comment"># 😀\r</span>\n  x <span class="mira-semantic-operator">=</span> <span class="mira-semantic-string">&quot;&lt;&amp;&gt;&quot;</span>;\n');
+ assert.equal(render('call',[row('selector-declared',1,1,5,{symbol:'"<&>\''})]),'<span class="mira-semantic-selector-declared" title="&quot;&lt;&amp;&gt;&#39;">call</span>');
+ assert.equal(render('',[]),'');assert.equal(render('<&>\n',[]),'&lt;&amp;&gt;\n');
+ for(const ranges of [[row('word',1,1,3),row('word',1,2,4)],[row('word',1,1,8)],[row('bad',1,1,2)],[row('word',1,1,1)]])assert.throws(()=>render('abc',ranges));
+});
+
+test('semantic highlighting follows all winning selector labels, not argument spelling',()=>{
+ const src=[
+  'add value: x, and: y = x + y;',
+  'and = 3;',
+  'first = add value 2 and 3;',
+  'second = add value: (add value 1 and 2), and: and;',
+  'third = add value: _, and: 4;'
+ ].join('\n');
+ const response=bridge.semanticTokens(src);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors',JSON.stringify(report.diagnostic));
+ const lines=src.split('\n');
+ const tokens=report.ranges.filter(r=>r.kind==='selector-declared');
+ const spelling=r=>lines[r.line-1].slice(r.column-1,r.endColumn-1);
+ const on=line=>tokens.filter(r=>r.line===line).map(spelling);
+ assert.deepEqual(on(3),['add','value','and']);
+ assert.deepEqual(on(4),['add','value',':','add','value','and','and',':']);
+ assert.deepEqual(on(5),['add','value',':','and',':']);
+ assert.ok(tokens.every(r=>r.symbol==='add value:and:'&&r.declaration.line===1));
+ assert.ok(tokens.filter(r=>r.line===5).every(r=>r.usage==='section'));
+ assert.equal(report.ranges.filter(r=>r.line===4&&r.kind==='binding-global'&&spelling(r)==='and').length,1);
+ const native=bridge.semanticTokens('result = length of: [1,2];');
+ assert.equal(native.ok,true,native.message);
+ assert.deepEqual(JSON.parse(native.output).ranges.filter(r=>r.kind==='selector-native').map(r=>'result = length of: [1,2];'.slice(r.column-1,r.endColumn-1)),['length','of',':']);
+});
+
+test('semantic lexical identities distinguish shadowing, captured locals and restored outer scope',()=>{
+ const src=[
+  'outer: x = {x | x + 1};',
+  'result = 2 >> { outer value |',
+  '  local value = outer value + 1;',
+  '  nested = 4 >> {outer value | local value + outer value};',
+  '  local value + outer value + nested',
+  '};'
+ ].join('\n');
+ const response=bridge.semanticTokens(src);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors',JSON.stringify(report.diagnostic));
+ const binding=report.ranges.filter(r=>r.kind.startsWith('binding-'));
+ const at=(line,name,usage)=>binding.filter(r=>r.line===line&&r.symbol===name&&r.usage===usage);
+ const id=rows=>{assert.ok(rows.length>0);assert.equal(new Set(rows.map(r=>r.bindingId)).size,1);return rows[0].bindingId;};
+ const outer=id(at(2,'outer value','declaration'));
+ const inner=id(at(4,'outer value','declaration'));
+ assert.notEqual(outer,inner);
+ assert.equal(id(at(3,'outer value','reference')),outer);
+ assert.equal(id(at(4,'outer value','reference')),inner);
+ assert.equal(id(at(5,'outer value','reference')),outer);
+ const local=id(at(3,'local value','declaration'));
+ assert.equal(id(at(4,'local value','reference')),local);
+ assert.equal(id(at(5,'local value','reference')),local);
+ const xs=at(1,'x','declaration');assert.equal(new Set(xs.map(r=>r.bindingId)).size,2);
+ assert.equal(id(at(1,'x','reference')),xs[1].bindingId);
+});
+
+test('semantic global bindings retain canonical declarations across module aliases',()=>{
+ const modules=JSON.stringify({
+  'Music / Fees':'module Music / Fees; interface base rate; implementation\nbase rate = 30;',
+  'Other / Fees':'module Other / Fees; interface base rate; implementation\nbase rate = 40;'
+ });
+ const src=[
+  'module App;',
+  'import Music / Fees {base rate => hourly rate;};',
+  'import Other / Fees {base rate => other rate;};',
+  'base rate = 10;',
+  'sum: first value = first value + base rate;',
+  'result = hourly rate + other rate + base rate;'
+ ].join('\n');
+ const response=bridge.semanticTokens(src,null,modules);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors',JSON.stringify(report.diagnostic));
+ const globals=report.ranges.filter(r=>r.kind==='binding-global');
+ const at=(line,name,usage)=>globals.filter(r=>r.line===line&&r.symbol===name&&r.usage===usage);
+ const id=rows=>{assert.equal(rows.length,2);assert.equal(new Set(rows.map(r=>r.bindingId)).size,1);return rows[0].bindingId;};
+ const local=id(at(4,'App / base rate','declaration'));
+ assert.equal(id(at(5,'App / base rate','reference')),local);
+ assert.equal(id(at(6,'App / base rate','reference')),local);
+ const a=at(6,'Music / Fees / base rate','reference'),b=at(6,'Other / Fees / base rate','reference');
+ assert.notEqual(id(a),id(b));
+ assert.notEqual(id(a),local);
+ assert.ok(a.every(r=>r.declaration.file!==null&&r.declaration.line===2));
+ assert.ok(b.every(r=>r.declaration.file!==null&&r.declaration.line===2));
+ assert.notEqual(a[0].declaration.file,b[0].declaration.file);
+ const parameters=report.ranges.filter(r=>r.kind==='binding-parameter'&&r.line===5&&r.symbol==='first value');
+ assert.equal(parameters.filter(r=>r.usage==='declaration').length,2);
+ assert.equal(parameters.filter(r=>r.usage==='reference').length,2);
+ assert.equal(new Set(parameters.map(r=>r.bindingId)).size,1);
+});
+
+test('semantic source types use final inference and distinguish polymorphic call sites',()=>{
+ const src=[
+  'double: x = x * 2;',
+  'identity: x = x;',
+  'lesson = {hours: 2};',
+  'result = double: (lesson ~ hours);',
+  'word = identity: "ok";',
+  'number = identity: 7;'
+ ].join('\n');
+ const response=bridge.semanticTokens(src);
+ assert.equal(response.ok,true,response.message);
+ const report=JSON.parse(response.output);
+ assert.equal(report.resolution,'resolved-selectors');
+ assert.equal(report.typing,'checked',JSON.stringify(report.typeDiagnostic));
+ const inferred=JSON.parse(bridge.check(src).output);
+ for(const d of report.types.declarations)
+  assert.equal(d.type,inferred.find(x=>x.name===d.name).type);
+ const typeAt=(line,kind)=>{
+  const rows=report.types.expressions.filter(x=>x.line===line&&x.kind===kind);
+  assert.equal(rows.length,1,JSON.stringify(rows));return rows[0].type;
+ };
+ assert.equal(typeAt(1,'reference'),'Number');
+ assert.equal(typeAt(4,'field'),'Number');
+ assert.equal(typeAt(4,'call-result'),'Number');
+ assert.equal(typeAt(5,'call-result'),'Text');
+ assert.equal(typeAt(6,'call-result'),'Number');
+ assert.equal(report.ranges.find(x=>x.line===4&&x.symbol==='double:'&&x.inferredType).typeRole,'call-result');
+ const source='result = 1 + "text";';
+ const invalid=JSON.parse(bridge.semanticTokens(source).output);
+ assert.equal(invalid.resolution,'resolved-selectors');
+ assert.equal(invalid.typing,'error');
+ assert.equal(invalid.types,null);
+ assert.equal(invalid.typeDiagnostic.code,'type_error');
+ assert.ok(invalid.ranges.some(x=>x.kind==='string'));
+ assert.ok(invalid.ranges.some(x=>x.kind==='binding-global'));
+ assert.ok(invalid.ranges.every(x=>x.inferredType===undefined));
+ const unresolved=JSON.parse(bridge.semanticTokens('result = unknown;').output);
+ assert.equal(unresolved.typing,'unavailable');
+});
+
+test('semantic declaration navigation uses source identity rather than spelling',async()=>{
+ const src=[
+  'add value: x, and: y = x + y;',
+  'result = add value 2 and 3;',
+  'nested = 1 >> {x | 2 >> {x | x}};'
+ ].join('\n');
+ const report=JSON.parse(bridge.semanticTokens(src).output);
+ assert.equal(report.typing,'checked',JSON.stringify(report.typeDiagnostic));
+ const declarations=report.ranges.filter(r=>r.kind==='selector-declaration');
+ assert.deepEqual(declarations.map(r=>src.split('\n')[r.line-1].slice(r.column-1,r.endColumn-1)),['add','value',':','and',':']);
+ assert.ok(declarations.every(r=>r.symbol==='add value:and:'&&r.usage==='declaration'));
+ const {renderSemanticCode}=await import('../scripts/render-semantic-code.mjs');
+ const html=renderSemanticCode(src,report,{idPrefix:'snippet'});
+ assert.match(html,/id="snippet-decl-1-1"/);
+ assert.equal([...html.matchAll(/href="#snippet-decl-1-1"/g)].length,3);
+ const refs=[...html.matchAll(/href="#([^"]+)"/g)].map(x=>x[1]);
+ const ids=[...html.matchAll(/id="([^"]+)"/g)].map(x=>x[1]);
+ assert.equal(new Set(ids).size,ids.length);
+ assert.ok(refs.every(x=>ids.includes(x)));
+ assert.ok(!renderSemanticCode(src,report,{idPrefix:'second'}).includes('snippet-decl'));
+ assert.throws(()=>renderSemanticCode(src,report,{idPrefix:'"><script>'}));
+ const external='module App; import Fees {rate;}; result = rate;';
+ const foreign=JSON.parse(bridge.semanticTokens(external,null,JSON.stringify({Fees:'module Fees; interface rate; implementation rate = 30;'})).output);
+ assert.equal(foreign.resolution,'resolved-selectors');
+ const imported=foreign.ranges.find(x=>x.symbol==='Fees / rate');
+ assert.ok(imported&&imported.declaration.file!==null);
+ assert.doesNotMatch(renderSemanticCode(external,foreign,{idPrefix:'external'}),/href="#/);
+});
