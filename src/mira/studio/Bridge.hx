@@ -32,7 +32,7 @@ class Bridge {
             grammarSource: grammarSource,
             grammarAnalyze: grammarAnalyze,
             grammarEmit: grammarEmit,
-            version: "0.108"
+            version: "0.108.1"
         });
     }
 
