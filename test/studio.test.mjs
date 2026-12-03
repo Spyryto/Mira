@@ -3087,6 +3087,15 @@ test('semantic declaration navigation uses source identity rather than spelling'
 });
 
 
+// Compiled documents import shared libraries and may exceed the OS per-argument limit.
+// Feed the generated PHP over stdin, preserving strict_types and the same executable.
+function runDocPhp(program) {
+ const executed=spawnSync('php',[],{input:'<?php\n'+program,encoding:'utf8',timeout:5000});
+ assert.ifError(executed.error);
+ assert.equal(executed.signal,null,'PHP terminated by signal');
+ return executed;
+}
+
 test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
  const library=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
@@ -3112,7 +3121,7 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
   if(src===example)assert.equal(result.errors.length,0);
   const html=src===example?result.html:result;
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+(src===example?'\necho $result["html"];':'\necho $result;');
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);
   assert.equal(html,executed.stdout);
   if(src===hostile){
@@ -3159,7 +3168,7 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
   const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   if(item.error){assert.equal(report.html,'');assert.ok(report.errors.includes(item.error));}
   else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('href="#mira-doc-later"'));assert.ok(report.html.includes('id="mira-doc-later"'));}
@@ -3185,7 +3194,7 @@ test('static Mira Doc tables: typed projection, escaped HTML, rectangularity and
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
   const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
   else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('<th scope="col">'));assert.ok(report.html.includes('<caption>'));assert.doesNotMatch(report.html,/<script\\b/);}
@@ -3213,7 +3222,7 @@ test('static Mira Doc metric and comparison: semantic structure, escaped evidenc
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
   const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   assert.deepEqual(report.errors,[]);
   assert.doesNotMatch(report.html,/<script\b/);
@@ -3247,7 +3256,7 @@ test('static Mira Doc count charts: shared scale, exact table values, JS/PHP par
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
   const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
   else{
@@ -3277,7 +3286,7 @@ test('static Mira Doc Flow: ordered accessible steps, escaped evidence, validati
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
   const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
   else{
@@ -3315,7 +3324,7 @@ test('static Mira Doc Decision: explicit rationale, state and evidence, escaping
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
   const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
   else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('<article class="panel mira-doc-decision">'));assert.doesNotMatch(report.html,/<script\b/);}
@@ -3340,7 +3349,7 @@ test('static Mira Doc benchmark is a composition, preserving child validation an
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
   const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
   else {assert.deepEqual(report.errors,[]);assert.doesNotMatch(report.html,/<script\b/);}
@@ -3386,7 +3395,7 @@ test('static Mira Doc graph: shared graph model, typed projections, layout valid
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
   const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
   const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
-  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  const executed=runDocPhp(program);
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   if(error){assert.equal(report.html,'');assert.ok(report.errors.some(e=>e.startsWith(error)),JSON.stringify(report.errors));}
   else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('class="mira-doc-graph"'));assert.doesNotMatch(report.html,/<script\b/);}
