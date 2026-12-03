@@ -9,6 +9,7 @@ export function requirePortable(schema,depth=0){
     case 'Record':
       if(schema.tail!==null||!schema.fields.length)fail('Schema requires nonempty closed records');
       for(const field of schema.fields){
+        if(field.optional===true)fail('Optional record fields are not portable: '+field.name);
         if(/^-?\d+$/.test(field.name))fail('nonportable record key '+field.name);
         requirePortable(field.type,depth+1);
       }

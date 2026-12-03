@@ -9,3 +9,9 @@ doc panel: items =
 
 doc summary (S): :: ([View (S)]) -> View (S);
 doc summary: items = doc panel: items;
+
+# A component is ordinary checked functions, not a second GUI descriptor.
+Doc Component (Config) := {
+  accepts: (Config) -> Boolean,
+  create: (Config) -> View (No State)
+};

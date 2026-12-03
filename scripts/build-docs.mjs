@@ -1,6 +1,6 @@
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
-import {createDocStaticEnvironment} from './doc-static-host.mjs';
+import {createDocStaticEnvironment,validateDocIslands} from './doc-static-host.mjs';
 import {renderUsage} from './render-usage.mjs';
 import {buildUsageIndex} from './usage-index.mjs';
 import {runInNewContext} from 'node:vm';
@@ -78,7 +78,10 @@ writeFileSync(resolve(docSpecimen,'doc.mira'),docLibrary);
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
 const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
 const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
-const {docStaticManifest,docStaticHost,schema:checkpointSchema,codecSource}=createDocStaticEnvironment(usageContext.MiraStudioCompiler,checkpointModel);
+const docEnvironment=createDocStaticEnvironment(usageContext.MiraStudioCompiler,[
+ {key:'checkpoint',source:docSource,modules:docModules}
+]);
+const {docStaticManifest,docStaticHost,islandBundle,programs}=docEnvironment;
 const semantic=usageContext.MiraStudioCompiler.semanticTokens(docSource,null,docModules);
 if(!semantic.ok)throw Error('Mira Doc semantic source: '+semantic.message);
 const semanticReport=JSON.parse(semantic.output);
@@ -102,12 +105,8 @@ const modelPage=readFileSync(specimenPath,'utf8');
 if(modelPage.split(modelMarker).length!==2)throw Error('Missing or duplicated model source marker');
 writeFileSync(specimenPath,modelPage.replace(modelMarker,()=>renderSemanticCode(checkpointModel,modelReport,{idPrefix:'checkpoint-model-code'})));
 writeFileSync(resolve(docSpecimen,'checkpoint-model-tokens.json'),JSON.stringify(modelReport,null,2)+'\n');
-const docJs=usageContext.MiraStudioCompiler.compile(docSource,'js',null,false,docModules,true);
-const docPhp=usageContext.MiraStudioCompiler.compile(docSource,'php',null,false,docModules,true);
-if(!docJs.ok||!docPhp.ok)throw Error('Mira Doc compilation: '+(docJs.message||docPhp.message));
-const islandBundle='globalThis.MiraDocCheckpoint = function(){\n'+docJs.output+'\nreturn result;\n};\nglobalThis.MiraDocPrograms = Object.freeze({checkpoint:Object.freeze({schema:'+JSON.stringify(checkpointSchema)+',factory:globalThis.MiraDocCheckpoint})});\n';
 writeFileSync(resolve(docSpecimen,'checkpoint-program.js'),islandBundle);
-writeFileSync(resolve(root,'dist/doc-checkpoint.php'),docPhp.output);
+writeFileSync(resolve(root,'dist/doc-checkpoint.php'),programs.checkpoint.php);
 const inspectorSource=readFileSync(resolve(root,'docs/mira-doc/inspector.mira'),'utf8');
 const inspectorJs=usageContext.MiraStudioCompiler.compile(inspectorSource,'js',null,false,docModules,true);
 const inspectorPhp=usageContext.MiraStudioCompiler.compile(inspectorSource,'php',null,false,docModules,true);
@@ -128,16 +127,8 @@ const staticReport=runInNewContext(staticJs.output+'\nresult',{__miraHost:docSta
 if(typeof staticReport?.html!=='string'||!Array.isArray(staticReport.errors))throw Error('Invalid document render report');
 if(staticReport.errors.length)throw Error('Invalid document references: '+JSON.stringify(staticReport.errors));
 const staticHtml=staticReport.html;
-// Validate structural island references with the actual compiled program contract.
-if(!Array.isArray(staticReport.islands))throw Error('Missing document island references');
-runInNewContext(codecSource+'\n'+islandBundle+`
-for(const ref of islandReferences){
- if(!Object.hasOwn(MiraDocPrograms,ref.program))throw Error('Unregistered Mira Doc island program: '+ref.program);
- const registered=MiraDocPrograms[ref.program];
- const initial=MiraTypedData.decodeJson(ref.initial,registered.schema);
- if(!registered.factory().accepts(initial))throw Error('Invalid Mira Doc island initial parameter: '+ref.program);
-}
-`,{islandReferences:staticReport.islands,TextEncoder},{timeout:2000});
+// Validate structural references using the same program contract as the browser.
+validateDocIslands(docEnvironment,staticReport.islands);
 const staticMarker='<!-- MIRA_STATIC_DOCUMENT -->';
 const staticPage=readFileSync(specimenPath,'utf8');
 if(staticPage.split(staticMarker).length!==2)throw Error('Missing or duplicated static document marker');
