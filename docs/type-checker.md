@@ -678,6 +678,25 @@ si cambia il runtime, e si confronta l'emissione JS/PHP con
 l'equivalente non annotato. Codec host/RPC, guardie runtime, narrowing
 e propagazione dei fatti attraverso nomi non annotati restano futuri.
 
+### Compatibilità tra Integer e Number nell'uguaglianza
+
+```mira
+empty: items = (length of: items) == 0;
+count (Integer) = 2;
+amount (Number) = 2.0;
+same = count == amount;
+different = amount != count;
+```
+
+Gli operatori `==` e `!=` ammettono operandi dei due tipi numerici
+primitivi Integer e Number, in entrambi gli ordini. La compatibilità
+scalare è distinta dall'unificazione: non cambia i tipi inferiti dei
+letterali, delle liste o delle firme generiche. Il predicato ScalarEq
+continua a richiedere un tipo scalare comune per gli operandi generici;
+l'identità nominale non viene cancellata per rendere confrontabili due
+tipi distinti. La specializzazione numerica JS/PHP introdotta nella
+0.89.2 è riutilizzata senza conversioni o wrapper aggiuntivi.
+
 ## 0.54: narrowing numerico
 
 ```mira
