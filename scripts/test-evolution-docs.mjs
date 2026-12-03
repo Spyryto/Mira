@@ -91,173 +91,12 @@ assert.equal(await page.locator('script[src$="checkpoint-program.js"]').count(),
 const islands=page.locator('#static-document .mira-doc-island');
 assert.equal(await islands.count(),2);
 const islandA=islands.nth(0),islandB=islands.nth(1);
-for(const [island,initial,value] of [[islandA,'10','55000'],[islandB,'10000','50005000']]){
+for(const [island,initial,value] of [[islandA,'10',/^55000$/],[islandB,'10000',/^50005000$/]]){
  await island.locator('[data-doc-mount] select').waitFor();
  assert.ok(await island.locator('[data-doc-fallback]').isHidden());
  assert.ok(await island.locator('[data-doc-status]').isHidden());
  assert.equal(await island.locator('select').inputValue(),initial);
- assert.ok(await island.locator('p.mira-ui-text').filter({hasText:new RegExp('^'+value+'
-assert.equal(await checkpointSelect.inputValue(),'100');
-// Semantic inspector checks have their own lexical scope.
-{
-await page.setViewportSize({width:375,height:812});
-await page.locator('#semantic-source summary').click();
-const inspectMode=page.locator('#semantic-inspect-mode');
-await inspectMode.waitFor({state:'visible'});
-await inspectMode.click();
-assert.equal(await inspectMode.getAttribute('aria-pressed'),'true');
-const inspectCode=page.locator('#checkpoint-source');
-const refChoice=inspectCode.locator('a.mira-semantic-binding-parameter').filter({hasText:/^choice$/}).first();
-const key=await refChoice.getAttribute('data-semantic-key');
-assert.ok(key);
-const beforeHash=new URL(page.url()).hash;
-await refChoice.click();
-const inspector=page.locator('#semantic-inspector');
-await inspector.waitFor({state:'visible'});
-assert.match(await inspector.textContent(),/choice/);
-assert.match(await inspector.textContent(),/Tipo \(reference\): Text/);
-const groups=await inspectCode.locator('[data-semantic-key]').evaluateAll((nodes,key)=>({
- matching:nodes.filter(n=>n.dataset.semanticKey===key).length,
- selected:nodes.filter(n=>n.classList.contains('mira-semantic-selected')).map(n=>n.dataset.semanticKey)
-}),key);
-assert.ok(groups.matching>1);
-assert.deepEqual(groups.selected,Array(groups.matching).fill(key));
-assert.equal(new URL(page.url()).hash,beforeHash);
-const otherChoice=inspectCode.locator('span.mira-semantic-binding-parameter').filter({hasText:/^choice$/}).last();
-const otherKey=await otherChoice.getAttribute('data-semantic-key');
-assert.notEqual(otherKey,key);
-await otherChoice.focus();
-await otherChoice.press('Enter');
-assert.ok(await otherChoice.evaluate(n=>n.classList.contains('mira-semantic-selected')));
-assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-await inspectMode.click();
-assert.equal(await inspectMode.getAttribute('aria-pressed'),'false');
-assert.ok(await inspector.isHidden());
-assert.equal(await inspectCode.locator('.mira-semantic-selected').count(),0);
-assert.equal(await otherChoice.getAttribute('role'),null);
-const originalHref=await refChoice.getAttribute('href');
-await refChoice.click();
-assert.equal(new URL(page.url()).hash,originalHref);
-}
-// A failed program load must not erase the static content.
-const unavailableContext=await browser.newContext({viewport:{width:375,height:812}});
-try {
- const unavailablePage=await unavailableContext.newPage();
- await unavailablePage.route('**/checkpoint-program.js',route=>route.abort());
- await unavailablePage.goto(origin+'mira-doc/');
- const failed=unavailablePage.locator('#static-document .mira-doc-island').first();
- await failed.locator('[data-doc-status]').waitFor({state:'visible'});
- assert.match(await failed.locator('[data-doc-status]').textContent(),/Programma non disponibile/);
- assert.ok(await failed.locator('[data-doc-fallback]').isVisible());
- assert.ok(await failed.locator('[data-doc-mount]').isHidden());
-} finally { await unavailableContext.close(); }
-const specimenPlain=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});
-try{
- const plainDoc=await specimenPlain.newPage();
- await plainDoc.goto(origin+'mira-doc/');
- assert.equal((await plainDoc.locator('#checkpoint-fallback .lab-result').textContent()).replace(/\D/g,''),'505000');
- assert.ok(await plainDoc.locator('#checkpoint-fallback').isVisible());
- assert.ok(await plainDoc.locator('#checkpoint-view').isHidden());
- assert.ok(await plainDoc.locator('#semantic-inspect-mode').isHidden());
- assert.ok(await plainDoc.locator('#semantic-inspector').isHidden());
- assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
- assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
- const staticDoc=plainDoc.locator('#static-document');
- const staticIslands=staticDoc.locator('.mira-doc-island');
- assert.equal(await staticIslands.count(),2);
- for(const [index,value] of ['55000','50005000'].entries()){
-  const island=staticIslands.nth(index);
-  assert.ok(await island.locator('[data-doc-fallback]').isVisible());
-  assert.match(await island.locator('[data-doc-fallback]').textContent(),new RegExp(value));
-  assert.ok(await island.locator('[data-doc-mount]').isHidden());
-  assert.equal(await island.locator('select').count(),0);
- }
- assert.equal(await staticDoc.locator(':scope > h3').textContent(),'Un documento è un valore');
- assert.equal(await staticDoc.locator('ul.summary > li').count(),3);
- assert.equal(await staticDoc.locator(':scope > pre code').textContent(),'result = 2 < 3;');
- assert.equal(await staticDoc.locator('p strong em').textContent(),' e contenuto');
- assert.equal(await staticDoc.locator('p code').textContent(),'Doc Inline');
- assert.equal(await staticDoc.locator('p a[href^="https:"]').getAttribute('href'),'https://github.com/Spyryto/Mira');
- const toc=staticDoc.locator('nav.mira-doc-toc');
- assert.equal(await toc.locator('ol > li > ol > li > a').textContent(),'Un componente riutilizzabile');
- assert.equal(await toc.locator('a').count(),2);
- for(const href of await staticDoc.locator('a[href^="#mira-doc-"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))))assert.equal(await plainDoc.locator(href).count(),1);
- await staticDoc.locator('p a[href="#mira-doc-structure"]').click();
- assert.equal(new URL(plainDoc.url()).hash,'#mira-doc-structure');
- const nestedDoc=staticDoc.locator(':scope > section.mira-doc-section');
- assert.equal(await nestedDoc.locator(':scope > h3').textContent(),'Struttura gerarchica');
- assert.equal(await nestedDoc.locator(':scope > .mira-doc-group > section > h4').textContent(),'Un componente riutilizzabile');
- const staticTable=staticDoc.getByRole('table',{name:'Il modello statico di Mira Doc'});
- assert.equal(await staticTable.locator('th[scope="col"]').count(),2);
- assert.equal(await staticTable.locator('tbody tr').count(),3);
- assert.equal(await staticTable.locator('tbody tr').last().locator('td').first().textContent(),'TableBlock');
- const metric=staticDoc.locator('.metric');
- assert.equal(await metric.textContent(),'0 script richiesti');
- const comparison=staticDoc.locator('figure').filter({hasText:'Applicare una funzione contenuta in un record'});
- assert.deepEqual(await comparison.locator('pre code').allTextContents(),['row >> (column ~ cell)','project = column ~ cell;\nrow >> project']);
- assert.match(await comparison.locator('figcaption').textContent(),/PR #263/);
- const chart=staticDoc.locator('figure.mira-doc-chart').filter({hasText:'Slot logici conservati con 10000 elementi'});
- assert.equal(await chart.count(),1);
- assert.deepEqual(await chart.locator('svg rect').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('width'))),['300','33','6']);
- assert.deepEqual(await chart.getByRole('table').locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['100 versioni','505000'],['10 versioni','55000'],['1 versione','10000']]);
- assert.equal(await chart.locator('div[aria-hidden="true"] svg').count(),3);
- assert.match(await chart.locator('figcaption').textContent(),/non byte/);
- const generatedFlow=staticDoc.locator('figure.mira-doc-flow');
- assert.equal(await generatedFlow.count(),1);
- assert.deepEqual(await generatedFlow.locator('ol.flow > li > strong').allTextContents(),['collect','scopes','expressions','checking','pruning','emission']);
- assert.equal(await generatedFlow.getByRole('listitem').count(),6);
- assert.match(await generatedFlow.locator('figcaption').textContent(),/docs\/performance.md/);
- const decision=staticDoc.locator('article.mira-doc-decision');
- assert.equal(await decision.count(),1);
- assert.deepEqual(await decision.locator('dt').allTextContents(),['Stato','Problema','Scelta','Motivazione','Alternative','Compromessi e limiti','Fonte']);
- assert.equal(await decision.locator('dd').first().textContent(),'adopted');
- assert.equal(await decision.locator('ul').count(),2);
- assert.match(await decision.locator('dd').last().textContent(),/docs\/core-library.md/);
- const timing=staticDoc.getByRole('table',{name:'Tempi di compilazione'});
- assert.deepEqual(await timing.locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['JS','69.67','15.53','55','4'],['PHP','62.52','19.69','49','4']]);
- const bytes=staticDoc.locator('figure.mira-doc-chart').filter({hasText:'Dimensioni del codice emesso'});
- assert.deepEqual(await bytes.getByRole('table').locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['JS checked','48610'],['JS + pruning','13786'],['PHP checked','81372'],['PHP + pruning','17100']]);
- assert.equal(await staticDoc.getByText('Metodo: Progetto sintetico a diamante con 66 moduli. Campioni singoli (non mediane) per JS e PHP.',{exact:true}).count(),1);
- assert.equal(await staticDoc.getByText(/Limiti: Campione esplorativo:/).count(),1);
- assert.equal(await staticDoc.getByText(/Fonte: docs\/performance.md, Primo campione CI/).count(),1);
- const graph=staticDoc.locator('figure.mira-doc-graph');
- assert.equal(await graph.count(),1);
- assert.equal(await graph.locator('svg g').count(),7);
- assert.equal(await graph.locator('svg path').count(),6);
- assert.equal(await graph.locator('svg').getAttribute('viewBox'),'0 0 600 468');
- assert.deepEqual(await graph.getByRole('table',{name:'Relazioni dirette'}).locator('tbody tr').evaluateAll(rows=>rows.slice(-2).map(r=>Array.from(r.cells,c=>c.textContent))),[['ast','js','target JavaScript','ast-js'],['ast','php','target PHP','ast-php']]);
- assert.equal(await graph.getByRole('table',{name:'Nodi'}).locator('tbody tr').count(),7);
- assert.equal(await graph.locator('svg').getAttribute('aria-hidden'),'true');
- assert.ok(await graph.evaluate(e=>[...e.querySelectorAll('.table-wrap,svg')].every(child=>child.getBoundingClientRect().right<=e.getBoundingClientRect().right+1)),'Graph children must fit their figure; wide tables scroll locally');
- assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Static document must fit mobile viewport without JavaScript');
- assert.equal(await staticDoc.locator('script').count(),0);
- assert.ok(await staticDoc.isVisible());
- await plainDoc.locator('#semantic-source summary').click();
- const code=plainDoc.locator('#checkpoint-source');
- assert.equal(await code.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint.mira'),'utf8'));
- assert.ok(await code.locator('.mira-semantic-selector-declared').count()>0);
- assert.ok(await code.locator('.mira-semantic-comment').count()>0);
- assert.ok(await code.locator('.mira-semantic-number').count()>0);
- assert.ok(await code.locator('[title*="Tipo ("]').count()>0);
- const jump=code.locator('a.mira-semantic-selector-declared').filter({hasText:'slots'}).first();
- const href=await jump.getAttribute('href');
- assert.ok(href?.startsWith('#checkpoint-source-decl-'));
- const destination=plainDoc.locator(href);
- assert.equal(await destination.count(),1);
- assert.equal(await destination.textContent(),'checkpoint');
- await jump.click();
- assert.equal(new URL(plainDoc.url()).hash,href);
- assert.ok(await destination.isVisible());
- const links=await code.locator('a[href]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
- for(const link of links)assert.equal(await plainDoc.locator(link).count(),1);
- assert.equal(await code.locator('a[title^="doc panel:"]').count(),0);
- assert.ok(await plainDoc.locator('#checkpoint-types tbody tr').count()>0);
- assert.match(await plainDoc.locator('#checkpoint-types').textContent(),/checkpoint slots:/);
- assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-}finally{await specimenPlain.close();}
-console.log('Mira Doc specimen: navigation, responsive layout, calculator and no-script fallback verified.');
-console.log('Evolution Atlas, Usage Index e Knowledge Graph: navigazione, relazioni, mobile verificati.');}finally{await browser?.close();await new Promise(r=>server.close(r))}
-)}).isVisible());
+ assert.ok(await island.locator('p.mira-ui-text').filter({hasText:value}).isVisible());
 }
 await islandA.locator('select').selectOption('100');
 await islandA.locator('p.mira-ui-text').filter({hasText:/^505000$/}).waitFor();
@@ -334,9 +173,10 @@ try{
  const staticDoc=plainDoc.locator('#static-document');
  const staticIslands=staticDoc.locator('.mira-doc-island');
  assert.equal(await staticIslands.count(),2);
- for(const island of await staticIslands.all()){
+ for(const [index,value] of ['55000','50005000'].entries()){
+  const island=staticIslands.nth(index);
   assert.ok(await island.locator('[data-doc-fallback]').isVisible());
-  assert.match(await island.locator('[data-doc-fallback]').textContent(),/505000/);
+  assert.match(await island.locator('[data-doc-fallback]').textContent(),new RegExp(value));
   assert.ok(await island.locator('[data-doc-mount]').isHidden());
   assert.equal(await island.locator('select').count(),0);
  }
