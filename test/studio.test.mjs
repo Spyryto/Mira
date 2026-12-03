@@ -3138,7 +3138,7 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
   }else if(src===example){
    assert.match(html,/<h3>Un documento è un valore<\/h3>/);
    assert.match(html,/<pre><code>result = 2 &lt; 3;<\/code><\/pre>/);
-   assert.equal([...html.matchAll(/<li>/g)].length,5);
+   assert.equal([...html.matchAll(/<ul class="summary">([\s\S]*?)<\/ul>/g)].flatMap(m=>[...m[1].matchAll(/<li>/g)]).length,3);
    assert.ok(html.includes('<a href="#mira-doc-structure">la struttura gerarchica</a>'));
    assert.ok(html.includes('<a href="#mira-doc-structure">Struttura gerarchica</a><ol><li><a href="#mira-doc-composition">Un componente riutilizzabile</a></li></ol>'));
   }else assert.equal(html,'');
@@ -3258,4 +3258,35 @@ test('static Mira Doc count charts: shared scale, exact table values, JS/PHP par
   if(src===large)assert.ok(report.html.includes('<td>tiny</td><td>1</td>'));
  }
  for(const target of ['js','php'])assert.equal(bridge.compile(chart('[{label:"bad",value:"1"}]'),target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('static Mira Doc Flow: ordered accessible steps, escaped evidence, validation and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const flow=steps=>'(FlowBlock: {caption:"<flow>",steps:'+steps+',note:"<note>",source:"<source>"})';
+ const render=blocks=>header+'result = render checked document: '+blocks+';';
+ const valid=render('['+flow('[{label:"<first>",detail:"<script>"},{label:"second",detail:"x & y"}]')+']');
+ const single=render('['+flow('[{label:"only",detail:""}]')+']');
+ const empty=render('['+flow('[]')+']');
+ const nested=render('[(Section: {id:"x",heading:"X",blocks:[(Group: ['+flow('[{label:"",detail:"bad"}]')+'])]})]');
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error] of [[valid,null],[single,null],[empty,"Flow requires at least one step"],[nested,"Flow step label must not be empty"],[example,null]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else{
+   assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('<ol class="flow" role="list">'));
+   assert.doesNotMatch(report.html,/<script\b/);
+  }
+  if(src===valid)for(const expected of ['<h3>&lt;flow&gt;</h3>','<li><strong>&lt;first&gt;</strong><small>&lt;script&gt;</small></li><li><strong>second</strong><small>x &amp; y</small></li>','<figcaption>&lt;note&gt; <small>&lt;source&gt;</small></figcaption>'])assert.ok(report.html.includes(expected),expected);
+  if(src===single)assert.equal([...report.html.matchAll(/<li>/g)].length,1);
+  if(src===example)assert.deepEqual([...report.html.matchAll(/<li><strong>([^<]+)<\/strong><small>/g)].map(m=>m[1]),['collect','scopes','expressions','checking','pruning','emission']);
+ }
+ for(const src of [render('['+flow('[{label:1,detail:"x"}]')+']'),render('['+flow('[{label:"x"}]')+']')])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
 });
