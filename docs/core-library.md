@@ -13,6 +13,20 @@ Firma inferita: `([T]) -> Integer`. Il selettore è riservato, non richiede un h
 
 Il checker riutilizza l'intervallo già noto della cardinalità (letterali, append, collect, select, liste raffinate) per dimostrare refinement numerici del risultato; quando non dispone di informazioni più precise usa l'intervallo non negativo portabile. Le sezioni restano polimorfiche ma non conservano un contratto dipendente dall'argomento. Non introduce narrowing dei predicati sulla lunghezza.
 
+La [correzione #258](type-checker.md#compatibilita-numerica-pr258) rende
+la cardinalità confrontabile direttamente con i letterali Number:
+
+```mira
+empty: items = (length of: items) == 0;
+non empty: items = 0 != (length of: items);
+a = empty: [];
+b = non empty: [1, 2];
+```
+
+Entrambi i risultati sono true e hanno tipo Boolean. Il risultato di
+`length of:` rimane Integer; nessuna conversione o nuovo controllo runtime.
+L'unificazione delle liste e le identità nominali restano invariate.
+
 ## Lists — any e all
 
 ```mira
