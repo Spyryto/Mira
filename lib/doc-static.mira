@@ -19,6 +19,9 @@ Doc Comparison Data := {caption: Text, before: Doc Comparison Side, after: Doc C
 # First chart contract: a nonnegative integer count series, one common unit.
 Doc Chart Point := {label: Text, value: Number};
 Doc Chart Data := {caption: Text, unit: Text, points: [Doc Chart Point], note: Text, source: Text};
+# Ordered processes use semantic HTML; arrows are a visual CSS projection.
+Doc Flow Step := {label: Text, detail: Text};
+Doc Flow Data := {caption: Text, steps: [Doc Flow Step], note: Text, source: Text};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -29,6 +32,7 @@ Doc Block ::
   | MetricBlock (Doc Metric Data)
   | ComparisonBlock (Doc Comparison Data)
   | ChartBlock (Doc Chart Data)
+  | FlowBlock (Doc Flow Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -168,6 +172,21 @@ render doc chart: chart (Doc Chart Data), level: level (Number) -> Text =
     ]
   };
 
+render flow step: step (Doc Flow Step) -> Text =
+  doc join: [
+    "<li><strong>", (doc escape: (step ~ label)), "</strong><small>",
+    (doc escape: (step ~ detail)), "</small></li>"
+  ];
+
+render doc flow: data (Doc Flow Data), level: level (Number) -> Text =
+  doc join: [
+    "<figure class=\"mira-doc-flow\">", (doc heading: (data ~ caption), level: level),
+    "<ol class=\"flow\" role=\"list\">",
+    (doc join: (collect: (data ~ steps), with: (render flow step: _))),
+    "</ol><figcaption>", (doc escape: (data ~ note)), " <small>",
+    (doc escape: (data ~ source)), "</small></figcaption></figure>"
+  ];
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -183,6 +202,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
     metricBlock: {metric | render doc metric: metric, level: level},
     comparisonBlock: {data | render doc comparison: data, level: level},
     chartBlock: {data | render doc chart: data, level: level},
+    flowBlock: {data | render doc flow: data, level: level},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -228,6 +248,7 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     metricBlock: {metric | []},
     comparisonBlock: {data | []},
     chartBlock: {data | []},
+    flowBlock: {data | []},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -268,6 +289,7 @@ doc toc block: block (Doc Block) -> Text =
     metricBlock: {metric | ""},
     comparisonBlock: {data | ""},
     chartBlock: {data | ""},
+    flowBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -313,6 +335,11 @@ doc chart errors: data (Doc Chart Data) -> [Text] =
     NOT (doc count allowed: (point ~ value))
   }) then ["Chart values must be whole numbers from 0 to 1000000000"] else []);
 
+doc flow errors: data (Doc Flow Data) -> [Text] =
+  if ((length of: (data ~ steps)) < 1) then ["Flow requires at least one step"]
+  else (if (any: (data ~ steps), satisfies: {step | (step ~ label) == ""})
+    then ["Flow step label must not be empty"] else []);
+
 doc block data errors: block (Doc Block) -> [Text] =
   match: block {
     heading: {caption | []},
@@ -324,6 +351,7 @@ doc block data errors: block (Doc Block) -> [Text] =
     metricBlock: {metric | []},
     comparisonBlock: {data | []},
     chartBlock: {data | doc chart errors: data},
+    flowBlock: {data | doc flow errors: data},
     section: {part | doc data list errors: (part ~ blocks)},
     group: {blocks | doc data list errors: blocks}
   };

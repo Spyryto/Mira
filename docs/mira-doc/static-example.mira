@@ -31,6 +31,21 @@ checkpoint chart (Doc Block) = ChartBlock: {
   source: "Formula del laboratorio checkpoint di Mira Doc: 10000 × (versioni + 1) / 2."
 };
 
+# Same six stages described by the real checked profiling report (Mira 0.80).
+compiler flow (Doc Block) = FlowBlock: {
+  caption: "Pipeline di compilazione checked",
+  steps: [
+    {label: "collect", detail: "Inizializzazione, lexer, dichiarazioni, import e risoluzione dei moduli."},
+    {label: "scopes", detail: "Tabelle dei simboli per modulo."},
+    {label: "expressions", detail: "Parsing, risoluzione e canonicalizzazione delle espressioni."},
+    {label: "checking", detail: "Preparazione delle guardie, inferenza e verifica dei tipi."},
+    {label: "pruning", detail: "Tree shaking, quando abilitato."},
+    {label: "emission", detail: "Tabella globale dei simboli ed emissione JavaScript oppure PHP."}
+  ],
+  note: "Fasi consecutive del profiling checked; alcune aggregano operazioni intercalate. Pruning è opzionale. Non indica costi o durata.",
+  source: "docs/performance.md, Mira 0.80: profilazione della pipeline checked."
+};
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -75,7 +90,8 @@ document ([Doc Block]) = [
               after: {label: "Forma accettata", code: "project = column ~ cell;\nrow >> project"},
               note: "Correzione reale della PR #263: binding locale, senza modifiche alla grammatica."
             },
-            checkpoint chart
+            checkpoint chart,
+            compiler flow
           ]
         }
       ]

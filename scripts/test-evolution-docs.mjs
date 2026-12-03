@@ -167,6 +167,11 @@ try{
  assert.deepEqual(await chart.getByRole('table').locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['100 versioni','505000'],['10 versioni','55000'],['1 versione','10000']]);
  assert.equal(await chart.locator('div[aria-hidden="true"] svg').count(),3);
  assert.match(await chart.locator('figcaption').textContent(),/non byte/);
+ const generatedFlow=staticDoc.locator('figure.mira-doc-flow');
+ assert.equal(await generatedFlow.count(),1);
+ assert.deepEqual(await generatedFlow.locator('ol.flow > li > strong').allTextContents(),['collect','scopes','expressions','checking','pruning','emission']);
+ assert.equal(await generatedFlow.getByRole('listitem').count(),6);
+ assert.match(await generatedFlow.locator('figcaption').textContent(),/docs\/performance.md/);
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();
