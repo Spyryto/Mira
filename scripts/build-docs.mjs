@@ -107,7 +107,8 @@ writeFileSync(resolve(root,'dist/doc-inspector.php'),inspectorPhp.output);
 // The reader receives HTML, never the generator or the native text adapters.
 const staticLibrary=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
 const staticSource=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
-const staticModules=JSON.stringify({'lib/doc-static.mira':staticLibrary});
+const staticGraphLibrary=readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8');
+const staticModules=JSON.stringify({'lib/doc-static.mira':staticLibrary,'lib/graph/graph.mira':staticGraphLibrary});
 const staticJs=usageContext.MiraStudioCompiler.compile(staticSource,'js',docStaticManifest,false,staticModules,true);
 const staticPhp=usageContext.MiraStudioCompiler.compile(staticSource,'php',docStaticManifest,false,staticModules,true);
 if(!staticJs.ok||!staticPhp.ok)throw Error('Mira Doc static compilation: '+(staticJs.message||staticPhp.message));
@@ -120,6 +121,7 @@ const staticPage=readFileSync(specimenPath,'utf8');
 if(staticPage.split(staticMarker).length!==2)throw Error('Missing or duplicated static document marker');
 writeFileSync(specimenPath,staticPage.replace(staticMarker,()=>staticHtml));
 writeFileSync(resolve(docSpecimen,'doc-static.mira'),staticLibrary);
+writeFileSync(resolve(docSpecimen,'graph.mira'),staticGraphLibrary);
 writeFileSync(resolve(root,'dist/doc-static.php'),staticPhp.output);
 const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');

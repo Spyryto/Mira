@@ -190,7 +190,7 @@ try{
  assert.equal(await graph.locator('svg g').count(),7);
  assert.equal(await graph.locator('svg path').count(),6);
  assert.equal(await graph.locator('svg').getAttribute('viewBox'),'0 0 600 468');
- assert.deepEqual(await graph.getByRole('table',{name:'Relazioni dirette'}).locator('tbody tr').evaluateAll(rows=>rows.slice(-2).map(r=>Array.from(r.cells,c=>c.textContent))),[['ast','js','target JavaScript'],['ast','php','target PHP']]);
+ assert.deepEqual(await graph.getByRole('table',{name:'Relazioni dirette'}).locator('tbody tr').evaluateAll(rows=>rows.slice(-2).map(r=>Array.from(r.cells,c=>c.textContent))),[['ast','js','target JavaScript','ast-js'],['ast','php','target PHP','ast-php']]);
  assert.equal(await graph.getByRole('table',{name:'Nodi'}).locator('tbody tr').count(),7);
  assert.equal(await graph.locator('svg').getAttribute('aria-hidden'),'true');
  assert.equal(await staticDoc.locator('script').count(),0);

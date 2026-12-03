@@ -3090,7 +3090,7 @@ test('semantic declaration navigation uses source identity rather than spelling'
 test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
  const library=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
- const modules=JSON.stringify({'lib/doc-static.mira':library});
+ const modules=JSON.stringify({'lib/doc-static.mira':library,'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
  const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
  const attack='<script>alert("x")</script> & \' 🎸';
  const hostile='import "lib/doc-static.mira";\nresult = render document: [(Heading: '+JSON.stringify(attack)+'), (Paragraph: '+JSON.stringify(attack)+'), (Code: '+JSON.stringify(attack)+'), (Summary: [{heading: '+JSON.stringify(attack)+', body: '+JSON.stringify(attack)+', note: '+JSON.stringify(attack)+'}])];';
@@ -3172,7 +3172,7 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
 
 test('static Mira Doc tables: typed projection, escaped HTML, rectangularity and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const valid='result = render checked document: [(TableBlock: {caption:"<x>", headers:["A & B","C"], rows:[["<script>","ok"],["","2"]]})];';
  const empty='result = render checked document: [(TableBlock: {caption:"Empty", headers:["A"], rows:[]})];';
@@ -3204,7 +3204,7 @@ test('static Mira Doc tables: typed projection, escaped HTML, rectangularity and
 
 test('static Mira Doc metric and comparison: semantic structure, escaped evidence, JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const valid='result = render checked document: [(MetricBlock: {label:"<m>",value:"<1>",unit:"ms & s",note:"<note>",source:"<source>"}),(ComparisonBlock: {caption:"<c>",before:{label:"<before>",code:"<script>"},after:{label:"<after>",code:"2 < 3"},note:"<evidence>"})];';
  for(const src of [header+valid,readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8')]){
@@ -3230,7 +3230,7 @@ test('static Mira Doc metric and comparison: semantic structure, escaped evidenc
 
 test('static Mira Doc count charts: shared scale, exact table values, JS/PHP parity and validation',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const chart=points=>header+'result = render checked document: [(ChartBlock: {caption:"<chart>",unit:"<unit>",points:'+points+',note:"<note>",source:"<source>"})];';
  const valid=chart('[{label:"<script>",value:100},{label:"B",value:25},{label:"C",value:0}]');
@@ -3262,7 +3262,7 @@ test('static Mira Doc count charts: shared scale, exact table values, JS/PHP par
 
 test('static Mira Doc Flow: ordered accessible steps, escaped evidence, validation and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const flow=steps=>'(FlowBlock: {caption:"<flow>",steps:'+steps+',note:"<note>",source:"<source>"})';
  const render=blocks=>header+'result = render checked document: '+blocks+';';
@@ -3293,7 +3293,7 @@ test('static Mira Doc Flow: ordered accessible steps, escaped evidence, validati
 
 test('static Mira Doc Decision: explicit rationale, state and evidence, escaping and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const valid='(DecisionBlock: {caption:"<decision>",state:"adopted",problem:"<problem>",choice:"<choice>",rationale:"<why>",alternatives:[{label:"<alt>",reason:"<script>"}],tradeoffs:["x & y"],source:"<source>"})';
  const render=block=>header+'result = render checked document: ['+block+'];';
@@ -3328,7 +3328,7 @@ test('static Mira Doc Decision: explicit rationale, state and evidence, escaping
 
 test('static Mira Doc benchmark is a composition, preserving child validation and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const valid='result = render checked document: [(doc benchmark: {caption:"<benchmark>",method:"<method>",results:[(Paragraph: "<script>"),(MetricBlock: {label:"count",value:"1",unit:"sample",note:"note",source:"source"})],limitations:"<limits>",source:"<source>"})];';
  const invalid=valid.replace('(Paragraph: "<script>")','(ChartBlock: {caption:"bad",unit:"bytes",points:[],note:"",source:""})');
@@ -3350,28 +3350,34 @@ test('static Mira Doc benchmark is a composition, preserving child validation an
  for(const src of [valid.replace('limitations:"<limits>"','limitations:1'),valid.replace(',source:"<source>"',''),valid.replace('(Paragraph: "<script>")','1')])for(const target of ['js','php'])assert.equal(bridge.compile(header+src,target,docStaticManifest,false,modules,true).ok,false);
 });
 
-test('static Mira Doc graph: layered geometry, local identity, accessible tables and JS/PHP parity',async()=>{
+test('static Mira Doc graph: shared graph model, typed projections, layout validation and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
- const header='import "lib/doc-static.mira"; ';
- const node=(id,label,column,row)=>'{id:'+JSON.stringify(id)+',label:'+JSON.stringify(label)+',column:'+column+',row:'+row+'}';
- const edge=(from,to,label)=>'{sourceId:'+JSON.stringify(from)+',targetId:'+JSON.stringify(to)+',label:'+JSON.stringify(label)+'}';
- const graph=(nodes,edges)=>header+'result = render checked document: [(GraphBlock: {caption:"<graph>",nodes:['+nodes.join(',')+'],edges:['+edges.join(',')+'],note:"<note>",source:"<source>"})];';
- const a=node('a','<script>',1,0),b=node('b','B & C',0,1),c=node('c','C',2,1);
- const valid=graph([a,b,c],[edge('a','b','<edge>'),edge('a','c','second')]);
- const single=graph([a],[]);
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; import "lib/graph/graph.mira"; ';
+ const id=x=>'(node id: '+JSON.stringify(x)+')';
+ const node=(key,label)=>'(make node: '+id(key)+', value: '+JSON.stringify(label)+')';
+ const pos=(key,col,row)=>'{node:'+id(key)+',column:'+col+',row:'+row+'}';
+ const edge=(key,from,to,label)=>'(make edge: (edge id: '+JSON.stringify(key)+'), source: '+id(from)+', target: '+id(to)+', relation: '+JSON.stringify(label)+')';
+ const graph=(nodes,edges,positions)=>header+'model (Graph (Text, Text)) = make graph: ['+nodes.join(',')+'], edges: ['+edges.join(',')+']; result = render checked document: [(GraphBlock: {caption:"<graph>",graph:model,positions:['+positions.join(',')+'],note:"<note>",source:"<source>"})];';
+ const a=node('a','<script>'),b=node('b','B & C'),c=node('c','C'),pa=pos('a',1,0),pb=pos('b',0,1),pc=pos('c',2,1),ab=edge('ab','a','b','<edge>');
+ const valid=graph([a,b,c],[ab,edge('ac','a','c','second')],[pa,pb,pc]);
+ const single=graph([a],[],[pa]);
+ const projected=header+'model (Graph (Number, Boolean)) = make graph: [(make node: (node id: "a"), value: 7),(make node: (node id: "b"), value: 2)], edges: [(make edge: (edge id: "ab"), source: (node id: "a"), target: (node id: "b"), relation: true)]; result = render checked document: [(doc graph: {caption:"Projection",graph:model,positions:['+pa+','+pb+'],nodeLabel:{n (Number) | if (n == 7) then "Seven" else "Other"},edgeLabel:{r (Boolean) | if (r) then "Yes" else "No"},note:"",source:""})];';
  const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
  const cases=[
-  [valid,null],[single,null],
-  [graph([],[]),'Graph requires at least one node'],
-  [graph([a,node('a','dup',0,1)],[]),'Graph node IDs must be unique'],
-  [graph([a,node('b','dup',1,0)],[]),'Graph grid positions must be unique'],
-  [graph([node('bad id','x',1,0)],[]),'Graph node requires a valid ID'],
-  [graph([node('a','x',3,0)],[]),'Graph node requires a valid ID'],
-  [graph([node('a','x',1,0.5)],[]),'Graph node requires a valid ID'],
-  [graph([a,b],[edge('a','missing','bad')]),'Graph edge must reference existing nodes'],
-  [graph([a,b],[edge('b','a','backward')]),'Graph edge must reference existing nodes'],
-  [graph([a],[edge('a','a','self')]),'Graph edge must reference existing nodes'],
+  [valid,null],[single,null],[projected,null],
+  [graph([],[],[]),'Graph requires at least one node'],
+  [graph([a,node('a','dup')],[],[pa]),'Graph integrity audit failed'],
+  [graph([a,b],[ab,ab],[pa,pb]),'Graph integrity audit failed'],
+  [graph([a],[ab],[pa]),'Graph integrity audit failed'],
+  [graph([a,b],[],[pa,pos('b',1,0)]),'Graph grid positions must be unique'],
+  [graph([a,b],[],[pa]),'Graph layout requires exactly one position'],
+  [graph([a],[],[pa,pb]),'Graph layout requires exactly one position'],
+  [graph([a],[],[pa,pa]),'Graph layout requires exactly one position'],
+  [graph([a],[],[pos('a',3,0)]),'Graph position requires integer'],
+  [graph([a],[],[pos('a',1,0.5)]),'Graph position requires integer'],
+  [graph([a,b],[edge('ba','b','a','backward')],[pa,pb]),'Graph layout requires edges'],
+  [graph([a],[edge('aa','a','a','self')],[pa]),'Graph layout requires edges'],
   [example,null]
  ];
  for(const [src,error] of cases){
@@ -3384,9 +3390,10 @@ test('static Mira Doc graph: layered geometry, local identity, accessible tables
   assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
   if(error){assert.equal(report.html,'');assert.ok(report.errors.some(e=>e.startsWith(error)),JSON.stringify(report.errors));}
   else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('class="mira-doc-graph"'));assert.doesNotMatch(report.html,/<script\b/);}
-  if(src===valid)for(const expected of ['viewBox="0 0 600 148"','M 300 56 L 100 82 L 100 92','M 300 56 L 500 82 L 500 92','<td>a</td><td>&lt;script&gt;</td>','<td>a</td><td>b</td><td>&lt;edge&gt;</td>','B &amp; C','&lt;note&gt;','&lt;source&gt;'])assert.ok(report.html.includes(expected),expected);
+  if(src===valid)for(const expected of ['viewBox="0 0 600 148"','M 300 56 L 100 82 L 100 92','M 300 56 L 500 82 L 500 92','<td>a</td><td>&lt;script&gt;</td>','<td>a</td><td>b</td><td>&lt;edge&gt;</td><td>ab</td>','B &amp; C','&lt;note&gt;','&lt;source&gt;'])assert.ok(report.html.includes(expected),expected+' :: '+report.html);
   if(src===single)assert.ok(report.html.includes('<tbody></tbody>'));
-  if(src===example)assert.ok(report.html.includes('<td>ast</td><td>js</td><td>target JavaScript</td>'));
+  if(src===projected)for(const expected of ['<td>a</td><td>Seven</td>','<td>b</td><td>Other</td>','<td>a</td><td>b</td><td>Yes</td><td>ab</td>'])assert.ok(report.html.includes(expected),expected);
+  if(src===example)assert.ok(report.html.includes('<td>ast</td><td>js</td><td>target JavaScript</td><td>ast-js</td>'));
  }
- for(const src of [graph([a.replace('column:1','column:"1"')],[]),graph([a],[edge('a','a','x').replace('label:"x"','label:1')])])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+ for(const src of [valid.replace('column:1','column:"1"'),valid.replace('node:(node id: "a")','node:(edge id: "a")'),projected.replace('n (Number)','n (Text)')])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
 });
