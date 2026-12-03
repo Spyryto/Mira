@@ -3156,7 +3156,7 @@ test('scalar equality: primitive Integer and Number are comparable without unify
   for(const bad of [
     'n (Integer) = 2; bad = n == "2";',
     'n (Integer) = 2; bad = false != n;',
-    'n (Integer) = 2; bad = [n, 2];',
+    'n (Integer) = 2; bad = [n, "2"];',
     'Meters :: Integer; Seconds :: Number; m (Meters) = 2; s (Seconds) = 2; bad = m == s;',
     'Meters :: Integer; m (Meters) = 2; bad = m == 2;',
     'Meters :: Number; m (Meters) = 2; n (Integer) = 2; bad = n != m;',
@@ -3173,6 +3173,71 @@ test('scalar equality: primitive Integer and Number are comparable without unify
         assert.equal(out.status,0,out.stderr);
         const file=join(dir,target==='js'?'program.mjs':'program.php');
         writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),expected);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('numeric join: conditionals, match, validation, sequences and append keep concrete operands unchanged',()=>{
+  const source=[
+    'Choice :: First | Second;',
+    'count (Integer) = 2;',
+    'fraction = 2.5;',
+    'left: flag (Boolean) = if (flag) then count else fraction;',
+    'right: flag (Boolean) = if (flag) then fraction else count;',
+    'both: flag (Boolean) = if (flag) then count else (length of: []);',
+    'matched: c (Choice) = match: c {first: {| count}, second: {| fraction}};',
+    'reversed: c (Choice) = match: c {second: {| fraction}, first: {| count}};',
+    'Percent :: Number where _ >= 0 AND _ <= 100;',
+    'validated: x (Number) = validate: (x), as: (Percent), then: {p | count}, else: {e | fraction};',
+    'ints = [count, (length of: [])];',
+    'mixed = [count, fraction, count];',
+    'reverse list = [fraction, count];',
+    'append fraction = append: fraction, to: ints;',
+    'append integer = append: count, to: [fraction];',
+    'append same = append: count, to: ints;',
+    'append empty = append: count, to: [];',
+    'empty = [];',
+    'generic append: value, to: items = append: value, to: items;',
+    'result = {branches: [(left: true), (left: false), (right: true), (right: false), (both: false), (matched: First), (reversed: Second), (validated: 50), (validated: 101)], ints: ints, mixed: mixed, reversed: reverse list, appended: append fraction, integer appended: append integer, same: append same, single: append empty};'
+  ].join('\n');
+  const types=check(source);
+  assert.equal(types.count,'Integer');
+  assert.equal(types.fraction,'Number');
+  for(const name of ['left:','right:'])assert.equal(types[name],'(Boolean) -> Number');
+  assert.equal(types['both:'],'(Boolean) -> Integer');
+  for(const name of ['matched:','reversed:'])assert.equal(types[name],'(Choice) -> Number');
+  assert.equal(types['validated:'],'(Number) -> Number');
+  for(const name of ['ints','append same','append empty'])assert.equal(types[name],'[Integer]');
+  for(const name of ['mixed','reverse list','append fraction','append integer'])assert.equal(types[name],'[Number]');
+  assert.equal(types['generic append:to:'],"('a, ['a]) -> ['a]");
+  assert.match(check('xs = [];').xs,/^\['[a-z]+\]$/);
+  for(const bad of [
+    'n (Integer) = 2; bad = [n, "x"];',
+    'n (Integer) = 2; bad = if (true) then n else false;',
+    'n (Integer) = 2; bad = append: "x", to: [n];',
+    'n (Integer) = 2; bad ([Integer]) = [n, 2.5];',
+    'n (Integer) = 2; bad (Integer) = if (true) then n else 2.5;',
+    'Meters :: Integer; Seconds :: Number; m (Meters) = 2; s (Seconds) = 3; bad = [m,s];',
+    'Meters :: Integer; m (Meters) = 2; bad = if (true) then m else 2;',
+    'Small :: Integer where _ >= 0 AND _ <= 3; s (Small) = 2; bad = append: 4, to: [s];',
+    'n (Integer) = 2; bad = [{value: n},{value: 2.5}];',
+    'n (Integer) = 2; bad = [[n],[2.5]];'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-join-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    const expected={branches:[2,2.5,2.5,2,0,2,2.5,2,2.5],ints:[2,0],mixed:[2,2.5,2],reversed:[2.5,2],appended:[2,0,2.5],'integer appended':[2.5,2],same:[2,0,2],single:[2]};
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const compiled=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(compiled.status,0,compiled.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,compiled.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
         const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
         assert.equal(run.status,0,run.stderr);
         assert.deepEqual(JSON.parse(run.stdout),expected);

@@ -281,6 +281,21 @@ class TypeChecker {
         }
     }
 
+    // A common result type, not a substitution. Only widen concrete
+    // primitive numeric alternatives in this increment. In particular,
+    // a variable already bound to Integer stays Integer, and nominal,
+    // refined and structural types still follow ordinary unification.
+    function join(a:Type,b:Type):Type {
+        final left = prune(a);
+        final right = prune(b);
+        return switch [left,right] {
+            case [IntegerType,NumberType] | [NumberType,IntegerType]: NumberType;
+            default:
+                unify(a,b);
+                prune(a);
+        };
+    }
+
     // Equality is symmetric; passing a subtype to a consumer is directional.
     // Named data have closed representations, not inheritance of behavior.
     function representation(type:Type):Type {
@@ -915,7 +930,8 @@ class TypeChecker {
                 accept(TextType,key);
                 return FunctionType([key],ListType(item));
             case "append:to:":
-                unify(item,args[0]); unify(ListType(item),collectionInput(args[1])); return ListType(item);
+                unify(ListType(item),collectionInput(args[1]));
+                return ListType(join(args[0],item));
             case "map:with:" | "collect:with:":
                 unify(ListType(item),collectionInput(args[0])); unify(FunctionType([item],result),args[1]); return ListType(result);
             case "filter:with:" | "select:with:" | "select:if:" | "remove:if:":
@@ -991,6 +1007,15 @@ class TypeChecker {
         if (anchor != null) origin = anchor;
         unify(a,b);
         origin = previous;
+    }
+
+    function joinAt(a:Type,b:Type,expr:Expr):Type {
+        final previous = origin;
+        final anchor = origins.get(expr);
+        if (anchor != null) origin = anchor;
+        final common = join(a,b);
+        origin = previous;
+        return common;
     }
 
     // Facts are lexical and branch-local. A copy of the binding, rather than
@@ -1234,7 +1259,7 @@ class TypeChecker {
                     final codes = scalarEncodings.get(name);
                     scalarMatches.set(expr,[for (tag in tags) codes.get(tag)]);
                 }
-                final result = fresh();
+                var result = fresh();
                 for (i in 0...tags.length) {
                     final handler = handlers[i];
                     final expected = alternatives.get(tags[i]);
@@ -1246,7 +1271,7 @@ class TypeChecker {
                                 fail("Match handler parameters are typed by the alternative");
                             final inner = scope.copy();
                             if (expected != null) inner.set(parameters[0],mono(expected));
-                            unifyAt(result,infer(body,inner),handler);
+                            result = joinAt(result,infer(body,inner),handler);
                         default: fail("Expected match handler");
                     }
                 }
@@ -1418,16 +1443,14 @@ class TypeChecker {
             case Validate(value,required,success,failure):
                 checkValidationInput(infer(value,scope),required);
                 final accepted = validationResult(success,required,scope);
-                unifyAt(accepted,validationResult(failure,TextType,scope),failure);
-                accepted;
+                joinAt(accepted,validationResult(failure,TextType,scope),failure);
             case Conditional(condition,yes,no):
                 unifyAt(BooleanType,infer(condition,scope),condition);
                 final a = infer(yes,branchScope(condition,true,scope));
-                unifyAt(a,infer(no,branchScope(condition,false,scope)),no);
-                a;
+                joinAt(a,infer(no,branchScope(condition,false,scope)),no);
             case Sequence(items):
-                final item = fresh();
-                for (e in items) unifyAt(item,infer(e,scope),e);
+                var item = fresh();
+                for (e in items) item = joinAt(item,infer(e,scope),e);
                 ListType(item);
             case Record(keys,values):
                 RecordType([for (i in 0...keys.length) keys[i] => infer(values[i],scope)],null);

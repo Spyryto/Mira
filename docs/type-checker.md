@@ -728,7 +728,8 @@ fuoriescono dal ramo; un nome ombreggiato non eredita
 i fatti del nome esterno. Alla ricongiunzione dei rami si
 usa l'inviluppo chiuso dei due intervalli, quando entrambi
 sono noti, e si conserva l'integrità se entrambi la provano.
-La condizionale continua a richiedere tipi di ramo unificabili.
+Storicamente la condizionale richiedeva tipi di ramo unificabili; vedere
+[il join numerico](#join-numerico) per l'estensione candidata successiva.
 Non si introduce il tipo bottom per rami impossibili.
 
 Il narrowing riguarda per ora soltanto i fatti numerici, non
@@ -1457,10 +1458,11 @@ fraction = 2.5 == count;
 | fraction | false |
 | count == "2" | Errore di tipo |
 | false != count | Errore di tipo |
-| [count, 2] | Errore di unificazione della lista |
+| [count, 2] | Errore nella PR #258; ammessa dal successivo join numerico |
 | Meters == Seconds (valori di identità nominali distinte) | Errore di tipo |
 
-La lista è volutamente omogenea; il confronto non modifica la sua inferenza.
+La lista è volutamente omogenea; il confronto #258 non modifica la sua inferenza.
+Il successivo [join numerico](#join-numerico) amplia il tipo comune senza rendere la lista eterogenea.
 Non si usa la rappresentazione sottostante per cancellare identità nominali.
 Anche il confronto tra un nominale numerico e un primitivo resta soggetto
 alla precedente regola di unificazione.
@@ -1486,8 +1488,8 @@ correzione; non è stato eseguito un microbenchmark isolato del checker.
 I letterali numerici non annotati, compresi 0 e 42, mantengono Number.
 La policy della 0.53 conserva separatamente i fatti di intervallo e
 integrità; cambiarla globalmente altererebbe firme e inferenza di liste,
-record e funzioni. Non è stato introdotto un nuovo algoritmo di inferenza
-contestuale, di join numerico, di widening o di vincoli tra coppie generiche.
+record e funzioni. La PR #258 non ha introdotto un nuovo algoritmo di inferenza contestuale,
+di join numerico, di widening o di vincoli tra coppie generiche.
 
 Per esempio la firma inferita di `same: a, as: b = a == b;` resta
 `('a, 'a) -> Boolean where 'a: ScalarEq`. Le applicazioni passano
@@ -1523,3 +1525,46 @@ In Studio: Laboratorio tipi, esempio di cardinalità, Controlla tipi;
 Compila checked JS/PHP per ispezionare l'emissione. Il notebook della
 PWA include questo documento. La CI verde della PR non equivale da sola
 a una verifica della pubblicazione Pages o a una prova formale generale.
+
+
+<a id="join-numerico"></a>
+
+## Join numerico dei risultati (incremento candidato post-0.108)
+
+Il tipo comune di due alternative concrete Integer e Number è Number,
+indipendentemente dall'ordine. Integer con Integer rimane Integer.
+La relazione join è distinta da unify, accept, comparableScalars e
+construct: produce il tipo del nuovo risultato, senza riscrivere il
+tipo di un operando già noto. Per tutti gli altri casi usa l'unificazione
+esistente, comprese le variabili ancora libere. Non è un solver di
+subtyping o un least upper bound generale.
+
+```mira
+count = length of: [1, 2];
+items = [count, (length of: [])];
+mixed = append: 2.5, to: items;
+choose: flag (Boolean) = if (flag) then count else 0;
+```
+
+count: Integer; items: [Integer]; mixed: [Number]; choose: (Boolean) -> Number.
+Lo stesso helper serve condizionali, risultati dei match esaustivi,
+handler della validazione con due callback, elementi di literal di lista
+e append:to:. I literal numerici continuano ad avere tipo Number.
+Le liste sono omogenee: Integer/Number ammettono Number come dominio
+comune, Number/Text rimangono incompatibili. I valori nominali distinti,
+refinement diversi e strutture non unificabili non vengono proiettati
+alla loro rappresentazione per trovare un tipo comune.
+
+Non si aggiungono cast, wrapper, nodi AST, guardie o modifiche agli emitter.
+Le prove numeriche e di cardinalità restano separate. La compatibilità
+delle callback, fold, l'inferenza polimorfica indipendente dall'ordine
+e il join ricorsivo di liste/record/funzioni sono incrementi distinti.
+Non si modifica il tipo di un input già vincolato a Integer. Un tipo
+variabile ancora libero continua a essere vincolato dall'unificazione,
+quindi non si promette indipendenza dall'ordine in tutti i problemi
+polimorfici.
+
+Verifica prevista nella PR: test di regressione in test/types.test.mjs,
+esecuzione differenziale Node/PHP checked e checked + tree shaking,
+test del bridge del compilatore Studio. Nessuna misurazione prestazionale
+isolata del checker.
