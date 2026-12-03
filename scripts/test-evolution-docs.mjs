@@ -248,11 +248,13 @@ try{
  assert.equal(await staticDoc.locator('p a[href^="https:"]').getAttribute('href'),'https://github.com/Spyryto/Mira');
  const toc=staticDoc.locator('nav.mira-doc-toc');
  assert.equal(await toc.locator('ol > li > ol > li > a').textContent(),'Un componente riutilizzabile');
- assert.equal(await toc.locator('a').count(),2);
+ assert.deepEqual(await toc.locator('a').allTextContents(),['Struttura gerarchica','Un componente riutilizzabile','Un secondo programma']);
+ assert.deepEqual(await toc.locator('a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['#mira-doc-structure','#mira-doc-composition','#mira-doc-independent-program']);
  for(const href of await staticDoc.locator('a[href^="#mira-doc-"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))))assert.equal(await plainDoc.locator(href).count(),1);
  await staticDoc.locator('p a[href="#mira-doc-structure"]').click();
  assert.equal(new URL(plainDoc.url()).hash,'#mira-doc-structure');
- const nestedDoc=staticDoc.locator(':scope > section.mira-doc-section');
+ const nestedDoc=staticDoc.locator(':scope > section#mira-doc-structure');
+ assert.equal(await staticDoc.locator(':scope > section#mira-doc-independent-program > h3').textContent(),'Un secondo programma');
  assert.equal(await nestedDoc.locator(':scope > h3').textContent(),'Struttura gerarchica');
  assert.equal(await nestedDoc.locator(':scope > .mira-doc-group > section > h4').textContent(),'Un componente riutilizzabile');
  const staticTable=staticDoc.getByRole('table',{name:'Il modello statico di Mira Doc'});
