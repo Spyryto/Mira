@@ -64,15 +64,34 @@ const server=createServer((req,res)=>{try{let path=new URL(req.url,'http://local
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
 try{browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:375,height:812}});const origin='http://127.0.0.1:'+server.address().port+'/Mira/docs/';await page.goto(origin);await page.getByRole('link',{name:'Atlante dell’evoluzione'}).click();assert.ok(page.url().endsWith('/docs/evolution/'));assert.equal(await page.locator('[data-roadmap]').count(),data.roadmap.length);assert.equal(await page.locator('tr[id^="v-"]').count(),versions.length);assert.equal(await page.locator('[data-tree-version]').count(),versions.length);assert.equal(await page.locator('[data-tree-status]').count(),data.albero.rami.length);await assertTreeColumn(page);await page.setViewportSize({width:1440,height:900});await assertTreeColumn(page);await page.setViewportSize({width:375,height:812});await page.getByRole('button',{name:'Solo punti di diramazione'}).click();assert.ok(await page.locator('[data-tree-version]:visible').count()<versions.length);await page.locator('#tree-status').selectOption('alternative');assert.equal(await page.locator('[data-tree-status]:visible').count(),8);await assertTreeColumn(page);await page.locator('#tree-status').selectOption('tutti');await page.getByRole('button',{name:'Tutte le versioni'}).click();assert.equal(await page.locator('[data-tree-version]:visible').count(),versions.length);await page.locator('[id="nodo-v-0.2"] > summary').click();assert.ok(await page.locator('[id="nodo-v-0.2"] .tree-pr a').first().isVisible());await page.locator('#ramo-funzioni > summary').click();await page.locator('#ramo-funzioni .tree-question summary').filter({hasText:'SYN-05'}).click();assert.ok(await page.locator('#ramo-funzioni .tree-question[open]').innerText().then(s=>s.includes('Currying/partial application')));await page.locator('#ramo-r1 > summary').click();await page.locator('#ramo-r1 > p > a').filter({hasText:'Approfondisci'}).click();await page.waitForFunction(id=>location.hash==='#'+id&&document.getElementById(id)?.open&&!document.getElementById(id).hidden,'r1');await page.getByRole('button',{name:'Rinviate',exact:true}).click();assert.equal(await page.locator('[data-roadmap]:visible').count(),data.roadmap.filter(r=>r.stato==='rinviata').length);await page.getByRole('button',{name:'Tutte',exact:true}).click();await page.locator('#cerca-roadmap').fill('Go');await page.locator('#r14 summary').click();assert.ok(await page.locator('#r14').evaluate(e=>e.open));await page.goto(origin+'evolution/#ramo-r21');await page.waitForFunction(()=>document.getElementById('ramo-r21').open);await page.locator('#ramo-r21 > p > a').filter({hasText:'Approfondisci'}).click();await page.waitForFunction(id=>location.hash==='#'+id&&document.getElementById(id)?.open&&!document.getElementById(id).hidden,'r21');assert.match(await page.locator('#r21').innerText(),/MOD-SAFE-01/);await page.goto(origin+'evolution/#r1');await page.waitForFunction(()=>document.getElementById('r1').open);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(await (await page.request.get(origin+'evolution/data.json')).json(),data);const nojs=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});const staticPage=await nojs.newPage();await staticPage.goto(origin+'evolution/');assert.equal(await staticPage.locator('[data-roadmap]').count(),data.roadmap.length);assert.equal(await staticPage.locator('[data-tree-version]:visible').count(),versions.length);assert.equal(await staticPage.locator('[data-tree-status]:visible').count(),data.albero.rami.length);await staticPage.setViewportSize({width:375,height:812});await assertTreeColumn(staticPage);await staticPage.locator('#ramo-funzioni > summary').click();assert.ok(await staticPage.locator('#ramo-funzioni .tree-question summary').filter({hasText:'SYN-05'}).isVisible());await staticPage.locator('#r1 summary').click();assert.ok(await staticPage.locator('#r1').getAttribute('open')!==null);await staticPage.goto(origin+'journeys/');await staticPage.locator('#idea-plan093 > summary').click();assert.ok(await staticPage.locator('#idea-plan093 .journey-question').first().isVisible());await nojs.close();await page.goto(origin);await page.getByRole('link',{name:'Percorsi di sviluppo',exact:true}).click();assert.ok(page.url().endsWith('/journeys/'));assert.equal(await page.locator('.journey-row').count(),journeys.righe.length);await page.locator('#idea-currying > summary').click();await page.locator('#idea-currying .journey-question > summary').filter({hasText:'SYN-05'}).click();assert.ok(await page.locator('#idea-currying .journey-question[open]').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.goto(origin+'journeys/#idea-plan094');await page.waitForFunction(()=>document.getElementById('idea-plan094').open);assert.ok(await page.locator('#idea-plan094 a[href="#pr-173"]').isVisible());await page.locator('#idea-plan094 a[href="#pr-173"]').click();await page.waitForFunction(()=>document.getElementById('pr-173').open);assert.deepEqual(await (await page.request.get(origin+'journeys/data.json')).json(),journeys);await page.goto(origin+'usage/');const usage=JSON.parse(readFileSync(join(root,'docs/usage/data.json'),'utf8'));const groups=page.locator('.usage-group');assert.equal(await groups.count(),new Set(usage.occurrences.map(x=>x.symbolId)).size);const indexGroup=page.locator('[data-symbol="native:index:by:"]');await indexGroup.locator('summary').click();assert.ok(await indexGroup.locator('.usage-line.focus').filter({hasText:'index: (g ~ edges), by: (edge source: _);'}).isVisible());assert.equal(await indexGroup.locator('.usage-occurrence').count(),usage.occurrences.filter(x=>x.symbolId==='native:index:by:').length);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const plain=await browser.newContext({javaScriptEnabled:false});const plainPage=await plain.newPage({viewport:{width:375,height:812}});await plainPage.goto(origin+'usage/');await plainPage.locator('[data-symbol="native:index:by:"] summary').click();assert.ok(await plainPage.locator('[data-symbol="native:index:by:"] .usage-line.focus').filter({hasText:'index: (g ~ edges), by: (edge source: _);'}).isVisible());await plain.close();await page.goto(origin+'usage/#'+encodeURIComponent('usage-native:index:by:'));await page.waitForFunction(()=>document.getElementById('usage-native:index:by:').closest('details').open);assert.ok(await page.locator('[data-symbol="native:index:by:"] .usage-line.focus').filter({hasText:'index: (g ~ edges), by: (edge source: _);'}).isVisible());const studioResponse=await page.goto(origin+'../#/feature/native-sequences');assert.equal(studioResponse.status(),200,'Studio root must serve index.html');const featureLink=page.locator('a[href="./docs/usage/#'+encodeURIComponent('usage-native:index:by:')+'"]');await featureLink.waitFor();await featureLink.click();await page.waitForFunction(()=>document.getElementById('usage-native:index:by:')?.closest('details').open);assert.ok(await page.locator('[data-symbol="native:index:by:"] .usage-line.focus').filter({hasText:'index: (g ~ edges), by: (edge source: _);'}).isVisible());await page.goto(origin+'knowledge/');const kg=JSON.parse(readFileSync(join(root,'docs/knowledge/graph.json'),'utf8'));assert.equal(await page.locator('.kg-node').count(),kg.graph.nodes.length);const anchor=id=>'node-'+Buffer.from(id,'utf8').toString('base64url');const featureId=anchor('feature:native-sequences'),symbolId=anchor('symbol:native:index:by:');await page.goto(origin+'knowledge/#'+featureId);const featureNode=page.locator('#'+featureId);await featureNode.locator('a[href="#'+symbolId+'"]').click();await page.waitForFunction(id=>document.getElementById(id)?.closest('details').open,symbolId);assert.ok(await page.locator('#'+symbolId+' a[href*="../usage/"]').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.locator('#'+symbolId+' a[href*="../usage/"]').click();await page.waitForFunction(()=>document.getElementById('usage-native:index:by:')?.closest('details').open);
 await page.goto(origin);
+let docBundleRequests=0,noteRequests=0;
+page.on('request',req=>{
+ const path=new URL(req.url()).pathname;
+ if(path.endsWith('/island-checkpoint.js'))docBundleRequests++;
+ if(path.endsWith('/island-note.js'))noteRequests++;
+});
 await page.locator('a[href="mira-doc/"]').click();
 await page.locator('h1').filter({hasText:'Mira Doc'}).waitFor();
+await page.waitForLoadState('load');
+assert.equal(docBundleRequests,0,'Below-fold islands must not fetch their program on page load');
+assert.equal(noteRequests,0);
+assert.equal(await page.locator('script[src$="island-checkpoint.js"]').count(),0);
+assert.ok(await page.locator('#checkpoint-fallback').isVisible());
+assert.ok(await page.locator('#checkpoint-view').isHidden());
+assert.equal(await page.locator('#static-document [data-doc-mount]:visible').count(),0);
 for(const width of [375,1152]){
  await page.setViewportSize({width,height:812});
- assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mira Doc horizontal overflow '+width);
+ const layout=await page.evaluate(()=>({
+  viewport:innerWidth, documentWidth:document.documentElement.scrollWidth,
+  outside:[...document.querySelectorAll('main, .mira-doc-group, .mira-doc-section, figure, .table-wrap, .mira-doc-graph svg')].map(e=>({tag:e.tagName,class:e.getAttribute('class'),right:Math.round(e.getBoundingClientRect().right),width:Math.round(e.getBoundingClientRect().width)})).filter(e=>e.right>innerWidth+1)
+ }));
+ assert.ok(layout.documentWidth<=layout.viewport,'Mira Doc horizontal overflow '+width+' '+JSON.stringify(layout));
 }
 assert.equal(await page.locator('#componenti .summary li').count(),4);
 const checkpointView=page.locator('#checkpoint-view');
+await page.locator('#checkpoint-lab').scrollIntoViewIfNeeded();
 await checkpointView.waitFor({state:'visible'});
+assert.equal(docBundleRequests,1);
 assert.ok(await page.locator('#checkpoint-fallback').isHidden());
 assert.ok(await checkpointView.locator('p.mira-ui-text').filter({hasText:/^505000$/}).isVisible());
 const checkpointSelect=checkpointView.locator('select.mira-ui-input');
@@ -83,7 +102,51 @@ for(const [choice,expected] of [['10000','50005000'],['1','10000'],['10','55000'
 }
 assert.ok(await page.locator('#checkpoint-status').isHidden());
 assert.equal(await page.locator('script[src$="compiler.js"]').count(),0,'Mira Doc must use the precompiled program');
-assert.equal(await page.locator('script[src$="checkpoint-program.js"]').count(),1);
+assert.equal(await page.locator('script[src$="island-checkpoint.js"]').count(),1);
+const islands=page.locator('#static-document .mira-doc-island[data-doc-program="checkpoint"]');
+assert.equal(await islands.count(),2);
+const islandA=islands.nth(0),islandB=islands.nth(1);
+for(const [island,initial,value] of [[islandA,'10',/^55000$/],[islandB,'10000',/^10001000$/]]){
+ await island.scrollIntoViewIfNeeded();
+ await island.locator('[data-doc-mount] select').waitFor();
+ assert.ok(await island.locator('[data-doc-fallback]').isHidden());
+ assert.ok(await island.locator('[data-doc-status]').isHidden());
+ assert.equal(await island.locator('select').inputValue(),initial);
+ assert.ok(await island.locator('p.mira-ui-text').filter({hasText:value}).isVisible());
+}
+await islandA.locator('select').selectOption('100');
+await islandA.locator('p.mira-ui-text').filter({hasText:/^505000$/}).waitFor();
+assert.equal(await islandB.locator('select').inputValue(),'10000');
+assert.ok(await islandB.locator('p.mira-ui-text').filter({hasText:/^10001000$/}).isVisible());
+await islandB.locator('select').selectOption('1');
+await islandB.locator('p.mira-ui-text').filter({hasText:/^2000$/}).waitFor();
+assert.equal(await islandA.locator('select').inputValue(),'100');
+// Leaving and re-entering the viewport never remounts or reloads a program.
+await page.evaluate(()=>window.scrollTo(0,0));
+await islandB.scrollIntoViewIfNeeded();
+assert.equal(await islandB.locator('select').inputValue(),'1');
+assert.equal(await islandA.locator('select').inputValue(),'100');
+assert.equal(await checkpointSelect.inputValue(),'100');
+assert.equal(docBundleRequests,1);
+assert.equal(await page.locator('script[src$="island-checkpoint.js"]').count(),1);
+// A fresh page can activate one program without fetching the other.
+const isolated=await browser.newContext({viewport:{width:375,height:812}});
+try {
+ const separate=await isolated.newPage(),requested=[];
+ separate.on('request',req=>{const path=new URL(req.url()).pathname;if(/\/island-(checkpoint|note)\.js$/.test(path))requested.push(path.split('/').pop());});
+ await separate.goto(origin+'mira-doc/');
+ await separate.locator('#checkpoint-lab').scrollIntoViewIfNeeded();
+ await separate.locator('#checkpoint-view').waitFor({state:'visible'});
+ assert.deepEqual(requested,['island-checkpoint.js']);
+ const note=separate.locator('[data-doc-program="note"]');
+ await note.scrollIntoViewIfNeeded();
+ await note.locator('[data-doc-mount] input[type="checkbox"]').waitFor();
+ assert.equal(requested.filter(x=>x==='island-note.js').length,1);
+ assert.equal(requested.filter(x=>x==='island-checkpoint.js').length,1);
+ assert.ok(await note.locator('[data-doc-fallback]').isHidden());
+ await note.locator('input[type="checkbox"]').check();
+ await note.locator('p.mira-ui-text').filter({hasText:'Ogni programma viene caricato soltanto quando serve.'}).waitFor();
+} finally { await isolated.close(); }
 // Semantic inspector checks have their own lexical scope.
 {
 await page.setViewportSize({width:375,height:812});
@@ -125,6 +188,35 @@ const originalHref=await refChoice.getAttribute('href');
 await refChoice.click();
 assert.equal(new URL(page.url()).hash,originalHref);
 }
+// A failed program load must not erase the static content.
+const unavailableContext=await browser.newContext({viewport:{width:375,height:812}});
+try {
+ const unavailablePage=await unavailableContext.newPage();
+ await unavailablePage.route('**/island-checkpoint.js',route=>route.abort());
+ await unavailablePage.goto(origin+'mira-doc/');
+ const failed=unavailablePage.locator('#static-document .mira-doc-island[data-doc-program="checkpoint"]').first();
+ await failed.scrollIntoViewIfNeeded();
+ await failed.locator('[data-doc-status]').waitFor({state:'visible'});
+ assert.match(await failed.locator('[data-doc-status]').textContent(),/Programma non disponibile/);
+ assert.ok(await failed.locator('[data-doc-fallback]').isVisible());
+ assert.ok(await failed.locator('[data-doc-mount]').isHidden());
+ const independent=unavailablePage.locator('[data-doc-program="note"]');
+ await independent.scrollIntoViewIfNeeded();
+ await independent.locator('[data-doc-mount] input[type="checkbox"]').waitFor();
+ assert.ok(await independent.locator('[data-doc-fallback]').isHidden());
+ assert.ok(await independent.locator('[data-doc-status]').isHidden());
+} finally { await unavailableContext.close(); }
+// No IntersectionObserver: progressive enhancement still works.
+const oldBrowser=await browser.newContext({viewport:{width:375,height:812}});
+try {
+ await oldBrowser.addInitScript(()=>{globalThis.IntersectionObserver=undefined;});
+ const eager=await oldBrowser.newPage();
+ await eager.goto(origin+'mira-doc/');
+ await eager.locator('#checkpoint-view').waitFor({state:'visible'});
+ await eager.locator('[data-doc-program="note"] [data-doc-mount]').waitFor({state:'visible'});
+ assert.equal(await eager.locator('#static-document [data-doc-mount]:visible').count(),3);
+ assert.equal(await eager.locator('script[src$="island-checkpoint.js"]').count(),1);
+} finally { await oldBrowser.close(); }
 const specimenPlain=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
@@ -136,12 +228,93 @@ try{
  assert.ok(await plainDoc.locator('#semantic-inspector').isHidden());
  assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
  assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
+ const staticDoc=plainDoc.locator('#static-document');
+ const staticIslands=staticDoc.locator('.mira-doc-island[data-doc-program="checkpoint"]');
+ assert.ok(await staticDoc.locator('[data-doc-program="note"] [data-doc-fallback]').isVisible());
+ assert.ok(await staticDoc.locator('[data-doc-program="note"] [data-doc-mount]').isHidden());
+ assert.equal(await staticIslands.count(),2);
+ for(const [index,value] of ['55000','10001000'].entries()){
+  const island=staticIslands.nth(index);
+  assert.ok(await island.locator('[data-doc-fallback]').isVisible());
+  assert.match(await island.locator('[data-doc-fallback]').textContent(),new RegExp(value));
+  assert.ok(await island.locator('[data-doc-mount]').isHidden());
+  assert.equal(await island.locator('select').count(),0);
+ }
+ assert.equal(await staticDoc.locator(':scope > h3').textContent(),'Un documento è un valore');
+ assert.equal(await staticDoc.locator('ul.summary > li').count(),3);
+ assert.equal(await staticDoc.locator(':scope > pre code').textContent(),'result = 2 < 3;');
+ assert.equal(await staticDoc.locator('p strong em').textContent(),' e contenuto');
+ assert.equal(await staticDoc.locator('p code').textContent(),'Doc Inline');
+ assert.equal(await staticDoc.locator('p a[href^="https:"]').getAttribute('href'),'https://github.com/Spyryto/Mira');
+ const toc=staticDoc.locator('nav.mira-doc-toc');
+ assert.equal(await toc.locator('ol > li > ol > li > a').textContent(),'Un componente riutilizzabile');
+ assert.deepEqual(await toc.locator('a').allTextContents(),['Struttura gerarchica','Un componente riutilizzabile','Un secondo programma']);
+ assert.deepEqual(await toc.locator('a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['#mira-doc-structure','#mira-doc-composition','#mira-doc-independent-program']);
+ for(const href of await staticDoc.locator('a[href^="#mira-doc-"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))))assert.equal(await plainDoc.locator(href).count(),1);
+ await staticDoc.locator('p a[href="#mira-doc-structure"]').click();
+ assert.equal(new URL(plainDoc.url()).hash,'#mira-doc-structure');
+ const nestedDoc=staticDoc.locator(':scope > section#mira-doc-structure');
+ assert.equal(await staticDoc.locator(':scope > section#mira-doc-independent-program > h3').textContent(),'Un secondo programma');
+ assert.equal(await nestedDoc.locator(':scope > h3').textContent(),'Struttura gerarchica');
+ assert.equal(await nestedDoc.locator(':scope > .mira-doc-group > section > h4').textContent(),'Un componente riutilizzabile');
+ const staticTable=staticDoc.getByRole('table',{name:'Il modello statico di Mira Doc'});
+ assert.equal(await staticTable.locator('th[scope="col"]').count(),2);
+ assert.equal(await staticTable.locator('tbody tr').count(),3);
+ assert.equal(await staticTable.locator('tbody tr').last().locator('td').first().textContent(),'TableBlock');
+ const metric=staticDoc.locator('.metric');
+ assert.equal(await metric.textContent(),'0 script richiesti');
+ const comparison=staticDoc.locator('figure').filter({hasText:'Applicare una funzione contenuta in un record'});
+ assert.deepEqual(await comparison.locator('pre code').allTextContents(),['row >> (column ~ cell)','project = column ~ cell;\nrow >> project']);
+ assert.match(await comparison.locator('figcaption').textContent(),/PR #263/);
+ const chart=staticDoc.locator('figure.mira-doc-chart').filter({hasText:'Slot logici conservati con 10000 elementi'});
+ assert.equal(await chart.count(),1);
+ assert.deepEqual(await chart.locator('svg rect').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('width'))),['300','33','6']);
+ assert.deepEqual(await chart.getByRole('table').locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['100 versioni','505000'],['10 versioni','55000'],['1 versione','10000']]);
+ assert.equal(await chart.locator('div[aria-hidden="true"] svg').count(),3);
+ assert.match(await chart.locator('figcaption').textContent(),/non byte/);
+ const generatedFlow=staticDoc.locator('figure.mira-doc-flow');
+ assert.equal(await generatedFlow.count(),1);
+ assert.deepEqual(await generatedFlow.locator('ol.flow > li > strong').allTextContents(),['collect','scopes','expressions','checking','pruning','emission']);
+ assert.equal(await generatedFlow.getByRole('listitem').count(),6);
+ assert.match(await generatedFlow.locator('figcaption').textContent(),/docs\/performance.md/);
+ const decision=staticDoc.locator('article.mira-doc-decision');
+ assert.equal(await decision.count(),1);
+ assert.deepEqual(await decision.locator('dt').allTextContents(),['Stato','Problema','Scelta','Motivazione','Alternative','Compromessi e limiti','Fonte']);
+ assert.equal(await decision.locator('dd').first().textContent(),'adopted');
+ assert.equal(await decision.locator('ul').count(),2);
+ assert.match(await decision.locator('dd').last().textContent(),/docs\/core-library.md/);
+ const timing=staticDoc.getByRole('table',{name:'Tempi di compilazione'});
+ assert.deepEqual(await timing.locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['JS','69.67','15.53','55','4'],['PHP','62.52','19.69','49','4']]);
+ const bytes=staticDoc.locator('figure.mira-doc-chart').filter({hasText:'Dimensioni del codice emesso'});
+ assert.deepEqual(await bytes.getByRole('table').locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['JS checked','48610'],['JS + pruning','13786'],['PHP checked','81372'],['PHP + pruning','17100']]);
+ assert.equal(await staticDoc.getByText('Metodo: Progetto sintetico a diamante con 66 moduli. Campioni singoli (non mediane) per JS e PHP.',{exact:true}).count(),1);
+ assert.equal(await staticDoc.getByText(/Limiti: Campione esplorativo:/).count(),1);
+ assert.equal(await staticDoc.getByText(/Fonte: docs\/performance.md, Primo campione CI/).count(),1);
+ const graph=staticDoc.locator('figure.mira-doc-graph');
+ assert.equal(await graph.count(),1);
+ assert.equal(await graph.locator('svg g').count(),7);
+ assert.equal(await graph.locator('svg path').count(),6);
+ assert.equal(await graph.locator('svg').getAttribute('viewBox'),'0 0 600 468');
+ assert.deepEqual(await graph.getByRole('table',{name:'Relazioni dirette'}).locator('tbody tr').evaluateAll(rows=>rows.slice(-2).map(r=>Array.from(r.cells,c=>c.textContent))),[['ast','js','target JavaScript','ast-js'],['ast','php','target PHP','ast-php']]);
+ assert.equal(await graph.getByRole('table',{name:'Nodi'}).locator('tbody tr').count(),7);
+ assert.equal(await graph.locator('svg').getAttribute('aria-hidden'),'true');
+ assert.ok(await graph.evaluate(e=>[...e.querySelectorAll('.table-wrap,svg')].every(child=>child.getBoundingClientRect().right<=e.getBoundingClientRect().right+1)),'Graph children must fit their figure; wide tables scroll locally');
+ assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Static document must fit mobile viewport without JavaScript');
+ assert.equal(await staticDoc.locator('script').count(),0);
+ assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();
  const code=plainDoc.locator('#checkpoint-source');
  assert.equal(await code.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint.mira'),'utf8'));
  assert.ok(await code.locator('.mira-semantic-selector-declared').count()>0);
  assert.ok(await code.locator('.mira-semantic-comment').count()>0);
- assert.ok(await code.locator('.mira-semantic-number').count()>0);
+ // Numeric literals now belong to the shared model, not the GUI projection.
+ assert.equal(await code.locator('.mira-semantic-number').count(),0);
+ await plainDoc.locator('#checkpoint-model-source summary').click();
+ const modelCode=plainDoc.locator('#checkpoint-model-code');
+ assert.equal(await modelCode.textContent(),readFileSync(join(root,'docs/mira-doc/checkpoint-model.mira'),'utf8'));
+ assert.ok(await modelCode.locator('.mira-semantic-number').count()>0);
+ assert.ok(await modelCode.locator('.mira-semantic-number').filter({hasText:/^100000$/}).isVisible());
+ for(const href of await modelCode.locator('a[href^="#"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))))assert.equal(await plainDoc.locator(href).count(),1);
  assert.ok(await code.locator('[title*="Tipo ("]').count()>0);
  const jump=code.locator('a.mira-semantic-selector-declared').filter({hasText:'slots'}).first();
  const href=await jump.getAttribute('href');

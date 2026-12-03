@@ -1,0 +1,241 @@
+# Real static document, evaluated only during the trusted build.
+import "lib/doc-static.mira";
+import "docs/mira-doc/checkpoint-model.mira";
+import "lib/graph/graph.mira";
+
+# The documentation describes its own actual static model.
+Doc Capability := {component: Text, semantics: Text};
+
+capabilities ([Doc Capability]) = [
+  {component: "Section", semantics: "Gerarchia, ancore e indice"},
+  {component: "RichParagraph", semantics: "Enfasi, codice e riferimenti"},
+  {component: "TableBlock", semantics: "Tabella semantica da righe tipizzate"}
+];
+
+capability columns ([Doc Column (Doc Capability)]) = [
+  {heading: "Componente", cell: {r (Doc Capability) | r ~ component}},
+  {heading: "Responsabilità", cell: {r (Doc Capability) | r ~ semantics}}
+];
+
+# Theoretical counts, not measured bytes or timing. Same scenario as the lab.
+chart point: label (Text), versions: versions (Number) -> Doc Chart Point =
+  {label: label, value: (10000 * (versions + 1) / 2)};
+
+checkpoint chart (Doc Block) = ChartBlock: {
+  caption: "Slot logici conservati con 10000 elementi",
+  unit: "slot",
+  points: [
+    (chart point: "100 versioni", versions: 100),
+    (chart point: "10 versioni", versions: 10),
+    (chart point: "1 versione", versions: 1)
+  ],
+  note: "Conteggi teorici di slot logici, non byte di memoria né tempi misurati.",
+  source: "Formula del laboratorio checkpoint di Mira Doc: 10000 × (versioni + 1) / 2."
+};
+
+# Same six stages described by the real checked profiling report (Mira 0.80).
+compiler flow (Doc Block) = FlowBlock: {
+  caption: "Pipeline di compilazione checked",
+  steps: [
+    {label: "collect", detail: "Inizializzazione, lexer, dichiarazioni, import e risoluzione dei moduli."},
+    {label: "scopes", detail: "Tabelle dei simboli per modulo."},
+    {label: "expressions", detail: "Parsing, risoluzione e canonicalizzazione delle espressioni."},
+    {label: "checking", detail: "Preparazione delle guardie, inferenza e verifica dei tipi."},
+    {label: "pruning", detail: "Tree shaking, quando abilitato."},
+    {label: "emission", detail: "Tabella globale dei simboli ed emissione JavaScript oppure PHP."}
+  ],
+  note: "Fasi consecutive del profiling checked; alcune aggregano operazioni intercalate. Pruning è opzionale. Non indica costi o durata.",
+  source: "docs/performance.md, Mira 0.80: profilazione della pipeline checked."
+};
+
+# Existing design decision, not a new proposal or a measured performance claim.
+index decision (Doc Block) = DecisionBlock: {
+  caption: "Indice associativo come closure",
+  state: "adopted",
+  problem: "Raggruppare e ritrovare valori per chiavi Text mantenendo il tipo delle righe.",
+  choice: "index:by: restituisce una funzione di ricerca di sola lettura. JS usa Map; PHP usa un array associativo con prefisso fisso sulle chiavi.",
+  rationale: "La closure evita un nuovo tipo nel compilatore e mantiene privata la rappresentazione; prepara la sperimentazione delle adiacenze.",
+  alternatives: [
+    {label: "Dictionary generale", reason: "Rinviato: la scelta di una closure di sola lettura precede un Dictionary generale."}
+  ],
+  tradeoffs: [
+    "Nessun aggiornamento persistente, enumerazione delle chiavi o serializzazione della closure.",
+    "Chiavi Text; nessuna uguaglianza arbitraria. Le guardie runtime rifiutano chiavi non testuali.",
+    "Ricerca hash a costo atteso costante rispetto al numero di chiavi; prestazioni ancora da misurare."
+  ],
+  source: "docs/core-library.md: Index — index:by: (primo incremento associativo)."
+};
+
+# Historical CI sample from docs/performance.md, not a new benchmark run.
+# Times retain their published precision as display text; bytes are exact counts.
+Doc Profile Sample := {
+  target: Text, checkedMs: Text, prunedMs: Text, emissionMs: Text, checkerMs: Text,
+  checkedBytes: Number, prunedBytes: Number
+};
+
+profile samples ([Doc Profile Sample]) = [
+  {target: "JS", checkedMs: "69.67", prunedMs: "15.53", emissionMs: "55", checkerMs: "4", checkedBytes: 48610, prunedBytes: 13786},
+  {target: "PHP", checkedMs: "62.52", prunedMs: "19.69", emissionMs: "49", checkerMs: "4", checkedBytes: 81372, prunedBytes: 17100}
+];
+
+profile time columns ([Doc Column (Doc Profile Sample)]) = [
+  {heading: "Target", cell: {r (Doc Profile Sample) | r ~ target}},
+  {heading: "Checked (ms)", cell: {r (Doc Profile Sample) | r ~ checkedMs}},
+  {heading: "Checked + pruning (ms)", cell: {r (Doc Profile Sample) | r ~ prunedMs}},
+  {heading: "Emissione (ms)", cell: {r (Doc Profile Sample) | r ~ emissionMs}},
+  {heading: "Checker (ms)", cell: {r (Doc Profile Sample) | r ~ checkerMs}}
+];
+
+profile byte points: samples ([Doc Profile Sample]) -> [Doc Chart Point] =
+  fold: samples, with: {acc ([Doc Chart Point]), r (Doc Profile Sample) |
+    first (Doc Chart Point) = {label: (doc join: [(r ~ target), " checked"]), value: (r ~ checkedBytes)};
+    second (Doc Chart Point) = {label: (doc join: [(r ~ target), " + pruning"]), value: (r ~ prunedBytes)};
+    append: second, to: (append: first, to: acc)
+  }, from: [];
+
+profile benchmark (Doc Block) = doc benchmark: {
+  caption: "Profiling checked — campione CI di Mira 0.80",
+  method: "Progetto sintetico a diamante con 66 moduli. Campioni singoli (non mediane) per JS e PHP.",
+  results: [
+    (doc table: "Tempi di compilazione", rows: profile samples, columns: profile time columns),
+    ChartBlock: {
+      caption: "Dimensioni del codice emesso",
+      unit: "byte",
+      points: (profile byte points: profile samples),
+      note: "Dimensioni riportate prima e dopo il pruning; scala comune da zero.",
+      source: "Studio PWA, run 45903729632."
+    }
+  ],
+  limitations: "Campione esplorativo: timer Haxe di circa 1 ms; possibili effetti di JIT e ordine delle prove. Non inferire complessità asintotica o speedup generalizzabile.",
+  source: "docs/performance.md, Primo campione CI (0.80); Studio PWA, run 45903729632."
+};
+
+# A small, curated projection of the architecture diagram in README.md.
+# Domain graph remains independent of the document layout.
+compiler model (Graph (Text, Text)) = make graph: [
+  (make node: (node id: "lexer"), value: "Lexer"),
+  (make node: (node id: "definitions"), value: "DefinitionParser"),
+  (make node: (node id: "symbols"), value: "Symbols"),
+  (make node: (node id: "expressions"), value: "ExpressionParser"),
+  (make node: (node id: "ast"), value: "AST canonico"),
+  (make node: (node id: "js"), value: "JsEmitter"),
+  (make node: (node id: "php"), value: "PhpEmitter")
+], edges: [
+  (make edge: (edge id: "lex-def"), source: (node id: "lexer"), target: (node id: "definitions"), relation: "token e posizioni"),
+  (make edge: (edge id: "def-sym"), source: (node id: "definitions"), target: (node id: "symbols"), relation: "dichiarazioni"),
+  (make edge: (edge id: "sym-expr"), source: (node id: "symbols"), target: (node id: "expressions"), relation: "nomi e firme"),
+  (make edge: (edge id: "expr-ast"), source: (node id: "expressions"), target: (node id: "ast"), relation: "risoluzione con SelectorResolver"),
+  (make edge: (edge id: "ast-js"), source: (node id: "ast"), target: (node id: "js"), relation: "target JavaScript"),
+  (make edge: (edge id: "ast-php"), source: (node id: "ast"), target: (node id: "php"), relation: "target PHP")
+];
+
+compiler positions ([Doc Graph Position]) = [
+  {node: (node id: "lexer"), column: 1, row: 0},
+  {node: (node id: "definitions"), column: 1, row: 1},
+  {node: (node id: "symbols"), column: 1, row: 2},
+  {node: (node id: "expressions"), column: 1, row: 3},
+  {node: (node id: "ast"), column: 1, row: 4},
+  {node: (node id: "js"), column: 0, row: 5},
+  {node: (node id: "php"), column: 2, row: 5}
+];
+
+compiler graph (Doc Block) = GraphBlock: {
+  caption: "Dal lexer al codice emesso",
+  graph: compiler model,
+  positions: compiler positions,
+  note: "Schema semplificato, non grafo degli import né trace effettivo. Il passaggio opzionale TypeChecker e le trasformazioni checked prima dell'emissione non sono disegnati.",
+  source: "README.md, What this repository contains; docs/atlas.md, Viaggio del codice."
+};
+
+# One reusable program, two independent document occurrences.
+# Preserve half-slot arithmetic exactly, rather than rounding odd scenarios.
+checkpoint slots text: slots (Number) -> Text =
+  if ((slots % 1) == 0) then (doc whole text: slots)
+  else (doc join: [(doc whole text: (slots - 0.5)), ".5"]);
+
+checkpoint island: caption (Text), initial: config (Checkpoint Config) -> Doc Block =
+  IslandBlock: {
+    program: "checkpoint",
+    initial: (doc encode checkpoint: config),
+    caption: caption,
+    fallback: (doc join: [(config ~ versions), " versioni, ", (doc whole text: (config ~ elements)), " elementi: ",
+      (checkpoint slots text: (checkpoint config slots: config)),
+      " slot logici (non byte di memoria)."])
+  };
+
+note island: message (Text) -> Doc Block =
+  IslandBlock: {
+    program: "note",
+    initial: (doc encode note: {message: message}),
+    caption: "Nota interattiva",
+    fallback: message
+  };
+
+document ([Doc Block]) = [
+  Heading: "Un documento è un valore",
+  Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
+  Summary: [
+    {heading: "Composizione", body: "Blocchi ordinati, funzioni riutilizzabili.", note: "Normali tipi e funzioni Mira."},
+    {heading: "Compile time first", body: "HTML prodotto durante la build.", note: "Nessun runtime per il contenuto statico."},
+    {heading: "Portabilità", body: "Stesso renderer per JavaScript e PHP.", note: "Due primitive native per il testo."}
+  ],
+  RichParagraph: [
+    Plain: "Il modello distingue ",
+    Strong: [Plain: "struttura", Emphasis: [Plain: " e contenuto"]],
+    Plain: ". Anche ",
+    InlineCode: "Doc Inline",
+    Plain: " è un tipo Mira. ",
+    ExternalLink: {label: "Repository Mira", url: "https://github.com/Spyryto/Mira"},
+    Plain: ". Vedi anche ",
+    InternalLink: {label: "la struttura gerarchica", id: "structure"},
+    Plain: "."
+  ],
+  Code: "result = 2 < 3;",
+  Section: {
+    id: "structure",
+    heading: "Struttura gerarchica",
+    blocks: [
+      Paragraph: "Una sezione contiene altri blocchi, compresi gruppi e sezioni.",
+      (doc table: "Il modello statico di Mira Doc", rows: capabilities, columns: capability columns),
+      Group: [
+        Section: {
+          id: "composition",
+          heading: "Un componente riutilizzabile",
+          blocks: [
+            Paragraph: "Il gruppo non modifica il livello dei titoli.",
+            MetricBlock: {
+              label: "Runtime client dei blocchi statici",
+              value: "0", unit: "script richiesti",
+              note: "Proprietà del rendering HTML statico, non una misura dei tempi di esecuzione.",
+              source: "Build documentale e test con JavaScript disabilitato, PR #257 e #263."
+            },
+            ComparisonBlock: {
+              caption: "Applicare una funzione contenuta in un record",
+              before: {label: "Forma rifiutata dal parser", code: "row >> (column ~ cell)"},
+              after: {label: "Forma accettata", code: "project = column ~ cell;\nrow >> project"},
+              note: "Correzione reale della PR #263: binding locale, senza modifiche alla grammatica."
+            },
+            checkpoint chart,
+            compiler flow,
+            index decision,
+            profile benchmark,
+            compiler graph,
+            Paragraph: "Le due istanze successive usano lo stesso programma compilato, ma conservano stati indipendenti.",
+            (checkpoint island: "Checkpoint A", initial: {elements: 10000, versions: "10"}),
+            (checkpoint island: "Checkpoint B", initial: {elements: 2000, versions: "10000"})
+          ]
+        }
+      ]
+    ]
+  },
+  Section: {
+    id: "independent-program",
+    heading: "Un secondo programma",
+    blocks: [
+      Paragraph: "Questa isola utilizza un asset distinto dal laboratorio checkpoint.",
+      (note island: "Ogni programma viene caricato soltanto quando serve.")
+    ]
+  }
+];
+
+result = render checked document: document;

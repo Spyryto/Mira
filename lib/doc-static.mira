@@ -1,0 +1,623 @@
+import "lib/graph/graph.mira";
+
+# Static document algebra. Ordinary values only; no raw HTML constructor.
+# Inline content has no block constructors or arbitrary markup.
+Doc Inline ::
+    Plain (Text)
+  | Strong ([Doc Inline])
+  | Emphasis ([Doc Inline])
+  | InlineCode (Text)
+  | ExternalLink ({label: Text, url: Text})
+  | InternalLink ({label: Text, id: Text});
+
+Doc Summary Item := {heading: Text, body: Text, note: Text};
+# Static tables contain escaped text cells, not arbitrary markup.
+Doc Table Data := {caption: Text, headers: [Text], rows: [[Text]]};
+Doc Column (R) := {heading: Text, cell: (R) -> Text};
+# Values are already formatted for display; evidence and units remain explicit.
+Doc Metric Data := {label: Text, value: Text, unit: Text, note: Text, source: Text};
+Doc Comparison Side := {label: Text, code: Text};
+Doc Comparison Data := {caption: Text, before: Doc Comparison Side, after: Doc Comparison Side, note: Text};
+# First chart contract: a nonnegative integer count series, one common unit.
+Doc Chart Point := {label: Text, value: Number};
+Doc Chart Data := {caption: Text, unit: Text, points: [Doc Chart Point], note: Text, source: Text};
+# Ordered processes use semantic HTML; arrows are a visual CSS projection.
+Doc Flow Step := {label: Text, detail: Text};
+Doc Flow Data := {caption: Text, steps: [Doc Flow Step], note: Text, source: Text};
+# Decisions preserve rationale and provenance independently of the visual layout.
+Doc Decision Alternative := {label: Text, reason: Text};
+Doc Decision Data := {
+  caption: Text, state: Text, problem: Text, choice: Text, rationale: Text,
+  alternatives: [Doc Decision Alternative], tradeoffs: [Text], source: Text
+};
+# Only the presentation is document-specific. Topology and nominal IDs are shared.
+Doc Graph Position := {node: Node Id, column: Number, row: Number};
+Doc Graph Data := {caption: Text, graph: Graph (Text, Text), positions: [Doc Graph Position], note: Text, source: Text};
+Doc Graph Projection (T, R) := {
+  caption: Text, graph: Graph (T, R), positions: [Doc Graph Position],
+  nodeLabel: (T) -> Text, edgeLabel: (R) -> Text, note: Text, source: Text
+};
+# An island names a trusted precompiled program, never a URL or source string.
+# Each occurrence has its own GUI host; the fallback is ordinary escaped text.
+Doc Island Data := {program: Text, initial: Text, caption: Text, fallback: Text};
+Doc Island Reference := {program: Text, initial: Text};
+Doc Block ::
+    Heading (Text)
+  | Paragraph (Text)
+  | RichParagraph ([Doc Inline])
+  | Code (Text)
+  | Summary ([Doc Summary Item])
+  | TableBlock (Doc Table Data)
+  | MetricBlock (Doc Metric Data)
+  | ComparisonBlock (Doc Comparison Data)
+  | ChartBlock (Doc Chart Data)
+  | FlowBlock (Doc Flow Data)
+  | DecisionBlock (Doc Decision Data)
+  | GraphBlock (Doc Graph Data)
+  | IslandBlock (Doc Island Data)
+  | Section ({id: Text, heading: Text, blocks: [Doc Block]})
+  | Group ([Doc Block]);
+
+# Benchmark is a composition, not an alternative of Doc Block.
+# Authors choose result blocks appropriate to their measurement domain.
+Doc Benchmark Data := {
+  caption: Text, method: Text, results: [Doc Block],
+  limitations: Text, source: Text
+};
+
+doc benchmark: data (Doc Benchmark Data) -> Doc Block =
+  Group: [
+    Heading: (data ~ caption),
+    Paragraph: (doc join: ["Metodo: ", (data ~ method)]),
+    Group: (data ~ results),
+    Paragraph: (doc join: ["Limiti: ", (data ~ limitations)]),
+    Paragraph: (doc join: ["Fonte: ", (data ~ source)])
+  ];
+
+# Project payload labels without changing node/edge identities or topology.
+# The resulting graph is still the generic Graph, not a second graph model.
+doc graph (T, R): data (Doc Graph Projection (T, R)) -> Doc Block =
+  () >> {|
+    original = data ~ graph;
+    node label = data ~ nodeLabel;
+    edge label = data ~ edgeLabel;
+    nodes = collect: (original ~ nodes), with: {n |
+      make node: (node identifier: n), value: ((node payload: n) >> node label)
+    };
+    edges = collect: (original ~ edges), with: {e |
+      make edge: (edge identifier: e), source: (edge source: e), target: (edge target: e), relation: ((e ~ relation) >> edge label)
+    };
+    GraphBlock: {caption: (data ~ caption), graph: (make graph: nodes, edges: edges),
+      positions: (data ~ positions), note: (data ~ note), source: (data ~ source)}
+  };
+
+# One document per reserved mira-doc- namespace in this first renderer.
+Doc Anchor Event := {id: Text, isAnchor: Boolean};
+Doc Render Result := {html: Text, errors: [Text], islands: [Doc Island Reference]};
+
+doc target: id (Text) -> Text = doc join: ["mira-doc-", id];
+
+# The caller embeds the document under an h2. Nesting never invents h7.
+doc heading tag: level (Number) -> Text =
+  if (level <= 3) then "h3" else (if (level == 4) then "h4" else (if (level == 5) then "h5" else "h6"));
+
+doc heading: caption (Text), level: level (Number) -> Text =
+  doc join: ["<", (doc heading tag: level), ">", (doc escape: caption), "</", (doc heading tag: level), ">"];
+
+# Link labels are plain text: nested anchors are not representable.
+# Unsupported URL syntax degrades to a visible, non-clickable label.
+render external link: link ({label: Text, url: Text}) -> Text =
+  if (doc https allowed: (link ~ url)) then (doc join: [
+    "<a href=\"", (doc escape: (link ~ url)), "\">",
+    (doc escape: (link ~ label)), "</a>"
+  ]) else (doc escape: (link ~ label));
+
+render doc inline: item (Doc Inline) -> Text =
+  match: item {
+    plain: {content | doc escape: content},
+    strong: {items | doc join: ["<strong>", (doc join: (collect: items, with: (render doc inline: _))), "</strong>"]},
+    emphasis: {items | doc join: ["<em>", (doc join: (collect: items, with: (render doc inline: _))), "</em>"]},
+    inlineCode: {source | doc join: ["<code>", (doc escape: source), "</code>"]},
+    externalLink: {link | render external link: link},
+    internalLink: {link | doc join: ["<a href=\"#", (doc escape: (doc target: (link ~ id))), "\">", (doc escape: (link ~ label)), "</a>"]}
+  };
+
+# Host operations are deliberately limited to text and URL policy.
+render summary item: item (Doc Summary Item), level: level (Number) -> Text =
+  doc join: [
+    "<li><span class=\"symbol\" aria-hidden=\"true\">•</span><div>",
+    (doc heading: (item ~ heading), level: level), "<p>",
+    (doc escape: (item ~ body)), "</p><small>",
+    (doc escape: (item ~ note)), "</small></div></li>"
+  ];
+
+# Project a typed row with each column; the resulting block is ordinary data.
+doc table (R): caption (Text), rows: rows ([R]), columns: columns ([Doc Column (R)]) -> Doc Block =
+  TableBlock: {
+    caption: caption,
+    headers: (collect: columns, with: {column | column ~ heading}),
+    rows: (collect: rows, with: {row |
+      collect: columns, with: {column |
+        project = column ~ cell;
+        row >> project
+      }
+    })
+  };
+
+render table cell: cell (Text) -> Text =
+  doc join: ["<td>", (doc escape: cell), "</td>"];
+
+render table header: cell (Text) -> Text =
+  doc join: ["<th scope=\"col\">", (doc escape: cell), "</th>"];
+
+render table row: cells ([Text]) -> Text =
+  doc join: ["<tr>", (doc join: (collect: cells, with: (render table cell: _))), "</tr>"];
+
+render doc table: data (Doc Table Data) -> Text =
+  doc join: [
+    "<div class=\"table-wrap\"><table><caption>", (doc escape: (data ~ caption)),
+    "</caption><thead><tr>",
+    (doc join: (collect: (data ~ headers), with: (render table header: _))),
+    "</tr></thead><tbody>",
+    (doc join: (collect: (data ~ rows), with: (render table row: _))),
+    "</tbody></table></div>"
+  ];
+
+# Reuse the document palette and layout; all supplied text is escaped.
+render doc metric: metric (Doc Metric Data), level: level (Number) -> Text =
+  doc join: [
+    "<div class=\"panel\">", (doc heading: (metric ~ label), level: level),
+    "<p class=\"metric\">", (doc escape: (metric ~ value)),
+    " ", (doc escape: (metric ~ unit)), "</p><p>", (doc escape: (metric ~ note)),
+    "</p><small>", (doc escape: (metric ~ source)), "</small></div>"
+  ];
+
+render comparison side: side (Doc Comparison Side), level: level (Number) -> Text =
+  doc join: [
+    "<div class=\"panel\">", (doc heading: (side ~ label), level: level),
+    "<pre><code>", (doc escape: (side ~ code)), "</code></pre></div>"
+  ];
+
+render doc comparison: data (Doc Comparison Data), level: level (Number) -> Text =
+  doc join: [
+    "<figure>", (doc heading: (data ~ caption), level: level),
+    "<div class=\"layout\">",
+    (render comparison side: (data ~ before), level: (level + 1)),
+    (render comparison side: (data ~ after), level: (level + 1)),
+    "</div><figcaption>", (doc escape: (data ~ note)), "</figcaption></figure>"
+  ];
+
+# Compute the shared zero-based scale in Mira, never in the browser.
+doc chart maximum: points ([Doc Chart Point]) -> Number =
+  fold: points, with: {largest (Number), point (Doc Chart Point) |
+    if (point ~ value > largest) then (point ~ value) else largest
+  }, from: 0;
+
+doc chart width: value (Number), maximum: maximum (Number) -> Number =
+  if (maximum == 0) then 0 else ((value * 300) / maximum);
+
+render chart point: point (Doc Chart Point), maximum: maximum (Number), unit: unit (Text) -> Text =
+  doc join: [
+    "<p>", (doc escape: (point ~ label)), " · ",
+    (doc whole text: (point ~ value)), " ", (doc escape: unit), "</p>",
+    "<svg viewBox=\"0 0 300 16\" aria-hidden=\"true\" focusable=\"false\">",
+    "<rect x=\"0\" y=\"0\" width=\"",
+    (doc whole text: (doc chart width: (point ~ value), maximum: maximum)),
+    "\" height=\"16\" fill=\"var(--blue)\"/></svg>"
+  ];
+
+render doc chart: chart (Doc Chart Data), level: level (Number) -> Text =
+  () >> {|
+    points = chart ~ points;
+    maximum = doc chart maximum: points;
+    table data (Doc Table Data) = {
+      caption: (chart ~ caption),
+      headers: ["Categoria", (chart ~ unit)],
+      rows: (collect: points, with: {point | [(point ~ label), (doc whole text: (point ~ value))]})
+    };
+    doc join: [
+      "<figure class=\"mira-doc-chart\">", (doc heading: (chart ~ caption), level: level),
+      "<div aria-hidden=\"true\">",
+      (doc join: (collect: points, with: {point |
+        render chart point: point, maximum: maximum, unit: (chart ~ unit)
+      })), "</div>",
+      (render doc table: table data),
+      "<figcaption>", (doc escape: (chart ~ note)), " <small>",
+      (doc escape: (chart ~ source)), "</small></figcaption></figure>"
+    ]
+  };
+
+render flow step: step (Doc Flow Step) -> Text =
+  doc join: [
+    "<li><strong>", (doc escape: (step ~ label)), "</strong><small>",
+    (doc escape: (step ~ detail)), "</small></li>"
+  ];
+
+render doc flow: data (Doc Flow Data), level: level (Number) -> Text =
+  doc join: [
+    "<figure class=\"mira-doc-flow\">", (doc heading: (data ~ caption), level: level),
+    "<ol class=\"flow\" role=\"list\">",
+    (doc join: (collect: (data ~ steps), with: (render flow step: _))),
+    "</ol><figcaption>", (doc escape: (data ~ note)), " <small>",
+    (doc escape: (data ~ source)), "</small></figcaption></figure>"
+  ];
+
+render decision field: label (Text), content: content (Text) -> Text =
+  doc join: ["<dt><strong>", (doc escape: label), "</strong></dt><dd>", (doc escape: content), "</dd>"];
+
+render decision alternative: item (Doc Decision Alternative) -> Text =
+  doc join: ["<li><strong>", (doc escape: (item ~ label)), "</strong>: ", (doc escape: (item ~ reason)), "</li>"];
+
+render decision tradeoff: item (Text) -> Text =
+  doc join: ["<li>", (doc escape: item), "</li>"];
+
+render decision list: label (Text), items: items (Text) -> Text =
+  doc join: ["<dt><strong>", (doc escape: label), "</strong></dt><dd>",
+    (if (items == "") then "<p>Non documentati.</p>" else (doc join: ["<ul>", items, "</ul>"])), "</dd>"];
+
+render doc decision: data (Doc Decision Data), level: level (Number) -> Text =
+  doc join: [
+    "<article class=\"panel mira-doc-decision\">", (doc heading: (data ~ caption), level: level),
+    "<dl>",
+    (render decision field: "Stato", content: (data ~ state)),
+    (render decision field: "Problema", content: (data ~ problem)),
+    (render decision field: "Scelta", content: (data ~ choice)),
+    (render decision field: "Motivazione", content: (data ~ rationale)),
+    (render decision list: "Alternative", items: (doc join: (collect: (data ~ alternatives), with: (render decision alternative: _)))),
+    (render decision list: "Compromessi e limiti", items: (doc join: (collect: (data ~ tradeoffs), with: (render decision tradeoff: _)))),
+    (render decision field: "Fonte", content: (data ~ source)),
+    "</dl></article>"
+  ];
+
+# Render only checked graphs; positions never participate in the graph audit.
+doc graph x: position (Doc Graph Position) -> Number = 100 + ((position ~ column) * 200);
+doc graph y: position (Doc Graph Position) -> Number = 12 + ((position ~ row) * 80);
+
+doc graph position: id (Node Id), in: positions ([Doc Graph Position]) -> Doc Graph Position =
+  fold: positions, with: {found (Doc Graph Position), position (Doc Graph Position) |
+    if (same node id: (position ~ node), as: id) then position else found
+  }, from: {node: id, column: 0, row: 0};
+
+doc node id text: id (Node Id) -> Text = id;
+doc edge id text: id (Edge Id) -> Text = id;
+
+render graph node: node (Graph Node (Text)), positions: positions ([Doc Graph Position]) -> Text =
+  () >> {|
+    position = doc graph position: (node identifier: node), in: positions;
+    x = doc graph x: position;
+    y = doc graph y: position;
+    doc join: [
+      "<g><rect x=\"", (doc whole text: (x - 90)), "\" y=\"", (doc whole text: y),
+      "\" width=\"180\" height=\"44\" rx=\"6\" fill=\"var(--paper)\" stroke=\"var(--line)\"/>",
+      "<text x=\"", (doc whole text: x), "\" y=\"", (doc whole text: (y + 27)),
+      "\" text-anchor=\"middle\" font-size=\"14\" fill=\"currentColor\">",
+      (doc escape: (node payload: node)), "</text></g>"
+    ]
+  };
+
+render graph edge: edge (Graph Edge (Text)), positions: positions ([Doc Graph Position]) -> Text =
+  () >> {|
+    start = doc graph position: (edge source: edge), in: positions;
+    target = doc graph position: (edge target: edge), in: positions;
+    x = doc graph x: target;
+    y = doc graph y: target;
+    doc join: [
+      "<path d=\"M ", (doc whole text: (doc graph x: start)), " ",
+      (doc whole text: ((doc graph y: start) + 44)), " L ",
+      (doc whole text: x), " ", (doc whole text: (y - 10)),
+      " L ", (doc whole text: x), " ", (doc whole text: y),
+      " M ", (doc whole text: (x - 5)), " ", (doc whole text: (y - 7)),
+      " L ", (doc whole text: x), " ", (doc whole text: y),
+      " L ", (doc whole text: (x + 5)), " ", (doc whole text: (y - 7)),
+      "\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/>"
+    ]
+  };
+
+render doc graph: data (Doc Graph Data), level: level (Number) -> Text =
+  () >> {|
+    graph = data ~ graph;
+    nodes = graph ~ nodes;
+    edges = graph ~ edges;
+    positions = data ~ positions;
+    last = fold: positions, with: {max (Number), position (Doc Graph Position) |
+      if ((position ~ row) > max) then (position ~ row) else max
+    }, from: 0;
+    node table (Doc Table Data) = {
+      caption: "Nodi", headers: ["ID", "Etichetta"],
+      rows: (collect: nodes, with: {node | [(doc node id text: (node identifier: node)), (node payload: node)]})
+    };
+    edge table (Doc Table Data) = {
+      caption: "Relazioni dirette", headers: ["Da", "A", "Relazione", "ID arco"],
+      rows: (collect: edges, with: {edge | [(doc node id text: (edge source: edge)), (doc node id text: (edge target: edge)), (edge ~ relation), (doc edge id text: (edge identifier: edge))]})
+    };
+    doc join: [
+      "<figure class=\"mira-doc-graph\">", (doc heading: (data ~ caption), level: level),
+      "<svg viewBox=\"0 0 600 ", (doc whole text: (last * 80 + 68)), "\" aria-hidden=\"true\" focusable=\"false\">",
+      (doc join: (collect: edges, with: {edge | render graph edge: edge, positions: positions})),
+      (doc join: (collect: nodes, with: {node | render graph node: node, positions: positions})), "</svg>",
+      (render doc table: node table), (render doc table: edge table),
+      "<figcaption>", (doc escape: (data ~ note)), " <small>",
+      (doc escape: (data ~ source)), "</small></figcaption></figure>"
+    ]
+  };
+
+render doc island: data (Doc Island Data), level: level (Number) -> Text =
+  doc join: [
+    "<article class=\"panel mira-doc-island\" data-doc-program=\"", (doc escape: (data ~ program)), "\" data-doc-initial=\"", (doc escape: (data ~ initial)), "\">",
+    (doc heading: (data ~ caption), level: level),
+    "<p data-doc-fallback>", (doc escape: (data ~ fallback)), "</p>",
+    "<div data-doc-mount class=\"mira-atelier\" hidden aria-label=\"", (doc escape: (data ~ caption)), "\"></div>",
+    "<p data-doc-status role=\"status\" hidden></p>",
+    "</article>"
+  ];
+
+render doc block: block (Doc Block), level: level (Number) -> Text =
+  match: block {
+    heading: {caption | doc heading: caption, level: level},
+    paragraph: {content | doc join: ["<p>", (doc escape: content), "</p>"]},
+    richParagraph: {items | doc join: ["<p>", (doc join: (collect: items, with: (render doc inline: _))), "</p>"]},
+    code: {source | doc join: ["<pre><code>", (doc escape: source), "</code></pre>"]},
+    summary: {items | doc join: [
+      "<div class=\"panel\"><ul class=\"summary\">",
+      (doc join: (collect: items, with: {item | render summary item: item, level: level})),
+      "</ul></div>"
+    ]},
+    tableBlock: {data | render doc table: data},
+    metricBlock: {metric | render doc metric: metric, level: level},
+    comparisonBlock: {data | render doc comparison: data, level: level},
+    chartBlock: {data | render doc chart: data, level: level},
+    flowBlock: {data | render doc flow: data, level: level},
+    decisionBlock: {data | render doc decision: data, level: level},
+    graphBlock: {data | render doc graph: data, level: level},
+    islandBlock: {data | render doc island: data, level: level},
+    section: {part | doc join: [
+      "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
+      (doc heading: (part ~ heading), level: level),
+      (doc join: (collect: (part ~ blocks), with: {child | render doc block: child, level: (level + 1)})),
+      "</section>"
+    ]},
+    group: {blocks | doc join: [
+      "<div class=\"mira-doc-group\">",
+      (doc join: (collect: blocks, with: {child | render doc block: child, level: level})),
+      "</div>"
+    ]}
+  };
+
+render doc block: block (Doc Block) -> Text =
+  render doc block: block, level: 3;
+
+# Collect anchor declarations and reference occurrences from the same tree.
+# The list is deliberately simple; no mutable registry or browser resolver.
+doc merge events: left ([Doc Anchor Event]), with: right ([Doc Anchor Event]) -> [Doc Anchor Event] =
+  fold: right, with: {acc, item | append: item, to: acc}, from: left;
+
+doc inline events: item (Doc Inline) -> [Doc Anchor Event] =
+  match: item {
+    plain: {content | []},
+    strong: {items | doc inline list events: items},
+    emphasis: {items | doc inline list events: items},
+    inlineCode: {source | []},
+    externalLink: {link | []},
+    internalLink: {link | [{id: (link ~ id), isAnchor: false}]}
+  };
+
+doc inline list events: items ([Doc Inline]) -> [Doc Anchor Event] =
+  fold: items, with: {acc, item | doc merge events: acc, with: (doc inline events: item)}, from: [];
+
+doc block events: block (Doc Block) -> [Doc Anchor Event] =
+  match: block {
+    heading: {caption | []},
+    paragraph: {content | []},
+    richParagraph: {items | doc inline list events: items},
+    code: {source | []},
+    summary: {items | []},
+    tableBlock: {data | []},
+    metricBlock: {metric | []},
+    comparisonBlock: {data | []},
+    chartBlock: {data | []},
+    flowBlock: {data | []},
+    decisionBlock: {data | []},
+    graphBlock: {data | []},
+    islandBlock: {data | []},
+    section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
+    group: {blocks | doc block list events: blocks}
+  };
+
+doc block list events: blocks ([Doc Block]) -> [Doc Anchor Event] =
+  fold: blocks, with: {acc, block | doc merge events: acc, with: (doc block events: block)}, from: [];
+
+doc target count: id (Text), in: events ([Doc Anchor Event]) -> Number =
+  length of: (select: events, with: {event | (event ~ isAnchor) AND ((event ~ id) == id)});
+
+doc event errors: event (Doc Anchor Event), in: events ([Doc Anchor Event]) -> [Text] =
+  if (doc anchor allowed: (event ~ id)) then
+    (if (event ~ isAnchor) then
+      (if ((doc target count: (event ~ id), in: events) > 1) then
+        [doc join: ["Duplicate section: ", (event ~ id)]] else [])
+     else
+      (if ((doc target count: (event ~ id), in: events) == 0) then
+        [doc join: ["Missing section: ", (event ~ id)]] else []))
+  else [doc join: ["Invalid anchor: ", (event ~ id)]];
+
+doc errors: events ([Doc Anchor Event]) -> [Text] =
+  fold: events, with: {acc, event |
+    fold: (doc event errors: event, in: events), with: {errors, message | append: message, to: errors}, from: acc
+  }, from: [];
+
+# Outline is a projection of Section nodes; Group is transparent.
+doc toc list: items (Text) -> Text =
+  if (items == "") then "" else (doc join: ["<ol>", items, "</ol>"]);
+
+doc toc block: block (Doc Block) -> Text =
+  match: block {
+    heading: {caption | ""},
+    paragraph: {content | ""},
+    richParagraph: {items | ""},
+    code: {source | ""},
+    summary: {items | ""},
+    tableBlock: {data | ""},
+    metricBlock: {metric | ""},
+    comparisonBlock: {data | ""},
+    chartBlock: {data | ""},
+    flowBlock: {data | ""},
+    decisionBlock: {data | ""},
+    graphBlock: {data | ""},
+    islandBlock: {data | ""},
+    section: {part | doc join: [
+      "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
+      (doc escape: (part ~ heading)), "</a>",
+      (doc toc list: (doc toc blocks: (part ~ blocks))), "</li>"
+    ]},
+    group: {blocks | doc toc blocks: blocks}
+  };
+
+doc toc blocks: blocks ([Doc Block]) -> Text =
+  doc join: (collect: blocks, with: (doc toc block: _));
+
+doc toc: items (Text) -> Text =
+  if (items == "") then "" else (doc join: [
+    "<nav class=\"mira-doc-toc\" aria-label=\"Indice del documento\"><p><strong>Indice del documento</strong></p>",
+    (doc toc list: items), "</nav>"
+  ]);
+
+doc render valid: blocks ([Doc Block]) -> Text =
+  doc join: [
+    (doc toc: (doc toc blocks: blocks)),
+    (doc join: (collect: blocks, with: (render doc block: _)))
+  ];
+
+# Collect program references as data, not by parsing rendered HTML.
+doc block islands: block (Doc Block) -> [Doc Island Reference] =
+  match: block {
+    heading: {caption | []},
+    paragraph: {content | []},
+    richParagraph: {items | []},
+    code: {source | []},
+    summary: {items | []},
+    tableBlock: {data | []},
+    metricBlock: {metric | []},
+    comparisonBlock: {data | []},
+    chartBlock: {data | []},
+    flowBlock: {data | []},
+    decisionBlock: {data | []},
+    graphBlock: {data | []},
+    islandBlock: {data | [{program: (data ~ program), initial: (data ~ initial)}]},
+    section: {part | doc list islands: (part ~ blocks)},
+    group: {blocks | doc list islands: blocks}
+  };
+
+doc list islands: blocks ([Doc Block]) -> [Doc Island Reference] =
+  fold: blocks, with: {acc, block |
+    fold: (doc block islands: block), with: {items, item | append: item, to: items}, from: acc
+  }, from: [];
+
+doc render with errors: blocks ([Doc Block]), errors: errors ([Text]) -> Doc Render Result =
+  # Length is a nonnegative Integer; numeric ordering accepts Number literals.
+  if ((length of: errors) < 1) then {html: (doc render valid: blocks), errors: errors, islands: (doc list islands: blocks)}
+  else {html: "", errors: errors, islands: []};
+
+# Rectangularity is checked at build time, before any HTML is emitted.
+doc table errors: data (Doc Table Data) -> [Text] =
+  if ((length of: (data ~ headers)) < 1) then ["Table requires at least one column"]
+  else (if (any: (data ~ rows), satisfies: {row |
+    (length of: row) != (length of: (data ~ headers))
+  }) then ["Table row width differs from headers"] else []);
+
+doc append errors: left ([Text]), with: right ([Text]) -> [Text] =
+  fold: right, with: {acc, item | append: item, to: acc}, from: left;
+
+# Reject unsupported data before rendering; no silent clipping or coercion.
+doc chart errors: data (Doc Chart Data) -> [Text] =
+  if ((length of: (data ~ points)) < 1) then ["Chart requires at least one point"]
+  else (if (any: (data ~ points), satisfies: {point |
+    NOT (doc count allowed: (point ~ value))
+  }) then ["Chart values must be whole numbers from 0 to 1000000000"] else []);
+
+doc flow errors: data (Doc Flow Data) -> [Text] =
+  if ((length of: (data ~ steps)) < 1) then ["Flow requires at least one step"]
+  else (if (any: (data ~ steps), satisfies: {step | (step ~ label) == ""})
+    then ["Flow step label must not be empty"] else []);
+
+doc decision errors: data (Doc Decision Data) -> [Text] =
+  if (NOT (((data ~ state) == "proposed") OR ((data ~ state) == "adopted") OR ((data ~ state) == "superseded"))) then
+    ["Decision state must be proposed, adopted or superseded"]
+  else (if (any: [(data ~ caption), (data ~ problem), (data ~ choice), (data ~ rationale), (data ~ source)], satisfies: {item | item == ""})
+    then ["Decision requires caption, problem, choice, rationale and source"]
+    else (if (any: (data ~ alternatives), satisfies: {item | ((item ~ label) == "") OR ((item ~ reason) == "")})
+      then ["Decision alternative requires label and reason"]
+      else (if (any: (data ~ tradeoffs), satisfies: {item | item == ""}) then ["Decision tradeoff must not be empty"] else [])));
+
+doc graph position count: id (Node Id), in: positions ([Doc Graph Position]) -> Number =
+  length of: (select: positions, with: {position | same node id: (position ~ node), as: id});
+
+doc graph slot count: position (Doc Graph Position), in: positions ([Doc Graph Position]) -> Number =
+  length of: (select: positions, with: {other |
+    ((position ~ column) == (other ~ column)) AND ((position ~ row) == (other ~ row))
+  });
+
+doc graph position valid: position (Doc Graph Position) -> Boolean =
+  (doc count allowed: (position ~ column)) AND (doc count allowed: (position ~ row)) AND
+  ((position ~ column) <= 2) AND ((position ~ row) <= 5);
+
+doc graph edge forward: edge (Graph Edge (Text)), positions: positions ([Doc Graph Position]) -> Boolean =
+  (((doc graph position: (edge source: edge), in: positions) ~ row) <
+   ((doc graph position: (edge target: edge), in: positions) ~ row));
+
+# Generic audit checks IDs and referential integrity; only layout constraints live here.
+doc graph errors: data (Doc Graph Data) -> [Text] =
+  () >> {|
+    graph = data ~ graph;
+    positions = data ~ positions;
+    ids = node ids: graph;
+    audit = audit graph indexed: graph;
+    if (NOT (audit valid: audit)) then ["Graph integrity audit failed: duplicate node or edge ID or missing endpoint"]
+    else (if ((length of: ids) < 1) then ["Graph requires at least one node"]
+      else (if (any: (graph ~ nodes), satisfies: {node | (node payload: node) == ""})
+        then ["Graph node label must not be empty"]
+        else (if (any: positions, satisfies: {position | NOT (doc graph position valid: position)})
+          then ["Graph position requires integer grid coordinates (column 0..2, row 0..5)"]
+          else (if ((any: ids, satisfies: {id | (doc graph position count: id, in: positions) != 1}) OR
+            (any: positions, satisfies: {position | NOT (has node id: ids, value: (position ~ node))}))
+            then ["Graph layout requires exactly one position per node and no unknown nodes"]
+            else (if (any: positions, satisfies: {position | (doc graph slot count: position, in: positions) > 1})
+              then ["Graph grid positions must be unique"]
+              else (if (any: (graph ~ edges), satisfies: {edge | NOT (doc graph edge forward: edge, positions: positions)})
+                then ["Graph layout requires edges to advance to a later row"] else []))))))
+  };
+
+doc island errors: data (Doc Island Data) -> [Text] =
+  if (NOT (doc anchor allowed: (data ~ program))) then ["Island requires a valid program key"]
+  else (if (((data ~ caption) == "") OR ((data ~ fallback) == "")) then
+    ["Island requires caption and fallback"] else []);
+
+doc block data errors: block (Doc Block) -> [Text] =
+  match: block {
+    heading: {caption | []},
+    paragraph: {content | []},
+    richParagraph: {items | []},
+    code: {source | []},
+    summary: {items | []},
+    tableBlock: {data | doc table errors: data},
+    metricBlock: {metric | []},
+    comparisonBlock: {data | []},
+    chartBlock: {data | doc chart errors: data},
+    flowBlock: {data | doc flow errors: data},
+    decisionBlock: {data | doc decision errors: data},
+    graphBlock: {data | doc graph errors: data},
+    islandBlock: {data | doc island errors: data},
+    section: {part | doc data list errors: (part ~ blocks)},
+    group: {blocks | doc data list errors: blocks}
+  };
+
+doc data list errors: blocks ([Doc Block]) -> [Text] =
+  fold: blocks, with: {acc, block |
+    doc append errors: acc, with: (doc block data errors: block)
+  }, from: [];
+
+render checked document: blocks ([Doc Block]) -> Doc Render Result =
+  doc render with errors: blocks, errors: (doc append errors:
+    (doc errors: (doc block list events: blocks)), with: (doc data list errors: blocks));
+
+# Convenience for the previous examples. Use the checked report for diagnostics.
+render document: blocks ([Doc Block]) -> Text =
+  (render checked document: blocks) ~ html;

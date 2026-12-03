@@ -1,5 +1,6 @@
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
+import {createDocStaticEnvironment,validateDocIslands} from './doc-static-host.mjs';
 import {renderUsage} from './render-usage.mjs';
 import {buildUsageIndex} from './usage-index.mjs';
 import {runInNewContext} from 'node:vm';
@@ -70,12 +71,18 @@ writeFileSync(resolve(usageDir,'index.html'),html('Mira Usage Index',renderUsage
 // Mira Doc specimen: checked, repository-owned reactive view. No browser compiler.
 const docSpecimen=resolve(dest,'mira-doc');
 mkdirSync(docSpecimen,{recursive:true});
-for(const file of ['index.html','checkpoint.js','checkpoint.mira','inspector.js','inspector.mira'])
+for(const file of ['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira'])
  copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
 const docLibrary=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
 writeFileSync(resolve(docSpecimen,'doc.mira'),docLibrary);
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
-const docModules=JSON.stringify({'lib/doc.mira':docLibrary});
+const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
+const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
+const docEnvironment=createDocStaticEnvironment(usageContext.MiraStudioCompiler,[
+ {key:'checkpoint',source:docSource,modules:docModules},
+ {key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules:docModules}
+]);
+const {docStaticManifest,docStaticHost,catalog,catalogScript,bundles,programs}=docEnvironment;
 const semantic=usageContext.MiraStudioCompiler.semanticTokens(docSource,null,docModules);
 if(!semantic.ok)throw Error('Mira Doc semantic source: '+semantic.message);
 const semanticReport=JSON.parse(semantic.output);
@@ -90,17 +97,49 @@ if(specimen.split(typesMarker).length!==2)throw Error('Missing or duplicated dec
 const typeRows=semanticReport.types.declarations.map(d=>'<tr><th scope="row"><code>'+esc(d.name)+'</code></th><td><code>'+esc(d.type)+'</code></td></tr>').join('');
 writeFileSync(specimenPath,specimen.replace(semanticMarker,()=>renderSemanticCode(docSource,semanticReport,{idPrefix:'checkpoint-source'})).replace(typesMarker,()=>typeRows));
 writeFileSync(resolve(docSpecimen,'checkpoint-tokens.json'),JSON.stringify(semanticReport,null,2)+'\n');
-const docJs=usageContext.MiraStudioCompiler.compile(docSource,'js',null,false,docModules,true);
-const docPhp=usageContext.MiraStudioCompiler.compile(docSource,'php',null,false,docModules,true);
-if(!docJs.ok||!docPhp.ok)throw Error('Mira Doc compilation: '+(docJs.message||docPhp.message));
-writeFileSync(resolve(docSpecimen,'checkpoint-program.js'),'globalThis.MiraDocCheckpoint = function(){\n'+docJs.output+'\nreturn result;\n};\n');
-writeFileSync(resolve(root,'dist/doc-checkpoint.php'),docPhp.output);
+const modelSemantic=usageContext.MiraStudioCompiler.semanticTokens(checkpointModel);
+if(!modelSemantic.ok)throw Error('Mira Doc model semantic source: '+modelSemantic.message);
+const modelReport=JSON.parse(modelSemantic.output);
+if(modelReport.resolution!=='resolved-selectors'||modelReport.typing!=='checked')throw Error('Mira Doc model semantic checking failed: '+JSON.stringify(modelReport));
+const modelMarker='<!-- MIRA_CHECKPOINT_MODEL_SOURCE -->';
+const modelPage=readFileSync(specimenPath,'utf8');
+if(modelPage.split(modelMarker).length!==2)throw Error('Missing or duplicated model source marker');
+writeFileSync(specimenPath,modelPage.replace(modelMarker,()=>renderSemanticCode(checkpointModel,modelReport,{idPrefix:'checkpoint-model-code'})));
+writeFileSync(resolve(docSpecimen,'checkpoint-model-tokens.json'),JSON.stringify(modelReport,null,2)+'\n');
+writeFileSync(resolve(docSpecimen,'island-catalog.js'),catalogScript);
+for(const [key,asset] of Object.entries(catalog)){
+ writeFileSync(resolve(docSpecimen,asset),bundles[key]);
+ writeFileSync(resolve(root,'dist/doc-'+key+'.php'),programs[key].php);
+}
 const inspectorSource=readFileSync(resolve(root,'docs/mira-doc/inspector.mira'),'utf8');
 const inspectorJs=usageContext.MiraStudioCompiler.compile(inspectorSource,'js',null,false,docModules,true);
 const inspectorPhp=usageContext.MiraStudioCompiler.compile(inspectorSource,'php',null,false,docModules,true);
 if(!inspectorJs.ok||!inspectorPhp.ok)throw Error('Mira Doc inspector compilation: '+(inspectorJs.message||inspectorPhp.message));
 writeFileSync(resolve(docSpecimen,'inspector-program.js'),'globalThis.MiraDocInspector = (function(){\n'+inspectorJs.output+'\nreturn result;\n})();\n');
 writeFileSync(resolve(root,'dist/doc-inspector.php'),inspectorPhp.output);
+
+// Static document generation: only repository-owned checked Mira is executed.
+// The reader receives HTML, never the generator or the native text adapters.
+const staticLibrary=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
+const staticSource=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+const staticGraphLibrary=readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8');
+const staticModules=JSON.stringify({'lib/doc-static.mira':staticLibrary,'lib/graph/graph.mira':staticGraphLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
+const staticJs=usageContext.MiraStudioCompiler.compile(staticSource,'js',docStaticManifest,false,staticModules,true);
+const staticPhp=usageContext.MiraStudioCompiler.compile(staticSource,'php',docStaticManifest,false,staticModules,true);
+if(!staticJs.ok||!staticPhp.ok)throw Error('Mira Doc static compilation: '+(staticJs.message||staticPhp.message));
+const staticReport=runInNewContext(staticJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+if(typeof staticReport?.html!=='string'||!Array.isArray(staticReport.errors))throw Error('Invalid document render report');
+if(staticReport.errors.length)throw Error('Invalid document references: '+JSON.stringify(staticReport.errors));
+const staticHtml=staticReport.html;
+// Validate structural references using the same program contract as the browser.
+validateDocIslands(docEnvironment,staticReport.islands);
+const staticMarker='<!-- MIRA_STATIC_DOCUMENT -->';
+const staticPage=readFileSync(specimenPath,'utf8');
+if(staticPage.split(staticMarker).length!==2)throw Error('Missing or duplicated static document marker');
+writeFileSync(specimenPath,staticPage.replace(staticMarker,()=>staticHtml));
+writeFileSync(resolve(docSpecimen,'doc-static.mira'),staticLibrary);
+writeFileSync(resolve(docSpecimen,'graph.mira'),staticGraphLibrary);
+writeFileSync(resolve(root,'dist/doc-static.php'),staticPhp.output);
 const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
 writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));

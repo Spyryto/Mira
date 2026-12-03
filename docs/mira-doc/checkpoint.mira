@@ -1,24 +1,26 @@
 # Real Mira view; no browser-specific calculation or state.
 import "lib/gui.mira";
 import "lib/doc.mira";
+import "docs/mira-doc/checkpoint-model.mira";
 
-checkpoint count: choice (Text) -> Number =
-  if (choice == "1") then 1
-  else (if (choice == "10") then 10
-    else (if (choice == "10000") then 10000 else 100));
+checkpoint slots: choice (Text), elements: elements (Number) -> Number =
+  checkpoint model slots: choice, elements: elements;
 
-checkpoint slots: choice (Text) -> Number =
-  10000 * ((checkpoint count: choice) + 1) / 2;
-
-checkpoint view: choice (Text) -> View (Text) =
+checkpoint view: choice (Text), elements: elements (Number) -> View (Text) =
   doc panel: [
-    choose: "Versioni", value: choice, options: ["1", "10", "100", "10000"],
+    choose: "Versioni", value: choice, options: checkpoint choices,
       update: {old, entered | entered},
     doc summary: [
       title: "Slot logici conservati",
-      text: (checkpoint slots: choice),
+      text: (checkpoint slots: choice, elements: elements),
       text: "Non sono byte di memoria."
     ]
   ];
 
-result (View (No State)) = state: "100", view: (checkpoint view: _);
+checkpoint component: config (Checkpoint Config) -> View (No State) =
+  () >> {|
+    elements = config ~ elements;
+    state: (config ~ versions), view: {choice | checkpoint view: choice, elements: elements}
+  };
+
+result (Doc Component (Checkpoint Config)) = {accepts: (checkpoint accepts config: _), create: (checkpoint component: _)};

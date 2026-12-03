@@ -1,0 +1,23 @@
+# Pure checkpoint scenario shared by the static fallback and live GUI.
+checkpoint choices ([Text]) = ["1", "10", "100", "10000"];
+
+checkpoint accepts: choice (Text) -> Boolean =
+  any: checkpoint choices, satisfies: {item | item == choice};
+
+checkpoint count: choice (Text) -> Number =
+  if (choice == "1") then 1
+  else (if (choice == "10") then 10
+    else (if (choice == "10000") then 10000 else 100));
+
+checkpoint model slots: choice (Text), elements: elements (Number) -> Number =
+  elements * ((checkpoint count: choice) + 1) / 2;
+
+# Structural wire contract, closed by the existing TypedData codec.
+Checkpoint Config := {elements: Number, versions: Text};
+
+checkpoint accepts config: config (Checkpoint Config) -> Boolean =
+  ((config ~ elements) >= 1) AND ((config ~ elements) <= 100000) AND
+  (((config ~ elements) % 1) == 0) AND (checkpoint accepts: (config ~ versions));
+
+checkpoint config slots: config (Checkpoint Config) -> Number =
+  checkpoint model slots: (config ~ versions), elements: (config ~ elements);

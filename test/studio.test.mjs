@@ -3098,3 +3098,447 @@ test('semantic declaration navigation uses source identity rather than spelling'
  assert.ok(imported&&imported.declaration.file!==null);
  assert.doesNotMatch(renderSemanticCode(external,foreign,{idPrefix:'external'}),/href="#/);
 });
+
+
+// Compiled documents import shared libraries and may exceed the OS per-argument limit.
+// Feed the generated PHP over stdin, preserving strict_types and the same executable.
+function runDocPhp(program) {
+ const executed=spawnSync('php',[],{input:'<?php\n'+program,encoding:'utf8',timeout:5000});
+ assert.ifError(executed.error);
+ assert.equal(executed.signal,null,'PHP terminated by signal');
+ return executed;
+}
+
+let docEnv;
+async function docEnvironment(){
+ if(!docEnv){
+  const {createDocStaticEnvironment}=await import('../scripts/doc-static-host.mjs');
+  const model=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
+  const library=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
+  const source=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
+  const modules=JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model});
+  docEnv=createDocStaticEnvironment(bridge,[{key:'checkpoint',source,modules},{key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules}]);
+ }
+ return docEnv;
+}
+test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const library=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
+ const modules=JSON.stringify({'lib/doc-static.mira':library,'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ const attack='<script>alert("x")</script> & \' 🎸';
+ const hostile='import "lib/doc-static.mira";\nresult = render document: [(Heading: '+JSON.stringify(attack)+'), (Paragraph: '+JSON.stringify(attack)+'), (Code: '+JSON.stringify(attack)+'), (Summary: [{heading: '+JSON.stringify(attack)+', body: '+JSON.stringify(attack)+', note: '+JSON.stringify(attack)+'}])];';
+ const header='import "lib/doc-static.mira"; result = render document: ';
+ const section=(id,heading,blocks)=>'(Section: {id: '+JSON.stringify(id)+', heading: '+JSON.stringify(heading)+', blocks: ['+blocks.join(',')+']})';
+ let deepest='(Heading: "Bottom")';
+ for(let i=5;i>=1;i--)deepest=section('level-'+i,'Level '+i,[deepest]);
+ const nested=header+'['+section('root',attack,['(Group: ['+section('child','Child',[]) +'])',deepest])+'];';
+ const safeUrl='https://example.org/path?a=1&b="x"';
+ const unsafeUrls=['javascript:alert(1)','data:text/html,x','//example.org','http://example.org','https://','https://example.org\\path','https://example.org\n/path','https://user@example.org',' https://example.org'];
+ const link=(url,label)=>'(ExternalLink: {label: '+JSON.stringify(label)+', url: '+JSON.stringify(url)+'})';
+ const inline=header+'[(RichParagraph: [(Plain: '+JSON.stringify(attack)+'), (Strong: [(Emphasis: [(InlineCode: '+JSON.stringify(attack)+')])]), '+link(safeUrl,attack)+','+unsafeUrls.map(url=>link(url,'blocked')).join(',')+'])];';
+ for(const src of [example,hostile,nested,inline,'import "lib/doc-static.mira"; result = render document: [];']){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  const result=runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+  if(src===example)assert.equal(result.errors.length,0);
+  const html=src===example?result.html:result;
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+(src===example?'\necho $result["html"];':'\necho $result;');
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);
+  assert.equal(html,executed.stdout);
+  if(src===hostile){
+   const escaped=docStaticHost['doc escape:'](attack);
+   assert.equal(html.split(escaped).length-1,6);
+   assert.doesNotMatch(html,/<script\b/);
+   assert.ok(html.includes('<pre><code>'));
+  }else if(src===inline){
+   const escaped=docStaticHost['doc escape:'](attack);
+   assert.ok(html.includes('<strong><em><code>'+escaped+'</code></em></strong>'));
+   assert.ok(html.includes('<a href="https://example.org/path?a=1&amp;b=&quot;x&quot;">'+escaped+'</a>'));
+   assert.equal([...html.matchAll(/<a href=/g)].length,1);
+   assert.equal(html.split('blocked').length-1,unsafeUrls.length);
+   assert.doesNotMatch(html,/<script\b/);
+  }else if(src===nested){
+   assert.ok(html.includes('<h3>'+docStaticHost['doc escape:'](attack)+'</h3>'));
+   assert.ok(html.includes('<div class="mira-doc-group"><section class="mira-doc-section" id="mira-doc-child"><h4>Child</h4></section></div>'));
+   assert.ok(html.includes('<h4>Level 1</h4>'));
+   assert.ok(html.includes('<h5>Level 2</h5>'));
+   assert.ok(html.includes('<h6>Level 3</h6>'));
+   assert.ok(html.includes('<h6>Bottom</h6>'));
+   assert.doesNotMatch(html,/<h[7-9]|<script\b/);
+  }else if(src===example){
+   assert.match(html,/<h3>Un documento è un valore<\/h3>/);
+   assert.match(html,/<pre><code>result = 2 &lt; 3;<\/code><\/pre>/);
+   assert.equal([...html.matchAll(/<ul class="summary">([\s\S]*?)<\/ul>/g)].flatMap(m=>[...m[1].matchAll(/<li>/g)]).length,3);
+   assert.ok(html.includes('<a href="#mira-doc-structure">la struttura gerarchica</a>'));
+   assert.ok(html.includes('<a href="#mira-doc-structure">Struttura gerarchica</a><ol><li><a href="#mira-doc-composition">Un componente riutilizzabile</a></li></ol>'));
+  }else assert.equal(html,'');
+ }
+ const checkedHeader='import "lib/doc-static.mira"; result = render checked document: ';
+ const ref=(id)=>'(RichParagraph: [(Strong: [(InternalLink: {label: "reference", id: '+JSON.stringify(id)+'})])])';
+ const cases=[
+  {blocks:[section('same','First',[]),section('same','Second',[])],error:'Duplicate section: same'},
+  {blocks:[ref('missing')],error:'Missing section: missing'},
+  {blocks:[section('bad id','Invalid',[])],error:'Invalid anchor: bad id'},
+  {blocks:[section('bad\n','Invalid',[])],error:'Invalid anchor: bad\n'},
+  {blocks:[ref('later'),section('later','Renamed',[])],error:null}
+ ];
+ for(const item of cases){
+  const source=checkedHeader+'['+item.blocks.join(',')+'];';
+  const js=bridge.compile(source,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(source,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(item.error){assert.equal(report.html,'');assert.ok(report.errors.includes(item.error));}
+  else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('href="#mira-doc-later"'));assert.ok(report.html.includes('id="mira-doc-later"'));}
+ }
+ for(const src of ['result = render document: [1];','result = Heading: 2;','result = Summary: [{heading: "x", body: "y"}];','result = Section: {id: "x", heading: "x", blocks: [1]};','result = Section: {heading: "x", blocks: []};','result = Group: [1];','result = RichParagraph: [(Heading: "x")];','result = Strong: [1];','result = ExternalLink: {label: "x", url: 1};']){
+  const checked=bridge.compile('import "lib/doc-static.mira"; '+src,'js',docStaticManifest,false,modules,true);
+  assert.equal(checked.ok,false,src);
+ }
+});
+
+test('static Mira Doc tables: typed projection, escaped HTML, rectangularity and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const valid='result = render checked document: [(TableBlock: {caption:"<x>", headers:["A & B","C"], rows:[["<script>","ok"],["","2"]]})];';
+ const empty='result = render checked document: [(TableBlock: {caption:"Empty", headers:["A"], rows:[]})];';
+ const bad='result = render checked document: [(Section: {id:"x",heading:"X",blocks:[(Group: [(TableBlock: {caption:"Bad",headers:["A","B"],rows:[["one"]]})])]})];';
+ const noColumns='result = render checked document: [(TableBlock: {caption:"Bad",headers:[],rows:[]})];';
+ const projected=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error] of [[header+valid,null],[header+empty,null],[header+bad,"Table row width differs from headers"],[header+noColumns,"Table requires at least one column"],[projected,null]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('<th scope="col">'));assert.ok(report.html.includes('<caption>'));assert.doesNotMatch(report.html,/<script\\b/);}
+  if(src===header+valid){assert.ok(report.html.includes('<caption>&lt;x&gt;</caption>'));assert.ok(report.html.includes('<th scope="col">A &amp; B</th>'));assert.ok(report.html.includes('<td>&lt;script&gt;</td>'));}
+  if(src===header+empty)assert.ok(report.html.includes('<tbody></tbody>'));
+  if(src===projected)assert.ok(report.html.includes('<td>TableBlock</td>'));
+ }
+ for(const src of [
+  'result = TableBlock: {caption:"X",headers:["A"],rows:[[1]]};',
+  'result = doc table: "X", rows: [{name:"Ada"}], columns:[{heading:"Bad",cell:{r | r ~ missing}}];',
+  'result = doc table: "X", rows: [{name:"Ada"}], columns:[{heading:"Bad",cell:{r | 1}}];'
+ ])for(const target of ['js','php']){
+  const checked=bridge.compile(header+src,target,docStaticManifest,false,modules,true);assert.equal(checked.ok,false,src);
+ }
+});
+
+test('static Mira Doc metric and comparison: semantic structure, escaped evidence, JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const valid='result = render checked document: [(MetricBlock: {label:"<m>",value:"<1>",unit:"ms & s",note:"<note>",source:"<source>"}),(ComparisonBlock: {caption:"<c>",before:{label:"<before>",code:"<script>"},after:{label:"<after>",code:"2 < 3"},note:"<evidence>"})];';
+ for(const src of [header+valid,readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8')]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  assert.deepEqual(report.errors,[]);
+  assert.doesNotMatch(report.html,/<script\b/);
+  if(src===header+valid){
+   for(const expected of ['<h3>&lt;m&gt;</h3>','<p class="metric">&lt;1&gt; ms &amp; s</p>','<p>&lt;note&gt;</p>','<small>&lt;source&gt;</small>','<h3>&lt;c&gt;</h3>','<h4>&lt;before&gt;</h4>','<pre><code>&lt;script&gt;</code></pre>','<h4>&lt;after&gt;</h4>','<pre><code>2 &lt; 3</code></pre>','<figcaption>&lt;evidence&gt;</figcaption>'])assert.ok(report.html.includes(expected),expected);
+  }else assert.ok(report.html.includes('0 script richiesti'));
+ }
+ for(const src of [
+  'result = MetricBlock: {label:"x",value:1,unit:"ms",note:"n",source:"s"};',
+  'result = MetricBlock: {label:"x",value:"1",unit:"ms",note:"n"};',
+  'result = ComparisonBlock: {caption:"x",before:{label:"a",code:"a"},after:{label:"b",code:1},note:"n"};'
+ ])for(const target of ['js','php'])assert.equal(bridge.compile(header+src,target,docStaticManifest,false,modules,true).ok,false,src);
+});
+
+test('static Mira Doc count charts: shared scale, exact table values, JS/PHP parity and validation',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const chart=points=>header+'result = render checked document: [(ChartBlock: {caption:"<chart>",unit:"<unit>",points:'+points+',note:"<note>",source:"<source>"})];';
+ const valid=chart('[{label:"<script>",value:100},{label:"B",value:25},{label:"C",value:0}]');
+ const zero=chart('[{label:"zero",value:0}]');
+ const large=chart('[{label:"max",value:1000000000},{label:"tiny",value:1}]');
+ const empty=chart('[]');
+ const negative=chart('[{label:"negative",value:(0 - 1)}]');
+ const decimal=chart('[{label:"fraction",value:1.5}]');
+ const tooLarge=chart('[{label:"large",value:1000000001}]');
+ const projected=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error,widths] of [[valid,null,['300','75','0']],[zero,null,['0']],[large,null,['300','0']],[empty,'Chart requires at least one point',null],[negative,'Chart values must be whole numbers from 0 to 1000000000',null],[decimal,'Chart values must be whole numbers from 0 to 1000000000',null],[tooLarge,'Chart values must be whole numbers from 0 to 1000000000',null],[projected,null,['300','33','6','179','51','300','63']]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else{
+   assert.deepEqual(report.errors,[]);assert.deepEqual([...report.html.matchAll(/<rect x="0" y="0" width="(\d+)"/g)].map(m=>m[1]),widths);
+   assert.doesNotMatch(report.html,/<script\b/);assert.ok(report.html.includes('aria-hidden="true"'));
+  }
+  if(src===valid)for(const expected of ['<caption>&lt;chart&gt;</caption>','<td>&lt;script&gt;</td><td>100</td>','<td>B</td><td>25</td>','<td>C</td><td>0</td>','&lt;note&gt;','&lt;source&gt;'])assert.ok(report.html.includes(expected),expected);
+  if(src===large)assert.ok(report.html.includes('<td>tiny</td><td>1</td>'));
+ }
+ for(const target of ['js','php'])assert.equal(bridge.compile(chart('[{label:"bad",value:"1"}]'),target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('static Mira Doc Flow: ordered accessible steps, escaped evidence, validation and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const flow=steps=>'(FlowBlock: {caption:"<flow>",steps:'+steps+',note:"<note>",source:"<source>"})';
+ const render=blocks=>header+'result = render checked document: '+blocks+';';
+ const valid=render('['+flow('[{label:"<first>",detail:"<script>"},{label:"second",detail:"x & y"}]')+']');
+ const single=render('['+flow('[{label:"only",detail:""}]')+']');
+ const empty=render('['+flow('[]')+']');
+ const nested=render('[(Section: {id:"x",heading:"X",blocks:[(Group: ['+flow('[{label:"",detail:"bad"}]')+'])]})]');
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error] of [[valid,null],[single,null],[empty,"Flow requires at least one step"],[nested,"Flow step label must not be empty"],[example,null]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else{
+   assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('<ol class="flow" role="list">'));
+   assert.doesNotMatch(report.html,/<script\b/);
+  }
+  if(src===valid)for(const expected of ['<h3>&lt;flow&gt;</h3>','<li><strong>&lt;first&gt;</strong><small>&lt;script&gt;</small></li><li><strong>second</strong><small>x &amp; y</small></li>','<figcaption>&lt;note&gt; <small>&lt;source&gt;</small></figcaption>'])assert.ok(report.html.includes(expected),expected);
+  if(src===single)assert.equal([...report.html.matchAll(/<li>/g)].length,1);
+  if(src===example)assert.deepEqual([...report.html.matchAll(/<li><strong>([^<]+)<\/strong><small>/g)].map(m=>m[1]),['collect','scopes','expressions','checking','pruning','emission']);
+ }
+ for(const src of [render('['+flow('[{label:1,detail:"x"}]')+']'),render('['+flow('[{label:"x"}]')+']')])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('static Mira Doc Decision: explicit rationale, state and evidence, escaping and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const valid='(DecisionBlock: {caption:"<decision>",state:"adopted",problem:"<problem>",choice:"<choice>",rationale:"<why>",alternatives:[{label:"<alt>",reason:"<script>"}],tradeoffs:["x & y"],source:"<source>"})';
+ const render=block=>header+'result = render checked document: ['+block+'];';
+ const emptyLists=valid.replace('alternatives:[{label:"<alt>",reason:"<script>"}],tradeoffs:["x & y"]','alternatives:[],tradeoffs:[]');
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ const cases=[
+  [render(valid),null],[render(emptyLists),null],
+  [render(valid.replace('state:"adopted"','state:"proposed"')),null],
+  [render(valid.replace('state:"adopted"','state:"superseded"')),null],
+  [render(valid.replace('state:"adopted"','state:"unknown"')),"Decision state must be proposed, adopted or superseded"],
+  [render('(Group: ['+valid.replace('source:"<source>"','source:""')+'])'),"Decision requires caption, problem, choice, rationale and source"],
+  [render(valid.replace('reason:"<script>"','reason:""')),"Decision alternative requires label and reason"],
+  [render(valid.replace('tradeoffs:["x & y"]','tradeoffs:[""]')),"Decision tradeoff must not be empty"],
+  [example,null]
+ ];
+ for(const [src,error] of cases){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('<article class="panel mira-doc-decision">'));assert.doesNotMatch(report.html,/<script\b/);}
+  if(src===render(valid))for(const expected of ['&lt;decision&gt;','&lt;problem&gt;','&lt;choice&gt;','&lt;why&gt;','&lt;alt&gt;','&lt;script&gt;','x &amp; y','&lt;source&gt;'])assert.ok(report.html.includes(expected),expected);
+  if(src===render(emptyLists))assert.equal(report.html.split('Non documentati.').length-1,2);
+  if(src===example)assert.ok(report.html.includes('Indice associativo come closure'));
+ }
+ for(const src of [render(valid.replace('state:"adopted"','state:1')),render(valid.replace(',source:"<source>"','')),render(valid.replace('tradeoffs:["x & y"]','tradeoffs:[1]'))])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('static Mira Doc benchmark is a composition, preserving child validation and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const valid='result = render checked document: [(doc benchmark: {caption:"<benchmark>",method:"<method>",results:[(Paragraph: "<script>"),(MetricBlock: {label:"count",value:"1",unit:"sample",note:"note",source:"source"})],limitations:"<limits>",source:"<source>"})];';
+ const invalid=valid.replace('(Paragraph: "<script>")','(ChartBlock: {caption:"bad",unit:"bytes",points:[],note:"",source:""})');
+ const dangling=valid.replace('(Paragraph: "<script>")','(RichParagraph: [(InternalLink: {label:"missing",id:"missing"})])');
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error] of [[header+valid,null],[header+invalid,'Chart requires at least one point'],[header+dangling,'Missing section: missing'],[example,null]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else {assert.deepEqual(report.errors,[]);assert.doesNotMatch(report.html,/<script\b/);}
+  if(src===header+valid)for(const expected of ['<div class="mira-doc-group"><h3>&lt;benchmark&gt;</h3>','<p>Metodo: &lt;method&gt;</p>','<p>&lt;script&gt;</p>','<p class="metric">1 sample</p>','<p>Limiti: &lt;limits&gt;</p>','<p>Fonte: &lt;source&gt;</p>'])assert.ok(report.html.includes(expected),expected);
+  if(src===example)for(const expected of ['<td>JS</td><td>69.67</td><td>15.53</td><td>55</td><td>4</td>','<td>PHP</td><td>62.52</td><td>19.69</td><td>49</td><td>4</td>','<td>JS checked</td><td>48610</td>','<td>JS + pruning</td><td>13786</td>','<td>PHP checked</td><td>81372</td>','<td>PHP + pruning</td><td>17100</td>','Campioni singoli (non mediane)','45903729632'])assert.ok(report.html.includes(expected),expected);
+ }
+ for(const src of [valid.replace('limitations:"<limits>"','limitations:1'),valid.replace(',source:"<source>"',''),valid.replace('(Paragraph: "<script>")','1')])for(const target of ['js','php'])assert.equal(bridge.compile(header+src,target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('static Mira Doc graph: shared graph model, typed projections, layout validation and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; import "lib/graph/graph.mira"; ';
+ const id=x=>'(node id: '+JSON.stringify(x)+')';
+ const node=(key,label)=>'(make node: '+id(key)+', value: '+JSON.stringify(label)+')';
+ const pos=(key,col,row)=>'{node:'+id(key)+',column:'+col+',row:'+row+'}';
+ const edge=(key,from,to,label)=>'(make edge: (edge id: '+JSON.stringify(key)+'), source: '+id(from)+', target: '+id(to)+', relation: '+JSON.stringify(label)+')';
+ const graph=(nodes,edges,positions)=>header+'model (Graph (Text, Text)) = make graph: ['+nodes.join(',')+'], edges: ['+edges.join(',')+']; result = render checked document: [(GraphBlock: {caption:"<graph>",graph:model,positions:['+positions.join(',')+'],note:"<note>",source:"<source>"})];';
+ const a=node('a','<script>'),b=node('b','B & C'),c=node('c','C'),pa=pos('a',1,0),pb=pos('b',0,1),pc=pos('c',2,1),ab=edge('ab','a','b','<edge>');
+ const valid=graph([a,b,c],[ab,edge('ac','a','c','second')],[pa,pb,pc]);
+ const single=graph([a],[],[pa]);
+ const projected=header+'model (Graph (Number, Boolean)) = make graph: [(make node: (node id: "a"), value: 7),(make node: (node id: "b"), value: 2)], edges: [(make edge: (edge id: "ab"), source: (node id: "a"), target: (node id: "b"), relation: true)]; result = render checked document: [(doc graph: {caption:"Projection",graph:model,positions:['+pa+','+pb+'],nodeLabel:{n (Number) | if (n == 7) then "Seven" else "Other"},edgeLabel:{r (Boolean) | if (r) then "Yes" else "No"},note:"",source:""})];';
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ const cases=[
+  [valid,null],[single,null],[projected,null],
+  [graph([],[],[]),'Graph requires at least one node'],
+  [graph([a,node('a','dup')],[],[pa]),'Graph integrity audit failed'],
+  [graph([a,b],[ab,ab],[pa,pb]),'Graph integrity audit failed'],
+  [graph([a],[ab],[pa]),'Graph integrity audit failed'],
+  [graph([a,b],[],[pa,pos('b',1,0)]),'Graph grid positions must be unique'],
+  [graph([a,b],[],[pa]),'Graph layout requires exactly one position'],
+  [graph([a],[],[pa,pb]),'Graph layout requires exactly one position'],
+  [graph([a],[],[pa,pa]),'Graph layout requires exactly one position'],
+  [graph([a],[],[pos('a',3,0)]),'Graph position requires integer'],
+  [graph([a],[],[pos('a',1,0.5)]),'Graph position requires integer'],
+  [graph([a,b],[edge('ba','b','a','backward')],[pa,pb]),'Graph layout requires edges'],
+  [graph([a],[edge('aa','a','a','self')],[pa]),'Graph layout requires edges'],
+  [example,null]
+ ];
+ for(const [src,error] of cases){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.some(e=>e.startsWith(error)),JSON.stringify(report.errors));}
+  else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('class="mira-doc-graph"'));assert.doesNotMatch(report.html,/<script\b/);}
+  if(src===valid)for(const expected of ['viewBox="0 0 600 148"','M 300 56 L 100 82 L 100 92','M 300 56 L 500 82 L 500 92','<td>a</td><td>&lt;script&gt;</td>','<td>a</td><td>b</td><td>&lt;edge&gt;</td><td>ab</td>','B &amp; C','&lt;note&gt;','&lt;source&gt;'])assert.ok(report.html.includes(expected),expected+' :: '+report.html);
+  if(src===single)assert.ok(report.html.includes('<tbody></tbody>'));
+  if(src===projected)for(const expected of ['<td>a</td><td>Seven</td>','<td>b</td><td>Other</td>','<td>a</td><td>b</td><td>Yes</td><td>ab</td>'])assert.ok(report.html.includes(expected),expected);
+  if(src===example)assert.ok(report.html.includes('<td>ast</td><td>js</td><td>target JavaScript</td><td>ast-js</td>'));
+ }
+ for(const src of [valid.replace('column:1','column:"1"'),valid.replace('node:(node id: "a")','node:(edge id: "a")'),projected.replace('n (Number)','n (Text)')])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; result = render checked document: ';
+ const island='(IslandBlock: {program:"checkpoint",initial:"<choice> & \\\"data\\\"",caption:"<lab>",fallback:"<script> & data"})';
+ const valid=header+'['+island+', (Group: ['+island+'])];';
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error] of [[valid,null],[valid.replace('program:"checkpoint"','program:"https://bad.example"'),'Island requires a valid program key'],[valid.replace('fallback:"<script> & data"','fallback:""'),'Island requires caption and fallback'],[example,null]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else{
+   assert.deepEqual(report.errors,[]);assert.equal(report.html.split('data-doc-program="checkpoint"').length-1,2);
+   assert.doesNotMatch(report.html,/<script\b/);
+   assert.equal(report.islands.length,src===example?3:2);
+  }
+  if(src===valid)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'<choice> & "data"'},{program:'checkpoint',initial:'<choice> & "data"'}]);
+  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial)})),[{program:'checkpoint',initial:{elements:10000,versions:'10'}},{program:'checkpoint',initial:{elements:2000,versions:'10000'}},{program:'note',initial:{message:'Ogni programma viene caricato soltanto quando serve.'}}]);
+  if(error)assert.deepEqual(report.islands,[]);
+  if(src===valid)for(const expected of ['data-doc-initial="&lt;choice&gt; &amp; &quot;data&quot;"','<h3>&lt;lab&gt;</h3>','<p data-doc-fallback>&lt;script&gt; &amp; data</p>','data-doc-mount class="mira-atelier" hidden aria-label="&lt;lab&gt;"','data-doc-status role="status" hidden'])assert.ok(report.html.includes(expected),expected);
+ }
+ for(const src of [valid.replace('program:"checkpoint"','program:1'),valid.replace(',fallback:"<script> & data"','')])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('Mira Doc checkpoint initial contract and formula are shared by JS and PHP',async()=>{
+ const model=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
+ const modules=JSON.stringify({'docs/mira-doc/checkpoint-model.mira':model});
+ const src='import "docs/mira-doc/checkpoint-model.mira"; result = collect: ["1","10","100","10000","bad"], with: {choice | {valid: (checkpoint accepts: choice), slots: (checkpoint model slots: choice, elements: 10000)}};';
+ const js=bridge.compile(src,'js',null,false,modules,true);
+ const php=bridge.compile(src,'php',null,false,modules,true);
+ assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+ const expected=[{valid:true,slots:10000},{valid:true,slots:55000},{valid:true,slots:505000},{valid:true,slots:50005000},{valid:false,slots:505000}];
+ assert.deepEqual(JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{}, {timeout:2000}))),expected);
+ const executed=runDocPhp(php.output.replace(/^<\?php/,'')+'\necho json_encode($result,JSON_THROW_ON_ERROR);');
+ assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),expected);
+});
+
+test('Mira Doc record island codec uses checked config schema on both targets',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost,programs,codecSource}=await docEnvironment();
+ const schema=programs.checkpoint.schema;
+ const modules=JSON.stringify({'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
+ const header='import "docs/mira-doc/checkpoint-model.mira"; ';
+ const valid=header+'config (Checkpoint Config) = {elements: 5, versions: "10"}; result = {wire: (doc encode checkpoint: config), valid: (checkpoint accepts config: config), slots: (checkpoint config slots: config)};';
+ const js=bridge.compile(valid,'js',docStaticManifest,false,modules,true);
+ const php=bridge.compile(valid,'php',docStaticManifest,false,modules,true);
+ assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+ const result=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+ assert.deepEqual(JSON.parse(result.wire),{elements:5,versions:'10'});
+ assert.equal(result.valid,true);assert.equal(result.slots,27.5);
+ const phpProgram=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+ const executed=runDocPhp(phpProgram);assert.equal(executed.status,0,executed.stderr);
+ const actual=JSON.parse(executed.stdout);assert.deepEqual({...actual,wire:JSON.parse(actual.wire)},{...result,wire:JSON.parse(result.wire)});
+ for(const record of ['{elements:"5",versions:"10"}','{elements:5}','{elements:5,versions:10}'])for(const target of ['js','php'])assert.equal(bridge.compile(header+'result = doc encode checkpoint: '+record+';',target,docStaticManifest,false,modules,true).ok,false);
+ const context={TextEncoder};runInNewContext(codecSource,context);
+ for(const invalid of ['{"elements":"5","versions":"10"}','{"elements":5}','{"elements":5,"versions":"10","extra":1}','not json'])assert.throws(()=>context.MiraTypedData.decodeJson(invalid,schema),/invalid_json_data/);
+ const domain=header+'result = collect: [{elements: 0, versions:"10"},{elements: 1.5, versions:"10"},{elements: 100001, versions:"10"},{elements: 5, versions:"bad"},{elements: 5, versions:"10"}], with: (checkpoint accepts config: _);';
+ for(const target of ['js','php']){
+  const out=bridge.compile(domain,target,docStaticManifest,false,modules,true);assert.equal(out.ok,true,out.message);
+  const values=target==='js'?JSON.parse(JSON.stringify(runInNewContext(out.output+'\nresult',{}, {timeout:2000}))):JSON.parse(runDocPhp(out.output.replace(/^<\?php/,'')+'\necho json_encode($result,JSON_THROW_ON_ERROR);').stdout);
+  assert.deepEqual(values,[false,false,false,false,true]);
+ }
+});
+
+test('Mira Doc component registry derives independent encoder contracts and checked GUI factories',async()=>{
+ const {createDocStaticEnvironment,validateDocIslands}=await import('../scripts/doc-static-host.mjs');
+ const library=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
+ const model=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
+ const checkpoint={key:'checkpoint',source:readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8'),modules:JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model})};
+ const modules=JSON.stringify({'lib/doc.mira':library});
+ const demoSource='import "lib/doc.mira"; Demo Config := {label: Text, enabled: Boolean}; demo accepts: config (Demo Config) -> Boolean = config ~ enabled; demo create: config (Demo Config) -> View (No State) = title: (config ~ label); result (Doc Component (Demo Config)) = {accepts: (demo accepts: _), create: (demo create: _)};';
+ const demo={key:'demo-card',source:demoSource,modules};
+ const env=createDocStaticEnvironment(bridge,[checkpoint,demo]);
+ const first={elements:10000,versions:'10'},second={label:'Ada <&>',enabled:true};
+ const firstWire=env.docStaticHost['doc encode checkpoint:'](first);
+ const secondWire=env.docStaticHost['doc encode demo card:'](second);
+ assert.deepEqual(JSON.parse(firstWire),first);assert.deepEqual(JSON.parse(secondWire),second);
+ assert.notDeepEqual(env.programs.checkpoint.schema,env.programs['demo-card'].schema);
+ validateDocIslands(env,[{program:'checkpoint',initial:firstWire},{program:'demo-card',initial:secondWire}]);
+ assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:firstWire}]),/invalid_json_data/);
+ assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:JSON.stringify({...second,enabled:false})}]),/Invalid Mira Doc island initial parameter/);
+ assert.throws(()=>validateDocIslands(env,[{program:'unknown',initial:secondWire}]),/Unregistered Mira Doc island program/);
+ const context={TextEncoder};
+ runInNewContext(env.codecSource+'\n'+env.catalogScript,context,{timeout:2000});
+ assert.deepEqual(Object.keys(context.MiraDocPrograms),[]);
+ assert.deepEqual(JSON.parse(JSON.stringify(context.MiraDocCatalog)),{checkpoint:'island-checkpoint.js','demo-card':'island-demo-card.js'});
+ runInNewContext(env.bundles['demo-card'],context,{timeout:2000});
+ assert.deepEqual(Object.keys(context.MiraDocPrograms),['demo-card']);
+ runInNewContext(env.bundles.checkpoint,context,{timeout:2000});
+ const registration=context.MiraDocPrograms['demo-card'];
+ const view=registration.factory().create(context.MiraTypedData.decodeJson(secondWire,registration.schema));
+ assert.equal(view.type,'title');assert.equal(view.text,'Ada <&>');
+ const src='result = doc encode demo card: {label:"Ada <&>", enabled:true};';
+ for(const target of ['js','php']){
+  const out=bridge.compile(src,target,env.docStaticManifest,false,null,true);assert.equal(out.ok,true,out.message);
+  const wire=target==='js'?runInNewContext(out.output+'\nresult',{__miraHost:env.docStaticHost},{timeout:2000}):runDocPhp(out.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+env.docStaticPhpHost)+'\necho $result;').stdout;
+  assert.deepEqual(JSON.parse(wire),second);
+  assert.equal(bridge.compile('result = doc encode demo card: {elements:10000,versions:"10"};',target,env.docStaticManifest,false,null,true).ok,false);
+ }
+ assert.throws(()=>createDocStaticEnvironment(bridge,[demo,demo]),/duplicate Doc component key/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,key:'bad key'}]),/Invalid or duplicate Doc component key/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,source:'result = 1;'}]),/must export accepts/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,source:'accept: x (Text) -> Boolean = true; create: x (Number) -> Number = x; result = {accepts:(accept: _),create:(create: _)};'}]),/must export accepts/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,source:'accept: x (Text) -> Boolean = true; create: x (Text) -> Text = x; result = {accepts:(accept: _),create:(create: _)};'}]),/must export accepts/);
+ const {requirePortable}=await import('../scripts/data-schema.mjs');
+ assert.throws(()=>requirePortable({kind:'Record',tail:null,fields:[{name:'optional',type:{kind:'Text'},optional:true}]}),/Optional record fields/);
+});
