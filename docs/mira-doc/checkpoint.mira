@@ -23,5 +23,4 @@ checkpoint component: config (Checkpoint Config) -> View (No State) =
     state: (config ~ versions), view: {choice | checkpoint view: choice, elements: elements}
   };
 
-Checkpoint Program := {accepts: (Checkpoint Config) -> Boolean, create: (Checkpoint Config) -> View (No State)};
-result (Checkpoint Program) = {accepts: (checkpoint accepts config: _), create: (checkpoint component: _)};
+result (Doc Component (Checkpoint Config)) = {accepts: (checkpoint accepts config: _), create: (checkpoint component: _)};

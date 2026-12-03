@@ -37,25 +37,67 @@ export const docStaticPhpHost=String.raw`$GLOBALS["__miraHost"]=[
 ];`;
 
 
-// The wire schema comes from the actual checked Mira selector, not a second
-// description of the fields. The existing codecs own all serialization.
-export function createDocStaticEnvironment(bridge,model){
- const modules=JSON.stringify({'docs/mira-doc/checkpoint-model.mira':model});
- const checked=bridge.check('import "docs/mira-doc/checkpoint-model.mira"; result = checkpoint accepts config: {elements: 10000, versions: "100"};',null,modules);
- if(!checked.ok)throw Error('Checkpoint contract: '+checked.message);
- const signature=JSON.parse(checked.output).find(x=>x.name==='checkpoint accepts config:')?.schema;
- if(signature?.kind!=='Function'||signature.parameters.length!==1||signature.result.kind!=='Boolean')throw Error('Invalid checkpoint contract signature');
- const schema=signature.parameters[0];
+// Derive the configuration schema from the exported, checked component value.
+// Only a root View is accepted; the compiler's opaque GUI types are not forged.
+function componentSchema(bridge,entry){
+ const checked=bridge.check(entry.source,null,entry.modules);
+ if(!checked.ok)throw Error('Doc component '+entry.key+': '+checked.message);
+ const shape=JSON.parse(checked.output).find(x=>x.name==='result')?.schema;
+ const fail=()=>{throw Error('Doc component '+entry.key+' must export accepts: (Config) -> Boolean and create: (Config) -> View (No State)');};
+ if(shape?.kind!=='Record'||shape.tail!==null||shape.fields.length!==2||shape.fields.some(f=>f.optional))fail();
+ const accepts=shape.fields.find(f=>f.name==='accepts')?.type;
+ const create=shape.fields.find(f=>f.name==='create')?.type;
+ if(accepts?.kind!=='Function'||accepts.parameters.length!==1||accepts.result.kind!=='Boolean'||
+    create?.kind!=='Function'||create.parameters.length!==1||
+    JSON.stringify(accepts.parameters[0])!==JSON.stringify(create.parameters[0])||
+    create.result.kind!=='Opaque'||create.result.name!=='#GUI.View'||
+    create.result.arguments?.length!==1||create.result.arguments[0].kind!=='Opaque'||
+    create.result.arguments[0].name!=='#GUI.NoState')fail();
+ const schema=accepts.parameters[0];
  requirePortable(schema);
+ return schema;
+}
+
+export function createDocStaticEnvironment(bridge,entries){
  const codecSource=readFileSync(new URL('../runtime/js/typed-data.js',import.meta.url),'utf8');
  const context={TextEncoder};
  runInNewContext(codecSource,context);
  const manifest=JSON.parse(docStaticManifest);
- manifest.selectors.push('doc encode checkpoint:');
- manifest.types['doc encode checkpoint:']={parameters:[hostType(schema)],result:'Text'};
+ const adapters={...docStaticHost};
  const phpPath=fileURLToPath(new URL('../runtime/php/TypedData.php',import.meta.url));
  const phpString=s=>"'"+s.replaceAll('\\','\\\\').replaceAll("'","\\'")+"'";
- const phpHost=docStaticPhpHost+'\nrequire_once '+phpString(phpPath)+';\n'+
-  '$GLOBALS["__miraHost"]["doc encode checkpoint:"]=static fn(array $value):string=>\\Mira\\TypedData\\encodeJson($value,json_decode('+phpString(JSON.stringify(schema))+',true,512,JSON_THROW_ON_ERROR));\n';
- return {docStaticManifest:JSON.stringify(manifest),docStaticHost:Object.freeze({...docStaticHost,'doc encode checkpoint:':value=>context.MiraTypedData.encodeJson(value,schema)}),docStaticPhpHost:phpHost,schema,codecSource};
+ let phpHost=docStaticPhpHost+'\nrequire_once '+phpString(phpPath)+';\n';
+ const programs=Object.create(null);
+ for(const entry of entries){
+  if(typeof entry.key!=='string'||!/^[a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*$/.test(entry.key)||Object.hasOwn(programs,entry.key))
+   throw Error('Invalid or duplicate Doc component key: '+entry.key);
+  const schema=componentSchema(bridge,entry);
+  const selector='doc encode '+entry.key.replaceAll('-',' ')+':';
+  if(Object.hasOwn(manifest.types,selector))throw Error('Duplicate Doc encoder: '+selector);
+  const js=bridge.compile(entry.source,'js',null,false,entry.modules,true);
+  const php=bridge.compile(entry.source,'php',null,false,entry.modules,true);
+  if(!js.ok||!php.ok)throw Error('Doc component compilation '+entry.key+': '+(js.message||php.message));
+  manifest.selectors.push(selector);
+  manifest.types[selector]={parameters:[hostType(schema)],result:'Text'};
+  adapters[selector]=value=>context.MiraTypedData.encodeJson(value,schema);
+  phpHost+='$GLOBALS["__miraHost"]['+phpString(selector)+']=static fn(mixed $value):string=>\\Mira\\TypedData\\encodeJson($value,json_decode('+phpString(JSON.stringify(schema))+',true,512,JSON_THROW_ON_ERROR));\n';
+  programs[entry.key]={schema,selector,js:js.output,php:php.output};
+ }
+ // Fixed registry of trusted, already compiled programs. No runtime source input.
+ const islandBundle='globalThis.MiraDocPrograms = Object.freeze({'+Object.entries(programs).map(([key,p])=>
+  JSON.stringify(key)+':Object.freeze({schema:'+JSON.stringify(p.schema)+',factory:function(){\n'+p.js+'\nreturn result;\n}})'
+ ).join(',\n')+'});\n';
+ return {docStaticManifest:JSON.stringify(manifest),docStaticHost:Object.freeze(adapters),docStaticPhpHost:phpHost,programs,codecSource,islandBundle};
+}
+
+// One validation path for every registered component, with bounded wire data.
+export function validateDocIslands(environment,references){
+ if(!Array.isArray(references))throw Error('Missing document island references');
+ runInNewContext(environment.codecSource+'\n'+environment.islandBundle+
+ 'for(const ref of islandReferences){\n'+
+ ' if(!Object.hasOwn(MiraDocPrograms,ref.program))throw Error("Unregistered Mira Doc island program: "+ref.program);\n'+
+ ' const registered=MiraDocPrograms[ref.program];\n'+
+ ' const initial=MiraTypedData.decodeJson(ref.initial,registered.schema);\n'+
+ ' if(!registered.factory().accepts(initial))throw Error("Invalid Mira Doc island initial parameter: "+ref.program);\n'+
+ '}\n',{islandReferences:references,TextEncoder},{timeout:2000});
 }

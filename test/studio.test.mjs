@@ -3100,7 +3100,10 @@ let docEnv;
 async function docEnvironment(){
  if(!docEnv){
   const {createDocStaticEnvironment}=await import('../scripts/doc-static-host.mjs');
-  docEnv=createDocStaticEnvironment(bridge,readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8'));
+  const model=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
+  const library=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
+  const source=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
+  docEnv=createDocStaticEnvironment(bridge,[{key:'checkpoint',source,modules:JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model})}]);
  }
  return docEnv;
 }
@@ -3457,7 +3460,8 @@ test('Mira Doc checkpoint initial contract and formula are shared by JS and PHP'
 });
 
 test('Mira Doc record island codec uses checked config schema on both targets',async()=>{
- const {docStaticManifest,docStaticHost,docStaticPhpHost,schema,codecSource}=await docEnvironment();
+ const {docStaticManifest,docStaticHost,docStaticPhpHost,programs,codecSource}=await docEnvironment();
+ const schema=programs.checkpoint.schema;
  const modules=JSON.stringify({'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "docs/mira-doc/checkpoint-model.mira"; ';
  const valid=header+'config (Checkpoint Config) = {elements: 5, versions: "10"}; result = {wire: (doc encode checkpoint: config), valid: (checkpoint accepts config: config), slots: (checkpoint config slots: config)};';
@@ -3479,4 +3483,43 @@ test('Mira Doc record island codec uses checked config schema on both targets',a
   const values=target==='js'?JSON.parse(JSON.stringify(runInNewContext(out.output+'\nresult',{}, {timeout:2000}))):JSON.parse(runDocPhp(out.output.replace(/^<\?php/,'')+'\necho json_encode($result,JSON_THROW_ON_ERROR);').stdout);
   assert.deepEqual(values,[false,false,false,false,true]);
  }
+});
+
+test('Mira Doc component registry derives independent encoder contracts and checked GUI factories',async()=>{
+ const {createDocStaticEnvironment,validateDocIslands}=await import('../scripts/doc-static-host.mjs');
+ const library=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
+ const model=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
+ const checkpoint={key:'checkpoint',source:readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8'),modules:JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model})};
+ const modules=JSON.stringify({'lib/doc.mira':library});
+ const demoSource='import "lib/doc.mira"; Demo Config := {label: Text, enabled: Boolean}; demo accepts: config (Demo Config) -> Boolean = config ~ enabled; demo create: config (Demo Config) -> View (No State) = title: (config ~ label); result (Doc Component (Demo Config)) = {accepts: (demo accepts: _), create: (demo create: _)};';
+ const demo={key:'demo-card',source:demoSource,modules};
+ const env=createDocStaticEnvironment(bridge,[checkpoint,demo]);
+ const first={elements:10000,versions:'10'},second={label:'Ada <&>',enabled:true};
+ const firstWire=env.docStaticHost['doc encode checkpoint:'](first);
+ const secondWire=env.docStaticHost['doc encode demo card:'](second);
+ assert.deepEqual(JSON.parse(firstWire),first);assert.deepEqual(JSON.parse(secondWire),second);
+ assert.notDeepEqual(env.programs.checkpoint.schema,env.programs['demo-card'].schema);
+ validateDocIslands(env,[{program:'checkpoint',initial:firstWire},{program:'demo-card',initial:secondWire}]);
+ assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:firstWire}]),/invalid_json_data/);
+ assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:JSON.stringify({...second,enabled:false})}]),/Invalid Mira Doc island initial parameter/);
+ assert.throws(()=>validateDocIslands(env,[{program:'unknown',initial:secondWire}]),/Unregistered Mira Doc island program/);
+ const context={TextEncoder};
+ runInNewContext(env.codecSource+'\n'+env.islandBundle,context,{timeout:2000});
+ const registration=context.MiraDocPrograms['demo-card'];
+ const view=registration.factory().create(context.MiraTypedData.decodeJson(secondWire,registration.schema));
+ assert.equal(view.type,'title');assert.equal(view.text,'Ada <&>');
+ const src='result = doc encode demo card: {label:"Ada <&>", enabled:true};';
+ for(const target of ['js','php']){
+  const out=bridge.compile(src,target,env.docStaticManifest,false,null,true);assert.equal(out.ok,true,out.message);
+  const wire=target==='js'?runInNewContext(out.output+'\nresult',{__miraHost:env.docStaticHost},{timeout:2000}):runDocPhp(out.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+env.docStaticPhpHost)+'\necho $result;').stdout;
+  assert.deepEqual(JSON.parse(wire),second);
+  assert.equal(bridge.compile('result = doc encode demo card: {elements:10000,versions:"10"};',target,env.docStaticManifest,false,null,true).ok,false);
+ }
+ assert.throws(()=>createDocStaticEnvironment(bridge,[demo,demo]),/duplicate Doc component key/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,key:'bad key'}]),/Invalid or duplicate Doc component key/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,source:'result = 1;'}]),/must export accepts/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,source:'accept: x (Text) -> Boolean = true; create: x (Number) -> Number = x; result = {accepts:(accept: _),create:(create: _)};'}]),/must export accepts/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,source:'accept: x (Text) -> Boolean = true; create: x (Text) -> Text = x; result = {accepts:(accept: _),create:(create: _)};'}]),/must export accepts/);
+ const {requirePortable}=await import('../scripts/data-schema.mjs');
+ assert.throws(()=>requirePortable({kind:'Record',tail:null,fields:[{name:'optional',type:{kind:'Text'},optional:true}]}),/Optional record fields/);
 });
