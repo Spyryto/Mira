@@ -22,6 +22,12 @@
   }));
   return loads.get(key);
  }
+ // Explicit identity, scoped to this document and registered program.
+ const identities=new Map();
+ function identity(island){return island.dataset.docProgram+':'+island.dataset.docStorage;}
+ for(const island of islands)if(island.dataset.docStorage){
+  const key=identity(island);identities.set(key,(identities.get(key)||0)+1);
+ }
  const started=new WeakSet();
  async function activate(island){
   if(started.has(island))return;
@@ -37,8 +43,46 @@
    const program=registered.factory();
    const initial=globalThis.MiraTypedData.decodeJson(island.dataset.docInitial,registered.schema);
    if(!program.accepts(initial))throw Error('Parametro iniziale non valido: '+key);
-   const host=globalThis.MiraUiHost.createUiHost(document,mount,report);
-   host.render(program.create(initial));
+   const storageKey=island.dataset.docStorage||'';
+   if(storageKey&&(!registered.stateSchema||!/^[a-z][a-z0-9-]*$/.test(storageKey)||identities.get(identity(island))!==1))
+    throw Error('Identità persistente non valida o duplicata');
+   if(registered.stateSchema){
+    const first=program.initial(initial);
+    const valid=state=>globalThis.MiraTypedData.matchesType(state,registered.stateSchema)&&program.acceptsState(initial,state);
+    if(!valid(first))throw Error('Stato iniziale non valido');
+    let persistent;
+    const display=()=>{status.hidden=false;status.textContent=persistent.status().message;};
+    if(storageKey){
+     let storage;
+     try{storage=window.localStorage;}
+     catch(error){storage={getItem(){throw error;},setItem(){throw error;},removeItem(){throw error;}};}
+     const page=location.pathname.replace(/\/index\.html$/,'/').replace(/\/?$/,'/');
+     persistent=globalThis.MiraPersistentState.open(storage,'mira:doc:'+page+':'+identity(island),registered.stateVersion,first,valid);
+    }
+    const host=globalThis.MiraUiHost.createUiHost(document,mount,report,undefined,next=>{
+     if(persistent){persistent.save(next);display();}
+    });
+    const view=state=>{
+     if(!valid(state))throw Error('Stato non valido');
+     return program.view(initial,state);
+    };
+    host.renderState(view,persistent?persistent.initial:first);
+    if(persistent){
+     display();
+     // Existing explicit reset convention; no implicit deletion of damaged data.
+     const reset=document.createElement('button');
+     reset.type='button';reset.textContent='Azzera stato salvato';
+     reset.addEventListener('click',()=>{
+      if(!window.confirm('Cancellare lo stato salvato di questo laboratorio?'))return;
+      if(persistent.reset())host.renderState(view,first);
+      display();
+     });
+     island.append(reset);
+    }
+   }else{
+    const host=globalThis.MiraUiHost.createUiHost(document,mount,report);
+    host.render(program.create(initial));
+   }
    mount.hidden=false;
    fallback.hidden=true;
   }catch(error){

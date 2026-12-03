@@ -79,7 +79,7 @@ const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8
 const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
 const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
 const docEnvironment=createDocStaticEnvironment(usageContext.MiraStudioCompiler,[
- {key:'checkpoint',source:docSource,modules:docModules},
+ {key:'checkpoint',source:docSource,modules:docModules,stateVersion:1},
  {key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules:docModules}
 ]);
 const {docStaticManifest,docStaticHost,catalog,catalogScript,bundles,programs}=docEnvironment;

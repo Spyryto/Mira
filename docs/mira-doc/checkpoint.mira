@@ -17,10 +17,17 @@ checkpoint view: choice (Text), elements: elements (Number) -> View (Text) =
     ]
   ];
 
-checkpoint component: config (Checkpoint Config) -> View (No State) =
-  () >> {|
-    elements = config ~ elements;
-    state: (config ~ versions), view: {choice | checkpoint view: choice, elements: elements}
-  };
+checkpoint initial: config (Checkpoint Config) -> Text = config ~ versions;
 
-result (Doc Component (Checkpoint Config)) = {accepts: (checkpoint accepts config: _), create: (checkpoint component: _)};
+checkpoint accepts state: config (Checkpoint Config), choice: choice (Text) -> Boolean =
+  checkpoint accepts: choice;
+
+checkpoint configured view: config (Checkpoint Config), choice: choice (Text) -> View (Text) =
+  checkpoint view: choice, elements: (config ~ elements);
+
+result (Doc Stateful Component (Checkpoint Config, Text)) = {
+  accepts: (checkpoint accepts config: _),
+  initial: (checkpoint initial: _),
+  acceptsState: {config, choice | checkpoint accepts state: config, choice: choice},
+  view: {config, choice | checkpoint configured view: config, choice: choice}
+};

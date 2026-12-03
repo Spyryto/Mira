@@ -3104,7 +3104,7 @@ async function docEnvironment(){
   const library=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
   const source=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
   const modules=JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model});
-  docEnv=createDocStaticEnvironment(bridge,[{key:'checkpoint',source,modules},{key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules}]);
+  docEnv=createDocStaticEnvironment(bridge,[{key:'checkpoint',source,modules,stateVersion:1},{key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules}]);
  }
  return docEnv;
 }
@@ -3423,10 +3423,10 @@ test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP 
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
  const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; result = render checked document: ';
- const island='(IslandBlock: {program:"checkpoint",initial:"<choice> & \\\"data\\\"",caption:"<lab>",fallback:"<script> & data"})';
+ const island='(IslandBlock: {program:"checkpoint",initial:"<choice> & \\\"data\\\"",storageKey:"",caption:"<lab>",fallback:"<script> & data"})';
  const valid=header+'['+island+', (Group: ['+island+'])];';
  const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
- for(const [src,error] of [[valid,null],[valid.replace('program:"checkpoint"','program:"https://bad.example"'),'Island requires a valid program key'],[valid.replace('fallback:"<script> & data"','fallback:""'),'Island requires caption and fallback'],[example,null]]){
+ for(const [src,error] of [[valid,null],[valid.replace('program:"checkpoint"','program:"https://bad.example"'),'Island requires a valid program key'],[valid.replace('storageKey:""','storageKey:"bad key"'),'Island requires a valid storage key'],[valid.replace('fallback:"<script> & data"','fallback:""'),'Island requires caption and fallback'],[example,null]]){
   const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
   const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
@@ -3439,8 +3439,8 @@ test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP 
    assert.doesNotMatch(report.html,/<script\b/);
    assert.equal(report.islands.length,src===example?3:2);
   }
-  if(src===valid)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'<choice> & "data"'},{program:'checkpoint',initial:'<choice> & "data"'}]);
-  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial)})),[{program:'checkpoint',initial:{elements:10000,versions:'10'}},{program:'checkpoint',initial:{elements:2000,versions:'10000'}},{program:'note',initial:{message:'Ogni programma viene caricato soltanto quando serve.'}}]);
+  if(src===valid)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'<choice> & "data"',storageKey:''},{program:'checkpoint',initial:'<choice> & "data"',storageKey:''}]);
+  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial),storageKey:x.storageKey})),[{program:'checkpoint',initial:{elements:10000,versions:'10'},storageKey:'checkpoint-a'},{program:'checkpoint',initial:{elements:2000,versions:'10000'},storageKey:''},{program:'note',initial:{message:'Ogni programma viene caricato soltanto quando serve.'},storageKey:''}]);
   if(error)assert.deepEqual(report.islands,[]);
   if(src===valid)for(const expected of ['data-doc-initial="&lt;choice&gt; &amp; &quot;data&quot;"','<h3>&lt;lab&gt;</h3>','<p data-doc-fallback>&lt;script&gt; &amp; data</p>','data-doc-mount class="mira-atelier" hidden aria-label="&lt;lab&gt;"','data-doc-status role="status" hidden'])assert.ok(report.html.includes(expected),expected);
  }
@@ -3490,7 +3490,7 @@ test('Mira Doc component registry derives independent encoder contracts and chec
  const {createDocStaticEnvironment,validateDocIslands}=await import('../scripts/doc-static-host.mjs');
  const library=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
  const model=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
- const checkpoint={key:'checkpoint',source:readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8'),modules:JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model})};
+ const checkpoint={key:'checkpoint',stateVersion:1,source:readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8'),modules:JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model})};
  const modules=JSON.stringify({'lib/doc.mira':library});
  const demoSource='import "lib/doc.mira"; Demo Config := {label: Text, enabled: Boolean}; demo accepts: config (Demo Config) -> Boolean = config ~ enabled; demo create: config (Demo Config) -> View (No State) = title: (config ~ label); result (Doc Component (Demo Config)) = {accepts: (demo accepts: _), create: (demo create: _)};';
  const demo={key:'demo-card',source:demoSource,modules};
@@ -3500,7 +3500,12 @@ test('Mira Doc component registry derives independent encoder contracts and chec
  const secondWire=env.docStaticHost['doc encode demo card:'](second);
  assert.deepEqual(JSON.parse(firstWire),first);assert.deepEqual(JSON.parse(secondWire),second);
  assert.notDeepEqual(env.programs.checkpoint.schema,env.programs['demo-card'].schema);
- validateDocIslands(env,[{program:'checkpoint',initial:firstWire},{program:'demo-card',initial:secondWire}]);
+ validateDocIslands(env,[{program:'checkpoint',initial:firstWire,storageKey:'a'},{program:'demo-card',initial:secondWire,storageKey:''}]);
+ assert.deepEqual(env.programs.checkpoint.stateSchema,{kind:'Text'});
+ assert.equal(env.programs.checkpoint.stateVersion,1);
+ assert.throws(()=>validateDocIslands(env,[{program:'checkpoint',initial:firstWire,storageKey:'a'},{program:'checkpoint',initial:firstWire,storageKey:'a'}]),/Duplicate Mira Doc persistence key/);
+ assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:secondWire,storageKey:'a'}]),/Invalid Mira Doc persistence key/);
+ assert.throws(()=>createDocStaticEnvironment(bridge,[{...checkpoint,stateVersion:0}]),/positive integer state version/);
  assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:firstWire}]),/invalid_json_data/);
  assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:JSON.stringify({...second,enabled:false})}]),/Invalid Mira Doc island initial parameter/);
  assert.throws(()=>validateDocIslands(env,[{program:'unknown',initial:secondWire}]),/Unregistered Mira Doc island program/);
