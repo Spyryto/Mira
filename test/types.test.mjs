@@ -3213,7 +3213,7 @@ test('numeric join: conditionals, match, validation, sequences and append keep c
   assert.equal(types['validated:'],'(Number) -> Number');
   for(const name of ['ints','append same','append empty'])assert.equal(types[name],'[Integer]');
   for(const name of ['mixed','reverse list','append fraction','append integer'])assert.equal(types[name],'[Number]');
-  assert.equal(types['generic append:to:'],"('a, ['a]) -> ['a']");
+  assert.equal(types['generic append:to:'],"('a, ['a]) -> ['a]");
   assert.match(check('xs = [];').xs,/^\['[a-z]+\]$/);
   for(const bad of [
     'n (Integer) = 2; bad = [n, "x"];',
