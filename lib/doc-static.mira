@@ -68,7 +68,10 @@ doc table (R): caption (Text), rows: rows ([R]), columns: columns ([Doc Column (
     caption: caption,
     headers: (collect: columns, with: {column | column ~ heading}),
     rows: (collect: rows, with: {row |
-      collect: columns, with: {column | row >> (column ~ cell)}
+      collect: columns, with: {column |
+        project = column ~ cell;
+        row >> project
+      }
     })
   };
 
