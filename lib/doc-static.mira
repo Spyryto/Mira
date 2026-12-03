@@ -39,8 +39,8 @@ Doc Graph Projection (T, R) := {
 };
 # An island names a trusted precompiled program, never a URL or source string.
 # Each occurrence has its own GUI host; the fallback is ordinary escaped text.
-Doc Island Data := {program: Text, initial: Text, storageKey: Text, caption: Text, fallback: Text};
-Doc Island Reference := {program: Text, initial: Text, storageKey: Text};
+Doc Island Data := {program: Text, initial: Text, storageKey: Text, suspend: Boolean, caption: Text, fallback: Text};
+Doc Island Reference := {program: Text, initial: Text, storageKey: Text, suspend: Boolean};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -343,7 +343,7 @@ render doc graph: data (Doc Graph Data), level: level (Number) -> Text =
 
 render doc island: data (Doc Island Data), level: level (Number) -> Text =
   doc join: [
-    "<article class=\"panel mira-doc-island\" data-doc-program=\"", (doc escape: (data ~ program)), "\" data-doc-initial=\"", (doc escape: (data ~ initial)), "\" data-doc-storage=\"", (doc escape: (data ~ storageKey)), "\">",
+    "<article class=\"panel mira-doc-island\" data-doc-program=\"", (doc escape: (data ~ program)), "\" data-doc-initial=\"", (doc escape: (data ~ initial)), "\" data-doc-storage=\"", (doc escape: (data ~ storageKey)), "\" data-doc-suspend=\"", (if (data ~ suspend) then "true" else "false"), "\">",
     (doc heading: (data ~ caption), level: level),
     "<p data-doc-fallback>", (doc escape: (data ~ fallback)), "</p>",
     "<div data-doc-mount class=\"mira-atelier\" hidden aria-label=\"", (doc escape: (data ~ caption)), "\"></div>",
@@ -501,7 +501,7 @@ doc block islands: block (Doc Block) -> [Doc Island Reference] =
     flowBlock: {data | []},
     decisionBlock: {data | []},
     graphBlock: {data | []},
-    islandBlock: {data | [{program: (data ~ program), initial: (data ~ initial), storageKey: (data ~ storageKey)}]},
+    islandBlock: {data | [{program: (data ~ program), initial: (data ~ initial), storageKey: (data ~ storageKey), suspend: (data ~ suspend)}]},
     section: {part | doc list islands: (part ~ blocks)},
     group: {blocks | doc list islands: blocks}
   };

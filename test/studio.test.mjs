@@ -3423,7 +3423,7 @@ test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP 
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
  const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; result = render checked document: ';
- const island='(IslandBlock: {program:"checkpoint",initial:"<choice> & \\\"data\\\"",storageKey:"",caption:"<lab>",fallback:"<script> & data"})';
+ const island='(IslandBlock: {program:"checkpoint",initial:"<choice> & \\\"data\\\"",storageKey:"",suspend:false,caption:"<lab>",fallback:"<script> & data"})';
  const valid=header+'['+island+', (Group: ['+island+'])];';
  const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
  for(const [src,error] of [[valid,null],[valid.replace('program:"checkpoint"','program:"https://bad.example"'),'Island requires a valid program key'],[valid.replace('storageKey:""','storageKey:"bad key"'),'Island requires a valid storage key'],[valid.replace('fallback:"<script> & data"','fallback:""'),'Island requires caption and fallback'],[example,null]]){
@@ -3439,8 +3439,8 @@ test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP 
    assert.doesNotMatch(report.html,/<script\b/);
    assert.equal(report.islands.length,src===example?3:2);
   }
-  if(src===valid)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'<choice> & "data"',storageKey:''},{program:'checkpoint',initial:'<choice> & "data"',storageKey:''}]);
-  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial),storageKey:x.storageKey})),[{program:'checkpoint',initial:{elements:10000,versions:'10'},storageKey:'checkpoint-a'},{program:'checkpoint',initial:{elements:2000,versions:'10000'},storageKey:''},{program:'note',initial:{message:'Ogni programma viene caricato soltanto quando serve.'},storageKey:''}]);
+  if(src===valid)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'<choice> & "data"',storageKey:'',suspend:false},{program:'checkpoint',initial:'<choice> & "data"',storageKey:'',suspend:false}]);
+  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial),storageKey:x.storageKey,suspend:x.suspend})),[{program:'checkpoint',initial:{elements:10000,versions:'10'},storageKey:'checkpoint-a',suspend:false},{program:'checkpoint',initial:{elements:2000,versions:'10000'},storageKey:'',suspend:true},{program:'note',initial:{message:'Ogni programma viene caricato soltanto quando serve.'},storageKey:'',suspend:false}]);
   if(error)assert.deepEqual(report.islands,[]);
   if(src===valid)for(const expected of ['data-doc-initial="&lt;choice&gt; &amp; &quot;data&quot;"','<h3>&lt;lab&gt;</h3>','<p data-doc-fallback>&lt;script&gt; &amp; data</p>','data-doc-mount class="mira-atelier" hidden aria-label="&lt;lab&gt;"','data-doc-status role="status" hidden'])assert.ok(report.html.includes(expected),expected);
  }
@@ -3505,6 +3505,7 @@ test('Mira Doc component registry derives independent encoder contracts and chec
  assert.equal(env.programs.checkpoint.stateVersion,1);
  assert.throws(()=>validateDocIslands(env,[{program:'checkpoint',initial:firstWire,storageKey:'a'},{program:'checkpoint',initial:firstWire,storageKey:'a'}]),/Duplicate Mira Doc persistence key/);
  assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:secondWire,storageKey:'a'}]),/Invalid Mira Doc persistence key/);
+ assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:secondWire,suspend:true}]),/suspension requires a stateful component/);
  assert.throws(()=>createDocStaticEnvironment(bridge,[{...checkpoint,stateVersion:0}]),/positive integer state version/);
  assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:firstWire}]),/invalid_json_data/);
  assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:JSON.stringify({...second,enabled:false})}]),/Invalid Mira Doc island initial parameter/);
