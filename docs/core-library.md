@@ -25,7 +25,9 @@ b = non empty: [1, 2];
 
 Entrambi i risultati sono true e hanno tipo Boolean. Il risultato di
 `length of:` rimane Integer; nessuna conversione o nuovo controllo runtime.
-L'unificazione delle liste e le identità nominali restano invariate.
+La correzione #258 non modifica l'unificazione delle liste né le identità nominali.
+Il successivo [join numerico](type-checker.md#join-numerico) permette liste
+omogenee di Number anche con elementi Integer.
 
 ## Lists — any e all
 
@@ -72,3 +74,17 @@ Nomi, firme e primitive future non sono ancora contratti. Implementare in Mira c
 ## Riscontro dal Knowledge Graph (30 novembre 2026)
 
 PR #181, #183 e #186 integrate; #184 e #187 usano rispettivamente arresto anticipato e adiacenze indicizzate. La factory di lookup (#196) usa firme funzione esplicite e alias parametrici (#195, #197). La scelta di una closure di sola lettura precede un Dictionary generale. Il [percorso consolidato](knowledge/trajectory.md) collega le esigenze reali, i benchmark e le scelte di tipo. Il significato Smalltalk di select (selezionare gli elementi che soddisfano il predicato) e collect (trasformare ciascun elemento) rimane il riferimento, come nelle primitive attuali. Le proposte della tabella roadmap non sono ancora tutte implementate.
+
+
+## Lists — tipo comune numerico
+
+```mira
+counts = [(length of: []), (length of: [1])];
+mixed = append: 2.5, to: counts;
+```
+
+counts rimane [Integer], mixed ha tipo [Number]. La regola vale anche
+per literal di lista e nei due ordini dei tipi primitivi. Non viene
+introdotto un contenitore eterogeneo; altri tipi incompatibili restano
+rifiutati. La cardinalità e l'immutabilità seguono il contratto precedente.
+Vedi [join numerico](type-checker.md#join-numerico).

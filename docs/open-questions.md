@@ -72,7 +72,9 @@ NUM-03 [A, 0.34/0.89] — Denaro/compensi: politica di arrotondamento, rappresen
 
 NUM-04 [S, PR #258, 3 dicembre 2026] — Confronto diretto Integer/Number con == e !=: risolto nei due ordini per tipi primitivi concreti, CI verde JS/PHP e Studio. L'unificazione resta distinta e l'identità nominale è preservata. [Regole e prove](type-checker.md#compatibilita-numerica-pr258).
 
-NUM-05 [R, 0.53/PR #258] — Eventuale inferenza dei letterali Integer o inferenza contestuale più specifica, join numerico per liste/rami e vincoli di comparabilità tra due tipi generici. Non adottati nella correzione; la policy Number resta invariata. Valutare impatto su firme, rigidità nominale, prove di integrità, overload e portabilità, separatamente dalla questione NUM-04. Nessuna decisione di introdurre un nuovo solver.
+NUM-05 [R, 0.53/PR #258] — Eventuale inferenza dei letterali Integer o inferenza contestuale più specifica e vincoli di comparabilità tra due tipi generici. La policy Number resta invariata. Valutare impatto su firme, rigidità nominale, prove di integrità, overload e portabilità. Nessuna decisione di introdurre un nuovo solver.
+
+NUM-06 [P, post-0.108] — Join numerico concreto per condizionali, match, validate con handler, literal di lista e append:to: in incremento candidato; [regola e limiti](type-checker.md#join-numerico). Join strutturale e polimorfico, compatibilità delle callback, fold e inferenza generica indipendente dall'ordine restano aperti. Verificare CI prima di considerare integrato.
 
 DATA-01 [A, 0.4/Atlas/0.32] — Collezioni portabili più ricche: sort, groupBy, traversal, count e accesso indicizzato dove oggi restano capability host. Definire stabilità dell'ordinamento, comparatori, chiavi e tipi di ritorno; usare select per filtro e collect per trasformazione (decisione Smalltalk già adottata).
 

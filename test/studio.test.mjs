@@ -911,6 +911,19 @@ test('browser checker compares primitive Integer and Number in the cardinality e
   assert.ok(read('type-lab.js').includes('empty list = empty: [];'));
 });
 
+test('browser checker joins concrete numeric alternatives without widening the input',()=>{
+  const source='n (Integer) = 2; ints = [n]; a = if (true) then n else 2.5; b = [2.5,n]; c = append: 2.5, to: ints;';
+  const checked=bridge.check(source);
+  assert.equal(checked.ok,true,checked.message);
+  const types=Object.fromEntries(JSON.parse(checked.output).map(x=>[x.name,x.type]));
+  assert.deepEqual(types,{n:'Integer',ints:'[Integer]',a:'Number',b:'[Number]',c:'[Number]'});
+  for(const target of ['js','php']){
+    const compiled=bridge.compile(source,target,null,false,null,true);
+    assert.equal(compiled.ok,true,compiled.message);
+  }
+  assert.equal(bridge.check('n (Integer) = 2; bad = [n, false];').ok,false);
+});
+
 test('browser checker reports structured expression locations and imported files',()=>{
   const bad=bridge.check('x = 1;\ny = x + "a";');
   assert.equal(bad.ok,false);

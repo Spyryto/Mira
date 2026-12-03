@@ -813,3 +813,15 @@ conversione runtime nuova. È un incremento circoscritto, non una
 generalizzazione del subtyping o del sistema dei vincoli. I dettagli,
 gli esempi positivi/negativi, i limiti e le prove CI sono nel
 [manuale del type checker](type-checker.md#compatibilita-numerica-pr258).
+
+
+## Consolidamento dei tipi — join numerico (incremento candidato)
+
+Dopo #258 separiamo anche la scelta di un tipo comune dall'unificazione.
+La prima relazione concreta e simmetrica è Integer/Number -> Number.
+Si applica dove più valori confluiscono in un nuovo risultato, non nelle
+assegnazioni o nelle firme: condizionale, match, validate con handler,
+literal di lista e append. Non si amplia il tipo degli input e non si
+elimina la loro identità nominale. I casi non numerici continuano a
+unificare; il subtyping generale e i vincoli differiti non fanno parte
+di questo incremento. Vedi [join numerico](type-checker.md#join-numerico).
