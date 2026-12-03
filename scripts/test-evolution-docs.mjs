@@ -91,19 +91,20 @@ assert.equal(await page.locator('script[src$="checkpoint-program.js"]').count(),
 const islands=page.locator('#static-document .mira-doc-island');
 assert.equal(await islands.count(),2);
 const islandA=islands.nth(0),islandB=islands.nth(1);
-for(const island of [islandA,islandB]){
+for(const [island,initial,value] of [[islandA,'10',/^55000$/],[islandB,'10000',/^50005000$/]]){
  await island.locator('[data-doc-mount] select').waitFor();
  assert.ok(await island.locator('[data-doc-fallback]').isHidden());
  assert.ok(await island.locator('[data-doc-status]').isHidden());
- assert.ok(await island.locator('p.mira-ui-text').filter({hasText:/^505000$/}).isVisible());
+ assert.equal(await island.locator('select').inputValue(),initial);
+ assert.ok(await island.locator('p.mira-ui-text').filter({hasText:value}).isVisible());
 }
-await islandA.locator('select').selectOption('10');
-await islandA.locator('p.mira-ui-text').filter({hasText:/^55000$/}).waitFor();
-assert.equal(await islandB.locator('select').inputValue(),'100');
-assert.ok(await islandB.locator('p.mira-ui-text').filter({hasText:/^505000$/}).isVisible());
+await islandA.locator('select').selectOption('100');
+await islandA.locator('p.mira-ui-text').filter({hasText:/^505000$/}).waitFor();
+assert.equal(await islandB.locator('select').inputValue(),'10000');
+assert.ok(await islandB.locator('p.mira-ui-text').filter({hasText:/^50005000$/}).isVisible());
 await islandB.locator('select').selectOption('1');
 await islandB.locator('p.mira-ui-text').filter({hasText:/^10000$/}).waitFor();
-assert.equal(await islandA.locator('select').inputValue(),'10');
+assert.equal(await islandA.locator('select').inputValue(),'100');
 assert.equal(await checkpointSelect.inputValue(),'100');
 // Semantic inspector checks have their own lexical scope.
 {
@@ -172,9 +173,10 @@ try{
  const staticDoc=plainDoc.locator('#static-document');
  const staticIslands=staticDoc.locator('.mira-doc-island');
  assert.equal(await staticIslands.count(),2);
- for(const island of await staticIslands.all()){
+ for(const [index,value] of ['55000','50005000'].entries()){
+  const island=staticIslands.nth(index);
   assert.ok(await island.locator('[data-doc-fallback]').isVisible());
-  assert.match(await island.locator('[data-doc-fallback]').textContent(),/505000/);
+  assert.match(await island.locator('[data-doc-fallback]').textContent(),new RegExp(value));
   assert.ok(await island.locator('[data-doc-mount]').isHidden());
   assert.equal(await island.locator('select').count(),0);
  }

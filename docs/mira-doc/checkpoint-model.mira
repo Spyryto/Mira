@@ -1,0 +1,13 @@
+# Pure checkpoint scenario shared by the static fallback and live GUI.
+checkpoint choices ([Text]) = ["1", "10", "100", "10000"];
+
+checkpoint accepts: choice (Text) -> Boolean =
+  any: checkpoint choices, satisfies: {item | item == choice};
+
+checkpoint count: choice (Text) -> Number =
+  if (choice == "1") then 1
+  else (if (choice == "10") then 10
+    else (if (choice == "10000") then 10000 else 100));
+
+checkpoint model slots: choice (Text), elements: elements (Number) -> Number =
+  elements * ((checkpoint count: choice) + 1) / 2;
