@@ -29,6 +29,26 @@
   const key=identity(island);identities.set(key,(identities.get(key)||0)+1);
  }
  const started=new WeakSet();
+ const suspended=new WeakMap();
+ const distant=new WeakSet();
+ const observers=typeof IntersectionObserver==='function';
+ const near=observers?new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.isIntersecting){
+   const controller=suspended.get(entry.target);
+   if(controller)controller.resume();
+  }
+ },{rootMargin:'200px 0px'}):null;
+ const far=observers?new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(entry.isIntersecting)distant.delete(entry.target);
+   else{
+    distant.add(entry.target);
+    suspended.get(entry.target)?.suspend();
+   }
+  }
+ },{rootMargin:'1000px 0px'}):null;
+ // Printing must not leave an empty reserved region.
+ window.addEventListener('beforeprint',()=>{for(const island of islands)suspended.get(island)?.resume();});
  async function activate(island){
   if(started.has(island))return;
   const mount=island.querySelector(':scope > [data-doc-mount]');
@@ -46,6 +66,8 @@
    const storageKey=island.dataset.docStorage||'';
    if(storageKey&&(!registered.stateSchema||!/^[a-z][a-z0-9-]*$/.test(storageKey)||identities.get(identity(island))!==1))
     throw Error('Identità persistente non valida o duplicata');
+   const suspendable=island.dataset.docSuspend==='true';
+   if(suspendable&&!registered.stateSchema)throw Error('Sospensione richiede un componente con stato esplicito');
    if(registered.stateSchema){
     const first=program.initial(initial);
     const valid=state=>globalThis.MiraTypedData.matchesType(state,registered.stateSchema)&&program.acceptsState(initial,state);
@@ -66,7 +88,47 @@
      if(!valid(state))throw Error('Stato non valido');
      return program.view(initial,state);
     };
-    host.renderState(view,persistent?persistent.initial:first);
+    let owner=host.renderState(view,persistent?persistent.initial:first);
+    let snapshot;
+    // The author promises that the root model is the complete restorable state.
+    if(suspendable&&observers){
+     const priorHeight=mount.style.minHeight;
+     function resume(){
+      if(owner)return;
+      try{
+       owner=host.renderState(view,snapshot);
+       mount.style.minHeight=priorHeight;
+       mount.removeAttribute('aria-hidden');
+       delete island.dataset.docSuspended;
+       snapshot=undefined;
+      }catch(error){
+       mount.style.minHeight=priorHeight;
+       mount.removeAttribute('aria-hidden');
+       delete island.dataset.docSuspended;
+       mount.hidden=true;fallback.hidden=false;
+       near.unobserve(island);far.unobserve(island);suspended.delete(island);
+       report(error);
+      }
+     }
+     function suspend(){
+      if(!owner||mount.hidden||island.contains(document.activeElement)||document.querySelector('dialog[open]'))return;
+      const height=mount.getBoundingClientRect().height;
+      if(height<=0)return;
+      snapshot=owner.getState();
+      mount.style.minHeight=height+'px';
+      host.unmount();
+      owner=null;
+      mount.setAttribute('aria-hidden','true');
+      island.dataset.docSuspended='true';
+     }
+     suspended.set(island,{resume,suspend});
+     // If the user leaves a focused control while far away, reconsider once.
+     island.addEventListener('focusout',()=>queueMicrotask(()=>{
+      if(distant.has(island))suspend();
+     }));
+     island.addEventListener('focusin',resume);
+     near.observe(island);far.observe(island);
+    }
     if(persistent){
      display();
      // Existing explicit reset convention; no implicit deletion of damaged data.
@@ -74,7 +136,10 @@
      reset.type='button';reset.textContent='Azzera stato salvato';
      reset.addEventListener('click',()=>{
       if(!window.confirm('Cancellare lo stato salvato di questo laboratorio?'))return;
-      if(persistent.reset())host.renderState(view,first);
+      if(persistent.reset()){
+       snapshot=undefined;
+       owner=host.renderState(view,first);
+      }
       display();
      });
      island.append(reset);
@@ -91,8 +156,8 @@
    report(error);
   }
  }
- // Keep already mounted hosts alive when leaving the viewport: scrolling
- // cannot reset state. Older browsers use the same path without observation.
+ // Non-opt-in islands stay mounted. Older browsers use eager mounting
+ // without automatic suspension.
  if(typeof IntersectionObserver!=='function'){
   for(const island of islands)void activate(island);
   return;

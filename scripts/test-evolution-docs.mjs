@@ -125,6 +125,7 @@ assert.equal(await islandA.locator('select').inputValue(),'100');
 // Leaving and re-entering the viewport never remounts or reloads a program.
 await page.evaluate(()=>window.scrollTo(0,0));
 await islandB.scrollIntoViewIfNeeded();
+await islandB.locator('select').waitFor();
 assert.equal(await islandB.locator('select').inputValue(),'1');
 assert.equal(await islandA.locator('select').inputValue(),'100');
 assert.equal(await checkpointSelect.inputValue(),'100');
@@ -148,6 +149,35 @@ try {
  await note.locator('input[type="checkbox"]').check();
  await note.locator('p.mira-ui-text').filter({hasText:'Ogni programma viene caricato soltanto quando serve.'}).waitFor();
 } finally { await isolated.close(); }
+// An opt-in volatile island releases DOM while far away, keeps its root value,
+// and resumes without downloading the program again. Non-opt-in stays mounted.
+const suspensionContext=await browser.newContext({viewport:{width:375,height:812}});
+try {
+ const p=await suspensionContext.newPage();let requests=0;
+ p.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/island-checkpoint.js'))requests++;});
+ await p.goto(origin+'mira-doc/');
+ const a=p.locator('[data-doc-storage="checkpoint-a"]'),b=p.locator('[data-doc-suspend="true"]');
+ await a.scrollIntoViewIfNeeded();await a.locator('select').waitFor();
+ await b.scrollIntoViewIfNeeded();await b.locator('select').waitFor();
+ await b.locator('select').selectOption('1');
+ const before=await b.locator('[data-doc-mount]').evaluate(e=>e.getBoundingClientRect().height);
+ await b.locator('select').focus();
+ await p.evaluate(()=>window.scrollTo(0,0));
+ // The far observer must have delivered before checking the focus guard.
+ await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await b.locator('select').count(),1);
+ await b.locator('select').evaluate(e=>e.blur());
+ await p.waitForFunction(()=>document.querySelector('[data-doc-suspend="true"]').dataset.docSuspended==='true');
+ assert.equal(await b.locator('[data-doc-mount] *').count(),0);
+ assert.equal(await a.locator('select').count(),1);
+ const during=await b.locator('[data-doc-mount]').evaluate(e=>e.getBoundingClientRect().height);
+ assert.ok(Math.abs(before-during)<=1,'suspended island retains mount height');
+ await b.scrollIntoViewIfNeeded();
+ await b.locator('select').waitFor();
+ assert.equal(await b.locator('select').inputValue(),'1');
+ assert.equal(await b.getAttribute('data-doc-suspended'),null);
+ assert.equal(requests,1);
+} finally { await suspensionContext.close(); }
 // Check the lifecycle API against a real compiled stateful Mira component in the browser.
 const lifecycle=await page.evaluate(()=>{
  const registration=globalThis.MiraDocPrograms.checkpoint;

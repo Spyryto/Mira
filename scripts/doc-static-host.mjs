@@ -119,6 +119,7 @@ export function validateDocIslands(environment,references){
  ' const program=registered.factory();\n'+
  ' if(!program.accepts(initial))throw Error("Invalid Mira Doc island initial parameter: "+ref.program);\n'+
  ' if(registered.stateSchema){const state=program.initial(initial);if(!MiraTypedData.matchesType(state,registered.stateSchema)||!program.acceptsState(initial,state))throw Error("Invalid Mira Doc initial state: "+ref.program);}\n'+
+ ' if(ref.suspend===true&&!registered.stateSchema)throw Error("Mira Doc suspension requires a stateful component: "+ref.program);\n'+
  ' if(ref.storageKey){if(!registered.stateSchema||!/^[a-z][a-z0-9-]*$/.test(ref.storageKey))throw Error("Invalid Mira Doc persistence key: "+ref.program);const identity=ref.program+":"+ref.storageKey;if(identities.has(identity))throw Error("Duplicate Mira Doc persistence key: "+identity);identities.add(identity);}\n'+
  '}\n',{islandReferences:references,TextEncoder},{timeout:2000});
 }

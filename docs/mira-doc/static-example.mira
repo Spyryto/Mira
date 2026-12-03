@@ -153,11 +153,12 @@ checkpoint slots text: slots (Number) -> Text =
   if ((slots % 1) == 0) then (doc whole text: slots)
   else (doc join: [(doc whole text: (slots - 0.5)), ".5"]);
 
-checkpoint island: caption (Text), initial: config (Checkpoint Config), storage: storage (Text) -> Doc Block =
+checkpoint island: caption (Text), initial: config (Checkpoint Config), storage: storage (Text), suspend: suspend (Boolean) -> Doc Block =
   IslandBlock: {
     program: "checkpoint",
     initial: (doc encode checkpoint: config),
     storageKey: storage,
+    suspend: suspend,
     caption: caption,
     fallback: (doc join: [(config ~ versions), " versioni, ", (doc whole text: (config ~ elements)), " elementi: ",
       (checkpoint slots text: (checkpoint config slots: config)),
@@ -169,6 +170,7 @@ note island: message (Text) -> Doc Block =
     program: "note",
     initial: (doc encode note: {message: message}),
     storageKey: "",
+    suspend: false,
     caption: "Nota interattiva",
     fallback: message
   };
@@ -223,8 +225,8 @@ document ([Doc Block]) = [
             profile benchmark,
             compiler graph,
             Paragraph: "Le due istanze successive usano lo stesso programma compilato, ma conservano stati indipendenti.",
-            (checkpoint island: "Checkpoint A", initial: {elements: 10000, versions: "10"}, storage: "checkpoint-a"),
-            (checkpoint island: "Checkpoint B", initial: {elements: 2000, versions: "10000"}, storage: "")
+            (checkpoint island: "Checkpoint A", initial: {elements: 10000, versions: "10"}, storage: "checkpoint-a", suspend: false),
+            (checkpoint island: "Checkpoint B", initial: {elements: 2000, versions: "10000"}, storage: "", suspend: true)
           ]
         }
       ]
