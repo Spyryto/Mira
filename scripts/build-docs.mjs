@@ -71,12 +71,13 @@ writeFileSync(resolve(usageDir,'index.html'),html('Mira Usage Index',renderUsage
 // Mira Doc specimen: checked, repository-owned reactive view. No browser compiler.
 const docSpecimen=resolve(dest,'mira-doc');
 mkdirSync(docSpecimen,{recursive:true});
-for(const file of ['index.html','checkpoint.js','checkpoint.mira','inspector.js','inspector.mira','static-example.mira'])
+for(const file of ['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','inspector.js','inspector.mira','static-example.mira'])
  copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
 const docLibrary=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
 writeFileSync(resolve(docSpecimen,'doc.mira'),docLibrary);
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
-const docModules=JSON.stringify({'lib/doc.mira':docLibrary});
+const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
+const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
 const semantic=usageContext.MiraStudioCompiler.semanticTokens(docSource,null,docModules);
 if(!semantic.ok)throw Error('Mira Doc semantic source: '+semantic.message);
 const semanticReport=JSON.parse(semantic.output);
@@ -95,7 +96,8 @@ const docJs=usageContext.MiraStudioCompiler.compile(docSource,'js',null,false,do
 const docPhp=usageContext.MiraStudioCompiler.compile(docSource,'php',null,false,docModules,true);
 if(!docJs.ok||!docPhp.ok)throw Error('Mira Doc compilation: '+(docJs.message||docPhp.message));
 const islandPrograms=['checkpoint'];
-writeFileSync(resolve(docSpecimen,'checkpoint-program.js'),'globalThis.MiraDocCheckpoint = function(){\n'+docJs.output+'\nreturn result;\n};\nglobalThis.MiraDocPrograms = Object.freeze({'+JSON.stringify(islandPrograms[0])+':globalThis.MiraDocCheckpoint});\n');
+const islandBundle='globalThis.MiraDocCheckpoint = function(){\n'+docJs.output+'\nreturn result;\n};\nglobalThis.MiraDocPrograms = Object.freeze({'+JSON.stringify(islandPrograms[0])+':globalThis.MiraDocCheckpoint});\n';
+writeFileSync(resolve(docSpecimen,'checkpoint-program.js'),islandBundle);
 writeFileSync(resolve(root,'dist/doc-checkpoint.php'),docPhp.output);
 const inspectorSource=readFileSync(resolve(root,'docs/mira-doc/inspector.mira'),'utf8');
 const inspectorJs=usageContext.MiraStudioCompiler.compile(inspectorSource,'js',null,false,docModules,true);
@@ -109,7 +111,7 @@ writeFileSync(resolve(root,'dist/doc-inspector.php'),inspectorPhp.output);
 const staticLibrary=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
 const staticSource=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
 const staticGraphLibrary=readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8');
-const staticModules=JSON.stringify({'lib/doc-static.mira':staticLibrary,'lib/graph/graph.mira':staticGraphLibrary});
+const staticModules=JSON.stringify({'lib/doc-static.mira':staticLibrary,'lib/graph/graph.mira':staticGraphLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
 const staticJs=usageContext.MiraStudioCompiler.compile(staticSource,'js',docStaticManifest,false,staticModules,true);
 const staticPhp=usageContext.MiraStudioCompiler.compile(staticSource,'php',docStaticManifest,false,staticModules,true);
 if(!staticJs.ok||!staticPhp.ok)throw Error('Mira Doc static compilation: '+(staticJs.message||staticPhp.message));
@@ -117,10 +119,14 @@ const staticReport=runInNewContext(staticJs.output+'\nresult',{__miraHost:docSta
 if(typeof staticReport?.html!=='string'||!Array.isArray(staticReport.errors))throw Error('Invalid document render report');
 if(staticReport.errors.length)throw Error('Invalid document references: '+JSON.stringify(staticReport.errors));
 const staticHtml=staticReport.html;
-// Only canonical renderer markup can carry this attribute: all user text is escaped.
-for(const match of staticHtml.matchAll(/<article class="panel mira-doc-island" data-doc-program="([^"]+)">/g)){
- if(!islandPrograms.includes(match[1]))throw Error('Unregistered Mira Doc island program: '+match[1]);
+// Validate structural island references with the actual compiled program contract.
+if(!Array.isArray(staticReport.islands))throw Error('Missing document island references');
+runInNewContext(islandBundle+`
+for(const ref of islandReferences){
+ if(!Object.hasOwn(MiraDocPrograms,ref.program))throw Error('Unregistered Mira Doc island program: '+ref.program);
+ if(!MiraDocPrograms[ref.program]().accepts(ref.initial))throw Error('Invalid Mira Doc island initial parameter: '+ref.program);
 }
+`,{islandReferences:staticReport.islands},{timeout:2000});
 const staticMarker='<!-- MIRA_STATIC_DOCUMENT -->';
 const staticPage=readFileSync(specimenPath,'utf8');
 if(staticPage.split(staticMarker).length!==2)throw Error('Missing or duplicated static document marker');

@@ -39,7 +39,8 @@ Doc Graph Projection (T, R) := {
 };
 # An island names a trusted precompiled program, never a URL or source string.
 # Each occurrence has its own GUI host; the fallback is ordinary escaped text.
-Doc Island Data := {program: Text, caption: Text, fallback: Text};
+Doc Island Data := {program: Text, initial: Text, caption: Text, fallback: Text};
+Doc Island Reference := {program: Text, initial: Text};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -92,7 +93,7 @@ doc graph (T, R): data (Doc Graph Projection (T, R)) -> Doc Block =
 
 # One document per reserved mira-doc- namespace in this first renderer.
 Doc Anchor Event := {id: Text, isAnchor: Boolean};
-Doc Render Result := {html: Text, errors: [Text]};
+Doc Render Result := {html: Text, errors: [Text], islands: [Doc Island Reference]};
 
 doc target: id (Text) -> Text = doc join: ["mira-doc-", id];
 
@@ -342,7 +343,7 @@ render doc graph: data (Doc Graph Data), level: level (Number) -> Text =
 
 render doc island: data (Doc Island Data), level: level (Number) -> Text =
   doc join: [
-    "<article class=\"panel mira-doc-island\" data-doc-program=\"", (doc escape: (data ~ program)), "\">",
+    "<article class=\"panel mira-doc-island\" data-doc-program=\"", (doc escape: (data ~ program)), "\" data-doc-initial=\"", (doc escape: (data ~ initial)), "\">",
     (doc heading: (data ~ caption), level: level),
     "<p data-doc-fallback>", (doc escape: (data ~ fallback)), "</p>",
     "<div data-doc-mount class=\"mira-atelier\" hidden aria-label=\"", (doc escape: (data ~ caption)), "\"></div>",
@@ -485,10 +486,35 @@ doc render valid: blocks ([Doc Block]) -> Text =
     (doc join: (collect: blocks, with: (render doc block: _)))
   ];
 
+# Collect program references as data, not by parsing rendered HTML.
+doc block islands: block (Doc Block) -> [Doc Island Reference] =
+  match: block {
+    heading: {caption | []},
+    paragraph: {content | []},
+    richParagraph: {items | []},
+    code: {source | []},
+    summary: {items | []},
+    tableBlock: {data | []},
+    metricBlock: {metric | []},
+    comparisonBlock: {data | []},
+    chartBlock: {data | []},
+    flowBlock: {data | []},
+    decisionBlock: {data | []},
+    graphBlock: {data | []},
+    islandBlock: {data | [{program: (data ~ program), initial: (data ~ initial)}]},
+    section: {part | doc list islands: (part ~ blocks)},
+    group: {blocks | doc list islands: blocks}
+  };
+
+doc list islands: blocks ([Doc Block]) -> [Doc Island Reference] =
+  fold: blocks, with: {acc, block |
+    fold: (doc block islands: block), with: {items, item | append: item, to: items}, from: acc
+  }, from: [];
+
 doc render with errors: blocks ([Doc Block]), errors: errors ([Text]) -> Doc Render Result =
   # Length is a nonnegative Integer; numeric ordering accepts Number literals.
-  if ((length of: errors) < 1) then {html: (doc render valid: blocks), errors: errors}
-  else {html: "", errors: errors};
+  if ((length of: errors) < 1) then {html: (doc render valid: blocks), errors: errors, islands: (doc list islands: blocks)}
+  else {html: "", errors: errors, islands: []};
 
 # Rectangularity is checked at build time, before any HTML is emitted.
 doc table errors: data (Doc Table Data) -> [Text] =

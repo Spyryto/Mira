@@ -3099,7 +3099,7 @@ function runDocPhp(program) {
 test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
  const library=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
- const modules=JSON.stringify({'lib/doc-static.mira':library,'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':library,'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
  const attack='<script>alert("x")</script> & \' 🎸';
  const hostile='import "lib/doc-static.mira";\nresult = render document: [(Heading: '+JSON.stringify(attack)+'), (Paragraph: '+JSON.stringify(attack)+'), (Code: '+JSON.stringify(attack)+'), (Summary: [{heading: '+JSON.stringify(attack)+', body: '+JSON.stringify(attack)+', note: '+JSON.stringify(attack)+'}])];';
@@ -3181,7 +3181,7 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
 
 test('static Mira Doc tables: typed projection, escaped HTML, rectangularity and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const valid='result = render checked document: [(TableBlock: {caption:"<x>", headers:["A & B","C"], rows:[["<script>","ok"],["","2"]]})];';
  const empty='result = render checked document: [(TableBlock: {caption:"Empty", headers:["A"], rows:[]})];';
@@ -3213,7 +3213,7 @@ test('static Mira Doc tables: typed projection, escaped HTML, rectangularity and
 
 test('static Mira Doc metric and comparison: semantic structure, escaped evidence, JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const valid='result = render checked document: [(MetricBlock: {label:"<m>",value:"<1>",unit:"ms & s",note:"<note>",source:"<source>"}),(ComparisonBlock: {caption:"<c>",before:{label:"<before>",code:"<script>"},after:{label:"<after>",code:"2 < 3"},note:"<evidence>"})];';
  for(const src of [header+valid,readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8')]){
@@ -3239,7 +3239,7 @@ test('static Mira Doc metric and comparison: semantic structure, escaped evidenc
 
 test('static Mira Doc count charts: shared scale, exact table values, JS/PHP parity and validation',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const chart=points=>header+'result = render checked document: [(ChartBlock: {caption:"<chart>",unit:"<unit>",points:'+points+',note:"<note>",source:"<source>"})];';
  const valid=chart('[{label:"<script>",value:100},{label:"B",value:25},{label:"C",value:0}]');
@@ -3271,7 +3271,7 @@ test('static Mira Doc count charts: shared scale, exact table values, JS/PHP par
 
 test('static Mira Doc Flow: ordered accessible steps, escaped evidence, validation and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const flow=steps=>'(FlowBlock: {caption:"<flow>",steps:'+steps+',note:"<note>",source:"<source>"})';
  const render=blocks=>header+'result = render checked document: '+blocks+';';
@@ -3302,7 +3302,7 @@ test('static Mira Doc Flow: ordered accessible steps, escaped evidence, validati
 
 test('static Mira Doc Decision: explicit rationale, state and evidence, escaping and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const valid='(DecisionBlock: {caption:"<decision>",state:"adopted",problem:"<problem>",choice:"<choice>",rationale:"<why>",alternatives:[{label:"<alt>",reason:"<script>"}],tradeoffs:["x & y"],source:"<source>"})';
  const render=block=>header+'result = render checked document: ['+block+'];';
@@ -3337,7 +3337,7 @@ test('static Mira Doc Decision: explicit rationale, state and evidence, escaping
 
 test('static Mira Doc benchmark is a composition, preserving child validation and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; ';
  const valid='result = render checked document: [(doc benchmark: {caption:"<benchmark>",method:"<method>",results:[(Paragraph: "<script>"),(MetricBlock: {label:"count",value:"1",unit:"sample",note:"note",source:"source"})],limitations:"<limits>",source:"<source>"})];';
  const invalid=valid.replace('(Paragraph: "<script>")','(ChartBlock: {caption:"bad",unit:"bytes",points:[],note:"",source:""})');
@@ -3361,7 +3361,7 @@ test('static Mira Doc benchmark is a composition, preserving child validation an
 
 test('static Mira Doc graph: shared graph model, typed projections, layout validation and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; import "lib/graph/graph.mira"; ';
  const id=x=>'(node id: '+JSON.stringify(x)+')';
  const node=(key,label)=>'(make node: '+id(key)+', value: '+JSON.stringify(label)+')';
@@ -3409,9 +3409,9 @@ test('static Mira Doc graph: shared graph model, typed projections, layout valid
 
 test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP parity',async()=>{
  const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
- const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8'),'docs/mira-doc/checkpoint-model.mira':readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8')});
  const header='import "lib/doc-static.mira"; result = render checked document: ';
- const island='(IslandBlock: {program:"checkpoint",caption:"<lab>",fallback:"<script> & data"})';
+ const island='(IslandBlock: {program:"checkpoint",initial:"<choice> & \\\"data\\\"",caption:"<lab>",fallback:"<script> & data"})';
  const valid=header+'['+island+', (Group: ['+island+'])];';
  const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
  for(const [src,error] of [[valid,null],[valid.replace('program:"checkpoint"','program:"https://bad.example"'),'Island requires a valid program key'],[valid.replace('fallback:"<script> & data"','fallback:""'),'Island requires caption and fallback'],[example,null]]){
@@ -3425,8 +3425,25 @@ test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP 
   else{
    assert.deepEqual(report.errors,[]);assert.equal(report.html.split('data-doc-program="checkpoint"').length-1,2);
    assert.doesNotMatch(report.html,/<script\b/);
+   assert.equal(report.islands.length,2);
   }
-  if(src===valid)for(const expected of ['<h3>&lt;lab&gt;</h3>','<p data-doc-fallback>&lt;script&gt; &amp; data</p>','data-doc-mount class="mira-atelier" hidden aria-label="&lt;lab&gt;"','data-doc-status role="status" hidden'])assert.ok(report.html.includes(expected),expected);
+  if(src===valid)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'<choice> & "data"'},{program:'checkpoint',initial:'<choice> & "data"'}]);
+  if(src===example)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'10'},{program:'checkpoint',initial:'10000'}]);
+  if(error)assert.deepEqual(report.islands,[]);
+  if(src===valid)for(const expected of ['data-doc-initial="&lt;choice&gt; &amp; &quot;data&quot;"','<h3>&lt;lab&gt;</h3>','<p data-doc-fallback>&lt;script&gt; &amp; data</p>','data-doc-mount class="mira-atelier" hidden aria-label="&lt;lab&gt;"','data-doc-status role="status" hidden'])assert.ok(report.html.includes(expected),expected);
  }
  for(const src of [valid.replace('program:"checkpoint"','program:1'),valid.replace(',fallback:"<script> & data"','')])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('Mira Doc checkpoint initial contract and formula are shared by JS and PHP',async()=>{
+ const model=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
+ const modules=JSON.stringify({'docs/mira-doc/checkpoint-model.mira':model});
+ const src='import "docs/mira-doc/checkpoint-model.mira"; result = collect: ["1","10","100","10000","bad"], with: {choice | {valid: (checkpoint accepts: choice), slots: (checkpoint model slots: choice, elements: 10000)}};';
+ const js=bridge.compile(src,'js',null,false,modules,true);
+ const php=bridge.compile(src,'php',null,false,modules,true);
+ assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+ const expected=[{valid:true,slots:10000},{valid:true,slots:55000},{valid:true,slots:505000},{valid:true,slots:50005000},{valid:false,slots:505000}];
+ assert.deepEqual(JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{}, {timeout:2000}))),expected);
+ const executed=runDocPhp(php.output.replace(/^<\?php/,'')+'\necho json_encode($result,JSON_THROW_ON_ERROR);');
+ assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),expected);
 });

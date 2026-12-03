@@ -12,7 +12,10 @@
    const key=island.dataset.docProgram;
    if(!programs||!Object.hasOwn(programs,key)||typeof programs[key]!=='function')throw Error('Programma non disponibile: '+key);
    const host=globalThis.MiraUiHost.createUiHost(document,mount,report);
-   host.render(programs[key]());
+   const program=programs[key]();
+   const initial=island.dataset.docInitial;
+   if(typeof initial!=='string'||!program.accepts(initial))throw Error('Parametro iniziale non valido: '+key);
+   host.render(program.create(initial));
    mount.hidden=false;
    fallback.hidden=true;
   }catch(error){

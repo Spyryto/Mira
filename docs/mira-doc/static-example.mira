@@ -1,5 +1,6 @@
 # Real static document, evaluated only during the trusted build.
 import "lib/doc-static.mira";
+import "docs/mira-doc/checkpoint-model.mira";
 import "lib/graph/graph.mira";
 
 # The documentation describes its own actual static model.
@@ -147,11 +148,14 @@ compiler graph (Doc Block) = GraphBlock: {
 };
 
 # One reusable program, two independent document occurrences.
-checkpoint island: caption (Text) -> Doc Block =
+checkpoint island: caption (Text), initial: initial (Text) -> Doc Block =
   IslandBlock: {
     program: "checkpoint",
+    initial: initial,
     caption: caption,
-    fallback: "100 versioni: 505000 slot logici (non byte di memoria)."
+    fallback: (doc join: [initial, " versioni: ",
+      (doc whole text: (checkpoint model slots: initial, elements: 10000)),
+      " slot logici (non byte di memoria)."])
   };
 
 document ([Doc Block]) = [
@@ -204,8 +208,8 @@ document ([Doc Block]) = [
             profile benchmark,
             compiler graph,
             Paragraph: "Le due istanze successive usano lo stesso programma compilato, ma conservano stati indipendenti.",
-            (checkpoint island: "Checkpoint A"),
-            (checkpoint island: "Checkpoint B")
+            (checkpoint island: "Checkpoint A", initial: "10"),
+            (checkpoint island: "Checkpoint B", initial: "10000")
           ]
         }
       ]
