@@ -1,5 +1,6 @@
 # Real static document, evaluated only during the trusted build.
 import "lib/doc-static.mira";
+import "lib/graph/graph.mira";
 
 # The documentation describes its own actual static model.
 Doc Capability := {component: Text, semantics: Text};
@@ -108,6 +109,43 @@ profile benchmark (Doc Block) = doc benchmark: {
   source: "docs/performance.md, Primo campione CI (0.80); Studio PWA, run 45903729632."
 };
 
+# A small, curated projection of the architecture diagram in README.md.
+# Domain graph remains independent of the document layout.
+compiler model (Graph (Text, Text)) = make graph: [
+  (make node: (node id: "lexer"), value: "Lexer"),
+  (make node: (node id: "definitions"), value: "DefinitionParser"),
+  (make node: (node id: "symbols"), value: "Symbols"),
+  (make node: (node id: "expressions"), value: "ExpressionParser"),
+  (make node: (node id: "ast"), value: "AST canonico"),
+  (make node: (node id: "js"), value: "JsEmitter"),
+  (make node: (node id: "php"), value: "PhpEmitter")
+], edges: [
+  (make edge: (edge id: "lex-def"), source: (node id: "lexer"), target: (node id: "definitions"), relation: "token e posizioni"),
+  (make edge: (edge id: "def-sym"), source: (node id: "definitions"), target: (node id: "symbols"), relation: "dichiarazioni"),
+  (make edge: (edge id: "sym-expr"), source: (node id: "symbols"), target: (node id: "expressions"), relation: "nomi e firme"),
+  (make edge: (edge id: "expr-ast"), source: (node id: "expressions"), target: (node id: "ast"), relation: "risoluzione con SelectorResolver"),
+  (make edge: (edge id: "ast-js"), source: (node id: "ast"), target: (node id: "js"), relation: "target JavaScript"),
+  (make edge: (edge id: "ast-php"), source: (node id: "ast"), target: (node id: "php"), relation: "target PHP")
+];
+
+compiler positions ([Doc Graph Position]) = [
+  {node: (node id: "lexer"), column: 1, row: 0},
+  {node: (node id: "definitions"), column: 1, row: 1},
+  {node: (node id: "symbols"), column: 1, row: 2},
+  {node: (node id: "expressions"), column: 1, row: 3},
+  {node: (node id: "ast"), column: 1, row: 4},
+  {node: (node id: "js"), column: 0, row: 5},
+  {node: (node id: "php"), column: 2, row: 5}
+];
+
+compiler graph (Doc Block) = GraphBlock: {
+  caption: "Dal lexer al codice emesso",
+  graph: compiler model,
+  positions: compiler positions,
+  note: "Schema semplificato, non grafo degli import né trace effettivo. Il passaggio opzionale TypeChecker e le trasformazioni checked prima dell'emissione non sono disegnati.",
+  source: "README.md, What this repository contains; docs/atlas.md, Viaggio del codice."
+};
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -155,7 +193,8 @@ document ([Doc Block]) = [
             checkpoint chart,
             compiler flow,
             index decision,
-            profile benchmark
+            profile benchmark,
+            compiler graph
           ]
         }
       ]
