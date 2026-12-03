@@ -94,7 +94,8 @@ writeFileSync(resolve(docSpecimen,'checkpoint-tokens.json'),JSON.stringify(seman
 const docJs=usageContext.MiraStudioCompiler.compile(docSource,'js',null,false,docModules,true);
 const docPhp=usageContext.MiraStudioCompiler.compile(docSource,'php',null,false,docModules,true);
 if(!docJs.ok||!docPhp.ok)throw Error('Mira Doc compilation: '+(docJs.message||docPhp.message));
-writeFileSync(resolve(docSpecimen,'checkpoint-program.js'),'globalThis.MiraDocCheckpoint = function(){\n'+docJs.output+'\nreturn result;\n};\n');
+const islandPrograms=['checkpoint'];
+writeFileSync(resolve(docSpecimen,'checkpoint-program.js'),'globalThis.MiraDocCheckpoint = function(){\n'+docJs.output+'\nreturn result;\n};\nglobalThis.MiraDocPrograms = Object.freeze({'+JSON.stringify(islandPrograms[0])+':globalThis.MiraDocCheckpoint});\n');
 writeFileSync(resolve(root,'dist/doc-checkpoint.php'),docPhp.output);
 const inspectorSource=readFileSync(resolve(root,'docs/mira-doc/inspector.mira'),'utf8');
 const inspectorJs=usageContext.MiraStudioCompiler.compile(inspectorSource,'js',null,false,docModules,true);
@@ -116,6 +117,10 @@ const staticReport=runInNewContext(staticJs.output+'\nresult',{__miraHost:docSta
 if(typeof staticReport?.html!=='string'||!Array.isArray(staticReport.errors))throw Error('Invalid document render report');
 if(staticReport.errors.length)throw Error('Invalid document references: '+JSON.stringify(staticReport.errors));
 const staticHtml=staticReport.html;
+// Only canonical renderer markup can carry this attribute: all user text is escaped.
+for(const match of staticHtml.matchAll(/<article class="panel mira-doc-island" data-doc-program="([^"]+)">/g)){
+ if(!islandPrograms.includes(match[1]))throw Error('Unregistered Mira Doc island program: '+match[1]);
+}
 const staticMarker='<!-- MIRA_STATIC_DOCUMENT -->';
 const staticPage=readFileSync(specimenPath,'utf8');
 if(staticPage.split(staticMarker).length!==2)throw Error('Missing or duplicated static document marker');
