@@ -16,6 +16,9 @@ Doc Column (R) := {heading: Text, cell: (R) -> Text};
 Doc Metric Data := {label: Text, value: Text, unit: Text, note: Text, source: Text};
 Doc Comparison Side := {label: Text, code: Text};
 Doc Comparison Data := {caption: Text, before: Doc Comparison Side, after: Doc Comparison Side, note: Text};
+# First chart contract: a nonnegative integer count series, one common unit.
+Doc Chart Point := {label: Text, value: Number};
+Doc Chart Data := {caption: Text, unit: Text, points: [Doc Chart Point], note: Text, source: Text};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -25,6 +28,7 @@ Doc Block ::
   | TableBlock (Doc Table Data)
   | MetricBlock (Doc Metric Data)
   | ComparisonBlock (Doc Comparison Data)
+  | ChartBlock (Doc Chart Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -124,6 +128,46 @@ render doc comparison: data (Doc Comparison Data), level: level (Number) -> Text
     "</div><figcaption>", (doc escape: (data ~ note)), "</figcaption></figure>"
   ];
 
+# Compute the shared zero-based scale in Mira, never in the browser.
+doc chart maximum: points ([Doc Chart Point]) -> Number =
+  fold: points, with: {largest (Number), point (Doc Chart Point) |
+    if (point ~ value > largest) then (point ~ value) else largest
+  }, from: 0;
+
+doc chart width: value (Number), maximum: maximum (Number) -> Number =
+  if (maximum == 0) then 0 else ((value * 300) / maximum);
+
+render chart point: point (Doc Chart Point), maximum: maximum (Number), unit: unit (Text) -> Text =
+  doc join: [
+    "<p>", (doc escape: (point ~ label)), " · ",
+    (doc whole text: (point ~ value)), " ", (doc escape: unit), "</p>",
+    "<svg viewBox=\"0 0 300 16\" aria-hidden=\"true\" focusable=\"false\">",
+    "<rect x=\"0\" y=\"0\" width=\"",
+    (doc whole text: (doc chart width: (point ~ value), maximum: maximum)),
+    "\" height=\"16\" fill=\"var(--blue)\"/></svg>"
+  ];
+
+render doc chart: chart (Doc Chart Data), level: level (Number) -> Text =
+  () >> {|
+    points = chart ~ points;
+    maximum = doc chart maximum: points;
+    table data (Doc Table Data) = {
+      caption: (chart ~ caption),
+      headers: ["Categoria", (chart ~ unit)],
+      rows: (collect: points, with: {point | [(point ~ label), (doc whole text: (point ~ value))]})
+    };
+    doc join: [
+      "<figure class=\"mira-doc-chart\">", (doc heading: (chart ~ caption), level: level),
+      "<div aria-hidden=\"true\">",
+      (doc join: (collect: points, with: {point |
+        render chart point: point, maximum: maximum, unit: (chart ~ unit)
+      })), "</div>",
+      (render doc table: table data),
+      "<figcaption>", (doc escape: (chart ~ note)), " <small>",
+      (doc escape: (chart ~ source)), "</small></figcaption></figure>"
+    ]
+  };
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -138,6 +182,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
     tableBlock: {data | render doc table: data},
     metricBlock: {metric | render doc metric: metric, level: level},
     comparisonBlock: {data | render doc comparison: data, level: level},
+    chartBlock: {data | render doc chart: data, level: level},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -182,6 +227,7 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     tableBlock: {data | []},
     metricBlock: {metric | []},
     comparisonBlock: {data | []},
+    chartBlock: {data | []},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -221,6 +267,7 @@ doc toc block: block (Doc Block) -> Text =
     tableBlock: {data | ""},
     metricBlock: {metric | ""},
     comparisonBlock: {data | ""},
+    chartBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -259,7 +306,14 @@ doc table errors: data (Doc Table Data) -> [Text] =
 doc append errors: left ([Text]), with: right ([Text]) -> [Text] =
   fold: right, with: {acc, item | append: item, to: acc}, from: left;
 
-doc block table errors: block (Doc Block) -> [Text] =
+# Reject unsupported data before rendering; no silent clipping or coercion.
+doc chart errors: data (Doc Chart Data) -> [Text] =
+  if ((length of: (data ~ points)) < 1) then ["Chart requires at least one point"]
+  else (if (any: (data ~ points), satisfies: {point |
+    NOT (doc count allowed: (point ~ value))
+  }) then ["Chart values must be whole numbers from 0 to 1000000000"] else []);
+
+doc block data errors: block (Doc Block) -> [Text] =
   match: block {
     heading: {caption | []},
     paragraph: {content | []},
@@ -269,18 +323,19 @@ doc block table errors: block (Doc Block) -> [Text] =
     tableBlock: {data | doc table errors: data},
     metricBlock: {metric | []},
     comparisonBlock: {data | []},
-    section: {part | doc table list errors: (part ~ blocks)},
-    group: {blocks | doc table list errors: blocks}
+    chartBlock: {data | doc chart errors: data},
+    section: {part | doc data list errors: (part ~ blocks)},
+    group: {blocks | doc data list errors: blocks}
   };
 
-doc table list errors: blocks ([Doc Block]) -> [Text] =
+doc data list errors: blocks ([Doc Block]) -> [Text] =
   fold: blocks, with: {acc, block |
-    doc append errors: acc, with: (doc block table errors: block)
+    doc append errors: acc, with: (doc block data errors: block)
   }, from: [];
 
 render checked document: blocks ([Doc Block]) -> Doc Render Result =
   doc render with errors: blocks, errors: (doc append errors:
-    (doc errors: (doc block list events: blocks)), with: (doc table list errors: blocks));
+    (doc errors: (doc block list events: blocks)), with: (doc data list errors: blocks));
 
 # Convenience for the previous examples. Use the checked report for diagnostics.
 render document: blocks ([Doc Block]) -> Text =

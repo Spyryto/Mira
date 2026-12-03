@@ -15,6 +15,22 @@ capability columns ([Doc Column (Doc Capability)]) = [
   {heading: "Responsabilità", cell: {r (Doc Capability) | r ~ semantics}}
 ];
 
+# Theoretical counts, not measured bytes or timing. Same scenario as the lab.
+chart point: label (Text), versions: versions (Number) -> Doc Chart Point =
+  {label: label, value: (10000 * (versions + 1) / 2)};
+
+checkpoint chart (Doc Block) = ChartBlock: {
+  caption: "Slot logici conservati con 10000 elementi",
+  unit: "slot",
+  points: [
+    (chart point: "100 versioni", versions: 100),
+    (chart point: "10 versioni", versions: 10),
+    (chart point: "1 versione", versions: 1)
+  ],
+  note: "Conteggi teorici di slot logici, non byte di memoria né tempi misurati.",
+  source: "Formula del laboratorio checkpoint di Mira Doc: 10000 × (versioni + 1) / 2."
+};
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -58,7 +74,8 @@ document ([Doc Block]) = [
               before: {label: "Forma rifiutata dal parser", code: "row >> (column ~ cell)"},
               after: {label: "Forma accettata", code: "project = column ~ cell;\nrow >> project"},
               note: "Correzione reale della PR #263: binding locale, senza modifiche alla grammatica."
-            }
+            },
+            checkpoint chart
           ]
         }
       ]

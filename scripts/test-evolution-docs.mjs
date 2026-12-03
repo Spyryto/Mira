@@ -161,6 +161,12 @@ try{
  const comparison=staticDoc.locator('figure').filter({hasText:'Applicare una funzione contenuta in un record'});
  assert.deepEqual(await comparison.locator('pre code').allTextContents(),['row >> (column ~ cell)','project = column ~ cell;\nrow >> project']);
  assert.match(await comparison.locator('figcaption').textContent(),/PR #263/);
+ const chart=staticDoc.locator('figure.mira-doc-chart');
+ assert.equal(await chart.count(),1);
+ assert.deepEqual(await chart.locator('svg rect').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('width'))),['300','33','6']);
+ assert.deepEqual(await chart.getByRole('table').locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['100 versioni','505000'],['10 versioni','55000'],['1 versione','10000']]);
+ assert.equal(await chart.locator('div[aria-hidden="true"] svg').count(),3);
+ assert.match(await chart.locator('figcaption').textContent(),/non byte/);
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();

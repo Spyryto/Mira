@@ -3227,3 +3227,35 @@ test('static Mira Doc metric and comparison: semantic structure, escaped evidenc
   'result = ComparisonBlock: {caption:"x",before:{label:"a",code:"a"},after:{label:"b",code:1},note:"n"};'
  ])for(const target of ['js','php'])assert.equal(bridge.compile(header+src,target,docStaticManifest,false,modules,true).ok,false,src);
 });
+
+test('static Mira Doc count charts: shared scale, exact table values, JS/PHP parity and validation',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const chart=points=>header+'result = render checked document: [(ChartBlock: {caption:"<chart>",unit:"<unit>",points:'+points+',note:"<note>",source:"<source>"})];';
+ const valid=chart('[{label:"<script>",value:100},{label:"B",value:25},{label:"C",value:0}]');
+ const zero=chart('[{label:"zero",value:0}]');
+ const large=chart('[{label:"max",value:1000000000},{label:"tiny",value:1}]');
+ const empty=chart('[]');
+ const negative=chart('[{label:"negative",value:(0 - 1)}]');
+ const decimal=chart('[{label:"fraction",value:1.5}]');
+ const tooLarge=chart('[{label:"large",value:1000000001}]');
+ const projected=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error,widths] of [[valid,null,['300','75','0']],[zero,null,['0']],[large,null,['300','0']],[empty,'Chart requires at least one point',null],[negative,'Chart values must be whole numbers from 0 to 1000000000',null],[decimal,'Chart values must be whole numbers from 0 to 1000000000',null],[tooLarge,'Chart values must be whole numbers from 0 to 1000000000',null],[projected,null,['300','33','6']]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else{
+   assert.deepEqual(report.errors,[]);assert.deepEqual([...report.html.matchAll(/<rect x="0" y="0" width="(\d+)"/g)].map(m=>m[1]),widths);
+   assert.doesNotMatch(report.html,/<script\b/);assert.ok(report.html.includes('aria-hidden="true"'));
+  }
+  if(src===valid)for(const expected of ['<caption>&lt;chart&gt;</caption>','<td>&lt;script&gt;</td><td>100</td>','<td>B</td><td>25</td>','<td>C</td><td>0</td>','&lt;note&gt;','&lt;source&gt;'])assert.ok(report.html.includes(expected),expected);
+  if(src===large)assert.ok(report.html.includes('<td>tiny</td><td>1</td>'));
+ }
+ for(const target of ['js','php'])assert.equal(bridge.compile(chart('[{label:"bad",value:"1"}]'),target,docStaticManifest,false,modules,true).ok,false);
+});
