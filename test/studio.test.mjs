@@ -3085,3 +3085,21 @@ test('semantic declaration navigation uses source identity rather than spelling'
  assert.ok(imported&&imported.declaration.file!==null);
  assert.doesNotMatch(renderSemanticCode(external,foreign,{idPrefix:'external'}),/href="#/);
 });
+
+test('browser compiler checks typed table relations and rejects an incompatible nominal key',()=>{
+  const program=readFileSync(resolve(root,'lib/table/table.mira'),'utf8')+'\n'+
+    readFileSync(resolve(root,'examples/typed-tables/lessons.mira'),'utf8');
+  for(const target of ['js','php']){
+    const good=bridge.compile(program,target,null,false,null,true);
+    assert.equal(good.ok,true,good.message);
+    if(target==='js'){
+      const value=runInNewContext(good.output+'\nJSON.stringify(result)',{});
+      assert.deepEqual(JSON.parse(value),[
+        {name:'Ada',hours:5},{name:'Bruno',hours:1},{name:'Carla',hours:0}
+      ]);
+    }
+    const bad=bridge.compile(program+'\nwrong (Lesson Id) = "a"; bad = wrong >> lesson lookup;',target,null,false,null,true);
+    assert.equal(bad.ok,false);
+    assert.match(bad.message,/Type check:/);
+  }
+});

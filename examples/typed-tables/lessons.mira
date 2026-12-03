@@ -1,0 +1,25 @@
+Student Id :: Text;
+Lesson Id :: Text;
+Student :: {id: Student Id, name: Text};
+Lesson :: {id: Lesson Id, student: Student Id, hours: Number};
+
+students (Table (Student)) = [
+  {id: "a", name: "Ada"},
+  {id: "b", name: "Bruno"},
+  {id: "c", name: "Carla"}
+];
+lessons (Table (Lesson)) = [
+  {id: "l1", student: "a", hours: 2},
+  {id: "l2", student: "b", hours: 1},
+  {id: "l3", student: "a", hours: 3}
+];
+student key: s (Student) -> Student Id = s ~ id;
+lesson student: l (Lesson) -> Student Id = l ~ student;
+lesson lookup (Table Lookup (Student Id, Lesson)) =
+  index: lessons, by: (lesson student: _);
+related = relate rows: students, by: (student key: _), using: lesson lookup;
+billable = select: lessons, if: {l (Lesson) | l ~ hours >= 2};
+result = collect: related, with: {entry |
+  {name: (entry ~ row ~ name),
+   hours: (fold: (entry ~ matches), with: {total, l | total + l ~ hours}, from: 0)}
+};
