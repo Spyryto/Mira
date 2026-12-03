@@ -50,6 +50,10 @@ try{
  await note.scrollIntoViewIfNeeded();
  await note.locator('input[type="checkbox"]').check();
  await note.locator('p.mira-ui-text').filter({hasText:'Ogni programma viene caricato soltanto quando serve.'}).waitFor();
+ const lab=page.locator('#editable-lab');
+ await lab.locator('[data-run]').click();
+ await lab.locator('[data-status]').filter({hasText:/^Eseguito$/}).waitFor();
+ assert.equal(await lab.locator('[data-output]').textContent(),'505000');
  const report=await page.evaluate(async()=>await (await fetch('island-benchmark.json')).json());
  assert.equal(report.schemaVersion,1);
  assert.ok(report.status==='not-measured'||report.metrics.mountedNodes>0);

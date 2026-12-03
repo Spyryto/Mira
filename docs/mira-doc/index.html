@@ -41,6 +41,7 @@
 .doc-specimen .metric { font-size:clamp(1.7rem,5vw,2.4rem); line-height:1.2; color:var(--green); font-weight:750; font-variant-numeric:tabular-nums; }
 .doc-specimen .lab-result { display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--blue); }
 .doc-specimen select { font:inherit; max-width:100%; min-height:44px; padding:.3rem; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:.4rem; }
+.doc-specimen #lab-source { display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%; font:inherit; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--ink); background:var(--bg); border:1px solid var(--line); padding:.75rem; border-radius:.4rem; margin:.5rem 0; resize:vertical; }
 .doc-specimen .lab-control { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
 .doc-specimen .sample-tag { font-size:.8rem; color:var(--muted); }
 .doc-specimen .icon { width:1.4rem; height:1.4rem; margin:.1rem 0; color:var(--blue); }
@@ -201,6 +202,19 @@ checkpoint lab: initial =
 <p>Report numerico disponibile dopo il benchmark Chromium della CI.</p>
 <!-- MIRA_DOC_ISLAND_BENCHMARK_END -->
 </section>
+<section id="editable-lab" class="panel">
+<h2>Laboratorio modificabile · slot logici</h2>
+<p>Modifica il numero di elementi o di versioni, poi esegui il programma. Compilazione checked con il compilatore di Mira Studio, risultato nel worker console. Nessuna esecuzione automatica del sorgente.</p>
+<label for="lab-source">Sorgente Mira</label>
+<textarea id="lab-source" rows="7" spellcheck="false" autocapitalize="off" readonly><!-- MIRA_EDITABLE_EXAMPLE --></textarea>
+<div data-lab-controls hidden>
+<div class="lab-control"><button type="button" class="mira-ui-button" data-run>Esegui</button><button type="button" class="mira-ui-button" data-stop disabled>Interrompi</button><button type="button" class="mira-ui-button" data-reset>Ripristina sorgente</button></div>
+<p role="status" data-status>Pronto</p>
+<pre aria-label="Risultato" data-output></pre>
+</div>
+<noscript><p>Il sorgente resta leggibile. Per modificarlo ed eseguirlo è necessario JavaScript.</p></noscript>
+<p><small>Prototipo console, non IDE completo. Solo JS in esecuzione, nessuna persistenza del sorgente e nessuna capability GUI, file o rete. Il worker esistente separa l'esecuzione dal thread UI, non è un confine di sicurezza per JavaScript arbitrario.</small></p>
+</section>
 </main>
 <footer><small>Mira Doc · Specimen progettuale · Documentazione centrale</small></footer>
 <script src="../offline.js" defer></script>
@@ -211,4 +225,5 @@ checkpoint lab: initial =
 <script src="checkpoint.js" defer></script>
 <script src="inspector-program.js" defer></script>
 <script type="module" src="inspector.js"></script>
+<script type="module" src="editable-lab.js"></script>
 </body></html>

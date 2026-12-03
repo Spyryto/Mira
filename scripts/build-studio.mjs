@@ -127,6 +127,7 @@ const atelierHtml=readFileSync(atelierPath,'utf8');
 if(!atelierHtml.includes(atelierLink))throw Error('Missing Atelier token link');
 writeFileSync(atelierPath,atelierHtml.replace(atelierLink,()=>'<style>'+readFileSync(resolve(destination,'atelier-tokens.css'),'utf8')+'</style>'));
 copyFileSync(resolve(root,'runtime/js/typed-data.js'),resolve(destination,'typed-data.js'));
+copyFileSync(resolve(root,'studio/ide/ide-analysis-worker.js'),resolve(destination,'ide-analysis-worker.js'));
 
 writeFileSync(resolve(destination,'mira-native-theme.css'),nativeCozyCss(readFileSync(resolve(destination,'mira-theme.css'),'utf8')));
 

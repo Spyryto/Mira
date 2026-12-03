@@ -76,6 +76,17 @@ for(const file of ['index.html','checkpoint.js','checkpoint.mira','checkpoint-mo
  copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
 const docLibrary=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
 writeFileSync(resolve(docSpecimen,'doc.mira'),docLibrary);
+const labAdapter=readFileSync(resolve(root,'docs/mira-doc/editable-lab.js'),'utf8');
+const consoleManifest=readFileSync(resolve(root,'sdk/console-host.json'),'utf8');
+const labSource=readFileSync(resolve(root,'docs/mira-doc/editable-example.mira'),'utf8');
+writeFileSync(resolve(docSpecimen,'editable-example.mira'),labSource);
+const labMarker='/* MIRA_CONSOLE_HOST */ null';
+if(labAdapter.split(labMarker).length!==2)throw Error('Missing lab manifest marker');
+writeFileSync(resolve(docSpecimen,'editable-lab.js'),labAdapter.replace(labMarker,()=>JSON.stringify(consoleManifest)));
+for(const target of ['js','php']){
+ const compiled=usageContext.MiraStudioCompiler.compile(labSource,target,consoleManifest,false,null,true);
+ if(!compiled.ok)throw Error('Editable Doc example '+target+': '+compiled.message);
+}
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
 const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
 const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
@@ -90,7 +101,10 @@ const semanticReport=JSON.parse(semantic.output);
 if(semanticReport.resolution!=='resolved-selectors')throw Error('Mira Doc semantic resolution failed: '+JSON.stringify(semanticReport.diagnostic));
 if(semanticReport.typing!=='checked')throw Error('Mira Doc type inspection failed: '+JSON.stringify(semanticReport.typeDiagnostic));
 const specimenPath=resolve(docSpecimen,'index.html');
-const specimen=readFileSync(specimenPath,'utf8');
+const specimenTemplate=readFileSync(specimenPath,'utf8');
+const labSourceMarker='<!-- MIRA_EDITABLE_EXAMPLE -->';
+if(specimenTemplate.split(labSourceMarker).length!==2)throw Error('Missing editable example marker');
+const specimen=specimenTemplate.replace(labSourceMarker,()=>esc(labSource));
 const semanticMarker='<!-- MIRA_SEMANTIC_SOURCE -->';
 if(specimen.split(semanticMarker).length!==2)throw Error('Missing or duplicated semantic source marker');
 const typesMarker='<!-- MIRA_DECLARATION_TYPES -->';
@@ -154,5 +168,5 @@ export const docOfflineAssets=[
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
- ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+ ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json','editable-lab.js','editable-example.mira',...Object.values(catalog)].map(file=>'mira-doc/'+file)
 ].map(path=>'./docs/'+path);
