@@ -110,7 +110,7 @@ function findAll(node, tag) {
 function findButtons(root) {
   return findAll(root, 'button');
 }
-function setup(nativeSlots) {
+function setup(nativeSlots,onRootCommit) {
   const context = {};
   runInNewContext(read('ui-host.js'), context);
   const root = new FakeElement('root');
@@ -122,7 +122,7 @@ function setup(nativeSlots) {
   }};
   root.ownerDocument = document;
   const errors = [];
-  const host = context.MiraUiHost.createUiHost(document, root, msg => errors.push(msg),undefined,undefined,nativeSlots);
+  const host = context.MiraUiHost.createUiHost(document, root, msg => errors.push(msg),undefined,onRootCommit,nativeSlots);
   return {host, root, errors, document};
 }
 function compileAndRun(example, host) {
@@ -1569,4 +1569,70 @@ test('native layout styles compose, remove and reject invalid values',()=>{
     assert.throws(()=>host.render(styled([style])),/Invalid style value/);
   assert.equal(findAll(root,'p')[0],node);
   assert.deepEqual(errors,[]);
+});
+
+
+test('GUI explicit unmount invalidates root and nested callbacks and supports restoring a snapshot',()=>{
+ const commits=[],{host,root,errors}=setup(undefined,next=>commits.push(next));
+ let clicks=0,transitions=0,childTransitions=0;
+ const view=model=>({type:'column',children:[
+  {type:'text',text:model.count},
+  {type:'button',label:'Next',update:old=>{transitions++;return {count:old.count+1};}},
+  {type:'button',label:'Action',onClick:()=>clicks++},
+  {type:'state',initial:0,view:n=>({type:'column',children:[
+   {type:'text',text:n},
+   {type:'button',label:'Child',update:old=>{childTransitions++;return old+1;}}
+  ]})}
+ ]});
+ assert.equal(host.unmount(),false);
+ const first=host.renderState(view,{count:0});
+ const [next,action,child]=findButtons(root);
+ next.click();action.click();child.click();
+ assert.deepEqual(first.getState(),{count:1});
+ assert.deepEqual(findAll(root,'p').map(n=>n.textContent),['1','1']);
+ assert.equal(first.isActive(),true);
+ const snapshot=first.getState();
+ assert.equal(host.unmount(),true);
+ assert.equal(root.children.length,0);
+ assert.equal(first.isActive(),false);
+ assert.equal(host.unmount(),false);
+ next.click();action.click();child.click();
+ assert.equal(first.dispatch(()=>{transitions++;return {count:999};}),false);
+ assert.deepEqual([transitions,clicks,childTransitions],[1,1,1]);
+ assert.equal(commits.length,1);
+ const second=host.renderState(view,snapshot);
+ assert.equal(second.isActive(),true);
+ assert.deepEqual(findAll(root,'p').map(n=>n.textContent),['1','0'],'nested local state is deliberately not restored by a root snapshot');
+ assert.notEqual(findButtons(root)[0],next);
+ next.click();action.click();child.click();
+ assert.deepEqual(second.getState(),{count:1});
+ findButtons(root)[0].click();
+ assert.deepEqual(second.getState(),{count:2});
+ assert.equal(commits.length,2);
+ assert.deepEqual(errors,[]);
+});
+
+test('GUI unmount invalidates hybrid and stateless views without erasing another host replacement',()=>{
+ const {host,root,document,errors}=setup();
+ let clicks=0;
+ const view=n=>({type:'column',children:[
+  {type:'text',text:n},
+  {type:'button',label:'Next',update:old=>old+1}
+ ]});
+ const hybrid=host.renderHybrid([{view}],0,()=>{},()=>{});
+ const stale=findButtons(root)[0];
+ stale.click();assert.equal(hybrid.getState(),1);
+ assert.equal(host.unmount(),true);
+ stale.click();assert.equal(hybrid.getState(),1);assert.equal(root.children.length,0);
+ host.render({type:'button',label:'Old',onClick:()=>clicks++});
+ const old=findButtons(root)[0];
+ const context={};runInNewContext(read('ui-host.js'),context);
+ const other=context.MiraUiHost.createUiHost(document,root);
+ other.render({type:'text',text:'New owner'});
+ assert.equal(host.unmount(),true);
+ assert.equal(root.textContent,'New owner');
+ old.click();assert.equal(clicks,0);
+ assert.equal(other.unmount(),true);
+ assert.equal(root.children.length,0);
+ assert.deepEqual(errors,[]);
 });
