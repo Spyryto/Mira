@@ -2,7 +2,7 @@
 import "lib/doc-static.mira";
 
 # The documentation describes its own actual static model.
-Doc Capability :: {component: Text, semantics: Text};
+Doc Capability := {component: Text, semantics: Text};
 
 capabilities ([Doc Capability]) = [
   {component: "Section", semantics: "Gerarchia, ancore e indice"},
