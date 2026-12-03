@@ -3241,7 +3241,7 @@ test('static Mira Doc count charts: shared scale, exact table values, JS/PHP par
  const decimal=chart('[{label:"fraction",value:1.5}]');
  const tooLarge=chart('[{label:"large",value:1000000001}]');
  const projected=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
- for(const [src,error,widths] of [[valid,null,['300','75','0']],[zero,null,['0']],[large,null,['300','0']],[empty,'Chart requires at least one point',null],[negative,'Chart values must be whole numbers from 0 to 1000000000',null],[decimal,'Chart values must be whole numbers from 0 to 1000000000',null],[tooLarge,'Chart values must be whole numbers from 0 to 1000000000',null],[projected,null,['300','33','6']]]){
+ for(const [src,error,widths] of [[valid,null,['300','75','0']],[zero,null,['0']],[large,null,['300','0']],[empty,'Chart requires at least one point',null],[negative,'Chart values must be whole numbers from 0 to 1000000000',null],[decimal,'Chart values must be whole numbers from 0 to 1000000000',null],[tooLarge,'Chart values must be whole numbers from 0 to 1000000000',null],[projected,null,['300','33','6','179','51','300','63']]]){
   const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
   const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
@@ -3324,4 +3324,28 @@ test('static Mira Doc Decision: explicit rationale, state and evidence, escaping
   if(src===example)assert.ok(report.html.includes('Indice associativo come closure'));
  }
  for(const src of [render(valid.replace('state:"adopted"','state:1')),render(valid.replace(',source:"<source>"','')),render(valid.replace('tradeoffs:["x & y"]','tradeoffs:[1]'))])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+});
+
+test('static Mira Doc benchmark is a composition, preserving child validation and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const valid='result = render checked document: [(doc benchmark: {caption:"<benchmark>",method:"<method>",results:[(Paragraph: "<script>"),(MetricBlock: {label:"count",value:"1",unit:"sample",note:"note",source:"source"})],limitations:"<limits>",source:"<source>"})];';
+ const invalid=valid.replace('(Paragraph: "<script>")','(ChartBlock: {caption:"bad",unit:"bytes",points:[],note:"",source:""})');
+ const dangling=valid.replace('(Paragraph: "<script>")','(RichParagraph: [(InternalLink: {label:"missing",id:"missing"})])');
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error] of [[header+valid,null],[header+invalid,'Chart requires at least one point'],[header+dangling,'Missing section: missing'],[example,null]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else {assert.deepEqual(report.errors,[]);assert.doesNotMatch(report.html,/<script\b/);}
+  if(src===header+valid)for(const expected of ['<div class="mira-doc-group"><h3>&lt;benchmark&gt;</h3>','<p>Metodo: &lt;method&gt;</p>','<p>&lt;script&gt;</p>','<p class="metric">1 sample</p>','<p>Limiti: &lt;limits&gt;</p>','<p>Fonte: &lt;source&gt;</p>'])assert.ok(report.html.includes(expected),expected);
+  if(src===example)for(const expected of ['<td>JS</td><td>69.67</td><td>15.53</td><td>55</td><td>4</td>','<td>PHP</td><td>62.52</td><td>19.69</td><td>49</td><td>4</td>','<td>JS checked</td><td>48610</td>','<td>JS + pruning</td><td>13786</td>','<td>PHP checked</td><td>81372</td>','<td>PHP + pruning</td><td>17100</td>','Campioni singoli (non mediane)','45903729632'])assert.ok(report.html.includes(expected),expected);
+ }
+ for(const src of [valid.replace('limitations:"<limits>"','limitations:1'),valid.replace(',source:"<source>"',''),valid.replace('(Paragraph: "<script>")','1')])for(const target of ['js','php'])assert.equal(bridge.compile(header+src,target,docStaticManifest,false,modules,true).ok,false);
 });

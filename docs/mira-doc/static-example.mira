@@ -64,6 +64,50 @@ index decision (Doc Block) = DecisionBlock: {
   source: "docs/core-library.md: Index — index:by: (primo incremento associativo)."
 };
 
+# Historical CI sample from docs/performance.md, not a new benchmark run.
+# Times retain their published precision as display text; bytes are exact counts.
+Doc Profile Sample := {
+  target: Text, checkedMs: Text, prunedMs: Text, emissionMs: Text, checkerMs: Text,
+  checkedBytes: Number, prunedBytes: Number
+};
+
+profile samples ([Doc Profile Sample]) = [
+  {target: "JS", checkedMs: "69.67", prunedMs: "15.53", emissionMs: "55", checkerMs: "4", checkedBytes: 48610, prunedBytes: 13786},
+  {target: "PHP", checkedMs: "62.52", prunedMs: "19.69", emissionMs: "49", checkerMs: "4", checkedBytes: 81372, prunedBytes: 17100}
+];
+
+profile time columns ([Doc Column (Doc Profile Sample)]) = [
+  {heading: "Target", cell: {r (Doc Profile Sample) | r ~ target}},
+  {heading: "Checked (ms)", cell: {r (Doc Profile Sample) | r ~ checkedMs}},
+  {heading: "Checked + pruning (ms)", cell: {r (Doc Profile Sample) | r ~ prunedMs}},
+  {heading: "Emissione (ms)", cell: {r (Doc Profile Sample) | r ~ emissionMs}},
+  {heading: "Checker (ms)", cell: {r (Doc Profile Sample) | r ~ checkerMs}}
+];
+
+profile byte points: samples ([Doc Profile Sample]) -> [Doc Chart Point] =
+  fold: samples, with: {acc ([Doc Chart Point]), r (Doc Profile Sample) |
+    first (Doc Chart Point) = {label: (doc join: [(r ~ target), " checked"]), value: (r ~ checkedBytes)};
+    second (Doc Chart Point) = {label: (doc join: [(r ~ target), " + pruning"]), value: (r ~ prunedBytes)};
+    append: second, to: (append: first, to: acc)
+  }, from: [];
+
+profile benchmark (Doc Block) = doc benchmark: {
+  caption: "Profiling checked — campione CI di Mira 0.80",
+  method: "Progetto sintetico a diamante con 66 moduli. Campioni singoli (non mediane) per JS e PHP.",
+  results: [
+    (doc table: "Tempi di compilazione", rows: profile samples, columns: profile time columns),
+    ChartBlock: {
+      caption: "Dimensioni del codice emesso",
+      unit: "byte",
+      points: (profile byte points: profile samples),
+      note: "Dimensioni riportate prima e dopo il pruning; scala comune da zero.",
+      source: "Studio PWA, run 45903729632."
+    }
+  ],
+  limitations: "Campione esplorativo: timer Haxe di circa 1 ms; possibili effetti di JIT e ordine delle prove. Non inferire complessità asintotica o speedup generalizzabile.",
+  source: "docs/performance.md, Primo campione CI (0.80); Studio PWA, run 45903729632."
+};
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -110,7 +154,8 @@ document ([Doc Block]) = [
             },
             checkpoint chart,
             compiler flow,
-            index decision
+            index decision,
+            profile benchmark
           ]
         }
       ]

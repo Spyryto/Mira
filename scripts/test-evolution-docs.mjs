@@ -161,7 +161,7 @@ try{
  const comparison=staticDoc.locator('figure').filter({hasText:'Applicare una funzione contenuta in un record'});
  assert.deepEqual(await comparison.locator('pre code').allTextContents(),['row >> (column ~ cell)','project = column ~ cell;\nrow >> project']);
  assert.match(await comparison.locator('figcaption').textContent(),/PR #263/);
- const chart=staticDoc.locator('figure.mira-doc-chart');
+ const chart=staticDoc.locator('figure.mira-doc-chart').filter({hasText:'Slot logici conservati con 10000 elementi'});
  assert.equal(await chart.count(),1);
  assert.deepEqual(await chart.locator('svg rect').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('width'))),['300','33','6']);
  assert.deepEqual(await chart.getByRole('table').locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['100 versioni','505000'],['10 versioni','55000'],['1 versione','10000']]);
@@ -178,6 +178,13 @@ try{
  assert.equal(await decision.locator('dd').first().textContent(),'adopted');
  assert.equal(await decision.locator('ul').count(),2);
  assert.match(await decision.locator('dd').last().textContent(),/docs\/core-library.md/);
+ const timing=staticDoc.getByRole('table',{name:'Tempi di compilazione'});
+ assert.deepEqual(await timing.locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['JS','69.67','15.53','55','4'],['PHP','62.52','19.69','49','4']]);
+ const bytes=staticDoc.locator('figure.mira-doc-chart').filter({hasText:'Dimensioni del codice emesso'});
+ assert.deepEqual(await bytes.getByRole('table').locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['JS checked','48610'],['JS + pruning','13786'],['PHP checked','81372'],['PHP + pruning','17100']]);
+ assert.equal(await staticDoc.getByText('Metodo: Progetto sintetico a diamante con 66 moduli. Campioni singoli (non mediane) per JS e PHP.',{exact:true}).count(),1);
+ assert.equal(await staticDoc.getByText(/Limiti: Campione esplorativo:/).count(),1);
+ assert.equal(await staticDoc.getByText(/Fonte: docs\/performance.md, Primo campione CI/).count(),1);
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();
