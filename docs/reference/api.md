@@ -109,7 +109,7 @@ class Compiler
 public static function check(source:String, ?host:HostEnvironment, ?readModule:String->Null<String>, ?entry:String, ?providers:mira.resolve.ProviderBindings):Array<Dynamic>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L107)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L118)
 
 <a id="api-mira-compiler-inspecttokens"></a>
 ### `mira.Compiler.inspectTokens`
@@ -120,7 +120,7 @@ public static function check(source:String, ?host:HostEnvironment, ?readModule:S
 public static function inspectTokens(source:String):String
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L156)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L167)
 
 <a id="api-mira-compiler-interfaces"></a>
 ### `mira.Compiler.interfaces`
@@ -131,7 +131,7 @@ public static function inspectTokens(source:String):String
 public static function interfaces(source:String,?host:HostEnvironment,?readModule:String->Null<String>,?entry:String,?providers:mira.resolve.ProviderBindings):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L121)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L132)
 
 <a id="api-mira-compiler-parse"></a>
 ### `mira.Compiler.parse`
@@ -155,7 +155,7 @@ Feature: [Dichiarazioni successive](language.md#feature-forward)
 public static function scopeAt(source:String,line:Int,column:Int,?host:HostEnvironment,?readModule:String->Null<String>):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L114)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L125)
 
 <a id="api-mira-compiler-specialize"></a>
 ### `mira.Compiler.specialize`
@@ -166,7 +166,7 @@ public static function scopeAt(source:String,line:Int,column:Int,?host:HostEnvir
 public static function specialize(source:String,name:String,args:Array<mira.types.Type>,?host:HostEnvironment, ?readModule:String->Null<String>,?entry:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L142)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L153)
 
 <a id="api-mira-compiler-transpile"></a>
 ### `mira.Compiler.transpile`
@@ -177,7 +177,7 @@ public static function specialize(source:String,name:String,args:Array<mira.type
 public static function transpile(source:String, target:Target, ?host:HostEnvironment, ?locations:Array<GeneratedLocation>, ?readModule:String->Null<String>, ?entry:String):String
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L67)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L78)
 
 <a id="api-mira-compiler-transpilechecked"></a>
 ### `mira.Compiler.transpileChecked`
@@ -188,7 +188,7 @@ public static function transpile(source:String, target:Target, ?host:HostEnviron
 public static function transpileChecked(source:String,target:Target,?host:HostEnvironment, ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile):String
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L81)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L92)
 
 <a id="api-mira-compiler-usages"></a>
 ### `mira.Compiler.usages`
@@ -199,7 +199,7 @@ public static function transpileChecked(source:String,target:Target,?host:HostEn
 public static function usages(source:String,?host:HostEnvironment,?readModule:String->Null<String>,?entry:String,?providers:mira.resolve.ProviderBindings):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L151)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/Compiler.hx#L162)
 
 <a id="api-mira-emit-jsemitter"></a>
 ### `mira.emit.JsEmitter`
@@ -577,7 +577,7 @@ public final values:Array<String>
 class Lexer
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Lexer.hx#L4)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Lexer.hx#L5)
 
 <a id="api-mira-lex-lexer-new"></a>
 ### `mira.lex.Lexer.new`
@@ -588,7 +588,7 @@ class Lexer
 public function new(source:String, ?file:String)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Lexer.hx#L13)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Lexer.hx#L14)
 
 <a id="api-mira-lex-lexer-tokenize"></a>
 ### `mira.lex.Lexer.tokenize`
@@ -596,10 +596,10 @@ public function new(source:String, ?file:String)
 **method** · Restituisce i token e il token finale, conservando riga e colonna.
 
 ```haxe
-public function tokenize():Array<Token>
+public function tokenize(?comments:Array<SourceSpan>):Array<Token>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Lexer.hx#L18)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/lex/Lexer.hx#L19)
 
 Feature: [Letterali numerici](language.md#feature-numbers), [Letterali testuali](language.md#feature-strings)
 
@@ -1054,7 +1054,7 @@ public function new()
 class SelectorResolver
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L20)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L23)
 
 <a id="api-mira-resolve-selectorresolver-match"></a>
 ### `mira.resolve.SelectorResolver.match`
@@ -1065,7 +1065,7 @@ class SelectorResolver
 public function match(tokens:Array<Token>, start:Int):Null<SelectorMatch>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L29)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L32)
 
 Feature: [Selettori con più keyword](language.md#feature-selectors), [Chiamate discorsive](language.md#feature-shorthand), [Blocchi diretti negli argomenti dei selettori](language.md#feature-bare-block-arguments)
 
@@ -1078,7 +1078,7 @@ Feature: [Selettori con più keyword](language.md#feature-selectors), [Chiamate 
 public function new(symbols:Symbols)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L25)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L28)
 
 <a id="api-mira-resolve-selectorresolver-selectormatch"></a>
 ### `mira.resolve.SelectorResolver.SelectorMatch`
@@ -1113,16 +1113,27 @@ public final end:Int
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L13)
 
+<a id="api-mira-resolve-selectorresolver-selectormatch-labels"></a>
+### `mira.resolve.SelectorResolver.SelectorMatch.labels`
+
+**field** · Corrispondenza strutturale con selettore, argomenti e indice finale.
+
+```haxe
+public final labels:Array<Token>
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L15)
+
 <a id="api-mira-resolve-selectorresolver-selectormatch-new"></a>
 ### `mira.resolve.SelectorResolver.SelectorMatch.new`
 
 **constructor** · Corrispondenza strutturale con selettore, argomenti e indice finale.
 
 ```haxe
-public function new(selector:String, arguments:Array<Array<Token>>, end:Int)
+public function new(selector:String, arguments:Array<Array<Token>>, end:Int, labels:Array<Token>)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L15)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/resolve/SelectorResolver.hx#L17)
 
 <a id="api-mira-resolve-selectorresolver-selectormatch-selector"></a>
 ### `mira.resolve.SelectorResolver.SelectorMatch.selector`
@@ -1313,7 +1324,7 @@ class Bridge
 public static function ast(source:String, ?hostJson:String, ?modulesJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L164)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L173)
 
 <a id="api-mira-studio-bridge-check"></a>
 ### `mira.studio.Bridge.check`
@@ -1324,7 +1335,7 @@ public static function ast(source:String, ?hostJson:String, ?modulesJson:String)
 public static function check(source:String, ?hostJson:String, ?modulesJson:String, ?bindingsJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L100)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L101)
 
 <a id="api-mira-studio-bridge-compile"></a>
 ### `mira.studio.Bridge.compile`
@@ -1335,7 +1346,7 @@ public static function check(source:String, ?hostJson:String, ?modulesJson:Strin
 public static function compile(source:String, targetName:String, ?hostJson:String, ?withLocations:Bool = false, ?modulesJson:String, ?checked:Bool = false, ?treeShake:Bool = false, ?bindingsJson:String, ?withProfile:Bool = false):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L65)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L66)
 
 <a id="api-mira-studio-bridge-constantdata"></a>
 ### `mira.studio.Bridge.constantData`
@@ -1346,7 +1357,7 @@ public static function compile(source:String, targetName:String, ?hostJson:Strin
 public static function constantData(source:String,name:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L126)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L127)
 
 <a id="api-mira-studio-bridge-exploremodules"></a>
 ### `mira.studio.Bridge.exploreModules`
@@ -1357,7 +1368,7 @@ public static function constantData(source:String,name:String):Dynamic
 public static function exploreModules(source:String,?hostJson:String,?modulesJson:String,?bindingsJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L216)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L225)
 
 <a id="api-mira-studio-bridge-grammaremit"></a>
 ### `mira.studio.Bridge.grammarEmit`
@@ -1368,7 +1379,7 @@ public static function exploreModules(source:String,?hostJson:String,?modulesJso
 public static function grammarEmit(source:String,name:String,target:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L142)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L143)
 
 <a id="api-mira-studio-bridge-grammarsource"></a>
 ### `mira.studio.Bridge.grammarSource`
@@ -1379,7 +1390,7 @@ public static function grammarEmit(source:String,name:String,target:String):Dyna
 public static function grammarSource():String return haxe.Resource.getString("lib/grammar.mira"); public static function grammarAnalyze(source:String,name:String,input:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L130)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L131)
 
 <a id="api-mira-studio-bridge-interfaces"></a>
 ### `mira.studio.Bridge.interfaces`
@@ -1390,7 +1401,7 @@ public static function grammarSource():String return haxe.Resource.getString("li
 public static function interfaces(source:String,?hostJson:String,?modulesJson:String,?bindingsJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L200)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L209)
 
 <a id="api-mira-studio-bridge-main"></a>
 ### `mira.studio.Bridge.main`
@@ -1412,7 +1423,18 @@ public static function main():Void
 public static function scopeAt(source:String,line:Int,column:Int,?hostJson:String,?modulesJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L108)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L109)
+
+<a id="api-mira-studio-bridge-semantictokens"></a>
+### `mira.studio.Bridge.semanticTokens`
+
+**method** · Interfaccia JavaScript esposta dal compilatore Haxe nel browser.
+
+```haxe
+public static function semanticTokens(source:String,?hostJson:String,?modulesJson:String,?bindingsJson:String):Dynamic
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L157)
 
 <a id="api-mira-studio-bridge-specialize"></a>
 ### `mira.studio.Bridge.specialize`
@@ -1423,7 +1445,7 @@ public static function scopeAt(source:String,line:Int,column:Int,?hostJson:Strin
 public static function specialize(source:String,name:String,argsJson:String,?hostJson:String,?modulesJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L115)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L116)
 
 <a id="api-mira-studio-bridge-tokens"></a>
 ### `mira.studio.Bridge.tokens`
@@ -1434,7 +1456,7 @@ public static function specialize(source:String,name:String,argsJson:String,?hos
 public static function tokens(source:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L152)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L153)
 
 <a id="api-mira-studio-bridge-trace"></a>
 ### `mira.studio.Bridge.trace`
@@ -1445,7 +1467,7 @@ public static function tokens(source:String):Dynamic
 public static function trace(source:String, ?hostJson:String, ?modulesJson:String, ?bindingsJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L249)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L258)
 
 <a id="api-mira-studio-bridge-typedstylessource"></a>
 ### `mira.studio.Bridge.typedStylesSource`
@@ -1456,7 +1478,7 @@ public static function trace(source:String, ?hostJson:String, ?modulesJson:Strin
 public static function typedStylesSource():Null<String> return haxe.Resource.getString("lib/gui-typed-styles.mira"); public static function styleContractSource():Null<String>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L146)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L147)
 
 <a id="api-mira-studio-bridge-usages"></a>
 ### `mira.studio.Bridge.usages`
@@ -1467,7 +1489,7 @@ public static function typedStylesSource():Null<String> return haxe.Resource.get
 public static function usages(source:String,?hostJson:String,?modulesJson:String,?bindingsJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L156)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L165)
 
 <a id="api-mira-studio-bridge-verifycontract"></a>
 ### `mira.studio.Bridge.verifyContract`
@@ -1478,7 +1500,7 @@ public static function usages(source:String,?hostJson:String,?modulesJson:String
 public static function verifyContract(source:String,provider:String,contract:String,?hostJson:String,?modulesJson:String):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L208)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/studio/Bridge.hx#L217)
 
 <a id="api-mira-syntax-contractmodule"></a>
 ### `mira.syntax.ContractModule`
@@ -1555,7 +1577,7 @@ class Definition
 public var body:Null<Expr>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L25)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L29)
 
 <a id="api-mira-syntax-definition-bodytokens"></a>
 ### `mira.syntax.Definition.bodyTokens`
@@ -1577,7 +1599,7 @@ public final bodyTokens:Array<Token>
 public function canonical():Definition
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L49)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L53)
 
 <a id="api-mira-syntax-definition-guiprimitive"></a>
 ### `mira.syntax.Definition.guiPrimitive`
@@ -1588,7 +1610,7 @@ public function canonical():Definition
 public var guiPrimitive:Bool
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L19)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L23)
 
 <a id="api-mira-syntax-definition-haspublicsignature"></a>
 ### `mira.syntax.Definition.hasPublicSignature`
@@ -1599,7 +1621,7 @@ public var guiPrimitive:Bool
 public var hasPublicSignature:Bool
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L16)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L20)
 
 <a id="api-mira-syntax-definition-importedglobals"></a>
 ### `mira.syntax.Definition.importedGlobals`
@@ -1610,7 +1632,7 @@ public var hasPublicSignature:Bool
 public var importedGlobals:Array<String>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L20)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L24)
 
 <a id="api-mira-syntax-definition-isabstractcontract"></a>
 ### `mira.syntax.Definition.isAbstractContract`
@@ -1621,7 +1643,7 @@ public var importedGlobals:Array<String>
 public var isAbstractContract:Bool
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L17)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L21)
 
 <a id="api-mira-syntax-definition-isexported"></a>
 ### `mira.syntax.Definition.isExported`
@@ -1632,7 +1654,7 @@ public var isAbstractContract:Bool
 public var isExported:Bool
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L15)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L19)
 
 <a id="api-mira-syntax-definition-isfunction"></a>
 ### `mira.syntax.Definition.isFunction`
@@ -1643,7 +1665,7 @@ public var isExported:Bool
 public function isFunction():Bool
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L69)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L76)
 
 <a id="api-mira-syntax-definition-isstatement"></a>
 ### `mira.syntax.Definition.isStatement`
@@ -1654,7 +1676,7 @@ public function isFunction():Bool
 public final isStatement:Bool
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L13)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L17)
 
 <a id="api-mira-syntax-definition-labels"></a>
 ### `mira.syntax.Definition.labels`
@@ -1667,6 +1689,17 @@ public final labels:Array<String>
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L8)
 
+<a id="api-mira-syntax-definition-labeltokens"></a>
+### `mira.syntax.Definition.labelTokens`
+
+**field** · Definizione Mira, valore o funzione keyword, con testo del corpo e origine.
+
+```haxe
+public var labelTokens:Array<Token>
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L15)
+
 <a id="api-mira-syntax-definition-modulepath"></a>
 ### `mira.syntax.Definition.modulePath`
 
@@ -1676,7 +1709,7 @@ public final labels:Array<String>
 public var modulePath:Null<String>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L14)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L18)
 
 <a id="api-mira-syntax-definition-name"></a>
 ### `mira.syntax.Definition.name`
@@ -1689,6 +1722,17 @@ public final name:String
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L7)
 
+<a id="api-mira-syntax-definition-nametokens"></a>
+### `mira.syntax.Definition.nameTokens`
+
+**field** · Definizione Mira, valore o funzione keyword, con testo del corpo e origine.
+
+```haxe
+public var nameTokens:Array<Token>
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L14)
+
 <a id="api-mira-syntax-definition-new"></a>
 ### `mira.syntax.Definition.new`
 
@@ -1698,7 +1742,7 @@ public final name:String
 public function new(name:String, labels:Array<String>, parameters:Array<String>, bodyTokens:Array<Token>, origin:Token, isStatement:Bool = false, ?parameterOrigins:Array<Token>)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L30)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L34)
 
 <a id="api-mira-syntax-definition-origin"></a>
 ### `mira.syntax.Definition.origin`
@@ -1720,7 +1764,7 @@ public final origin:Token
 public var parameterAnnotations:Array<Null<Type>>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L22)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L26)
 
 <a id="api-mira-syntax-definition-parameterorigins"></a>
 ### `mira.syntax.Definition.parameterOrigins`
@@ -1744,6 +1788,17 @@ public final parameters:Array<String>
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L9)
 
+<a id="api-mira-syntax-definition-parametertokens"></a>
+### `mira.syntax.Definition.parameterTokens`
+
+**field** · Definizione Mira, valore o funzione keyword, con testo del corpo e origine.
+
+```haxe
+public var parameterTokens:Array<Array<Token>>
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L16)
+
 <a id="api-mira-syntax-definition-resultannotation"></a>
 ### `mira.syntax.Definition.resultAnnotation`
 
@@ -1753,7 +1808,7 @@ public final parameters:Array<String>
 public var resultAnnotation:Null<Type>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L23)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L27)
 
 <a id="api-mira-syntax-definition-resultannotationorigin"></a>
 ### `mira.syntax.Definition.resultAnnotationOrigin`
@@ -1764,7 +1819,7 @@ public var resultAnnotation:Null<Type>
 public var resultAnnotationOrigin:Null<Token>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L24)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L28)
 
 <a id="api-mira-syntax-definition-scalarvalue"></a>
 ### `mira.syntax.Definition.scalarValue`
@@ -1775,7 +1830,7 @@ public var resultAnnotationOrigin:Null<Token>
 public var scalarValue:Null<Expr>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L28)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L32)
 
 <a id="api-mira-syntax-definition-selector"></a>
 ### `mira.syntax.Definition.selector`
@@ -1786,7 +1841,7 @@ public var scalarValue:Null<Expr>
 public function selector():String
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L73)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L80)
 
 <a id="api-mira-syntax-definition-typeparameters"></a>
 ### `mira.syntax.Definition.typeParameters`
@@ -1797,7 +1852,7 @@ public function selector():String
 public var typeParameters:Array<String>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L21)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/Definition.hx#L25)
 
 <a id="api-mira-syntax-definitionparser"></a>
 ### `mira.syntax.DefinitionParser`
@@ -1819,7 +1874,7 @@ class DefinitionParser
 public static function annotatedName(tokens:Array<Token>,?names:Map<String,Type>,?aliases:Map<String,AliasTemplate>):{name:String,type:Null<Type>,typeOrigin:Null<Token>} { final opening = topLevel(tokens,"("); if (opening < 0) return {name:readWords(tokens),type:null,typeOrigin:null}; if (opening == 0) throw new MiraError("Expected name before type annotation",tokens[0]); final name = readWords(tokens.slice(0,opening)); if (!tokens[tokens.length-1].isSymbol(")")) throw new MiraError("Expected closing ) after type annotation",tokens[opening]); final origin = opening + 1 < tokens.length - 1 ? tokens[opening+1] : tokens[opening]; final type = new TypeParser(tokens.slice(opening+1,tokens.length-1),origin,names,true,null,aliases).parse(); return {name:name,type:type,typeOrigin:origin}; } public static function splitHeader(tokens:Array<Token>):Array<Array<Token>>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L341)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L348)
 
 <a id="api-mira-syntax-definitionparser-parse"></a>
 ### `mira.syntax.DefinitionParser.parse`
@@ -1843,7 +1898,7 @@ Feature: [Definizioni di valori](language.md#feature-values), [Funzioni con para
 public static function topLevel(tokens:Array<Token>,symbol:String):Int
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L376)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/DefinitionParser.hx#L383)
 
 <a id="api-mira-syntax-definitionparser-typeheader"></a>
 ### `mira.syntax.DefinitionParser.typeHeader`
@@ -2204,7 +2259,7 @@ Variant(sum:mira.types.Type, tag:String, payload:Null<Expr>)
 class ExpressionOrigins
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L8)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L13)
 
 <a id="api-mira-syntax-expressionorigins-annotations"></a>
 ### `mira.syntax.ExpressionOrigins.annotations`
@@ -2215,7 +2270,18 @@ class ExpressionOrigins
 public function annotations(expr:Expr):Null<Array<Null<Type>>> return bindingTypes.get(expr); public function inherit(rewritten:Expr, original:Expr):Expr
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L43)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L70)
+
+<a id="api-mira-syntax-expressionorigins-bindingoccurrences"></a>
+### `mira.syntax.ExpressionOrigins.bindingOccurrences`
+
+**field** · Membro pubblico di mira.syntax.ExpressionOrigins.
+
+```haxe
+public final bindingOccurrences:Array<{binding:LexicalBinding,tokens:Array<Token>,declaration:Bool}>
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L17)
 
 <a id="api-mira-syntax-expressionorigins-get"></a>
 ### `mira.syntax.ExpressionOrigins.get`
@@ -2223,10 +2289,32 @@ public function annotations(expr:Expr):Null<Array<Null<Type>>> return bindingTyp
 **method** · Membro pubblico di mira.syntax.ExpressionOrigins.
 
 ```haxe
-public function get(expr:Expr):Null<Token> return anchors.get(expr); public function annotate(expr:Expr, types:Array<Null<Type>>):Expr
+public function get(expr:Expr):Null<Token> return anchors.get(expr); public function rememberSelector(expr:Expr, labels:Array<Token>):Expr
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L36)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L56)
+
+<a id="api-mira-syntax-expressionorigins-globalreferences"></a>
+### `mira.syntax.ExpressionOrigins.globalReferences`
+
+**field** · Membro pubblico di mira.syntax.ExpressionOrigins.
+
+```haxe
+public final globalReferences:Array<{name:String,tokens:Array<Token>}>
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L18)
+
+<a id="api-mira-syntax-expressionorigins-labelsof"></a>
+### `mira.syntax.ExpressionOrigins.labelsOf`
+
+**method** · Membro pubblico di mira.syntax.ExpressionOrigins.
+
+```haxe
+public function labelsOf(expr:Expr):Null<Array<Token>> return selectorLabels.get(expr); public function annotate(expr:Expr, types:Array<Null<Type>>):Expr
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L63)
 
 <a id="api-mira-syntax-expressionorigins-new"></a>
 ### `mira.syntax.ExpressionOrigins.new`
@@ -2234,10 +2322,32 @@ public function get(expr:Expr):Null<Token> return anchors.get(expr); public func
 **constructor** · Membro pubblico di mira.syntax.ExpressionOrigins.
 
 ```haxe
-public function new()
+public function new(trackBindings:Bool = false)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L13)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L23)
+
+<a id="api-mira-syntax-expressionorigins-recordbinding"></a>
+### `mira.syntax.ExpressionOrigins.recordBinding`
+
+**method** · Membro pubblico di mira.syntax.ExpressionOrigins.
+
+```haxe
+public function recordBinding(binding:LexicalBinding,tokens:Array<Token>,declaration:Bool):Void
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L27)
+
+<a id="api-mira-syntax-expressionorigins-recordglobal"></a>
+### `mira.syntax.ExpressionOrigins.recordGlobal`
+
+**method** · Membro pubblico di mira.syntax.ExpressionOrigins.
+
+```haxe
+public function recordGlobal(name:String,tokens:Array<Token>):Void
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L31)
 
 <a id="api-mira-syntax-expressionorigins-remember"></a>
 ### `mira.syntax.ExpressionOrigins.remember`
@@ -2248,7 +2358,7 @@ public function new()
 public function remember(expr:Expr, token:Token):Expr
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L15)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L35)
 
 <a id="api-mira-syntax-expressionorigins-rememberrange"></a>
 ### `mira.syntax.ExpressionOrigins.rememberRange`
@@ -2259,7 +2369,18 @@ public function remember(expr:Expr, token:Token):Expr
 public function rememberRange(expr:Expr, anchor:Token, first:Token, last:Token):Expr
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L25)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L45)
+
+<a id="api-mira-syntax-expressionorigins-trackbindings"></a>
+### `mira.syntax.ExpressionOrigins.trackBindings`
+
+**field** · Membro pubblico di mira.syntax.ExpressionOrigins.
+
+```haxe
+public final trackBindings:Bool
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionOrigins.hx#L16)
 
 <a id="api-mira-syntax-expressionparser"></a>
 ### `mira.syntax.ExpressionParser`
@@ -2270,7 +2391,7 @@ public function rememberRange(expr:Expr, anchor:Token, first:Token, last:Token):
 class ExpressionParser
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionParser.hx#L9)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionParser.hx#L10)
 
 <a id="api-mira-syntax-expressionparser-new"></a>
 ### `mira.syntax.ExpressionParser.new`
@@ -2278,10 +2399,10 @@ class ExpressionParser
 **constructor** · Crea il parser per i token di un'espressione e uno scope di parametri.
 
 ```haxe
-public function new(tokens:Array<Token>, symbols:Symbols, localNames:Array<String>, ?allowOperatorArgument:Bool = false, ?pendingLocals:Array<String>, ?origins:ExpressionOrigins, ?types:Map<String,Type>, ?aliases:Map<String,AliasTemplate>)
+public function new(tokens:Array<Token>, symbols:Symbols, localNames:Array<String>, ?allowOperatorArgument:Bool = false, ?pendingLocals:Array<String>, ?origins:ExpressionOrigins, ?types:Map<String,Type>, ?aliases:Map<String,AliasTemplate>, ?bindingScope:Map<String,LexicalBinding>)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionParser.hx#L26)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionParser.hx#L28)
 
 <a id="api-mira-syntax-expressionparser-parse"></a>
 ### `mira.syntax.ExpressionParser.parse`
@@ -2292,7 +2413,7 @@ public function new(tokens:Array<Token>, symbols:Symbols, localNames:Array<Strin
 public function parse():Expr
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionParser.hx#L49)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/ExpressionParser.hx#L58)
 
 Feature: [Operatori aritmetici](language.md#feature-arithmetic), [Parentesi](language.md#feature-grouping), [Sezioni di operatori](language.md#feature-operator-sections), [Accesso `~` prima dell'aritmetica](language.md#feature-field-precedence)
 
@@ -2571,6 +2692,28 @@ public final typeParameters:Array<String>
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/PublicSignature.hx#L12)
 
+<a id="api-mira-syntax-semantictokens"></a>
+### `mira.syntax.SemanticTokens`
+
+**class** · Tipo dichiarato nel compilatore Haxe.
+
+```haxe
+class SemanticTokens
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/SemanticTokens.hx#L11)
+
+<a id="api-mira-syntax-semantictokens-inspect"></a>
+### `mira.syntax.SemanticTokens.inspect`
+
+**method** · Membro pubblico di mira.syntax.SemanticTokens.
+
+```haxe
+public static function inspect(source:String, ?host:HostEnvironment, ?readModule:String->Null<String>, ?providers:ProviderBindings):Dynamic
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/SemanticTokens.hx#L13)
+
 <a id="api-mira-syntax-typeparser"></a>
 ### `mira.syntax.TypeParser`
 
@@ -2621,7 +2764,7 @@ class UsageReport
 **method** · Membro pubblico di mira.syntax.UsageReport.
 
 ```haxe
-public static function build(program:Array<Definition>, origins:ExpressionOrigins):Dynamic
+public static function build(program:Array<Definition>, origins:ExpressionOrigins, ?includeLabels:Bool = false):Dynamic
 ```
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/syntax/UsageReport.hx#L9)
@@ -3889,7 +4032,18 @@ class TypeChecker
 public function check(program:Array<Definition>):Array<Dynamic>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L99)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L104)
+
+<a id="api-mira-types-typechecker-inspectsourcetypes"></a>
+### `mira.types.TypeChecker.inspectSourceTypes`
+
+**method** · Membro pubblico di mira.types.TypeChecker.
+
+```haxe
+public function inspectSourceTypes(program:Array<Definition>):Dynamic
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L137)
 
 <a id="api-mira-types-typechecker-new"></a>
 ### `mira.types.TypeChecker.new`
@@ -3900,7 +4054,7 @@ public function check(program:Array<Definition>):Array<Dynamic>
 public function new(origins:ExpressionOrigins,host:HostEnvironment,?guards:haxe.ds.ObjectMap<Dynamic,NumericGuard>,?visibility:TypeVisibility,?comparisons:haxe.ds.ObjectMap<Dynamic,ScalarComparison>,?scalarMatches:haxe.ds.ObjectMap<Dynamic,Array<NativeCase>>,?provenPresence:haxe.ds.ObjectMap<Dynamic,Bool>)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L64)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L69)
 
 <a id="api-mira-types-typechecker-publicschema"></a>
 ### `mira.types.TypeChecker.publicSchema`
@@ -3911,7 +4065,7 @@ public function new(origins:ExpressionOrigins,host:HostEnvironment,?guards:haxe.
 public function publicSchema(type:Type):Dynamic return describe(visibility.view(type,null,prune)); // Preserve declared slot order, including unused or reordered parameters. public function publicAliasSchema(alias:mira.syntax.AliasTemplate):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L1447)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L1495)
 
 <a id="api-mira-types-typechecker-scopeat"></a>
 ### `mira.types.TypeChecker.scopeAt`
@@ -3922,7 +4076,7 @@ public function publicSchema(type:Type):Dynamic return describe(visibility.view(
 public function scopeAt(program:Array<Definition>,line:Int,column:Int):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L132)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L168)
 
 <a id="api-mira-types-typechecker-specialize"></a>
 ### `mira.types.TypeChecker.specialize`
@@ -3933,7 +4087,7 @@ public function scopeAt(program:Array<Definition>,line:Int,column:Int):Dynamic
 public function specialize(program:Array<Definition>,name:String,args:Array<Type>):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L148)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L184)
 
 <a id="api-mira-types-typetemplates"></a>
 ### `mira.types.TypeTemplates`
