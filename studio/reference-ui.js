@@ -390,7 +390,7 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy, opti
     code(s,q.hello);open(s,'sdk-hello');
     s.append(link('Valori','feature/values'),element('span','',' · '),link('Operatori aritmetici','feature/arithmetic'));
     s=section('2. Installa il bootstrap sul PC',[
-      'Scegli Node 22+ oppure PHP CLI 8.3+ con OpenSSL e HTTPS streams. Non servono Haxe, npm o Composer. Il download usa una release versionata e verifica SHA-256. Dopo l’installazione puoi lavorare offline.',
+      'Scegli Node 22+ oppure PHP CLI 8.3+ con proc_open; OpenSSL e HTTPS streams servono soltanto per download online. Non servono Haxe, npm o Composer. Il download usa una release versionata e verifica SHA-256. Dopo l’installazione puoi lavorare offline.',
       'Scarica mira-sdk-portable.zip, estrailo in una cartella scrivibile e aggiungi quella cartella al PATH utente se vuoi usare mira da ogni progetto. Il launcher sceglie Node o PHP; non modifica il PATH automaticamente.'
     ]);
     const release='https://github.com/Spyryto/Mira/releases/tag/sdk-v'+q.version;
@@ -422,6 +422,11 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy, opti
     code(s,'mira web App.mira site','shell');
     s.append(element('p','','Esercizio: modifica il titolo, aggiungi un secondo pulsante e ripubblica in una nuova cartella. Hai chiuso il primo giro della spirale.'));
     root.append(element('p','reference-note','Limiti: questo SDK iniziale supporta log e GUI base. Filesystem, HTTP, progetti checked e packaging desktop generico non sono ancora integrati nel bootstrap.'));
+    s=section('7. SDK, interoperabilità e desktop',[
+      'Nessun JSON manuale: il resolver deve ricavare le dipendenze dagli import e dai contratti. Il compilatore può essere compatto; librerie, adapter e output devono rimanere leggibili.',
+      'Prossimi passi: provider automatici, Files e Paths, effetti asincroni e bridge tipizzato, editor, SQLite e configuratore Mira. Le finestre WebView restano opzionali. Questi passi non sono ancora comandi disponibili.'
+    ]);
+    const sdkDoc=element('a','reference-source','Documentazione SDK e roadmap completa');sdkDoc.href='./design-notes.html#notebook-13';s.append(sdkDoc);
   }
 
   function render() {

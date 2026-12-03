@@ -1,5 +1,7 @@
 # Mira SDK — consolidamento 1 (sperimentale)
 
+Candidata 0.108.1 (PR #262); il pacchetto è disponibile solo dopo pubblicazione della release. [Architettura, decisioni, interoperabilità e roadmap](https://github.com/Spyryto/Mira/blob/main/docs/sdk-desktop.md) nel repository; [Mira Studio](https://spyryto.github.io/Mira/guide.html#/guide/quickstart) per la guida interattiva.
+
 ## Avvio in un minuto
 
 Scarica `mira-sdk-portable.zip` dalla [release SDK 0.108.1](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.108.1) ed estrailo in una cartella scrivibile.

@@ -146,7 +146,7 @@ copyFileSync(resolve(root,'lib/date/date-host.js'),resolve(destination,'date-hos
 
 // Publish the design notebook from the canonical Markdown documents. It uses a
 // deliberately small, escaped subset: headings, paragraphs and fenced code.
-const notebookPaths = ['docs/knowledge/trajectory.md', 'docs/core-library.md', 'docs/knowledge/README.md', 'docs/usage-index.md', 'docs/type-checker.md', 'docs/design-notes.md', 'docs/module-design.md', 'docs/decisions.md', 'docs/consolidation-089.md', 'docs/open-questions.md', 'docs/theme.md', 'docs/projection-editor.md', 'docs/ci.md'];
+const notebookPaths = ['docs/knowledge/trajectory.md', 'docs/core-library.md', 'docs/knowledge/README.md', 'docs/usage-index.md', 'docs/type-checker.md', 'docs/design-notes.md', 'docs/module-design.md', 'docs/decisions.md', 'docs/consolidation-089.md', 'docs/open-questions.md', 'docs/theme.md', 'docs/projection-editor.md', 'docs/ci.md', 'docs/sdk-desktop.md'];
 const notebook = notebookPaths.map((path,i) => '# NOTEBOOK_SECTION_'+i+'\n'+readFileSync(resolve(root,path),'utf8')).join('\n\n');
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const sections = [];
