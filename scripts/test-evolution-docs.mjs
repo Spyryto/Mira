@@ -152,6 +152,10 @@ try{
  const nestedDoc=staticDoc.locator(':scope > section.mira-doc-section');
  assert.equal(await nestedDoc.locator(':scope > h3').textContent(),'Struttura gerarchica');
  assert.equal(await nestedDoc.locator(':scope > .mira-doc-group > section > h4').textContent(),'Un componente riutilizzabile');
+ const staticTable=staticDoc.getByRole('table',{name:'Il modello statico di Mira Doc'});
+ assert.equal(await staticTable.locator('th[scope="col"]').count(),2);
+ assert.equal(await staticTable.locator('tbody tr').count(),3);
+ assert.equal(await staticTable.locator('tbody tr').last().locator('td').first().textContent(),'TableBlock');
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();

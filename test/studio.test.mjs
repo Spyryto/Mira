@@ -3169,3 +3169,35 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
   assert.equal(checked.ok,false,src);
  }
 });
+
+test('static Mira Doc tables: typed projection, escaped HTML, rectangularity and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const valid='result = render checked document: [(TableBlock: {caption:"<x>", headers:["A & B","C"], rows:[["<script>","ok"],["","2"]]})];';
+ const empty='result = render checked document: [(TableBlock: {caption:"Empty", headers:["A"], rows:[]})];';
+ const bad='result = render checked document: [(Section: {id:"x",heading:"X",blocks:[(Group: [(TableBlock: {caption:"Bad",headers:["A","B"],rows:[["one"]]})])]})];';
+ const noColumns='result = render checked document: [(TableBlock: {caption:"Bad",headers:[],rows:[]})];';
+ const projected=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ for(const [src,error] of [[header+valid,null],[header+empty,null],[header+bad,"Table row width differs from headers"],[header+noColumns,"Table requires at least one column"],[projected,null]]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));}
+  else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('<th scope="col">'));assert.ok(report.html.includes('<caption>'));assert.doesNotMatch(report.html,/<script\\b/);}
+  if(src===header+valid){assert.ok(report.html.includes('<caption>&lt;x&gt;</caption>'));assert.ok(report.html.includes('<th scope="col">A &amp; B</th>'));assert.ok(report.html.includes('<td>&lt;script&gt;</td>'));}
+  if(src===header+empty)assert.ok(report.html.includes('<tbody></tbody>'));
+  if(src===projected)assert.ok(report.html.includes('<td>TableBlock</td>'));
+ }
+ for(const src of [
+  'result = TableBlock: {caption:"X",headers:["A"],rows:[[1]]};',
+  'result = doc table: "X", rows: [{name:"Ada"}], columns:[{heading:"Bad",cell:{r | r ~ missing}}];',
+  'result = doc table: "X", rows: [{name:"Ada"}], columns:[{heading:"Bad",cell:{r | 1}}];'
+ ])for(const target of ['js','php']){
+  const checked=bridge.compile(header+src,target,docStaticManifest,false,modules,true);assert.equal(checked.ok,false,src);
+ }
+});

@@ -1,6 +1,20 @@
 # Real static document, evaluated only during the trusted build.
 import "lib/doc-static.mira";
 
+# The documentation describes its own actual static model.
+Doc Capability :: {component: Text, semantics: Text};
+
+capabilities ([Doc Capability]) = [
+  {component: "Section", semantics: "Gerarchia, ancore e indice"},
+  {component: "RichParagraph", semantics: "Enfasi, codice e riferimenti"},
+  {component: "TableBlock", semantics: "Tabella semantica da righe tipizzate"}
+];
+
+capability columns ([Doc Column (Doc Capability)]) = [
+  {heading: "Componente", cell: {r (Doc Capability) | r ~ component}},
+  {heading: "Responsabilità", cell: {r (Doc Capability) | r ~ semantics}}
+];
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -26,6 +40,7 @@ document ([Doc Block]) = [
     heading: "Struttura gerarchica",
     blocks: [
       Paragraph: "Una sezione contiene altri blocchi, compresi gruppi e sezioni.",
+      (doc table: "Il modello statico di Mira Doc", rows: capabilities, columns: capability columns),
       Group: [
         Section: {
           id: "composition",
