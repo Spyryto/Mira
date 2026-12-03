@@ -787,3 +787,29 @@ Vedi il documento [Proiezione strutturale, UX e dogfooding](projection-editor.md
 ## 30 novembre — Knowledge Graph, Core Library e astrazioni statiche
 
 Il [capitolo trasversale](knowledge/trajectory.md) ricostruisce il ciclo dal grafo scritto in Mira alla libreria nativa di liste/indici, allo Usage Index e ai tipi funzione, alias, firme separate, contratti GUI e vincoli generici. Integra le motivazioni, le alternative non adottate e i limiti del lavoro. Le PR 177–203 sono consultabili nell'Atlante e nei Percorsi; #203 rimane aperta alla fotografia. Non è una nuova versione del linguaggio.
+
+
+## 3 dicembre 2026 — comparabilità numerica e inferenza dei letterali
+
+Il caso reale `(length of: items) == 0` ha evidenziato la distinzione
+fra identità dei tipi, assegnabilità direzionale e comparabilità scalare.
+La [PR #258](https://github.com/Spyryto/Mira/pull/258) è integrata con CI
+verde. Abbiamo scelto di aggiungere una sola relazione statica, non di
+rendere Integer e Number unificabili: gli invarianti di collezioni,
+firme e identità nominali rimangono intatti. Non si proietta indiscriminatamente
+la rappresentazione numerica dei nominali, perché domini quali metri e
+secondi non devono diventare intercambiabili per effetto di un operatore.
+
+L'alternativa inizialmente discussa (inferire Integer per i letterali
+interi, Number per i frazionari) non è stata adottata: contraddice la
+policy intenzionale 0.53 e richiederebbe una decisione sulla propagazione
+del tipo attraverso liste, condizionali e inferenza polimorfica.
+I fatti numerici separati già consentono prove di integrità. Una futura
+revisione dovrà essere motivata e testata autonomamente, non essere un
+effetto collaterale della riparazione di ==.
+
+La soluzione riusa ScalarEq e l'emissione numerica 0.89.2; nessuna
+conversione runtime nuova. È un incremento circoscritto, non una
+generalizzazione del subtyping o del sistema dei vincoli. I dettagli,
+gli esempi positivi/negativi, i limiti e le prove CI sono nel
+[manuale del type checker](type-checker.md#compatibilita-numerica-pr258).
