@@ -1,7 +1,7 @@
 import {requirePortable} from './data-schema.mjs';
 
 // Contract is the compiler's canonical interface report, not a hand-written schema.
-function hostType(schema){
+export function hostType(schema){
   switch(schema.kind){
     case 'Number': case 'Text': case 'Boolean': return schema.kind;
     case 'List': return {list:hostType(schema.item)};

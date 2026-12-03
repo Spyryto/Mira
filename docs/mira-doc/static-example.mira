@@ -148,13 +148,18 @@ compiler graph (Doc Block) = GraphBlock: {
 };
 
 # One reusable program, two independent document occurrences.
-checkpoint island: caption (Text), initial: initial (Text) -> Doc Block =
+# Preserve half-slot arithmetic exactly, rather than rounding odd scenarios.
+checkpoint slots text: slots (Number) -> Text =
+  if ((slots % 1) == 0) then (doc whole text: slots)
+  else (doc join: [(doc whole text: (slots - 0.5)), ".5"]);
+
+checkpoint island: caption (Text), initial: config (Checkpoint Config) -> Doc Block =
   IslandBlock: {
     program: "checkpoint",
-    initial: initial,
+    initial: (doc encode checkpoint: config),
     caption: caption,
-    fallback: (doc join: [initial, " versioni: ",
-      (doc whole text: (checkpoint model slots: initial, elements: 10000)),
+    fallback: (doc join: [(config ~ versions), " versioni, ", (doc whole text: (config ~ elements)), " elementi: ",
+      (checkpoint slots text: (checkpoint config slots: config)),
       " slot logici (non byte di memoria)."])
   };
 
@@ -208,8 +213,8 @@ document ([Doc Block]) = [
             profile benchmark,
             compiler graph,
             Paragraph: "Le due istanze successive usano lo stesso programma compilato, ma conservano stati indipendenti.",
-            (checkpoint island: "Checkpoint A", initial: "10"),
-            (checkpoint island: "Checkpoint B", initial: "10000")
+            (checkpoint island: "Checkpoint A", initial: {elements: 10000, versions: "10"}),
+            (checkpoint island: "Checkpoint B", initial: {elements: 2000, versions: "10000"})
           ]
         }
       ]
