@@ -146,6 +146,14 @@ compiler graph (Doc Block) = GraphBlock: {
   source: "README.md, What this repository contains; docs/atlas.md, Viaggio del codice."
 };
 
+# One reusable program, two independent document occurrences.
+checkpoint island: caption (Text) -> Doc Block =
+  IslandBlock: {
+    program: "checkpoint",
+    caption: caption,
+    fallback: "100 versioni: 505000 slot logici (non byte di memoria)."
+  };
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -194,7 +202,10 @@ document ([Doc Block]) = [
             compiler flow,
             index decision,
             profile benchmark,
-            compiler graph
+            compiler graph,
+            Paragraph: "Le due istanze successive usano lo stesso programma compilato, ma conservano stati indipendenti.",
+            (checkpoint island: "Checkpoint A"),
+            (checkpoint island: "Checkpoint B")
           ]
         }
       ]

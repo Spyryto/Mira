@@ -37,6 +37,9 @@ Doc Graph Projection (T, R) := {
   caption: Text, graph: Graph (T, R), positions: [Doc Graph Position],
   nodeLabel: (T) -> Text, edgeLabel: (R) -> Text, note: Text, source: Text
 };
+# An island names a trusted precompiled program, never a URL or source string.
+# Each occurrence has its own GUI host; the fallback is ordinary escaped text.
+Doc Island Data := {program: Text, caption: Text, fallback: Text};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -50,6 +53,7 @@ Doc Block ::
   | FlowBlock (Doc Flow Data)
   | DecisionBlock (Doc Decision Data)
   | GraphBlock (Doc Graph Data)
+  | IslandBlock (Doc Island Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -336,6 +340,16 @@ render doc graph: data (Doc Graph Data), level: level (Number) -> Text =
     ]
   };
 
+render doc island: data (Doc Island Data), level: level (Number) -> Text =
+  doc join: [
+    "<article class=\"panel mira-doc-island\" data-doc-program=\"", (doc escape: (data ~ program)), "\">",
+    (doc heading: (data ~ caption), level: level),
+    "<p data-doc-fallback>", (doc escape: (data ~ fallback)), "</p>",
+    "<div data-doc-mount class=\"mira-atelier\" hidden aria-label=\"", (doc escape: (data ~ caption)), "\"></div>",
+    "<p data-doc-status role=\"status\" hidden></p>",
+    "</article>"
+  ];
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -354,6 +368,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
     flowBlock: {data | render doc flow: data, level: level},
     decisionBlock: {data | render doc decision: data, level: level},
     graphBlock: {data | render doc graph: data, level: level},
+    islandBlock: {data | render doc island: data, level: level},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -402,6 +417,7 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     flowBlock: {data | []},
     decisionBlock: {data | []},
     graphBlock: {data | []},
+    islandBlock: {data | []},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -445,6 +461,7 @@ doc toc block: block (Doc Block) -> Text =
     flowBlock: {data | ""},
     decisionBlock: {data | ""},
     graphBlock: {data | ""},
+    islandBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -542,6 +559,11 @@ doc graph errors: data (Doc Graph Data) -> [Text] =
                 then ["Graph layout requires edges to advance to a later row"] else []))))))
   };
 
+doc island errors: data (Doc Island Data) -> [Text] =
+  if (NOT (doc anchor allowed: (data ~ program))) then ["Island requires a valid program key"]
+  else (if (((data ~ caption) == "") OR ((data ~ fallback) == "")) then
+    ["Island requires caption and fallback"] else []);
+
 doc block data errors: block (Doc Block) -> [Text] =
   match: block {
     heading: {caption | []},
@@ -556,6 +578,7 @@ doc block data errors: block (Doc Block) -> [Text] =
     flowBlock: {data | doc flow errors: data},
     decisionBlock: {data | doc decision errors: data},
     graphBlock: {data | doc graph errors: data},
+    islandBlock: {data | doc island errors: data},
     section: {part | doc data list errors: (part ~ blocks)},
     group: {blocks | doc data list errors: blocks}
   };

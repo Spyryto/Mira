@@ -88,6 +88,23 @@ for(const [choice,expected] of [['10000','50005000'],['1','10000'],['10','55000'
 assert.ok(await page.locator('#checkpoint-status').isHidden());
 assert.equal(await page.locator('script[src$="compiler.js"]').count(),0,'Mira Doc must use the precompiled program');
 assert.equal(await page.locator('script[src$="checkpoint-program.js"]').count(),1);
+const islands=page.locator('#static-document .mira-doc-island');
+assert.equal(await islands.count(),2);
+const islandA=islands.nth(0),islandB=islands.nth(1);
+for(const island of [islandA,islandB]){
+ await island.locator('[data-doc-mount] select').waitFor();
+ assert.ok(await island.locator('[data-doc-fallback]').isHidden());
+ assert.ok(await island.locator('[data-doc-status]').isHidden());
+ assert.ok(await island.locator('p.mira-ui-text').filter({hasText:/^505000$/}).isVisible());
+}
+await islandA.locator('select').selectOption('10');
+await islandA.locator('p.mira-ui-text').filter({hasText:/^55000$/}).waitFor();
+assert.equal(await islandB.locator('select').inputValue(),'100');
+assert.ok(await islandB.locator('p.mira-ui-text').filter({hasText:/^505000$/}).isVisible());
+await islandB.locator('select').selectOption('1');
+await islandB.locator('p.mira-ui-text').filter({hasText:/^10000$/}).waitFor();
+assert.equal(await islandA.locator('select').inputValue(),'10');
+assert.equal(await checkpointSelect.inputValue(),'100');
 // Semantic inspector checks have their own lexical scope.
 {
 await page.setViewportSize({width:375,height:812});
@@ -129,6 +146,18 @@ const originalHref=await refChoice.getAttribute('href');
 await refChoice.click();
 assert.equal(new URL(page.url()).hash,originalHref);
 }
+// A failed program load must not erase the static content.
+const unavailableContext=await browser.newContext({viewport:{width:375,height:812}});
+try {
+ const unavailablePage=await unavailableContext.newPage();
+ await unavailablePage.route('**/checkpoint-program.js',route=>route.abort());
+ await unavailablePage.goto(origin+'mira-doc/');
+ const failed=unavailablePage.locator('#static-document .mira-doc-island').first();
+ await failed.locator('[data-doc-status]').waitFor({state:'visible'});
+ assert.match(await failed.locator('[data-doc-status]').textContent(),/Programma non disponibile/);
+ assert.ok(await failed.locator('[data-doc-fallback]').isVisible());
+ assert.ok(await failed.locator('[data-doc-mount]').isHidden());
+} finally { await unavailableContext.close(); }
 const specimenPlain=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
@@ -141,6 +170,14 @@ try{
  assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
  assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
  const staticDoc=plainDoc.locator('#static-document');
+ const staticIslands=staticDoc.locator('.mira-doc-island');
+ assert.equal(await staticIslands.count(),2);
+ for(const island of await staticIslands.all()){
+  assert.ok(await island.locator('[data-doc-fallback]').isVisible());
+  assert.match(await island.locator('[data-doc-fallback]').textContent(),/505000/);
+  assert.ok(await island.locator('[data-doc-mount]').isHidden());
+  assert.equal(await island.locator('select').count(),0);
+ }
  assert.equal(await staticDoc.locator(':scope > h3').textContent(),'Un documento è un valore');
  assert.equal(await staticDoc.locator('ul.summary > li').count(),3);
  assert.equal(await staticDoc.locator(':scope > pre code').textContent(),'result = 2 < 3;');
