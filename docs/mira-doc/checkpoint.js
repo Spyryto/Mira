@@ -3,18 +3,24 @@
 (() => {
  const islands=[...document.querySelectorAll('[data-doc-program]')];
  if(!islands.length)return;
- // Fixed sibling asset from the trusted build, never a URL from an island.
- const bundleUrl=new URL('checkpoint-program.js',document.currentScript.src).href;
- let bundle;
- function loadPrograms(){
-  if(!bundle)bundle=new Promise((resolve,reject)=>{
+ // Only the generated catalog can choose a local program asset.
+ const base=document.currentScript.src;
+ const catalog=globalThis.MiraDocCatalog;
+ const loads=new Map();
+ function loadProgram(key){
+  if(!catalog||!Object.hasOwn(catalog,key))return Promise.reject(Error('Programma non disponibile: '+key));
+  if(!loads.has(key))loads.set(key,new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=bundleUrl;
-   script.onload=()=>resolve(globalThis.MiraDocPrograms);
-   script.onerror=()=>reject(Error('Programma non disponibile: bundle delle isole'));
+   script.src=new URL(catalog[key],base).href;
+   script.onload=()=>{
+    const registered=globalThis.MiraDocPrograms?.[key];
+    if(typeof registered?.factory==='function')resolve(registered);
+    else reject(Error('Programma non disponibile: '+key));
+   };
+   script.onerror=()=>reject(Error('Programma non disponibile: '+key));
    document.head.append(script);
-  });
-  return bundle;
+  }));
+  return loads.get(key);
  }
  const started=new WeakSet();
  async function activate(island){
@@ -26,10 +32,8 @@
   started.add(island);
   function report(error){status.hidden=false;status.textContent='Laboratorio Mira: '+String(error?.message??error);}
   try{
-   const programs=await loadPrograms();
    const key=island.dataset.docProgram;
-   if(!programs||!Object.hasOwn(programs,key)||typeof programs[key]?.factory!=='function')throw Error('Programma non disponibile: '+key);
-   const registered=programs[key];
+   const registered=await loadProgram(key);
    const program=registered.factory();
    const initial=globalThis.MiraTypedData.decodeJson(island.dataset.docInitial,registered.schema);
    if(!program.accepts(initial))throw Error('Parametro iniziale non valido: '+key);

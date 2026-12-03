@@ -1,0 +1,12 @@
+# A second independently compiled program, using existing GUI constructors.
+import "lib/doc.mira";
+Note Config := {message: Text};
+note accepts: config (Note Config) -> Boolean = (config ~ message) != "";
+note component: config (Note Config) -> View (No State) =
+  state: false, view: {opened |
+    doc panel: [
+      checkbox: "Mostra la nota", checked: opened, update: {old, entered | entered},
+      text: (if (opened) then (config ~ message) else "Nota chiusa")
+    ]
+  };
+result (Doc Component (Note Config)) = {accepts: (note accepts: _), create: (note component: _)};

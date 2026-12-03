@@ -163,6 +163,14 @@ checkpoint island: caption (Text), initial: config (Checkpoint Config) -> Doc Bl
       " slot logici (non byte di memoria)."])
   };
 
+note island: message (Text) -> Doc Block =
+  IslandBlock: {
+    program: "note",
+    initial: (doc encode note: {message: message}),
+    caption: "Nota interattiva",
+    fallback: message
+  };
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -218,6 +226,14 @@ document ([Doc Block]) = [
           ]
         }
       ]
+    ]
+  },
+  Section: {
+    id: "independent-program",
+    heading: "Un secondo programma",
+    blocks: [
+      Paragraph: "Questa isola utilizza un asset distinto dal laboratorio checkpoint.",
+      (note island: "Ogni programma viene caricato soltanto quando serve.")
     ]
   }
 ];

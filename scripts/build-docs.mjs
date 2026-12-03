@@ -71,7 +71,7 @@ writeFileSync(resolve(usageDir,'index.html'),html('Mira Usage Index',renderUsage
 // Mira Doc specimen: checked, repository-owned reactive view. No browser compiler.
 const docSpecimen=resolve(dest,'mira-doc');
 mkdirSync(docSpecimen,{recursive:true});
-for(const file of ['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','inspector.js','inspector.mira','static-example.mira'])
+for(const file of ['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira'])
  copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
 const docLibrary=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
 writeFileSync(resolve(docSpecimen,'doc.mira'),docLibrary);
@@ -79,9 +79,10 @@ const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8
 const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
 const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
 const docEnvironment=createDocStaticEnvironment(usageContext.MiraStudioCompiler,[
- {key:'checkpoint',source:docSource,modules:docModules}
+ {key:'checkpoint',source:docSource,modules:docModules},
+ {key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules:docModules}
 ]);
-const {docStaticManifest,docStaticHost,islandBundle,programs}=docEnvironment;
+const {docStaticManifest,docStaticHost,catalog,catalogScript,bundles,programs}=docEnvironment;
 const semantic=usageContext.MiraStudioCompiler.semanticTokens(docSource,null,docModules);
 if(!semantic.ok)throw Error('Mira Doc semantic source: '+semantic.message);
 const semanticReport=JSON.parse(semantic.output);
@@ -105,8 +106,11 @@ const modelPage=readFileSync(specimenPath,'utf8');
 if(modelPage.split(modelMarker).length!==2)throw Error('Missing or duplicated model source marker');
 writeFileSync(specimenPath,modelPage.replace(modelMarker,()=>renderSemanticCode(checkpointModel,modelReport,{idPrefix:'checkpoint-model-code'})));
 writeFileSync(resolve(docSpecimen,'checkpoint-model-tokens.json'),JSON.stringify(modelReport,null,2)+'\n');
-writeFileSync(resolve(docSpecimen,'checkpoint-program.js'),islandBundle);
-writeFileSync(resolve(root,'dist/doc-checkpoint.php'),programs.checkpoint.php);
+writeFileSync(resolve(docSpecimen,'island-catalog.js'),catalogScript);
+for(const [key,asset] of Object.entries(catalog)){
+ writeFileSync(resolve(docSpecimen,asset),bundles[key]);
+ writeFileSync(resolve(root,'dist/doc-'+key+'.php'),programs[key].php);
+}
 const inspectorSource=readFileSync(resolve(root,'docs/mira-doc/inspector.mira'),'utf8');
 const inspectorJs=usageContext.MiraStudioCompiler.compile(inspectorSource,'js',null,false,docModules,true);
 const inspectorPhp=usageContext.MiraStudioCompiler.compile(inspectorSource,'php',null,false,docModules,true);

@@ -3103,7 +3103,8 @@ async function docEnvironment(){
   const model=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
   const library=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
   const source=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
-  docEnv=createDocStaticEnvironment(bridge,[{key:'checkpoint',source,modules:JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model})}]);
+  const modules=JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model});
+  docEnv=createDocStaticEnvironment(bridge,[{key:'checkpoint',source,modules},{key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules}]);
  }
  return docEnv;
 }
@@ -3436,10 +3437,10 @@ test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP 
   else{
    assert.deepEqual(report.errors,[]);assert.equal(report.html.split('data-doc-program="checkpoint"').length-1,2);
    assert.doesNotMatch(report.html,/<script\b/);
-   assert.equal(report.islands.length,2);
+   assert.equal(report.islands.length,src===example?3:2);
   }
   if(src===valid)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'<choice> & "data"'},{program:'checkpoint',initial:'<choice> & "data"'}]);
-  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial)})),[{program:'checkpoint',initial:{elements:10000,versions:'10'}},{program:'checkpoint',initial:{elements:2000,versions:'10000'}}]);
+  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial)})),[{program:'checkpoint',initial:{elements:10000,versions:'10'}},{program:'checkpoint',initial:{elements:2000,versions:'10000'}},{program:'note',initial:{message:'Ogni programma viene caricato soltanto quando serve.'}}]);
   if(error)assert.deepEqual(report.islands,[]);
   if(src===valid)for(const expected of ['data-doc-initial="&lt;choice&gt; &amp; &quot;data&quot;"','<h3>&lt;lab&gt;</h3>','<p data-doc-fallback>&lt;script&gt; &amp; data</p>','data-doc-mount class="mira-atelier" hidden aria-label="&lt;lab&gt;"','data-doc-status role="status" hidden'])assert.ok(report.html.includes(expected),expected);
  }
@@ -3504,7 +3505,12 @@ test('Mira Doc component registry derives independent encoder contracts and chec
  assert.throws(()=>validateDocIslands(env,[{program:'demo-card',initial:JSON.stringify({...second,enabled:false})}]),/Invalid Mira Doc island initial parameter/);
  assert.throws(()=>validateDocIslands(env,[{program:'unknown',initial:secondWire}]),/Unregistered Mira Doc island program/);
  const context={TextEncoder};
- runInNewContext(env.codecSource+'\n'+env.islandBundle,context,{timeout:2000});
+ runInNewContext(env.codecSource+'\n'+env.catalogScript,context,{timeout:2000});
+ assert.deepEqual(Object.keys(context.MiraDocPrograms),[]);
+ assert.deepEqual(JSON.parse(JSON.stringify(context.MiraDocCatalog)),{checkpoint:'island-checkpoint.js','demo-card':'island-demo-card.js'});
+ runInNewContext(env.bundles['demo-card'],context,{timeout:2000});
+ assert.deepEqual(Object.keys(context.MiraDocPrograms),['demo-card']);
+ runInNewContext(env.bundles.checkpoint,context,{timeout:2000});
  const registration=context.MiraDocPrograms['demo-card'];
  const view=registration.factory().create(context.MiraTypedData.decodeJson(secondWire,registration.schema));
  assert.equal(view.type,'title');assert.equal(view.text,'Ada <&>');

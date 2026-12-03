@@ -83,17 +83,22 @@ export function createDocStaticEnvironment(bridge,entries){
   phpHost+='$GLOBALS["__miraHost"]['+phpString(selector)+']=static fn(mixed $value):string=>\\Mira\\TypedData\\encodeJson($value,json_decode('+phpString(JSON.stringify(schema))+',true,512,JSON_THROW_ON_ERROR));\n';
   programs[entry.key]={schema,selector,js:js.output,php:php.output};
  }
- // Fixed registry of trusted, already compiled programs. No runtime source input.
- const islandBundle='globalThis.MiraDocPrograms = Object.freeze({'+Object.entries(programs).map(([key,p])=>
-  JSON.stringify(key)+':Object.freeze({schema:'+JSON.stringify(p.schema)+',factory:function(){\n'+p.js+'\nreturn result;\n}})'
- ).join(',\n')+'});\n';
- return {docStaticManifest:JSON.stringify(manifest),docStaticHost:Object.freeze(adapters),docStaticPhpHost:phpHost,programs,codecSource,islandBundle};
+ // A small generated catalog contains only keys and fixed relative assets.
+ // Each independent asset registers exactly its own checked program.
+ const catalog=Object.create(null),bundles=Object.create(null);
+ for(const [key,p] of Object.entries(programs)){
+  const asset='island-'+key+'.js';
+  catalog[key]=asset;
+  bundles[key]='globalThis.MiraDocPrograms['+JSON.stringify(key)+']=Object.freeze({schema:'+JSON.stringify(p.schema)+',factory:function(){\n'+p.js+'\nreturn result;\n}});\n';
+ }
+ const catalogScript='globalThis.MiraDocPrograms=Object.create(null);\nglobalThis.MiraDocCatalog=Object.freeze('+JSON.stringify(catalog)+');\n';
+ return {docStaticManifest:JSON.stringify(manifest),docStaticHost:Object.freeze(adapters),docStaticPhpHost:phpHost,programs,codecSource,catalog,catalogScript,bundles};
 }
 
 // One validation path for every registered component, with bounded wire data.
 export function validateDocIslands(environment,references){
  if(!Array.isArray(references))throw Error('Missing document island references');
- runInNewContext(environment.codecSource+'\n'+environment.islandBundle+
+ runInNewContext(environment.codecSource+'\n'+environment.catalogScript+Object.values(environment.bundles).join('\n')+
  'for(const ref of islandReferences){\n'+
  ' if(!Object.hasOwn(MiraDocPrograms,ref.program))throw Error("Unregistered Mira Doc island program: "+ref.program);\n'+
  ' const registered=MiraDocPrograms[ref.program];\n'+
