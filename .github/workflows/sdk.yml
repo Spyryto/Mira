@@ -78,4 +78,6 @@ jobs:
             echo "Release already exists; immutable version retained."
             exit 0
           fi
+          # One portable download: launchers, bootstraps, local JSON and checksum.
+          python3 -m zipfile -c sdk/mira-sdk-portable.zip sdk/mira sdk/mira.cmd sdk/mira.js sdk/mira.php sdk/mira-sdk.json sdk/mira-sdk.json.sha256
           gh release create "$TAG" sdk/* --target "$GITHUB_SHA" --title "Mira SDK $TAG" --notes "Verified Node/PHP console and browser GUI bootstrap SDK."

@@ -365,7 +365,7 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy, opti
 
   function quickstart(){
     const q=dataset.quickstart;
-    root.append(back(),heading('Quickstart · Dal codice all’app','Giro 0 · Impara, esegui, esporta e pubblica con Mira '+q.version));
+    root.append(back(),heading('Quickstart · Dal codice all’app','Impara, esegui, esporta e pubblica con Mira '+q.version));
     const section=(title,paragraphs)=>{
       const s=element('section','reference-list-item');
       s.append(element('h3','',title));
@@ -391,19 +391,19 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy, opti
     s.append(link('Valori','feature/values'),element('span','',' · '),link('Operatori aritmetici','feature/arithmetic'));
     s=section('2. Installa il bootstrap sul PC',[
       'Scegli Node 22+ oppure PHP CLI 8.3+ con OpenSSL e HTTPS streams. Non servono Haxe, npm o Composer. Il download usa una release versionata e verifica SHA-256. Dopo l’installazione puoi lavorare offline.',
-      'Scarica uno dei due script e conservalo in una cartella. Apri il terminale in quella cartella.'
+      'Scarica mira-sdk-portable.zip, estrailo in una cartella scrivibile e aggiungi quella cartella al PATH utente se vuoi usare mira da ogni progetto. Il launcher sceglie Node o PHP; non modifica il PATH automaticamente.'
     ]);
     const release='https://github.com/Spyryto/Mira/releases/tag/sdk-v'+q.version;
     const a=element('a','reference-source','Release SDK '+q.version);a.href=release;s.append(a);
-    code(s,'node mira.js install\nphp mira.php install','shell');
-    s.append(element('p','','Esegui uno solo dei due comandi. Copia la cartella quickstart dalla cache indicata da info in una cartella scrivibile. Contiene hello.mira, counter.mira e lib/gui.mira. Porta con te anche il bootstrap o usa il suo percorso assoluto. Sostituisci hello.mira con il file salvato da Cozy se hai modificato l’esempio.'));
-    code(s,'node mira.js info\nphp mira.php info','shell');
+    code(s,'mira doctor\nmira install\nmira new hello hello.mira\nmira new gui App.mira','shell');
+    s.append(element('p','','Con il launcher sul PATH non serve digitare il percorso del compilatore. Senza PATH usa mira.cmd (Windows) o ./mira (Linux/macOS) nella cartella estratta. L’archivio adiacente viene installato offline, senza configurare JSON. MIRA_RUNTIME può forzare node o php.'));
+    code(s,'mira info','shell');
     s=section('3. Esegui e compila fuori da Cozy',[
-      'Apri il terminale nella cartella quickstart. Negli esempi il bootstrap è nella stessa cartella. run compila e avvia il risultato; build salva il programma generato. Il target di default è quello dell’host.',
+      'Apri il terminale nella tua cartella di progetto. run compila e avvia il risultato; build salva il programma generato. Il target di default è quello del runtime scelto.',
       'Per eseguire il codice PHP serve PHP; per eseguire il JavaScript console serve Node. Entrambi i compilatori possono generare entrambi i target.'
     ]);
-    code(s,'node mira.js run hello.mira\nnode mira.js build hello.mira php\nphp hello.php','shell');
-    code(s,'php mira.php run hello.mira\nphp mira.php build hello.mira js\nnode hello.mjs','shell');
+    code(s,'mira run hello.mira\nmira build hello.mira php\nphp hello.php','shell');
+    code(s,'mira build hello.mira js\nnode hello.mjs','shell');
     s=section('4. Una GUI reattiva',[
       'counter è una funzione che riceve n e costruisce una colonna con titolo, testo e pulsante. update riceve il vecchio stato e ne restituisce uno nuovo. state inizializza il contatore a zero; render lo mostra.',
       'Prova nell’editor e usa Anteprima UI: premi +1 più volte. Poi modifica il blocco in old + 2.'
@@ -411,15 +411,15 @@ export function mountReference(root, dataset, onOpenExample, onOpenIdeCopy, opti
     code(s,q.counter);open(s,'sdk-counter');
     s.append(link('API GUI','guide/native/GUI'));
     s=section('5. Da dove arriva lib/gui.mira?',[
-      'È un file di normali funzioni Mira, non una parola magica. Cozy incorpora una copia nel compilatore; nella CLI l’import fisico è relativo al file di ingresso. Il quickstart installato contiene il vero file nella directory lib. Ecco il suo contenuto, generato dal sorgente della stessa build.'
+      'È un file di normali funzioni Mira. L’SDK risolve import fisici lib/ prima nel progetto e poi nella libreria installata della versione corrente. Non devi copiarla. Ecco il sorgente della stessa build.'
     ]);
     const details=element('details','');details.append(element('summary','','Apri lib/gui.mira'));code(details,q.gui);s.append(details);
     s=section('6. Avvia e pubblica la GUI',[
-      'Usa uno dei due server locali e apri nel browser http://127.0.0.1:8765/. Non serve Cozy. Premi Ctrl+C nel terminale per terminare. Per ritrovare la tua GUI fuori da Cozy, salva il sorgente come counter.mira nella cartella quickstart, accanto a lib.',
+      'Avvia il server locale e apri nel browser http://127.0.0.1:8765/. Premi Ctrl+C per terminare. Salva il sorgente modificato come App.mira nella tua cartella.',
       'web genera una cartella con index.html, app.js e ui-host.js. Pubblica questi tre file insieme su un hosting statico. Non è necessario un backend per questo contatore.'
     ]);
-    code(s,'node mira.js serve counter.mira\nphp mira.php serve counter.mira','shell');
-    code(s,'node mira.js web counter.mira site\n# oppure: php mira.php web counter.mira site','shell');
+    code(s,'mira serve App.mira','shell');
+    code(s,'mira web App.mira site','shell');
     s.append(element('p','','Esercizio: modifica il titolo, aggiungi un secondo pulsante e ripubblica in una nuova cartella. Hai chiuso il primo giro della spirale.'));
     root.append(element('p','reference-note','Limiti: questo SDK iniziale supporta log e GUI base. Filesystem, HTTP, progetti checked e packaging desktop generico non sono ancora integrati nel bootstrap.'));
   }

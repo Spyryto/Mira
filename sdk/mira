@@ -1,0 +1,20 @@
+#!/bin/sh
+# Keep the bootstrap beside this launcher, not beside each user's project.
+# Do not change the working directory: relative source paths belong to the caller.
+here=$(CDPATH= cd -P "$(dirname "$0")" && pwd) || exit 1
+node_ok() { command -v node >/dev/null 2>&1 && node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 22 ? 0 : 1)" >/dev/null 2>&1; }
+php_ok() { command -v php >/dev/null 2>&1 && php -r "exit(PHP_VERSION_ID >= 80300 && function_exists('proc_open') ? 0 : 1);" >/dev/null 2>&1; }
+case "${MIRA_RUNTIME:-auto}" in
+  auto)
+    if node_ok; then exec node "$here/mira.js" "$@"; fi
+    if php_ok; then exec php "$here/mira.php" "$@"; fi
+    echo "Mira needs Node 22+ or PHP CLI 8.3+ with proc_open." >&2 ;;
+  node)
+    if node_ok; then exec node "$here/mira.js" "$@"; fi
+    echo "MIRA_RUNTIME=node requires Node 22+." >&2 ;;
+  php)
+    if php_ok; then exec php "$here/mira.php" "$@"; fi
+    echo "MIRA_RUNTIME=php requires PHP CLI 8.3+ with proc_open." >&2 ;;
+  *) echo "MIRA_RUNTIME must be auto, node or php." >&2 ;;
+esac
+exit 1
