@@ -68,7 +68,11 @@ await page.locator('a[href="mira-doc/"]').click();
 await page.locator('h1').filter({hasText:'Mira Doc'}).waitFor();
 for(const width of [375,1152]){
  await page.setViewportSize({width,height:812});
- assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mira Doc horizontal overflow '+width);
+ const layout=await page.evaluate(()=>({
+  viewport:innerWidth, documentWidth:document.documentElement.scrollWidth,
+  outside:[...document.querySelectorAll('main, .mira-doc-group, .mira-doc-section, figure, .table-wrap, .mira-doc-graph svg')].map(e=>({tag:e.tagName,class:e.getAttribute('class'),right:Math.round(e.getBoundingClientRect().right),width:Math.round(e.getBoundingClientRect().width)})).filter(e=>e.right>innerWidth+1)
+ }));
+ assert.ok(layout.documentWidth<=layout.viewport,'Mira Doc horizontal overflow '+width+' '+JSON.stringify(layout));
 }
 assert.equal(await page.locator('#componenti .summary li').count(),4);
 const checkpointView=page.locator('#checkpoint-view');
@@ -193,6 +197,8 @@ try{
  assert.deepEqual(await graph.getByRole('table',{name:'Relazioni dirette'}).locator('tbody tr').evaluateAll(rows=>rows.slice(-2).map(r=>Array.from(r.cells,c=>c.textContent))),[['ast','js','target JavaScript','ast-js'],['ast','php','target PHP','ast-php']]);
  assert.equal(await graph.getByRole('table',{name:'Nodi'}).locator('tbody tr').count(),7);
  assert.equal(await graph.locator('svg').getAttribute('aria-hidden'),'true');
+ assert.ok(await graph.evaluate(e=>[...e.querySelectorAll('.table-wrap,svg')].every(child=>child.getBoundingClientRect().right<=e.getBoundingClientRect().right+1)),'Graph children must fit their figure; wide tables scroll locally');
+ assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Static document must fit mobile viewport without JavaScript');
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();

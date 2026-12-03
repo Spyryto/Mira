@@ -12,7 +12,10 @@
 .doc-specimen { --doc-gap: 1rem; }
 .doc-specimen h2 { margin-top: 2rem; }
 .doc-specimen .mira-doc-section { margin-block:1.25rem; }
-.doc-specimen .mira-doc-group { display:grid; gap:var(--doc-gap); min-width:0; }
+.doc-specimen .mira-doc-group { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--doc-gap); min-width:0; }
+/* Keep intrinsic table widths inside their own scrolling wrapper, not the page. */
+.doc-specimen .mira-doc-group > *, .doc-specimen .mira-doc-graph, .doc-specimen .table-wrap { min-width:0; max-width:100%; }
+.doc-specimen .mira-doc-graph svg { max-width:100%; }
 .doc-specimen .mira-doc-toc ol { padding-inline-start:1.35rem; }
 .doc-specimen .mira-doc-toc a { overflow-wrap:anywhere; }
 .doc-specimen .mira-doc-section { scroll-margin-block:2rem; }
