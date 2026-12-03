@@ -108,6 +108,30 @@ profile benchmark (Doc Block) = doc benchmark: {
   source: "docs/performance.md, Primo campione CI (0.80); Studio PWA, run 45903729632."
 };
 
+# A small, curated projection of the architecture diagram in README.md.
+compiler graph (Doc Block) = GraphBlock: {
+  caption: "Dal lexer al codice emesso",
+  nodes: [
+    {id: "lexer", label: "Lexer", column: 1, row: 0},
+    {id: "definitions", label: "DefinitionParser", column: 1, row: 1},
+    {id: "symbols", label: "Symbols", column: 1, row: 2},
+    {id: "expressions", label: "ExpressionParser", column: 1, row: 3},
+    {id: "ast", label: "AST canonico", column: 1, row: 4},
+    {id: "js", label: "JsEmitter", column: 0, row: 5},
+    {id: "php", label: "PhpEmitter", column: 2, row: 5}
+  ],
+  edges: [
+    {sourceId: "lexer", targetId: "definitions", label: "token e posizioni"},
+    {sourceId: "definitions", targetId: "symbols", label: "dichiarazioni"},
+    {sourceId: "symbols", targetId: "expressions", label: "nomi e firme"},
+    {sourceId: "expressions", targetId: "ast", label: "risoluzione con SelectorResolver"},
+    {sourceId: "ast", targetId: "js", label: "target JavaScript"},
+    {sourceId: "ast", targetId: "php", label: "target PHP"}
+  ],
+  note: "Schema semplificato, non grafo degli import né trace effettivo. Il passaggio opzionale TypeChecker e le trasformazioni checked prima dell'emissione non sono disegnati.",
+  source: "README.md, What this repository contains; docs/atlas.md, Viaggio del codice."
+};
+
 document ([Doc Block]) = [
   Heading: "Un documento è un valore",
   Paragraph: "Il modello tipizzato precede la presentazione: nessun HTML raw nei dati.",
@@ -155,7 +179,8 @@ document ([Doc Block]) = [
             checkpoint chart,
             compiler flow,
             index decision,
-            profile benchmark
+            profile benchmark,
+            compiler graph
           ]
         }
       ]

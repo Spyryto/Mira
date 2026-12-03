@@ -185,6 +185,14 @@ try{
  assert.equal(await staticDoc.getByText('Metodo: Progetto sintetico a diamante con 66 moduli. Campioni singoli (non mediane) per JS e PHP.',{exact:true}).count(),1);
  assert.equal(await staticDoc.getByText(/Limiti: Campione esplorativo:/).count(),1);
  assert.equal(await staticDoc.getByText(/Fonte: docs\/performance.md, Primo campione CI/).count(),1);
+ const graph=staticDoc.locator('figure.mira-doc-graph');
+ assert.equal(await graph.count(),1);
+ assert.equal(await graph.locator('svg g').count(),7);
+ assert.equal(await graph.locator('svg path').count(),6);
+ assert.equal(await graph.locator('svg').getAttribute('viewBox'),'0 0 600 468');
+ assert.deepEqual(await graph.getByRole('table',{name:'Relazioni dirette'}).locator('tbody tr').evaluateAll(rows=>rows.slice(-2).map(r=>Array.from(r.cells,c=>c.textContent))),[['ast','js','target JavaScript'],['ast','php','target PHP']]);
+ assert.equal(await graph.getByRole('table',{name:'Nodi'}).locator('tbody tr').count(),7);
+ assert.equal(await graph.locator('svg').getAttribute('aria-hidden'),'true');
  assert.equal(await staticDoc.locator('script').count(),0);
  assert.ok(await staticDoc.isVisible());
  await plainDoc.locator('#semantic-source summary').click();

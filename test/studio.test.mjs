@@ -3349,3 +3349,44 @@ test('static Mira Doc benchmark is a composition, preserving child validation an
  }
  for(const src of [valid.replace('limitations:"<limits>"','limitations:1'),valid.replace(',source:"<source>"',''),valid.replace('(Paragraph: "<script>")','1')])for(const target of ['js','php'])assert.equal(bridge.compile(header+src,target,docStaticManifest,false,modules,true).ok,false);
 });
+
+test('static Mira Doc graph: layered geometry, local identity, accessible tables and JS/PHP parity',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await import('../scripts/doc-static-host.mjs');
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; ';
+ const node=(id,label,column,row)=>'{id:'+JSON.stringify(id)+',label:'+JSON.stringify(label)+',column:'+column+',row:'+row+'}';
+ const edge=(from,to,label)=>'{sourceId:'+JSON.stringify(from)+',targetId:'+JSON.stringify(to)+',label:'+JSON.stringify(label)+'}';
+ const graph=(nodes,edges)=>header+'result = render checked document: [(GraphBlock: {caption:"<graph>",nodes:['+nodes.join(',')+'],edges:['+edges.join(',')+'],note:"<note>",source:"<source>"})];';
+ const a=node('a','<script>',1,0),b=node('b','B & C',0,1),c=node('c','C',2,1);
+ const valid=graph([a,b,c],[edge('a','b','<edge>'),edge('a','c','second')]);
+ const single=graph([a],[]);
+ const example=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
+ const cases=[
+  [valid,null],[single,null],
+  [graph([],[]),'Graph requires at least one node'],
+  [graph([a,node('a','dup',0,1)],[]),'Graph node IDs must be unique'],
+  [graph([a,node('b','dup',1,0)],[]),'Graph grid positions must be unique'],
+  [graph([node('bad id','x',1,0)],[]),'Graph node requires a valid ID'],
+  [graph([node('a','x',3,0)],[]),'Graph node requires a valid ID'],
+  [graph([node('a','x',1,0.5)],[]),'Graph node requires a valid ID'],
+  [graph([a,b],[edge('a','missing','bad')]),'Graph edge must reference existing nodes'],
+  [graph([a,b],[edge('b','a','backward')]),'Graph edge must reference existing nodes'],
+  [graph([a],[edge('a','a','self')]),'Graph edge must reference existing nodes'],
+  [example,null]
+ ];
+ for(const [src,error] of cases){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=spawnSync('php',['-r',program],{encoding:'utf8',timeout:5000});
+  assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.some(e=>e.startsWith(error)),JSON.stringify(report.errors));}
+  else {assert.deepEqual(report.errors,[]);assert.ok(report.html.includes('class="mira-doc-graph"'));assert.doesNotMatch(report.html,/<script\b/);}
+  if(src===valid)for(const expected of ['viewBox="0 0 600 148"','M 300 56 L 100 82 L 100 92','M 300 56 L 500 82 L 500 92','<td>a</td><td>&lt;script&gt;</td>','<td>a</td><td>b</td><td>&lt;edge&gt;</td>','B &amp; C','&lt;note&gt;','&lt;source&gt;'])assert.ok(report.html.includes(expected),expected);
+  if(src===single)assert.ok(report.html.includes('<tbody></tbody>'));
+  if(src===example)assert.ok(report.html.includes('<td>ast</td><td>js</td><td>target JavaScript</td>'));
+ }
+ for(const src of [graph([a.replace('column:1','column:"1"')],[]),graph([a],[edge('a','a','x').replace('label:"x"','label:1')])])for(const target of ['js','php'])assert.equal(bridge.compile(src,target,docStaticManifest,false,modules,true).ok,false);
+});

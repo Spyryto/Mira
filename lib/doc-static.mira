@@ -28,6 +28,10 @@ Doc Decision Data := {
   caption: Text, state: Text, problem: Text, choice: Text, rationale: Text,
   alternatives: [Doc Decision Alternative], tradeoffs: [Text], source: Text
 };
+# Small layered directed diagrams: geometry is explicit, relations use stable local IDs.
+Doc Graph Node := {id: Text, label: Text, column: Number, row: Number};
+Doc Graph Edge := {sourceId: Text, targetId: Text, label: Text};
+Doc Graph Data := {caption: Text, nodes: [Doc Graph Node], edges: [Doc Graph Edge], note: Text, source: Text};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -40,6 +44,7 @@ Doc Block ::
   | ChartBlock (Doc Chart Data)
   | FlowBlock (Doc Flow Data)
   | DecisionBlock (Doc Decision Data)
+  | GraphBlock (Doc Graph Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -237,6 +242,72 @@ render doc decision: data (Doc Decision Data), level: level (Number) -> Text =
     "</dl></article>"
   ];
 
+# Render only checked graphs. Grid geometry is bounded and numeric.
+doc graph x: node (Doc Graph Node) -> Number = 100 + (node ~ column) * 200;
+doc graph y: node (Doc Graph Node) -> Number = 12 + (node ~ row) * 80;
+
+doc graph node: id (Text), in: nodes ([Doc Graph Node]) -> Doc Graph Node =
+  fold: nodes, with: {found (Doc Graph Node), node (Doc Graph Node) |
+    if ((node ~ id) == id) then node else found
+  }, from: {id: "", label: "", column: 0, row: 0};
+
+render graph node: node (Doc Graph Node) -> Text =
+  () >> {|
+    x = doc graph x: node;
+    y = doc graph y: node;
+    doc join: [
+      "<g><rect x=\"", (doc whole text: (x - 90)), "\" y=\"", (doc whole text: y),
+      "\" width=\"180\" height=\"44\" rx=\"6\" fill=\"var(--paper)\" stroke=\"var(--line)\"/>",
+      "<text x=\"", (doc whole text: x), "\" y=\"", (doc whole text: (y + 27)),
+      "\" text-anchor=\"middle\" font-size=\"14\" fill=\"currentColor\">",
+      (doc escape: (node ~ label)), "</text></g>"
+    ]
+  };
+
+render graph edge: edge (Doc Graph Edge), nodes: nodes ([Doc Graph Node]) -> Text =
+  () >> {|
+    start = doc graph node: (edge ~ sourceId), in: nodes;
+    target = doc graph node: (edge ~ targetId), in: nodes;
+    x = doc graph x: target;
+    y = doc graph y: target;
+    doc join: [
+      "<path d=\"M ", (doc whole text: (doc graph x: start)), " ",
+      (doc whole text: ((doc graph y: start) + 44)), " L ",
+      (doc whole text: x), " ", (doc whole text: (y - 10)),
+      " L ", (doc whole text: x), " ", (doc whole text: y),
+      " M ", (doc whole text: (x - 5)), " ", (doc whole text: (y - 7)),
+      " L ", (doc whole text: x), " ", (doc whole text: y),
+      " L ", (doc whole text: (x + 5)), " ", (doc whole text: (y - 7)),
+      "\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/>"
+    ]
+  };
+
+render doc graph: graph (Doc Graph Data), level: level (Number) -> Text =
+  () >> {|
+    nodes = graph ~ nodes;
+    edges = graph ~ edges;
+    last = fold: nodes, with: {max (Number), node (Doc Graph Node) |
+      if ((node ~ row) > max) then (node ~ row) else max
+    }, from: 0;
+    node table (Doc Table Data) = {
+      caption: "Nodi", headers: ["ID", "Etichetta"],
+      rows: (collect: nodes, with: {node | [(node ~ id), (node ~ label)]})
+    };
+    edge table (Doc Table Data) = {
+      caption: "Relazioni dirette", headers: ["Da", "A", "Relazione"],
+      rows: (collect: edges, with: {edge | [(edge ~ sourceId), (edge ~ targetId), (edge ~ label)]})
+    };
+    doc join: [
+      "<figure class=\"mira-doc-graph\">", (doc heading: (graph ~ caption), level: level),
+      "<svg viewBox=\"0 0 600 ", (doc whole text: (last * 80 + 68)), "\" aria-hidden=\"true\" focusable=\"false\">",
+      (doc join: (collect: edges, with: {edge | render graph edge: edge, nodes: nodes})),
+      (doc join: (collect: nodes, with: (render graph node: _))), "</svg>",
+      (render doc table: node table), (render doc table: edge table),
+      "<figcaption>", (doc escape: (graph ~ note)), " <small>",
+      (doc escape: (graph ~ source)), "</small></figcaption></figure>"
+    ]
+  };
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -254,6 +325,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
     chartBlock: {data | render doc chart: data, level: level},
     flowBlock: {data | render doc flow: data, level: level},
     decisionBlock: {data | render doc decision: data, level: level},
+    graphBlock: {data | render doc graph: data, level: level},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -301,6 +373,7 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     chartBlock: {data | []},
     flowBlock: {data | []},
     decisionBlock: {data | []},
+    graphBlock: {data | []},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -343,6 +416,7 @@ doc toc block: block (Doc Block) -> Text =
     chartBlock: {data | ""},
     flowBlock: {data | ""},
     decisionBlock: {data | ""},
+    graphBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -402,6 +476,39 @@ doc decision errors: data (Doc Decision Data) -> [Text] =
       then ["Decision alternative requires label and reason"]
       else (if (any: (data ~ tradeoffs), satisfies: {item | item == ""}) then ["Decision tradeoff must not be empty"] else [])));
 
+doc graph node count: id (Text), in: nodes ([Doc Graph Node]) -> Number =
+  length of: (select: nodes, with: {node | (node ~ id) == id});
+
+doc graph slot count: node (Doc Graph Node), in: nodes ([Doc Graph Node]) -> Number =
+  length of: (select: nodes, with: {other |
+    ((node ~ column) == (other ~ column)) AND ((node ~ row) == (other ~ row))
+  });
+
+doc graph node valid: node (Doc Graph Node) -> Boolean =
+  (doc anchor allowed: (node ~ id)) AND ((node ~ label) != "") AND
+  (doc count allowed: (node ~ column)) AND (doc count allowed: (node ~ row)) AND
+  ((node ~ column) <= 2) AND ((node ~ row) <= 5);
+
+doc graph edge valid: edge (Doc Graph Edge), nodes: nodes ([Doc Graph Node]) -> Boolean =
+  ((doc graph node count: (edge ~ sourceId), in: nodes) == 1) AND
+  ((doc graph node count: (edge ~ targetId), in: nodes) == 1) AND
+  (((doc graph node: (edge ~ sourceId), in: nodes) ~ row) <
+   ((doc graph node: (edge ~ targetId), in: nodes) ~ row));
+
+doc graph errors: graph (Doc Graph Data) -> [Text] =
+  () >> {|
+    nodes = graph ~ nodes;
+    if ((length of: nodes) < 1) then ["Graph requires at least one node"]
+    else (if (any: nodes, satisfies: {node | NOT (doc graph node valid: node)})
+      then ["Graph node requires a valid ID, label and integer grid position (column 0..2, row 0..5)"]
+      else (if (any: nodes, satisfies: {node | (doc graph node count: (node ~ id), in: nodes) > 1})
+        then ["Graph node IDs must be unique"]
+        else (if (any: nodes, satisfies: {node | (doc graph slot count: node, in: nodes) > 1})
+          then ["Graph grid positions must be unique"]
+          else (if (any: (graph ~ edges), satisfies: {edge | NOT (doc graph edge valid: edge, nodes: nodes)})
+            then ["Graph edge must reference existing nodes and advance to a later row"] else []))))
+  };
+
 doc block data errors: block (Doc Block) -> [Text] =
   match: block {
     heading: {caption | []},
@@ -415,6 +522,7 @@ doc block data errors: block (Doc Block) -> [Text] =
     chartBlock: {data | doc chart errors: data},
     flowBlock: {data | doc flow errors: data},
     decisionBlock: {data | doc decision errors: data},
+    graphBlock: {data | doc graph errors: data},
     section: {part | doc data list errors: (part ~ blocks)},
     group: {blocks | doc data list errors: blocks}
   };
