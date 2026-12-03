@@ -2,7 +2,7 @@
 export const docStaticManifest=JSON.stringify({
  selectors:['doc join:','doc escape:'],
  types:{
-  'doc join:':{parameters:['[Text]'],result:'Text'},
+  'doc join:':{parameters:[{list:'Text'}],result:'Text'},
   'doc escape:':{parameters:['Text'],result:'Text'}
  }
 });
