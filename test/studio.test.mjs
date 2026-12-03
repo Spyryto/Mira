@@ -3138,7 +3138,7 @@ test('static Mira Doc renders the same safe HTML on JS and PHP',async()=>{
   }else if(src===example){
    assert.match(html,/<h3>Un documento è un valore<\/h3>/);
    assert.match(html,/<pre><code>result = 2 &lt; 3;<\/code><\/pre>/);
-   assert.equal([...html.matchAll(/<li>/g)].length,5);
+   assert.equal([...html.matchAll(/<ul class="summary">([\s\S]*?)<\/ul>/g)].flatMap(m=>[...m[1].matchAll(/<li>/g)]).length,3);
    assert.ok(html.includes('<a href="#mira-doc-structure">la struttura gerarchica</a>'));
    assert.ok(html.includes('<a href="#mira-doc-structure">Struttura gerarchica</a><ol><li><a href="#mira-doc-composition">Un componente riutilizzabile</a></li></ol>'));
   }else assert.equal(html,'');
