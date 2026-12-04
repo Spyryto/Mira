@@ -24,3 +24,7 @@
 - Mira Doc examples use actual Mira GUI `tabs:` and `gui toolbar:` (Mira, JavaScript, PHP, Output; persistent Esegui/Ripristina); use the legacy lightweight highlighter with native textarea. Esegui routes by declared GUI capability and preserves GUI log/error output; never focus the textarea on reset.
 
 - Keep all four Mira Doc example panes at identical bounded height with internal scrolling; support expand/restore in a full-viewport native dialog without recreating the editor. Show one compile-status line (green success/red failure), with the diagnostic below on error; never duplicate compiler errors inside generated code or runtime Output.
+
+## Learning documentation priority
+
+- Prioritize guides, tutorials, practical examples and task-oriented reference in Mira Doc over history and compiler internals. Use checked Mira source for lesson content; compile every embedded example for JS/PHP, validate exact rendered source and expected console result during the build. Keep the existing technical documents available as secondary material. No untested language features in beginner lessons.

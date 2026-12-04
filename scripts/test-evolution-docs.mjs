@@ -416,9 +416,51 @@ try{
  assert.equal(await guiInput.inputValue(),edited);
  assert.ok(await examplesPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }finally{await examplesPage.close();}
+// Real tutorial pages, same shared editor and actual compiler.
+const learningPage=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'});
+try{
+ await learningPage.goto(origin);
+ await learningPage.getByRole('link',{name:'Impara Mira',exact:true}).click();
+ await learningPage.getByRole('link',{name:'1. Primi passi con Mira'}).click();
+ const first=learningPage.locator('[data-doc-example="console"]').first();
+ await first.getByRole('button',{name:'Esegui'}).click();
+ await first.locator('[data-example-output]').filter({hasText:'60'}).waitFor();
+ await first.getByRole('button',{name:'Mira',exact:true}).click();
+ await first.getByRole('textbox').fill('hours = 3;\nrate = 30;\nresult = hours * rate;');
+ await first.getByRole('button',{name:'Esegui'}).click();
+ await first.locator('[data-example-output]').filter({hasText:'90'}).waitFor();
+ await learningPage.getByRole('link',{name:/2\. Funzioni, record e collezioni/}).click();
+ const last=learningPage.locator('[data-doc-example="console"]').last();
+ await last.getByRole('button',{name:'Esegui'}).click();
+ await last.locator('[data-example-output]').filter({hasText:'60'}).waitFor();
+ await learningPage.getByRole('link',{name:/3\. Programmare con i tipi/}).click();
+ const typed=learningPage.locator('[data-doc-example="console"]').first();
+ await typed.getByRole('textbox').fill('rate (Number) = 30;\nfee: hours (Number) -> Number = hours * rate;\nresult = fee: "due";');
+ await typed.getByRole('button',{name:'Esegui'}).click();
+ await typed.locator('[data-compile-state="error"]').waitFor();
+ await typed.getByRole('button',{name:'Ripristina'}).click();
+ await typed.getByRole('button',{name:'Esegui'}).click();
+ await typed.locator('[data-example-output]').filter({hasText:'60'}).waitFor();
+ await learningPage.getByRole('link',{name:/4\. La tua prima GUI/}).click();
+ const form=learningPage.locator('[data-doc-example="gui"]').last();
+ await form.getByRole('button',{name:'Esegui'}).click();
+ const dialog=learningPage.getByRole('dialog',{name:'Un input collegato al modello'});
+ const inside=dialog.frameLocator('iframe');
+ await inside.getByRole('textbox',{name:'Nome'}).fill('Ada');
+ await inside.locator('.mira-ui-text').filter({hasText:/^Ada$/}).waitFor();
+ await inside.getByRole('checkbox',{name:'Attivo'}).uncheck();
+ await inside.locator('.mira-ui-text').filter({hasText:/^Ada$/}).waitFor();
+ await dialog.getByRole('button',{name:'Chiudi'}).click();
+ await learningPage.getByRole('link',{name:/5\. Dal browser al tuo computer/}).click();
+ assert.ok(await learningPage.getByRole('heading',{name:'5. Dal browser al tuo computer'}).isVisible());
+ assert.ok(await learningPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+}finally{await learningPage.close();}
 const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
+ await plainDoc.goto(origin+'mira-doc/primi-passi.html');
+ assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),3);
+ assert.equal(await plainDoc.locator('textarea').count(),0);
  await plainDoc.goto(origin+'mira-doc/examples.html');
  assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),2);
  assert.equal(await plainDoc.locator('.mira-ui-tabs').count(),0);

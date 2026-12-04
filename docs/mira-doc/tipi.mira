@@ -1,0 +1,20 @@
+# Guida pratica. I sorgenti mostrati sono gli stessi verificati dalla build.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+typed example (Tutorial Example) = {example: {caption: "Una tariffa con firma esplicita", source: "rate (Number) = 30;\nfee: hours (Number) -> Number = hours * rate;\nresult = fee: 2;", gui: false}, expected: "60"};
+record type example (Tutorial Example) = {example: {caption: "Un contratto strutturale", source: "quote: p ({hours: Number}) -> {total: Number} =\n  {total: (p ~ hours * 30)};\nresult = quote: {hours: 3};", gui: false}, expected: "{\"total\":90}"};
+examples ([Tutorial Example]) = [typed example, record type example];
+document ([Doc Block]) = [
+  Section: {id: "inference", heading: "Inferenza e annotazioni", blocks: [
+    Paragraph: "Non devi annotare ogni valore: il checker può inferire i tipi dalle espressioni. Le annotazioni esplicite esprimono il contratto che vuoi imporre. In questi esempi la modalità checked è sempre attiva, mentre nel compilatore ordinario e in altri ambienti può essere opzionale.",
+    RichParagraph: [Plain: "Si scrive ", InlineCode: "name (Tipo)", Plain: " per un valore o parametro e ", InlineCode: "-> Tipo", Plain: " prima di = per il risultato della funzione. Number, Text, Boolean, liste [Tipo] e record sono tipi disponibili."],
+    ExampleBlock: (typed example ~ example),
+    Paragraph: "Esercizio: sostituisci l'argomento 2 con \"due\" e premi Esegui. La linea deve diventare rossa: Text non soddisfa Number. Ripristina e ricompila. L'annotazione non è una conversione automatica del dato."
+  ]},
+  Section: {id: "records", heading: "Contratti sui dati", blocks: [
+    Paragraph: "La firma può precisare i campi di un record e il tipo del valore restituito. Il checker verifica la chiamata e il corpo; non devi ispezionare a mano il codice generato per trovare un errore di tipo.",
+    ExampleBlock: (record type example ~ example),
+    Paragraph: "Prova: cambia hours in minutes nella chiamata, lasciando invariata la firma. Leggi la diagnostica e correggi. Le annotazioni dei record qui sono strutturali e chiuse. Tipi nominali, somme, generici e raffinamenti saranno trattati separatamente."
+  ]}
+];
+result = {document: (render checked document: document), examples: examples};

@@ -1,0 +1,26 @@
+# Guida pratica. I sorgenti mostrati sono gli stessi verificati dalla build.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+fee example (Tutorial Example) = {example: {caption: "Calcola il compenso", source: "hours = 2;\nrate = 30;\nresult = hours * rate;", gui: false}, expected: "60"};
+function example (Tutorial Example) = {example: {caption: "Una funzione con un nome discorsivo", source: "add: left value, and: right value = left value + right value;\nresult = add: 2, and: 3;", gui: false}, expected: "5"};
+order example (Tutorial Example) = {example: {caption: "Controlla l'ordine delle operazioni", source: "left to right = 1 + 2 * 3;\nwith parentheses = 1 + (2 * 3);\nresult = {first: left to right, second: with parentheses};", gui: false}, expected: "{\"first\":9,\"second\":7}"};
+examples ([Tutorial Example]) = [fee example, function example, order example];
+document ([Doc Block]) = [
+  Paragraph: "Non occorre installare nulla. Ogni esempio è un programma completo: modifica il sorgente nella linguetta Mira e premi Esegui. Output mostra il risultato; JavaScript e PHP mostrano il codice generato. In questa guida il compilatore checked è attivo.",
+  Section: {id: "values", heading: "Valori e primo risultato", blocks: [
+    RichParagraph: [Plain: "Una definizione associa un nome a un valore immutabile. Il punto e virgola termina la definizione. ", InlineCode: "result", Plain: " è il nome che l'esecutore della guida legge per mostrare il risultato; non è un'istruzione di stampa."],
+    ExampleBlock: (fee example ~ example),
+    Paragraph: "Prova: cambia hours in 3. Il nuovo risultato deve essere 90. Poi premi Ripristina. I commenti iniziano con # e terminano a fine riga."
+  ]},
+  Section: {id: "selectors", heading: "Funzioni e selettori", blocks: [
+    RichParagraph: [Plain: "In ", InlineCode: "add: left value, and: right value", Plain: " le parole add: e and: formano il selettore; left value e right value sono i nomi dei parametri. Anche un nome contenente spazi è un singolo identificatore."],
+    ExampleBlock: (function example ~ example),
+    Paragraph: "Prova: cambia gli argomenti in 12 e 8, senza cambiare la funzione. Ottieni 20. Mira ammette chiamate discorsive come add 2 and 3; la forma con i due punti è più esplicita e sarà quella usata nella guida."
+  ]},
+  Section: {id: "order", heading: "Operatori e parentesi", blocks: [
+    Paragraph: "Gli operatori aritmetici binari hanno associatività a sinistra, senza la precedenza aritmetica tradizionale. Usa parentesi per esprimere esplicitamente l'ordine desiderato. L'accesso ai campi ~ ha invece precedenza rispetto all'aritmetica.",
+    ExampleBlock: (order example ~ example),
+    Paragraph: "Prova: predici il risultato di 10 - 2 * 3 prima di eseguirlo. Con l'associatività a sinistra ottieni 24."
+  ]}
+];
+result = {document: (render checked document: document), examples: examples};

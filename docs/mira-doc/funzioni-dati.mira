@@ -1,0 +1,32 @@
+# Guida pratica. I sorgenti mostrati sono gli stessi verificati dalla build.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+pipeline example (Tutorial Example) = {example: {caption: "Componi due trasformazioni", source: "add: left, and: right = left + right;\nsquare: value = value * value;\nincrement = (add: _, and: 1);\nresult = 2 >> increment >> (square: _);", gui: false}, expected: "9"};
+block example (Tutorial Example) = {example: {caption: "Un valore locale in un blocco", source: "result = 4 >> {value |\n  doubled = value * 2;\n  doubled + 1\n};", gui: false}, expected: "9"};
+records example (Tutorial Example) = {example: {caption: "Modifica senza mutare l'originale", source: "lesson = {student: \"Ada\", hours: 2, paid: false};\nchanged = update: lesson, with: {paid: true};\nresult = {original: lesson, changed: changed};", gui: false}, expected: "{\"original\":{\"student\":\"Ada\",\"hours\":2,\"paid\":false},\"changed\":{\"student\":\"Ada\",\"hours\":2,\"paid\":true}}"};
+list example (Tutorial Example) = {example: {caption: "Filtra, trasforma e somma", source: "lessons = [{hours: 2, paid: true}, {hours: 1, paid: false}];\npaid lessons = select: lessons, if: {item | item ~ paid};\nfees = collect: paid lessons, with: {item | item ~ hours * 30};\nresult = fold: fees, with: {sum, fee | sum + fee}, from: 0;", gui: false}, expected: "60"};
+examples ([Tutorial Example]) = [pipeline example, block example, records example, list example];
+document ([Doc Block]) = [
+  Section: {id: "pipeline", heading: "Funzioni come valori", blocks: [
+    RichParagraph: [Plain: "La sezione ", InlineCode: "(add: _, and: 1)", Plain: " costruisce una funzione che aspetta l'argomento mancante. L'operatore ", InlineCode: ">>", Plain: " applica il valore a sinistra alla funzione a destra; puoi concatenare più trasformazioni."],
+    ExampleBlock: (pipeline example ~ example),
+    Paragraph: "Prova: sostituisci 2 con 4. Risultato: 25."
+  ]},
+  Section: {id: "blocks", heading: "Blocchi e scope", blocks: [
+    RichParagraph: [Plain: "Un blocco ", InlineCode: "{value | ...}", Plain: " è una funzione anonima. Nel corpo si possono dichiarare valori locali immutabili, visibili nel blocco e catturabili da blocchi annidati. L'ultima espressione è il risultato; le precedenti terminano con ;."],
+    ExampleBlock: (block example ~ example),
+    Paragraph: "Prova: aggiungi un secondo valore locale prima dell'ultima espressione."
+  ]},
+  Section: {id: "records", heading: "Record immutabili", blocks: [
+    RichParagraph: [Plain: "Un record raggruppa campi nominati. Leggi un campo con ", InlineCode: "lesson ~ hours", Plain: ". Per cambiarlo usa ", InlineCode: "update: lesson, with: {paid: true}", Plain: " che costruisce un nuovo record; i campi non menzionati restano invariati. La copia è superficiale, non una fusione ricorsiva."],
+    ExampleBlock: (records example ~ example),
+    Paragraph: "Prova: aggiorna anche hours a 3. Controlla in Output che original conservi 2."
+  ]},
+  Section: {id: "lists", heading: "Collezioni: seleziona, trasforma, riduci", blocks: [
+    TableBlock: {caption: "Tre operazioni fondamentali", headers: ["Selettore", "Risultato"], rows: [["select:if:", "Sottoinsieme che soddisfa il predicato"], ["collect:with:", "Un risultato per ogni elemento"], ["fold:with:from:", "Un accumulatore finale"]]},
+    Paragraph: "Sono operazioni native sulle liste; non mutano gli operandi. select mantiene gli elementi scelti, collect li trasforma e fold usa un valore iniziale e una funzione con accumulatore ed elemento.",
+    ExampleBlock: (list example ~ example),
+    Paragraph: "Prova: imposta paid: true anche nella seconda lezione; il totale diventa 90. Cambia la tariffa a 40 e prevedi il nuovo totale."
+  ]}
+];
+result = {document: (render checked document: document), examples: examples};
