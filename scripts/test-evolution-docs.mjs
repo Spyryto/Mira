@@ -181,7 +181,7 @@ try {
 // Editable console lab uses the actual checked compiler, existing execution worker,
 // and source restored from the generated specimen. No arbitrary host capabilities.
 {
- const lab=page.locator('#editable-lab'),source=lab.locator('textarea'),run=lab.locator('[data-run]');
+ const lab=page.locator('#mira-doc-editable-lab'),source=lab.locator('textarea'),run=lab.locator('[data-run]');
  const output=lab.locator('[data-output]'),status=lab.locator('[data-status]');
  const original=await source.inputValue();
  assert.match(original,/result = slots: 10000, versions: 100;/);
@@ -203,7 +203,7 @@ try {
 }
 // A separate checked GUI laboratory, same compiler and canonical preview renderer.
 {
- const lab=page.locator('#editable-gui-lab'),source=lab.locator('textarea'),run=lab.locator('[data-run]'),status=lab.locator('[data-status]');
+ const lab=page.locator('#mira-doc-editable-gui-lab'),source=lab.locator('textarea'),run=lab.locator('[data-run]'),status=lab.locator('[data-status]');
  const original=await source.inputValue();
  assert.equal(await lab.locator('iframe').count(),0);
  await run.click();

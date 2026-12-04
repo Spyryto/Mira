@@ -50,11 +50,11 @@ try{
  await note.scrollIntoViewIfNeeded();
  await note.locator('input[type="checkbox"]').check();
  await note.locator('p.mira-ui-text').filter({hasText:'Ogni programma viene caricato soltanto quando serve.'}).waitFor();
- const lab=page.locator('#editable-lab');
+ const lab=page.locator('#mira-doc-editable-lab');
  await lab.locator('[data-run]').click();
  await lab.locator('[data-status]').filter({hasText:/^Eseguito$/}).waitFor();
  assert.equal(await lab.locator('[data-output]').textContent(),'505000');
- const gui=page.locator('#editable-gui-lab');
+ const gui=page.locator('#mira-doc-editable-gui-lab');
  await gui.locator('[data-run]').click();
  await gui.locator('[data-status]').filter({hasText:/^Anteprima attiva$/}).waitFor();
  await gui.frameLocator('iframe').getByRole('button',{name:'+1',exact:true}).click();

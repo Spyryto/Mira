@@ -114,12 +114,6 @@ for(const name of ['cozy-palette.js','compiler.js','ui-host.js','gui-specialize.
 if(/<(?:script|link)\b[^>]*\b(?:src|href)\s*=/i.test(previewHtml))throw Error('Unexpected external preview resource');
 previewHtml=previewHtml.replace('<head>',()=>'<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">');
 writeFileSync(resolve(docSpecimen,'editable-preview.json'),JSON.stringify({schemaVersion:1,html:previewHtml})+'\n');
-for(const target of ['js','php']){
- const compiled=usageContext.MiraStudioCompiler.compile(labSource,target,consoleManifest,false,null,true);
- if(!compiled.ok)throw Error('Editable Doc example '+target+': '+compiled.message);
- const guiCompiled=usageContext.MiraStudioCompiler.compile(guiLabSource,target,guiManifest,false,guiModules,true);
- if(!guiCompiled.ok)throw Error('Editable Doc GUI example '+target+': '+guiCompiled.message);
-}
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
 const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
 const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
@@ -134,12 +128,7 @@ const semanticReport=JSON.parse(semantic.output);
 if(semanticReport.resolution!=='resolved-selectors')throw Error('Mira Doc semantic resolution failed: '+JSON.stringify(semanticReport.diagnostic));
 if(semanticReport.typing!=='checked')throw Error('Mira Doc type inspection failed: '+JSON.stringify(semanticReport.typeDiagnostic));
 const specimenPath=resolve(docSpecimen,'index.html');
-const specimenTemplate=readFileSync(specimenPath,'utf8');
-const labSourceMarker='<!-- MIRA_EDITABLE_EXAMPLE -->';
-if(specimenTemplate.split(labSourceMarker).length!==2)throw Error('Missing editable example marker');
-const guiLabMarker='<!-- MIRA_EDITABLE_GUI_EXAMPLE -->';
-if(specimenTemplate.split(guiLabMarker).length!==2)throw Error('Missing editable GUI example marker');
-const specimen=specimenTemplate.replace(labSourceMarker,()=>esc(labSource)).replace(guiLabMarker,()=>esc(guiLabSource));
+const specimen=readFileSync(specimenPath,'utf8');
 const semanticMarker='<!-- MIRA_SEMANTIC_SOURCE -->';
 if(specimen.split(semanticMarker).length!==2)throw Error('Missing or duplicated semantic source marker');
 const typesMarker='<!-- MIRA_DECLARATION_TYPES -->';
@@ -187,6 +176,42 @@ const staticMarker='<!-- MIRA_STATIC_DOCUMENT -->';
 const staticPage=readFileSync(specimenPath,'utf8');
 if(staticPage.split(staticMarker).length!==2)throw Error('Missing or duplicated static document marker');
 writeFileSync(specimenPath,staticPage.replace(staticMarker,()=>staticHtml));
+// The same document renderer produces all editable laboratory markup.
+const editableDocument=readFileSync(resolve(root,'docs/mira-doc/editable-document.mira'),'utf8');
+const sourceModule='editable console source (Text) = '+JSON.stringify(labSource)+';\neditable gui source (Text) = '+JSON.stringify(guiLabSource)+';\n';
+const editableModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/editable-sources.mira':sourceModule});
+const editableJs=usageContext.MiraStudioCompiler.compile(editableDocument,'js',docStaticManifest,false,editableModules,true);
+const editablePhp=usageContext.MiraStudioCompiler.compile(editableDocument,'php',docStaticManifest,false,editableModules,true);
+if(!editableJs.ok||!editablePhp.ok)throw Error('Editable document compilation: '+(editableJs.message||editablePhp.message));
+const editableReport=runInNewContext(editableJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+if(editableReport.errors.length||!Array.isArray(editableReport.labs))throw Error('Invalid editable document: '+JSON.stringify(editableReport.errors));
+function validateLabs(report){
+ for(const lab of report.labs){
+  if(typeof lab.source!=='string'||lab.source.length>20000)throw Error('Invalid source length for Doc lab '+lab.id);
+  for(const target of ['js','php']){
+   const compiled=usageContext.MiraStudioCompiler.compile(lab.source,target,lab.gui?guiManifest:consoleManifest,false,lab.gui?guiModules:null,true);
+   if(!compiled.ok)throw Error('Editable Doc lab '+lab.id+' '+target+': '+compiled.message);
+  }
+ }
+}
+validateLabs(staticReport);validateLabs(editableReport);
+// Both trees share a page. Prevent duplicate lab or section IDs across trees.
+const declaredIds=new Set();
+for(const report of [staticReport,editableReport]){
+ // IDs of labs are collected from structured values; the separate document
+ // uses unique reserved IDs already checked within each tree.
+ for(const lab of report.labs){
+  if(declaredIds.has(lab.id))throw Error('Duplicate document lab '+lab.id);
+  declaredIds.add(lab.id);
+ }
+}
+const editableMarker='<!-- MIRA_EDITABLE_DOCUMENT -->';
+const editablePage=readFileSync(specimenPath,'utf8');
+if(editablePage.split(editableMarker).length!==2)throw Error('Missing editable document marker');
+writeFileSync(specimenPath,editablePage.replace(editableMarker,()=>editableReport.html));
+writeFileSync(resolve(docSpecimen,'editable-document.mira'),editableDocument);
+writeFileSync(resolve(docSpecimen,'editable-sources.mira'),sourceModule);
+writeFileSync(resolve(root,'dist/doc-editable.php'),editablePhp.output);
 writeFileSync(resolve(docSpecimen,'doc-static.mira'),staticLibrary);
 writeFileSync(resolve(docSpecimen,'graph.mira'),staticGraphLibrary);
 writeFileSync(resolve(root,'dist/doc-static.php'),staticPhp.output);
@@ -203,5 +228,5 @@ export const docOfflineAssets=[
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
- ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json','editable-lab.js','editable-example.mira','editable-gui-example.mira','editable-preview.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+ ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json','editable-lab.js','editable-example.mira','editable-gui-example.mira','editable-document.mira','editable-sources.mira','editable-preview.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
 ].map(path=>'./docs/'+path);

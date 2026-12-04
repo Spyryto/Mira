@@ -203,33 +203,7 @@ checkpoint lab: initial =
 <p>Report numerico disponibile dopo il benchmark Chromium della CI.</p>
 <!-- MIRA_DOC_ISLAND_BENCHMARK_END -->
 </section>
-<section id="editable-lab" class="panel" data-editable-lab data-lab-kind="console">
-<h2>Laboratorio modificabile · slot logici</h2>
-<p>Modifica il numero di elementi o di versioni, poi esegui il programma. Compilazione checked con il compilatore di Mira Studio, risultato nel worker console. Nessuna esecuzione automatica del sorgente.</p>
-<label for="lab-source">Sorgente Mira</label>
-<textarea id="lab-source" rows="7" spellcheck="false" autocapitalize="off" readonly><!-- MIRA_EDITABLE_EXAMPLE --></textarea>
-<div data-lab-controls hidden>
-<div class="lab-control"><button type="button" class="mira-ui-button" data-run>Esegui</button><button type="button" class="mira-ui-button" data-stop disabled>Interrompi</button><button type="button" class="mira-ui-button" data-reset>Ripristina sorgente</button></div>
-<p role="status" data-status>Pronto</p>
-<pre aria-label="Risultato" data-output></pre>
-</div>
-<noscript><p>Il sorgente resta leggibile. Per modificarlo ed eseguirlo è necessario JavaScript.</p></noscript>
-<p><small>Prototipo console, non IDE completo. Solo JS in esecuzione, nessuna persistenza del sorgente e nessuna capability GUI, file o rete. Il worker esistente separa l'esecuzione dal thread UI, non è un confine di sicurezza per JavaScript arbitrario.</small></p>
-</section>
-<section id="editable-gui-lab" class="panel" data-editable-lab data-lab-kind="gui">
-<h2>Laboratorio modificabile · GUI</h2>
-<p>Modifica la transizione o la view, poi avvia l'anteprima. La compilazione checked e il renderer ordinario sono gli stessi di Studio. Il modello appartiene soltanto a questa esecuzione.</p>
-<label for="gui-lab-source">Sorgente Mira</label>
-<textarea id="gui-lab-source" rows="12" spellcheck="false" autocapitalize="off" readonly><!-- MIRA_EDITABLE_GUI_EXAMPLE --></textarea>
-<div data-lab-controls hidden>
-<div class="lab-control"><button type="button" class="mira-ui-button" data-run>Avvia anteprima</button><button type="button" class="mira-ui-button" data-stop disabled>Interrompi</button><button type="button" class="mira-ui-button" data-reset>Ripristina sorgente</button></div>
-<p role="status" data-status>Pronto</p>
-<div data-preview hidden></div>
-<pre aria-label="Messaggi" data-output></pre>
-</div>
-<noscript><p>Il sorgente resta leggibile. Per modificarlo ed eseguirlo è necessario JavaScript.</p></noscript>
-<p><small>Anteprima a origine opaca, senza accesso allo storage o DOM del documento; asset locali incorporati e CSP senza rete. Nessuna esecuzione automatica. Interrompi rimuove l'iframe quando il browser è reattivo; il timeout di avvio non garantisce di interrompere codice GUI sincrono che blocca il thread. Nessuna persistenza della view o del sorgente.</small></p>
-</section>
+<!-- MIRA_EDITABLE_DOCUMENT -->
 </main>
 <footer><small>Mira Doc · Specimen progettuale · Documentazione centrale</small></footer>
 <script src="../offline.js" defer></script>

@@ -371,3 +371,18 @@ Il timeout di avvio non preempte JavaScript sincrono in un iframe che
 blocchi il thread UI. Non è un sistema per eseguire JavaScript
 arbitrario non fidato; la GUI usa le capability SDK checked.
 Il codice resta volatile, non è ancora CodeMirror né un workspace.
+
+## Laboratori come blocchi documentali — candidato
+
+`LabBlock (Doc Lab Data)` è un normale caso del tipo somma Doc Block:
+ID, didascalia, descrizione, sorgente Text, modalità GUI Boolean. La
+modalità sceglie uno dei due manifest SDK, non un host arbitrario.
+Il renderer Mira produce markup escaped con controlli inizialmente
+nascosti e sorgente leggibile senza JS. Raccoglie i laboratori come
+valori strutturati in Doc Render Result.labs, verificati dalla build
+su JS e PHP prima di pubblicare. Il sorgente rimane immutabile nella
+build, modificabile e volatile nella singola istanza browser.
+I due esempi canonici vengono forniti come un modulo virtuale di
+valori Text, senza duplicare il codice. Non ci sono adapter specifici
+per contatore o slot logici; il medesimo editable-lab.js usa gli
+attributi del renderer. Non è ancora l'editor completo.
