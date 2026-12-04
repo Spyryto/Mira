@@ -42,3 +42,7 @@ hostname or a different hosting origin is required for hard isolation.
 The preview site is public; do not publish secrets or private fixtures.
 Pages deployments may take time after a successful push; the PR comment
 reports the expected URL, not a verified live deployment.
+
+## Updating a cached preview document
+
+A new successful Pages deployment does not force activation of an installed offline edition. Mira Doc offers an explicit Aggiorna documento action when a new worker is waiting or another client activated it. Confirming reload discards unsaved edits; cancelling keeps them. For older editions without that action, use a fresh private browser session or close all tabs belonging to that preview before reopening. The banner identifies the actual edition. No unconditional reload or cache deletion of unrelated sites.
