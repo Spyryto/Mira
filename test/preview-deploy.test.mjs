@@ -49,8 +49,8 @@ test('revision workers have a different cache namespace and validate metadata',(
     "const shouldDelete=key=>key.startsWith('mira-studio-');";
   const revision=previewCacheSource(worker,233,sha,123);
   const stable=previewCacheSource(worker,233,sha);
-  const context={metadata:{pr:233,sha}};
-  const check=(code,key)=>runInNewContext(code+'\nshouldDelete('+JSON.stringify(key)+')',context);
+  // Each evaluation models an independent service worker global scope.
+  const check=(code,key)=>runInNewContext(code+'\nshouldDelete('+JSON.stringify(key)+')',{metadata:{pr:233,sha}});
   const revisionPrefix='mira-preview-revision-pr-233-'+sha+'-123-';
   assert.equal(check(stable,revisionPrefix+'abc'),false);
   assert.equal(check(revision,'mira-preview-pr-233-abc'),false);
