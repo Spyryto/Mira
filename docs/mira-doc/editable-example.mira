@@ -1,0 +1,5 @@
+# Il numero di slot logici, non i byte occupati.
+slots: elements (Number), versions: versions (Number) -> Number =
+  elements * (versions + 1) / 2;
+
+result = slots: 10000, versions: 100;

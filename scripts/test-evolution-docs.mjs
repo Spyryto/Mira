@@ -178,6 +178,29 @@ try {
  assert.equal(await b.getAttribute('data-doc-suspended'),null);
  assert.equal(requests,1);
 } finally { await suspensionContext.close(); }
+// Editable console lab uses the actual checked compiler, existing execution worker,
+// and source restored from the generated specimen. No arbitrary host capabilities.
+{
+ const lab=page.locator('#editable-lab'),source=lab.locator('textarea'),run=lab.locator('[data-run]');
+ const output=lab.locator('[data-output]'),status=lab.locator('[data-status]');
+ const original=await source.inputValue();
+ assert.match(original,/result = slots: 10000, versions: 100;/);
+ assert.equal(await output.textContent(),'');
+ await run.click();
+ await status.filter({hasText:/^Eseguito$/}).waitFor();
+ assert.equal(await output.textContent(),'505000');
+ await source.fill(original.replace('versions: 100;','versions: 10;'));
+ await run.click();
+ await status.filter({hasText:/^Eseguito$/}).waitFor();
+ assert.equal(await output.textContent(),'55000');
+ await source.fill(original.replace('versions: 100;','versions: "bad";'));
+ await run.click();
+ await status.filter({hasText:'Errore di compilazione'}).waitFor();
+ assert.ok((await output.textContent()).length>0);
+ await lab.locator('[data-reset]').click();
+ assert.equal(await source.inputValue(),original);
+ assert.equal(await output.textContent(),'');
+}
 // Check the lifecycle API against a real compiled stateful Mira component in the browser.
 const lifecycle=await page.evaluate(()=>{
  const registration=globalThis.MiraDocPrograms.checkpoint;

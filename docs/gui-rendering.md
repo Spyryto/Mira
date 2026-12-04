@@ -339,3 +339,17 @@ Una visita online diretta alla documentazione registra lo stesso worker
 a scope Studio. Non si forza skipWaiting e non si ricarica una pagina
 con stato volatile automaticamente. Se il worker non si installa o il
 browser espelle la cache, la modalità offline non è garantita.
+
+## Primo laboratorio documentale modificabile — candidato
+
+Un esempio Mira con firma checked vive in un file sorgente; la build lo
+verifica su JS/PHP e lo inserisce nell'HTML. Il lettore modifica una textarea
+nativa e avvia esplicitamente la compilazione tramite il worker di analisi
+già usato dall'IDE; la build fornisce esclusivamente il manifest console
+SDK. Il codice JS emesso gira nel worker console esistente, interrotto
+dopo 2 secondi (compilazione dopo 10 secondi); una modifica al sorgente
+invalida la richiesta in corso. Risultati ed errori sono testo. Il
+worker è separazione di esecuzione dal thread UI, non sandbox per
+JavaScript arbitrario. Non è ancora l'editor CodeMirror completo:
+il laboratorio è deliberatamente console, senza capability GUI, import
+di workspace, persistenza o editing PHP eseguibile nel browser.
