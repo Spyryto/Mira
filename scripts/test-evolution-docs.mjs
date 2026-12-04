@@ -319,7 +319,9 @@ try{
  assert.equal(await input.inputValue(),'result = 7 * 6;');
  await input.fill('result = ;');
  await consoleExample.getByRole('button',{name:'Esegui'}).click();
- await consoleExample.locator('.doc-example-status').filter({hasText:/error|expected|unexpected|expression|syntax|token|parse/i}).waitFor();
+ await consoleExample.locator('.doc-example-status').filter({hasText:/^Errore: .+/}).waitFor();
+ assert.ok(await consoleExample.locator('[data-example-output]').isHidden());
+ assert.equal(await consoleExample.locator('[data-example-generated]').textContent(),'');
  await consoleExample.getByRole('button',{name:'Ripristina'}).click();
  await consoleExample.getByRole('button',{name:'Esegui'}).click();
  await consoleExample.locator('[data-example-output]').filter({hasText:'10'}).waitFor();

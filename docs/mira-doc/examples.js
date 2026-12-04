@@ -147,7 +147,7 @@ function activate(block,open){
     active.onerror=()=>{if(execution===active){stopRun();status.textContent='Worker di esecuzione non disponibile.';}};
     active.postMessage({code:built.output,locations:built.locations});
    }
-  }catch(error){if(current===job&&rev===revision){generated.textContent='';status.textContent=String(error?.message??error);}}
+  }catch(error){if(current===job&&rev===revision){generated.textContent='';status.textContent='Errore: '+String(error?.message??error);}}
  }
  window.addEventListener('message',e=>{
   if(!frame||e.source!==frame.contentWindow||!['mira-ui:error','mira-ui:ready'].includes(e.data?.type))return;
