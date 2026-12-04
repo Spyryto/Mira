@@ -141,6 +141,31 @@ writeFileSync(specimenPath,staticPage.replace(staticMarker,()=>staticHtml));
 writeFileSync(resolve(docSpecimen,'doc-static.mira'),staticLibrary);
 writeFileSync(resolve(docSpecimen,'graph.mira'),staticGraphLibrary);
 writeFileSync(resolve(root,'dist/doc-static.php'),staticPhp.output);
+
+ // Editable examples are a distinct document: no compiler loads until a reader requests it.
+const examplesSource=readFileSync(resolve(root,'docs/mira-doc/editable-examples.mira'),'utf8');
+const examplesJs=usageContext.MiraStudioCompiler.compile(examplesSource,'js',docStaticManifest,false,staticModules,true);
+const examplesPhp=usageContext.MiraStudioCompiler.compile(examplesSource,'php',docStaticManifest,false,staticModules,true);
+if(!examplesJs.ok||!examplesPhp.ok)throw Error('Mira Doc examples compilation: '+(examplesJs.message||examplesPhp.message));
+const examplesReport=runInNewContext(examplesJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+if(examplesReport.errors.length||examplesReport.islands.length)throw Error('Invalid example document');
+const exampleHosts={console:JSON.parse(readFileSync(resolve(root,'sdk/console-host.json'),'utf8')),gui:JSON.parse(readFileSync(resolve(root,'sdk/gui-host.json'),'utf8'))};
+for(const [source,mode] of [["numbers = [1, 2, 3, 4, 5];\nresult = collect: numbers, with: (_ * 2);",'console'],["import \"lib/gui.mira\";\ncounter: n = column: [\n  title: \"Mira counter\",\n  text: n,\n  button: \"+1\", update: {old | old + 1}\n];\nrender (state: 0, view: (counter: _));",'gui']]){
+ for(const target of ['js','php']){
+  const checked=usageContext.MiraStudioCompiler.compile(source,target,JSON.stringify(exampleHosts[mode]),true,null,true);
+  if(!checked.ok)throw Error('Mira Doc '+mode+' '+target+' fixture: '+checked.message);
+ }
+}
+const examplePage=html('Esempi editabili in Mira Doc','<p class="eyebrow">MIRA DOC / ESEMPI</p><h1>Esempi editabili in Mira Doc</h1><h2>Prototipo con editor nativo</h2>'+examplesReport.html,'../style.css',link('./','Mira Doc')+' '+link('../','Documentazione')+' '+link('editable-examples.mira','Sorgente del documento'),'<script src="examples.js" defer></script>').replace('</head>','<link rel="stylesheet" href="examples.css"></head>');
+writeFileSync(resolve(docSpecimen,'examples.html'),examplePage);
+for(const file of ['editable-examples.mira','examples.js','examples.css'])copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
+writeFileSync(resolve(docSpecimen,'example-hosts.json'),JSON.stringify(exampleHosts));
+const exampleWorker=readFileSync(resolve(root,'studio/ide/ide-analysis-worker.js'),'utf8').replace("importScripts('./compiler.js');","const url=new URL('../../compiler.js',location.href);const edition=new URL(location.href).searchParams.get('doc-build');if(edition)url.searchParams.set('doc-build',edition);importScripts(url.href);");
+writeFileSync(resolve(docSpecimen,'example-compile-worker.js'),exampleWorker);
+// Existing generic preview; no compiler needed inside the sandbox.
+const examplePreview=readFileSync(resolve(root,'studio/ui-preview.html'),'utf8').replace(/<script src="\.\/compiler\.js"><\/script>/,'').replace(/(src|href)="\.\//g,'$1="../../');
+writeFileSync(resolve(docSpecimen,'example-preview.html'),examplePreview);
+
 const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
 writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
@@ -154,5 +179,5 @@ export const docOfflineAssets=[
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
- ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+ ...['index.html','examples.html','examples.js','examples.css','editable-examples.mira','example-hosts.json','example-compile-worker.js','example-preview.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
 ].map(path=>'./docs/'+path);

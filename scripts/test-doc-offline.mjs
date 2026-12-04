@@ -38,6 +38,13 @@ try{
  for(const path of ['docs/index.html','docs/mira-doc/index.html','docs/mira-doc/island-checkpoint.js','docs/mira-doc/island-note.js','docs/mira-doc/island-benchmark.json','docs/evolution/data.json','ui-host.js','persistent-state.js','typed-data.js'])assert.ok(cacheInfo.assets.includes(prefix+path),path);
  await context.setOffline(true);
  const before=networkRequests;
+ await page.goto(origin+'docs/mira-doc/examples.html');
+ const example=page.locator('[data-doc-example="console"]');
+ await example.getByRole('button',{name:'Modifica'}).click();
+ await example.getByRole('textbox').fill('result = 21 * 2;');
+ await example.getByRole('button',{name:'Esegui'}).click();
+ await example.locator('[data-example-output]').filter({hasText:'42'}).waitFor();
+ await page.goto(origin+'docs/');
  await page.getByRole('link',{name:'Mira Doc — sistema documentale a componenti'}).click();
  await page.locator('h1').filter({hasText:'Mira Doc'}).waitFor();
  assert.equal(await page.locator('script[src*="island-checkpoint.js"]').count(),0);

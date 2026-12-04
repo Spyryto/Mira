@@ -299,9 +299,52 @@ try {
  assert.equal(await eager.locator('#static-document [data-doc-mount]:visible').count(),3);
  assert.equal(await eager.locator('script[src*="island-checkpoint.js"]').count(),1);
 } finally { await oldBrowser.close(); }
+// Standalone editable examples share the existing checked compiler and preview.
+const examplesPage=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'});
+try{
+ const requests=[];examplesPage.on('request',req=>requests.push(new URL(req.url()).pathname));
+ await examplesPage.goto(origin+'mira-doc/examples.html');
+ assert.equal(requests.some(p=>p.endsWith('/compiler.js')),false,'compiler must be lazy');
+ const consoleExample=examplesPage.locator('[data-doc-example="console"]');
+ const guiExample=examplesPage.locator('[data-doc-example="gui"]');
+ await consoleExample.getByRole('button',{name:'Modifica'}).click();
+ const input=consoleExample.getByRole('textbox');
+ await input.fill('result = 7 * 6;');
+ await consoleExample.getByRole('button',{name:'Esegui'}).click();
+ await consoleExample.locator('[data-example-output]').filter({hasText:'42'}).waitFor();
+ await consoleExample.getByRole('tab',{name:'Codice generato'}).click();
+ await consoleExample.getByLabel('Target codice generato').selectOption('php');
+ await consoleExample.locator('[data-example-generated]').filter({hasText:'<?php'}).waitFor();
+ await consoleExample.getByRole('tab',{name:'Editor'}).click();
+ assert.equal(await input.inputValue(),'result = 7 * 6;');
+ await input.fill('result = ;');
+ await consoleExample.getByRole('button',{name:'Esegui'}).click();
+ await consoleExample.locator('.doc-example-status').filter({hasText:/error|expected|unexpected|expression|syntax|token|parse/i}).waitFor();
+ await consoleExample.getByRole('button',{name:'Ripristina'}).click();
+ await consoleExample.getByRole('button',{name:'Esegui'}).click();
+ await consoleExample.locator('[data-example-output]').filter({hasText:'10'}).waitFor();
+ await guiExample.getByRole('button',{name:'Modifica'}).click();
+ const guiInput=guiExample.getByRole('textbox');
+ const edited=(await guiInput.inputValue()).replace('Mira counter','Mira modified');
+ await guiInput.fill(edited);
+ await guiExample.getByRole('button',{name:'Apri anteprima'}).click();
+ const dialog=examplesPage.getByRole('dialog',{name:'Contatore GUI'});
+ await dialog.waitFor();
+ const inside=dialog.frameLocator('iframe');
+ await inside.getByText('Mira modified',{exact:true}).waitFor();
+ await inside.getByRole('button',{name:'+1'}).click();
+ await inside.locator('.mira-ui-text').filter({hasText:/^1$/}).waitFor();
+ await dialog.getByRole('button',{name:'Chiudi'}).click();
+ assert.equal(await dialog.count(),0);
+ assert.equal(await guiInput.inputValue(),edited);
+ assert.ok(await examplesPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+}finally{await examplesPage.close();}
 const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
+ await plainDoc.goto(origin+'mira-doc/examples.html');
+ assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),2);
+ assert.equal(await plainDoc.getByRole('button',{name:'Modifica'}).count(),0);
  await plainDoc.goto(origin+'mira-doc/');
  assert.equal((await plainDoc.locator('#checkpoint-fallback .lab-result').textContent()).replace(/\D/g,''),'505000');
  assert.ok(await plainDoc.locator('#checkpoint-fallback').isVisible());

@@ -63,3 +63,8 @@ Il campionario usa ora i costruttori di `lib/gui.mira` invece di replicare i rec
 ### Indice Laboratori autonomo
 
 `labs.html` usa lo stesso frammento documentale e le classi esistenti del Workbench, dichiarati `data-ui-status="provisional"`. Nessun nuovo materiale o componente standard. I singoli laboratori conservano la provenienza e lo stile già dichiarati.
+
+
+## Mira Doc — esempio editabile (adattatore provvisorio)
+
+ExampleBlock produce sorgente HTML escapato. La shell con due tab, textarea nativa e dialog a viewport intero riusa i worker checked/console e l'iframe GUI generico di Studio; controlli nativi esplicitamente provvisori, bordo neutro, nessuna classe di widget Mira assegnata artificialmente. L'editor e il compilatore sono attivati su richiesta; la chiusura dell'anteprima smonta l'iframe e conserva il sorgente in memoria nella pagina. PHP è solo compilazione. Il worker console non è un sandbox per codice ostile, e la preview iframe può bloccare il thread con codice non terminante. Uso limitato a esempi fidati e modifiche locali. Il passo di consolidamento è un adapter CodeMirror riutilizzabile, diagnostica strutturata e revisione del contratto di isolamento; nessuna nuova dipendenza o estetica. La verifica browser e offline è affidata alla CI, non è una validazione su iPhone fisico.
