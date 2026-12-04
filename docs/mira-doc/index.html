@@ -194,6 +194,13 @@ checkpoint lab: initial =
 <ol><li><strong>Specimen:</strong> questa pagina, grafica e contratto editoriale. Nessuna migrazione di documenti esistenti.</li><li><strong>Core documentale statico:</strong> tipi Mira e funzioni componibili, adapter HTML nativo, test deterministici, rendering senza JS.</li><li><strong>Primo report reale:</strong> collezioni immutabili e diagnostica IDE, con i dataset e le fonti originali. Grafici e tabelle derivati dagli stessi dati.</li><li><strong>Prima isola dinamica Mira:</strong> checkpoint lab, candidato compilato in JS e PHP nella build e collegato all'host GUI esistente; verifica browser e fallback da validare.</li><li><strong>Progressione:</strong> riuso dell'indice, ricerca, offline, feedback e grafi esistenti; migrazione di altri documenti solo dopo evidenza.</li></ol>
 <p>Fonti: <a href="https://github.com/Spyryto/Mira/pull/255">PR #255</a> (benchmark e ottimizzazione candidata), <a href="https://github.com/Spyryto/Mira/pull/253">PR #253</a> e <a href="https://github.com/Spyryto/Mira/pull/254">#254</a> (diagnostica candidata); principi architetturali del progetto; pipeline centrale esistente. Nessuna di queste PR è dichiarata validata o integrata nella fotografia di questa pagina.</p>
 </section>
+<section id="island-benchmark">
+<h2>Benchmark · ciclo di vita delle isole</h2>
+<p>100 istanze dello stesso componente checkpoint compilato, 90 sospese, poi rimontate. Misura del DOM e del costo delle operazioni host, non della RAM né della fluidità dello scroll.</p>
+<!-- MIRA_DOC_ISLAND_BENCHMARK_START -->
+<p>Report numerico disponibile dopo il benchmark Chromium della CI.</p>
+<!-- MIRA_DOC_ISLAND_BENCHMARK_END -->
+</section>
 </main>
 <footer><small>Mira Doc · Specimen progettuale · Documentazione centrale</small></footer>
 <script src="../../ui-host.js" defer></script>
