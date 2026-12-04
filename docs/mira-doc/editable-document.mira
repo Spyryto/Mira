@@ -1,0 +1,22 @@
+import "lib/doc-static.mira";
+import "docs/mira-doc/editable-sources.mira";
+
+labs ([Doc Block]) = [
+  LabBlock: {
+    id: "editable-lab",
+    caption: "Laboratorio modificabile · slot logici",
+    description: "Modifica il numero di elementi o di versioni, poi esegui il programma. Compilazione checked con il compilatore di Mira Studio, risultato nel worker console.",
+    source: editable console source,
+    gui: false
+  },
+  LabBlock: {
+    id: "editable-gui-lab",
+    caption: "Laboratorio modificabile · GUI",
+    description: "Modifica la transizione o la view, poi avvia l'anteprima. La compilazione checked e il renderer ordinario sono gli stessi di Studio.",
+    source: editable gui source,
+    gui: true
+  },
+  Paragraph: "Prototipi con sorgente volatile, senza import di workspace o esecuzione automatica. Il worker console non è un sandbox per JavaScript arbitrario. La GUI usa un iframe a origine opaca, senza storage del documento e con CSP senza rete; l'interruzione non può preemptare un thread UI bloccato."
+];
+
+result = render checked document: labs;

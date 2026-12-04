@@ -3535,3 +3535,33 @@ test('Mira Doc component registry derives independent encoder contracts and chec
  const {requirePortable}=await import('../scripts/data-schema.mjs');
  assert.throws(()=>requirePortable({kind:'Record',tail:null,fields:[{name:'optional',type:{kind:'Text'},optional:true}]}),/Optional record fields/);
 });
+
+
+test('typed editable document labs escape sources, collect occurrences and validate anchors on JS/PHP',async()=>{
+ const {docStaticManifest,docStaticHost,docStaticPhpHost}=await docEnvironment();
+ const modules=JSON.stringify({'lib/doc-static.mira':readFileSync(resolve(root,'lib/doc-static.mira'),'utf8'),'lib/graph/graph.mira':readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8')});
+ const header='import "lib/doc-static.mira"; result = render checked document: ';
+ const first='(LabBlock: {id:"try-console",caption:"<lab>",description:"<details>",source:"</textarea><script>alert(1)</script>",gui:false})';
+ const second='(LabBlock: {id:"try-gui",caption:"GUI",description:"",source:"result = 1;",gui:true})';
+ const valid=header+'['+first+', (Group: ['+second+'])];';
+ for(const [src,error] of [[valid,null],[valid.replace('id:"try-gui"','id:"try-console"'),'Duplicate section: try-console'],[valid.replace('caption:"<lab>"','caption:""'),'Lab requires caption and source']]){
+  const js=bridge.compile(src,'js',docStaticManifest,false,modules,true);
+  const php=bridge.compile(src,'php',docStaticManifest,false,modules,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const report=JSON.parse(JSON.stringify(runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000})));
+  const program=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+docStaticPhpHost)+'\necho json_encode($result,JSON_THROW_ON_ERROR);';
+  const executed=runDocPhp(program);assert.equal(executed.status,0,executed.stderr);assert.deepEqual(JSON.parse(executed.stdout),report);
+  if(error){assert.equal(report.html,'');assert.ok(report.errors.includes(error));assert.deepEqual(report.labs,[]);}
+  else{
+   assert.deepEqual(report.errors,[]);
+   assert.equal(report.labs.length,2);
+   assert.deepEqual(report.labs.map(x=>[x.id,x.gui]),[['try-console',false],['try-gui',true]]);
+   assert.equal(report.labs[0].source,'</textarea><script>alert(1)</script>');
+   assert.match(report.html,/id="mira-doc-try-console" data-editable-lab data-lab-kind="console"/);
+   assert.match(report.html,/data-lab-kind="gui"/);
+   assert.match(report.html,/&lt;\/textarea&gt;&lt;script&gt;/);
+   assert.doesNotMatch(report.html,/<script\b/);
+  }
+ }
+ for(const target of ['js','php'])assert.equal(bridge.compile(valid.replace('gui:false','gui:"console"'),target,docStaticManifest,false,modules,true).ok,false);
+});

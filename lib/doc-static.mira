@@ -41,6 +41,7 @@ Doc Graph Projection (T, R) := {
 # Each occurrence has its own GUI host; the fallback is ordinary escaped text.
 Doc Island Data := {program: Text, initial: Text, storageKey: Text, suspend: Boolean, caption: Text, fallback: Text};
 Doc Island Reference := {program: Text, initial: Text, storageKey: Text, suspend: Boolean};
+Doc Lab Data := {id: Text, caption: Text, description: Text, source: Text, gui: Boolean};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -55,6 +56,7 @@ Doc Block ::
   | DecisionBlock (Doc Decision Data)
   | GraphBlock (Doc Graph Data)
   | IslandBlock (Doc Island Data)
+  | LabBlock (Doc Lab Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -93,7 +95,7 @@ doc graph (T, R): data (Doc Graph Projection (T, R)) -> Doc Block =
 
 # One document per reserved mira-doc- namespace in this first renderer.
 Doc Anchor Event := {id: Text, isAnchor: Boolean};
-Doc Render Result := {html: Text, errors: [Text], islands: [Doc Island Reference]};
+Doc Render Result := {html: Text, errors: [Text], islands: [Doc Island Reference], labs: [Doc Lab Data]};
 
 doc target: id (Text) -> Text = doc join: ["mira-doc-", id];
 
@@ -351,6 +353,22 @@ render doc island: data (Doc Island Data), level: level (Number) -> Text =
     "</article>"
   ];
 
+render doc lab: data (Doc Lab Data), level: level (Number) -> Text =
+  doc join: [
+    "<section class=\"panel mira-doc-lab\" id=\"", (doc escape: (doc target: (data ~ id))), "\" data-editable-lab data-lab-kind=\"", (if (data ~ gui) then "gui" else "console"), "\">",
+    (doc heading: (data ~ caption), level: level),
+    "<p>", (doc escape: (data ~ description)), "</p>",
+    "<label>Sorgente Mira<textarea rows=\"", (if (data ~ gui) then "12" else "7"), "\" spellcheck=\"false\" autocapitalize=\"off\" readonly>\n", (doc escape: (data ~ source)), "</textarea></label>",
+    "<div data-lab-controls hidden><div class=\"lab-control\">",
+    "<button type=\"button\" class=\"mira-ui-button\" data-run>", (if (data ~ gui) then "Avvia anteprima" else "Esegui"), "</button>",
+    "<button type=\"button\" class=\"mira-ui-button\" data-stop disabled>Interrompi</button>",
+    "<button type=\"button\" class=\"mira-ui-button\" data-reset>Ripristina sorgente</button></div>",
+    "<p role=\"status\" data-status>Pronto</p>",
+    (if (data ~ gui) then "<div data-preview hidden></div>" else ""),
+    "<pre aria-label=\"Risultato e messaggi\" data-output></pre></div>",
+    "<noscript><p>Il sorgente resta leggibile. Per modificarlo ed eseguirlo è necessario JavaScript.</p></noscript></section>"
+  ];
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -370,6 +388,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
     decisionBlock: {data | render doc decision: data, level: level},
     graphBlock: {data | render doc graph: data, level: level},
     islandBlock: {data | render doc island: data, level: level},
+    labBlock: {data | render doc lab: data, level: level},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -419,6 +438,7 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     decisionBlock: {data | []},
     graphBlock: {data | []},
     islandBlock: {data | []},
+    labBlock: {data | [{id: (data ~ id), isAnchor: true}]},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -463,6 +483,7 @@ doc toc block: block (Doc Block) -> Text =
     decisionBlock: {data | ""},
     graphBlock: {data | ""},
     islandBlock: {data | ""},
+    labBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -502,6 +523,7 @@ doc block islands: block (Doc Block) -> [Doc Island Reference] =
     decisionBlock: {data | []},
     graphBlock: {data | []},
     islandBlock: {data | [{program: (data ~ program), initial: (data ~ initial), storageKey: (data ~ storageKey), suspend: (data ~ suspend)}]},
+    labBlock: {data | []},
     section: {part | doc list islands: (part ~ blocks)},
     group: {blocks | doc list islands: blocks}
   };
@@ -511,10 +533,36 @@ doc list islands: blocks ([Doc Block]) -> [Doc Island Reference] =
     fold: (doc block islands: block), with: {items, item | append: item, to: items}, from: acc
   }, from: [];
 
+# Collect editable source values before publication, not from HTML.
+doc block labs: block (Doc Block) -> [Doc Lab Data] =
+  match: block {
+    heading: {caption | []},
+    paragraph: {content | []},
+    richParagraph: {items | []},
+    code: {source | []},
+    summary: {items | []},
+    tableBlock: {data | []},
+    metricBlock: {metric | []},
+    comparisonBlock: {data | []},
+    chartBlock: {data | []},
+    flowBlock: {data | []},
+    decisionBlock: {data | []},
+    graphBlock: {data | []},
+    islandBlock: {data | []},
+    labBlock: {data | [data]},
+    section: {part | doc list labs: (part ~ blocks)},
+    group: {blocks | doc list labs: blocks}
+  };
+
+doc list labs: blocks ([Doc Block]) -> [Doc Lab Data] =
+  fold: blocks, with: {acc, block |
+    fold: (doc block labs: block), with: {items, item | append: item, to: items}, from: acc
+  }, from: [];
+
 doc render with errors: blocks ([Doc Block]), errors: errors ([Text]) -> Doc Render Result =
   # Length is a nonnegative Integer; numeric ordering accepts Number literals.
-  if ((length of: errors) < 1) then {html: (doc render valid: blocks), errors: errors, islands: (doc list islands: blocks)}
-  else {html: "", errors: errors, islands: []};
+  if ((length of: errors) < 1) then {html: (doc render valid: blocks), errors: errors, islands: (doc list islands: blocks), labs: (doc list labs: blocks)}
+  else {html: "", errors: errors, islands: [], labs: []};
 
 # Rectangularity is checked at build time, before any HTML is emitted.
 doc table errors: data (Doc Table Data) -> [Text] =
@@ -605,6 +653,7 @@ doc block data errors: block (Doc Block) -> [Text] =
     decisionBlock: {data | doc decision errors: data},
     graphBlock: {data | doc graph errors: data},
     islandBlock: {data | doc island errors: data},
+    labBlock: {data | if (((data ~ caption) == "") OR ((data ~ source) == "")) then ["Lab requires caption and source"] else []},
     section: {part | doc data list errors: (part ~ blocks)},
     group: {blocks | doc data list errors: blocks}
   };
