@@ -302,6 +302,15 @@ try {
 const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
+ await plainDoc.goto(origin+'mira-doc/collections.html');
+ assert.equal(await plainDoc.getByRole('heading',{level:1}).textContent(),'Collezioni immutabili in Mira');
+ assert.equal(await plainDoc.locator('.mira-doc-toc > ol > li').count(),4);
+ const history=plainDoc.getByRole('table',{name:'Tempi per costruzione e checkpoint'});
+ assert.deepEqual(await history.locator('tbody tr').evaluateAll(rows=>rows.map(r=>Array.from(r.cells,c=>c.textContent))),[['100','505000','86.188','0.304','43.162','0.550'],['10','55000','85.269','0.070','41.488','0.294'],['1','10000','79.985','0.048','40.605','0.283']]);
+ assert.equal(await plainDoc.locator('[data-doc-program], script[src*="compiler.js"], script[src*="ui-host.js"]').count(),0);
+ await plainDoc.locator('.mira-doc-toc a[href="#mira-doc-evidence"]').click();
+ assert.ok(plainDoc.url().endsWith('#mira-doc-evidence'));
+ assert.ok(await plainDoc.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'static chapter must not overflow');
  await plainDoc.goto(origin+'mira-doc/');
  assert.equal((await plainDoc.locator('#checkpoint-fallback .lab-result').textContent()).replace(/\D/g,''),'505000');
  assert.ok(await plainDoc.locator('#checkpoint-fallback').isVisible());

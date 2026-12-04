@@ -1,0 +1,75 @@
+# Editorial chapter (AI-assisted), 4 December 2026.
+# Evidence: open PR #255, docs/performance.md patch at cfda3ec796389333b09e3215fff2f0c90a27e21b.
+# These are historical native measurements, not merged compiler features.
+import "lib/doc-static.mira";
+
+History Sample := {versions: Text, slots: Number, jsAppend: Text, jsBuilder: Text, phpAppend: Text, phpBuilder: Text};
+
+history samples ([History Sample]) = [
+  {versions: "100", slots: 505000, jsAppend: "86.188", jsBuilder: "0.304", phpAppend: "43.162", phpBuilder: "0.550"},
+  {versions: "10", slots: 55000, jsAppend: "85.269", jsBuilder: "0.070", phpAppend: "41.488", phpBuilder: "0.294"},
+  {versions: "1", slots: 10000, jsAppend: "79.985", jsBuilder: "0.048", phpAppend: "40.605", phpBuilder: "0.283"}
+];
+
+history columns ([Doc Column (History Sample)]) = [
+  {heading: "Versioni", cell: {r (History Sample) | r ~ versions}},
+  {heading: "Slot logici", cell: {r (History Sample) | doc whole text: (r ~ slots)}},
+  {heading: "JS append (ms)", cell: {r (History Sample) | r ~ jsAppend}},
+  {heading: "JS builder (ms)", cell: {r (History Sample) | r ~ jsBuilder}},
+  {heading: "PHP append (ms)", cell: {r (History Sample) | r ~ phpAppend}},
+  {heading: "PHP builder (ms)", cell: {r (History Sample) | r ~ phpBuilder}}
+];
+
+history chart (Doc Block) = ChartBlock: {
+  caption: "Slot logici delle versioni conservate",
+  unit: "slot",
+  points: (collect: history samples, with: {r (History Sample) | {label: (r ~ versions), value: (r ~ slots)}}),
+  note: "Somma delle lunghezze delle versioni. Non misura byte allocati o picco di memoria.",
+  source: "PR #255, Esperimento DATA-03, tabella snapshot storici."
+};
+
+history benchmark (Doc Block) = doc benchmark: {
+  caption: "Esperimento con 10000 elementi",
+  method: "Cinque campioni alternati, mediana, due warmup piccoli. Confronto tra append immutabile a ogni passo e builder privato con copie ai checkpoint. Versioni verificate fuori dal cronometro. Node 22.16.0 e PHP 8.4.24.",
+  results: [(doc table: "Tempi per costruzione e checkpoint", rows: history samples, columns: history columns), history chart],
+  limitations: "Misure native locali della PR, non codice compilato da Mira, non memoria reale, non confronto assoluto tra target. I risultati non sono una promessa di prestazioni.",
+  source: "PR #255, patch di docs/performance.md, commit cfda3ec796389333b09e3215fff2f0c90a27e21b."
+};
+
+document ([Doc Block]) = [
+  Section: {id: "contract", heading: "1. Immutabilità osservabile", blocks: [
+    Paragraph: "Una lista Mira è immutabile secondo il contratto della libreria. La rappresentazione predefinita usa gli array nativi; le mutazioni esterne da host JS non sono coperte dal contratto.",
+    Paragraph: "Un append isolato conserva il valore precedente. Ripetere append su un accumulatore crescente, copiando ogni volta, comporta un numero quadratico di elementi copiati. Un builder privato ha costo ammortizzato lineare quando solo il risultato finale e osservabile.",
+    RichParagraph: [Plain: "Fonti: ", ExternalLink: {label: "Core Library", url: "https://github.com/Spyryto/Mira/blob/main/docs/core-library.md"}, Plain: " e ", ExternalLink: {label: "PR #255 (aperta nella fotografia del 4 dicembre 2026)", url: "https://github.com/Spyryto/Mira/pull/255"}, Plain: "."]
+  ]},
+  Section: {id: "candidate", heading: "2. Specializzare senza cambiare la semantica", blocks: [
+    Paragraph: "Il candidato nella PR #255 riguarda soltanto fold checked con seed letterale vuoto, reducer binario il cui intero corpo è append e proiezione elementare senza letture dell'accumulatore, catture o chiamate. Negli altri casi si conserva l'emissione ordinaria.",
+    TableBlock: {caption: "Confine della proposta DATA-03", headers: ["Caso", "Strategia candidata"], rows: [
+      ["JS checked idoneo", "reduce con accumulatore privato e push"],
+      ["PHP checked idoneo", "foreach con append locale"],
+      ["Unchecked o prova insufficiente", "Emissione ordinaria"],
+      ["Versioni precedenti osservabili", "Conservare il contratto originale"]
+    ]},
+    Paragraph: "La proposta non è una funzionalità dichiarata integrata: la PR è aperta e la verifica sul compilatore reale e sui target rimane necessaria."
+  ]},
+  Section: {id: "evidence", heading: "3. Quando serve la cronologia", blocks: [
+    Paragraph: "Conservare tutte le versioni di una lista crescente implica n(n+1)/2 slot logici. Le copie piatte indipendenti mantengono il costo quadratico anche con un builder. Checkpoint più radi possono ridurre le copie intermedie.",
+    history benchmark
+  ]},
+  Section: {id: "decision", heading: "4. Direzione progettuale", blocks: [
+    DecisionBlock: {caption: "Array nativi prima di strutture persistenti", state: "proposed",
+      problem: "Ridurre il lavoro di copia senza perdere immutabilità e interoperabilità.",
+      choice: "Mantenere gli array nativi come default e studiare specializzazioni conservative.",
+      rationale: "Un builder privato può evitare copie non osservabili; una struttura persistente serve esigenze diverse.",
+      alternatives: [
+        {label: "Delta e checkpoint", reason: "Da valutare per undo e cronologie."},
+        {label: "Persistent vector", reason: "Da valutare per molte versioni vive con accesso frequente."}
+      ],
+      tradeoffs: ["Misurare anche le modifiche puntuali, la memoria e i carichi reali.", "Non trasformare programmi con accumulatori osservabili."],
+      source: "PR #255, decisione proposta per DATA-03."
+    },
+    RichParagraph: [Plain: "Rileggi ", InternalLink: {label: "le evidenze e i limiti", id: "evidence"}, Plain: " prima di confrontare le strategie."]
+  ]}
+];
+
+result = render checked document: document;

@@ -35,9 +35,13 @@ try{
   const entries=await (await caches.open(keys[0])).keys();
   return {key:keys[0],assets:entries.map(r=>new URL(r.url).pathname)};
  });
- for(const path of ['docs/index.html','docs/mira-doc/index.html','docs/mira-doc/island-checkpoint.js','docs/mira-doc/island-note.js','docs/mira-doc/island-benchmark.json','docs/evolution/data.json','ui-host.js','persistent-state.js','typed-data.js'])assert.ok(cacheInfo.assets.includes(prefix+path),path);
+ for(const path of ['docs/index.html','docs/mira-doc/index.html','docs/mira-doc/island-checkpoint.js','docs/mira-doc/island-note.js','docs/mira-doc/island-benchmark.json','docs/mira-doc/collections.html','docs/mira-doc/collections.mira','docs/evolution/data.json','ui-host.js','persistent-state.js','typed-data.js'])assert.ok(cacheInfo.assets.includes(prefix+path),path);
  await context.setOffline(true);
  const before=networkRequests;
+ await page.getByRole('link',{name:'Collezioni immutabili in Mira'}).click();
+ await page.getByRole('heading',{level:1,name:'Collezioni immutabili in Mira'}).waitFor();
+ assert.equal(await page.getByRole('table',{name:'Tempi per costruzione e checkpoint'}).locator('tbody tr').count(),3);
+ await page.getByRole('link',{name:'Documentazione',exact:true}).click();
  await page.getByRole('link',{name:'Mira Doc — sistema documentale a componenti'}).click();
  await page.locator('h1').filter({hasText:'Mira Doc'}).waitFor();
  assert.equal(await page.locator('script[src*="island-checkpoint.js"]').count(),0);
