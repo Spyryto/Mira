@@ -157,8 +157,9 @@ for(const [source,mode] of [["numbers = [1, 2, 3, 4, 5];\nresult = collect: numb
  }
 }
 const exampleChrome=readFileSync(resolve(root,'docs/mira-doc/example-chrome.mira'),'utf8');
+const exampleChromeModules=JSON.stringify({'lib/gui-components.mira':readFileSync(resolve(root,'lib/gui-components.mira'),'utf8')});
 for(const target of ['js','php']){
- const compiled=usageContext.MiraStudioCompiler.compile(exampleChrome,target,null,false,null,true);
+ const compiled=usageContext.MiraStudioCompiler.compile(exampleChrome,target,null,false,exampleChromeModules,true);
  if(!compiled.ok)throw Error('Mira Doc example chrome '+target+': '+compiled.message);
  if(target==='js')writeFileSync(resolve(docSpecimen,'example-chrome.js'),'globalThis.MiraDocExampleChrome = (function(){\n'+compiled.output+'\nreturn result;\n})();\n');
  else writeFileSync(resolve(root,'dist/doc-example-chrome.php'),compiled.output);
