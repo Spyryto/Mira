@@ -41,6 +41,8 @@ Doc Graph Projection (T, R) := {
 # Each occurrence has its own GUI host; the fallback is ordinary escaped text.
 Doc Island Data := {program: Text, initial: Text, storageKey: Text, suspend: Boolean, caption: Text, fallback: Text};
 Doc Island Reference := {program: Text, initial: Text, storageKey: Text, suspend: Boolean};
+# An editable example is source data, not a precompiled trusted island.
+Doc Example Data := {caption: Text, source: Text, gui: Boolean};
 Doc Block ::
     Heading (Text)
   | Paragraph (Text)
@@ -55,6 +57,7 @@ Doc Block ::
   | DecisionBlock (Doc Decision Data)
   | GraphBlock (Doc Graph Data)
   | IslandBlock (Doc Island Data)
+  | ExampleBlock (Doc Example Data)
   | Section ({id: Text, heading: Text, blocks: [Doc Block]})
   | Group ([Doc Block]);
 
@@ -351,6 +354,15 @@ render doc island: data (Doc Island Data), level: level (Number) -> Text =
     "</article>"
   ];
 
+render doc example: data (Doc Example Data), level: level (Number) -> Text =
+  doc join: [
+    "<article class=\"panel doc-example\" data-doc-example=\"",
+    (if (data ~ gui) then "gui" else "console"), "\">",
+    (doc heading: (data ~ caption), level: level),
+    "<pre data-example-source><code>", (doc escape: (data ~ source)), "</code></pre>",
+    "</article>"
+  ];
+
 render doc block: block (Doc Block), level: level (Number) -> Text =
   match: block {
     heading: {caption | doc heading: caption, level: level},
@@ -370,6 +382,7 @@ render doc block: block (Doc Block), level: level (Number) -> Text =
     decisionBlock: {data | render doc decision: data, level: level},
     graphBlock: {data | render doc graph: data, level: level},
     islandBlock: {data | render doc island: data, level: level},
+    exampleBlock: {data | render doc example: data, level: level},
     section: {part | doc join: [
       "<section class=\"mira-doc-section\" id=\"", (doc escape: (doc target: (part ~ id))), "\">", 
       (doc heading: (part ~ heading), level: level),
@@ -419,6 +432,7 @@ doc block events: block (Doc Block) -> [Doc Anchor Event] =
     decisionBlock: {data | []},
     graphBlock: {data | []},
     islandBlock: {data | []},
+    exampleBlock: {data | []},
     section: {part | doc merge events: [{id: (part ~ id), isAnchor: true}], with: (doc block list events: (part ~ blocks))},
     group: {blocks | doc block list events: blocks}
   };
@@ -463,6 +477,7 @@ doc toc block: block (Doc Block) -> Text =
     decisionBlock: {data | ""},
     graphBlock: {data | ""},
     islandBlock: {data | ""},
+    exampleBlock: {data | ""},
     section: {part | doc join: [
       "<li><a href=\"#", (doc escape: (doc target: (part ~ id))), "\">",
       (doc escape: (part ~ heading)), "</a>",
@@ -501,6 +516,7 @@ doc block islands: block (Doc Block) -> [Doc Island Reference] =
     flowBlock: {data | []},
     decisionBlock: {data | []},
     graphBlock: {data | []},
+    exampleBlock: {data | []},
     islandBlock: {data | [{program: (data ~ program), initial: (data ~ initial), storageKey: (data ~ storageKey), suspend: (data ~ suspend)}]},
     section: {part | doc list islands: (part ~ blocks)},
     group: {blocks | doc list islands: blocks}
@@ -605,6 +621,7 @@ doc block data errors: block (Doc Block) -> [Text] =
     decisionBlock: {data | doc decision errors: data},
     graphBlock: {data | doc graph errors: data},
     islandBlock: {data | doc island errors: data},
+    exampleBlock: {data | if (((data ~ caption) == "") OR ((data ~ source) == "")) then ["Example requires caption and source"] else []},
     section: {part | doc data list errors: (part ~ blocks)},
     group: {blocks | doc data list errors: blocks}
   };

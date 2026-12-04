@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 const root=resolve('dist/studio');
 const prefix='/Mira/';
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
-let networkRequests=0;
+let networkRequests=0, nextEdition=false, priorEdition='';
+const replacementEdition='doc-update-test';
 const server=createServer((req,res)=>{
  networkRequests++;
  try{
@@ -16,7 +17,8 @@ const server=createServer((req,res)=>{
   const relative=path.slice(prefix.length);
   const file=resolve(root,relative+(relative.endsWith('/')||!relative?'index.html':''));
   if(!file.startsWith(root+sep))throw Error('outside root');
-  const data=readFileSync(file);
+  let data=readFileSync(file);
+ if(nextEdition&&priorEdition&&['.html','.js','.css','.json'].includes(extname(file)))data=Buffer.from(data.toString('utf8').replaceAll(priorEdition,replacementEdition));
   res.writeHead(200,{'Content-Type':mime[extname(file)]||'text/plain'});res.end(data);
  }catch{res.statusCode=404;res.end('not found');}
 });
@@ -38,6 +40,12 @@ try{
  for(const path of ['docs/index.html','docs/mira-doc/index.html','docs/mira-doc/island-checkpoint.js','docs/mira-doc/island-note.js','docs/mira-doc/island-benchmark.json','docs/evolution/data.json','ui-host.js','persistent-state.js','typed-data.js'])assert.ok(cacheInfo.assets.includes(prefix+path),path);
  await context.setOffline(true);
  const before=networkRequests;
+ await page.goto(origin+'docs/mira-doc/examples.html');
+ const example=page.locator('[data-doc-example="console"]');
+ await example.getByRole('textbox').fill('result = 21 * 2;');
+ await example.getByRole('button',{name:'Esegui'}).click();
+ await example.locator('[data-example-output]').filter({hasText:'42'}).waitFor();
+ await page.goto(origin+'docs/');
  await page.getByRole('link',{name:'Mira Doc — sistema documentale a componenti'}).click();
  await page.locator('h1').filter({hasText:'Mira Doc'}).waitFor();
  assert.equal(await page.locator('script[src*="island-checkpoint.js"]').count(),0);
@@ -71,6 +79,23 @@ try{
  assert.equal(await page.evaluate(async version=>(await fetch('island-note.js?doc-build='+version)).status,finalBuild),200);
  assert.equal(networkRequests,before,'offline documentation must not reach network');
  await assert.rejects(()=>page.goto(origin+'docs/not-in-manifest.html'));
+ // A direct document visit must offer the same explicit update as Studio.
+ await context.setOffline(false);
+ await page.goto(origin+'docs/mira-doc/examples.html');
+ priorEdition=await page.locator('meta[name="mira-doc-build"]').getAttribute('content');
+ nextEdition=true;
+ await page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();await reg.update();});
+ const update=page.getByRole('button',{name:'Aggiorna documento'});
+ await update.waitFor({timeout:60000});
+ const draft=page.locator('[data-doc-example="console"] textarea');
+ await draft.fill('result = 123;');
+ page.once('dialog',d=>d.dismiss());
+ await update.click();
+ assert.equal(await draft.inputValue(),'result = 123;');
+ page.once('dialog',d=>d.accept());
+ await update.click();
+ await page.waitForFunction(version=>document.querySelector('meta[name="mira-doc-build"]')?.content===version,replacementEdition,{timeout:60000});
+ await page.locator('[data-doc-example="console"] textarea').waitFor();
  await context.close();
  console.log('Offline document cache and uncached-before-disconnect island activation verified');
 }finally{

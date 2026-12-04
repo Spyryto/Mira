@@ -1,0 +1,12 @@
+# Real GUI constructors and canonical toolbar, compiled on both targets.
+import "lib/gui.mira";
+import "lib/gui-components.mira";
+example tabs: current (Text) -> View (Text) =
+  tabs: "Vista esempio", value: current, options: ["Mira", "JavaScript", "PHP", "Output"],
+    update: {old, next | next};
+example toolbar: command ((Text) -> Text) -> View (No State) =
+  gui toolbar: [
+    (button: "Esegui", on click: {| "run" >> command}),
+    (button: "Ripristina", on click: {| "reset" >> command})
+  ];
+result = {tabs: (example tabs: _), toolbar: (example toolbar: _)};

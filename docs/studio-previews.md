@@ -50,3 +50,7 @@ The preview comment and index link to `revisions/pr-N/<head-sha>-<CI-run-id>/`. 
 Only the latest successfully published revision directory per open PR is hosted, plus the stable alias. Superseded URLs may return 404 online; an already installed offline copy may continue to show its own edition. Closing the PR removes both hosted copies. Old browser caches are not forcibly deleted across revision scopes. The local/session storage namespace remains shared within one PR; it is not a security boundary. Do not mix untrusted or private content into previews.
 
 The trusted workflow on main must be integrated before these links can be generated. For an existing green PR, dispatch Publish Studio PR preview with its successful PWA run ID after integration; the normal stale-head check still applies. Never publish from unreviewed deployment code.
+
+## Updating a cached preview document
+
+A new successful Pages deployment does not force activation of an installed offline edition. Mira Doc offers an explicit Aggiorna documento action when a new worker is waiting or another client activated it. Confirming reload discards unsaved edits; cancelling keeps them. For older editions without that action, use a fresh private browser session or close all tabs belonging to that preview before reopening. The banner identifies the actual edition. No unconditional reload or cache deletion of unrelated sites.

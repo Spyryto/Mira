@@ -1,0 +1,61 @@
+
+/* Document layout around actual Mira GUI tabs/toolbar and a native editor. */
+.doc-example{min-width:0;max-width:100%;overflow-wrap:anywhere;--example-border:var(--line)}
+.doc-example [hidden]{display:none!important}
+.doc-example h3{margin-top:0;font-size:1.05rem}
+.doc-example pre,.doc-example textarea{box-sizing:border-box;font:16px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-ligatures:none;tab-size:2}
+.doc-example pre{max-width:100%;overflow:auto;white-space:pre;padding:.7rem;border:1px solid var(--example-border);border-radius:8px;margin:.65rem 0;color:var(--ink);background:var(--paper)}
+.doc-example-editor{display:flex;min-width:0;border:1px solid var(--example-border);border-radius:8px;overflow:hidden;margin:.65rem 0}
+.doc-example-source-layer{position:relative;min-width:0;flex:1}
+.doc-example-editor .doc-example-gutter{margin:0;padding:.65rem .45rem;border:0;border-radius:0;background:var(--bg);color:var(--muted);text-align:right;overflow:hidden;user-select:none;min-width:2.5em}
+.doc-example-editor .doc-example-highlight,.doc-example-editor textarea{margin:0;border:0;border-radius:0;padding:.65rem;white-space:pre;overflow:auto;letter-spacing:normal}
+.doc-example-editor .doc-example-highlight{position:absolute;inset:0;pointer-events:none;user-select:none;scrollbar-width:none}
+.doc-example-editor textarea{position:relative;display:block;width:100%;min-height:5rem;resize:vertical;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--ink);background:transparent}
+.doc-example-editor textarea::selection{background:#91a9d066;color:transparent}
+.doc-example-editor textarea:focus-visible{outline-offset:-2px}
+.doc-example .mira-syntax-comment{color:var(--muted)}
+.doc-example .mira-syntax-string{color:var(--green)}
+.doc-example .mira-syntax-number,.doc-example .mira-syntax-boolean{color:var(--blue)}
+.doc-example .mira-syntax-selector,.doc-example .mira-syntax-keyword{color:var(--red)}
+.doc-example .mira-syntax-operator,.doc-example .mira-syntax-placeholder{color:var(--amber)}
+.doc-example-tabs .mira-ui-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.doc-example-tabs .mira-ui-tabs button{flex:1;min-width:0;padding-inline:5px}
+.doc-example-toolbar{margin-top:.65rem}
+.doc-example-status{white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0 0;font-size:.85rem}
+.doc-example-status:empty{display:none}
+.doc-example [data-example-output]{min-height:5rem;white-space:pre-wrap}
+.doc-example-dialog{box-sizing:border-box;position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;color:var(--ink);background:var(--paper)}
+.doc-example-dialog[open]{display:flex;flex-direction:column}
+.doc-example-titlebar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:max(.5rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .5rem max(.75rem,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+.doc-example-preview{flex:1;min-height:0;padding-bottom:env(safe-area-inset-bottom)}
+.doc-example-preview iframe{display:block;width:100%;height:100%;border:0}
+body:has(.doc-example-dialog[open]){overflow:hidden}
+@media print{.doc-example-shell,.doc-example-dialog{display:none!important}.doc-example [data-example-source]{display:block!important}}
+
+/* Identical bounded viewports; generated code is selectable read-only text. */
+.doc-example-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.5rem}
+.doc-example-heading h3{margin:0}
+.doc-example-expand{flex:none;min-width:36px;min-height:36px;padding:0 .45rem;font-size:1.35rem;line-height:1;cursor:pointer}
+.doc-example-shell{min-width:0}
+.doc-example-viewport{height:clamp(7rem,calc(var(--example-rows,8) * 1.5rem + 1.4rem),45vh);height:clamp(7rem,calc(var(--example-rows,8) * 1.5rem + 1.4rem),45svh);min-width:0;min-height:0;margin:.65rem 0 0}
+.doc-example-viewport>[role=region]{height:100%;min-height:0;min-width:0}
+.doc-example-viewport>[role=region]>:is(pre,.doc-example-editor){height:100%;min-height:0;margin:0}
+.doc-example-editor .doc-example-gutter{height:100%}
+.doc-example-editor textarea{height:100%;min-height:0;resize:none}
+.doc-example-viewport pre[data-example-generated],.doc-example-viewport pre[data-example-output]{overflow:auto;overscroll-behavior:contain}
+.doc-example-compile-line{height:3px;background:transparent;border-radius:2px;margin-top:3px}
+.doc-example-diagnostic[data-compile-state=success] .doc-example-compile-line{background:var(--green)}
+.doc-example-diagnostic[data-compile-state=error] .doc-example-compile-line{background:var(--red)}
+.doc-example-diagnostic[data-compile-state=pending] .doc-example-compile-line{background:var(--muted)}
+.doc-example-diagnostic[data-compile-state=error] .doc-example-status{color:var(--red)}
+.doc-example-diagnostic .doc-example-status{margin:.25rem 0 0;max-height:4.5rem;overflow:auto}
+/* Only actual errors take layout space. Pending/success remain announced by the live region. */
+.doc-example-diagnostic:is([data-compile-state=idle],[data-compile-state=pending],[data-compile-state=success]) .doc-example-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;margin:0}
+.doc-example-expanded{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;background:var(--paper);color:var(--ink)}
+.doc-example-expanded[open]{display:flex}
+.doc-example-expanded>.doc-example{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;border:0;border-radius:0;margin:0;padding:max(.75rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left))}
+.doc-example-expanded .doc-example-shell{display:flex;flex-direction:column;flex:1;min-height:0}
+.doc-example-expanded .doc-example-viewport{flex:1;height:auto;min-height:0}
+.doc-example-expanded :is(.doc-example-heading,.doc-example-tabs,.doc-example-diagnostic,.doc-example-toolbar){flex:none}
+body:has(.doc-example-expanded[open]){overflow:hidden}
+@media print{.doc-example-expand,.doc-example-expanded{display:none!important}}

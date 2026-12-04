@@ -299,9 +299,129 @@ try {
  assert.equal(await eager.locator('#static-document [data-doc-mount]:visible').count(),3);
  assert.equal(await eager.locator('script[src*="island-checkpoint.js"]').count(),1);
 } finally { await oldBrowser.close(); }
+// Real Mira GUI chrome with a native highlighted source editor.
+const examplesPage=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'});
+// Keep the real compiler, but make its pending state reliably observable.
+await examplesPage.addInitScript(()=>{
+ const NativeWorker=window.Worker;
+ window.Worker=class extends NativeWorker{
+  postMessage(message,...args){
+   if(message?.kind==='build')setTimeout(()=>super.postMessage(message,...args),350);
+   else super.postMessage(message,...args);
+  }
+ };
+});
+try{
+ const requests=[];examplesPage.on('request',req=>requests.push(new URL(req.url()).pathname));
+ await examplesPage.goto(origin+'mira-doc/examples.html');
+ const consoleExample=examplesPage.locator('[data-doc-example="console"]');
+ const guiExample=examplesPage.locator('[data-doc-example="gui"]');
+ await consoleExample.locator('.mira-ui-tabs').waitFor();
+ assert.equal(requests.some(p=>p.endsWith('/compiler.js')),false,'visible editors must not load compiler');
+ assert.deepEqual(await consoleExample.locator('.mira-ui-tabs button').allTextContents(),['Mira','JavaScript','PHP','Output']);
+ const input=consoleExample.getByRole('textbox');
+ const height=await consoleExample.locator('.doc-example-viewport').evaluate(node=>node.clientHeight);
+ await input.fill('result = 7 * 6;');
+ assert.ok(await consoleExample.locator('.doc-example-highlight .mira-syntax-number').count()>0);
+ await consoleExample.getByRole('button',{name:'Esegui'}).click();
+ await consoleExample.locator('[data-example-output]').filter({hasText:'42'}).waitFor();
+ assert.equal(await consoleExample.locator('.doc-example-diagnostic').getAttribute('data-compile-state'),'success');
+ assert.equal(await consoleExample.locator('.doc-example-viewport').evaluate(node=>node.clientHeight),height);
+ await consoleExample.getByRole('button',{name:'PHP',exact:true}).click();
+ await consoleExample.locator('[data-example-generated="php"]').filter({hasText:'<?php'}).waitFor();
+ await consoleExample.getByRole('button',{name:'JavaScript',exact:true}).click();
+ await consoleExample.locator('[data-example-generated="js"]').waitFor();
+ assert.ok(await consoleExample.getByRole('button',{name:'Ripristina'}).isVisible());
+ await consoleExample.getByRole('button',{name:'Mira',exact:true}).click();
+ assert.equal(await input.inputValue(),'result = 7 * 6;');
+ await input.fill('result = ;');
+ await consoleExample.getByRole('button',{name:'Esegui'}).click();
+ await consoleExample.locator('.doc-example-diagnostic[data-compile-state="error"] .doc-example-status').filter({hasText:/^Errore: .+/}).waitFor();
+ assert.ok(await input.isVisible());
+ assert.equal(await consoleExample.locator('[data-example-output]').textContent(),'');
+ await consoleExample.getByRole('button',{name:'JavaScript',exact:true}).click();
+ await consoleExample.locator('.doc-example-diagnostic[data-compile-state="error"]').waitFor();
+ assert.equal(await consoleExample.locator('[data-example-generated="js"]').textContent(),'');
+ await consoleExample.getByRole('button',{name:'Ripristina'}).click();
+ await consoleExample.getByRole('button',{name:'Mira',exact:true}).click();
+ assert.equal(await input.evaluate(node=>document.activeElement===node),false,'reset/tab must not summon the keyboard');
+ assert.match(await input.inputValue(),/collect:/);
+ // Compare relative geometry, not page scroll. No transient diagnostic row
+ // may grow the card or shrink the full-screen pane during a successful build.
+ const geometry=locator=>locator.evaluate(node=>{
+  const card=node.getBoundingClientRect();
+  const pane=node.querySelector('.doc-example-viewport').getBoundingClientRect();
+  const toolbar=node.querySelector('.doc-example-toolbar').getBoundingClientRect();
+  return {cardHeight:card.height,paneHeight:pane.height,toolbarTop:toolbar.top-card.top};
+ });
+ for(const target of ['JavaScript','PHP']){
+  await consoleExample.getByRole('button',{name:'Ripristina'}).click();
+  const before=await geometry(consoleExample);
+  await consoleExample.getByRole('button',{name:target,exact:true}).click();
+  await consoleExample.locator('.doc-example-diagnostic[data-compile-state="pending"]').waitFor();
+  assert.deepEqual(await geometry(consoleExample),before,target+' pending layout');
+  await consoleExample.locator('.doc-example-diagnostic[data-compile-state="success"]').waitFor();
+  assert.deepEqual(await geometry(consoleExample),before,target+' successful layout');
+ }
+ await consoleExample.getByRole('button',{name:'Esegui'}).click();
+ await consoleExample.locator('[data-example-output]').filter({hasText:'10'}).waitFor();
+ const guiInput=guiExample.getByRole('textbox');
+ const edited=(await guiInput.inputValue()).replace('Mira counter','Mira modified');
+ await guiInput.fill(edited);
+ await guiExample.getByRole('button',{name:'Esegui'}).click();
+ const dialog=examplesPage.getByRole('dialog',{name:'Contatore GUI'});
+ await dialog.waitFor();
+ const inside=dialog.frameLocator('iframe');
+ await inside.getByText('Mira modified',{exact:true}).waitFor();
+ await inside.getByRole('button',{name:'+1'}).click();
+ await inside.locator('.mira-ui-text').filter({hasText:/^1$/}).waitFor();
+ await dialog.getByRole('button',{name:'Chiudi'}).click();
+ assert.equal(await dialog.count(),0);
+ assert.equal(await guiInput.inputValue(),edited);
+ await guiExample.getByRole('button',{name:'Output',exact:true}).click();
+ const guiOutput=guiExample.locator('[data-example-output]');
+ await guiOutput.filter({hasText:'Avvio GUI'}).waitFor();
+ assert.match(await guiOutput.textContent(),/\n1$/);
+ const guiHeight=await guiExample.locator('.doc-example-viewport').evaluate(node=>node.clientHeight);
+ await guiExample.getByRole('button',{name:'PHP',exact:true}).click();
+ const php=guiExample.locator('[data-example-generated="php"]');
+ await php.filter({hasText:'<?php'}).waitFor();
+ assert.equal(await guiExample.locator('.doc-example-viewport').evaluate(node=>node.clientHeight),guiHeight);
+ assert.ok(await php.evaluate(node=>node.scrollHeight>node.clientHeight),'long generated code must scroll internally');
+ await php.evaluate(node=>{node.scrollTop=100;});
+ assert.ok(await php.evaluate(node=>node.scrollTop>0));
+ await guiExample.getByRole('button',{name:'Espandi esempio'}).click();
+ const expanded=examplesPage.getByRole('dialog',{name:'Contatore GUI'});
+ await expanded.waitFor();
+ assert.ok(await expanded.locator('.doc-example-viewport').evaluate(node=>node.clientHeight)>guiHeight);
+ assert.ok(await expanded.getByRole('button',{name:'Esegui'}).isVisible());
+ const expandedBefore=await geometry(guiExample);
+ // JS already compiled for Run; PHP already compiled in the inline pane.
+ // Rebuild a fresh draft in full-screen mode without altering the source.
+ await expanded.getByRole('button',{name:'Mira',exact:true}).click();
+ await guiInput.fill(edited+'\n');
+ await guiInput.fill(edited);
+ await guiInput.blur();
+ await expanded.getByRole('button',{name:'JavaScript',exact:true}).click();
+ await expanded.locator('.doc-example-diagnostic[data-compile-state="pending"]').waitFor();
+ assert.deepEqual(await geometry(guiExample),expandedBefore,'expanded pending layout');
+ await expanded.locator('.doc-example-diagnostic[data-compile-state="success"]').waitFor();
+ assert.deepEqual(await geometry(guiExample),expandedBefore,'expanded successful layout');
+ await expanded.getByRole('button',{name:'Mira',exact:true}).click();
+ assert.equal(await guiInput.inputValue(),edited);
+ assert.equal(await guiInput.evaluate(node=>document.activeElement===node),false);
+ await expanded.getByRole('button',{name:'Riduci esempio'}).click();
+ assert.equal(await expanded.count(),0);
+ assert.equal(await guiExample.locator('.doc-example-viewport').evaluate(node=>node.clientHeight),guiHeight);
+ assert.equal(await guiInput.inputValue(),edited);
+ assert.ok(await examplesPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+}finally{await examplesPage.close();}
 const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
+ await plainDoc.goto(origin+'mira-doc/examples.html');
+ assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),2);
+ assert.equal(await plainDoc.locator('.mira-ui-tabs').count(),0);
  await plainDoc.goto(origin+'mira-doc/');
  assert.equal((await plainDoc.locator('#checkpoint-fallback .lab-result').textContent()).replace(/\D/g,''),'505000');
  assert.ok(await plainDoc.locator('#checkpoint-fallback').isVisible());
