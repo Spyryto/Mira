@@ -336,4 +336,22 @@ for(const filename of readdirSync(destination).filter(name=>name.endsWith('.html
 console.log('Mira Studio static assets ready in dist/studio (cache ' + buildId + ')');
 
 // Central documentation is a separate static subtree of the Pages bundle.
-await import('./build-docs.mjs');
+const {docOfflineAssets}=await import('./build-docs.mjs');
+const serviceWorkerPath=resolve(destination,'sw.js');
+const serviceWorker=readFileSync(serviceWorkerPath,'utf8');
+const docMarker='/* MIRA_DOC_ASSETS */ []';
+if(serviceWorker.split(docMarker).length!==2)throw Error('Missing or duplicated offline document manifest marker');
+for(const asset of docOfflineAssets)readFileSync(resolve(destination,asset));
+writeFileSync(serviceWorkerPath,serviceWorker.replace(docMarker,()=>JSON.stringify(docOfflineAssets,null,2)));
+// Stamp document dependencies. A lazy old page must not run a newer bundle
+// after Studio explicitly activates another worker revision.
+for(const asset of docOfflineAssets.filter(path=>path.endsWith('.html'))){
+ const path=resolve(destination,asset);
+ const page=readFileSync(path,'utf8');
+ const stamped=page.replace('</head>','<meta name="mira-doc-build" content="'+buildId+'"></head>')
+  .replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"]+)(")/g,(all,start,url,end)=>{
+   if(/^(?:[a-z]+:|\/\/|#)/i.test(url))return all;
+   return start+url+(url.includes('?')?'&amp;':'?')+'doc-build='+encodeURIComponent(buildId)+end;
+  });
+ writeFileSync(path,stamped);
+}

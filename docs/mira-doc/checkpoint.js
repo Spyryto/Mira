@@ -5,13 +5,16 @@
  if(!islands.length)return;
  // Only the generated catalog can choose a local program asset.
  const base=document.currentScript.src;
+ const build=document.querySelector('meta[name="mira-doc-build"]')?.content;
  const catalog=globalThis.MiraDocCatalog;
  const loads=new Map();
  function loadProgram(key){
   if(!catalog||!Object.hasOwn(catalog,key))return Promise.reject(Error('Programma non disponibile: '+key));
   if(!loads.has(key))loads.set(key,new Promise((resolve,reject)=>{
    const script=document.createElement('script');
-   script.src=new URL(catalog[key],base).href;
+   const asset=new URL(catalog[key],base);
+   if(build)asset.searchParams.set('doc-build',build);
+   script.src=asset.href;
    script.onload=()=>{
     const registered=globalThis.MiraDocPrograms?.[key];
     if(typeof registered?.factory==='function')resolve(registered);

@@ -16,7 +16,7 @@ const data=JSON.parse(readFileSync(resolve(root,'docs/evolution/data.json'),'utf
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
 const p=v=>String(v).split('\n').map(s=>'<p>'+esc(s)+'</p>').join('');
 const link=(url,t)=>'<a href="'+esc(url)+'">'+esc(t)+'</a>';
-const html=(title,body,css,nav,script='')=>'<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><link rel="stylesheet" href="'+css+'"></head><body><header><nav aria-label="Navigazione principale">'+nav+'</nav></header><main>'+body+'</main><footer><small>Mira · Documentazione centrale · Contenuto versionato nel repository</small></footer>'+script+'</body></html>\n';
+const html=(title,body,css,nav,script='')=>'<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><link rel="stylesheet" href="'+css+'"></head><body><header><nav aria-label="Navigazione principale">'+nav+'</nav></header><main>'+body+'</main><footer><small>Mira · Documentazione centrale · Contenuto versionato nel repository</small></footer>'+script+'<script src="'+css.replace(/style\.css$/,'offline.js')+'" defer></script></body></html>\n';
 const table=(head,rows)=>'<div class="table-wrap"><table><thead><tr>'+head.map(x=>'<th scope="col">'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr'+(r.id?' id="'+esc(r.id)+'"':'')+'>'+r.cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 const legend=Object.entries(data.legenda).map(([k,v])=>'<span class="chip '+k+'">'+esc(v)+'</span>').join(' ');
 const nav=link('../','Documentazione')+' '+link('../journeys/','Percorsi di sviluppo')+' '+link('../../','Mira Studio')+' '+link('data.json','Dati JSON');
@@ -41,6 +41,7 @@ writeFileSync(resolve(evo,'index.html'),html(data.titolo,body,'../style.css',nav
 copyFileSync(resolve(root,'docs/evolution/data.json'),resolve(evo,'data.json'));
 copyFileSync(resolve(root,'docs/evolution/app.js'),resolve(evo,'app.js'));
 copyFileSync(resolve(root,'docs/site.css'),resolve(dest,'style.css'));
+copyFileSync(resolve(root,'docs/offline.js'),resolve(dest,'offline.js'));
 const journeysDir=resolve(dest,'journeys');
 mkdirSync(journeysDir,{recursive:true});
 const journeysConfig=JSON.parse(readFileSync(resolve(root,'docs/journeys/paths.json'),'utf8'));
@@ -144,3 +145,14 @@ const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
 writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
 console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.length,0)+' versioni, '+data.roadmap.length+' roadmap; dist/studio/docs');
+
+ // An ordinary local build has no fabricated timing report. CI replaces this
+ // placeholder before packaging, and both forms are valid offline assets.
+writeFileSync(resolve(docSpecimen,'island-benchmark.json'),JSON.stringify({schemaVersion:1,status:'not-measured',reason:'Run scripts/benchmark-doc-islands.mjs after building Studio.'},null,2)+'\n');
+export const docOfflineAssets=[
+ 'index.html','index.json','style.css','offline.js',
+ 'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
+ 'journeys/index.html','journeys/data.json','journeys/app.js',
+ 'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
+ ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+].map(path=>'./docs/'+path);

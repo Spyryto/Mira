@@ -1,5 +1,10 @@
 /* This cache version is stamped with the Git commit during the PWA build. */
 const CACHE = 'mira-studio-__CACHE_VERSION__';
+const VERSION = '__CACHE_VERSION__';
+const DOC_ASSETS = /* MIRA_DOC_ASSETS */ [];
+const DOC_SHARED = ['./atelier-tokens.css','./mira-atelier.css','./ui-host.js','./typed-data.js','./persistent-state.js'];
+const docPaths = new Set(DOC_ASSETS.map(path=>path.slice(2)));
+const sharedDocPaths = new Set(DOC_SHARED.map(path=>path.slice(2)));
 const ASSETS = [
   './',
   './index.html',
@@ -120,9 +125,19 @@ const THEME_ASSETS = [
 ].map(path => path + '?v=__CACHE_VERSION__');
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll([...ASSETS, ...THEME_ASSETS].map(path => new Request(path, {cache:'reload'}))))
-  );
+  event.waitUntil((async()=>{
+    const assets=[...ASSETS,...THEME_ASSETS,...DOC_ASSETS,...DOC_SHARED];
+    // The trusted preview packager already prefixes CACHE and adds metadata.
+    if(CACHE.startsWith('mira-preview-pr-')){
+      const response=await fetch(new URL('preview.json',self.registration.scope),{cache:'no-store'});
+      if(!response.ok)throw Error('Missing preview metadata');
+      const metadata=await response.json();
+      if(!/^[a-f0-9]{40}$/.test(metadata.sha)||!Number.isSafeInteger(metadata.pr)||!CACHE.startsWith('mira-preview-pr-'+metadata.pr+'-'))throw Error('Invalid preview metadata');
+      assets.push('./preview-context.js?v='+metadata.sha);
+    }
+    const cache=await caches.open(CACHE);
+    await cache.addAll([...new Set(assets)].map(path=>new Request(path,{cache:'reload'})));
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -148,8 +163,29 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   const scope = new URL('./', self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
-  // Central documentation uses ordinary static HTTP routing, not Studio navigation caches.
-  if (url.pathname.startsWith(new URL('docs/', scope).pathname) || url.pathname === new URL('docs', scope).pathname) return;
+  // Known documentation resources are one immutable installed edition.
+  const relative=url.pathname.slice(scope.pathname.length);
+  const docPath=relative==='docs'?'docs/index.html':
+    relative.endsWith('/')?relative+'index.html':
+    docPaths.has(relative+'/index.html')?relative+'/index.html':relative;
+  // Preserve relative URL bases for directory aliases even without network.
+  if(request.mode==='navigate'&&!relative.endsWith('/')&&docPaths.has(relative+'/index.html')){
+    const canonical=new URL(url.href);
+    canonical.pathname+='/';
+    event.respondWith(Promise.resolve(Response.redirect(canonical.href,308)));
+    return;
+  }
+  const stamped=url.searchParams.has('doc-build');
+  if(docPaths.has(docPath)||(stamped&&sharedDocPaths.has(relative))){
+    if(stamped&&url.searchParams.get('doc-build')!==VERSION){
+      event.respondWith(Promise.resolve(new Response('Versione Mira Doc non più attiva. Ricaricare il documento.',{status:409,headers:{'Content-Type':'text/plain; charset=utf-8'}})));
+      return;
+    }
+    const asset='./'+(docPaths.has(docPath)?docPath:relative);
+    event.respondWith(caches.open(CACHE).then(cache=>cache.match(asset)).then(hit=>hit||new Response('Risorsa documentale non disponibile nella versione installata.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})));
+    return;
+  }
+  if(relative==='docs'||relative.startsWith('docs/'))return;
   // Historical editions own their service workers and cache namespaces.
   if (url.pathname.startsWith(new URL('archive/', scope).pathname)) return;
 
