@@ -9,13 +9,17 @@
 - Document temporary shortcuts, scope, limitations and the path to consolidation in `docs/theme.md` and the relevant Studio documentation. Identify them in review summaries. Ask for approval before introducing a new independent component or aesthetic; prefer the neutral fallback in the meantime.
 - Preserve user code, state, accessibility and native capabilities. Changes must be tested before integration; keep the distinction between implemented, experimental and planned features visible.
 
+## Preview reporting
+
+- Give direct PR, CI checks/run and preview links in development summaries. Prefer revision-specific preview URLs emitted by the trusted deployment workflow. Report whether CI and Pages publication are actually verified; do not rely on query strings to bypass installed offline service workers.
+
 ## Mira Doc: lightweight interactive examples and preview
 
 - Do not use CodeMirror in Mira Doc examples. A native lightweight textarea is the chosen editor; progressively reuse compiler diagnostics, semantic highlighting and existing native adapters. This does not change the separate Studio IDE's existing CodeMirror integration.
-- Keep Editor and Generated code as two tabs; JS/PHP selection belongs inside the generated-code tab. GUI execution opens a full-viewport dialog with Close, preserving edited source on return.
+- GUI execution opens a full-viewport dialog with Close, preserving edited source on return.
 - Publish the tested PR build using the existing Studio preview workflow. Provide the direct preview URL and distinguish expected from verified deployment. Keep main unchanged until green CI and user review of the preview; do not merge merely to obtain a deploy.
 
-- Show the lightweight native editor immediately when JS is available, with compact segmented Editor / Generated code tabs and JS/PHP buttons; no intermediate Modifica or Chiudi editor action. Keep static source as the no-script fallback. GUI dialog chrome is only title and Close, without renderer inspector.
+- Show the lightweight native editor immediately when JS is available; no intermediate Modifica or Chiudi editor action. Keep static source as the no-script fallback. GUI dialog chrome is only title and Close, without renderer inspector.
 
 - Mira Doc examples use actual Mira GUI `tabs:` and `gui toolbar:` (Mira, JavaScript, PHP, Output; persistent Esegui/Ripristina); use the legacy lightweight highlighter with native textarea. Esegui routes by declared GUI capability and preserves GUI log/error output; never focus the textarea on reset.
 
