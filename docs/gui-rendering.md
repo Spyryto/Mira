@@ -386,3 +386,26 @@ I due esempi canonici vengono forniti come un modulo virtuale di
 valori Text, senza duplicare il codice. Non ci sono adapter specifici
 per contatore o slot logici; il medesimo editable-lab.js usa gli
 attributi del renderer. Non è ancora l'editor completo.
+
+## Editor documentale opzionale — candidato
+
+`studio/ide/mira-editor-core.js` estrae l'estensione CodeMirror
+con colorazione lessicale condivisa con l'IDE e proiezione delle
+categorie di semanticTokens. L'adapter document-editor.js riusa
+diagnosticRange, numeri di riga, editing e undo di CodeMirror.
+Il bundle indipendente è generato soltanto da build:ide (dipendenze
+già presenti in quella build), non da build:studio; il documento
+resta leggibile e l'editor semplice eseguibile senza CodeMirror.
+L'attivazione esplicita carica il bundle una volta dal browser/cache
+e crea un'istanza per laboratorio. Worker semantico su richiesta,
+debounce 220 ms e controllo revisione; chiusura termina il worker,
+mantiene il testo nella textarea e distrugge EditorView.
+Colorazione semantica da range verificati, fallback lessicale durante
+la modifica o quando i range non sono disponibili. Errori localizzati
+nel sorgente corrente; quelli in moduli esterni restano in forma
+testuale. Il controllo live non esegue il programma.
+La textarea sincronizzata è il sorgente usato dal comando Esegui.
+Nessuna persistenza, autocompletamento semantico o workspace in
+questo incremento. L'undo di CodeMirror non sopravvive al ritorno
+all'editor semplice; il testo sì. Il bundle è incluso nella cache
+offline della build completa e riusa le licenze già raccolte.

@@ -1,6 +1,7 @@
 import {basicSetup} from 'codemirror';
-import {EditorState,RangeSetBuilder} from '@codemirror/state';
-import {EditorView,Decoration,ViewPlugin,hoverTooltip,keymap} from '@codemirror/view';
+import {EditorState} from '@codemirror/state';
+import {EditorView,hoverTooltip,keymap} from '@codemirror/view';
+import {miraSyntax as syntax} from './mira-editor-core.js';
 import {autocompletion,snippetCompletion,startCompletion,completionKeymap} from '@codemirror/autocomplete';
 import {setDiagnostics} from '@codemirror/lint';
 import {diagnosticPath,diagnosticRange} from './diagnostic-location.js';
@@ -259,16 +260,6 @@ async function complete(context){
  });
  return {from,options,filter:false};
 }
-function marks(state){
- const b=new RangeSetBuilder();let pos=0;
- for(const token of tokenizeMira(state.doc.toString())){
-  const end=pos+token.text.length;
-  if(token.kind!=='plain'&&end>pos)b.add(pos,end,Decoration.mark({class:'mira-syntax-'+token.kind}));
-  pos=end;
- }
- return b.finish();
-}
-const syntax=ViewPlugin.fromClass(class{constructor(view){this.decorations=marks(view.state)}update(u){if(u.docChanged)this.decorations=marks(u.state)}},{decorations:x=>x.decorations});
 function analyze(view){
  session=ide_document_changed(session);detachExecution();renderBuild();
  clearTimeout(timer);

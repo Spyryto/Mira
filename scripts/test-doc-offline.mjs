@@ -54,6 +54,17 @@ try{
  await lab.locator('[data-run]').click();
  await lab.locator('[data-status]').filter({hasText:/^Eseguito$/}).waitFor();
  assert.equal(await lab.locator('[data-output]').textContent(),'505000');
+ if(await page.locator('meta[name="mira-doc-editor"]').count()){
+  const toggle=lab.locator('[data-editor-toggle]');
+  await toggle.click();
+  await lab.locator('[data-editor-diagnostic]').filter({hasText:/^Verificato$/}).waitFor();
+  await lab.locator('.cm-content').fill('result = 9 * 9;');
+  await lab.locator('[data-editor-diagnostic]').filter({hasText:/^Verificato$/}).waitFor();
+  await lab.locator('[data-run]').click();
+  await lab.locator('[data-status]').filter({hasText:/^Eseguito$/}).waitFor();
+  assert.equal(await lab.locator('[data-output]').textContent(),'81');
+  await toggle.click();
+ }
  const gui=page.locator('#mira-doc-editable-gui-lab');
  await gui.locator('[data-run]').click();
  await gui.locator('[data-status]').filter({hasText:/^Anteprima attiva$/}).waitFor();

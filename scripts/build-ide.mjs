@@ -27,10 +27,12 @@ if(!layoutJs.ok||!layoutPhp.ok)throw Error(layoutJs.message||layoutPhp.message);
 writeFileSync('dist/ide/ide-layout.js','const __miraHost=Object.freeze({"native slot:":slot=>({type:"native",slot})});\n'+layoutJs.output+'\nexport {ideLayout,ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command,ide_ast_stats};\n');
 writeFileSync('dist/ide/ide-layout.php',layoutPhp.output);
 const bundled=await build({metafile:true,entryPoints:[resolve(source,'editor-host.js')],outfile:resolve(site,'ide-bundle.js'),bundle:true,minify:true,format:'esm',target:'es2020',legalComments:'linked'});
+const docEditor=await build({metafile:true,entryPoints:[resolve(source,'document-editor.js')],outfile:resolve(site,'docs/mira-doc/editor-bundle.js'),bundle:true,minify:true,format:'esm',target:'es2020',legalComments:'linked'});
+const bundledInputs=[...Object.keys(bundled.metafile.inputs),...Object.keys(docEditor.metafile.inputs)];
 // A CodeMirror extension must share the same package instances as the editor.
 // In particular duplicate state/commands packages can invalidate StateField identity.
 const cmRoots=new Map();
-for(const path of Object.keys(bundled.metafile.inputs)){
+for(const path of bundledInputs){
  const match=path.replaceAll('\\','/').match(/^(.*node_modules\/(@codemirror\/[^/]+))\//);
  if(!match)continue;
  const [,root,name]=match;
@@ -40,7 +42,7 @@ for(const path of Object.keys(bundled.metafile.inputs)){
 for(const [name,roots] of cmRoots)if(roots.size!==1)throw Error('Multiple CodeMirror instances: '+name+' '+[...roots].join(', '));
 console.log('Verified single bundled instance of '+cmRoots.size+' CodeMirror packages.');
 // Redistribute the actual license files of every bundled dependency.
-const packages=new Set(Object.keys(bundled.metafile.inputs).map(path=>path.replaceAll('\\','/').match(/(?:^|\/)node_modules\/(@[^/]+\/[^/]+|[^/]+)/)?.[1]).filter(Boolean));
+const packages=new Set(bundledInputs.map(path=>path.replaceAll('\\','/').match(/(?:^|\/)node_modules\/(@[^/]+\/[^/]+|[^/]+)/)?.[1]).filter(Boolean));
 const licenses=[];
 for(const name of [...packages].sort()){
  const dir=resolve('node_modules',name),manifest=JSON.parse(readFileSync(resolve(dir,'package.json'),'utf8'));
@@ -70,10 +72,21 @@ writeFileSync(resolve(site,'index.html'),index);
 let lab=readFileSync(resolve(site,'theme-lab.html'),'utf8');
 lab=lab.replace('Renderer nativo (sperimentale)</a>','Renderer nativo (sperimentale)</a> · <a href="./ide-theme-lab.html">Widget IDE</a>');
 writeFileSync(resolve(site,'theme-lab.html'),lab);
+// Only complete Studio builds advertise the optional native document editor.
+// Base build:studio has no CodeMirror dependencies and retains textarea.
+const docPagePath=resolve(site,'docs/mira-doc/index.html');
+const docPage=readFileSync(docPagePath,'utf8');
+if(!docPage.includes('</head>'))throw Error('Missing Mira Doc head');
+writeFileSync(docPagePath,docPage.replace('</head>','<meta name="mira-doc-editor" content="available"></head>'));
 let sw=readFileSync(resolve(site,'sw.js'),'utf8');
+const docAssetsMarker='const DOC_ASSETS = [';
+if(sw.split(docAssetsMarker).length!==2)throw Error('Missing document cache manifest');
+sw=sw.replace(docAssetsMarker,()=>docAssetsMarker+'\n  "./docs/mira-doc/editor-bundle.js",');
+
 sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./ide.html", "./ide.css", "./ide-bundle.js", "./ide-analysis-worker.js", "./ast-stats.js", "./ide-theme-lab.html", "./ide-theme-lab.js",');
 const routeMarker="const page = url.pathname.endsWith('/guide.html')";
 if(!sw.includes(routeMarker))throw Error('Missing service worker navigation route marker');
 sw=sw.replace(routeMarker,"const page = url.pathname.endsWith('/ide-theme-lab.html') ? './ide-theme-lab.html' : url.pathname.endsWith('/ide.html') ? './ide.html' : url.pathname.endsWith('/guide.html')");
 writeFileSync(resolve(site,'sw.js'),sw);
 console.log('IDE bundle bytes: '+statSync(resolve(site,'ide-bundle.js')).size);
+console.log('Optional document editor bundle bytes: '+statSync(resolve(site,'docs/mira-doc/editor-bundle.js')).size);

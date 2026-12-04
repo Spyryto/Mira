@@ -201,6 +201,34 @@ try {
  assert.equal(await source.inputValue(),original);
  assert.equal(await output.textContent(),'');
 }
+// The advanced native editor is an optional complete-Studio build asset.
+if(await page.locator('meta[name="mira-doc-editor"]').count()){
+ const lab=page.locator('#mira-doc-editable-lab'),source=lab.locator('textarea'),toggle=lab.locator('[data-editor-toggle]');
+ const original=await source.inputValue();
+ assert.equal(await lab.locator('.cm-editor').count(),0);
+ await toggle.click();
+ const editor=lab.locator('.cm-content'),diagnostic=lab.locator('[data-editor-diagnostic]');
+ await editor.waitFor();
+ await diagnostic.filter({hasText:/^Verificato$/}).waitFor();
+ assert.ok(await lab.locator('.mira-semantic-selector-declared,.mira-semantic-selector-declaration').count()>0);
+ assert.ok(await lab.locator('.cm-lineNumbers').count()>0);
+ await editor.fill('result = 1 + "text";');
+ await diagnostic.filter({hasText:/Riga 1/}).waitFor();
+ await lab.locator('.cm-lintRange-error').first().waitFor();
+ assert.equal(await source.inputValue(),'result = 1 + "text";');
+ await editor.fill('result = 6 * 7;');
+ await diagnostic.filter({hasText:/^Verificato$/}).waitFor();
+ assert.equal(await lab.locator('.cm-lintRange-error').count(),0);
+ await lab.locator('[data-run]').click();
+ await lab.locator('[data-status]').filter({hasText:/^Eseguito$/}).waitFor();
+ assert.equal(await lab.locator('[data-output]').textContent(),'42');
+ assert.ok(await lab.locator('[data-editor-mount]').evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1));
+ await toggle.click();
+ assert.equal(await lab.locator('.cm-editor').count(),0);
+ assert.equal(await source.inputValue(),'result = 6 * 7;');
+ await lab.locator('[data-reset]').click();
+ assert.equal(await source.inputValue(),original);
+}
 // A separate checked GUI laboratory, same compiler and canonical preview renderer.
 {
  const lab=page.locator('#mira-doc-editable-gui-lab'),source=lab.locator('textarea'),run=lab.locator('[data-run]'),status=lab.locator('[data-status]');

@@ -42,6 +42,16 @@
 .doc-specimen .lab-result { display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--blue); }
 .doc-specimen select { font:inherit; max-width:100%; min-height:44px; padding:.3rem; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:.4rem; }
 .doc-specimen [data-editable-lab] textarea { display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%; font:inherit; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--ink); background:var(--bg); border:1px solid var(--line); padding:.75rem; border-radius:.4rem; margin:.5rem 0; resize:vertical; }
+.doc-specimen [data-editor-mount] { min-width:0; max-width:100%; overflow:hidden; border:1px solid var(--line); margin:.5rem 0; background:var(--bg); }
+.doc-specimen [data-editor-mount] .cm-editor { color:var(--ink); }
+.doc-specimen [data-editor-mount] .cm-gutters { background:var(--bg); color:var(--muted); border-right:1px solid var(--line); }
+.doc-specimen [data-editor-mount] .cm-activeLine,.doc-specimen [data-editor-mount] .cm-activeLineGutter { background:var(--soft); }
+.doc-specimen [data-editor-mount] .cm-cursor { border-left-color:var(--ink); }
+.doc-specimen [data-editor-mount] .mira-syntax-comment { color:var(--muted); font-style:italic; }
+.doc-specimen [data-editor-mount] .mira-syntax-string,.doc-specimen [data-editor-mount] .mira-syntax-boolean { color:var(--green); }
+.doc-specimen [data-editor-mount] .mira-syntax-number { color:var(--amber); }
+.doc-specimen [data-editor-mount] .mira-syntax-selector,.doc-specimen [data-editor-mount] .mira-syntax-keyword { color:var(--blue); }
+.doc-specimen [data-editor-diagnostic] { overflow-wrap:anywhere; }
 .doc-specimen [data-preview] iframe { display:block; width:100%; min-width:0; height:300px; border:1px solid var(--line); border-radius:.4rem; }
 .doc-specimen .lab-control { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
 .doc-specimen .sample-tag { font-size:.8rem; color:var(--muted); }
