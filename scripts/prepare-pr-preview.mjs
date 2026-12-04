@@ -44,8 +44,26 @@ export function previewContext(pr,sha){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add,{once:true});else add();
   }.toString()+')('+JSON.stringify(namespace)+','+JSON.stringify(String(pr))+','+JSON.stringify(sha)+');\n';
 }
-export async function preparePreview(root,pr,sha){
+// The same head can be rebuilt against another base. Scope by run as well
+// as head SHA; stable aliases retain their independent legacy namespace.
+export function previewRevisionKey(sha,run){
+  if(!/^[a-f0-9]{40}$/.test(sha)||!(/^[1-9]\d*$/.test(String(run))))throw Error('Invalid preview revision');
+  return sha+'-'+run;
+}
+export function previewCacheSource(source,pr,sha,run=null){
+  if(run===null)return source.replaceAll('mira-studio-','mira-preview-pr-'+pr+'-');
+  const key=previewRevisionKey(sha,run);
+  const prefix='mira-preview-revision-pr-'+pr+'-'+key+'-';
+  // Keep the worker's preview metadata check and cache cleanup local to this
+  // revision. Stable workers must never erase caches of versioned previews.
+  return source.replaceAll('mira-studio-',prefix)
+    .replace("CACHE.startsWith('mira-preview-pr-')","CACHE.startsWith('mira-preview-revision-pr-')")
+    .replace("CACHE.startsWith('mira-preview-pr-'+metadata.pr+'-')",
+      "CACHE.startsWith('mira-preview-revision-pr-'+metadata.pr+'-'+metadata.sha+'-"+run+"-')");
+}
+export async function preparePreview(root,pr,sha,run=null){
   const script=previewContext(pr,sha);
+  if(run!==null)previewRevisionKey(sha,run);
   root=resolve(root);
   const index=await lstat(join(root,'index.html'));
   if(!index.isFile()||index.isSymbolicLink())throw Error('Missing Studio entry point');
@@ -69,11 +87,11 @@ export async function preparePreview(root,pr,sha){
       await writeFile(path,html.replace(/<head\b[^>]*>/i,m=>m+tag));
     }else if(path.endsWith('/sw.js')){
       const sw=await readFile(path,'utf8');
-      await writeFile(path,sw.replaceAll('mira-studio-','mira-preview-pr-'+pr+'-'));
+      await writeFile(path,previewCacheSource(sw,pr,sha,run));
     }
   }
   await writeFile(join(root,'preview.json'),JSON.stringify({pr:Number(pr),sha},null,2)+'\n');
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  await preparePreview(process.argv[2],process.argv[3],process.argv[4]);
+  await preparePreview(process.argv[2],process.argv[3],process.argv[4],process.argv[5]??null);
 }

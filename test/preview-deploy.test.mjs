@@ -4,7 +4,7 @@ import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
-import {preparePreview,previewContext} from '../scripts/prepare-pr-preview.mjs';
+import {preparePreview,previewContext,previewRevisionKey,previewCacheSource} from '../scripts/prepare-pr-preview.mjs';
 const sha='a'.repeat(40);
 function storage(){
   const m=new Map();
@@ -36,3 +36,36 @@ test('packaging injects relative context and isolates cache prefixes without exe
   }finally{await rm(root,{recursive:true,force:true});}
 });
 test('invalid PR metadata rejected',()=>assert.throws(()=>previewContext('../main',sha)));
+
+test('revision keys include the head and CI run and reject path injection',()=>{
+  assert.equal(previewRevisionKey(sha,123),sha+'-123');
+  assert.notEqual(previewRevisionKey(sha,123),previewRevisionKey(sha,124));
+  for(const run of ['../main','0','1/2','1e3',''])assert.throws(()=>previewRevisionKey(sha,run));
+  assert.throws(()=>previewRevisionKey('../main',123));
+});
+test('revision workers have a different cache namespace and validate metadata',()=>{
+  const worker="const CACHE='mira-studio-abc';\n"+
+    "if(CACHE.startsWith('mira-preview-pr-')){if(!CACHE.startsWith('mira-preview-pr-'+metadata.pr+'-'))throw Error('invalid');}\n"+
+    "const shouldDelete=key=>key.startsWith('mira-studio-');";
+  const revision=previewCacheSource(worker,233,sha,123);
+  const stable=previewCacheSource(worker,233,sha);
+  const context={metadata:{pr:233,sha}};
+  const check=(code,key)=>runInNewContext(code+'\nshouldDelete('+JSON.stringify(key)+')',context);
+  const revisionPrefix='mira-preview-revision-pr-233-'+sha+'-123-';
+  assert.equal(check(stable,revisionPrefix+'abc'),false);
+  assert.equal(check(revision,'mira-preview-pr-233-abc'),false);
+  assert.equal(check(revision,revisionPrefix+'old'),true);
+  assert.equal(check(revision,'mira-preview-revision-pr-233-'+sha+'-124-abc'),false);
+  assert.throws(()=>runInNewContext(revision,{metadata:{pr:233,sha:'b'.repeat(40)}}));
+});
+test('versioned package includes exact banner and distinct service worker cache',async()=>{
+  const root=await mkdtemp(join(tmpdir(),'mira-revision-'));
+  try{
+    await writeFile(join(root,'index.html'),'<html><head></head><body></body></html>');
+    await writeFile(join(root,'sw.js'),"const CACHE='mira-studio-abc';");
+    await preparePreview(root,233,sha,123);
+    assert.match(await readFile(join(root,'sw.js'),'utf8'),new RegExp('mira-preview-revision-pr-233-'+sha+'-123-abc'));
+    assert.match(await readFile(join(root,'index.html'),'utf8'),new RegExp('preview-context.js\\?v='+sha));
+    assert.deepEqual(JSON.parse(await readFile(join(root,'preview.json'),'utf8')),{pr:233,sha});
+  }finally{await rm(root,{recursive:true,force:true});}
+});

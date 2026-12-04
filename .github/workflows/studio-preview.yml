@@ -83,7 +83,10 @@ jobs:
           SHA: ${{ steps.source.outputs.sha }}
         run: |
           gh run download "$RUN_ID" --name mira-studio-preview --dir "$RUNNER_TEMP/preview"
+          # Package the same tested artifact for two disjoint browser scopes.
+          cp -a "$RUNNER_TEMP/preview" "$RUNNER_TEMP/revision"
           node scripts/prepare-pr-preview.mjs "$RUNNER_TEMP/preview" "$PR" "$SHA"
+          node scripts/prepare-pr-preview.mjs "$RUNNER_TEMP/revision" "$PR" "$SHA" "$RUN_ID"
       - name: Checkout dedicated public Pages repository
         if: steps.source.outputs.action != ''
         uses: actions/checkout@v4
@@ -99,6 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.source.outputs.pr }}
           SHA: ${{ steps.source.outputs.sha }}
+          RUN_ID: ${{ steps.source.outputs.run }}
           ACTION: ${{ steps.source.outputs.action }}
         run: |
           set -euo pipefail
@@ -115,9 +119,22 @@ jobs:
               jq -e --arg sha "$SHA" --arg repo "$GITHUB_REPOSITORY" '.state=="open" and .head.sha==$sha and .head.repo.full_name==$repo' <<<"$pr" >/dev/null || { echo "PR changed or closed"; exit 0; }
               mkdir -p "pr-$PR"
               rsync -a --delete --exclude=.git "$RUNNER_TEMP/preview/" "pr-$PR/"
+              [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$SHA" =~ ^[a-f0-9]{40}$ ]]
+              # Only the newest successful revision per PR is hosted. Never
+              # overwrite a revision directory; rerunning the same run is idempotent.
+              revision="revisions/pr-$PR/$SHA-$RUN_ID"
+              mkdir -p "revisions/pr-$PR"
+              for old in "revisions/pr-$PR/"*/; do
+                [ -d "$old" ] || continue
+                [ "${old%/}" = "$revision" ] || rm -rf -- "$old"
+              done
+              if [ ! -d "$revision" ]; then
+                mkdir -p "$revision"
+                rsync -a --exclude=.git "$RUNNER_TEMP/revision/" "$revision/"
+              fi
             else
               [ "$(jq -r '.state' <<<"$pr")" = closed ] || exit 0
-              rm -rf "pr-$PR"
+              rm -rf "pr-$PR" "revisions/pr-$PR"
             fi
             touch .nojekyll
             {
@@ -125,7 +142,13 @@ jobs:
               for dir in pr-[0-9]*/; do
                 [ -d "$dir" ] || continue
                 [[ "$dir" =~ ^pr-[0-9]+/$ ]] || continue
-                printf '<li><a href="%s">%s</a></li>\n' "$dir" "${dir%/}"
+                revision=""
+                for candidate in "revisions/${dir%/}/"*/; do
+                  [ -d "$candidate" ] || continue
+                  [[ "$candidate" =~ ^revisions/pr-[0-9]+/[a-f0-9]{40}-[1-9][0-9]*/$ ]] || continue
+                  revision="$candidate"
+                done
+                printf '<li><a href="%s">%s</a></li>\n' "${revision:-$dir}" "${dir%/}"
               done
               echo '</ul>'
             } > index.html
@@ -142,10 +165,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.source.outputs.pr }}
           SHA: ${{ steps.source.outputs.sha }}
+          RUN_ID: ${{ steps.source.outputs.run }}
         run: |
-          url="https://spyryto.github.io/Mira-Preview/pr-$PR/"
+          url="https://spyryto.github.io/Mira-Preview/revisions/pr-$PR/$SHA-$RUN_ID/"
+          stable="https://spyryto.github.io/Mira-Preview/pr-$PR/"
           marker='<!-- mira-preview-url -->'
-          body=$(printf '%s\n**Studio PR preview:** %s\nCommit: %s\nPublished to preview repository; GitHub Pages deployment may still be running.' "$marker" "$url" "$SHA")
+          body=$(printf '%s\n**Studio PR preview (revision-specific):** %s\nStable alias: %s\nCI: https://github.com/%s/actions/runs/%s\nPublished to preview repository; GitHub Pages deployment may still be running.' "$marker" "$url" "$stable" "$GITHUB_REPOSITORY" "$RUN_ID")
           comment=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --jq '.[]|select(.user.login=="github-actions[bot]" and (.body|startswith("<!-- mira-preview-url -->")))|.id' | head -n 1)
           if [ -n "$comment" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" -f "body=$body" >/dev/null
