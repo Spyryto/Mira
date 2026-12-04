@@ -41,7 +41,8 @@
 .doc-specimen .metric { font-size:clamp(1.7rem,5vw,2.4rem); line-height:1.2; color:var(--green); font-weight:750; font-variant-numeric:tabular-nums; }
 .doc-specimen .lab-result { display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--blue); }
 .doc-specimen select { font:inherit; max-width:100%; min-height:44px; padding:.3rem; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:.4rem; }
-.doc-specimen #lab-source { display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%; font:inherit; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--ink); background:var(--bg); border:1px solid var(--line); padding:.75rem; border-radius:.4rem; margin:.5rem 0; resize:vertical; }
+.doc-specimen [data-editable-lab] textarea { display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%; font:inherit; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--ink); background:var(--bg); border:1px solid var(--line); padding:.75rem; border-radius:.4rem; margin:.5rem 0; resize:vertical; }
+.doc-specimen [data-preview] iframe { display:block; width:100%; min-width:0; height:300px; border:1px solid var(--line); border-radius:.4rem; }
 .doc-specimen .lab-control { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
 .doc-specimen .sample-tag { font-size:.8rem; color:var(--muted); }
 .doc-specimen .icon { width:1.4rem; height:1.4rem; margin:.1rem 0; color:var(--blue); }
@@ -202,7 +203,7 @@ checkpoint lab: initial =
 <p>Report numerico disponibile dopo il benchmark Chromium della CI.</p>
 <!-- MIRA_DOC_ISLAND_BENCHMARK_END -->
 </section>
-<section id="editable-lab" class="panel">
+<section id="editable-lab" class="panel" data-editable-lab data-lab-kind="console">
 <h2>Laboratorio modificabile · slot logici</h2>
 <p>Modifica il numero di elementi o di versioni, poi esegui il programma. Compilazione checked con il compilatore di Mira Studio, risultato nel worker console. Nessuna esecuzione automatica del sorgente.</p>
 <label for="lab-source">Sorgente Mira</label>
@@ -214,6 +215,20 @@ checkpoint lab: initial =
 </div>
 <noscript><p>Il sorgente resta leggibile. Per modificarlo ed eseguirlo è necessario JavaScript.</p></noscript>
 <p><small>Prototipo console, non IDE completo. Solo JS in esecuzione, nessuna persistenza del sorgente e nessuna capability GUI, file o rete. Il worker esistente separa l'esecuzione dal thread UI, non è un confine di sicurezza per JavaScript arbitrario.</small></p>
+</section>
+<section id="editable-gui-lab" class="panel" data-editable-lab data-lab-kind="gui">
+<h2>Laboratorio modificabile · GUI</h2>
+<p>Modifica la transizione o la view, poi avvia l'anteprima. La compilazione checked e il renderer ordinario sono gli stessi di Studio. Il modello appartiene soltanto a questa esecuzione.</p>
+<label for="gui-lab-source">Sorgente Mira</label>
+<textarea id="gui-lab-source" rows="12" spellcheck="false" autocapitalize="off" readonly><!-- MIRA_EDITABLE_GUI_EXAMPLE --></textarea>
+<div data-lab-controls hidden>
+<div class="lab-control"><button type="button" class="mira-ui-button" data-run>Avvia anteprima</button><button type="button" class="mira-ui-button" data-stop disabled>Interrompi</button><button type="button" class="mira-ui-button" data-reset>Ripristina sorgente</button></div>
+<p role="status" data-status>Pronto</p>
+<div data-preview hidden></div>
+<pre aria-label="Messaggi" data-output></pre>
+</div>
+<noscript><p>Il sorgente resta leggibile. Per modificarlo ed eseguirlo è necessario JavaScript.</p></noscript>
+<p><small>Anteprima a origine opaca, senza accesso allo storage o DOM del documento; asset locali incorporati e CSP senza rete. Nessuna esecuzione automatica. Interrompi rimuove l'iframe quando il browser è reattivo; il timeout di avvio non garantisce di interrompere codice GUI sincrono che blocca il thread. Nessuna persistenza della view o del sorgente.</small></p>
 </section>
 </main>
 <footer><small>Mira Doc · Specimen progettuale · Documentazione centrale</small></footer>
