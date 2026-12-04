@@ -125,25 +125,37 @@ const staticLibrary=readFileSync(resolve(root,'lib/doc-static.mira'),'utf8');
 const staticSource=readFileSync(resolve(root,'docs/mira-doc/static-example.mira'),'utf8');
 const staticGraphLibrary=readFileSync(resolve(root,'lib/graph/graph.mira'),'utf8');
 const staticModules=JSON.stringify({'lib/doc-static.mira':staticLibrary,'lib/graph/graph.mira':staticGraphLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
-const staticJs=usageContext.MiraStudioCompiler.compile(staticSource,'js',docStaticManifest,false,staticModules,true);
-const staticPhp=usageContext.MiraStudioCompiler.compile(staticSource,'php',docStaticManifest,false,staticModules,true);
-if(!staticJs.ok||!staticPhp.ok)throw Error('Mira Doc static compilation: '+(staticJs.message||staticPhp.message));
-const staticReport=runInNewContext(staticJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
-if(typeof staticReport?.html!=='string'||!Array.isArray(staticReport.errors))throw Error('Invalid document render report');
-if(staticReport.errors.length)throw Error('Invalid document references: '+JSON.stringify(staticReport.errors));
+function renderStaticDocument(source,label){
+ const js=usageContext.MiraStudioCompiler.compile(source,'js',docStaticManifest,false,staticModules,true);
+ const php=usageContext.MiraStudioCompiler.compile(source,'php',docStaticManifest,false,staticModules,true);
+ if(!js.ok||!php.ok)throw Error('Mira Doc '+label+' compilation: '+(js.message||php.message));
+ const report=runInNewContext(js.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+ if(typeof report?.html!=='string'||!Array.isArray(report.errors))throw Error('Invalid document render report: '+label);
+ if(report.errors.length)throw Error('Invalid document references: '+label+' '+JSON.stringify(report.errors));
+ validateDocIslands(docEnvironment,report.islands);
+ return {html:report.html,php:php.output,islands:report.islands};
+}
+const staticReport=renderStaticDocument(staticSource,'specimen');
 const staticHtml=staticReport.html;
-// Validate structural references using the same program contract as the browser.
-validateDocIslands(docEnvironment,staticReport.islands);
 const staticMarker='<!-- MIRA_STATIC_DOCUMENT -->';
 const staticPage=readFileSync(specimenPath,'utf8');
 if(staticPage.split(staticMarker).length!==2)throw Error('Missing or duplicated static document marker');
 writeFileSync(specimenPath,staticPage.replace(staticMarker,()=>staticHtml));
 writeFileSync(resolve(docSpecimen,'doc-static.mira'),staticLibrary);
 writeFileSync(resolve(docSpecimen,'graph.mira'),staticGraphLibrary);
-writeFileSync(resolve(root,'dist/doc-static.php'),staticPhp.output);
+writeFileSync(resolve(root,'dist/doc-static.php'),staticReport.php);
+// First standalone editorial chapter, using exactly the same checked renderer.
+const collectionsSource=readFileSync(resolve(root,'docs/mira-doc/collections.mira'),'utf8');
+const collectionsReport=renderStaticDocument(collectionsSource,'collections');
+if(collectionsReport.islands.length)throw Error('Collections chapter must remain static');
+const collectionsTitle='Collezioni immutabili in Mira';
+const collectionsNav=link('../','Documentazione')+' '+link('./','Mira Doc')+' '+link('collections.mira','Sorgente Mira');
+writeFileSync(resolve(docSpecimen,'collections.html'),html(collectionsTitle,'<p class="eyebrow">MIRA DOC / COLLEZIONI</p><h1>'+esc(collectionsTitle)+'</h1><p class="meta">Fotografia del 4 dicembre 2026 · redazione assistita da IA · esperimento candidato DATA-03, non integrato.</p><h2>Contratto, evidenze e decisioni</h2>'+collectionsReport.html,'../style.css',collectionsNav));
+writeFileSync(resolve(docSpecimen,'collections.mira'),collectionsSource);
+writeFileSync(resolve(root,'dist/doc-collections.php'),collectionsReport.php);
 const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
-writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
+writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/collections.html','Collezioni immutabili in Mira')+'</h2><p>Primo capitolo editoriale in Mira Doc: contratto, misure native, checkpoint e proposta DATA-03.</p></article>'+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
 console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.length,0)+' versioni, '+data.roadmap.length+' roadmap; dist/studio/docs');
 
  // An ordinary local build has no fabricated timing report. CI replaces this
@@ -154,5 +166,5 @@ export const docOfflineAssets=[
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
- ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+ ...['index.html','collections.html','collections.mira','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
 ].map(path=>'./docs/'+path);
