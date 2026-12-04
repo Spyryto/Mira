@@ -42,3 +42,11 @@ hostname or a different hosting origin is required for hard isolation.
 The preview site is public; do not publish secrets or private fixtures.
 Pages deployments may take time after a successful push; the PR comment
 reports the expected URL, not a verified live deployment.
+
+## Revision-specific links and cache busting
+
+The preview comment and index link to `revisions/pr-N/<head-sha>-<CI-run-id>/`. This path is outside the old `pr-N/` service-worker scope, even on a browser that has an older preview installed. The run ID separates builds of the same head against different base commits. The path is never overwritten. The full tested artifact (not just HTML) has its own scope and cache prefix, independent of the stable alias and official Studio; relative links and offline edition stamps stay intact. The stable alias remains available for compatibility but can show an installed earlier edition. A query string alone cannot bypass an already active cache-first worker.
+
+Only the latest successfully published revision directory per open PR is hosted, plus the stable alias. Superseded URLs may return 404 online; an already installed offline copy may continue to show its own edition. Closing the PR removes both hosted copies. Old browser caches are not forcibly deleted across revision scopes. The local/session storage namespace remains shared within one PR; it is not a security boundary. Do not mix untrusted or private content into previews.
+
+The trusted workflow on main must be integrated before these links can be generated. For an existing green PR, dispatch Publish Studio PR preview with its successful PWA run ID after integration; the normal stale-head check still applies. Never publish from unreviewed deployment code.

@@ -8,3 +8,7 @@
 - Mark native adapters and provisional controls explicitly. Use neutral grey surfaces or borders from `studio/studio-ui-status.css` for unstandardized UI. Never assign `mira-ui-*` classes to hand-built controls merely to hide their provenance. Do not silently promote a prototype into the GUI contract.
 - Document temporary shortcuts, scope, limitations and the path to consolidation in `docs/theme.md` and the relevant Studio documentation. Identify them in review summaries. Ask for approval before introducing a new independent component or aesthetic; prefer the neutral fallback in the meantime.
 - Preserve user code, state, accessibility and native capabilities. Changes must be tested before integration; keep the distinction between implemented, experimental and planned features visible.
+
+## Preview reporting
+
+- Give direct PR, CI checks/run and preview links in development summaries. Prefer revision-specific preview URLs emitted by the trusted deployment workflow. Report whether CI and Pages publication are actually verified; do not rely on query strings to bypass installed offline service workers.
