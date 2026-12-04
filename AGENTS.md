@@ -18,3 +18,5 @@
 - Show the lightweight native editor immediately when JS is available, with compact segmented Editor / Generated code tabs and JS/PHP buttons; no intermediate Modifica or Chiudi editor action. Keep static source as the no-script fallback. GUI dialog chrome is only title and Close, without renderer inspector.
 
 - Mira Doc examples use actual Mira GUI `tabs:` and `gui toolbar:` (Mira, JavaScript, PHP, Output; persistent Esegui/Ripristina); use the legacy lightweight highlighter with native textarea. Esegui routes by declared GUI capability and preserves GUI log/error output; never focus the textarea on reset.
+
+- Keep all four Mira Doc example panes at identical bounded height with internal scrolling; support expand/restore in a full-viewport native dialog without recreating the editor. Show one compile-status line (green success/red failure), with the diagnostic below on error; never duplicate compiler errors inside generated code or runtime Output.

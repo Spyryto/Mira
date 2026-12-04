@@ -31,3 +31,30 @@
 .doc-example-preview iframe{display:block;width:100%;height:100%;border:0}
 body:has(.doc-example-dialog[open]){overflow:hidden}
 @media print{.doc-example-shell,.doc-example-dialog{display:none!important}.doc-example [data-example-source]{display:block!important}}
+
+/* Identical bounded viewports; generated code is selectable read-only text. */
+.doc-example-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.5rem}
+.doc-example-heading h3{margin:0}
+.doc-example-expand{flex:none;min-width:36px;min-height:36px;padding:0 .45rem;font-size:1.35rem;line-height:1;cursor:pointer}
+.doc-example-shell{min-width:0}
+.doc-example-viewport{height:clamp(7rem,calc(var(--example-rows,8) * 1.5rem + 1.4rem),45vh);height:clamp(7rem,calc(var(--example-rows,8) * 1.5rem + 1.4rem),45dvh);min-width:0;min-height:0;margin:.65rem 0 0}
+.doc-example-viewport>[role=region]{height:100%;min-height:0;min-width:0}
+.doc-example-viewport>[role=region]>:is(pre,.doc-example-editor){height:100%;min-height:0;margin:0}
+.doc-example-editor .doc-example-gutter{height:100%}
+.doc-example-editor textarea{height:100%;min-height:0;resize:none}
+.doc-example-viewport pre[data-example-generated],.doc-example-viewport pre[data-example-output]{overflow:auto;overscroll-behavior:contain}
+.doc-example-compile-line{height:3px;background:transparent;border-radius:2px;margin-top:3px}
+.doc-example-diagnostic[data-compile-state=success] .doc-example-compile-line{background:var(--green)}
+.doc-example-diagnostic[data-compile-state=error] .doc-example-compile-line{background:var(--red)}
+.doc-example-diagnostic[data-compile-state=pending] .doc-example-compile-line{background:var(--muted)}
+.doc-example-diagnostic[data-compile-state=error] .doc-example-status{color:var(--red)}
+.doc-example-diagnostic .doc-example-status{margin:.25rem 0 0;max-height:4.5rem;overflow:auto}
+.doc-example-diagnostic[data-compile-state=success] .doc-example-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;margin:0}
+.doc-example-expanded{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;background:var(--paper);color:var(--ink)}
+.doc-example-expanded[open]{display:flex}
+.doc-example-expanded>.doc-example{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;border:0;border-radius:0;margin:0;padding:max(.75rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left))}
+.doc-example-expanded .doc-example-shell{display:flex;flex-direction:column;flex:1;min-height:0}
+.doc-example-expanded .doc-example-viewport{flex:1;height:auto;min-height:0}
+.doc-example-expanded :is(.doc-example-heading,.doc-example-tabs,.doc-example-diagnostic,.doc-example-toolbar){flex:none}
+body:has(.doc-example-expanded[open]){overflow:hidden}
+@media print{.doc-example-expand,.doc-example-expanded{display:none!important}}

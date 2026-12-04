@@ -49,9 +49,46 @@ function activate(block,highlight){
  const initial=original.textContent,gui=block.dataset.docExample==='gui';
  const caption=block.querySelector('h3,h4,h5,h6')?.textContent||'Esempio Mira';
  const prefix='doc-example-'+(++serial);
- let revision=0,runSerial=0,execution=null,timer=null,frame=null;
+ let revision=0,runSerial=0,diagnosticSerial=0,execution=null,timer=null,frame=null;
  const builds=new Map();
  const shell=el('div',null,{class:'doc-example-shell'});
+ // One viewport for all four panes, independent of generated source length.
+ const viewport=el('div',null,{class:'doc-example-viewport'});
+ viewport.style.setProperty('--example-rows',String(Math.min(14,Math.max(3,initial.split('\n').length))));
+ const heading=block.querySelector('h3,h4,h5,h6');
+ const header=el('div',null,{class:'doc-example-heading'});
+ const expand=button('⛶');
+ expand.className='doc-example-expand';
+ expand.setAttribute('aria-label','Espandi esempio');
+ expand.setAttribute('title','Espandi esempio');
+ expand.setAttribute('aria-expanded','false');
+ heading.before(header);header.append(heading,expand);
+ const expanded=el('dialog',null,{class:'doc-example-expanded','aria-labelledby':prefix+'-heading'});
+ heading.id=prefix+'-heading';
+ document.body.append(expanded);
+ const anchor=document.createComment('example position');
+ function moveExample(destination,before=null){
+  const scrolls=[...block.querySelectorAll('textarea,pre')].map(node=>[node,node.scrollTop,node.scrollLeft]);
+  destination.insertBefore(block,before);
+  for(const [node,top,left] of scrolls){node.scrollTop=top;node.scrollLeft=left;}
+  highlighter.syncScroll();gutter.scrollTop=input.scrollTop;
+ }
+ function restore(){
+  if(!anchor.parentNode)return;
+  moveExample(anchor.parentNode,anchor);anchor.remove();
+  expand.textContent='⛶';expand.setAttribute('aria-expanded','false');
+  expand.setAttribute('aria-label','Espandi esempio');expand.title='Espandi esempio';
+  expand.focus({preventScroll:true});
+ }
+ expand.onclick=()=>{
+  if(expanded.open){expanded.close();restore();return;}
+  if(document.activeElement===input)input.blur();
+  block.before(anchor);moveExample(expanded);
+  expand.textContent='↙';expand.setAttribute('aria-expanded','true');
+  expand.setAttribute('aria-label','Riduci esempio');expand.title='Riduci esempio';
+  expanded.showModal();expand.focus({preventScroll:true});
+ };
+ expanded.addEventListener('close',restore);
  const tabs=el('div',null,{class:'mira-atelier doc-example-tabs'});
  const actions=el('div',null,{class:'mira-atelier doc-example-toolbar'});
  const names=['Mira','JavaScript','PHP','Output'];
@@ -78,7 +115,14 @@ function activate(block,highlight){
  }
  const output=el('pre','',{'aria-label':'Risultato','data-example-output':'',role:'log','aria-live':'polite'});
  panels.Output.append(output);
- const status=el('p','',{role:'status',class:'doc-example-status'});
+ const diagnostic=el('div',null,{class:'doc-example-diagnostic','data-compile-state':'idle'});
+ const status=el('p','',{role:'status','aria-live':'polite',class:'doc-example-status'});
+ diagnostic.append(el('div',null,{class:'doc-example-compile-line','aria-hidden':'true'}),status);
+ function compileState(state,message=''){
+  diagnostic.dataset.compileState=state;
+  status.textContent=message;
+  input.setAttribute('aria-invalid',String(state==='error'));
+ }
  const dialog=el('dialog',null,{class:'doc-example-dialog','aria-labelledby':prefix+'-preview-title'});
  const title=el('strong',caption,{id:prefix+'-preview-title'}),close=button('Chiudi');
  const bar=el('div',null,{class:'doc-example-titlebar'});bar.append(title,close);
@@ -98,23 +142,23 @@ function activate(block,highlight){
   output.textContent+=(output.textContent?'\n':'')+String(message);
  }
  function invalidate(){
-  revision++;runSerial++;stopRun();closePreview();builds.clear();
+  revision++;runSerial++;diagnosticSerial++;stopRun();closePreview();builds.clear();
   for(const node of Object.values(generated))node.textContent='';
-  output.textContent='';status.textContent='';
+  output.textContent='';compileState('idle');
  }
  function selectPanel(name){
   for(const [key,panel] of Object.entries(panels))panel.hidden=key!==name;
   if(name!=='Mira'&&document.activeElement===input)input.blur();
   if(name==='JavaScript'||name==='PHP')void showGenerated(name==='PHP'?'php':'js');
  }
- const tabsHost=MiraUiHost.createUiHost(document,tabs,message=>{status.textContent=message;},undefined,selectPanel);
+ const tabsHost=MiraUiHost.createUiHost(document,tabs,message=>{compileState('error',message);},undefined,selectPanel);
  const tabState=tabsHost.renderState(MiraDocExampleChrome.tabs,'Mira');
- const toolbarHost=MiraUiHost.createUiHost(document,actions,message=>{status.textContent=message;});
+ const toolbarHost=MiraUiHost.createUiHost(document,actions,message=>{compileState('error',message);});
  toolbarHost.render(MiraDocExampleChrome.toolbar(command=>{
   if(command==='run'){if(document.activeElement===input)input.blur();void perform();}
   if(command==='reset'){
    if(document.activeElement===input)input.blur();
-   input.value=initial;input.scrollTop=0;input.scrollLeft=0;invalidate();updateEditor();
+   input.value=initial;input.scrollTop=0;input.scrollLeft=0;invalidate();updateEditor();tabState.dispatch(()=> 'Mira');
   }
   return command;
  }));
@@ -138,21 +182,27 @@ function activate(block,highlight){
   builds.set(language,promise);return promise;
  }
  async function showGenerated(language){
-  const rev=revision,node=generated[language];
-  node.textContent='Compilazione checked…';
+  const rev=revision,node=generated[language],check=++diagnosticSerial;
+  compileState('pending','Compilazione '+(language==='js'?'JavaScript':'PHP')+'…');
   try{
    const built=await getBuild(language);
-   if(rev===revision)highlight.highlightCode(node,built.output,language);
-  }catch(error){if(rev===revision)node.textContent='Errore: '+String(error?.message??error);}
+   if(rev!==revision)return;
+   if(!node.textContent)highlight.highlightCode(node,built.output,language);
+   if(check===diagnosticSerial)compileState('success','Compilazione riuscita.');
+  }catch(error){
+   if(rev!==revision)return;
+   node.textContent='';
+   if(check===diagnosticSerial)compileState('error','Errore: '+String(error?.message??error));
+  }
  }
  async function perform(){
-  const current=++runSerial,rev=revision;
-  stopRun();closePreview();output.textContent='';status.textContent='Compilazione checked…';
+  const current=++runSerial,rev=revision,check=++diagnosticSerial;
+  stopRun();closePreview();output.textContent='';compileState('pending','Compilazione JavaScript…');
   try{
    const built=await getBuild('js');
    if(current!==runSerial||rev!==revision)return;
-   highlight.highlightCode(generated.js,built.output,'js');
-   status.textContent='Compilazione riuscita.';
+   if(!generated.js.textContent)highlight.highlightCode(generated.js,built.output,'js');
+   if(check===diagnosticSerial)compileState('success','Compilazione riuscita.');
    if(gui){
     frame=el('iframe',null,{title:'Anteprima GUI: '+caption,sandbox:'allow-scripts',referrerpolicy:'no-referrer'});
     const active=frame;
@@ -164,26 +214,31 @@ function activate(block,highlight){
    }else{
     tabState.dispatch(()=> 'Output');
     const active=new Worker(asset('../../worker.js'));execution=active;
-    timer=setTimeout(()=>{if(execution===active){stopRun();appendOutput('Errore: limite di 2 secondi.');status.textContent='Esecuzione interrotta.';}},2000);
+    timer=setTimeout(()=>{if(execution===active){stopRun();appendOutput('Errore: limite di 2 secondi.');}},2000);
     active.onmessage=({data})=>{
      if(execution!==active||current!==runSerial||rev!==revision)return;
      stopRun();
      appendOutput(data.ok?data.output:'Errore: '+data.message+(data.location?' · riga '+data.location.line:''));
-     status.textContent=data.ok?'Esecuzione completata.':'Errore di esecuzione.';
+
     };
-    active.onerror=()=>{if(execution===active){stopRun();appendOutput('Errore: worker di esecuzione non disponibile.');status.textContent='Errore di esecuzione.';}};
+    active.onerror=()=>{if(execution===active){stopRun();appendOutput('Errore: worker di esecuzione non disponibile.');}};
     active.postMessage({code:built.output,locations:built.locations});
    }
-  }catch(error){if(current===runSerial&&rev===revision){appendOutput('Errore: '+String(error?.message??error));status.textContent='Errore: '+String(error?.message??error);tabState.dispatch(()=> 'Output');}}
+  }catch(error){
+   if(current!==runSerial||rev!==revision)return;
+   generated.js.textContent='';
+   diagnosticSerial++;compileState('error','Errore: '+String(error?.message??error));
+   tabState.dispatch(()=> 'Mira');
+  }
  }
  window.addEventListener('message',e=>{
   if(!frame||e.source!==frame.contentWindow||!['mira-ui:error','mira-ui:ready','mira-ui:log'].includes(e.data?.type))return;
   const message=String(e.data.message??'');
   if(e.data.type==='mira-ui:log')appendOutput(message);
-  if(e.data.type==='mira-ui:error'){appendOutput('Errore: '+message);status.textContent='Errore GUI.';}
-  if(e.data.type==='mira-ui:ready')status.textContent=message;
+  if(e.data.type==='mira-ui:error')appendOutput('Errore: '+message);
  });
- shell.append(tabs,...Object.values(panels),actions,status);
+ viewport.append(...Object.values(panels));
+ shell.append(tabs,viewport,diagnostic,actions);
  block.append(shell);selectPanel('Mira');original.hidden=true;
 }
 import(asset('../../syntax-highlight.js')).then(highlight=>{
