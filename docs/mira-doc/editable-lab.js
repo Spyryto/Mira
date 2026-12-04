@@ -2,6 +2,7 @@
 // Independent source, execution and preview lifecycles per document laboratory.
 const checkedConsoleHostJson = /* MIRA_CONSOLE_HOST */ null;
 const checkedGuiHostJson = /* MIRA_GUI_HOST */ null;
+const guiModules = /* MIRA_GUI_MODULES */ null;
 const build=document.querySelector('meta[name="mira-doc-build"]')?.content;
 function asset(path){
  const url=new URL(path,import.meta.url);
@@ -102,7 +103,7 @@ function attach(root){
     if(data.request!==request||data.kind!=='build'){finish('Risposta di compilazione non valida');return;}
     if(!data.built?.ok){finish('Errore di compilazione',String(data.built?.message||'Errore sconosciuto'));return;}
     if(gui)void mountPreview(data.built);else execute(data.built);
-   }).postMessage({kind:'build',request,revision:request,source:input.value,modules:null,host:gui?checkedGuiHostJson:checkedConsoleHostJson,target:'js',run:true});
+   }).postMessage({kind:'build',request,revision:request,source:input.value,modules:gui?guiModules:null,host:gui?checkedGuiHostJson:checkedConsoleHostJson,target:'js',run:true});
   }catch(error){finish('Worker non disponibile',String(error?.message??error));}
  });
  stop.addEventListener('click',()=>finish('Interrotto'));

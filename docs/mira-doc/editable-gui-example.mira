@@ -1,3 +1,4 @@
+import "lib/gui.mira";
 # Il modello radice è un numero; la view è una funzione.
 counter view: n (Number) -> View (Number) =
   column: [

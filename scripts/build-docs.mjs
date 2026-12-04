@@ -81,10 +81,11 @@ const consoleManifest=readFileSync(resolve(root,'sdk/console-host.json'),'utf8')
 const labSource=readFileSync(resolve(root,'docs/mira-doc/editable-example.mira'),'utf8');
 writeFileSync(resolve(docSpecimen,'editable-example.mira'),labSource);
 const guiManifest=readFileSync(resolve(root,'sdk/gui-host.json'),'utf8');
+const guiModules=JSON.stringify({'lib/gui.mira':readFileSync(resolve(root,'lib/gui.mira'),'utf8')});
 const guiLabSource=readFileSync(resolve(root,'docs/mira-doc/editable-gui-example.mira'),'utf8');
 writeFileSync(resolve(docSpecimen,'editable-gui-example.mira'),guiLabSource);
 let labScript=labAdapter;
-for(const [marker,manifest] of [['/* MIRA_CONSOLE_HOST */ null',consoleManifest],['/* MIRA_GUI_HOST */ null',guiManifest]]){
+for(const [marker,manifest] of [['/* MIRA_CONSOLE_HOST */ null',consoleManifest],['/* MIRA_GUI_HOST */ null',guiManifest],['/* MIRA_GUI_MODULES */ null',guiModules]]){
  if(labScript.split(marker).length!==2)throw Error('Missing lab manifest marker');
  labScript=labScript.replace(marker,()=>JSON.stringify(manifest));
 }
@@ -116,7 +117,7 @@ writeFileSync(resolve(docSpecimen,'editable-preview.json'),JSON.stringify({schem
 for(const target of ['js','php']){
  const compiled=usageContext.MiraStudioCompiler.compile(labSource,target,consoleManifest,false,null,true);
  if(!compiled.ok)throw Error('Editable Doc example '+target+': '+compiled.message);
- const guiCompiled=usageContext.MiraStudioCompiler.compile(guiLabSource,target,guiManifest,false,null,true);
+ const guiCompiled=usageContext.MiraStudioCompiler.compile(guiLabSource,target,guiManifest,false,guiModules,true);
  if(!guiCompiled.ok)throw Error('Editable Doc GUI example '+target+': '+guiCompiled.message);
 }
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
