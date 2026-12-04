@@ -1,7 +1,7 @@
 # Two real examples, not mockups. The GUI fixture matches the SDK quickstart.
 import "lib/doc-static.mira";
 document ([Doc Block]) = [
-  Paragraph: "I sorgenti sono leggibili anche senza JavaScript. Modifica attiva l'editor; Esegui usa il compilatore checked e il target JavaScript. PHP è disponibile come codice generato, non come esecuzione nel browser.",
+  Paragraph: "I sorgenti sono leggibili anche senza JavaScript. L'editor è subito disponibile; Esegui usa il compilatore checked e il target JavaScript. PHP è disponibile come codice generato, non come esecuzione nel browser.",
   ExampleBlock: {caption: "Trasformare una collezione", source: "numbers = [1, 2, 3, 4, 5];\nresult = collect: numbers, with: (_ * 2);", gui: false},
   ExampleBlock: {caption: "Contatore GUI", source: "import \"lib/gui.mira\";\ncounter: n = column: [\n  title: \"Mira counter\",\n  text: n,\n  button: \"+1\", update: {old | old + 1}\n];\nrender (state: 0, view: (counter: _));", gui: true},
   Paragraph: "Chiudi termina l'anteprima GUI, conserva le modifiche del sorgente e riporta il focus all'editor. Una nuova esecuzione riparte dallo stato iniziale."

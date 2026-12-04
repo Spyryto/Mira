@@ -14,3 +14,5 @@
 - Do not use CodeMirror in Mira Doc examples. A native lightweight textarea is the chosen editor; progressively reuse compiler diagnostics, semantic highlighting and existing native adapters. This does not change the separate Studio IDE's existing CodeMirror integration.
 - Keep Editor and Generated code as two tabs; JS/PHP selection belongs inside the generated-code tab. GUI execution opens a full-viewport dialog with Close, preserving edited source on return.
 - Publish the tested PR build using the existing Studio preview workflow. Provide the direct preview URL and distinguish expected from verified deployment. Keep main unchanged until green CI and user review of the preview; do not merge merely to obtain a deploy.
+
+- Show the lightweight native editor immediately when JS is available, with compact segmented Editor / Generated code tabs and JS/PHP buttons; no intermediate Modifica or Chiudi editor action. Keep static source as the no-script fallback. GUI dialog chrome is only title and Close, without renderer inspector.

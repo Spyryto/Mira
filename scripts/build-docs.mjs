@@ -156,14 +156,14 @@ for(const [source,mode] of [["numbers = [1, 2, 3, 4, 5];\nresult = collect: numb
   if(!checked.ok)throw Error('Mira Doc '+mode+' '+target+' fixture: '+checked.message);
  }
 }
-const examplePage=html('Esempi editabili in Mira Doc','<p class="eyebrow">MIRA DOC / ESEMPI</p><h1>Esempi editabili in Mira Doc</h1><h2>Prototipo con editor nativo</h2>'+examplesReport.html,'../style.css',link('./','Mira Doc')+' '+link('../','Documentazione')+' '+link('editable-examples.mira','Sorgente del documento'),'<script src="examples.js" defer></script>').replace('</head>','<link rel="stylesheet" href="examples.css"></head>');
+const examplePage=html('Esempi editabili in Mira Doc','<p class="eyebrow">MIRA DOC / ESEMPI</p><h1>Esempi editabili in Mira Doc</h1><h2>Editor nativo leggero</h2>'+examplesReport.html,'../style.css',link('./','Mira Doc')+' '+link('../','Documentazione')+' '+link('editable-examples.mira','Sorgente del documento'),'<script src="examples.js" defer></script>').replace('</head>','<link rel="stylesheet" href="examples.css"></head>');
 writeFileSync(resolve(docSpecimen,'examples.html'),examplePage);
 for(const file of ['editable-examples.mira','examples.js','examples.css'])copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
 writeFileSync(resolve(docSpecimen,'example-hosts.json'),JSON.stringify(exampleHosts));
 const exampleWorker=readFileSync(resolve(root,'studio/ide/ide-analysis-worker.js'),'utf8').replace("importScripts('./compiler.js');","const url=new URL('../../compiler.js',location.href);const edition=new URL(location.href).searchParams.get('doc-build');if(edition)url.searchParams.set('doc-build',edition);importScripts(url.href);");
 writeFileSync(resolve(docSpecimen,'example-compile-worker.js'),exampleWorker);
 // Existing generic preview; no compiler needed inside the sandbox.
-const examplePreview=readFileSync(resolve(root,'studio/ui-preview.html'),'utf8').replace(/<script src="\.\/compiler\.js"><\/script>/,'').replace(/(src|href)="\.\//g,'$1="../../');
+const examplePreview=readFileSync(resolve(root,'studio/ui-preview.html'),'utf8').replace(/<script src="\.\/compiler\.js"><\/script>/,'').replace(/(src|href)="\.\//g,'$1="../../').replace('<details id="renderer-inspector">','<details id="renderer-inspector" hidden>');
 writeFileSync(resolve(docSpecimen,'example-preview.html'),examplePreview);
 
 const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};

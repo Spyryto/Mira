@@ -1,16 +1,25 @@
 
-/* Native adapter, not a new Mira widget or material. Neutral provisional surface. */
-.doc-example{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.doc-example pre{max-width:100%;overflow:auto;white-space:pre;padding:.7rem;border:1px solid #969da5;border-radius:6px;margin:.6rem 0;font:14px/1.5 ui-monospace,monospace}
-.doc-example textarea{display:block;width:100%;max-width:100%;resize:vertical;min-height:8rem;margin:.75rem 0;font:16px/1.5 ui-monospace,monospace;color:var(--ink);background:var(--paper);border:1px solid #969da5;border-radius:6px;padding:.65rem}
-.doc-example :is(button,select),.doc-example-dialog button{font:inherit;min-height:44px;border:1px solid #969da5;border-radius:6px;padding:.4rem .65rem;background:var(--paper);color:var(--ink)}
-.doc-example [role=tablist]{display:flex;flex-wrap:wrap;gap:.35rem;border-bottom:1px solid #969da5;padding-bottom:.3rem}
-.doc-example [role=tab][aria-selected=true]{font-weight:700;outline:2px solid currentColor;outline-offset:-2px}
-.doc-example-status{white-space:pre-wrap;overflow-wrap:anywhere}
+/* Native controls, shared document palette; no independent widget material. */
+.doc-example{min-width:0;max-width:100%;overflow-wrap:anywhere;--example-border:#969da5}
+.doc-example [hidden]{display:none!important}
+.doc-example-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.75rem}
+.doc-example-header :is(h3,h4,h5,h6){margin:0;font-size:1.05rem}
+.doc-example-language{font-size:.8rem;opacity:.7}
+.doc-example pre,.doc-example textarea{box-sizing:border-box;width:100%;max-width:100%;overflow:auto;white-space:pre;padding:.7rem;border:1px solid var(--example-border);border-radius:8px;margin:.65rem 0;font:16px/1.5 ui-monospace,monospace;color:var(--ink);background:var(--paper)}
+.doc-example textarea{display:block;resize:vertical;min-height:5rem;tab-size:2}
+.doc-example button,.doc-example-dialog button{font:inherit;min-height:44px;border:1px solid var(--example-border,#969da5);border-radius:8px;padding:.4rem .8rem;background:var(--paper);color:var(--ink);cursor:pointer}
+.doc-example :is([role=tablist],.doc-example-targets){display:flex;gap:3px;padding:3px;border:1px solid var(--example-border);border-radius:10px;background:rgba(127,127,127,.10)}
+.doc-example :is([role=tablist],.doc-example-targets) button{flex:1;min-width:0;border-color:transparent;background:transparent;white-space:normal}
+.doc-example :is([role=tab][aria-selected=true],.doc-example-targets button[aria-pressed=true]){font-weight:700;background:var(--paper);border-color:var(--example-border);box-shadow:0 1px 2px #0001}
+.doc-example .controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.doc-example .doc-example-targets{flex:1}
+.doc-example button.doc-example-primary{background:var(--ink,#25282d);color:var(--paper,#fff);border-color:var(--ink,#25282d);font-weight:650}
+.doc-example-status{white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0 0;font-size:.85rem}
+.doc-example-status:empty{display:none}
 .doc-example-dialog{box-sizing:border-box;position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;color:var(--ink);background:var(--paper)}
 .doc-example-dialog[open]{display:flex;flex-direction:column}
 .doc-example-titlebar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:max(.5rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .5rem max(.75rem,env(safe-area-inset-left));border-bottom:1px solid #969da5}
 .doc-example-preview{flex:1;min-height:0;padding-bottom:env(safe-area-inset-bottom)}
 .doc-example-preview iframe{display:block;width:100%;height:100%;border:0}
 body:has(.doc-example-dialog[open]){overflow:hidden}
-@media print{.doc-example-shell,.doc-example button,.doc-example-dialog{display:none!important}.doc-example [data-example-source]{display:block!important}}
+@media print{.doc-example-shell,.doc-example-dialog{display:none!important}.doc-example [data-example-source]{display:block!important}}

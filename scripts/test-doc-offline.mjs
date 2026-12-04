@@ -40,7 +40,6 @@ try{
  const before=networkRequests;
  await page.goto(origin+'docs/mira-doc/examples.html');
  const example=page.locator('[data-doc-example="console"]');
- await example.getByRole('button',{name:'Modifica'}).click();
  await example.getByRole('textbox').fill('result = 21 * 2;');
  await example.getByRole('button',{name:'Esegui'}).click();
  await example.locator('[data-example-output]').filter({hasText:'42'}).waitFor();

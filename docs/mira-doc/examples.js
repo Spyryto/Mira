@@ -1,4 +1,4 @@
-// Native provisional editor adapter. Only activated examples allocate an editor.
+// Lightweight native editor. No compiler or execution worker until explicitly requested.
 // Reuse the checked Studio compiler worker, console worker and generic GUI preview.
 const edition=document.querySelector('meta[name="mira-doc-build"]')?.content;
 function asset(path){
@@ -43,11 +43,14 @@ function compile(source,target,host){
   compiler.postMessage({kind:'build',request,revision:request,source,target,host,modules:null});
  });
 }
-function activate(block,open){
+function activate(block){
  const original=block.querySelector('[data-example-source]');
  const initial=original.textContent,gui=block.dataset.docExample==='gui';
  const caption=block.querySelector('h3,h4,h5,h6')?.textContent||'Esempio Mira';
  const prefix='doc-example-'+(++serial);
+ const heading=block.querySelector('h3,h4,h5,h6');
+ const header=el('div',null,{class:'doc-example-header'});
+ heading.before(header);header.append(heading,el('span','Mira',{class:'doc-example-language'}));
  let revision=0,job=0,execution=null,timer=null,frame=null;
  const shell=el('div',null,{class:'doc-example-shell'});
  const tabs=el('div',null,{role:'tablist','aria-label':'Vista esempio'});
@@ -58,19 +61,28 @@ function activate(block,open){
   tab.id=prefix+'-'+id+'-tab';tab.setAttribute('role','tab');tab.setAttribute('aria-controls',panel.id);
   tabs.append(tab);
  }
- const input=el('textarea',null,{'aria-label':'Sorgente Mira: '+caption,rows:'8',spellcheck:'false',autocapitalize:'off',autocomplete:'off'});
+ const input=el('textarea',null,{'aria-label':'Sorgente Mira: '+caption,rows:String(Math.min(12,Math.max(3,initial.split('\n').length))),spellcheck:'false',autocapitalize:'off',autocomplete:'off'});
  input.value=initial;
  const actions=el('div',null,{class:'controls'});
- const run=button(gui?'Apri anteprima':'Esegui'),reset=button('Ripristina'),collapse=button('Chiudi editor');
- actions.append(run,reset,collapse);
+ const run=button(gui?'Anteprima':'Esegui'),reset=button('Ripristina');
+ run.className='doc-example-primary';
+ actions.append(run,reset);
  const status=el('p','',{role:'status',class:'doc-example-status'});
  const output=el('pre','',{'aria-label':'Risultato','data-example-output':''});output.hidden=true;
  editorPanel.append(input,actions,output);
- const target=el('select',null,{'aria-label':'Target codice generato'});
- target.append(el('option','JavaScript',{value:'js'}),el('option','PHP',{value:'php'}));
+ let target='js';
+ const targets=el('div',null,{class:'doc-example-targets',role:'group','aria-label':'Target codice generato'});
+ const jsButton=button('JavaScript'),phpButton=button('PHP');
+ targets.append(jsButton,phpButton);
+ function setTarget(value){
+  target=value;
+  jsButton.setAttribute('aria-pressed',String(value==='js'));
+  phpButton.setAttribute('aria-pressed',String(value==='php'));
+ }
+ setTarget('js');
  const generated=el('pre','',{'aria-label':'Codice generato','data-example-generated':''});
  const genActions=el('div',null,{class:'controls'});
- const build=button('Compila');genActions.append(target,build);
+ genActions.append(targets);
  generatedPanel.append(genActions,generated);
  const dialog=el('dialog',null,{class:'doc-example-dialog','aria-labelledby':prefix+'-preview-title'});
  const title=el('strong',caption,{id:prefix+'-preview-title'}),close=button('Chiudi');
@@ -108,12 +120,13 @@ function activate(block,open){
  });
  input.addEventListener('input',invalidate);
  reset.onclick=()=>{input.value=initial;invalidate();input.focus();};
- collapse.onclick=()=>{invalidate();shell.hidden=true;original.querySelector('code').textContent=input.value;original.hidden=false;open.hidden=false;open.focus();};
- target.onchange=()=>{generated.textContent='';perform(false);};
- build.onclick=()=>perform(false);
+ for(const [control,value] of [[jsButton,'js'],[phpButton,'php']])control.onclick=()=>{
+  if(target===value&&generated.textContent)return;
+  setTarget(value);generated.textContent='';perform(false);
+ };
  run.onclick=()=>perform(true);
  async function perform(execute){
-  const current=++job,rev=revision,source=input.value,language=execute?'js':target.value;
+  const current=++job,rev=revision,source=input.value,language=execute?'js':target;
   stopRun();closePreview();
   status.textContent='Compilazione checked…';
   if(execute){output.hidden=true;output.textContent='';}
@@ -123,7 +136,7 @@ function activate(block,open){
    const built=await compile(source,language,JSON.stringify(manifests[gui?'gui':'console']));
    if(current!==job||rev!==revision)return;
    if(!built?.ok)throw Error(built?.message||'Compilazione fallita');
-   if(execute)target.value='js';
+   if(execute)setTarget('js');
    generated.textContent=built.output;
    status.textContent='Compilazione riuscita.';
    if(!execute)return;
@@ -154,12 +167,6 @@ function activate(block,open){
   status.textContent=String(e.data.message??'');
  });
  shell.append(tabs,editorPanel,generatedPanel,status);
- block.append(shell);selectTab(0);
- function reopen(){open.hidden=true;original.hidden=true;shell.hidden=false;selectTab(0);input.focus();}
- open.onclick=reopen;reopen();
+ block.append(shell);selectTab(0);original.hidden=true;
 }
-for(const block of document.querySelectorAll('[data-doc-example]')){
- const open=block.querySelector('[data-example-open]');
- if(!open)continue;
- open.hidden=false;open.onclick=()=>activate(block,open);
-}
+for(const block of document.querySelectorAll('[data-doc-example]'))activate(block);

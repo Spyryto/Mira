@@ -360,7 +360,7 @@ render doc example: data (Doc Example Data), level: level (Number) -> Text =
     (if (data ~ gui) then "gui" else "console"), "\">",
     (doc heading: (data ~ caption), level: level),
     "<pre data-example-source><code>", (doc escape: (data ~ source)), "</code></pre>",
-    "<button type=\"button\" data-example-open hidden>Modifica</button></article>"
+    "</article>"
   ];
 
 render doc block: block (Doc Block), level: level (Number) -> Text =
