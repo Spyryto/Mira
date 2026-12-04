@@ -16,7 +16,7 @@ import {tree_rows__selected} from '../../dist/ide/editor-services.js';
 import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command,ide_ast_stats} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
-import {fieldContext,fieldRows,formatSchema} from './field-context.js';
+import {fieldContext,dotFieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
 import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,importSource,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
@@ -223,11 +223,14 @@ async function complete(context){
  if(path){const prefix=path[1]||'',items=Object.keys(modulesFor(workspace)).map(name=>make(name,'','Modulo del progetto','','Workspace','namespace'));
   return {from:context.pos-prefix.length,options:editor_complete__from(prefix,items.map(item=>({...item,first:item.label}))).map(item=>({label:item.label,type:'namespace',apply:item.label})),filter:false};}
 
- const field=fieldContext(context.state.doc.toString(),context.pos);
+ const sourceAtCursor=context.state.doc.toString();
+ const dot=dotFieldContext(sourceAtCursor,context.pos);
+ const field=dot||fieldContext(sourceAtCursor,context.pos);
  if(field){
    const rows=await fieldsFor(field.base);
    if(context.aborted||editor.state.doc!==context.state.doc)return null;
-   const options=editor_fields__prefix__from(field.receiver,field.prefix,rows).map(editor_field_tooltip).map(item=>({label:item.label,type:'property',detail:item.signature,info:()=>renderTooltip(item)}));
+   const options=editor_fields__prefix__from(field.receiver,field.prefix,rows).map(editor_field_tooltip).map(item=>({label:item.label,type:'property',detail:item.signature,info:()=>renderTooltip(item),...(dot?{apply:' ~ '+item.label}:{})}));
+   if(dot&&!options.length)return null;
    return {from:field.from,options,filter:false};
  }
  const prefix=context.matchBefore(/[A-Za-z_][A-Za-z_0-9]*/);

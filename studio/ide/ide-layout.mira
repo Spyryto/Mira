@@ -4,7 +4,7 @@
 ide panel layout: compact (Boolean) -> View (No State) = row: [
   (collapsible: "Workspace", initially open: (NOT compact), content: (native slot: "workspace")),
   (native slot: "editor"),
-  (collapsible: "Inspector", initially open: (NOT compact), content: (native slot: "inspector"))
+  (collapsible: "Inspector", initially open: false, content: (native slot: "inspector"))
 ];
 
 ide layout (View (No State)) = ide panel layout: false;

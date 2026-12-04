@@ -105,3 +105,18 @@ body.workbench-atelier .workspace.workbench-fullscreen{border-radius:0}
  body.workbench-atelier .action-bar button{min-width:0}
  body.workbench-atelier .masthead .connection{max-width:100%}
 }
+
+/* Sober Editor shell proposal: geometry only, canonical Atelier palette and
+   Mira descriptors unchanged. Keep native adapters visibly native. */
+body.ide-sober.ide-atelier #ide-layout>.mira-ui-row{gap:var(--density-shellGap);padding:var(--density-shellGap)}
+body.ide-sober.ide-atelier #ide-layout>.mira-ui-row>.mira-ui-collapsible,
+body.ide-sober.ide-atelier .editor-panel{border-radius:2px;box-shadow:none}
+body.ide-sober.ide-atelier>header,body.ide-sober.ide-atelier>footer{padding:4px 8px;gap:6px}
+body.ide-sober.ide-atelier header .brand{font-size:14px}
+body.ide-sober.ide-atelier :is(.toolbar,.build-toolbar){padding:4px 8px;gap:6px}
+body.ide-sober.ide-atelier .build-toolbar{border-top:0;border-bottom:1px solid var(--ui-line)}
+body.ide-sober.ide-atelier #editing-commands{padding:2px 8px}
+body.ide-sober.ide-atelier #editor{min-height:clamp(340px,56dvh,900px)}
+body.ide-sober.ide-atelier #editor .cm-editor{min-height:inherit}
+body.ide-sober.ide-atelier .cm-tooltip{box-shadow:none}
+@media(pointer:coarse){body.ide-sober.ide-atelier :is(button,select,.mira-ui-summary){min-height:44px}}

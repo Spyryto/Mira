@@ -23,7 +23,7 @@ try{
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['DETAILS','SECTION','DETAILS']);
   assert.equal(await page.locator('#workspace-tree').evaluate(e=>e.open),name==='desktop');
-  assert.equal(await page.locator('#inspector-panel').evaluate(e=>e.open),name==='desktop');
+  assert.equal(await page.locator('#inspector-panel').evaluate(e=>e.open),false);
   await page.evaluate(()=>{window.originalEditor=document.querySelector('.cm-editor');window.originalApi=document.querySelector('#api-search');});
   await page.locator('#inspector-panel > summary').click();
   await page.locator('#inspector-panel > summary').click();
