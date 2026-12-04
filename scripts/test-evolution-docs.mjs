@@ -201,7 +201,36 @@ try {
  assert.equal(await source.inputValue(),original);
  assert.equal(await output.textContent(),'');
 }
-// Check the lifecycle API against a real compiled stateful Mira component in the browser.
+// A separate checked GUI laboratory, same compiler and canonical preview renderer.
+{
+ const lab=page.locator('#editable-gui-lab'),source=lab.locator('textarea'),run=lab.locator('[data-run]'),status=lab.locator('[data-status]');
+ const original=await source.inputValue();
+ assert.equal(await lab.locator('iframe').count(),0);
+ await run.click();
+ await status.filter({hasText:/^Anteprima attiva$/}).waitFor();
+ const frame=lab.frameLocator('iframe');
+ assert.equal(await lab.locator('iframe').getAttribute('sandbox'),'allow-scripts');
+ await frame.getByRole('button',{name:'+1',exact:true}).click();
+ await frame.locator('#mira-root p').filter({hasText:/^1$/}).waitFor();
+ // The parent cannot inspect the opaque-origin frame via DOM APIs.
+ assert.ok(await lab.locator('iframe').evaluate(e=>e.contentDocument===null));
+ // An edit removes the previous execution immediately.
+ await source.fill(original.replace('old + 1','old + 5'));
+ assert.equal(await lab.locator('iframe').count(),0);
+ await run.click();
+ await status.filter({hasText:/^Anteprima attiva$/}).waitFor();
+ await frame.getByRole('button',{name:'+1',exact:true}).click();
+ await frame.locator('#mira-root p').filter({hasText:/^5$/}).waitFor();
+ await lab.locator('[data-stop]').click();
+ assert.equal(await lab.locator('iframe').count(),0);
+ await source.fill(original.replace('old + 1','"bad"'));
+ await run.click();
+ await status.filter({hasText:'Errore di compilazione'}).waitFor();
+ assert.equal(await lab.locator('iframe').count(),0);
+ await lab.locator('[data-reset]').click();
+ assert.equal(await source.inputValue(),original);
+}
+ // Check the lifecycle API against a real compiled stateful Mira component in the browser.
 const lifecycle=await page.evaluate(()=>{
  const registration=globalThis.MiraDocPrograms.checkpoint;
  const program=registration.factory(),config={elements:10000,versions:'10'};

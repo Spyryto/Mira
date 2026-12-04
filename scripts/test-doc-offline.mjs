@@ -54,6 +54,12 @@ try{
  await lab.locator('[data-run]').click();
  await lab.locator('[data-status]').filter({hasText:/^Eseguito$/}).waitFor();
  assert.equal(await lab.locator('[data-output]').textContent(),'505000');
+ const gui=page.locator('#editable-gui-lab');
+ await gui.locator('[data-run]').click();
+ await gui.locator('[data-status]').filter({hasText:/^Anteprima attiva$/}).waitFor();
+ await gui.frameLocator('iframe').getByRole('button',{name:'+1',exact:true}).click();
+ await gui.frameLocator('iframe').locator('#mira-root p').filter({hasText:/^1$/}).waitFor();
+ await gui.locator('[data-stop]').click();
  const report=await page.evaluate(async()=>await (await fetch('island-benchmark.json')).json());
  assert.equal(report.schemaVersion,1);
  assert.ok(report.status==='not-measured'||report.metrics.mountedNodes>0);

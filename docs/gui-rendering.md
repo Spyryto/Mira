@@ -353,3 +353,21 @@ worker è separazione di esecuzione dal thread UI, non sandbox per
 JavaScript arbitrario. Non è ancora l'editor CodeMirror completo:
 il laboratorio è deliberatamente console, senza capability GUI, import
 di workspace, persistenza o editing PHP eseguibile nel browser.
+
+## Laboratorio GUI modificabile — candidato
+
+Il laboratorio console e quello GUI condividono l'adapter documentale,
+con stato e cancellazione per istanza. La build valida il sorgente
+canonico JS/PHP con il manifest SDK corrispondente. L'anteprima GUI
+riusa il template Studio, il renderer ordinario e il protocollo
+mira-ui:run; per l'offline la build genera un documento autosufficiente
+in JSON con i soli asset fidati, senza compilatore interno al frame.
+Il programma compilato viene inviato via postMessage, mai interpolato
+nell'HTML. L'iframe ha sandbox allow-scripts senza allow-same-origin,
+CSP senza rete e origine opaca. Il parent accetta messaggi soltanto
+dal frame corrente, con origin null; modifica, reset e interruzione
+invalidano l'esecuzione precedente. La compilazione rimane nel worker.
+Il timeout di avvio non preempte JavaScript sincrono in un iframe che
+blocchi il thread UI. Non è un sistema per eseguire JavaScript
+arbitrario non fidato; la GUI usa le capability SDK checked.
+Il codice resta volatile, non è ancora CodeMirror né un workspace.

@@ -80,12 +80,45 @@ const labAdapter=readFileSync(resolve(root,'docs/mira-doc/editable-lab.js'),'utf
 const consoleManifest=readFileSync(resolve(root,'sdk/console-host.json'),'utf8');
 const labSource=readFileSync(resolve(root,'docs/mira-doc/editable-example.mira'),'utf8');
 writeFileSync(resolve(docSpecimen,'editable-example.mira'),labSource);
-const labMarker='/* MIRA_CONSOLE_HOST */ null';
-if(labAdapter.split(labMarker).length!==2)throw Error('Missing lab manifest marker');
-writeFileSync(resolve(docSpecimen,'editable-lab.js'),labAdapter.replace(labMarker,()=>JSON.stringify(consoleManifest)));
+const guiManifest=readFileSync(resolve(root,'sdk/gui-host.json'),'utf8');
+const guiModules=JSON.stringify({'lib/gui.mira':readFileSync(resolve(root,'lib/gui.mira'),'utf8')});
+const guiLabSource=readFileSync(resolve(root,'docs/mira-doc/editable-gui-example.mira'),'utf8');
+writeFileSync(resolve(docSpecimen,'editable-gui-example.mira'),guiLabSource);
+let labScript=labAdapter;
+for(const [marker,manifest] of [['/* MIRA_CONSOLE_HOST */ null',consoleManifest],['/* MIRA_GUI_HOST */ null',guiManifest],['/* MIRA_GUI_MODULES */ null',guiModules]]){
+ if(labScript.split(marker).length!==2)throw Error('Missing lab manifest marker');
+ labScript=labScript.replace(marker,()=>JSON.stringify(manifest));
+}
+writeFileSync(resolve(docSpecimen,'editable-lab.js'),labScript);
+// Reuse the canonical Studio preview in a self-contained, fixed generic edition.
+// A sandboxed opaque-origin frame cannot reliably fetch same-origin assets offline.
+// Inline only these trusted build assets; never interpolate the editable program.
+const studioAssets=resolve(dest,'..');
+let previewHtml=readFileSync(resolve(root,'studio/ui-preview.html'),'utf8');
+function inlineAsset(name,tag){
+ const contents=readFileSync(resolve(studioAssets,name),'utf8');
+ if(new RegExp('</'+tag,'i').test(contents))throw Error('Unsafe closing tag in preview asset '+name);
+ return '<'+tag+'>'+contents+'</'+tag+'>';
+}
+for(const name of ['atelier-tokens.css','mira-atelier.css']){
+ const marker='<link rel="stylesheet" href="./'+name+'">';
+ if(previewHtml.split(marker).length!==2)throw Error('Missing preview stylesheet '+name);
+ previewHtml=previewHtml.replace(marker,()=>inlineAsset(name,'style'));
+}
+for(const name of ['cozy-palette.js','compiler.js','ui-host.js','gui-specialize.js','ui-preview.js']){
+ const marker='<script src="./'+name+'"></script>';
+ if(previewHtml.split(marker).length!==2)throw Error('Missing preview script '+name);
+ // Generic mode uses no compiler inside the iframe; compilation already ran.
+ previewHtml=previewHtml.replace(marker,()=>name==='compiler.js'?'':inlineAsset(name,'script'));
+}
+if(/<(?:script|link)\b[^>]*\b(?:src|href)\s*=/i.test(previewHtml))throw Error('Unexpected external preview resource');
+previewHtml=previewHtml.replace('<head>',()=>'<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">');
+writeFileSync(resolve(docSpecimen,'editable-preview.json'),JSON.stringify({schemaVersion:1,html:previewHtml})+'\n');
 for(const target of ['js','php']){
  const compiled=usageContext.MiraStudioCompiler.compile(labSource,target,consoleManifest,false,null,true);
  if(!compiled.ok)throw Error('Editable Doc example '+target+': '+compiled.message);
+ const guiCompiled=usageContext.MiraStudioCompiler.compile(guiLabSource,target,guiManifest,false,guiModules,true);
+ if(!guiCompiled.ok)throw Error('Editable Doc GUI example '+target+': '+guiCompiled.message);
 }
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
 const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
@@ -104,7 +137,9 @@ const specimenPath=resolve(docSpecimen,'index.html');
 const specimenTemplate=readFileSync(specimenPath,'utf8');
 const labSourceMarker='<!-- MIRA_EDITABLE_EXAMPLE -->';
 if(specimenTemplate.split(labSourceMarker).length!==2)throw Error('Missing editable example marker');
-const specimen=specimenTemplate.replace(labSourceMarker,()=>esc(labSource));
+const guiLabMarker='<!-- MIRA_EDITABLE_GUI_EXAMPLE -->';
+if(specimenTemplate.split(guiLabMarker).length!==2)throw Error('Missing editable GUI example marker');
+const specimen=specimenTemplate.replace(labSourceMarker,()=>esc(labSource)).replace(guiLabMarker,()=>esc(guiLabSource));
 const semanticMarker='<!-- MIRA_SEMANTIC_SOURCE -->';
 if(specimen.split(semanticMarker).length!==2)throw Error('Missing or duplicated semantic source marker');
 const typesMarker='<!-- MIRA_DECLARATION_TYPES -->';
@@ -168,5 +203,5 @@ export const docOfflineAssets=[
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
- ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json','editable-lab.js','editable-example.mira',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+ ...['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json','editable-lab.js','editable-example.mira','editable-gui-example.mira','editable-preview.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
 ].map(path=>'./docs/'+path);

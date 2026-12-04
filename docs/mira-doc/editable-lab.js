@@ -1,65 +1,116 @@
-// Document-only adapter for the existing checked compiler and console worker.
-// User-edited Mira, not arbitrary JavaScript. No GUI or custom host capabilities.
+// Document-only adapter for the existing checked compiler and Studio hosts.
+// Independent source, execution and preview lifecycles per document laboratory.
 const checkedConsoleHostJson = /* MIRA_CONSOLE_HOST */ null;
-const root=document.getElementById('editable-lab');
-const input=root.querySelector('textarea'),run=root.querySelector('[data-run]'),
- stop=root.querySelector('[data-stop]'),reset=root.querySelector('[data-reset]'),
- output=root.querySelector('[data-output]'),status=root.querySelector('[data-status]');
-const initial=input.value;
+const checkedGuiHostJson = /* MIRA_GUI_HOST */ null;
+const guiModules = /* MIRA_GUI_MODULES */ null;
 const build=document.querySelector('meta[name="mira-doc-build"]')?.content;
 function asset(path){
  const url=new URL(path,import.meta.url);
  if(build)url.searchParams.set('doc-build',build);
  return url;
 }
-let task=null,serial=0;
-function finish(message,result=''){
- if(task){clearTimeout(task.timer);task.worker.terminate();task=null;}
- status.textContent=message;
- output.textContent=result;
- run.disabled=false;stop.disabled=true;
-}
-function startWorker(path,limit,onMessage){
- const worker=new Worker(asset(path));
- const current={worker,timer:null};
- task=current;
- current.timer=setTimeout(()=>{
-  if(task===current)finish('Interrotto: limite '+(limit/1000)+' secondi.');
- },limit);
- worker.onerror=event=>{if(task===current)finish('Worker non disponibile',event.message||'Errore di caricamento');};
- worker.onmessage=({data})=>{
-  if(task!==current)return;
-  clearTimeout(current.timer);worker.terminate();task=null;
-  try{onMessage(data);}catch(error){finish('Errore',String(error?.message??error));}
- };
- return worker;
-}
-function execute(built){
- status.textContent='Esecuzione…';
- startWorker('../../worker.js',2000,result=>{
-  if(!result.ok){
-   const where=result.location?' · riga '+result.location.line:'';
-   finish('Errore di esecuzione',String(result.message)+where);return;
+function attach(root){
+ const gui=root.dataset.labKind==='gui';
+ const input=root.querySelector('textarea'),run=root.querySelector('[data-run]'),
+  stop=root.querySelector('[data-stop]'),reset=root.querySelector('[data-reset]'),
+  output=root.querySelector('[data-output]'),status=root.querySelector('[data-status]'),
+  preview=root.querySelector('[data-preview]');
+ const initial=input.value;
+ let task=null,serial=0,frame=null,frameTimer=null;
+ function cancel(){
+  if(task){const previous=task;task=null;clearTimeout(previous.timer);previous.dispose();}
+  clearTimeout(frameTimer);frameTimer=null;
+  if(frame){frame.remove();frame=null;}
+  if(preview)preview.hidden=true;
+ }
+ function finish(message,result=''){
+  cancel();status.textContent=message;output.textContent=result;
+  run.disabled=false;stop.disabled=true;
+ }
+ function startWorker(path,limit,onMessage){
+  const worker=new Worker(asset(path));
+  const current={dispose:()=>worker.terminate(),timer:null};
+  task=current;
+  current.timer=setTimeout(()=>{
+   if(task===current)finish('Interrotto: limite '+(limit/1000)+' secondi.');
+  },limit);
+  worker.onerror=event=>{if(task===current)finish('Worker non disponibile',event.message||'Errore di caricamento');};
+  worker.onmessage=({data})=>{
+   if(task!==current)return;
+   clearTimeout(current.timer);worker.terminate();task=null;
+   try{onMessage(data);}catch(error){finish('Errore',String(error?.message??error));}
+  };
+  return worker;
+ }
+ function execute(built){
+  status.textContent='Esecuzione…';
+  startWorker('../../worker.js',2000,result=>{
+   if(!result.ok){
+    const where=result.location?' · riga '+result.location.line:'';
+    finish('Errore di esecuzione',String(result.message)+where);return;
+   }
+   finish('Eseguito',String(result.output).slice(0,20000));
+  }).postMessage({code:built.output,locations:built.locations,resultBinding:built.resultBinding??null});
+ }
+ async function mountPreview(built){
+  status.textContent='Preparazione anteprima…';
+  const abort=new AbortController();
+  const current={dispose:()=>abort.abort(),timer:null};task=current;
+  current.timer=setTimeout(()=>{if(task===current)finish('Anteprima non disponibile: limite di caricamento.');},10000);
+  try{
+   // Trusted, generated, self-contained Studio preview. No user source is
+   // interpolated into srcdoc; compiled code travels via the existing protocol.
+   const response=await fetch(asset('editable-preview.json'),{signal:abort.signal});
+   if(!response.ok)throw Error('Anteprima non disponibile: HTTP '+response.status);
+   const payload=await response.json();
+   if(task!==current)return;
+   if(payload.schemaVersion!==1||typeof payload.html!=='string')throw Error('Formato anteprima non valido');
+   clearTimeout(current.timer);task=null;
+   const next=document.createElement('iframe');frame=next;
+   next.title='Anteprima interattiva Mira';
+   next.setAttribute('sandbox','allow-scripts');
+   next.referrerPolicy='no-referrer';
+   next.addEventListener('load',()=>{
+    if(frame===next)next.contentWindow.postMessage({type:'mira-ui:run',code:built.output,mode:'generic'},'*');
+   },{once:true});
+   next.srcdoc=payload.html;preview.hidden=false;preview.append(next);
+   frameTimer=setTimeout(()=>{if(frame===next)finish('Anteprima non disponibile: limite di avvio.');},10000);
+  }catch(error){if(task===current)finish('Anteprima non disponibile',String(error?.message??error));}
+ }
+ if(gui)window.addEventListener('message',event=>{
+  if(!frame||event.source!==frame.contentWindow||event.origin!=='null')return;
+  const message=event.data;
+  if(!message||typeof message.message!=='string')return;
+  if(message.type==='mira-ui:ready'){
+   clearTimeout(frameTimer);frameTimer=null;
+   if(status.textContent!=='Errore GUI')status.textContent='Anteprima attiva';
+   run.disabled=false;stop.disabled=false;
+  }else if(message.type==='mira-ui:error'){
+   clearTimeout(frameTimer);frameTimer=null;
+   status.textContent='Errore GUI';output.textContent=message.message.slice(0,20000);
+   run.disabled=false;stop.disabled=false;
+  }else if(message.type==='mira-ui:log'){
+   output.textContent=(output.textContent+message.message+'\n').slice(-20000);
   }
-  finish('Eseguito',String(result.output).slice(0,20000));
- }).postMessage({code:built.output,locations:built.locations});
+ });
+ run.addEventListener('click',()=>{
+  if(task)return;
+  if(input.value.length>20000){finish('Sorgente troppo lungo (max 20.000 caratteri)');return;}
+  cancel();run.disabled=true;stop.disabled=false;output.textContent='';status.textContent='Compilazione checked…';
+  const request=++serial;
+  try{
+   startWorker('../../ide-analysis-worker.js',10000,data=>{
+    if(data.request!==request||data.kind!=='build'){finish('Risposta di compilazione non valida');return;}
+    if(!data.built?.ok){finish('Errore di compilazione',String(data.built?.message||'Errore sconosciuto'));return;}
+    if(gui)void mountPreview(data.built);else execute(data.built);
+   }).postMessage({kind:'build',request,revision:request,source:input.value,modules:gui?guiModules:null,host:gui?checkedGuiHostJson:checkedConsoleHostJson,target:'js',run:true});
+  }catch(error){finish('Worker non disponibile',String(error?.message??error));}
+ });
+ stop.addEventListener('click',()=>finish('Interrotto'));
+ reset.addEventListener('click',()=>{finish('Sorgente originale ripristinato');input.value=initial;});
+ input.addEventListener('input',()=>{finish('Sorgente modificato');});
+ window.addEventListener('pagehide',()=>{if(task||frame)finish('Interrotto');});
+ root.querySelector('[data-lab-controls]').hidden=false;
+ input.readOnly=false;
 }
-run.addEventListener('click',()=>{
- if(task)return;
- if(input.value.length>20000){finish('Sorgente troppo lungo (max 20.000 caratteri)');return;}
- run.disabled=true;stop.disabled=false;output.textContent='';status.textContent='Compilazione checked…';
- const request=++serial;
- try{
-  startWorker('../../ide-analysis-worker.js',10000,data=>{
-   if(data.request!==request||data.kind!=='build'){finish('Risposta di compilazione non valida');return;}
-   if(!data.built?.ok){finish('Errore di compilazione',String(data.built?.message||'Errore sconosciuto'));return;}
-   execute(data.built);
-  }).postMessage({kind:'build',request,revision:request,source:input.value,modules:null,host:checkedConsoleHostJson,target:'js',run:true});
- }catch(error){finish('Worker non disponibile',String(error?.message??error));}
-});
-stop.addEventListener('click',()=>finish('Interrotto'));
-reset.addEventListener('click',()=>{finish('Sorgente originale ripristinato');input.value=initial;});
-input.addEventListener('input',()=>{finish('Sorgente modificato');});
-window.addEventListener('pagehide',()=>{if(task)finish('Interrotto');});
-root.querySelector('[data-lab-controls]').hidden=false;
-input.readOnly=false;
+for(const root of document.querySelectorAll('[data-editable-lab]'))attach(root);
