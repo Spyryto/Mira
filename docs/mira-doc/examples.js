@@ -43,54 +43,47 @@ function compile(source,target,host){
   compiler.postMessage({kind:'build',request,revision:request,source,target,host,modules:null});
  });
 }
-function activate(block){
+
+function activate(block,highlight){
  const original=block.querySelector('[data-example-source]');
  const initial=original.textContent,gui=block.dataset.docExample==='gui';
  const caption=block.querySelector('h3,h4,h5,h6')?.textContent||'Esempio Mira';
  const prefix='doc-example-'+(++serial);
- const heading=block.querySelector('h3,h4,h5,h6');
- const header=el('div',null,{class:'doc-example-header'});
- heading.before(header);header.append(heading,el('span','Mira',{class:'doc-example-language'}));
- let revision=0,job=0,execution=null,timer=null,frame=null;
+ let revision=0,runSerial=0,execution=null,timer=null,frame=null;
+ const builds=new Map();
  const shell=el('div',null,{class:'doc-example-shell'});
- const tabs=el('div',null,{role:'tablist','aria-label':'Vista esempio'});
- const editorTab=button('Editor'),generatedTab=button('Codice generato');
- const editorPanel=el('div',null,{role:'tabpanel',id:prefix+'-editor-panel','aria-labelledby':prefix+'-editor-tab'});
- const generatedPanel=el('div',null,{role:'tabpanel',id:prefix+'-generated-panel','aria-labelledby':prefix+'-generated-tab'});
- for(const [tab,id,panel] of [[editorTab,'editor',editorPanel],[generatedTab,'generated',generatedPanel]]){
-  tab.id=prefix+'-'+id+'-tab';tab.setAttribute('role','tab');tab.setAttribute('aria-controls',panel.id);
-  tabs.append(tab);
- }
- const input=el('textarea',null,{'aria-label':'Sorgente Mira: '+caption,rows:String(Math.min(12,Math.max(3,initial.split('\n').length))),spellcheck:'false',autocapitalize:'off',autocomplete:'off'});
+ const tabs=el('div',null,{class:'mira-atelier doc-example-tabs'});
+ const actions=el('div',null,{class:'mira-atelier doc-example-toolbar'});
+ const names=['Mira','JavaScript','PHP','Output'];
+ const panels=Object.fromEntries(names.map(name=>[name,el('div',null,{id:prefix+'-'+name.toLowerCase(),role:'region','aria-label':name})]));
+ const input=el('textarea',null,{'aria-label':'Sorgente Mira: '+caption,rows:String(Math.min(14,Math.max(3,initial.split('\n').length))),wrap:'off',spellcheck:'false',autocapitalize:'off',autocomplete:'off'});
  input.value=initial;
- const actions=el('div',null,{class:'controls'});
- const run=button(gui?'Anteprima':'Esegui'),reset=button('Ripristina');
- run.className='doc-example-primary';
- actions.append(run,reset);
- const status=el('p','',{role:'status',class:'doc-example-status'});
- const output=el('pre','',{'aria-label':'Risultato','data-example-output':''});output.hidden=true;
- editorPanel.append(input,actions,output);
- let target='js';
- const targets=el('div',null,{class:'doc-example-targets',role:'group','aria-label':'Target codice generato'});
- const jsButton=button('JavaScript'),phpButton=button('PHP');
- targets.append(jsButton,phpButton);
- function setTarget(value){
-  target=value;
-  jsButton.setAttribute('aria-pressed',String(value==='js'));
-  phpButton.setAttribute('aria-pressed',String(value==='php'));
+ const editor=el('div',null,{class:'doc-example-editor'});
+ const gutter=el('pre','',{'aria-hidden':'true',class:'doc-example-gutter'});
+ const layer=el('div',null,{class:'doc-example-source-layer'});
+ const mirror=el('pre','',{'aria-hidden':'true',class:'doc-example-highlight'});
+ layer.append(mirror,input);editor.append(gutter,layer);
+ panels.Mira.append(editor);
+ const highlighter=highlight.mountMiraHighlight(input,mirror);
+ function updateEditor(){
+  highlighter.update();
+  gutter.textContent=input.value.split('\n').map((_,i)=>i+1).join('\n');
+  gutter.scrollTop=input.scrollTop;
  }
- setTarget('js');
- const generated=el('pre','',{'aria-label':'Codice generato','data-example-generated':''});
- const genActions=el('div',null,{class:'controls'});
- genActions.append(targets);
- generatedPanel.append(genActions,generated);
+ updateEditor();input.addEventListener('scroll',()=>{gutter.scrollTop=input.scrollTop;});
+ const generated={};
+ for(const [language,name] of [['js','JavaScript'],['php','PHP']]){
+  generated[language]=el('pre','',{'aria-label':name+' generato','data-example-generated':language});
+  panels[name].append(generated[language]);
+ }
+ const output=el('pre','',{'aria-label':'Risultato','data-example-output':'',role:'log','aria-live':'polite'});
+ panels.Output.append(output);
+ const status=el('p','',{role:'status',class:'doc-example-status'});
  const dialog=el('dialog',null,{class:'doc-example-dialog','aria-labelledby':prefix+'-preview-title'});
  const title=el('strong',caption,{id:prefix+'-preview-title'}),close=button('Chiudi');
  const bar=el('div',null,{class:'doc-example-titlebar'});bar.append(title,close);
  const mount=el('div',null,{class:'doc-example-preview'});
- dialog.append(bar,mount);
- document.body.append(dialog);
- let returnFocus=run;
+ dialog.append(bar,mount);document.body.append(dialog);
  function stopRun(){
   if(execution){execution.terminate();execution=null;}
   clearTimeout(timer);
@@ -100,46 +93,66 @@ function activate(block){
   if(dialog.open)dialog.close();
  }
  close.onclick=closePreview;
- dialog.addEventListener('close',()=>{frame=null;mount.replaceChildren();if(!shell.hidden)returnFocus.focus();});
+ dialog.addEventListener('close',()=>{frame=null;mount.replaceChildren();actions.querySelector('button')?.focus({preventScroll:true});});
+ function appendOutput(message){
+  output.textContent+=(output.textContent?'\n':'')+String(message);
+ }
  function invalidate(){
-  revision++;job++;stopRun();closePreview();
-  generated.textContent='';output.textContent='';output.hidden=true;status.textContent='';
+  revision++;runSerial++;stopRun();closePreview();builds.clear();
+  for(const node of Object.values(generated))node.textContent='';
+  output.textContent='';status.textContent='';
  }
- function selectTab(index){
-  for(const [i,t,p] of [[0,editorTab,editorPanel],[1,generatedTab,generatedPanel]]){
-   t.setAttribute('aria-selected',String(index===i));t.tabIndex=index===i?0:-1;p.hidden=index!==i;
+ function selectPanel(name){
+  for(const [key,panel] of Object.entries(panels))panel.hidden=key!==name;
+  if(name!=='Mira'&&document.activeElement===input)input.blur();
+  if(name==='JavaScript'||name==='PHP')void showGenerated(name==='PHP'?'php':'js');
+ }
+ const tabsHost=MiraUiHost.createUiHost(document,tabs,message=>{status.textContent=message;},undefined,selectPanel);
+ const tabState=tabsHost.renderState(MiraDocExampleChrome.tabs,'Mira');
+ const toolbarHost=MiraUiHost.createUiHost(document,actions,message=>{status.textContent=message;});
+ toolbarHost.render(MiraDocExampleChrome.toolbar(command=>{
+  if(command==='run'){if(document.activeElement===input)input.blur();void perform();}
+  if(command==='reset'){
+   if(document.activeElement===input)input.blur();
+   input.value=initial;input.scrollTop=0;input.scrollLeft=0;invalidate();updateEditor();
   }
- }
- editorTab.onclick=()=>selectTab(0);
- generatedTab.onclick=()=>{selectTab(1);if(!generated.textContent)perform(false);};
- tabs.addEventListener('keydown',e=>{
-  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
-  e.preventDefault();
-  const next=e.key==='Home'?0:e.key==='End'?1:e.target===editorTab?1:0;
-  [editorTab,generatedTab][next].click();[editorTab,generatedTab][next].focus();
+  return command;
+ }));
+ input.addEventListener('input',()=>{invalidate();updateEditor();});
+ input.addEventListener('keydown',event=>{
+  if(event.key==='Tab'&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+   event.preventDefault();input.setRangeText('  ',input.selectionStart,input.selectionEnd,'end');
+   invalidate();updateEditor();
+  }
+  if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){
+   event.preventDefault();input.blur();void perform();
+  }
  });
- input.addEventListener('input',invalidate);
- reset.onclick=()=>{input.value=initial;invalidate();input.focus();};
- for(const [control,value] of [[jsButton,'js'],[phpButton,'php']])control.onclick=()=>{
-  if(target===value&&generated.textContent)return;
-  setTarget(value);generated.textContent='';perform(false);
- };
- run.onclick=()=>perform(true);
- async function perform(execute){
-  const current=++job,rev=revision,source=input.value,language=execute?'js':target;
-  stopRun();closePreview();
-  status.textContent='Compilazione checked…';
-  if(execute){output.hidden=true;output.textContent='';}
-  else generated.textContent='';
-  try{
-   const manifests=await hosts;
-   const built=await compile(source,language,JSON.stringify(manifests[gui?'gui':'console']));
-   if(current!==job||rev!==revision)return;
+ async function getBuild(language){
+  if(builds.has(language))return builds.get(language);
+  const source=input.value;
+  const promise=hosts.then(manifests=>compile(source,language,JSON.stringify(manifests[gui?'gui':'console']))).then(built=>{
    if(!built?.ok)throw Error(built?.message||'Compilazione fallita');
-   if(execute)setTarget('js');
-   generated.textContent=built.output;
+   return built;
+  });
+  builds.set(language,promise);return promise;
+ }
+ async function showGenerated(language){
+  const rev=revision,node=generated[language];
+  node.textContent='Compilazione checked…';
+  try{
+   const built=await getBuild(language);
+   if(rev===revision)highlight.highlightCode(node,built.output,language);
+  }catch(error){if(rev===revision)node.textContent='Errore: '+String(error?.message??error);}
+ }
+ async function perform(){
+  const current=++runSerial,rev=revision;
+  stopRun();closePreview();output.textContent='';status.textContent='Compilazione checked…';
+  try{
+   const built=await getBuild('js');
+   if(current!==runSerial||rev!==revision)return;
+   highlight.highlightCode(generated.js,built.output,'js');
    status.textContent='Compilazione riuscita.';
-   if(!execute)return;
    if(gui){
     frame=el('iframe',null,{title:'Anteprima GUI: '+caption,sandbox:'allow-scripts',referrerpolicy:'no-referrer'});
     const active=frame;
@@ -147,26 +160,32 @@ function activate(block){
      if(frame===active)active.contentWindow.postMessage({type:'mira-ui:run',code:built.output,mode:'generic'},'*');
     },{once:true});
     active.src=asset('example-preview.html');
-    mount.append(active);returnFocus=run;dialog.showModal();close.focus();
+    mount.append(active);dialog.showModal();close.focus();
    }else{
+    tabState.dispatch(()=> 'Output');
     const active=new Worker(asset('../../worker.js'));execution=active;
-    timer=setTimeout(()=>{if(execution===active){stopRun();status.textContent='Esecuzione interrotta: limite 2 secondi.';}},2000);
+    timer=setTimeout(()=>{if(execution===active){stopRun();appendOutput('Errore: limite di 2 secondi.');status.textContent='Esecuzione interrotta.';}},2000);
     active.onmessage=({data})=>{
-     if(execution!==active||current!==job||rev!==revision)return;
-     stopRun();output.hidden=false;
-     output.textContent=data.ok?data.output:data.message+(data.location?' · riga '+data.location.line:'');
+     if(execution!==active||current!==runSerial||rev!==revision)return;
+     stopRun();
+     appendOutput(data.ok?data.output:'Errore: '+data.message+(data.location?' · riga '+data.location.line:''));
      status.textContent=data.ok?'Esecuzione completata.':'Errore di esecuzione.';
     };
-    active.onerror=()=>{if(execution===active){stopRun();status.textContent='Worker di esecuzione non disponibile.';}};
+    active.onerror=()=>{if(execution===active){stopRun();appendOutput('Errore: worker di esecuzione non disponibile.');status.textContent='Errore di esecuzione.';}};
     active.postMessage({code:built.output,locations:built.locations});
    }
-  }catch(error){if(current===job&&rev===revision){generated.textContent='';status.textContent='Errore: '+String(error?.message??error);}}
+  }catch(error){if(current===runSerial&&rev===revision){appendOutput('Errore: '+String(error?.message??error));status.textContent='Errore: '+String(error?.message??error);tabState.dispatch(()=> 'Output');}}
  }
  window.addEventListener('message',e=>{
-  if(!frame||e.source!==frame.contentWindow||!['mira-ui:error','mira-ui:ready'].includes(e.data?.type))return;
-  status.textContent=String(e.data.message??'');
+  if(!frame||e.source!==frame.contentWindow||!['mira-ui:error','mira-ui:ready','mira-ui:log'].includes(e.data?.type))return;
+  const message=String(e.data.message??'');
+  if(e.data.type==='mira-ui:log')appendOutput(message);
+  if(e.data.type==='mira-ui:error'){appendOutput('Errore: '+message);status.textContent='Errore GUI.';}
+  if(e.data.type==='mira-ui:ready')status.textContent=message;
  });
- shell.append(tabs,editorPanel,generatedPanel,status);
- block.append(shell);selectTab(0);original.hidden=true;
+ shell.append(tabs,...Object.values(panels),actions,status);
+ block.append(shell);selectPanel('Mira');original.hidden=true;
 }
-for(const block of document.querySelectorAll('[data-doc-example]'))activate(block);
+import(asset('../../syntax-highlight.js')).then(highlight=>{
+ for(const block of document.querySelectorAll('[data-doc-example]'))activate(block,highlight);
+}).catch(error=>console.error('Mira Doc example:',error));

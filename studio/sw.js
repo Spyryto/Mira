@@ -2,7 +2,7 @@
 const CACHE = 'mira-studio-__CACHE_VERSION__';
 const VERSION = '__CACHE_VERSION__';
 const DOC_ASSETS = /* MIRA_DOC_ASSETS */ [];
-const DOC_SHARED = ['./atelier-tokens.css','./mira-atelier.css','./ui-host.js','./typed-data.js','./persistent-state.js','./compiler.js','./worker.js','./cozy-palette.js','./gui-specialize.js','./ui-preview.js'];
+const DOC_SHARED = ['./atelier-tokens.css','./mira-atelier.css','./ui-host.js','./typed-data.js','./persistent-state.js','./compiler.js','./worker.js','./cozy-palette.js','./gui-specialize.js','./ui-preview.js','./syntax-highlight.js'];
 const docPaths = new Set(DOC_ASSETS.map(path=>path.slice(2)));
 const sharedDocPaths = new Set(DOC_SHARED.map(path=>path.slice(2)));
 const ASSETS = [

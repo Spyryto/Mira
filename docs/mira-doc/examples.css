@@ -1,24 +1,32 @@
 
-/* Native controls, shared document palette; no independent widget material. */
-.doc-example{min-width:0;max-width:100%;overflow-wrap:anywhere;--example-border:#969da5}
+/* Document layout around actual Mira GUI tabs/toolbar and a native editor. */
+.doc-example{min-width:0;max-width:100%;overflow-wrap:anywhere;--example-border:var(--line)}
 .doc-example [hidden]{display:none!important}
-.doc-example-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.75rem}
-.doc-example-header :is(h3,h4,h5,h6){margin:0;font-size:1.05rem}
-.doc-example-language{font-size:.8rem;opacity:.7}
-.doc-example pre,.doc-example textarea{box-sizing:border-box;width:100%;max-width:100%;overflow:auto;white-space:pre;padding:.7rem;border:1px solid var(--example-border);border-radius:8px;margin:.65rem 0;font:16px/1.5 ui-monospace,monospace;color:var(--ink);background:var(--paper)}
-.doc-example textarea{display:block;resize:vertical;min-height:5rem;tab-size:2}
-.doc-example button,.doc-example-dialog button{font:inherit;min-height:44px;border:1px solid var(--example-border,#969da5);border-radius:8px;padding:.4rem .8rem;background:var(--paper);color:var(--ink);cursor:pointer}
-.doc-example :is([role=tablist],.doc-example-targets){display:flex;gap:3px;padding:3px;border:1px solid var(--example-border);border-radius:10px;background:rgba(127,127,127,.10)}
-.doc-example :is([role=tablist],.doc-example-targets) button{flex:1;min-width:0;border-color:transparent;background:transparent;white-space:normal}
-.doc-example :is([role=tab][aria-selected=true],.doc-example-targets button[aria-pressed=true]){font-weight:700;background:var(--paper);border-color:var(--example-border);box-shadow:0 1px 2px #0001}
-.doc-example .controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-.doc-example .doc-example-targets{flex:1}
-.doc-example button.doc-example-primary{background:var(--ink,#25282d);color:var(--paper,#fff);border-color:var(--ink,#25282d);font-weight:650}
+.doc-example h3{margin-top:0;font-size:1.05rem}
+.doc-example pre,.doc-example textarea{box-sizing:border-box;font:16px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-ligatures:none;tab-size:2}
+.doc-example pre{max-width:100%;overflow:auto;white-space:pre;padding:.7rem;border:1px solid var(--example-border);border-radius:8px;margin:.65rem 0;color:var(--ink);background:var(--paper)}
+.doc-example-editor{display:flex;min-width:0;border:1px solid var(--example-border);border-radius:8px;overflow:hidden;margin:.65rem 0}
+.doc-example-source-layer{position:relative;min-width:0;flex:1}
+.doc-example-editor .doc-example-gutter{margin:0;padding:.65rem .45rem;border:0;border-radius:0;background:var(--bg);color:var(--muted);text-align:right;overflow:hidden;user-select:none;min-width:2.5em}
+.doc-example-editor .doc-example-highlight,.doc-example-editor textarea{margin:0;border:0;border-radius:0;padding:.65rem;white-space:pre;overflow:auto;letter-spacing:normal}
+.doc-example-editor .doc-example-highlight{position:absolute;inset:0;pointer-events:none;user-select:none;scrollbar-width:none}
+.doc-example-editor textarea{position:relative;display:block;width:100%;min-height:5rem;resize:vertical;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--ink);background:transparent}
+.doc-example-editor textarea::selection{background:#91a9d066;color:transparent}
+.doc-example-editor textarea:focus-visible{outline-offset:-2px}
+.doc-example .mira-syntax-comment{color:var(--muted)}
+.doc-example .mira-syntax-string{color:var(--green)}
+.doc-example .mira-syntax-number,.doc-example .mira-syntax-boolean{color:var(--blue)}
+.doc-example .mira-syntax-selector,.doc-example .mira-syntax-keyword{color:var(--red)}
+.doc-example .mira-syntax-operator,.doc-example .mira-syntax-placeholder{color:var(--amber)}
+.doc-example-tabs .mira-ui-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.doc-example-tabs .mira-ui-tabs button{flex:1;min-width:0;padding-inline:5px}
+.doc-example-toolbar{margin-top:.65rem}
 .doc-example-status{white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0 0;font-size:.85rem}
 .doc-example-status:empty{display:none}
+.doc-example [data-example-output]{min-height:5rem;white-space:pre-wrap}
 .doc-example-dialog{box-sizing:border-box;position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;color:var(--ink);background:var(--paper)}
 .doc-example-dialog[open]{display:flex;flex-direction:column}
-.doc-example-titlebar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:max(.5rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .5rem max(.75rem,env(safe-area-inset-left));border-bottom:1px solid #969da5}
+.doc-example-titlebar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:max(.5rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .5rem max(.75rem,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
 .doc-example-preview{flex:1;min-height:0;padding-bottom:env(safe-area-inset-bottom)}
 .doc-example-preview iframe{display:block;width:100%;height:100%;border:0}
 body:has(.doc-example-dialog[open]){overflow:hidden}

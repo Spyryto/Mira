@@ -95,7 +95,7 @@ try{
  page.once('dialog',d=>d.accept());
  await update.click();
  await page.waitForFunction(version=>document.querySelector('meta[name="mira-doc-build"]')?.content===version,replacementEdition,{timeout:60000});
- assert.ok(await page.locator('[data-doc-example="console"] textarea').isVisible());
+ await page.locator('[data-doc-example="console"] textarea').waitFor();
  await context.close();
  console.log('Offline document cache and uncached-before-disconnect island activation verified');
 }finally{

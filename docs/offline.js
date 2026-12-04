@@ -39,6 +39,6 @@
    if(candidate)candidate.addEventListener('statechange',()=>{if(candidate.state==='installed')offer();});
   };
   reg.addEventListener('updatefound',observe);observe();offer();
-  return reg.update();
+  if(navigator.onLine)return reg.update();
  }).catch(()=>{});
 })();

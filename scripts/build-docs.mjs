@@ -150,15 +150,22 @@ if(!examplesJs.ok||!examplesPhp.ok)throw Error('Mira Doc examples compilation: '
 const examplesReport=runInNewContext(examplesJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
 if(examplesReport.errors.length||examplesReport.islands.length)throw Error('Invalid example document');
 const exampleHosts={console:JSON.parse(readFileSync(resolve(root,'sdk/console-host.json'),'utf8')),gui:JSON.parse(readFileSync(resolve(root,'sdk/gui-host.json'),'utf8'))};
-for(const [source,mode] of [["numbers = [1, 2, 3, 4, 5];\nresult = collect: numbers, with: (_ * 2);",'console'],["import \"lib/gui.mira\";\ncounter: n = column: [\n  title: \"Mira counter\",\n  text: n,\n  button: \"+1\", update: {old | old + 1}\n];\nrender (state: 0, view: (counter: _));",'gui']]){
+for(const [source,mode] of [["numbers = [1, 2, 3, 4, 5];\nresult = collect: numbers, with: (_ * 2);",'console'],["import \"lib/gui.mira\";\nlog \"Avvio GUI\";\ncounter: n = column: [\n  title: \"Mira counter\",\n  text: n,\n  button: \"+1\", update: {old | log (old + 1)}\n];\nrender (state: 0, view: (counter: _));",'gui']]){
  for(const target of ['js','php']){
   const checked=usageContext.MiraStudioCompiler.compile(source,target,JSON.stringify(exampleHosts[mode]),true,null,true);
   if(!checked.ok)throw Error('Mira Doc '+mode+' '+target+' fixture: '+checked.message);
  }
 }
-const examplePage=html('Esempi editabili in Mira Doc','<p class="eyebrow">MIRA DOC / ESEMPI</p><h1>Esempi editabili in Mira Doc</h1><h2>Editor nativo leggero</h2>'+examplesReport.html,'../style.css',link('./','Mira Doc')+' '+link('../','Documentazione')+' '+link('editable-examples.mira','Sorgente del documento'),'<script src="examples.js" defer></script>').replace('</head>','<link rel="stylesheet" href="examples.css"></head>');
+const exampleChrome=readFileSync(resolve(root,'docs/mira-doc/example-chrome.mira'),'utf8');
+for(const target of ['js','php']){
+ const compiled=usageContext.MiraStudioCompiler.compile(exampleChrome,target,null,false,null,true);
+ if(!compiled.ok)throw Error('Mira Doc example chrome '+target+': '+compiled.message);
+ if(target==='js')writeFileSync(resolve(docSpecimen,'example-chrome.js'),'globalThis.MiraDocExampleChrome = (function(){\n'+compiled.output+'\nreturn result;\n})();\n');
+ else writeFileSync(resolve(root,'dist/doc-example-chrome.php'),compiled.output);
+}
+const examplePage=html('Esempi editabili in Mira Doc','<p class="eyebrow">MIRA DOC / ESEMPI</p><h1>Esempi editabili in Mira Doc</h1><h2>Editor nativo leggero</h2>'+examplesReport.html,'../style.css',link('./','Mira Doc')+' '+link('../','Documentazione')+' '+link('editable-examples.mira','Sorgente del documento'),'<script src="../../ui-host.js" defer></script><script src="example-chrome.js" defer></script><script src="examples.js" defer></script>').replace('</head>','<link rel="stylesheet" href="../../atelier-tokens.css"><link rel="stylesheet" href="../../mira-atelier.css"><link rel="stylesheet" href="examples.css"></head>');
 writeFileSync(resolve(docSpecimen,'examples.html'),examplePage);
-for(const file of ['editable-examples.mira','examples.js','examples.css'])copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
+for(const file of ['editable-examples.mira','example-chrome.mira','examples.js','examples.css'])copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
 writeFileSync(resolve(docSpecimen,'example-hosts.json'),JSON.stringify(exampleHosts));
 const exampleWorker=readFileSync(resolve(root,'studio/ide/ide-analysis-worker.js'),'utf8').replace("importScripts('./compiler.js');","const url=new URL('../../compiler.js',location.href);const edition=new URL(location.href).searchParams.get('doc-build');if(edition)url.searchParams.set('doc-build',edition);importScripts(url.href);");
 writeFileSync(resolve(docSpecimen,'example-compile-worker.js'),exampleWorker);
@@ -179,5 +186,5 @@ export const docOfflineAssets=[
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
- ...['index.html','examples.html','examples.js','examples.css','editable-examples.mira','example-hosts.json','example-compile-worker.js','example-preview.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+ ...['index.html','examples.html','examples.js','examples.css','example-chrome.js','example-chrome.mira','editable-examples.mira','example-hosts.json','example-compile-worker.js','example-preview.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
 ].map(path=>'./docs/'+path);
