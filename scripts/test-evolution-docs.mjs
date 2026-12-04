@@ -301,6 +301,16 @@ try {
 } finally { await oldBrowser.close(); }
 // Real Mira GUI chrome with a native highlighted source editor.
 const examplesPage=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'});
+// Keep the real compiler, but make its pending state reliably observable.
+await examplesPage.addInitScript(()=>{
+ const NativeWorker=window.Worker;
+ window.Worker=class extends NativeWorker{
+  postMessage(message,...args){
+   if(message?.kind==='build')setTimeout(()=>super.postMessage(message,...args),350);
+   else super.postMessage(message,...args);
+  }
+ };
+});
 try{
  const requests=[];examplesPage.on('request',req=>requests.push(new URL(req.url()).pathname));
  await examplesPage.goto(origin+'mira-doc/examples.html');
@@ -336,6 +346,23 @@ try{
  await consoleExample.getByRole('button',{name:'Mira',exact:true}).click();
  assert.equal(await input.evaluate(node=>document.activeElement===node),false,'reset/tab must not summon the keyboard');
  assert.match(await input.inputValue(),/collect:/);
+ // Compare relative geometry, not page scroll. No transient diagnostic row
+ // may grow the card or shrink the full-screen pane during a successful build.
+ const geometry=locator=>locator.evaluate(node=>{
+  const card=node.getBoundingClientRect();
+  const pane=node.querySelector('.doc-example-viewport').getBoundingClientRect();
+  const toolbar=node.querySelector('.doc-example-toolbar').getBoundingClientRect();
+  return {cardHeight:card.height,paneHeight:pane.height,toolbarTop:toolbar.top-card.top};
+ });
+ for(const target of ['JavaScript','PHP']){
+  await consoleExample.getByRole('button',{name:'Ripristina'}).click();
+  const before=await geometry(consoleExample);
+  await consoleExample.getByRole('button',{name:target,exact:true}).click();
+  await consoleExample.locator('.doc-example-diagnostic[data-compile-state="pending"]').waitFor();
+  assert.deepEqual(await geometry(consoleExample),before,target+' pending layout');
+  await consoleExample.locator('.doc-example-diagnostic[data-compile-state="success"]').waitFor();
+  assert.deepEqual(await geometry(consoleExample),before,target+' successful layout');
+ }
  await consoleExample.getByRole('button',{name:'Esegui'}).click();
  await consoleExample.locator('[data-example-output]').filter({hasText:'10'}).waitFor();
  const guiInput=guiExample.getByRole('textbox');
@@ -368,6 +395,18 @@ try{
  await expanded.waitFor();
  assert.ok(await expanded.locator('.doc-example-viewport').evaluate(node=>node.clientHeight)>guiHeight);
  assert.ok(await expanded.getByRole('button',{name:'Esegui'}).isVisible());
+ const expandedBefore=await geometry(guiExample);
+ // JS already compiled for Run; PHP already compiled in the inline pane.
+ // Rebuild a fresh draft in full-screen mode without altering the source.
+ await expanded.getByRole('button',{name:'Mira',exact:true}).click();
+ await guiInput.fill(edited+'\n');
+ await guiInput.fill(edited);
+ await guiInput.blur();
+ await expanded.getByRole('button',{name:'JavaScript',exact:true}).click();
+ await expanded.locator('.doc-example-diagnostic[data-compile-state="pending"]').waitFor();
+ assert.deepEqual(await geometry(guiExample),expandedBefore,'expanded pending layout');
+ await expanded.locator('.doc-example-diagnostic[data-compile-state="success"]').waitFor();
+ assert.deepEqual(await geometry(guiExample),expandedBefore,'expanded successful layout');
  await expanded.getByRole('button',{name:'Mira',exact:true}).click();
  assert.equal(await guiInput.inputValue(),edited);
  assert.equal(await guiInput.evaluate(node=>document.activeElement===node),false);
