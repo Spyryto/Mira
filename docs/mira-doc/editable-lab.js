@@ -17,6 +17,69 @@ function attach(root){
   preview=root.querySelector('[data-preview]');
  const initial=input.value;
  let task=null,serial=0,frame=null,frameTimer=null;
+ let editor=null,analysis=null,analysisTimer=null,analysisDeadline=null,analysisRevision=0;
+ function stopAnalysis(){
+  clearTimeout(analysisTimer);clearTimeout(analysisDeadline);analysisTimer=null;analysisDeadline=null;
+  if(analysis){analysis.terminate();analysis=null;}
+  analysisRevision++;
+ }
+ function scheduleAnalysis(){
+  if(!editor)return;
+  clearTimeout(analysisTimer);clearTimeout(analysisDeadline);
+  const rev=++analysisRevision,source=input.value;
+  diagnostic.textContent='Analisi…';
+  analysisTimer=setTimeout(()=>{
+   if(!editor||rev!==analysisRevision)return;
+   if(source.length>20000){diagnostic.textContent='Sorgente troppo lungo (max 20.000 caratteri)';return;}
+   try{
+    if(!analysis){
+     analysis=new Worker(asset('../../ide-analysis-worker.js'));
+     const current=analysis;
+     analysis.onerror=()=>{if(analysis===current){stopAnalysis();diagnostic.textContent='Analisi non disponibile';}};
+     analysis.onmessage=({data})=>{
+      if(!editor||analysis!==current||data.kind!=='semantic'||data.revision!==analysisRevision)return;
+      clearTimeout(analysisDeadline);
+      let report=null;
+      try{if(data.semantic?.ok)report=JSON.parse(data.semantic.output);}catch{}
+      const d=data.checked?.diagnostic||report?.typeDiagnostic||report?.diagnostic||null;
+      editor.analyze(report,d);
+      diagnostic.textContent=d?(d.file?d.file+' · ':'')+(d.line?'Riga '+d.line+', colonna '+d.column+' · ':'')+(d.message||data.checked?.message||'Errore di compilazione'):
+       report?.typing==='checked'?'Verificato':data.checked?.message||data.semantic?.message||'Analisi non disponibile';
+     };
+    }
+    analysisDeadline=setTimeout(()=>{if(rev===analysisRevision){stopAnalysis();diagnostic.textContent='Analisi interrotta';}},10000);
+    analysis.postMessage({kind:'semantic',revision:rev,source,modules:gui?guiModules:null,host:gui?checkedGuiHostJson:checkedConsoleHostJson});
+   }catch(error){stopAnalysis();diagnostic.textContent='Analisi non disponibile';}
+  },220);
+ }
+ const diagnostic=document.createElement('p');diagnostic.setAttribute('role','status');diagnostic.dataset.editorDiagnostic='';diagnostic.hidden=true;
+ const mount=document.createElement('div');mount.dataset.editorMount='';mount.hidden=true;
+ const toggle=document.createElement('button');toggle.type='button';toggle.textContent='Editor avanzato';toggle.dataset.editorToggle='';toggle.setAttribute('aria-pressed','false');
+ if(document.querySelector('meta[name="mira-doc-editor"]')?.content==='available'){
+  input.closest('label').after(mount,diagnostic,toggle);
+  function closeEditor(){
+   stopAnalysis();if(editor){editor.destroy();editor=null;}
+   mount.hidden=true;diagnostic.hidden=true;input.style.removeProperty('display');
+   toggle.textContent='Editor avanzato';toggle.setAttribute('aria-pressed','false');
+  }
+  toggle.addEventListener('click',async()=>{
+   if(editor){closeEditor();return;}
+   toggle.disabled=true;
+   try{
+    const module=await import(asset('editor-bundle.js').href);
+    mount.hidden=false;
+    editor=module.createMiraEditor(mount,{source:input.value,onChange:source=>{
+     input.value=source;input.dispatchEvent(new Event('input',{bubbles:true}));
+     queueMicrotask(()=>{if(editor){editor.clear();scheduleAnalysis();}});
+    }});
+    input.style.display='none';diagnostic.hidden=false;toggle.textContent='Editor semplice';toggle.setAttribute('aria-pressed','true');
+    scheduleAnalysis();editor.focus();
+   }catch(error){closeEditor();diagnostic.hidden=false;diagnostic.textContent='Editor avanzato non disponibile; usa quello semplice.';}
+   finally{toggle.disabled=false;}
+  });
+  window.addEventListener('pagehide',closeEditor);
+ }
+
  function cancel(){
   if(task){const previous=task;task=null;clearTimeout(previous.timer);previous.dispose();}
   clearTimeout(frameTimer);frameTimer=null;
@@ -107,7 +170,7 @@ function attach(root){
   }catch(error){finish('Worker non disponibile',String(error?.message??error));}
  });
  stop.addEventListener('click',()=>finish('Interrotto'));
- reset.addEventListener('click',()=>{finish('Sorgente originale ripristinato');input.value=initial;});
+ reset.addEventListener('click',()=>{if(editor)editor.replace(initial);else input.value=initial;finish('Sorgente originale ripristinato');});
  input.addEventListener('input',()=>{finish('Sorgente modificato');});
  window.addEventListener('pagehide',()=>{if(task||frame)finish('Interrotto');});
  root.querySelector('[data-lab-controls]').hidden=false;

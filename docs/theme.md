@@ -63,3 +63,11 @@ Il campionario usa ora i costruttori di `lib/gui.mira` invece di replicare i rec
 ### Indice Laboratori autonomo
 
 `labs.html` usa lo stesso frammento documentale e le classi esistenti del Workbench, dichiarati `data-ui-status="provisional"`. Nessun nuovo materiale o componente standard. I singoli laboratori conservano la provenienza e lo stile già dichiarati.
+
+### Editor avanzato di Mira Doc (nativo, provvisorio)
+
+CodeMirror rimane un adapter nativo, non un widget Mira standard.
+Il documento usa i colori semantici già definiti per i sorgenti
+e un bordo neutro basato sui token documentali; l'interruttore
+Editor avanzato/semplice è un normale pulsante HTML senza
+classi di widget Mira. Nessuna nuova proposta di materiale.
