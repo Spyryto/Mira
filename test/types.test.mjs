@@ -3326,8 +3326,12 @@ test('checked tail blocks lower to local statements without changing effects or 
       if(target==='php')assert.match(g,/function\(\) use/);
       else assert.doesNotMatch(g,/\(\(\) => \{/);
       for(const code of [g,gp])assert.deepEqual(execute(code,true),{result:target==='php'?3:10,trace:[2]});
-      const shadow=build(collision,target);assert.equal(shadow,build(collision,target,false));
-      assert.deepEqual(execute(shadow),{result:7,trace:[]});
+      // Local shadowing is intentionally forbidden by the language.
+      writeFileSync(input,collision);
+      for(const mode of [true,false]){
+        const rejected=spawnSync('node',['dist/mira.cjs',input,target,...(mode?['--checked']:[]),'--host',host],{encoding:'utf8'});
+        assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/Duplicate or shadowed local name n/);
+      }
       for(const mode of [true,false])assert.deepEqual(execute(build(escaped,target,mode)),{result:9,trace:[]});
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
