@@ -33,3 +33,7 @@ sicuro e valore assoluto <=3652058); nessun consumer Date è ancora migrato.
 I test esercitano valori malformati forniti dall'host, parità, limiti,
 assenza di adapter, opt-in e rifiuto statico di Text. Nessun benchmark
 temporale ancora eseguito.
+
+## Verifica del contratto
+
+Il primo run della PR #306 (47574299143) ha rilevato un errore di ordine sintattico nel modulo: gli export dell'interfaccia devono precedere gli import. Corretto senza cambiare la grammatica. Il catalogo Native API classifica Number separatamente e rimanda alla relativa sezione di Mira Docs. Nuova CI da verificare.
