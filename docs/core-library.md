@@ -1,6 +1,6 @@
-# Mira Core
+# Mira Soil
 
-Mira Core è il nome della libreria fondamentale, non un nuovo runtime o un nuovo linguaggio.
+Mira Soil è il nome della libreria fondamentale, non un nuovo runtime o un nuovo linguaggio. Core indica concettualmente AST, tipi fondamentali e semantica del linguaggio. Nessuna riorganizzazione fisica o modifica dei link esistenti.
 
 Primo incremento post-0.108. La libreria fondamentale cresce attraverso casi reali (Knowledge Graph, documentazione, GUI), con semantica comune JS/PHP, tipi espliciti, test positivi e negativi e misure riproducibili.
 
@@ -80,3 +80,7 @@ PR #181, #183 e #186 integrate; #184 e #187 usano rispettivamente arresto antici
 Il contratto Services / Text espone valid scalar text:, utf8 bytes: e join text:with: tramite capability native. fits utf8:within: è invece una funzione Mira: verifica il testo e poi confronta la dimensione in byte con il limite. Nessuna nuova primitiva nel compilatore.
 
 La distinzione tra punti di codice e byte è essenziale per il limite di 64 KiB di Storage. Testo malformato non deve diventare testo sostitutivo tramite TextEncoder. La concatenazione usa join/implode del target, non un fold che ricopia ripetutamente il prefisso. Il prossimo incremento trasferirà le policy Storage al codice Mira mantenendo le protezioni I/O e di namespace al confine. Non è ancora una migrazione degli adapter Storage e non si dichiarano riduzioni di LOC o prestazioni non misurate. Vedi [Mira Text](../lib/text/README.md).
+
+## Storage — primo provider Soil
+
+Il provider browser sperimentale usa tre capability raw; la policy delle chiavi e dei valori è nel modulo Data / Soil Storage Policy. PHP conserva Files storico nel progetto di confronto, che compila la stessa policy su entrambi i target. Il vecchio adapter è conservato per compatibilità; non c'è ancora una riduzione netta del repository. Confronto circoscritto degli adapter browser: 43 righe JS storiche contro 21 righe JS Soil (incluse righe vuote e commenti); policy e provider nuovi sommano 69 righe Mira, oltre ai moduli comuni riusati e al manifest. Non è un confronto dell'intera libreria: il nuovo adapter implementa solo il percorso Safe. Misure di codice generato e tempi ancora aperte. Vedi [Storage](../lib/storage/README.md).

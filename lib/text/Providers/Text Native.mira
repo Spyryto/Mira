@@ -10,3 +10,4 @@ utf8 bytes: value = native utf8 bytes value;
 join text: parts, with: separator = native join text: parts, with: separator;
 fits utf8: value, within: budget =
   if (valid scalar text: value) then ((utf8 bytes: value) <= budget) else false;
+characters of: value = native characters value;

@@ -18,6 +18,7 @@ return [
     'native starts with:in:' => static fn($prefix, $value): bool => str_starts_with($text($value), $text($prefix)),
     'native ends with:in:' => static fn($suffix, $value): bool => str_ends_with($text($value), $text($suffix)),
     'native valid scalar text' => $valid,
+    'native characters' => static fn($value): array => preg_split('//u', $text($value), -1, PREG_SPLIT_NO_EMPTY),
     'native utf8 bytes' => static fn($value): int => strlen($text($value)),
     'native join text:with:' => static function ($parts, $separator) use ($text): string {
         if (!is_array($parts) || !array_is_list($parts)) throw new InvalidArgumentException('Expected list of Text');

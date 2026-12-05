@@ -2,7 +2,8 @@
   "callables": [
     "native code points",
     "native valid scalar text",
-    "native utf8 bytes"
+    "native utf8 bytes",
+    "native characters"
   ],
   "selectors": [
     "native contains:in:",
@@ -58,6 +59,14 @@
         "Text"
       ],
       "result": "Text"
+    },
+    "native characters": {
+      "parameters": [
+        "Text"
+      ],
+      "result": {
+        "list": "Text"
+      }
     }
   },
   "scopes": {
@@ -80,6 +89,9 @@
       "Providers / Text Native"
     ],
     "native join text:with:": [
+      "Providers / Text Native"
+    ],
+    "native characters": [
       "Providers / Text Native"
     ]
   }
