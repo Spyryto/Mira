@@ -1,0 +1,14 @@
+module App;
+interface
+result;
+import Services / Lesson Codec { Lesson Data; decode lesson: ; try decode lesson: ; encode lesson: ; try encode lesson: ; };
+implementation
+lesson (Lesson Data) = {name: "Ada 🎸", hours: 2.5, paid: false, tags: ["chitarra", "jazz"]};
+result = {
+  source: (encode lesson: lesson),
+  roundtrip: (decode lesson: (encode lesson: lesson)),
+  encode: {value | encode lesson: value},
+  tryEncode: {value | try encode lesson: value},
+  decode: {source | decode lesson: source},
+  tryDecode: {source | try decode lesson: source}
+};

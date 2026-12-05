@@ -15,5 +15,17 @@ function host(array $binding): array {
             }
         };
     }
+    if (isset($binding['encoderCapability'])) {
+        $encode = static fn($value) => \Mira\TypedData\encodeJson($value,$schema);
+        $capabilities[$binding['encoderCapability']] = $encode;
+        if (isset($binding['fallibleEncoderCapability'])) {
+            $capabilities[$binding['fallibleEncoderCapability']] = static function ($value) use ($encode): array {
+                try { return ['values'=>[$encode($value)], 'error'=>'']; }
+                catch (\Mira\TypedData\DataFault $error) {
+                    return ['values'=>[], 'error'=>'invalid_json_data'];
+                }
+            };
+        }
+    }
     return $capabilities;
 }

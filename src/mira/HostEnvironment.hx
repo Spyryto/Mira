@@ -11,6 +11,7 @@ class HostEnvironment {
     public final callables:Array<String>;
     public final selectors:Array<String>;
     public final types:Map<String,Type>;
+    public final allowExterns:Bool;
     final scopes = new Map<String,Array<String>>();
 
     public function new(
@@ -18,8 +19,10 @@ class HostEnvironment {
         ?callables:Array<String>,
         ?selectors:Array<String>,
         ?typeManifest:Dynamic,
-        ?scopeManifest:Dynamic
+        ?scopeManifest:Dynamic,
+        allowExterns:Bool = false
     ) {
+        this.allowExterns = allowExterns;
         this.values = values == null ? [] : values.copy();
         this.callables = callables == null ? [] : callables.copy();
         this.selectors = selectors == null ? [] : selectors.copy();
@@ -61,8 +64,16 @@ class HostEnvironment {
             names(input, "callables"),
             names(input, "selectors"),
             Reflect.field(input, "types"),
-            Reflect.field(input, "scopes")
+            Reflect.field(input, "scopes"),
+            externPermission(input)
         );
+    }
+
+    static function externPermission(input:Dynamic):Bool {
+        final value:Dynamic = Reflect.field(input,"allowExterns");
+        if (value == null) return false;
+        if (!Std.isOfType(value,Bool)) throw new MiraError("allowExterns must be a Boolean");
+        return value == true;
     }
 
     function readScopes(input:Dynamic,registered:Map<String,Bool>):Void {
@@ -97,7 +108,7 @@ class HostEnvironment {
         function allowed(name:String):Bool {
             return !scopes.exists(name) || (path != null && scopes.get(name).indexOf(path) >= 0);
         }
-        final view = new HostEnvironment(values.filter(allowed),callables.filter(allowed),selectors.filter(allowed));
+        final view = new HostEnvironment(values.filter(allowed),callables.filter(allowed),selectors.filter(allowed),null,null,allowExterns);
         for (name => type in types) if (allowed(name)) view.types.set(name,type);
         return view;
     }

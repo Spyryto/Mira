@@ -1,0 +1,8 @@
+module Services / Lesson Codec;
+interface
+Lesson Data := {name: Text, hours: Number, paid: Boolean, tags: [Text]};
+decode lesson: :: (Text) -> Lesson Data;
+try decode lesson: :: (Text) -> Result (Lesson Data, Text);
+encode lesson: :: (Lesson Data) -> Text;
+try encode lesson: :: (Lesson Data) -> Result (Text, Text);
+import Data / Outcome { Result; };
