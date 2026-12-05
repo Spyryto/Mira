@@ -2043,8 +2043,12 @@ test('0.86 native Date adapters agree independent of local timezone',()=>{
 });
 
 test('0.87 Storage static providers and compiled browser program persist across instances',()=>{
-  const ctx={TextEncoder};for(const asset of ['storage-host.js','storage-module-data.js','storage-module-program.js'])runInNewContext(read(asset),ctx);
-  const d=ctx.MiraStorageModuleData;
+  const ctx={TextEncoder};runInNewContext(read('storage-host.js'),ctx);
+  const local=path=>readFileSync(resolve(root,'lib/storage',path),'utf8');
+  const d={source:local('App.mira'),modules:JSON.stringify({'Services / Storage':local('Services/Storage.mira'),'Providers / Storage Browser':local('Providers/Storage Browser.mira'),'Providers / Storage Files':local('Providers/Storage Files.mira')}),host:local('host.json'),browser:local('bindings-browser.json'),files:local('bindings-files.json')};
+  const compiled=bridge.compile(d.source,'js',d.host,false,d.modules,true,true,d.browser);
+  assert.equal(compiled.ok,true,compiled.message);
+  ctx.MiraStorageProgram=new Function('__miraHost',compiled.output+'\nreturn __miraModule_v_417070202F20726573756C74;');
   const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
   const a=ctx.MiraStorageProgram(ctx.MiraStorageHost.browser(storage,'test'));
   assert.deepEqual(Array.from(a.read('note')),[]);
@@ -2069,13 +2073,42 @@ test('0.87 Storage static providers and compiled browser program persist across 
   const surface=r=>JSON.parse(r.output).interfaces.find(m=>m.module==='Services / Storage').fingerprint;
   assert.equal(surface(reportA),surface(reportB));
   assert.equal(bridge.check(d.source+'\nleak = browser read text "note";',d.host,d.modules,d.browser).ok,false);
-  for(const asset of ['storage-host.js','storage-module-data.js','storage-module-program.js','storage-module-lab.js'])assert.ok(read('sw.js').includes('./'+asset));
+});
+
+test('Soil Storage Lab uses checked Safe providers and preserves old browser data',()=>{
+  const ctx={TextEncoder};for(const asset of ['text-host.js','storage-host.js','soil-storage-host.js','storage-module-data.js','storage-module-program.js'])runInNewContext(read(asset),ctx);
+  const d=ctx.MiraStorageModuleData,plain=x=>JSON.parse(JSON.stringify(x));
+  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+  const legacy=ctx.MiraStorageHost.browser(storage,'studio-lab-v1');
+  legacy['browser save text:for:']('legacy 🎸','note');
+  const p=ctx.MiraStorageProgram({...ctx.MiraTextHost,...ctx.MiraSoilStorageHost.browser(storage,'studio-lab-v1')});
+  const ok=value=>({tag:'Ok',value}),some=value=>({tag:'Some',value}),none={tag:'None'};
+  assert.deepEqual(plain(p.read('note')),ok(some('legacy 🎸')));
+  assert.deepEqual(plain(p.save('','note')),ok(true));assert.deepEqual(plain(p.read('note')),ok(some('')));
+  assert.deepEqual(Array.from(legacy['browser read text']('note')),['']);
+  assert.deepEqual(plain(p.remove('note')),ok(true));assert.deepEqual(plain(p.read('note')),ok(none));
+  assert.equal(p.errorCode(p.read('../x').value),'invalid_key');
+  assert.equal(p.errorCode(p.save('\uD800','note').value),'invalid_text');
+  assert.equal(p.errorCode(p.save('x'.repeat(65537),'note').value),'value_too_large');
+  for(const [target,binding,expected,absent] of [['js',d.jsBindings,'soil raw read','soil files read'],['php',d.phpBindings,'soil files read','soil raw read']]){
+    const out=bridge.compile(d.source,target,d.host,false,d.modules,true,true,binding);assert.equal(out.ok,true,out.message);
+    assert.equal(out.output,d[target]);assert.ok(out.output.includes(expected));assert.ok(!out.output.includes(absent));
+  }
+  for(const asset of ['text-host.js','soil-storage-host.js','storage-module-data.js','storage-module-program.js','storage-module-lab.js'])assert.ok(read('sw.js').includes('./'+asset));
+  const html=read('host-module-lab.html');assert.match(html,/src="(?:\.\/)?soil-storage-host\.js"/);assert.match(html,/src="(?:\.\/)?text-host\.js"/);
+  assert.doesNotMatch(html,/src="(?:\.\/)?storage-host\.js"/);
   const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',className:'',listeners:{},addEventListener(event,fn){this.listeners[event]=fn;}});return nodes.get(id);};
   ctx.document={getElementById:node};ctx.window={localStorage:storage};
   runInNewContext(read('storage-module-lab.js'),ctx);
   node('storage-key').value='note';node('storage-value').value='prova';node('storage-save').listeners.click();
   node('storage-value').value='';node('storage-read').listeners.click();
-  assert.equal(node('storage-value').value,'prova');node('storage-remove').listeners.click();node('storage-read').listeners.click();
+  assert.equal(node('storage-value').value,'prova');
+  node('storage-key').value='../x';node('storage-read').listeners.click();
+  assert.match(node('storage-status').textContent,/invalid_key/);assert.equal(node('storage-value').value,'prova');
+  node('storage-key').value='note';const save=storage.setItem;storage.setItem=()=>{throw Error('quota');};
+  node('storage-value').value='draft';node('storage-save').listeners.click();
+  assert.match(node('storage-status').textContent,/storage_failure/);assert.equal(node('storage-value').value,'draft');
+  storage.setItem=save;node('storage-remove').listeners.click();node('storage-read').listeners.click();
   assert.match(node('storage-status').textContent,/assente/);
 });
 

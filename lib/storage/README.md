@@ -43,3 +43,7 @@ I provider Soil Browser e Soil Files sono ora selezionati dal progetto di esempi
 ## Benchmark
 
 Dopo build:studio, eseguire `node scripts/benchmark-soil-storage.mjs` per ripetere il confronto e generare dist/soil-storage-benchmark.json. La build Docs lo esegue sui sorgenti correnti e pubblica il proprio report in docs/soil/storage-benchmark.json. Stesso contratto checked e tree shaking, binding diverso. Node Map (non localStorage), PHP filesystem temporaneo; chiave invalida senza I/O e cicli save/read/remove su 11 e 65536 byte. Mediane di sette campioni dopo due warm-up, senza soglie di velocità. Nessuna conclusione mobile o browser da questi dati.
+
+## Consumer Studio consolidati
+
+Il laboratorio usa lib/storage/Safe.mira, i binding Soil Browser/Files e gli stessi manifest del progetto examples/soil-storage. Il namespace studio-lab-v1 è invariato. La UI interpreta Result/Option, preserva il valore editato in caso di errore e riusa storage error code: per la diagnostica. Lesson Import usa già Soil. I due consumer non caricano più l'adapter JS storico; questo rimane disponibile per compatibilità e benchmark. I test compilano separatamente l'API legacy e verificano la lettura reciproca dei dati. Non si rimuovono i contratti storici in questo incremento.
