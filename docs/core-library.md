@@ -84,3 +84,7 @@ La distinzione tra punti di codice e byte è essenziale per il limite di 64 KiB 
 ## Storage — primo provider Soil
 
 Il provider browser sperimentale usa tre capability raw; la policy delle chiavi e dei valori è nel modulo Data / Soil Storage Policy. PHP conserva Files storico nel progetto di confronto, che compila la stessa policy su entrambi i target. Il vecchio adapter è conservato per compatibilità; non c'è ancora una riduzione netta del repository. Confronto circoscritto degli adapter browser: 43 righe JS storiche contro 21 righe JS Soil (incluse righe vuote e commenti); policy e provider nuovi sommano 69 righe Mira, oltre ai moduli comuni riusati e al manifest. Non è un confronto dell'intera libreria: il nuovo adapter implementa solo il percorso Safe. Misure di codice generato e tempi ancora aperte. Vedi [Storage](../lib/storage/README.md).
+
+## Storage — secondo target e policy comune
+
+Il progetto Soil usa ora entrambi i provider Soil. Le tre funzioni condivise in Data / Soil Storage Policy ricevono callback native tipizzate, preservando la validazione prima degli effetti e l'interpretazione degli esiti. PHP riusa il codice filesystem storico, incluso il limite di lettura, la difesa sul percorso e la sostituzione atomica; il ramo raw rinvia la policy del testo a Mira. I due adapter storici rimangono per i consumer esistenti. La pagina Mira Docs Soil è scritta in Mira (docs/mira-doc/soil.mira), compilata checked su JS/PHP e pubblicata come HTML statico, con conteggi sorgente JSON generati durante la build. Nessuna misura temporale nuova.

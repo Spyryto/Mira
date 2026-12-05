@@ -45,7 +45,7 @@
       "bindings": [
         {
           "Services / Storage Safe": {
-            "provider": "Providers / Storage Safe Files"
+            "provider": "Providers / Soil Storage Files"
           }
         }
       ]
