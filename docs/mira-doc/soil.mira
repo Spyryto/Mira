@@ -16,6 +16,7 @@ document ([Doc Block]) = [
       ["valid scalar text:", "Validità Unicode scalare"],
       ["utf8 bytes:", "Dimensione in byte UTF-8"],
       ["characters of:", "Lista dei punti di codice, non grafemi"],
+      ["ascii span:in:", "Lunghezza del prefisso in un insieme ASCII esplicito"],
       ["join text:with:", "Concatenazione nativa"],
       ["fits utf8:within:", "Composizione in Mira: validità e limite"]
     ]},
@@ -35,6 +36,7 @@ document ([Doc Block]) = [
       {label: "PHP storico", value: lesson legacy php},
       {label: "PHP Soil", value: lesson soil php}
     ], note: "Stesso App.mira, compilatore, manifest e tree shaking; cambia solo il binding Storage Safe. Misura del codice emesso UTF-8, esclusi adapter e asset. Non è un benchmark temporale.", source: "Build corrente, data.json: lessonImport."},
+    Paragraph: "La validazione Storage usa ora due span ASCII e il limite in byte, senza costruire una lista di caratteri o invocare un fold per ogni chiave. Il set di caratteri e la policy sono Mira; PHP riusa strspn, JS una scansione semplice. Le guardie sul confine nativo restano.",
     TableBlock: {caption: "Benchmark Storage Safe — mediane in microsecondi per richiesta o ciclo", headers: ["Ambiente", "Scenario", "Storico (µs)", "Soil (µs)", "Rapporto Soil/storico"], rows: storage benchmark rows},
     Paragraph: "Sette campioni dopo due warm-up. Node usa una Map in memoria, non localStorage. PHP usa una directory temporanea reale. Chiave invalida: nessun I/O; ciclo valido: scrittura, lettura, rimozione e verifica degli esiti. Sono esclusi compilazione e avvio dei processi. Un rapporto superiore a 1 indica Soil più lento; nessuna soglia temporale in CI. Dati grezzi, revisione, ambiente e limiti in storage-benchmark.json.",
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]

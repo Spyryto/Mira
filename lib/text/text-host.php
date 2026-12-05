@@ -19,6 +19,12 @@ return [
     'native ends with:in:' => static fn($suffix, $value): bool => str_ends_with($text($value), $text($suffix)),
     'native valid scalar text' => $valid,
     'native characters' => static fn($value): array => preg_split('//u', $text($value), -1, PREG_SPLIT_NO_EMPTY),
+    'native ascii span:in:' => static function ($value, $alphabet) use ($text): int {
+        $s = $text($value);
+        $mask = $text($alphabet);
+        if (preg_match('/[^\x00-\x7F]/', $mask)) throw new InvalidArgumentException('Expected ASCII character set');
+        return strspn($s, $mask);
+    },
     'native utf8 bytes' => static fn($value): int => strlen($text($value)),
     'native join text:with:' => static function ($parts, $separator) use ($text): string {
         if (!is_array($parts) || !array_is_list($parts)) throw new InvalidArgumentException('Expected list of Text');

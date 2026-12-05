@@ -31,7 +31,7 @@ test('Soil Storage: checked browser and filesystem adapters share policy',()=>{
   const p=new Function('__miraHost',d.js+'\nreturn '+name+';')(host);
   assert.deepEqual(plain([p.read('note'),p.save('','note'),p.read('note'),p.save('Caffè 🎸','note'),p.read('note'),p.read('../x'),p.save('x'.repeat(65537),'note'),p.save('\uD800','note'),p.read('broken'),p.remove('note'),p.read('note')]),expected);
   assert.equal(writes,2);assert.equal(reads,5);
-  for(const [key,valid] of [['a',true],['a_9-',true],['a'.repeat(64),true],['a'.repeat(65),false],['',false],['9x',false],['A',false],['é',false],['a\n',false],['../x',false],['a\0',false]])
+  for(const [key,valid] of [['a',true],['a_9-',true],['a'.repeat(64),true],['a'.repeat(65),false],['',false],['9x',false],['A',false],['é',false],['a\n',false],['../x',false],['a\0',false],['a'.repeat(63)+'!',false],['a'.repeat(63)+'é',false],['a-'.repeat(32),true],['a\uD800',false]])
     assert.equal(p.keyValid(key),valid,key);
   assert.deepEqual(plain(p.textIssue('é'.repeat(32768))),none);
   assert.deepEqual(plain(p.textIssue('é'.repeat(32769))),some({tag:'ValueTooLarge'}));
