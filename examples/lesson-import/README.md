@@ -17,3 +17,7 @@ Limiti: un solo slot, tariffa fissa dimostrativa 30 €/ora, niente arrotondamen
 monetario di produzione, tag non visualizzati, nessuna autenticazione,
 sincronizzazione o backup. HTML/JS controlla la UI e l'effetto asincrono;
 Mira non accede direttamente a DOM o rete. PHP è un test CLI, non un deploy.
+
+## Migrazione a Mira Soil
+
+App.mira rimane invariato: il contratto Services / Storage Safe seleziona Soil Browser / Files nei binding del progetto. La pagina usa MiraSoilStorageHost.browser; per PHP il test usa Mira\\Storage\\soilFiles(directory). Il namespace lesson-import-v1, la chiave lesson e il formato testuale sono invariati; nessuna conversione dei dati. Il report della build confronta i byte UTF-8 emessi per la stessa applicazione con provider storico e Soil, su JS e PHP. Consultare Mira Docs → Soil. Non misura tempi di esecuzione o ingombro degli adapter. Il laboratorio Storage storico continua a usare l'API legacy.

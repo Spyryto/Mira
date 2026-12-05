@@ -2101,22 +2101,27 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   const {mkdtempSync,rmSync}=await import('node:fs');
   const {tmpdir}=await import('node:os');
   const ctx={TextEncoder,TextDecoder,URL,AbortController,setTimeout,clearTimeout,Intl};
-  for(const asset of ['typed-data.js','text-host.js','date-host.js','storage-host.js','json-host.js','http-host.js','lesson-import-data.js','lesson-import-program.js'])runInNewContext(read(asset),ctx);
+  for(const asset of ['typed-data.js','text-host.js','date-host.js','storage-host.js','soil-storage-host.js','json-host.js','http-host.js','lesson-import-data.js','lesson-import-program.js'])runInNewContext(read(asset),ctx);
   const d=ctx.MiraLessonImportData,raw=read('lesson-import-sample.json');
   const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
-  const h={...ctx.MiraTextHost,...ctx.MiraDateHost,...ctx.MiraJsonDecoder.host(d.decoder),...ctx.MiraStorageHost.browser(storage,'test')};
+  const h={...ctx.MiraTextHost,...ctx.MiraDateHost,...ctx.MiraJsonDecoder.host(d.decoder),...ctx.MiraSoilStorageHost.browser(storage,'test')};
   const p=ctx.MiraLessonImportProgram(h),plain=v=>JSON.parse(JSON.stringify(v));
   const expected={accepted:true,student:'Ada',day:'2026-11-27',hours:1.5,weekday:5,paid:false,total:45,error:''};
   assert.deepEqual(plain(p.inspect(raw)),expected);
   assert.deepEqual(plain(p.accept({status:200,body:raw})),expected);
   assert.equal(p.accept({status:404,body:raw}).error,'http_status');
+  // A value persisted by the old provider must restore without migration.
+  const legacy=ctx.MiraStorageHost.browser(storage,'test');
+  legacy['browser save text:for:'](raw,'lesson');
+  assert.deepEqual(plain(p.restore()),{tag:'Ok',value:{tag:'Some',value:raw}});
   assert.deepEqual(plain(p.save(raw)),expected);
+  assert.deepEqual(plain(legacy['browser read text']('lesson')),[raw]);
   const cases=[['bad','invalid_json_data'],[raw.replace('2026-11-27','2026-02-29'),'invalid_date'],[raw.replace('1.5','0'),'invalid_hours'],[raw.replace('Ada',''),'invalid_name']];
   for(const [bad,error] of cases){assert.equal(p.save(bad).error,error);assert.deepEqual(plain(p.restore()),{tag:'Ok',value:{tag:'Some',value:raw}});}
   assert.deepEqual(plain(p.request(3)),{service:'http text',id:3,reply:'http loaded',payload:true});
   const dir=mkdtempSync(resolve(tmpdir(),'mira-import-'));
   try{
-    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];require $argv[2];$GLOBALS["__miraHost"]=array_merge(require $argv[3],require $argv[4],\\Mira\\Json\\host(json_decode($argv[5],true)),\\Mira\\Storage\\files($argv[6]));')+'\n$p=$__miraModule_v_417070202F20726573756C74;$raw=$argv[7];echo json_encode([$p["inspect"]($raw),$p["save"]($raw),$p["save"]("bad"),$p["restore"](),$p["accept"](["status"=>404,"body"=>$raw])],JSON_THROW_ON_ERROR);';
+    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];require $argv[2];$GLOBALS["__miraHost"]=array_merge(require $argv[3],require $argv[4],\\Mira\\Json\\host(json_decode($argv[5],true)),\\Mira\\Storage\\soilFiles($argv[6]));')+'\n$p=$__miraModule_v_417070202F20726573756C74;$raw=$argv[7];echo json_encode([$p["inspect"]($raw),$p["save"]($raw),$p["save"]("bad"),$p["restore"](),$p["accept"](["status"=>404,"body"=>$raw])],JSON_THROW_ON_ERROR);';
     const args=['-r',code,resolve(root,'lib/json/json-host.php'),resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),resolve(root,'lib/date/date-host.php'),JSON.stringify(d.decoder),dir,raw];
     const php=spawnSync('php',args,{encoding:'utf8'});
     assert.equal(php.status,0,php.stderr);
@@ -2124,8 +2129,8 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
     assert.deepEqual(actual,[expected,expected,plain(p.inspect('bad')),{tag:'Ok',value:{tag:'Some',value:raw}},plain(p.accept({status:404,body:raw}))]);
   }finally{rmSync(dir,{recursive:true,force:true});}
   assert.deepEqual(plain(p.remove()),{tag:'Ok',value:true});assert.deepEqual(plain(p.restore()),{tag:'Ok',value:{tag:'None'}});
-  assert.ok(d.js.includes('browser try save text:for:'));assert.ok(!d.js.includes('files try save text:for:'));
-  assert.ok(d.php.includes('files try save text:for:'));assert.ok(!d.php.includes('browser try save text:for:'));
+  assert.ok(d.js.includes('soil raw save:for:'));assert.ok(!d.js.includes('soil files save:for:'));
+  assert.ok(d.php.includes('soil files save:for:'));assert.ok(!d.php.includes('soil raw save:for:'));
   const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',hidden:false,disabled:false,listeners:{},addEventListener(event,fn){this.listeners[event]=fn;}});return nodes.get(id);};
   ctx.document={getElementById:node};ctx.window={localStorage:storage,location:{href:'https://example.test/studio/lesson-import.html'},confirm:()=>true,addEventListener(){}};
   let response={body:raw,status:200};
@@ -2154,7 +2159,7 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   node('raw').value='bad';node('raw').listeners.input();assert.equal(node('save').disabled,true);
   node('restore').listeners.click();assert.equal(node('raw').value,raw);assert.match(node('status').textContent,/Recuperata/);
   node('remove').listeners.click();node('restore').listeners.click();assert.match(node('status').textContent,/Nessuna/);
-  for(const asset of ['lesson-import.html','lesson-import.css','lesson-import.js','lesson-import-data.js','lesson-import-program.js','lesson-import-sample.json'])assert.ok(read('sw.js').includes('./'+asset));
+  for(const asset of ['lesson-import.html','lesson-import.css','lesson-import.js','lesson-import-data.js','lesson-import-program.js','lesson-import-sample.json','soil-storage-host.js'])assert.ok(read('sw.js').includes('./'+asset));
 });
 
 test('0.89.2 Studio checked PHP specializes known equality without a runtime wrapper',()=>{
@@ -2210,11 +2215,14 @@ test('0.89.5 checked fallible storage distinguishes absence, empty value and I/O
   const {tmpdir}=await import('node:os');
   const ctx={TextEncoder};for(const asset of ['storage-host.js','lesson-import-data.js'])runInNewContext(read(asset),ctx);
   const d=ctx.MiraLessonImportData;
+  // Retain direct regression coverage of the historical providers after the consumer migration.
+  const oldBindings=(raw,provider)=>{const b=JSON.parse(raw);b['Services / Storage Safe']={provider};return JSON.stringify(b);};
+  const legacyJs=oldBindings(d.jsBindings,'Providers / Storage Safe Browser'),legacyPhp=oldBindings(d.phpBindings,'Providers / Storage Safe Files');
   const source='module App; interface result; import Services / Storage Safe {try read text: ; try save text: for: ; try remove text: ;}; implementation result = {read: {key | try read text: key}, save: {value,key | try save text: value, for: key}, remove: {key | try remove text: key}};';
   const name='__miraModule_v_417070202F20726573756C74',plain=x=>JSON.parse(JSON.stringify(x));
   const ok=value=>({tag:'Ok',value}),err=tag=>({tag:'Err',value:{tag}});
   const expected=[ok({tag:'None'}),ok(true),ok({tag:'Some',value:''}),ok(true),ok({tag:'Some',value:'Caffè 🎸'}),err('InvalidKey'),err('ValueTooLarge'),err('InvalidText'),err('StorageFailure'),ok(true),ok({tag:'None'})];
-  const out=bridge.compile(source,'js',d.host,false,d.modules,true,true,d.jsBindings);assert.equal(out.ok,true,out.message);
+  const out=bridge.compile(source,'js',d.host,false,d.modules,true,true,legacyJs);assert.equal(out.ok,true,out.message);
   const map=new Map(),storage={getItem:k=>{if(k.endsWith(':broken'))throw Error('denied');return map.get(k)??null;},setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
   const program=runInNewContext('(function(__miraHost){'+out.output+'\nreturn '+name+';})',{})(ctx.MiraStorageHost.browser(storage,'test'));
   assert.deepEqual(plain([program.read('note'),program.save('','note'),program.read('note'),program.save('Caffè 🎸','note'),program.read('note'),program.read('../x'),program.save('x'.repeat(65537),'note'),program.save('\uD800','note'),program.read('broken'),program.remove('note'),program.read('note')]),expected);
@@ -2223,7 +2231,7 @@ test('0.89.5 checked fallible storage distinguishes absence, empty value and I/O
     const outside=dir+'-outside';writeFileSync(outside,'untouched');
     try{
       symlinkSync(outside,resolve(dir,'broken.txt'));
-      const php=bridge.compile(source,'php',d.host,false,d.modules,true,true,d.phpBindings);assert.equal(php.ok,true,php.message);
+      const php=bridge.compile(source,'php',d.host,false,d.modules,true,true,legacyPhp);assert.equal(php.ok,true,php.message);
       const code=php.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];$GLOBALS["__miraHost"]=\\Mira\\Storage\\files($argv[2]);')+'\n$p=$'+name+';$r=[$p["read"]("note"),$p["save"]("","note"),$p["read"]("note"),$p["save"]("Caffè 🎸","note"),$p["read"]("note"),$p["read"]("../x"),$p["save"](str_repeat("x",65537),"note"),$p["save"]("\\xFF","note"),$p["read"]("broken"),$p["remove"]("note"),$p["read"]("note")];rename($argv[2],$argv[2]."-moved");try{$r[]=$p["read"]("note");}finally{rename($argv[2]."-moved",$argv[2]);}echo json_encode($r,JSON_THROW_ON_ERROR);';
       const run=spawnSync('php',['-r',code,resolve(root,'lib/storage/storage-host.php'),dir],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout),[...expected,err('StorageFailure')]);
       assert.equal(readFileSync(outside,'utf8'),'untouched');
@@ -3534,4 +3542,18 @@ test('Mira Doc component registry derives independent encoder contracts and chec
  assert.throws(()=>createDocStaticEnvironment(bridge,[{...demo,source:'accept: x (Text) -> Boolean = true; create: x (Text) -> Text = x; result = {accepts:(accept: _),create:(create: _)};'}]),/must export accepts/);
  const {requirePortable}=await import('../scripts/data-schema.mjs');
  assert.throws(()=>requirePortable({kind:'Record',tail:null,fields:[{name:'optional',type:{kind:'Text'},optional:true}]}),/Optional record fields/);
+});
+
+test('Soil consumer comparison measures exactly the emitted programs under both bindings',()=>{
+  const ctx={};runInNewContext(read('lesson-import-data.js'),ctx);
+  const d=ctx.MiraLessonImportData;
+  const report=JSON.parse(read('docs/soil/data.json')).lessonImport;
+  for(const [target,provider] of [['js','Providers / Storage Safe Browser'],['php','Providers / Storage Safe Files']]){
+    const bindings=JSON.parse(d[target+'Bindings']);
+    bindings['Services / Storage Safe']={provider};
+    const baseline=bridge.compile(d.source,target,d.host,false,d.modules,true,true,JSON.stringify(bindings));
+    assert.equal(baseline.ok,true,baseline.message);
+    assert.deepEqual(report.targets[target],{legacyBytes:Buffer.byteLength(baseline.output,'utf8'),soilBytes:Buffer.byteLength(d[target],'utf8')});
+  }
+  assert.match(read('docs/soil/index.html'),/Byte di codice emesso/);
 });

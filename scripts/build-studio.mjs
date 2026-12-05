@@ -255,7 +255,19 @@ httpData.js=httpJS.output;httpData.php=httpPHP.output;
 writeFileSync(resolve(destination,'http-module-data.js'),'globalThis.MiraHttpModuleData = '+JSON.stringify(httpData)+';\n');
 writeFileSync(resolve(destination,'http-module-program.js'),'globalThis.MiraHttpProgram = function(){\n'+httpJS.output+'\nreturn __miraModule_v_417070202F20726573756C74;\n};\n');
 copyFileSync(resolve(root,'lib/http/http-host.js'),resolve(destination,'http-host.js'));
-const lessonData=buildProject(context.MiraStudioCompiler,loadProject(resolve(root,'examples/lesson-import/mira.project.json')));
+const lessonProject=loadProject(resolve(root,'examples/lesson-import/mira.project.json'));
+const lessonData=buildProject(context.MiraStudioCompiler,lessonProject);
+// Same source, compiler, host declarations and tree shaking; vary only Safe Storage binding.
+const lessonStorageComparison={schemaVersion:1,scope:'Lesson Import, checked + tree shaking, emitted program UTF-8 bytes only',targets:{}};
+for(const [target,provider] of [['js','Providers / Storage Safe Browser'],['php','Providers / Storage Safe Files']]){
+  const bindings=JSON.parse(lessonData[target+'Bindings']);
+  bindings['Services / Storage Safe']={provider};
+  const baseline=context.MiraStudioCompiler.compile(lessonData.source,target,lessonData.host,false,lessonData.modules,true,lessonProject.treeShake,JSON.stringify(bindings));
+  if(!baseline.ok)throw Error('Legacy lesson storage comparison: '+baseline.message);
+  lessonStorageComparison.targets[target]={legacyBytes:Buffer.byteLength(baseline.output,'utf8'),soilBytes:Buffer.byteLength(lessonData[target],'utf8')};
+}
+writeFileSync(resolve(root,'dist/lesson-storage-comparison.json'),JSON.stringify(lessonStorageComparison,null,2)+'\n');
+copyFileSync(resolve(root,'lib/storage/soil-storage-host.js'),resolve(destination,'soil-storage-host.js'));
 writeFileSync(resolve(destination,'lesson-import-data.js'),'globalThis.MiraLessonImportData = '+JSON.stringify(lessonData)+';\n');
 writeFileSync(resolve(destination,'lesson-import-program.js'),'globalThis.MiraLessonImportProgram = function(__miraHost){\n'+lessonData.js+'\nreturn __miraModule_v_417070202F20726573756C74;\n};\n');
 copyFileSync(resolve(root,'examples/lesson-import/sample.json'),resolve(destination,'lesson-import-sample.json'));

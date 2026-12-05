@@ -88,3 +88,7 @@ Il provider browser sperimentale usa tre capability raw; la policy delle chiavi 
 ## Storage — secondo target e policy comune
 
 Il progetto Soil usa ora entrambi i provider Soil. Le tre funzioni condivise in Data / Soil Storage Policy ricevono callback native tipizzate, preservando la validazione prima degli effetti e l'interpretazione degli esiti. PHP riusa il codice filesystem storico, incluso il limite di lettura, la difesa sul percorso e la sostituzione atomica; il ramo raw rinvia la policy del testo a Mira. I due adapter storici rimangono per i consumer esistenti. La pagina Mira Docs Soil è scritta in Mira (docs/mira-doc/soil.mira), compilata checked su JS/PHP e pubblicata come HTML statico, con conteggi sorgente JSON generati durante la build. Nessuna misura temporale nuova.
+
+## Storage — primo consumer Soil
+
+Lesson Import usa ora Soil Browser e Soil Files tramite i binding del progetto. Il sorgente applicativo App.mira è invariato. Si conserva il namespace browser e il formato dei file; regressioni verificano i valori del provider precedente e l'API fallibile legacy rimane testata separatamente. La build confronta la dimensione UTF-8 del programma checked/tree-shaken con lo stesso App, manifest e compilatore, variando il binding Storage Safe. Mira Docs mostra i quattro conteggi calcolati dalla build e li esporta in data.json; non sono tempi di esecuzione o byte degli adapter. La rimozione dei provider storici rimane aperta.

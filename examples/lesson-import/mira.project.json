@@ -47,7 +47,8 @@
   "hosts": [
     "../../lib/text/host.json",
     "../../lib/date/host.json",
-    "../../lib/storage/host.json"
+    "../../lib/storage/host.json",
+    "../../lib/storage/soil-host.json"
   ],
   "bindings": [
     "../../lib/text/bindings.json",
@@ -64,7 +65,7 @@
         "../../lib/storage/bindings-browser.json",
         {
           "Services / Storage Safe": {
-            "provider": "Providers / Storage Safe Browser"
+            "provider": "Providers / Soil Storage Browser"
           }
         }
       ]
@@ -74,7 +75,7 @@
         "../../lib/storage/bindings-files.json",
         {
           "Services / Storage Safe": {
-            "provider": "Providers / Storage Safe Files"
+            "provider": "Providers / Soil Storage Files"
           }
         }
       ]

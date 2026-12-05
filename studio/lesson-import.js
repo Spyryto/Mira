@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const by=id=>document.getElementById(id),data=MiraLessonImportData;
-  const store=()=>MiraLessonImportProgram({...MiraTextHost,...MiraDateHost,...MiraJsonDecoder.host(data.decoder),...MiraStorageHost.browser({getItem:key=>window.localStorage.getItem(key),setItem:(key,value)=>window.localStorage.setItem(key,value),removeItem:key=>window.localStorage.removeItem(key)},'lesson-import-v1')});
+  const store=()=>MiraLessonImportProgram({...MiraTextHost,...MiraDateHost,...MiraJsonDecoder.host(data.decoder),...MiraSoilStorageHost.browser({getItem:key=>window.localStorage.getItem(key),setItem:(key,value)=>window.localStorage.setItem(key,value),removeItem:key=>window.localStorage.removeItem(key)},'lesson-import-v1')});
   // Inspection and HTTP remain available when localStorage access is denied.
   const program=MiraLessonImportProgram({...MiraTextHost,...MiraDateHost,...MiraJsonDecoder.host(data.decoder)});
   const http=MiraHttpHost.textService(new URL('./lesson-import-sample.json',window.location.href).href);
