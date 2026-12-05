@@ -1,0 +1,37 @@
+import "lib/doc-static.mira";
+
+document ([Doc Block]) = [
+  Section: {id: "architecture", heading: "Core e Soil", blocks: [
+    Paragraph: "Core indica il nucleo semantico del linguaggio: AST e tipi fondamentali. Soil è la libreria fondamentale, non un nuovo runtime.",
+    FlowBlock: {caption: "Dalla applicazione alla piattaforma", steps: [
+      {label: "Applicazioni, Studio, Doc, GUI", detail: "Consumano contratti e componenti Mira."},
+      {label: "Mira Soil", detail: "Text, Number, Collections, Grammar, Date, Storage, JSON, HTTP."},
+      {label: "Provider Mira", detail: "Semantica, policy, composizione e risultati."},
+      {label: "Adapter nativo", detail: "API della piattaforma, confini di fiducia e risorse."}
+    ], note: "Portabilità progressiva, non obbligatoria. Il flusso non impone una gerarchia di import.", source: "AGENTS.md; docs/core-library.md."}
+  ]},
+  Section: {id: "text", heading: "Text", blocks: [
+    TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
+      ["valid scalar text:", "Validità Unicode scalare"],
+      ["utf8 bytes:", "Dimensione in byte UTF-8"],
+      ["characters of:", "Lista dei punti di codice, non grafemi"],
+      ["join text:with:", "Concatenazione nativa"],
+      ["fits utf8:within:", "Composizione in Mira: validità e limite"]
+    ]},
+    Code: "fits utf8: value, within: budget =\n  if (valid scalar text: value)\n  then ((utf8 bytes: value) <= budget)\n  else false;"
+  ]},
+  Section: {id: "storage", heading: "Storage Safe", blocks: [
+    Paragraph: "Il contratto espone lettura, scrittura e rimozione con Result. None significa assenza, Some di testo vuoto è un valore presente. Le chiavi sono ASCII, da 1 a 64 caratteri; i valori sono testo Unicode valido fino a 65536 byte UTF-8.",
+    Code: "try read text: key = soil read: key, using: {k | soil raw read k};",
+    Paragraph: "I provider Soil Browser e Files condividono la policy e la sequenza di validazione in Mira. I tre ingressi nativi conservano le protezioni di namespace o percorso; Files conserva letture limitate, verifica symlink e sostituzione atomica quando supportata.",
+    ChartBlock: {caption: "Primo adapter browser (PR #292)", unit: "righe", points: [
+      {label: "Storico JS", value: 43}, {label: "Soil JS", value: 21}
+    ], note: "Misura storica di due file; legacy più Safe contro Safe soltanto. Non misura codice complessivo né prestazioni.", source: "PR #292; docs/core-library.md."},
+    Paragraph: "La migrazione è opt-in. Studio e gli adapter storici non sono ancora sostituiti. Le misure di runtime e la rimozione delle duplicazioni legacy restano aperte.",
+    RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
+  ]},
+  Section: {id: "next", heading: "Roadmap", blocks: [
+    Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
+  ]}
+];
+result = render checked document: document;

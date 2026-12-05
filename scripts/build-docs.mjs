@@ -174,7 +174,23 @@ writeFileSync(resolve(docSpecimen,'example-compile-worker.js'),exampleWorker);
 const examplePreview=readFileSync(resolve(root,'studio/ui-preview.html'),'utf8').replace(/<script src="\.\/compiler\.js"><\/script>/,'').replace(/(src|href)="\.\//g,'$1="../../').replace('<details id="renderer-inspector">','<details id="renderer-inspector" hidden>');
 writeFileSync(resolve(docSpecimen,'example-preview.html'),examplePreview);
 
-const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
+// Soil is a real Mira-authored static document, using the existing Doc renderer.
+const soilDir=resolve(dest,'soil');
+mkdirSync(soilDir,{recursive:true});
+const soilSource=readFileSync(resolve(root,'docs/mira-doc/soil.mira'),'utf8');
+const soilJs=usageContext.MiraStudioCompiler.compile(soilSource,'js',docStaticManifest,false,staticModules,true);
+const soilPhp=usageContext.MiraStudioCompiler.compile(soilSource,'php',docStaticManifest,false,staticModules,true);
+if(!soilJs.ok||!soilPhp.ok)throw Error('Mira Soil document: '+(soilJs.message||soilPhp.message));
+const soilReport=runInNewContext(soilJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+if(typeof soilReport.html!=='string'||soilReport.errors.length||soilReport.islands.length)throw Error('Invalid Soil document');
+const soilFiles=['lib/common/Data/Soil Storage Policy.mira','lib/storage/Providers/Soil Storage Browser.mira','lib/storage/Providers/Soil Storage Files.mira','lib/storage/soil-storage-host.js','lib/storage/storage-host.php'];
+const soilData={schemaVersion:1,scope:'Selected handwritten sources, including legacy PHP implementation; not whole-library totals',files:soilFiles.map(path=>({path,lines:readFileSync(resolve(root,path),'utf8').trimEnd().split('\n').length})),performance:'not-measured'};
+writeFileSync(resolve(soilDir,'data.json'),JSON.stringify(soilData,null,2)+'\n');
+writeFileSync(resolve(soilDir,'soil.mira'),soilSource);
+writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('data.json','Misure sorgenti JSON')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
+
+const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
 writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
 console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.length,0)+' versioni, '+data.roadmap.length+' roadmap; dist/studio/docs');
@@ -183,7 +199,7 @@ console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.leng
  // placeholder before packaging, and both forms are valid offline assets.
 writeFileSync(resolve(docSpecimen,'island-benchmark.json'),JSON.stringify({schemaVersion:1,status:'not-measured',reason:'Run scripts/benchmark-doc-islands.mjs after building Studio.'},null,2)+'\n');
 export const docOfflineAssets=[
- 'index.html','index.json','style.css','offline.js',
+ 'index.html','index.json','style.css','offline.js','soil/index.html','soil/data.json','soil/soil.mira',
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
