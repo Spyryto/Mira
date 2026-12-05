@@ -35,9 +35,7 @@ class DefinitionParser {
                     final segment = tokens.slice(start,index);
                     final aliasMarker = topLevel(segment,":=");
                     final marker = topLevel(segment,"::");
-                    if (segment[0].kind == Word && segment[0].value == "extern" && segment.length > 1 && segment[1].kind == Word) {
-                        definitions.push(parseExtern(segment,names,aliases));
-                    } else if (aliasMarker >= 0) {
+                    if (aliasMarker >= 0) {
                         if (aliasMarker == 0 || aliasMarker == segment.length-1 || marker >= 0)
                             throw new MiraError("Expected name := Type",segment[aliasMarker]);
                         final header = typeHeader(segment.slice(0,aliasMarker),names,aliases);
@@ -252,10 +250,10 @@ class DefinitionParser {
     // JavaScript/PHP delimiters, comments or interpolation.
     static function parseExtern(tokens:Array<Token>,names:Map<String,Type>,aliases:Map<String,AliasTemplate>):Definition {
         final equals = topLevel(tokens,"=");
-        if (equals < 2 || equals + 2 >= tokens.length || !tokens[equals+1].isSymbol("{") || !tokens[tokens.length-1].isSymbol("}"))
-            throw new MiraError("Expected extern signature = {JS: expression or body Text, PHP: expression or body Text}",tokens[0]);
+        if (equals < 1 || equals + 4 >= tokens.length || !tokens[equals+2].isSymbol("{") || !tokens[tokens.length-1].isSymbol("}"))
+            throw new MiraError("Expected signature = extern {JS expression: Text, PHP body: Text}",tokens[0]);
         // Reuse ordinary signature parsing; a non-executable marker is replaced by the emitter.
-        final header = tokens.slice(1,equals+1);
+        final header = tokens.slice(0,equals+1);
         header.push(new Token(Text,"",tokens[0].line,tokens[0].column,tokens[0].file));
         final d = parseOne(header,names,aliases);
         if (!d.isFunction() || d.resultAnnotation == null || Lambda.exists(d.parameterAnnotations,a -> a == null) || d.typeParameters.length != 0)
@@ -266,12 +264,12 @@ class DefinitionParser {
                 throw new MiraError("Extern parameter must be a unique native-safe identifier",tokens[0]);
             seen.set(parameter,true);
         }
-        final entries = splitHeader(tokens.slice(equals+2,tokens.length-1));
+        final entries = splitHeader(tokens.slice(equals+3,tokens.length-1));
         for (entry in entries) {
-            if (entry.length != 4 || entry[0].kind != Word || !entry[1].isSymbol(":") || entry[2].kind != Word || entry[3].kind != Text
-                || (entry[2].value != "expression" && entry[2].value != "body") || StringTools.trim(entry[3].value) == "")
-                throw new MiraError("Expected target: expression or body followed by native Text",tokens[0]);
-            final nativeBody = {code:entry[3].value,expression:entry[2].value == "expression"};
+            if (entry.length != 4 || entry[0].kind != Word || entry[1].kind != Word || !entry[2].isSymbol(":") || entry[3].kind != Text
+                || (entry[1].value != "expression" && entry[1].value != "body") || StringTools.trim(entry[3].value) == "")
+                throw new MiraError("Expected JS expression: Text or PHP body: Text (target and form before colon)",tokens[0]);
+            final nativeBody:Definition.NativeExternBody = {code:entry[3].value,expression:entry[1].value == "expression"};
             switch (entry[0].value) {
                 case "JS" if (d.externJs == null): d.externJs = nativeBody;
                 case "PHP" if (d.externPhp == null): d.externPhp = nativeBody;
@@ -305,6 +303,10 @@ class DefinitionParser {
         if (equals == 0 || equals == tokens.length - 1) {
             throw new MiraError("A definition needs a name, = and a body", tokens[0]);
         }
+
+        if (tokens[equals+1].kind == Word && tokens[equals+1].value == "extern"
+            && equals+2 < tokens.length && tokens[equals+2].isSymbol("{"))
+            return parseExtern(tokens,names,aliases);
 
         var header = tokens.slice(0, equals);
         // Explicit generics belong to the first selector label, not to its identity.
