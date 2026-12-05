@@ -813,3 +813,11 @@ conversione runtime nuova. È un incremento circoscritto, non una
 generalizzazione del subtyping o del sistema dei vincoli. I dettagli,
 gli esempi positivi/negativi, i limiti e le prove CI sono nel
 [manuale del type checker](type-checker.md#compatibilita-numerica-pr258).
+
+
+## Native extern (sperimentale)
+
+Una firma tipizzata, implementazioni JS/PHP delimitate come testo nativo, espressioni o corpi multilinea. Checked e permesso esplicito allowExterns; il corpo è fidato, non analizzato. Funzione diretta senza dispatch host, non ancora inline. Vedi [Native extern](externs.md) e la sezione dedicata in Mira Docs.
+
+
+La sintassi concordata è `selettore: arg (Tipo) -> Tipo = extern { JS expression: "...", PHP body: "..." };`. Il costrutto appartiene al corpo della funzione; la forma prefissa iniziale è stata rimossa. Le etichette sono target e forma seguiti dai due punti. Nessuna modifica alla semantica o al modello di autorizzazione.

@@ -9,7 +9,7 @@ import mira.types.NumericGuard;
 // and legacy modules remain roots for host compatibility. Imported named
 // modules retain potentially observable initialization, even if unused.
 class TreeShaker {
-    public static function run(program:Array<Definition>,guards:haxe.ds.ObjectMap<Dynamic,NumericGuard>,?report:Dynamic):Array<Definition> {
+    public static function run(program:Array<Definition>,guards:haxe.ds.ObjectMap<Dynamic,NumericGuard>,?report:Dynamic,?nativeCalls:haxe.ds.ObjectMap<Dynamic,String>):Array<Definition> {
         final start = haxe.Timer.stamp();
         final roots:Array<String> = [];
         final statements:Array<Definition> = [];
@@ -18,7 +18,7 @@ class TreeShaker {
             else if (d.origin.file == null || d.modulePath == null || (!d.isFunction() && !pure(d.body,guards)))
                 roots.push(d.isFunction() ? d.selector() : d.name);
         }
-        final graph = new Dependencies(program,false);
+        final graph = new Dependencies(program,false,nativeCalls);
         final live = graph.reachable(roots,statements);
         final kept = [for (d in program) if (d.isStatement || live.exists(d.isFunction() ? d.selector() : d.name)) d];
         final removed = [for (d in program) if (!d.isStatement && !live.exists(d.isFunction() ? d.selector() : d.name)) d.isFunction() ? d.selector() : d.name];

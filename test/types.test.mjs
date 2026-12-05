@@ -1161,12 +1161,17 @@ test('types: recursive trees and chains use ordinary native sum records on JS an
       assert.equal(r.status,0,r.stderr);
       const plain=spawnSync('node',['dist/mira.cjs',input,target],{encoding:'utf8'});
       assert.equal(plain.status,0,plain.stderr);
-      assert.equal(r.stdout,plain.stdout);
+      // Checked may specialize match dispatch; native sum ABI and behavior must
+      // still agree exactly with unchecked, including recursive payloads.
+      assert.doesNotMatch(r.stdout,/__miraMatchHandler/);
+      assert.match(plain.stdout,/__miraMatchHandler/);
       const file=join(dir,target==='js'?'program.mjs':'program.php');
-      writeFileSync(file,r.stdout+(target==='js'?'\nconsole.log(JSON.stringify([a,result]));':'\necho json_encode([$a,$result]);'));
-      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
-      assert.equal(run.status,0,run.stderr);
-      assert.deepEqual(JSON.parse(run.stdout),[{tag:'Branch',value:[{tag:'Leaf',value:2},{tag:'Branch',value:[{tag:'Leaf',value:3},{tag:'Leaf',value:4}]}]},9]);
+      for(const compiled of [r,plain]){
+        writeFileSync(file,compiled.stdout+(target==='js'?'\nconsole.log(JSON.stringify([a,result]));':'\necho json_encode([$a,$result]);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[{tag:'Branch',value:[{tag:'Leaf',value:2},{tag:'Branch',value:[{tag:'Leaf',value:3},{tag:'Leaf',value:4}]}]},9]);
+      }
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
@@ -3176,6 +3181,242 @@ test('scalar equality: primitive Integer and Number are comparable without unify
         const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
         assert.equal(run.status,0,run.stderr);
         assert.deepEqual(JSON.parse(run.stdout),expected);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('checked fresh record projections use native access without trusting external inputs',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-fresh-record-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({callables:['probe','touch'],types:{
+      probe:{parameters:['Number'],result:'Number'},
+      touch:{forall:['a'],parameters:[{var:'a'}],result:'Boolean'}
+    }}));
+    const build=(source,target,checked=true)=>{
+      writeFileSync(input,source);
+      const r=spawnSync('node',['dist/mira.cjs',input,target,...(checked?['--checked']:[]),'--host',host],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);return r.stdout;
+    };
+    const source='literal = ({a: (probe 1), b: (probe 2)}) ~ a; choose: yes (Boolean) = (if (yes) then {a: 3} else {a: 4}) ~ a; local = () >> {| rec = {a: 5}; rec ~ a}; local binding = () >> {| rec = {a: 6}; v = rec ~ a; v}; result = [literal, (choose: true), (choose: false), local, local binding];';
+    for(const target of ['js','php']){
+      const checked=build(source,target),unchecked=build(source,target,false);
+      assert.doesNotMatch(checked,/Object\.hasOwn|array_key_exists|Missing record field/);
+      assert.match(unchecked,/Missing record field/);
+      assert.ok(Buffer.byteLength(checked)<Buffer.byteLength(unchecked));
+      const code=target==='js'?
+        'const trace=[];const __miraHost={probe:x=>{trace.push(x);return x;}};\n'+checked+'\nconsole.log(JSON.stringify({result,trace}));':
+        checked.replace('declare(strict_types=1);','declare(strict_types=1); $trace=[]; $GLOBALS["__miraHost"]=["probe"=>function($x) use (&$trace){$trace[]=$x;return $x;}];').replace(/^<\?php/,'')+'\necho json_encode(["result"=>$result,"trace"=>$trace]);';
+      const executed=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',code],{encoding:'utf8'});
+      assert.equal(executed.status,0,executed.stderr);
+      assert.deepEqual(JSON.parse(executed.stdout),{result:[1,3,4,5,6],trace:[1,2]});
+      const unknown=build('read field: r ({a: Number}) -> Number = r ~ a;',target);
+      assert.match(unknown,/Missing record field/);
+      const escaped=build('result = () >> {| rec = {a: 5}; touch rec; rec ~ a};',target);
+      assert.match(escaped,/Missing record field/);
+      const nested=build('result = () >> {| rec = {a: 5}; f = {| rec ~ a}; () >> f};',target);
+      assert.match(nested,/Missing record field/);
+      const global=build('rec = {a: 5}; result = rec ~ a;',target);
+      assert.match(global,/Missing record field/);
+      if(target==='js'){
+        const invalid=spawnSync('node',['-e','const __miraHost={touch:r=>{delete r.a;return true;}};\n'+escaped],{encoding:'utf8'});
+        assert.notEqual(invalid.status,0);assert.match(invalid.stderr,/Missing record field: a/);
+        const bad=spawnSync('node',['-e',unknown+'\nread_field({});'],{encoding:'utf8'});
+        assert.notEqual(bad.status,0);assert.match(bad.stderr,/Missing record field: a/);
+      }else{
+        const bad=spawnSync('php',['-r',unknown.replace(/^<\?php/,'')+'\nread_field([]);'],{encoding:'utf8'});
+        assert.notEqual(bad.status,0);assert.match(bad.stderr,/Missing record field: a/);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('checked direct match branches avoid handler allocation and preserve dispatch semantics',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-direct-match-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({callables:['probe'],types:{probe:{parameters:['Number'],result:'Number'}}}));
+    const build=(source,target,checked=true)=>{
+      writeFileSync(input,source);
+      const r=spawnSync('node',['dist/mira.cjs',input,target,...(checked?['--checked']:[]),'--host',host],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);return r.stdout;
+    };
+    const source='State :: Idle | Running (Number); select state: s (State) -> Number = match: s {idle: {| probe 0}, running: {n | probe n}}; result = [ (select state: (Running: (probe 7))), (select state: Idle) ];';
+    const scalar='Code :: Zero = 0 | Word (Text) = _; decode: x (Code) -> Text = match: x {zero: {| "zero"}, word: {v | v}}; result = [(decode: Zero), (decode: (Word: "x"))];';
+    const optional='Option (T) :: Some (T) | None; Style :: {padding?: Number}; read: s (Style) -> Number = match: (s ~? padding) {some: {p | p}, none: {| 9}}; a (Style) = {padding: 0}; b (Style) = {}; result = [(read: a),(read: b)];';
+    for(const target of ['js','php']){
+      const checked=build(source,target),unchecked=build(source,target,false);
+      assert.doesNotMatch(checked,/__miraMatchHandler/);
+      assert.match(unchecked,/__miraMatchHandler/);
+      assert.ok(Buffer.byteLength(checked)<Buffer.byteLength(unchecked));
+      const execute=(code,withProbe=false)=>{
+        const jsHead=withProbe?'const trace=[];const __miraHost={probe:x=>{trace.push(x);return x;}};\n':'';
+        const phpHead=withProbe?' $trace=[]; $GLOBALS["__miraHost"]=["probe"=>function($x)use(&$trace){$trace[]=$x;return $x;}];':'';
+        const jsEnd=withProbe?'\nconsole.log(JSON.stringify({result,trace}));':'\nconsole.log(JSON.stringify(result));';
+        const phpEnd=withProbe?'\necho json_encode(["result"=>$result,"trace"=>$trace]);':'\necho json_encode($result);';
+        const program=target==='js'?jsHead+code+jsEnd:code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+phpHead)+phpEnd;
+        const r=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',program],{encoding:'utf8'});
+        assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+      };
+      for(const code of [checked,unchecked])assert.deepEqual(execute(code,true),{result:[7,0],trace:[7,7,0]});
+      for(const [src,expected] of [[scalar,['zero','x']],[optional,[0,9]]]){
+        const code=build(src,target);assert.doesNotMatch(code,/__miraMatchHandler/);assert.deepEqual(execute(code),expected);
+      }
+      const fallback='State :: Idle | Running (Number); read: x (Number) = match: (Running: 2) {idle: {| x}, running: {n | n+x}}; result = read: 4;';
+      const capture=build(fallback,target);assert.doesNotMatch(capture,/__miraMatchHandler/);assert.equal(execute(capture),6);
+      assert.equal(execute(build(fallback,target,false)),6);
+      const shadow='State :: Idle | Running (Number); read: x (Number), from: s (State) = match: s {idle: {| x}, running: {x | x + 1}}; result = [(read: 9, from: Idle),(read: 9, from: (Running: 2))];';
+      const shadowed=build(shadow,target);assert.doesNotMatch(shadowed,/__miraMatchHandler/);
+      assert.deepEqual(execute(shadowed),[9,3]);assert.deepEqual(execute(build(shadow,target,false)),[9,3]);
+      const returned='State :: Idle | Running (Number); make: x (Number), from: s (State) = match: s {idle: {| {v | x+v}}, running: {n | {v | x+n+v}}}; a = make: 4, from: Idle; b = make: 4, from: (Running: 2); result = [3 >> a,3 >> b];';
+      const escaped=build(returned,target);assert.doesNotMatch(escaped,/__miraMatchHandler/);
+      assert.deepEqual(execute(escaped),[7,9]);assert.deepEqual(execute(build(returned,target,false)),[7,9]);
+      const effect='State :: Idle | Running (Number); seed = {value: 1}; select: x (Number) = match: (Running: (probe x)) {idle: {| seed ~ value}, running: {n | (seed ~ value)+n}}; result = select: 2;';
+      for(const mode of [true,false]){
+        const compiled=build(effect,target,mode);
+        if(mode)assert.doesNotMatch(compiled,/__miraMatchHandler/);
+        const program=target==='js'?'const __miraHost={probe:x=>{seed.value=8;return x;}};\n'+compiled+'\nconsole.log(result);':
+          compiled.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);$GLOBALS["__miraHost"]=["probe"=>function($x){$GLOBALS["seed"]["value"]=8;return $x;}];')+'\necho $result;';
+        const run=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',program],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);assert.equal(run.stdout.trim(),'10');
+      }
+      const steps=build('State :: Idle | Running (Number); result = match: (Running: 2) {idle: {| 0}, running: {n | v = n+1; v}};',target);
+      assert.match(steps,/__miraMatchHandler/);assert.equal(execute(steps),3);
+      const malformed=target==='js'?checked+'\nselect_state({tag:"Other"});':checked.replace(/^<\?php/,'')+'\nselect_state(["tag"=>"Other"]);';
+      // Provide probe for the earlier top-level initializers.
+      const bad=target==='js'?spawnSync('node',['-e','const __miraHost={probe:x=>x};\n'+malformed],{encoding:'utf8'}):spawnSync('php',['-r',malformed.replace('declare(strict_types=1);','declare(strict_types=1);$GLOBALS["__miraHost"]=["probe"=>fn($x)=>$x];')],{encoding:'utf8'});
+      assert.notEqual(bad.status,0);assert.match(bad.stderr,/Mira unmatched sum alternative/);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('checked tail blocks lower to local statements without changing effects or PHP captures',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-tail-blocks-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({callables:['probe'],types:{probe:{parameters:['Number'],result:'Number'}}}));
+    const build=(source,target,checked=true)=>{
+      writeFileSync(input,source);
+      const r=spawnSync('node',['dist/mira.cjs',input,target,...(checked?['--checked']:[]),'--host',host],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);return r.stdout;
+    };
+    const source='read: n (Number) = if (n > 0) then (() >> {| doubled = probe (n*2); probe 7; doubled+1}) else (probe 0); result = [(read: 3),(read: 0)];';
+    const global='seed = {value: 1}; read: n (Number) = () >> {| v = probe n; v + (seed ~ value)}; r = read: 2; result = [r, seed ~ value];';
+    const globalClosure='seed = {value: 1}; read: n (Number) = () >> {| v = probe n; {x | x+v+(seed ~ value)}}; f = read: 2; result = [3 >> f, seed ~ value];';
+    const collision='read: n (Number) = () >> {| n = 7; n}; result = read: 2;';
+    const escaped='read: n (Number) = () >> {| v = n+1; {x | x+v}}; f = read: 3; result = 5 >> f;';
+    for(const target of ['js','php']){
+      const execute=(code,mutate=false)=>{
+        const jsHead='const trace=[];const __miraHost={probe:x=>{trace.push(x);'+(mutate?'seed.value=8;':'')+'return x;}};\n';
+        const phpHead=' $trace=[]; $GLOBALS["__miraHost"]=["probe"=>function($x)use(&$trace){$trace[]=$x;'+(mutate?'$GLOBALS["seed"]["value"]=8;':'')+'return $x;}];';
+        const program=target==='js'?jsHead+code+'\nconsole.log(JSON.stringify({result,trace}));':code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+phpHead)+'\necho json_encode(["result"=>$result,"trace"=>$trace]);';
+        const r=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',program],{encoding:'utf8'});
+        assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+      };
+      const checked=build(source,target),plain=build(source,target,false);
+      assert.match(checked,/if \(/);
+      assert.match(checked,target==='js'?/const doubled =/:/\$doubled =/);
+      assert.doesNotMatch(checked,target==='js'?/\(\(\) => \{/:/function\(\) use/);
+      assert.match(plain,target==='js'?/\(\(\) => \{/:/function\(\) use/);
+      for(const code of [checked,plain])assert.deepEqual(execute(code),{result:[7,0],trace:[6,7,0]});
+      const g=build(global,target),gp=build(global,target,false);
+      if(target==='php'){
+        assert.doesNotMatch(g,/function\(\) use/);
+        assert.match(g,/\$__miraTailCapture0 = \$seed;/);
+        assert.match(g,/unset\(\$seed\)/);
+        assert.match(gp,/function\(\) use/);
+      }else assert.doesNotMatch(g,/\(\(\) => \{/);
+      for(const code of [g,gp])assert.deepEqual(execute(code,true),{result:[target==='php'?3:10,8],trace:[2]});
+      for(const mode of [true,false]){
+        const compiled=build(globalClosure,target,mode);
+        if(mode&&target==='php')assert.match(compiled,/unset\(\$seed\)/);
+        assert.deepEqual(execute(compiled,true),{result:[target==='php'?6:13,8],trace:[2]});
+      }
+      // Local shadowing is intentionally forbidden by the language.
+      writeFileSync(input,collision);
+      for(const mode of [true,false]){
+        const rejected=spawnSync('node',['dist/mira.cjs',input,target,...(mode?['--checked']:[]),'--host',host],{encoding:'utf8'});
+        assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/Duplicate or shadowed local name n/);
+      }
+      for(const mode of [true,false])assert.deepEqual(execute(build(escaped,target,mode)),{result:9,trace:[]});
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('checked closed-world forwarders preserve effects, sections and provider host boundaries',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-forwarders-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({selectors:['tick:'],types:{'tick:':{parameters:['Number'],result:'Number'}}}));
+    writeFileSync(join(dir,'Helpers.mira'),'module Helpers; interface pass: ; again: ; implementation pass: n = tick: n; again: n = pass: n;');
+    const m=(selector)=>'__miraModule_s_'+Buffer.from('Helpers / '+selector).toString('hex').toUpperCase();
+    const result='__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase();
+    const simple='module App; interface result; implementation import Helpers {again: ;}; read: n (Number) = again: n; result = [(again: 2),(read: 3)];';
+    const effectful='module App; interface result; implementation import Helpers {pass: ;}; seed = 4; f = pass: _; result = [(pass: (tick: 1)),(pass: seed),5 >> f];';
+    const build=(source,target,shake)=>{
+      writeFileSync(input,source);
+      const r=spawnSync('node',['dist/mira.cjs',input,target,'--checked','--host',host,...(shake?['--tree-shake']:[])],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);return r.stdout;
+    };
+    for(const target of ['js','php']){
+      const execute=code=>{
+        const js='const events=[];const __miraHost={"tick:":x=>(events.push(x),x)};\n'+code+'\nconsole.log(JSON.stringify(['+result+',events]));';
+        const php=code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);$events=[];$GLOBALS["__miraHost"]=["tick:"=>function($x)use(&$events){$events[]=$x;return $x;}];')+'\necho json_encode([$'+result+',$events]);';
+        const r=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',target==='js'?js:php],{encoding:'utf8'});
+        assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+      };
+      const a=build(simple,target,false),b=build(simple,target,true);
+      assert.ok(a.includes(m('pass'))&&a.includes(m('again')));
+      assert.ok(!b.includes(m('pass'))&&!b.includes(m('again')),b);
+      assert.ok(Buffer.byteLength(b)<Buffer.byteLength(a));
+      for(const code of [a,b])assert.deepEqual(execute(code),[[2,3],[2,3]]);
+      const c=build(effectful,target,false),d=build(effectful,target,true);
+      assert.ok(d.includes(m('pass')));
+      for(const code of [c,d])assert.deepEqual(execute(code),[[1,4,5],[1,1,4,5]]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('checked forwarding recognizes host callable applications, preserves late dispatch and scoped capability',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-forward-callable-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({callables:['native tick','replace native'],types:{
+      'native tick':{parameters:['Number'],result:'Number'},
+      'replace native':{parameters:['Number'],result:'Number'}
+    },scopes:{'native tick':['Helpers']}}));
+    writeFileSync(join(dir,'Helpers.mira'),'module Helpers; interface pass: ; again: ; implementation pass: n = native tick n; again: n = pass: n;');
+    const m=selector=>'__miraModule_s_'+Buffer.from('Helpers / '+selector).toString('hex').toUpperCase();
+    const result='__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase();
+    const simple='module App; interface result; implementation import Helpers {again: ;}; read: n (Number) = again: n; result = [(again: 2),(read: 3)];';
+    const effectful='module App; interface result; implementation import Helpers {pass: ;}; result = pass: (replace native 5);';
+    function build(source,target,shake){
+      writeFileSync(input,source);
+      return spawnSync('node',['dist/mira.cjs',input,target,'--checked','--host',host,...(shake?['--tree-shake']:[])],{encoding:'utf8'});
+    }
+    for(const target of ['js','php']){
+      const execute=code=>{
+        const js='const events=[];const __miraHost={"native tick":x=>(events.push("old"),x), "replace native":x=>{events.push("replace");__miraHost["native tick"]=y=>(events.push("new"),y+10);return x;}};\n'+code+'\nconsole.log(JSON.stringify(['+result+',events]));';
+        const php=code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);$events=[];$GLOBALS["__miraHost"]=["native tick"=>function($x)use(&$events){$events[]="old";return $x;},"replace native"=>function($x)use(&$events){$events[]="replace";$GLOBALS["__miraHost"]["native tick"]=function($y)use(&$events){$events[]="new";return $y+10;};return $x;}];')+'\necho json_encode([$'+result+',$events]);';
+        const r=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',target==='js'?js:php],{encoding:'utf8'});
+        assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+      };
+      for(const shake of [false,true]){
+        const a=build(simple,target,shake);assert.equal(a.status,0,a.stderr);
+        if(shake){assert.ok(!a.stdout.includes(m('pass'))&&!a.stdout.includes(m('again')),a.stdout);}
+        else assert.ok(a.stdout.includes(m('pass'))&&a.stdout.includes(m('again')));
+        assert.deepEqual(execute(a.stdout),[[2,3],['old','old']]);
+        const b=build(effectful,target,shake);assert.equal(b.status,0,b.stderr);
+        assert.ok(b.stdout.includes(m('pass')));
+        assert.deepEqual(execute(b.stdout),[15,['replace','new']]);
+        const bad=build('module App; result = native tick 3;',target,shake);
+        assert.notEqual(bad.status,0,'Optimization must not grant source-level access to scoped native capabilities');
       }
     }
   }finally{rmSync(dir,{recursive:true,force:true});}

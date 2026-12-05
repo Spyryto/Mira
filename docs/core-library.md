@@ -92,3 +92,98 @@ Il progetto Soil usa ora entrambi i provider Soil. Le tre funzioni condivise in 
 ## Storage — primo consumer Soil
 
 Lesson Import usa ora Soil Browser e Soil Files tramite i binding del progetto. Il sorgente applicativo App.mira è invariato. Si conserva il namespace browser e il formato dei file; regressioni verificano i valori del provider precedente e l'API fallibile legacy rimane testata separatamente. La build confronta la dimensione UTF-8 del programma checked/tree-shaken con lo stesso App, manifest e compilatore, variando il binding Storage Safe. Mira Docs mostra i quattro conteggi calcolati dalla build e li esporta in data.json; non sono tempi di esecuzione o byte degli adapter. La rimozione dei provider storici rimane aperta.
+
+## Storage — benchmark riproducibile
+
+PR #294, build verificata: Lesson Import emette 18330 → 26064 byte JS (+42,2%) e 23230 → 35386 byte PHP (+52,3%); esclusi adapter e asset. Il benchmark confronta invece l'API Storage Safe checked con due binding sullo stesso sorgente. Node usa una Map; PHP usa la directory temporanea reale. Tre scenari: chiave invalida senza I/O, ciclo con testo Unicode breve, ciclo con 64 KiB UTF-8. Due warm-up, sette campioni, mediana ns per richiesta o ciclo (visualizzata in µs). I risultati sono verificati durante l'esecuzione; nessuna soglia temporale. Mira Docs pubblica tabella e JSON con campioni, ambiente e revisione. PHP assente: marcato non misurato, non inventare valori. Ripetizione autonoma dopo build:studio: node scripts/benchmark-soil-storage.mjs. Non misura localStorage reale, tempo di compilazione o avvio, né RAM. Le prestazioni determinano quali ottimizzazioni approfondire, non il semplice rapporto di LOC.
+
+## Storage — eliminazione della lista intermedia nella validazione
+
+Il campione CI della PR #296 (run 47536920322, revisione di merge 8ecbca87e244953c0b00e17caee970ebf828bb16) ha misurato JS storico/Soil: 3,654/5,214 µs per chiave invalida, 2,029/5,984 µs per ciclo breve, 51,842/51,142 µs per ciclo 64 KiB; PHP: 5,305/220,442 µs, 75,283/210,678 µs, 156,723/250,883 µs. Non sono soglie; Node Map e PHP filesystem sono ambienti distinti. La validazione a fold con liste e callback è un candidato evidente, non un profilo isolato. Si sostituisce con la primitiva Text generica ascii span:in: (PHP strspn, JS scansione senza lista); l'insieme iniziale, l'insieme ammesso, il limite in byte e la decisione restano Mira. Si conservano i controlli Unicode e i controlli difensivi nativi sul percorso. La build ripete lo stesso benchmark per verificare l'effetto. I confronti tra run separati sono esplorativi; nessun miglioramento dichiarato prima della misurazione.
+
+## Storage — consolidamento dei consumer Studio
+
+Il campione CI #297 (run 47537898388, Xeon Platinum 8370C) misura JS storico/Soil 5,562/2,206 µs per chiave invalida, 2,829/6,923 per ciclo breve, 119,025/122,872 per ciclo 64 KiB; PHP 7,802/14,037, 190,373/257,547, 279,172/332,228. I rapporti intra-run indicano un costo relativo PHP per chiave invalida 1,80× anziché 41,55× nel campione #296 su CPU diversa. Non è uno speedup controllato fra macchine. Lesson Import emette ora 24513 byte JS e 33218 PHP Soil, rispetto a 26064/35386 precedenti, stessi byte storici.
+
+Il laboratorio Storage di Studio usa lib/storage/Safe.mira e i binding Soil del progetto di esempio. Le operazioni producono Result e Option; la GUI usa il codice errore esposto da Mira, preserva il testo dell'utente in caso di errore, mantiene il namespace studio-lab-v1 e non migra i dati. Lesson Import e laboratorio non caricano più storage-host.js; il file rimane distribuibile per compatibilità e test. I test legacy compilano separatamente il contratto originario. Il benchmark conserva i provider storici come baseline. Nessuna modifica al compilatore; nessuna eliminazione prematura di API pubbliche. Prossimo dominio: Number.
+
+
+### Confronto controllato del compilatore su Soil Storage
+
+La build confronta Storage Safe legacy e Soil corrente e, se le revisioni Git sono disponibili, Soil compilato con due varianti dei file TypeChecker.hx e SourceEmitter.hx: #300 (prima delle proiezioni) e #302 (prima del match diretto). Tutti usano librerie, progetto, adapter, Haxe, checked e tree shaking della stessa build. Le due revisioni differiscono nel compilatore solo per TypeChecker; da #302 alla prima versione match differisce solo SourceEmitter. Le varianti si compilano in directory temporanea, non modificano il sorgente di lavoro e non scaricano revisioni. Git shallow/archivio: confronto storico esplicitamente indisponibile; la CI statica richiede le revisioni. Node stesso realm, Map senza I/O; PHP filesystem reale, processi separati; ordine ruotato, sette campioni dopo due warm-up. Il JSON schema 2 conserva byte, riferimenti agli handler e siti di guardia, oltre alle misure. Sono indicatori statici, non conteggi di allocazioni runtime. Nessun gate temporale, nessuna attribuzione di speedup prima della nuova CI. Il confronto non altera i provider dei consumer.
+
+
+### Evidenza #305 e prossimo incremento
+
+Run 47556041444, AMD EPYC 9V74, Node 22.23.5, PHP 8.3.37, CI 5/5 verde. Tempi mediani ns legacy/Soil: JS invalid 4249/1573, small 1870/4713, large 122258/130160; PHP 5887/10473, 298834/344474, 368594/423624. Le tre varianti Soil hanno stessa dimensione (11877 JS, 17570 PHP) e stessi contatori (16 riferimenti handler, 6 guardie campi). Non attribuire differenze temporali alle prime due ottimizzazioni. Il prossimo incremento specializza i rami con catture: mantiene le guardie e richiede un effetto osservabile nel codice Storage, non un miglioramento temporale obbligatorio. Il report aggiunge hash SHA-256.
+
+[Preview e dati storici](https://spyryto.github.io/Mira-Preview/revisions/pr-305/2b8d4651e96bdb70addf82af48633ce1782cae44-47556041444/docs/soil/).
+
+
+### Evidenza del primo lowering dei blocchi
+
+Run 47564466477, AMD EPYC 7763, Node 22.23.5, PHP 8.3.37: il benchmark
+Studio pubblicato misura JS 11548 → 11544 B; PHP 17465 B invariati con
+SHA-256 identico. Il ciclo breve JS passa da 4833 a 4727 ns, variazione
+modesta. Nessun vantaggio PHP attribuibile al pass. CI complessiva 4/5:
+fixture con nome locale shadowed non ammesso, corretto come test
+negativo. L'incremento successivo sostituisce le catture globali PHP
+con snapshot locali in coda; mantiene il confine host e richiede
+cambiamento reale del codice PHP, non una soglia di velocità.
+[Misure della revisione](https://spyryto.github.io/Mira-Preview/revisions/pr-305/7d8ed923337edc45dba12aa86c27f87ea869e101-47564466477/docs/soil/storage-benchmark.json).
+
+
+### Prima specializzazione della rappresentazione in Soil Storage
+
+La policy privata usa ora StorageTextCheck (tre alternative scalari nominali 0/1/2) per il controllo del testo, con il supporto scalar variants già disponibile. Evita la costruzione del Some intermedio e il dispatch su tag di Option nel percorso interno di read/save; None era già una costante, non un'allocazione per invocazione. L'API storage text issue mantiene Option (Storage Error), il contratto pubblico mantiene Result (Option (Text), Storage Error) e Result (Boolean, Storage Error). Nessuna modifica agli adapter, ai limiti, alla precedenza degli errori o al compilatore. Le alternative restano esaustive; il tipo non è esportato. Il benchmark confronta la policy storica dalla revisione 359da52 con quella scalare usando lo stesso compilatore e gli stessi adapter; le vecchie varianti compiler usano tutte la policy storica. Aggiunto il caso di testo malformato senza I/O e test su rappresentazione pubblica e privacy. Non si presume un guadagno: CI e misurazioni da verificare. Righe della policy Mira 66 → 80, adapter JS/PHP invariati; solo sorgenti della policy, non libreria intera.
+
+
+### Decisione sulla policy scalare e confronto Text Extern in Storage
+
+Run 47573023047, CI 5/5 verde: policy Option/scalare, byte JS 10973/11676, PHP 17468/21446. Mediane ns JS invalid 1658/1648, invalidText 556/566, small 4016/3936, large 71304/82114; PHP 8994/9290, 10924/10948, 108067/110576, 181967/193928. L'aumento di codice e l'assenza di un vantaggio consistente non giustificano l'adozione. Ripristinata la policy Option (identica alla revisione 359da52); la policy scalare resta riproducibile dalla revisione d8de910 nel benchmark. Nuova variante soilExtern usa il provider Text Extern con autorizzazione esplicita solo nel progetto di benchmark, stesso compilatore e policy Option; il runner non registra l'adapter Text. Test parità JS/PHP su assenza, testo vuoto, Unicode, errori, precedenza della chiave e limite. I binding dei consumer restano invariati. Nessun cambiamento del compilatore o degli adapter, nessuna nuova cifra prima della CI.
+
+[Misure storiche verificate](https://spyryto.github.io/Mira-Preview/revisions/pr-305/d8de9100fd3701d47ccc5a7fcfb2a66b7936a95d-47573023047/docs/soil/).
+
+
+## Consolidamento Text e Storage — run 47573655766
+
+CI 5/5 verde. Stessa policy Option e compilatore, Text Host / Extern:
+JS mediane ns invalid 1570/1535, invalidText 574/523, small 4192/3971,
+large 136157/116486; PHP 9894/6961, 11884/8956, 333194/321123, 400532/393117.
+Byte JS 10973/12585, PHP 17468/18692 (esclusi adapter); Extern non carica
+l'adapter Text, non cambia i binding dei consumer. Risultato promettente,
+non garanzia di vantaggio universale. La policy scalare resta un esperimento
+non predefinito. [Preview verificata](https://spyryto.github.io/Mira-Preview/revisions/pr-305/619f26922dc97a2bbfd30d054e9f02881e9b67d7-47573655766/docs/soil/).
+
+## Number — primo contratto Soil
+
+Contratto esplicito, provider extern e composizioni Mira per min/max e
+clamp fallibile, senza nuovi builtin. Il confine accetta Number finiti,
+con int PHP limitati agli interi sicuri; safe integer verifica ±2^53−1.
+Niente coercizioni, NaN o infinito. Floor/ceiling sono verso infinito
+negativo/positivo; try clamp restituisce Option, None per input non valido
+o intervallo invertito. Nessuna modifica alla semantica del tipo Number.
+Round e range restano da decidere. Il primo esempio riusa la policy del
+limite giorni civili come candidato per una futura migrazione Date,
+non modifica ancora Date. Vedi [Number](../lib/number/README.md).
+Test CI da verificare; nessuna misura prestazionale dichiarata.
+
+
+## Soil Date Safe — primo consumer sperimentale di Number
+
+Il provider alternativo Providers / Soil Date Safe usa safe integer e absolute value del contratto Number per verificare in Mira il conteggio civile (±3652058 giorni). Il percorso invalido ritorna Err prima di invocare l'aritmetica; verifica comunque la data per preservare InvalidDate prima di InvalidDayCount, anche su valori opachi malformati forniti dall'host. La costruzione fallibile usa valid date e date from del servizio già esistente. Per un conteggio valido si riusa la capability nativa try add days, compresi i controlli difensivi di data e conteggio, gli esiti di overflow e il calendario gregoriano. Nessun algoritmo calendario duplicato o cambiamento del tipo Date. L'adapter e i binding dei consumer esistenti restano identici; una sola scope host è estesa al nuovo provider. La piccola conversione di envelope è duplicata temporaneamente rispetto a Date Safe Native per mantenere il baseline indipendente; condividere tale codice solo se si adotta il provider. Il progetto examples/soil-date abilita extern esplicitamente, confronta entrambi i provider su JS/PHP, inclusi date bisestili, estremi 0001–9999, valori non numerici e precedenza errori. Nessun vantaggio temporale presunto: il percorso valido ripete il controllo numerico al confine, quello invalido evita l'aritmetica. CI da verificare. Nessun consumer migrato.
+
+
+## Collections — primo modulo parametrico concreto
+
+Data / Lists (lib/collections) esporta empty list:, find first:satisfying:
+e count matching:satisfying: con firme parametriche esplicite. Non è un
+contratto ambientale e non richiede provider/host/extern. Riusa length of,
+fold e Option. La ricerca conserva il primo Some e non richiama il
+predicato dopo il primo hit, ma continua il fold O(n); nessuna promessa
+di short circuit del traversal. Il conteggio non alloca una lista filtrata.
+L'esempio usa Number, Text e record di lezioni; test di parità, ordine,
+assenza, callback e rifiuto statico. Nessuna migrazione dei consumer,
+nessun benchmark temporale. Accesso indicizzato, ricerca nativa a
+terminazione anticipata, Dictionary e Set restano da valutare. Vedi
+[Collections](../lib/collections/README.md).

@@ -1,0 +1,18 @@
+module App;
+interface
+result;
+import Data / Lists { empty list: ; find first: satisfying: ; count matching: satisfying: ; };
+implementation
+lessons = [{name: "Ada", hours: 2}, {name: "Mira", hours: 1}, {name: "Ada", hours: 3}];
+result = {
+  firstLesson: (find first: lessons, satisfying: {lesson | (lesson ~ name) == "Ada"}),
+  countLessons: (count matching: lessons, satisfying: {lesson | (lesson ~ hours) >= 2}),
+  firstNumber: (find first: [1,2,3], satisfying: (_ > 1)),
+  firstText: (find first: ["a","b","a"], satisfying: (_ == "b")),
+  absent: (find first: [1,2], satisfying: (_ > 9)),
+  empty: (empty list: []),
+  nonempty: (empty list: [0]),
+  countEmpty: (count matching: [], satisfying: (_ > 0)),
+  find: {items, predicate | find first: items, satisfying: predicate},
+  count: {items, predicate | count matching: items, satisfying: predicate}
+};

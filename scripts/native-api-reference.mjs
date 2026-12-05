@@ -10,6 +10,8 @@ const legacy=[
  ['lib/gui-typed-styles.mira','GUI Styles','Tipi e refinement opzionali per gli stili GUI.','./type-lab.html']
 ];
 const notes={
+ 'Data / Lists':['Collections','Operazioni parametriche sulle liste; nessun provider richiesto.','./docs/soil/#collections'],
+ 'Services / Number':['Number','Operazioni numeriche finite, interi sicuri e clamp fallibile; richiede un provider.','./docs/soil/#number'],
  'Services / Text':['Text','Operazioni testuali; richiede un provider.','./host-module-lab.html'],
  'Services / Date':['Date','Date civili; richiede un provider.','./host-module-lab.html'],
  'Services / Date Safe':['Date','Operazioni fallibili su date civili; richiede un provider.','./host-module-lab.html'],

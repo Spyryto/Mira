@@ -1,0 +1,86 @@
+module Providers / Text Extern;
+implements Services / Text;
+implementation
+
+# Native code is a trusted implementation of the same Text contract.
+valid scalar text: value (Text) -> Boolean = extern {
+  JS expression: """typeof value === 'string' && !/[\uD800-\uDFFF]/u.test(value)""",
+  PHP expression: """is_string($value) && preg_match('//u', $value) === 1"""
+};
+checked scalar: value (Text) -> Text = extern {
+  JS body: """
+    if (typeof value !== 'string' || /[\uD800-\uDFFF]/u.test(value))
+      throw new TypeError('Expected valid Unicode Text');
+    return value;
+  """,
+  PHP body: """
+    if (!is_string($value) || preg_match('//u', $value) !== 1)
+      throw new \InvalidArgumentException('Expected valid Unicode Text');
+    return $value;
+  """
+};
+raw points: value (Text) -> Number = extern {
+  JS body: """let n = 0; for (const _ of value) n++; return n;""",
+  PHP body: """
+    $count = preg_match_all('/./us', $value);
+    if ($count === false) throw new \RuntimeException('Unicode count failed');
+    return $count;
+  """
+};
+raw contains: needle (Text), in: value (Text) -> Boolean = extern {
+  JS expression: """value.includes(needle)""",
+  PHP expression: """str_contains($value, $needle)"""
+};
+raw starts: prefix (Text), in: value (Text) -> Boolean = extern {
+  JS expression: """value.startsWith(prefix)""",
+  PHP expression: """str_starts_with($value, $prefix)"""
+};
+raw ends: suffix (Text), in: value (Text) -> Boolean = extern {
+  JS expression: """value.endsWith(suffix)""",
+  PHP expression: """str_ends_with($value, $suffix)"""
+};
+raw characters: value (Text) -> [Text] = extern {
+  JS expression: """Array.from(value)""",
+  PHP expression: """preg_split('//u', $value, -1, PREG_SPLIT_NO_EMPTY)"""
+};
+raw bytes: value (Text) -> Number = extern {
+  JS expression: """new TextEncoder().encode(value).length""",
+  PHP expression: """strlen($value)"""
+};
+join text: parts ([Text]), with: separator (Text) -> Text = extern {
+  JS body: """
+    if (!Array.isArray(parts)) throw new TypeError('Expected list of Text');
+    const valid = value => typeof value === 'string' && !/[\uD800-\uDFFF]/u.test(value);
+    if (!valid(separator)) throw new TypeError('Expected valid Unicode Text');
+    for (const part of parts) if (!valid(part)) throw new TypeError('Expected valid Unicode Text');
+    return parts.join(separator);
+  """,
+  PHP body: """
+    if (!is_array($parts) || !array_is_list($parts)) throw new \InvalidArgumentException('Expected list of Text');
+    $valid = static fn($value) => is_string($value) && preg_match('//u', $value) === 1;
+    if (!$valid($separator)) throw new \InvalidArgumentException('Expected valid Unicode Text');
+    foreach ($parts as $part) if (!$valid($part)) throw new \InvalidArgumentException('Expected valid Unicode Text');
+    return implode($separator, $parts);
+  """
+};
+raw ascii span: value (Text), in: alphabet (Text) -> Number = extern {
+  JS body: """
+    if (/[^\x00-\x7F]/.test(alphabet)) throw new TypeError('Expected ASCII character set');
+    let n=0; while(n<value.length && alphabet.includes(value[n])) n++;
+    return n;
+  """,
+  PHP body: """
+    if (preg_match('/[^\x00-\x7F]/', $alphabet)) throw new \InvalidArgumentException('Expected ASCII character set');
+    return strspn($value, $alphabet);
+  """
+};
+
+code points: value = raw points: (checked scalar: value);
+contains: needle, in: value = raw contains: (checked scalar: needle), in: (checked scalar: value);
+starts with: prefix, in: value = raw starts: (checked scalar: prefix), in: (checked scalar: value);
+ends with: suffix, in: value = raw ends: (checked scalar: suffix), in: (checked scalar: value);
+characters of: value = raw characters: (checked scalar: value);
+utf8 bytes: value = raw bytes: (checked scalar: value);
+ascii span: value, in: alphabet = raw ascii span: (checked scalar: value), in: (checked scalar: alphabet);
+fits utf8: value, within: budget =
+  if (valid scalar text: value) then ((utf8 bytes: value) <= budget) else false;
