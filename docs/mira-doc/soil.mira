@@ -125,6 +125,11 @@ document ([Doc Block]) = [
     TableBlock: {caption: "Codec fallibile completo a livello host (µs)", headers: ["Target", "Scenario", "Interpretato", "Specializzato", "Speedup"], rows: json codec rows},
     Paragraph: "Roundtrip con parsing, serializzazione, conversione wire e envelope; casi fallibili separati. Esclusi dispatch Mira e I/O. Due warmup e sette campioni. Stesso contratto, stesso runtime e stesso controllo dei dati. Test del programma Mira compilato in entrambi i modi; nessuna modifica a Lesson Import o RPC. La serializzazione resta interpretata dove già lo era."
   ]},
+  Section: {id: "json-emitter", heading: "Emitter JSON in Mira", blocks: [
+    Paragraph: "La composizione dei validatori è ora affidata a un programma Mira tipizzato, compilato durante la build. Soil Text fornisce la concatenazione. La visita dello schema canonico, la deduplicazione, la numerazione e l'escaping dei letterali restano nello strato di build JS. Nessun cambiamento alle regole wire o al runtime del codec.",
+    FlowBlock: {caption: "Generazione a build time", steps: [{label: "Schema canonico", detail: "Piano normalizzato dal confine JS."}, {label: "Emitter Mira", detail: "Composizione delle funzioni e dei moduli con Soil Text."}, {label: "Validatori JS/PHP", detail: "Controllo byte per byte con il riferimento storico."}], note: "Il riferimento JS resta solo nei test. Il generatore Mira è eseguito anche su PHP nei test di parità; la build corrente lo esegue su JS.", source: "scripts/json-validator-emitter.mira; scripts/json-validator.mjs."},
+    Paragraph: "Run 47580604925: CI 5/5 verde. Roundtrip breve JS 6,827/5,975 µs e PHP 52,413/38,913 µs (interpretato/specializzato); bundle 1205/2040 byte. Benefici circoscritti al benchmark delle capability host. Il nuovo emitter deve preservare esattamente i sorgenti, non è un'altra ottimizzazione del runtime."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

@@ -5,10 +5,15 @@ import {resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {generateJsonValidator} from '../scripts/json-validator.mjs';
+import {generateJsonValidator,createJsonValidatorPlan,compileJsonValidatorEmitter,emitterResultName} from '../scripts/json-validator.mjs';
+import {referenceJsonValidator} from './fixtures/json-validator-reference.mjs';
+import {runInNewContext} from 'node:vm';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const native={};new Function('globalThis','TextEncoder',read('runtime/js/typed-data.js'))(native,TextEncoder);
+const ctx={};runInNewContext(read('dist/studio/compiler.js'),ctx);
+const compiler=ctx.MiraStudioCompiler;
+const generate=schema=>generateJsonValidator(schema,compiler);
 const leaf=kind=>({kind});
 const list=item=>({kind:'List',item});
 const record=fields=>({kind:'Record',tail:null,fields:Object.entries(fields).map(([name,type])=>({name,type}))});
@@ -16,7 +21,7 @@ const record=fields=>({kind:'Record',tail:null,fields:Object.entries(fields).map
 test('generated validators preserve the interpreter result on closed portable data',()=>{
   const report=JSON.parse(read('dist/studio/docs/soil/json-validation.json'));
   const schema=report.schema;
-  const generated=generateJsonValidator(schema);
+  const generated=generate(schema);
   assert.equal(generated.js,read('dist/studio/docs/soil/json-validator.mjs'));
   assert.equal(generated.php,read('dist/studio/docs/soil/json-validator.php'));
   const fn=new Function(generated.js.replace(/^export default /,'return '))();
@@ -40,16 +45,16 @@ test('generated validators preserve the interpreter result on closed portable da
     assert.equal(row.samplesNs.length,7);assert.ok(row.samplesNs.every(n=>Number.isFinite(n)&&n>0));assert.ok(row.medianNs>0);
   }
   const nested=record(Object.fromEntries([['__proto__',leaf('Text')],['$x"\\\n🎸',list(record({n:leaf('Number')}))]]));
-  const n=generateJsonValidator(nested);
+  const n=generate(nested);
   const nf=new Function(n.js.replace(/^export default /,'return '))();
   const item=Object.fromEntries([['__proto__','ok'],['$x"\\\n🎸',[{n:2}]]]);
   assert.equal(nf(item),true);assert.equal(nf({...item,extra:true}),false);
   assert.equal(native.MiraTypedData.matchesType(item,nested),true);
-  assert.throws(()=>generateJsonValidator(record({})),/closed records/);
-  assert.throws(()=>generateJsonValidator(record({'1':leaf('Text')})),/nonportable/);
-  assert.throws(()=>generateJsonValidator(record({'\uD800':leaf('Text')})),/Nonportable/);
-  assert.throws(()=>generateJsonValidator({kind:'Function'}),/concrete data/);
-  assert.throws(()=>generateJsonValidator(Array.from({length:31}).reduce(s=>list(s),leaf('Text'))),/depth/);
+  assert.throws(()=>generate(record({})),/closed records/);
+  assert.throws(()=>generate(record({'1':leaf('Text')})),/nonportable/);
+  assert.throws(()=>generate(record({'\uD800':leaf('Text')})),/Nonportable/);
+  assert.throws(()=>generate({kind:'Function'}),/concrete data/);
+  assert.throws(()=>generate(Array.from({length:31}).reduce(s=>list(s),leaf('Text'))),/depth/);
   const dir=mkdtempSync(resolve(tmpdir(),'soil-json-validator-'));
   try{
     const a=resolve(dir,'lesson.php'),b=resolve(dir,'nested.php');writeFileSync(a,generated.php);writeFileSync(b,n.php);
@@ -64,4 +69,22 @@ test('generated validators preserve the interpreter result on closed portable da
     assert.deepEqual(JSON.parse(r.stdout),[pe,pe,true,true]);
   }finally{rmSync(dir,{recursive:true,force:true});}
   assert.match(read('dist/studio/docs/soil/index.html'),/Validazione specializzata/);
+});
+
+
+test('Mira emitter is byte-identical to frozen JS reference on both execution targets',()=>{
+  const report=JSON.parse(read('dist/studio/docs/soil/json-validation.json'));
+  const schemas=[
+    report.schema,leaf('Number'),leaf('Boolean'),leaf('Text'),
+    list(list(leaf('Text'))),
+    record({a:leaf('Text'),b:leaf('Text'),c:list(leaf('Text'))}),
+    record(Object.fromEntries([['__proto__',leaf('Text')],['$x"\\\n🎸',list(record({n:leaf('Number')}))]])),
+    Array.from({length:30}).reduce(s=>list(s),leaf('Text'))
+  ];
+  const expected=schemas.map(referenceJsonValidator);
+  assert.deepEqual(schemas.map(generate),expected);
+  const php=compileJsonValidatorEmitter(compiler,'php');
+  const tail='\n$render=$'+emitterResultName+'["render"];echo json_encode(array_map($render,json_decode($argv[1],true,512,JSON_THROW_ON_ERROR)),JSON_THROW_ON_ERROR);';
+  const r=spawnSync('php',['-r',php.replace(/^<\?php/,'')+tail,JSON.stringify(schemas.map(createJsonValidatorPlan))],{encoding:'utf8',maxBuffer:4*1024*1024});
+  assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),expected);
 });

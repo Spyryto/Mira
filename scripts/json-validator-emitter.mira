@@ -1,0 +1,57 @@
+module Validator Emitter;
+interface
+result;
+import Services / Text { join text: with: ; };
+implementation
+Field Plan := {js key: Text, php key: Text, child: Text};
+Node Plan := {name: Text, kind: Text, field count: Text, fields: [Field Plan], child: Text, captures: [Text]};
+Validator Plan := {root: Text, nodes: [Node Plan], schema js: Text, schema php: Text};
+Validator Source := {js: Text, php: Text, jsBundle: Text, phpBundle: Text, nodes: Number};
+
+cat: parts ([Text]) -> Text = join text: parts, with: "";
+
+js field check: field (Field Plan) -> Text =
+  cat: ["Object.hasOwn(value,", field ~ js key, ")&&", field ~ child, "(value[", field ~ js key, "])"];
+
+php field check: field (Field Plan) -> Text =
+  cat: ["array_key_exists(", field ~ php key, ",$value)&&$", field ~ child, "($value[", field ~ php key, "])"];
+
+js validator body: node (Node Plan) -> Text =
+  if ((node ~ kind) == "Number") then "return typeof value===\"number\"&&Number.isFinite(value)&&(!Number.isInteger(value)||Number.isSafeInteger(value));"
+  else (if ((node ~ kind) == "Text") then "return typeof value===\"string\"&&!/[\\uD800-\\uDFFF]/u.test(value);"
+  else (if ((node ~ kind) == "Boolean") then "return typeof value===\"boolean\";"
+  else (if ((node ~ kind) == "List") then (cat: ["if(!Array.isArray(value)||Object.keys(value).length!==value.length)return false;for(let i=0;i<value.length;i++)if(!Object.hasOwn(value,i)||!", node ~ child, "(value[i]))return false;return true;"])
+  else (cat: ["if(value===null||typeof value!==\"object\"||Array.isArray(value))return false;const proto=Object.getPrototypeOf(value);return (proto===null||Object.getPrototypeOf(proto)===null)&&Object.keys(value).length===", node ~ field count, "&&", (join text: (collect: (node ~ fields), with: (js field check: _)), with: "&&"), ";"]))));
+
+php validator body: node (Node Plan) -> Text =
+  if ((node ~ kind) == "Number") then "return (is_int($value)||is_float($value))&&is_finite((float)$value)&&(floor((float)$value)!==(float)$value||abs($value)<=9007199254740991);"
+  else (if ((node ~ kind) == "Text") then "return is_string($value)&&preg_match('//u',$value)===1;"
+  else (if ((node ~ kind) == "Boolean") then "return is_bool($value);"
+  else (if ((node ~ kind) == "List") then (cat: ["if(!is_array($value)||!array_is_list($value))return false;foreach($value as $item)if(!$", node ~ child, "($item))return false;return true;"])
+  else (cat: ["return is_array($value)&&!array_is_list($value)&&count($value)===", node ~ field count, "&&", (join text: (collect: (node ~ fields), with: (php field check: _)), with: "&&"), ";"]))));
+
+js validator line: node (Node Plan) -> Text =
+  cat: ["  function ", node ~ name, "(value){", (js validator body: node), "}"];
+
+php capture clause: captures ([Text]) -> Text =
+  if ((length of: captures) == 0) then ""
+  else (cat: [" use (", (join text: captures, with: ","), ")"]);
+
+php validator line: node (Node Plan) -> Text =
+  cat: ["    $", node ~ name, "=static function($value)", (php capture clause: (node ~ captures)), ": bool {", (php validator body: node), "};"];
+
+js source: plan (Validator Plan), prefix: prefix (Text) -> Text =
+  cat: [prefix, "(()=>{\n", (join text: (collect: (plan ~ nodes), with: (js validator line: _)), with: "\n"), "\n  return ", plan ~ root, ";\n})();\n"];
+
+php source: plan (Validator Plan), prefix: prefix (Text) -> Text =
+  cat: ["<?php\ndeclare(strict_types=1);\n", prefix, "(static function(){\n", (join text: (collect: (plan ~ nodes), with: (php validator line: _)), with: "\n"), "\n    return $", plan ~ root, ";\n})();\n"];
+
+render plan: plan (Validator Plan) -> Validator Source = {
+  js: (js source: plan, prefix: "export default "),
+  php: (php source: plan, prefix: "return "),
+  jsBundle: (cat: [(js source: plan, prefix: "const validate = "), "export default {schema:", plan ~ schema js, ",validate};\n"]),
+  phpBundle: (cat: [(php source: plan, prefix: "$validate = "), "return [\"schema\"=>json_decode(", plan ~ schema php, ",true,512,JSON_THROW_ON_ERROR),\"validate\"=>$validate];\n"]),
+  nodes: (length of: (plan ~ nodes))
+};
+
+result = {render: {plan | render plan: plan}};

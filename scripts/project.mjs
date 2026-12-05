@@ -132,7 +132,7 @@ export function buildProject(compiler,project){
   if(generated){
     data.decoder=generated.decoder;
     if(project.decoder.specializeValidation!==undefined&&typeof project.decoder.specializeValidation!=='boolean')fail('specializeValidation must be Boolean');
-    if(project.decoder.specializeValidation===true)data.validator=generateJsonValidator(generated.decoder.schema);
+    if(project.decoder.specializeValidation===true)data.validator=generateJsonValidator(generated.decoder.schema,compiler);
   }
   for(const [target,entries] of Object.entries(project.targets)){
     const selected=JSON.stringify(mergeBindings([...project.shared,...entries,...(generated?[generated.bindings]:[])]));
