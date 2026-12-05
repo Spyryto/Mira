@@ -31,7 +31,7 @@ test('Soil Storage: checked browser and filesystem adapters share policy',()=>{
   const p=new Function('__miraHost',d.js+'\nreturn '+name+';')(host);
   assert.deepEqual(plain([p.read('note'),p.save('','note'),p.read('note'),p.save('Caffè 🎸','note'),p.read('note'),p.read('../x'),p.save('x'.repeat(65537),'note'),p.save('\uD800','note'),p.read('broken'),p.remove('note'),p.read('note')]),expected);
   assert.equal(writes,2);assert.equal(reads,5);
-  for(const [key,valid] of [['a',true],['a_9-',true],['a'.repeat(64),true],['a'.repeat(65),false],['',false],['9x',false],['A',false],['é',false],['a\n',false],['../x',false],['a\0',false]])
+  for(const [key,valid] of [['a',true],['a_9-',true],['a'.repeat(64),true],['a'.repeat(65),false],['',false],['9x',false],['A',false],['é',false],['a\n',false],['../x',false],['a\0',false],['a'.repeat(63)+'!',false],['a'.repeat(63)+'é',false],['a-'.repeat(32),true],['a\uD800',false]])
     assert.equal(p.keyValid(key),valid,key);
   assert.deepEqual(plain(p.textIssue('é'.repeat(32768))),none);
   assert.deepEqual(plain(p.textIssue('é'.repeat(32769))),some({tag:'ValueTooLarge'}));
@@ -65,7 +65,31 @@ test('Mira Docs Soil is indexed and available offline',()=>{
   assert.match(page,/Mira Soil/);assert.match(page,/Storage Safe/);assert.match(page,/43/);
   assert.doesNotMatch(page,/compiler\.js/);
   const data=JSON.parse(read('dist/studio/docs/soil/data.json'));
-  assert.equal(data.performance,'not-measured');
+  assert.equal(data.performance,'measured');
   for(const entry of data.files)assert.equal(entry.lines,read(entry.path).trimEnd().split('\n').length);
-  for(const path of ['soil/index.html','soil/data.json','soil/soil.mira'])assert.ok(read('dist/studio/sw.js').includes('./docs/'+path));
+  for(const path of ['soil/index.html','soil/data.json','soil/soil.mira','soil/storage-benchmark.json'])assert.ok(read('dist/studio/sw.js').includes('./docs/'+path));
+});
+
+test('Soil Storage benchmark publishes real samples and medians without timing gates',()=>{
+  const report=JSON.parse(read('dist/studio/docs/soil/storage-benchmark.json'));
+  assert.equal(report.status,'measured');
+  assert.equal(report.workload.repetitions,7);
+  assert.equal(report.workload.warmups,2);
+  assert.equal(report.targets.js.status,'measured');
+  for(const target of Object.values(report.targets)){
+    // A normal local Studio build without PHP remains usable.
+    if(target.status==='unavailable'){assert.equal(target.reason,'PHP executable not found');continue;}
+    assert.equal(target.status,'measured');
+    for(const scenario of report.workload.scenarios){
+      for(const kind of ['legacy','soil']){
+        const row=target.scenarios[scenario.id][kind];
+        assert.equal(row.samples.length,7);
+        assert.ok(row.samples.every(n=>Number.isFinite(n)&&n>=0));
+        assert.equal(row.medianNs,Math.round([...row.samples].sort((a,b)=>a-b)[3]));
+      }
+    }
+  }
+  const page=read('dist/studio/docs/soil/index.html');
+  assert.match(page,/Benchmark Storage Safe/);
+  assert.match(page,/storage-benchmark.json/);
 });

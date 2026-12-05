@@ -43,3 +43,7 @@ e PCRE standard, non mbstring. Il ritorno del conteggio è Number.
 Le prime tre operazioni riusano API native; la quarta è una normale funzione Mira che compone le prime due. Il limite è inclusivo e viene confrontato come Number, senza arrotondamento; non definisce da solo una policy Storage. La validazione rifiuta surrogate isolate in JS e UTF-8 invalido in PHP; gli input esterni restano non fidati. JS usa TextEncoder, PHP strlen sul testo verificato. PHP richiede almeno 8.1 per array_is_list nel join. Nessun nuovo builtin o sintassi; provider e manifest esistenti estesi. Le vecchie firme rimangono invariate. La migrazione di Storage, inclusi namespace, grammatica delle chiavi ed errori I/O, è un incremento successivo.
 
 `characters of:` restituisce una lista di punti di codice Unicode come Text (non grafemi; lista vuota per testo vuoto). Riusa Array.from e preg_split sul testo validato.
+
+## ASCII span
+
+`ascii span: value, in: alphabet` restituisce il numero di caratteri iniziali appartenenti all'insieme ASCII esplicito (non una regex e non intervalli: "a-z" contiene a, trattino e z). Un insieme vuoto produce zero; il primo carattere fuori dall'insieme termina la scansione. Entrambi gli argomenti devono essere Text Unicode scalare; un alfabeto non ASCII viene rifiutato. JS usa una scansione senza lista intermedia, PHP strspn su byte ASCII. La policy Storage rimane in Mira e usa due span, lunghezza UTF-8 e limiti. Nessun nuovo builtin del compilatore; nessun dato persistito cambia.

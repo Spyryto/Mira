@@ -39,3 +39,11 @@ Il progetto examples/soil-storage/mira.project.json compone Text e Storage. JS u
 ## Soil — Files e policy condivisa
 
 I provider Soil Browser e Soil Files sono ora selezionati dal progetto di esempio. Le operazioni soil read:using:, soil save:for:using: e soil remove:using: condividono le decisioni in Mira. PHP espone soilFiles(directory), che riusa le operazioni native del provider storico ma rimanda validazione dei valori a Soil; per il percorso storico files(directory) i controlli restano immutati. Le letture raw sono limitate a 65537 byte, le chiavi sempre verificate al confine e le scritture usano la stessa sostituzione atomica. Il limite di lettura può troncare un carattere UTF-8 in un file oltre misura, come nel percorso storico; la classificazione può quindi essere InvalidText invece di ValueTooLarge. Le capability raw sono private e fidate, non API pubbliche unchecked. I consumer Studio restano invariati. Nessun nuovo compilatore o promessa di miglioramento prestazionale. Vedi la sezione Mira Soil in Mira Docs.
+
+## Benchmark
+
+Dopo build:studio, eseguire `node scripts/benchmark-soil-storage.mjs` per ripetere il confronto e generare dist/soil-storage-benchmark.json. La build Docs lo esegue sui sorgenti correnti e pubblica il proprio report in docs/soil/storage-benchmark.json. Stesso contratto checked e tree shaking, binding diverso. Node Map (non localStorage), PHP filesystem temporaneo; chiave invalida senza I/O e cicli save/read/remove su 11 e 65536 byte. Mediane di sette campioni dopo due warm-up, senza soglie di velocità. Nessuna conclusione mobile o browser da questi dati.
+
+## Consumer Studio consolidati
+
+Il laboratorio usa lib/storage/Safe.mira, i binding Soil Browser/Files e gli stessi manifest del progetto examples/soil-storage. Il namespace studio-lab-v1 è invariato. La UI interpreta Result/Option, preserva il valore editato in caso di errore e riusa storage error code: per la diagnostica. Lesson Import usa già Soil. I due consumer non caricano più l'adapter JS storico; questo rimane disponibile per compatibilità e benchmark. I test compilano separatamente l'API legacy e verificano la lettura reciproca dei dati. Non si rimuovono i contratti storici in questo incremento.

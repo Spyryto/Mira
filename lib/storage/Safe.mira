@@ -1,0 +1,12 @@
+module App;
+interface
+result;
+import Services / Storage Safe { try read text: ; try save text: for: ; try remove text: ; };
+import Data / Storage Outcome { storage error code: ; };
+implementation
+result = {
+  read: {key | try read text: key},
+  save: {value, key | try save text: value, for: key},
+  remove: {key | try remove text: key},
+  errorCode: {error | storage error code: error}
+};

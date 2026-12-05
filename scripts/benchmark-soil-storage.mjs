@@ -1,0 +1,144 @@
+// Measure the real checked Storage Safe implementation; no timing thresholds.
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {tmpdir,platform,arch,cpus} from 'node:os';
+import {runInNewContext} from 'node:vm';
+import {spawnSync} from 'node:child_process';
+import {loadProject,buildProject} from './project.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const read=path=>readFileSync(resolve(root,path),'utf8');
+const warmups=2,repetitions=7;
+const key='lesson';
+const invalid='a'.repeat(63)+'!';
+const small='Caffè 🎸';
+const large='é'.repeat(32768);
+const scenarios=[
+  {id:'invalid',label:'Chiave non valida (nessun I/O)',js:4000,php:4000,payloadBytes:0,unit:'request'},
+  {id:'small',label:'Ciclo con testo Unicode breve',js:2000,php:120,payloadBytes:Buffer.byteLength(small),unit:'cycle'},
+  {id:'large',label:'Ciclo con 64 KiB UTF-8',js:100,php:40,payloadBytes:Buffer.byteLength(large),unit:'cycle'}
+];
+const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
+const summarize=samples=>({samples,medianNs:Math.round(median(samples))});
+const source='module App; interface result; import Services / Storage Safe {try read text: ; try save text: for: ; try remove text: ;}; implementation result = {read: {key | try read text: key}, save: {value,key | try save text: value, for: key}, remove: {key | try remove text: key}};';
+const name='__miraModule_v_417070202F20726573756C74';
+
+function compiled(compiler){
+  const project=loadProject(resolve(root,'examples/soil-storage/mira.project.json'));
+  const soil=buildProject(compiler,{...project,source});
+  const programs={soil:{js:soil.js,php:soil.php},legacy:{}};
+  for(const [target,provider] of [['js','Providers / Storage Safe Browser'],['php','Providers / Storage Safe Files']]){
+    const bindings=JSON.parse(soil[target+'Bindings']);
+    bindings['Services / Storage Safe']={provider};
+    const out=compiler.compile(source,target,soil.host,false,soil.modules,true,true,JSON.stringify(bindings));
+    assert.equal(out.ok,true,out.message);
+    programs.legacy[target]=out.output;
+  }
+  return programs;
+}
+function jsRunner(code,kind){
+  const ctx={TextEncoder};
+  for(const path of ['lib/text/text-host.js','lib/storage/storage-host.js','lib/storage/soil-storage-host.js'])
+    runInNewContext(read(path),ctx);
+  const map=new Map();let calls=0;
+  const storage={
+    getItem:k=>{calls++;return map.get(k)??null;},
+    setItem:(k,v)=>{calls++;map.set(k,v);},
+    removeItem:k=>{calls++;map.delete(k);}
+  };
+  const host={...ctx.MiraTextHost,...(kind==='soil'?ctx.MiraSoilStorageHost:ctx.MiraStorageHost).browser(storage,'bench')};
+  const p=new Function('__miraHost',code+'\nreturn '+name+';')(host);
+  return scenario=>{
+    const count=scenario.js,value=scenario.id==='large'?large:small;
+    const before=calls,begin=process.hrtime.bigint();
+    for(let i=0;i<count;i++){
+      if(scenario.id==='invalid'){
+        const r=p.read(invalid);
+        if(r.tag!=='Err'||r.value.tag!=='InvalidKey')throw Error('Incorrect rejection');
+      }else{
+        const s=p.save(value,key),r=p.read(key),d=p.remove(key);
+        if(s.tag!=='Ok'||s.value!==true||r.tag!=='Ok'||r.value.tag!=='Some'||r.value.value!==value||d.tag!=='Ok'||d.value!==true)
+          throw Error('Storage roundtrip failed');
+      }
+    }
+    const ns=Number(process.hrtime.bigint()-begin)/count;
+    assert.equal(calls-before,scenario.id==='invalid'?0:count*3);
+    assert.equal(map.size,0);
+    return ns;
+  };
+}
+
+function phpSamples(programs,dir){
+  const version=spawnSync('php',['-r','echo PHP_VERSION;'],{encoding:'utf8'});
+  if(version.error?.code==='ENOENT')return {status:'unavailable',reason:'PHP executable not found'};
+  assert.equal(version.status,0,version.stderr||String(version.error??''));
+  const runner=resolve(dir,'runner.php');
+  writeFileSync(runner,read('scripts/benchmark-soil-storage.php'));
+  const result={status:'measured',runtime:version.stdout,scenarios:{}};
+  for(const scenario of scenarios)result.scenarios[scenario.id]={};
+  // Separate PHP processes avoid colliding generated module symbols.
+  // Alternate process order for each paired repetition.
+  const paths={};
+  for(const kind of ['legacy','soil']){
+    const program=resolve(dir,kind+'.php');writeFileSync(program,programs[kind].php);
+    const files=resolve(dir,kind);mkdirSync(files);
+    paths[kind]={program,files};
+  }
+  const collected=Object.fromEntries(scenarios.map(s=>[s.id,{legacy:[],soil:[]}]));
+  for(let i=0;i<repetitions;i++){
+    for(const kind of i%2?['soil','legacy']:['legacy','soil']){
+      const {program,files}=paths[kind];
+      const run=spawnSync('php',[runner,resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),program,files,kind,JSON.stringify(scenarios),String(warmups)],{encoding:'utf8',timeout:30000});
+      assert.equal(run.status,0,run.stderr||String(run.error??''));
+      const samples=JSON.parse(run.stdout);
+      for(const scenario of scenarios){
+        const ns=samples[scenario.id];
+        assert.ok(Number.isFinite(ns)&&ns>=0);
+        collected[scenario.id][kind].push(ns);
+      }
+    }
+  }
+  for(const scenario of scenarios)for(const kind of ['legacy','soil'])
+    result.scenarios[scenario.id][kind]=summarize(collected[scenario.id][kind]);
+  return result;
+}
+
+export function benchmarkSoilStorage(compiler){
+  const programs=compiled(compiler);
+  const runners=Object.fromEntries(['legacy','soil'].map(k=>[k,jsRunner(programs[k].js,k)]));
+  const js={status:'measured',runtime:process.version,scenarios:{}};
+  for(const scenario of scenarios){
+    const samples={legacy:[],soil:[]};
+    for(let i=0;i<warmups+repetitions;i++){
+      for(const kind of i%2?['soil','legacy']:['legacy','soil']){
+        const ns=runners[kind](scenario);
+        if(i>=warmups)samples[kind].push(ns);
+      }
+    }
+    js.scenarios[scenario.id]=Object.fromEntries(['legacy','soil'].map(k=>[k,summarize(samples[k])]));
+  }
+  const dir=mkdtempSync(resolve(tmpdir(),'mira-soil-bench-'));
+  let php;
+  try{php=phpSamples(programs,dir);}finally{rmSync(dir,{recursive:true,force:true});}
+  const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'});
+  return {schemaVersion:1,status:'measured',revision:revision.status===0?revision.stdout.trim():null,runId:process.env.GITHUB_RUN_ID||null,
+    environment:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model||null},
+    workload:{warmups,repetitions,scenarios,key,invalidKey:invalid},targets:{js,php},
+    limitations:[
+      'Node uses an in-memory Map implementing Storage methods, not browser localStorage.',
+      'PHP measures real temporary-directory filesystem operations with OS caches; no fsync.',
+      'Invalid-key workload performs no storage operations; includes boundary/Result costs, not a pure isolated policy function.',
+      'Each valid cycle includes save, read, remove and success checks. Times are per cycle, not per single I/O.',
+      'Compilation, program setup and process startup excluded; PHP warms up inside each sample process.',
+      'No timing gates, no claim of general performance or mobile-device results.'
+    ]};
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+  const ctx={};runInNewContext(read('dist/studio/compiler.js'),ctx);
+  const report=benchmarkSoilStorage(ctx.MiraStudioCompiler);
+  const path=resolve(root,'dist/soil-storage-benchmark.json');
+  writeFileSync(path,JSON.stringify(report,null,2)+'\n');
+  console.log(JSON.stringify(report,null,2));
+}
