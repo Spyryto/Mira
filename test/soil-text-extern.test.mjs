@@ -21,5 +21,14 @@ test('trusted Text extern project and published comparison',()=>{
   }
   assert.equal(report.targets.js.extern.bytes,Buffer.byteLength(d.js));
   assert.equal(report.targets.php.extern.bytes,Buffer.byteLength(d.php));
+  const measures=read('dist/studio/docs/externs/extern-text-measures.mira');
+  for(const target of ['js','php'])for(const kind of ['legacy','extern']){
+    const row=report.targets[target][kind];
+    assert.ok(measures.includes('text '+target+' '+kind+' bytes = '+row.bytes+';'));
+    assert.ok(measures.includes('text '+target+' '+kind+' ns = '+row.medianNs+';'));
+  }
+  assert.ok(report.legacyAdapterBytes.js>0&&report.legacyAdapterBytes.php>0);
+  assert.match(read('dist/studio/docs/externs/index.html'),/Misure della build/);
   assert.ok(read('dist/studio/sw.js').includes('./docs/externs/text-comparison.json'));
+  assert.ok(read('dist/studio/sw.js').includes('./docs/externs/extern-text-measures.mira'));
 });

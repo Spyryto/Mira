@@ -19,7 +19,7 @@ export function compareSoilText(compiler){
   const legacy=buildProject(compiler,{...project,allowExterns:false,hosts:[JSON.parse(read('lib/text/host.json'))],targets:{js:[binding],php:[binding]}});
   const programs={legacy,extern:external};
   const expected=inputs.map(value=>({points:Array.from(value).length,bytes:Buffer.byteLength(value),contains:value.includes('🎸'),starts:value.startsWith('Caffè'),ends:value.endsWith('🎸'),chars:Array.from(value),joined:value+'-ok',fits:true}));
-  const result={schemaVersion:1,scope:'Checked Text contract; same Mira app, tree shaking; code bytes exclude adapters; runtime per mixed Text call (8 operations), no timing gates',environment:{node:process.version,platform:platform(),arch:arch(),revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,targets:{}};
+  const result={schemaVersion:1,scope:'Checked Text contract; same Mira app, tree shaking; code bytes exclude adapters; runtime per mixed Text call (8 operations), no timing gates',environment:{node:process.version,platform:platform(),arch:arch(),revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,legacyAdapterBytes:{js:Buffer.byteLength(read('lib/text/text-host.js')),php:Buffer.byteLength(read('lib/text/text-host.php'))},targets:{}};
   // Load the historical adapter and both generated programs in the same JS realm.
   // Avoid both cross-realm array prototypes in assertions and an asymmetric VM boundary in timings.
   const jsCtx={};new Function('globalThis','TextEncoder',read('lib/text/text-host.js'))(jsCtx,TextEncoder);

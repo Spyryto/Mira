@@ -202,14 +202,20 @@ const externDir=resolve(dest,'externs');
 mkdirSync(externDir,{recursive:true});
 const externSource=readFileSync(resolve(root,'docs/mira-doc/externs.mira'),'utf8');
 const textComparison=compareSoilText(usageContext.MiraStudioCompiler);
+const textMeasureSource=['js','php'].flatMap(target=>['legacy','extern'].flatMap(kind=>{
+  const row=textComparison.targets[target][kind];
+  return [['text '+target+' '+kind+' bytes',row.bytes],['text '+target+' '+kind+' ns',row.medianNs]];
+})).map(([name,value])=>name+' = '+value+';').join('\n')+'\n';
+const externModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/extern-text-measures.mira':textMeasureSource});
+writeFileSync(resolve(externDir,'extern-text-measures.mira'),textMeasureSource);
 writeFileSync(resolve(externDir,'text-comparison.json'),JSON.stringify(textComparison,null,2)+'\n');
 for(const target of ['js','php']){
- const compiled=usageContext.MiraStudioCompiler.compile(externSource,target,docStaticManifest,false,staticModules,true);
+ const compiled=usageContext.MiraStudioCompiler.compile(externSource,target,docStaticManifest,false,externModules,true);
  if(!compiled.ok)throw Error('Mira extern document: '+compiled.message);
  if(target==='js'){
   const report=runInNewContext(compiled.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
   if(typeof report.html!=='string'||report.errors.length||report.islands.length)throw Error('Invalid extern document');
-  writeFileSync(resolve(externDir,'index.html'),html('Mira · Native extern','<p class="eyebrow">MIRA / DOCUMENTAZIONE / COMPILATORE</p><h1>Native extern</h1><h2>Interoperabilità statica</h2>'+report.html+'<p>'+link('externs.mira','Sorgente Mira Doc')+' · '+link('text-comparison.json','Confronto Text: dati misurati')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+  writeFileSync(resolve(externDir,'index.html'),html('Mira · Native extern','<p class="eyebrow">MIRA / DOCUMENTAZIONE / COMPILATORE</p><h1>Native extern</h1><h2>Interoperabilità statica</h2>'+report.html+'<p>'+link('externs.mira','Sorgente Mira Doc')+' · '+link('text-comparison.json','Confronto Text: dati misurati')+' · '+link('extern-text-measures.mira','Misure in Mira')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
  }
 }
 writeFileSync(resolve(externDir,'externs.mira'),externSource);
@@ -224,7 +230,7 @@ console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.leng
  // placeholder before packaging, and both forms are valid offline assets.
 writeFileSync(resolve(docSpecimen,'island-benchmark.json'),JSON.stringify({schemaVersion:1,status:'not-measured',reason:'Run scripts/benchmark-doc-islands.mjs after building Studio.'},null,2)+'\n');
 export const docOfflineAssets=[
- 'index.html','index.json','style.css','offline.js','externs/index.html','externs/data.json','externs/externs.mira','externs/text-comparison.json','soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira',
+ 'index.html','index.json','style.css','offline.js','externs/index.html','externs/data.json','externs/externs.mira','externs/text-comparison.json','externs/extern-text-measures.mira','soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira',
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',

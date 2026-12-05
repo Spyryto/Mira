@@ -1,4 +1,5 @@
 import "lib/doc-static.mira";
+import "docs/mira-doc/extern-text-measures.mira";
 
 document ([Doc Block]) = [
   Section: {id: "contract", heading: "Una firma Mira, implementazioni native", blocks: [
@@ -23,6 +24,18 @@ document ([Doc Block]) = [
     Paragraph: "Providers / Text Extern implementa il contratto Text senza la tabella host. Le funzioni primitive usano extern, la composizione e le decisioni restano in Mira. Le validazioni Unicode e le verifiche di lista rimangono. Il provider storico resta disponibile.",
     Code: "raw bytes: value (Text) -> Number = extern {\n  JS expression: \"new TextEncoder().encode(value).length\",\n  PHP expression: \"strlen($value)\"\n};",
     Paragraph: "Il progetto di prova abilita esplicitamente allowExterns. La build confronta i due provider sullo stesso sorgente checked: byte emessi e sette campioni di un carico misto Text, dopo riscaldamento. Il JSON collegato in fondo contiene le misure effettive. Non è un confronto dell’ingombro complessivo e non impone soglie temporali. Nessun editor non fidato abilita gli extern."
+  ]},
+  Section: {id: "measures", heading: "Misure della build", blocks: [
+    ChartBlock: {caption: "Dimensione del programma emesso", unit: "byte", points: [
+      {label: "JS host", value: text js legacy bytes}, {label: "JS extern", value: text js extern bytes},
+      {label: "PHP host", value: text php legacy bytes}, {label: "PHP extern", value: text php extern bytes}
+    ], note: "Stesso programma checked, stesso compilatore e tree shaking. Gli adapter separati non sono inclusi nei byte emessi.", source: "text-comparison.json; extern-text-measures.mira."},
+    ChartBlock: {caption: "JavaScript: tempo mediano per carico misto", unit: "ns", points: [
+      {label: "Host", value: text js legacy ns}, {label: "Extern", value: text js extern ns}
+    ], note: "Valore più basso migliore. Stesso contesto JavaScript, 1000 iterazioni per campione, sette campioni dopo riscaldamento.", source: "text-comparison.json."},
+    ChartBlock: {caption: "PHP: tempo mediano per carico misto", unit: "ns", points: [
+      {label: "Host", value: text php legacy ns}, {label: "Extern", value: text php extern ns}
+    ], note: "Valore più basso migliore. Processi separati e due warm-up per campione; compilazione e avvio esclusi.", source: "text-comparison.json."}
   ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
     Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
