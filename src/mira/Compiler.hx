@@ -105,15 +105,17 @@ class Compiler {
         final provenPresence = new haxe.ds.ObjectMap<Dynamic,Bool>();
         new mira.types.TypeChecker(origins,host == null ? HostEnvironment.empty() : host,guards,visibility,comparisons,scalarMatches,provenPresence).check(definitions);
         if (profile != null) profile.mark("checking");
+        // Per-compilation emission evidence; no new source-level builtin.
+        final nativeCalls = target == Php && treeShake ? new haxe.ds.ObjectMap<Dynamic,String>() : null;
         if (treeShake) {
-            mira.optimize.Forwarders.run(definitions,guards,comparisons,scalarMatches,provenPresence);
-            definitions = mira.optimize.TreeShaker.run(definitions,guards,optimization);
+            mira.optimize.Forwarders.run(definitions,guards,comparisons,scalarMatches,provenPresence,nativeCalls);
+            definitions = mira.optimize.TreeShaker.run(definitions,guards,optimization,nativeCalls);
             if (profile != null) profile.mark("pruning");
         }
         final symbols = new Symbols(definitions,host);
         final result = switch (target) {
             case JavaScript: JsEmitter.emit(definitions,symbols,locations,guards,scalarMatches,provenPresence);
-            case Php: PhpEmitter.emit(definitions,symbols,locations,guards,comparisons,scalarMatches,provenPresence);
+            case Php: PhpEmitter.emit(definitions,symbols,locations,guards,comparisons,scalarMatches,provenPresence,nativeCalls);
         };
         if (profile != null) profile.mark("emission");
         return result;

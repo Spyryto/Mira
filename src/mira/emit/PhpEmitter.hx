@@ -8,7 +8,7 @@ import mira.resolve.Symbols;
 import mira.emit.SourceLocations.GeneratedLocation;
 
 class PhpEmitter {
-    public static function emit(definitions:Array<Definition>, symbols:Symbols, ?locations:Array<GeneratedLocation>, ?guards:haxe.ds.ObjectMap<Dynamic,mira.types.NumericGuard>, ?comparisons:haxe.ds.ObjectMap<Dynamic,mira.types.ScalarComparison>, ?scalarMatches:haxe.ds.ObjectMap<Dynamic,Array<mira.types.NativeVariants.NativeCase>>, ?provenPresence:haxe.ds.ObjectMap<Dynamic,Bool>):String {
+    public static function emit(definitions:Array<Definition>, symbols:Symbols, ?locations:Array<GeneratedLocation>, ?guards:haxe.ds.ObjectMap<Dynamic,mira.types.NumericGuard>, ?comparisons:haxe.ds.ObjectMap<Dynamic,mira.types.ScalarComparison>, ?scalarMatches:haxe.ds.ObjectMap<Dynamic,Array<mira.types.NativeVariants.NativeCase>>, ?provenPresence:haxe.ds.ObjectMap<Dynamic,Bool>,?nativeCalls:haxe.ds.ObjectMap<Dynamic,String>):String {
         final lines = ["<?php", "declare(strict_types=1);", ""];
         var generatedLine = lines.length + 1;
         for (definition in definitions) {
@@ -32,7 +32,7 @@ class PhpEmitter {
             final scope = definition.isFunction()
                 ? definition.parameters.concat(visibleGlobals) : visibleGlobals;
             final expr = SourceEmitter.expression(
-                cast (definition.scalarValue == null ? definition.body : definition.scalarValue), Php, scope, symbols.hostNames, guards, comparisons, scalarMatches, provenPresence
+                cast (definition.scalarValue == null ? definition.body : definition.scalarValue), Php, scope, symbols.hostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls
             );
 
             if (definition.isStatement) {
@@ -48,7 +48,7 @@ class PhpEmitter {
                 if (globals.length > 0) lines.push("  global " + globals.join(", ") + ";");
                 final tail = SourceEmitter.tailStatements(
                     cast (definition.scalarValue == null ? definition.body : definition.scalarValue), Php,
-                    scope,definition.parameters,symbols.hostNames,guards,comparisons,scalarMatches,provenPresence);
+                    scope,definition.parameters,symbols.hostNames,guards,comparisons,scalarMatches,provenPresence,nativeCalls);
                 lines.push("  " + (tail == null ? "return " + expr + ";" : tail));
                 lines.push("}");
                 lines.push("");

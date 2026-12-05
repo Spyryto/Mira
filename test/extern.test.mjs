@@ -109,3 +109,32 @@ measure: n = raw: (checked: n);
     assert.equal(section.ok,true,section.message);assert.ok(section.output.includes(symbol('measure')));
   }
 });
+
+
+test('native expression inlining: exact PHP strlen, argument once, sections and opaque snippets',()=>{
+  const mod='module Providers / Native Demo; interface bytes: :: (Text) -> Number; other: :: (Text) -> Number; implementation bytes: x (Text) -> Number = extern {JS expression: """x.length""", PHP expression: """strlen($x)"""}; other: x (Text) -> Number = extern {JS expression: """x.length""", PHP expression: """strlen($x) + 1"""};';
+  const modules=JSON.stringify({'Providers / Native Demo':mod});
+  const host=JSON.stringify({allowExterns:true,callables:['probe'],types:{probe:{parameters:['Text'],result:'Text'}}});
+  const name='__miraModule_v_417070202F20726573756C74';
+  const symbol=selector=>'__miraModule_s_'+Buffer.from('Providers / Native Demo / '+selector).toString('hex').toUpperCase();
+  const src='module App; interface result; import Providers / Native Demo {bytes: ; other: ;}; implementation result = [(bytes: (probe "abc")),(other: "ab")];';
+  const execute=code=>{
+    const php=code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);$trace=[];$GLOBALS["__miraHost"]=["probe"=>function($x)use(&$trace){$trace[]=$x;return $x;}];')+'\necho json_encode([$'+name+',$trace]);';
+    const r=spawnSync('php',['-r',php],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+  };
+  for(const shake of [false,true]){
+    const p=bridge.compile(src,'php',host,false,modules,true,shake);
+    assert.equal(p.ok,true,p.message);
+    assert.equal(p.output.includes(symbol('bytes')),!shake);
+    assert.ok(p.output.includes(symbol('other')));
+    if(shake)assert.match(p.output,/\\strlen\(/);
+    assert.deepEqual(execute(p.output),[[3,3],['abc']]);
+  }
+  const section=bridge.compile('module App; interface result; import Providers / Native Demo {bytes: ;}; implementation f = bytes: _; result = "abc" >> f;','php',host,false,modules,true,true);
+  assert.equal(section.ok,true,section.message);assert.ok(section.output.includes(symbol('bytes')));
+  const js=bridge.compile(src,'js',host,false,modules,true,true);
+  assert.equal(js.ok,true,js.message);assert.ok(js.output.includes(symbol('bytes')));
+  const missing=JSON.stringify({'Providers / Native Demo':mod.replace('JS expression: """x.length""", PHP expression: """strlen($x)"""','JS expression: """x.length"""')});
+  assert.equal(bridge.compile(src,'php',host,false,missing,true,true).ok,false);
+  assert.equal(bridge.compile(src,'php',null,false,modules,true,true).ok,false);
+});

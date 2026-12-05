@@ -25,11 +25,19 @@ private typedef Forward = {
 class Forwarders {
     public static function run(program:Array<Definition>,guards:ObjectMap<Dynamic,NumericGuard>,
         comparisons:ObjectMap<Dynamic,ScalarComparison>,matches:ObjectMap<Dynamic,Array<NativeCase>>,
-        presence:ObjectMap<Dynamic,Bool>):Void {
+        presence:ObjectMap<Dynamic,Bool>,?nativeCalls:ObjectMap<Dynamic,String>):Void {
         final forwards = new Map<String,Forward>();
         final compositions = new Map<String,Composition>();
         final externs = new Map<String,Bool>();
-        for (d in program) if (d.isExtern()) externs.set(d.selector(),true);
+        final nativeSelectors = new Map<String,String>();
+        for (d in program) if (d.isExtern()) {
+            externs.set(d.selector(),true);
+            // Recognize a complete, exact native expression, not a string
+            // template. No identifiers or snippets are substituted.
+            if (nativeCalls != null && d.parameters.length == 1 && d.externPhp != null &&
+                d.externPhp.expression && StringTools.trim(d.externPhp.code) == "strlen($" + mira.resolve.Mangle.name(d.parameters[0]) + ")")
+                nativeSelectors.set(d.selector(),"strlen");
+        }
         for (d in program) {
             if (!d.isFunction() || d.origin.file == null || d.modulePath == null ||
                 d.isAbstractContract || d.isExtern() || d.guiPrimitive || d.scalarValue != null ||
@@ -76,8 +84,8 @@ class Forwarders {
             }
             if (!cycle) resolved.set(selector,next);
         }
-        if (!resolved.keys().hasNext() && !compositions.keys().hasNext()) return;
-        final pass = new ForwarderPass(resolved,compositions,guards,comparisons,matches,presence);
+        if (!resolved.keys().hasNext() && !compositions.keys().hasNext() && !nativeSelectors.keys().hasNext()) return;
+        final pass = new ForwarderPass(resolved,compositions,guards,comparisons,matches,presence,nativeSelectors,nativeCalls);
         for (d in program) {
             if (d.body == null || d.isExtern() || d.isAbstractContract || d.guiPrimitive || d.scalarValue != null) continue;
             d.body = pass.walk(d.body,d.parameters);
@@ -104,14 +112,18 @@ private class ForwarderPass {
     final comparisons:ObjectMap<Dynamic,ScalarComparison>;
     final matches:ObjectMap<Dynamic,Array<NativeCase>>;
     final presence:ObjectMap<Dynamic,Bool>;
+    final nativeSelectors:Map<String,String>;
+    final nativeCalls:ObjectMap<Dynamic,String>;
 
-    public function new(forwards,compositions,guards,comparisons,matches,presence) {
+    public function new(forwards,compositions,guards,comparisons,matches,presence,nativeSelectors,nativeCalls) {
         this.forwards = forwards;
         this.compositions = compositions;
         this.guards = guards;
         this.comparisons = comparisons;
         this.matches = matches;
         this.presence = presence;
+        this.nativeSelectors = nativeSelectors;
+        this.nativeCalls = nativeCalls;
     }
 
     // Reading a bound lexical variable or literal cannot execute a host
@@ -181,6 +193,11 @@ private class ForwarderPass {
             carry(comparisons,expr,out);
             carry(matches,expr,out);
             carry(presence,expr,out);
+        }
+        if (nativeCalls != null) switch (out) {
+            case Call(selector,args) if (args.length == 1 && nativeSelectors.exists(selector)):
+                nativeCalls.set(out,nativeSelectors.get(selector));
+            default:
         }
         return out;
     }

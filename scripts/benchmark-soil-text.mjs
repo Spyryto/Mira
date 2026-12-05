@@ -13,17 +13,18 @@ const inputs=['Caffè 🎸','abc','','é🎸','Caffè 🎸🎸'];
 const warmups=2,samples=7,iterations=10000;
 
 const median=a=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)];
-export function compareSoilText(compiler,beforeCompiler=null,beforeRef=null){
+export function compareSoilText(compiler,beforeCompiler=null,beforeRef=null,nativeCompiler=null,nativeRef=null){
   const project=loadProject(resolve(root,'examples/soil-text-extern/mira.project.json'));
   const external=buildProject(compiler,project);
   const binding={'Services / Text':{provider:'Providers / Text Native'}};
   const legacy=buildProject(compiler,{...project,allowExterns:false,hosts:[JSON.parse(read('lib/text/host.json'))],targets:{js:[binding],php:[binding]}});
   const programs={legacy,extern:external,native:{js:read('scripts/soil-text-native.js'),php:read('scripts/soil-text-native.php')}};
   if(beforeCompiler)programs.externBeforeComposition=buildProject(beforeCompiler,project);
+  if(nativeCompiler)programs.externBeforeNative=buildProject(nativeCompiler,project);
   const kinds=Object.keys(programs);
   const order=i=>kinds.map((_,j)=>kinds[(i+j)%kinds.length]);
   const expected=inputs.map(value=>({points:Array.from(value).length,bytes:Buffer.byteLength(value),contains:value.includes('🎸'),starts:value.startsWith('Caffè'),ends:value.endsWith('🎸'),chars:Array.from(value),joined:value+'-ok',fits:true}));
-  const result={schemaVersion:2,scope:'Checked Text contract; same Mira app for host and extern, handwritten equivalent native reference; bytes exclude external adapters; mixed Text call (8 operations), no timing gates',environment:{node:process.version,platform:platform(),arch:arch(),cpu:cpus()[0]?.model??null,revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,compositionComparison:{status:beforeCompiler?'measured':'unavailable',ref:beforeRef},legacyAdapterBytes:{js:Buffer.byteLength(read('lib/text/text-host.js')),php:Buffer.byteLength(read('lib/text/text-host.php'))},targets:{}};
+  const result={schemaVersion:2,scope:'Checked Text contract; same Mira app for host and extern, handwritten equivalent native reference; bytes exclude external adapters; mixed Text call (8 operations), no timing gates',environment:{node:process.version,platform:platform(),arch:arch(),cpu:cpus()[0]?.model??null,revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,compositionComparison:{status:beforeCompiler?'measured':'unavailable',ref:beforeRef},nativeInlineComparison:{status:nativeCompiler?'measured':'unavailable',ref:nativeRef},legacyAdapterBytes:{js:Buffer.byteLength(read('lib/text/text-host.js')),php:Buffer.byteLength(read('lib/text/text-host.php'))},targets:{}};
   // Load the historical adapter and both generated programs in the same JS realm.
   // Avoid both cross-realm array prototypes in assertions and an asymmetric VM boundary in timings.
   const jsCtx={};new Function('globalThis','TextEncoder',read('lib/text/text-host.js'))(jsCtx,TextEncoder);
@@ -76,6 +77,15 @@ export function compareSoilText(compiler,beforeCompiler=null,beforeRef=null){
     for(const kind of kinds){rows[kind].relativeToNative=rows[kind].medianNs/rows.native.medianNs;rows[kind].callsPerSecond=Math.round(1e9/rows[kind].medianNs);}
     rows.extern.timeSavedPercent=100*(1-rows.extern.medianNs/rows.legacy.medianNs);
     rows.extern.speedup=rows.legacy.medianNs/rows.extern.medianNs;
+    if(nativeCompiler){
+      const marker='__miraModule_s_'+Buffer.from('Providers / Text Extern / raw bytes').toString('hex').toUpperCase();
+      rows.extern.rawBytesWrapper=programs.extern[target].includes(marker);
+      rows.externBeforeNative.rawBytesWrapper=programs.externBeforeNative[target].includes(marker);
+      assert.equal(rows.externBeforeNative.rawBytesWrapper,true);
+      assert.equal(rows.extern.rawBytesWrapper,target==='js');
+      if(target==='php')assert.ok(programs.extern.php.includes('\\strlen('));
+      else assert.equal(programs.extern.js,programs.externBeforeNative.js);
+    }
     if(beforeCompiler){
       const marker=selector=>'__miraModule_s_'+Buffer.from('Providers / Text Extern / '+selector).toString('hex').toUpperCase();
       rows.extern.compositionWrappers=['code points','characters of','utf8 bytes'].filter(s=>programs.extern[target].includes(marker(s)));

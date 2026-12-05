@@ -97,6 +97,14 @@ document ([Doc Block]) = [
     TableBlock: {caption: "Stesso Soil Text Extern, confronto controllato del pass (µs)", headers: ["Target", "Byte prima", "Byte dopo", "Tempo prima", "Tempo dopo", "Wrapper prima", "Wrapper dopo"], rows: text composition rows},
     Paragraph: "Il baseline usa la revisione 89b654b del compilatore; stessa libreria, progetto checked, Haxe, runner e campioni. Se la storia Git non è disponibile il baseline è indicato come n.d. Entrambe le funzioni native rimangono: la validazione Unicode non viene inlined o cancellata. Non si analizza il testo nativo, non si fa sostituzione di stringhe. I contatori riguardano le tre funzioni code points, characters of e utf8 bytes. I campioni originali sono in text-comparison.json."
   ]},
+  Section: {id: "native-inline", heading: "Inlining delle espressioni native: primo caso PHP", blocks: [
+    TableBlock: {caption: "Composizioni verificate, run 47571004830", headers: ["Target", "Prima (µs)", "Dopo (µs)", "Nativo (µs)", "Byte prima", "Byte dopo"], rows: [["JS", "1,375", "1,373", "1,378", "5968", "5500"], ["PHP", "11,147", "10,351", "10,985", "6257", "5783"]]},
+    Paragraph: "CI 5/5 verde. Il divario PHP rispetto al riferimento scritto a mano è -5,8% in tempo per questo carico, non un risultato universale. JS equivalente entro la variabilità. I tre wrapper di composizione spariscono.",
+    Code: "raw bytes: value (Text) -> Number = extern {\n  JS expression: \"new TextEncoder().encode(value).length\",\n  PHP expression: \"strlen($value)\"\n};",
+    Paragraph: "Il pass checked con tree shaking riconosce in PHP soltanto l'espressione esatta strlen($parametro). Il compilatore registra una prova di emissione per la Call; emette il builtin assoluto con l'argomento valutato una volta e conserva le guardie. La reachability ignora soltanto queste chiamate già specializzate; le section mantengono la definizione. Niente sostituzione testuale, niente nuova sintassi. JS e gli altri frammenti restano funzioni native.",
+    TableBlock: {caption: "Confronto controllato prima e dopo strlen diretto (µs)", headers: ["Target", "Byte prima", "Byte dopo", "Tempo prima", "Tempo dopo", "Wrapper prima", "Wrapper dopo"], rows: text native inline rows},
+    Paragraph: "Baseline 6b10a57, stessa libreria e runner. Le verifiche mantengono errori Unicode e lista e controllano l'eliminazione effettiva del wrapper raw bytes in PHP. I tempi non sono un gate."
+  ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
     Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
   ]}

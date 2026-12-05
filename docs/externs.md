@@ -67,3 +67,8 @@ al JIT senza profiling. I byte totali JS sono 4348/5968/1111 e PHP
 4929/6257/1492 (host/extern/nativo). Il riferimento misura questo
 programma equivalente, non un limite teorico né l'intera Soil.
 [Grafici e JSON verificati](https://spyryto.github.io/Mira-Preview/revisions/pr-302/8d4b228a2f0c761dc9e7436a1def924139130db3-47546943633/docs/externs/).
+
+
+### Composizioni e primo builtin inline
+
+[Run 47571004830 verificato](https://spyryto.github.io/Mira-Preview/revisions/pr-305/6b10a575a7c9375f58e2038cb5823464818242d9-47571004830/docs/externs/): JS 1375 → 1373 ns, PHP 11147 → 10351 ns; nativo 1378/10985 ns; byte 5968 → 5500 e 6257 → 5783. Tre wrapper eliminati; CI 5/5 verde. Nel nuovo incremento solo la forma PHP expression esatta strlen($parametro) può essere emessa direttamente, con checked e tree shaking. Nessuna sostituzione arbitraria del sorgente, nessuna nuova sintassi; la validazione resta. Section, root e altre forme conservano la definizione. JS non cambia. Il nuovo confronto controllato è da validare.
