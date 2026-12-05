@@ -3381,3 +3381,43 @@ test('checked closed-world forwarders preserve effects, sections and provider ho
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('checked forwarding recognizes host callable applications, preserves late dispatch and scoped capability',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-forward-callable-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({callables:['native tick','replace native'],types:{
+      'native tick':{parameters:['Number'],result:'Number'},
+      'replace native':{parameters:['Number'],result:'Number'}
+    },scopes:{'native tick':['Helpers']}}));
+    writeFileSync(join(dir,'Helpers.mira'),'module Helpers; interface pass: ; again: ; implementation pass: n = native tick n; again: n = pass: n;');
+    const m=selector=>'__miraModule_s_'+Buffer.from('Helpers / '+selector).toString('hex').toUpperCase();
+    const result='__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase();
+    const simple='module App; interface result; implementation import Helpers {again: ;}; read: n (Number) = again: n; result = [(again: 2),(read: 3)];';
+    const effectful='module App; interface result; implementation import Helpers {pass: ;}; result = pass: (replace native 5);';
+    function build(source,target,shake){
+      writeFileSync(input,source);
+      return spawnSync('node',['dist/mira.cjs',input,target,'--checked','--host',host,...(shake?['--tree-shake']:[])],{encoding:'utf8'});
+    }
+    for(const target of ['js','php']){
+      const execute=code=>{
+        const js='const events=[];const __miraHost={"native tick":x=>(events.push("old"),x), "replace native":x=>{events.push("replace");__miraHost["native tick"]=y=>(events.push("new"),y+10);return x;}};\n'+code+'\nconsole.log(JSON.stringify(['+result+',events]));';
+        const php=code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);$events=[];$GLOBALS["__miraHost"]=["native tick"=>function($x)use(&$events){$events[]="old";return $x;},"replace native"=>function($x)use(&$events){$events[]="replace";$GLOBALS["__miraHost"]["native tick"]=function($y)use(&$events){$events[]="new";return $y+10;};return $x;}];')+'\necho json_encode([$'+result+',$events]);';
+        const r=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',target==='js'?js:php],{encoding:'utf8'});
+        assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+      };
+      for(const shake of [false,true]){
+        const a=build(simple,target,shake);assert.equal(a.status,0,a.stderr);
+        if(shake){assert.ok(!a.stdout.includes(m('pass'))&&!a.stdout.includes(m('again')),a.stdout);}
+        else assert.ok(a.stdout.includes(m('pass'))&&a.stdout.includes(m('again')));
+        assert.deepEqual(execute(a.stdout),[[2,3],['old','old']]);
+        const b=build(effectful,target,shake);assert.equal(b.status,0,b.stderr);
+        assert.ok(b.stdout.includes(m('pass')));
+        assert.deepEqual(execute(b.stdout),[15,['replace','new']]);
+        const bad=build('module App; result = native tick 3;',target,shake);
+        assert.notEqual(bad.status,0,'Optimization must not grant source-level access to scoped native capabilities');
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

@@ -11,6 +11,7 @@ import mira.types.NativeVariants.NativeCase;
 private typedef Forward = {
     final selector:String;
     final host:Bool;
+    final callable:Bool;
 }
 
 // Closed-world, checked, post-inference specialization. Only exact
@@ -27,10 +28,15 @@ class Forwarders {
                 d.body == null || guards.exists(d.body)) continue;
             final candidate:Null<Forward> = switch (d.body) {
                 case HostCall(selector,args) if (exact(args,d.parameters,guards)):
-                    {selector:selector,host:true};
+                    {selector:selector,host:true,callable:false};
+                case Apply(callee,arg) if (arg != null && !guards.exists(callee) && exact([arg],d.parameters,guards)):
+                    switch (callee) {
+                        case HostRef(name): {selector:name,host:true,callable:true};
+                        default: null;
+                    };
                 case Call(selector,args) if (selector != d.selector() &&
                     Symbols.nativeSelectors().indexOf(selector) < 0 && exact(args,d.parameters,guards)):
-                    {selector:selector,host:false};
+                    {selector:selector,host:false,callable:false};
                 default: null;
             };
             if (candidate != null) forwards.set(d.selector(),candidate);
@@ -111,7 +117,8 @@ private class ForwarderPass {
                 final forwarded = forwards.get(selector);
                 final rewritten = ws(args);
                 if (forwarded != null && !Lambda.exists(args,a -> !stable(a,locals)))
-                    forwarded.host ? HostCall(forwarded.selector,rewritten) : Call(forwarded.selector,rewritten);
+                    forwarded.callable ? Apply(HostRef(forwarded.selector),rewritten[0]) :
+                        forwarded.host ? HostCall(forwarded.selector,rewritten) : Call(forwarded.selector,rewritten);
                 else Call(selector,rewritten);
             case HostCall(selector,args): HostCall(selector,ws(args));
             case Section(selector,args): Section(selector,ws(args));

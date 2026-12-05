@@ -41,6 +41,13 @@ result = {
   for(const target of ['js','php']){
     const out=bridge.compile(source,target,manifest,false,modules,true,true,bindings);
     assert.equal(out.ok,true,out.message);
+    // Real provider callable forwarding: the two primitive wrappers are
+    // unused after specialization, including calls inside fits utf8.
+    const providerSymbol=selector=>'__miraModule_s_'+Buffer.from('Providers / Text Native / '+selector).toString('hex').toUpperCase();
+    for(const selector of ['valid scalar text','utf8 bytes'])
+      assert.ok(!out.output.includes(providerSymbol(selector)),selector+' must not retain an unused forwarding function');
+    assert.match(out.output,/native valid scalar text/);
+    assert.match(out.output,/native utf8 bytes/);
     const name='__miraModule_v_417070202F20726573756C74';
     if(target==='js'){
       const value=new Function('__miraHost',out.output+'\nreturn '+name+';')(ctx.MiraTextHost);

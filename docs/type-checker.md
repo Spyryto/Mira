@@ -1654,3 +1654,8 @@ non più raggiungibili. Nessuna autorizzazione host aggiuntiva: si
 riutilizzano i binding risolti e verificati nel modulo originario.
 Il benchmark Storage include una variante prima del pass e richiede
 una differenza negli hash, nessuna soglia temporale. CI da verificare.
+
+
+### Inoltri di callable host
+
+La prima CI del pass (dd87880, run Studio 47570024486) ha fallito il controllo dogfood: hash Storage JS identico al baseline. Le primitive Text più usate, valid scalar text e utf8 bytes, sono callable host (Apply(HostRef, argument)), non HostCall di un selettore. Forwarders ora riconosce questa forma, preserva l'Apply e risolve le catene verso il callable. Gli argomenti devono comunque essere lessicali o letterali privi di guardie. I test verificano il provider reale, la sostituzione del callable durante un argomento con effetti (il dispatch deve restare successivo), e il rifiuto di accesso diretto dal sorgente di un modulo non autorizzato. Il test Storage resta obbligatorio. Nuova CI da verificare.
