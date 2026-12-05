@@ -73,7 +73,16 @@ test('Mira Docs Soil is indexed and available offline',()=>{
 test('Soil Storage benchmark publishes real samples and medians without timing gates',()=>{
   const report=JSON.parse(read('dist/studio/docs/soil/storage-benchmark.json'));
   assert.equal(report.status,'measured');
+  assert.equal(report.schemaVersion,2);
   assert.equal(report.workload.repetitions,7);
+  const c=report.compilerComparison;
+  assert.ok(['measured','unavailable'].includes(c.status));
+  if(process.env.MIRA_REQUIRE_STORAGE_BASELINES==='true')assert.equal(c.status,'measured',c.reason);
+  if(c.status==='measured')assert.ok(c.variants.includes('soilBeforeFields')&&c.variants.includes('soilBeforeMatch'));
+  else assert.match(c.reason,/Git history/);
+  for(const target of ['js','php'])for(const kind of c.variants){
+    const m=c.emitted[target][kind];assert.ok(m.bytes>0&&m.handlerReferences>=0&&m.fieldGuardSites>=0);
+  }
   assert.equal(report.workload.warmups,2);
   assert.equal(report.targets.js.status,'measured');
   for(const target of Object.values(report.targets)){
@@ -81,7 +90,7 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
     if(target.status==='unavailable'){assert.equal(target.reason,'PHP executable not found');continue;}
     assert.equal(target.status,'measured');
     for(const scenario of report.workload.scenarios){
-      for(const kind of ['legacy','soil']){
+      for(const kind of c.variants){
         const row=target.scenarios[scenario.id][kind];
         assert.equal(row.samples.length,7);
         assert.ok(row.samples.every(n=>Number.isFinite(n)&&n>=0));
@@ -91,5 +100,6 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
   }
   const page=read('dist/studio/docs/soil/index.html');
   assert.match(page,/Benchmark Storage Safe/);
+  assert.match(page,/confronto controllato delle ottimizzazioni compiler/);
   assert.match(page,/storage-benchmark.json/);
 });

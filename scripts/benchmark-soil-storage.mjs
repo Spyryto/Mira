@@ -7,6 +7,7 @@ import {tmpdir,platform,arch,cpus} from 'node:os';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {loadProject,buildProject} from './project.mjs';
+import {storageCompilerBaselines} from './storage-compiler-baselines.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=path=>readFileSync(resolve(root,path),'utf8');
@@ -25,7 +26,7 @@ const summarize=samples=>({samples,medianNs:Math.round(median(samples))});
 const source='module App; interface result; import Services / Storage Safe {try read text: ; try save text: for: ; try remove text: ;}; implementation result = {read: {key | try read text: key}, save: {value,key | try save text: value, for: key}, remove: {key | try remove text: key}};';
 const name='__miraModule_v_417070202F20726573756C74';
 
-function compiled(compiler){
+function compiled(compiler,baselines){
   const project=loadProject(resolve(root,'examples/soil-storage/mira.project.json'));
   const soil=buildProject(compiler,{...project,source});
   const programs={soil:{js:soil.js,php:soil.php},legacy:{}};
@@ -36,19 +37,23 @@ function compiled(compiler){
     assert.equal(out.ok,true,out.message);
     programs.legacy[target]=out.output;
   }
+  for(const [kind,baseline] of Object.entries(baselines.compilers)){
+    const data=buildProject(baseline,{...project,source});
+    programs[kind]={js:data.js,php:data.php};
+  }
   return programs;
 }
 function jsRunner(code,kind){
-  const ctx={TextEncoder};
+  const ctx={};
   for(const path of ['lib/text/text-host.js','lib/storage/storage-host.js','lib/storage/soil-storage-host.js'])
-    runInNewContext(read(path),ctx);
+    new Function('globalThis','TextEncoder',read(path))(ctx,TextEncoder);
   const map=new Map();let calls=0;
   const storage={
     getItem:k=>{calls++;return map.get(k)??null;},
     setItem:(k,v)=>{calls++;map.set(k,v);},
     removeItem:k=>{calls++;map.delete(k);}
   };
-  const host={...ctx.MiraTextHost,...(kind==='soil'?ctx.MiraSoilStorageHost:ctx.MiraStorageHost).browser(storage,'bench')};
+  const host={...ctx.MiraTextHost,...(kind==='legacy'?ctx.MiraStorageHost:ctx.MiraSoilStorageHost).browser(storage,'bench')};
   const p=new Function('__miraHost',code+'\nreturn '+name+';')(host);
   return scenario=>{
     const count=scenario.js,value=scenario.id==='large'?large:small;
@@ -70,7 +75,7 @@ function jsRunner(code,kind){
   };
 }
 
-function phpSamples(programs,dir){
+function phpSamples(programs,dir,kinds){
   const version=spawnSync('php',['-r','echo PHP_VERSION;'],{encoding:'utf8'});
   if(version.error?.code==='ENOENT')return {status:'unavailable',reason:'PHP executable not found'};
   assert.equal(version.status,0,version.stderr||String(version.error??''));
@@ -81,16 +86,16 @@ function phpSamples(programs,dir){
   // Separate PHP processes avoid colliding generated module symbols.
   // Alternate process order for each paired repetition.
   const paths={};
-  for(const kind of ['legacy','soil']){
+  for(const kind of kinds){
     const program=resolve(dir,kind+'.php');writeFileSync(program,programs[kind].php);
     const files=resolve(dir,kind);mkdirSync(files);
     paths[kind]={program,files};
   }
-  const collected=Object.fromEntries(scenarios.map(s=>[s.id,{legacy:[],soil:[]}]));
+  const collected=Object.fromEntries(scenarios.map(s=>[s.id,Object.fromEntries(kinds.map(k=>[k,[]]))]));
   for(let i=0;i<repetitions;i++){
-    for(const kind of i%2?['soil','legacy']:['legacy','soil']){
+    for(const kind of rotate(kinds,i)){
       const {program,files}=paths[kind];
-      const run=spawnSync('php',[runner,resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),program,files,kind,JSON.stringify(scenarios),String(warmups)],{encoding:'utf8',timeout:30000});
+      const run=spawnSync('php',[runner,resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),program,files,kind==='legacy'?'legacy':'soil',JSON.stringify(scenarios),String(warmups)],{encoding:'utf8',timeout:30000});
       assert.equal(run.status,0,run.stderr||String(run.error??''));
       const samples=JSON.parse(run.stdout);
       for(const scenario of scenarios){
@@ -105,25 +110,32 @@ function phpSamples(programs,dir){
   return result;
 }
 
+const rotate=(kinds,i)=>kinds.map((_,j)=>kinds[(i+j)%kinds.length]);
 export function benchmarkSoilStorage(compiler){
-  const programs=compiled(compiler);
-  const runners=Object.fromEntries(['legacy','soil'].map(k=>[k,jsRunner(programs[k].js,k)]));
+  const baselines=storageCompilerBaselines();
+  const programs=compiled(compiler,baselines);
+  const kinds=Object.keys(programs);
+  const runners=Object.fromEntries(kinds.map(k=>[k,jsRunner(programs[k].js,k)]));
   const js={status:'measured',runtime:process.version,scenarios:{}};
   for(const scenario of scenarios){
-    const samples={legacy:[],soil:[]};
+    const samples=Object.fromEntries(kinds.map(k=>[k,[]]));
     for(let i=0;i<warmups+repetitions;i++){
-      for(const kind of i%2?['soil','legacy']:['legacy','soil']){
+      for(const kind of rotate(kinds,i)){
         const ns=runners[kind](scenario);
         if(i>=warmups)samples[kind].push(ns);
       }
     }
-    js.scenarios[scenario.id]=Object.fromEntries(['legacy','soil'].map(k=>[k,summarize(samples[k])]));
+    js.scenarios[scenario.id]=Object.fromEntries(kinds.map(k=>[k,summarize(samples[k])]));
   }
   const dir=mkdtempSync(resolve(tmpdir(),'mira-soil-bench-'));
   let php;
-  try{php=phpSamples(programs,dir);}finally{rmSync(dir,{recursive:true,force:true});}
+  try{php=phpSamples(programs,dir,kinds);}finally{rmSync(dir,{recursive:true,force:true});}
   const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'});
-  return {schemaVersion:1,status:'measured',revision:revision.status===0?revision.stdout.trim():null,runId:process.env.GITHUB_RUN_ID||null,
+  const emitted=Object.fromEntries(['js','php'].map(target=>[target,Object.fromEntries(kinds.map(kind=>{
+    const code=programs[kind][target];
+    return [kind,{bytes:Buffer.byteLength(code),handlerReferences:(code.match(/__miraMatchHandler/g)||[]).length,fieldGuardSites:(code.match(/Missing record field:/g)||[]).length}];
+  }))]));
+  return {schemaVersion:2,status:'measured',compilerComparison:{status:baselines.status,reason:baselines.reason??null,refs:baselines.refs,variants:kinds,emitted},revision:revision.status===0?revision.stdout.trim():null,runId:process.env.GITHUB_RUN_ID||null,
     environment:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model||null},
     workload:{warmups,repetitions,scenarios,key,invalidKey:invalid},targets:{js,php},
     limitations:[
@@ -132,6 +144,8 @@ export function benchmarkSoilStorage(compiler){
       'Invalid-key workload performs no storage operations; includes boundary/Result costs, not a pure isolated policy function.',
       'Each valid cycle includes save, read, remove and success checks. Times are per cycle, not per single I/O.',
       'Compilation, program setup and process startup excluded; PHP warms up inside each sample process.',
+      'All variants share current library sources, host adapters, checked settings and Haxe. Only the two pinned compiler files are substituted; these are not full historical builds.',
+      'Handler references count generated identifiers, not runtime allocations. Field guard sites count emitted missing-field diagnostics, not executed guards.',
       'No timing gates, no claim of general performance or mobile-device results.'
     ]};
 }
