@@ -85,6 +85,11 @@ document ([Doc Block]) = [
     Code: "valid day count: count =\n  (safe integer: count) AND ((absolute value: count) <= 3652058);",
     Paragraph: "Candidato per Date Safe: il conteggio civile massimo è già definito dal servizio Date. Non è ancora una migrazione del consumer. Round e range restano aperti; il segno di zero e int/float PHP non sono parte del contratto portabile. Nessuna misura temporale ancora disponibile."
   ]},
+  Section: {id: "date-safe", heading: "Soil Date Safe", blocks: [
+    Paragraph: "Primo consumer sperimentale di Number. Il nuovo provider usa il limite dei giorni civili in Mira e riusa Date Native per costruzione e aritmetica. Il provider storico e i binding dei consumer restano invariati.",
+    Code: "valid day count: count =\n  (safe integer: count) AND ((absolute value: count) <= 3652058);",
+    Paragraph: "Il conteggio invalido non invoca la capability di somma; una data invalida mantiene precedenza sull'errore del conteggio. Sul percorso valido restano i controlli nativi difensivi. Gli esiti Result e la rappresentazione Date sono identici al contratto precedente. I test confrontano entrambi i provider; non abbiamo ancora un benchmark temporale."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
