@@ -19,8 +19,13 @@ document ([Doc Block]) = [
     Code: "{\"allowExterns\":true}",
     Paragraph: "Gli esempi sono statici e non eseguibili in questa pagina. Il sistema host dinamico rimane per le dipendenze iniettate. Non si autorizza automaticamente il codice nativo nelle UI di Studio."
   ]},
+  Section: {id: "soil-text", heading: "Primo provider Soil Text", blocks: [
+    Paragraph: "Providers / Text Extern implementa il contratto Text senza la tabella host. Le funzioni primitive usano extern, la composizione e le decisioni restano in Mira. Le validazioni Unicode e le verifiche di lista rimangono. Il provider storico resta disponibile.",
+    Code: "raw bytes: value (Text) -> Number = extern {\n  JS expression: \"new TextEncoder().encode(value).length\",\n  PHP expression: \"strlen($value)\"\n};",
+    Paragraph: "Il progetto di prova abilita esplicitamente allowExterns. La build confronta i due provider sullo stesso sorgente checked: byte emessi e sette campioni di un carico misto Text, dopo riscaldamento. Il JSON collegato in fondo contiene le misure effettive. Non è un confronto dell’ingombro complessivo e non impone soglie temporali. Nessun editor non fidato abilita gli extern."
+  ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
-    Paragraph: "Binding dei progetti, editor e diagnostica native, migrazione di un provider Soil reale e benchmark. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
+    Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
   ]}
 ];
 result = render checked document: document;

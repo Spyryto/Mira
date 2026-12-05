@@ -29,3 +29,7 @@ Si riusano firme, risoluzione dei selettori, moduli, provider e tree shaking. Og
 Da verificare in CI. Prossimi incrementi: ergonomia dei delimitatori, integrazione con manifest di progetto e provider reali, misura su Soil Text/Storage, eventuale emissione diretta per espressioni con ordine/numero di valutazioni preservati. La forma prefissa `extern nome: ...` del primo prototipo è sostituita, senza alias di compatibilità.
 
 La pagina Mira Docs → Native extern usa il renderer statico; nessun esempio di codice nativo è eseguibile nel browser da quella pagina.
+
+## Primo provider reale: Soil Text
+
+Il progetto examples/soil-text-extern usa `allowExterns: true` nel proprio manifest fidato (non nella lista dei manifest capability). Providers / Text Extern implementa il contratto Text con chiamate native e composizione Mira; il provider host precedente resta per confronto e applicazioni non fidate. La build pubblica text-comparison.json, con byte di codice emesso e mediane su un carico misto. I due programmi usano la stessa entry e tree shaking. Nessuna promessa di speedup prima della CI. Non viene abilitato il codice nativo negli editor.

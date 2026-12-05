@@ -43,3 +43,7 @@ e PCRE standard, non mbstring. Il ritorno del conteggio è Number.
 Le prime tre operazioni riusano API native; la quarta è una normale funzione Mira che compone le prime due. Il limite è inclusivo e viene confrontato come Number, senza arrotondamento; non definisce da solo una policy Storage. La validazione rifiuta surrogate isolate in JS e UTF-8 invalido in PHP; gli input esterni restano non fidati. JS usa TextEncoder, PHP strlen sul testo verificato. PHP richiede almeno 8.1 per array_is_list nel join. Nessun nuovo builtin o sintassi; provider e manifest esistenti estesi. Le vecchie firme rimangono invariate. La migrazione di Storage, inclusi namespace, grammatica delle chiavi ed errori I/O, è un incremento successivo.
 
 `characters of:` restituisce una lista di punti di codice Unicode come Text (non grafemi; lista vuota per testo vuoto). Riusa Array.from e preg_split sul testo validato.
+
+## Provider sperimentale extern
+
+`Providers / Text Extern` è selezionato dal progetto fidato `examples/soil-text-extern`. Le validazioni scalar Unicode e lista sono conservate, le API native sono dichiarate nel sorgente Mira. `fits utf8` rimane composizione Mira. Il provider storico resta disponibile; il confronto in Mira Docs Native extern è generato in build. ASCII span è incluso per il contratto ampliato nella PR #297, quando integrato. Nessuna modifica ai binding dei consumer esistenti.
