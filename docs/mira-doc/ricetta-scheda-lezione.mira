@@ -1,0 +1,11 @@
+# Ricetta pratica: problema, programma completo, spiegazione, esperimento e limiti.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "import \"lib/gui.mira\";\nlesson view: model = column: [\n  title: \"Scheda lezione\",\n  text input: \"Allievo\", value: (model ~ student),\n    update: {old, entered | update: old, with: {student: entered}},\n  row: [\n    button: \"-1 ora\", update: {old |\n      update: old, with: {hours: (if (old ~ hours > 1) then (old ~ hours - 1) else 1)}\n    },\n    text: (model ~ hours),\n    button: \"+1 ora\", update: {old | update: old, with: {hours: (old ~ hours + 1)}}\n  ],\n  checkbox: \"Pagato\", checked: (model ~ paid),\n    update: {old, checked | update: old, with: {paid: checked}},\n  text: \"Compenso in euro (30 / ora)\",\n  text: (model ~ hours * 30),\n  text: (if (model ~ paid) then \"Saldato\" else \"Da saldare\")\n];\nrender (state: {student: \"Ada\", hours: 2, paid: false}, view: (lesson view: _));", gui: true}, expected: ""};
+document ([Doc Block]) = [
+  Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Vuoi una piccola scheda di inserimento lezioni che aggiorni automaticamente il compenso quando cambiano le ore."]},
+  Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "Il modello è un record con allievo, ore e pagamento. Ogni callback restituisce un record aggiornato con update:with:. Il totale non fa parte dello stato: è una quantità derivata, calcolata dalla view. Il decremento impedisce di scendere sotto un'ora. Il renderer ricalcola la vista dopo gli eventi."]},
+  Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Apri la GUI: il compenso è 60. Premi +1 ora: diventa 90. Seleziona Pagato: appare Saldato. Cambia il nome dell'allievo e controlla che gli altri campi restino invariati."]},
+  Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "Questa scheda conserva lo stato solo durante l'esecuzione corrente. Non salva dati su disco o server. Chiudendo e rieseguendo riparte dal modello iniziale."]}
+];
+result = {document: (render checked document: document), examples: [recipe]};

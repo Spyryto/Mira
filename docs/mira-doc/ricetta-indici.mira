@@ -1,0 +1,11 @@
+# Ricetta pratica: problema, programma completo, spiegazione, esperimento e limiti.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "lessons = [{status:\"paid\",hours:2},{status:\"unpaid\",hours:1},{status:\"paid\",hours:3}];\nlookup = index: lessons, by: {item | item ~ status};\nresult = {paid: (\"paid\" >> lookup), unpaid: (\"unpaid\" >> lookup), unknown: (\"unknown\" >> lookup)};", gui: false}, expected: "{\"paid\":[{\"status\":\"paid\",\"hours\":2},{\"status\":\"paid\",\"hours\":3}],\"unpaid\":[{\"status\":\"unpaid\",\"hours\":1}],\"unknown\":[]}"};
+document ([Doc Block]) = [
+  Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Vuoi consultare più volte i record associati a una categoria, senza riscrivere ogni volta il filtro."]},
+  Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "index:by: costruisce un indice a partire da una lista e da una funzione che ricava una chiave Text. Il risultato è una funzione: la chiave viene passata con >> e ottieni gli elementi corrispondenti nell'ordine originale. Una chiave assente restituisce una lista vuota."]},
+  Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Aggiungi una lezione con status unpaid, quindi esegui. Controlla che il gruppo unpaid contenga due elementi. Cerca poi una chiave nuova."]},
+  Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "L'indice è di sola lettura e fotografa la lista da cui viene costruito. Se la lista cambia, ricostruiscilo. Non è un database e non offre aggiornamento incrementale."]}
+];
+result = {document: (render checked document: document), examples: [recipe]};

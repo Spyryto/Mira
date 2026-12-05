@@ -28,3 +28,5 @@
 ## Learning documentation priority
 
 - Prioritize guides, tutorials, practical examples and task-oriented reference in Mira Doc over history and compiler internals. Use checked Mira source for lesson content; compile every embedded example for JS/PHP, validate exact rendered source and expected console result during the build. Keep the existing technical documents available as secondary material. No untested language features in beginner lessons.
+
+- Cookbook recipes are independent, problem-oriented Mira Doc pages: problem, complete editable solution, explanation, concrete experiment and limits. Use the same checked build and browser/offline tests as the course; do not introduce a parallel rendering pipeline. Keep course and Cookbook navigation prominent.

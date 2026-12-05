@@ -1,0 +1,11 @@
+# Ricetta pratica: problema, programma completo, spiegazione, esperimento e limiti.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "lessons = [\n  {hours: 2, rate: 30, paid: true},\n  {hours: 3, rate: 30, paid: false}\n];\nfee: lesson = lesson ~ hours * lesson ~ rate;\ntotal = fold: lessons, with: {sum, item | sum + (fee: item)}, from: 0;\nunpaid = select: lessons, if: {item | NOT (item ~ paid)};\noutstanding = fold: unpaid, with: {sum, item | sum + (fee: item)}, from: 0;\nresult = {total: total, outstanding: outstanding};", gui: false}, expected: "{\"total\":150,\"outstanding\":90}"};
+document ([Doc Block]) = [
+  Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Hai una lista di lezioni con durata, tariffa e stato del pagamento. Vuoi conoscere il totale maturato e la parte da incassare, senza tenere due contatori modificabili."]},
+  Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "fee calcola il compenso di una lezione. fold somma i compensi, mentre select costruisce la lista delle sole lezioni non pagate. La seconda riduzione riusa la stessa funzione: non c'è una formula duplicata. Con zero lezioni, l'accumulatore iniziale resta 0."]},
+  Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Premi Esegui: total vale 150 e outstanding vale 90. Segna pagata la seconda lezione; il totale resta 150 e il saldo scende a 0."]},
+  Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "Gli importi sono Number. Per contabilità reale definisci una politica esplicita di arrotondamento, oppure rappresenta gli importi in centesimi interi."]}
+];
+result = {document: (render checked document: document), examples: [recipe]};

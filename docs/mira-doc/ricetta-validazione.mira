@@ -1,0 +1,11 @@
+# Ricetta pratica: problema, programma completo, spiegazione, esperimento e limiti.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "hours = [2, 1, 3];\nnot empty = (length of: hours) > 0;\nvalid hours = all: hours, satisfy: (_ > 0);\nhas long lesson = any: hours, satisfies: (_ > 2);\nresult = {valid: (not empty AND valid hours), long lesson: has long lesson};", gui: false}, expected: "{\"valid\":true,\"long lesson\":true}"};
+document ([Doc Block]) = [
+  Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Prima di calcolare un riepilogo, vuoi controllare che ci sia almeno una lezione e che tutte le durate siano positive. Vuoi anche sapere se esiste una lezione più lunga di due ore."]},
+  Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "length of: conta gli elementi. all:satisfy: verifica che il predicato sia vero per tutti; any:satisfies: verifica che sia vero almeno per uno. Entrambe interrompono la visita appena hanno un esito decisivo. Per una lista vuota all è true, perciò la verifica di non-vuotezza è separata."]},
+  Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Sostituisci 1 con 0: valid diventa false. Sostituisci 3 con 2: long lesson diventa false. Ripristina e prova una lista vuota (se occorre annota hours con [Number])."]},
+  Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "Questa è una validazione del contenuto di una lista già tipizzata, non un parser per dati provenienti da input testuali o servizi esterni."]}
+];
+result = {document: (render checked document: document), examples: [recipe]};

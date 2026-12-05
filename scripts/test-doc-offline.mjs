@@ -40,6 +40,11 @@ try{
  for(const path of ['docs/index.html','docs/mira-doc/index.html','docs/mira-doc/island-checkpoint.js','docs/mira-doc/island-note.js','docs/mira-doc/island-benchmark.json','docs/evolution/data.json','ui-host.js','persistent-state.js','typed-data.js'])assert.ok(cacheInfo.assets.includes(prefix+path),path);
  await context.setOffline(true);
  const before=networkRequests;
+ await page.goto(origin+'docs/mira-doc/cookbook.html');
+ await page.getByRole('link',{name:'Calcolare compensi e saldo da incassare'}).click();
+ const recipe=page.locator('[data-doc-example="console"]');
+ await recipe.getByRole('button',{name:'Esegui'}).click();
+ await recipe.locator('[data-example-output]').filter({hasText:/"outstanding": 90/}).waitFor();
  await page.goto(origin+'docs/mira-doc/learn.html');
  await page.getByRole('link',{name:'1. Primi passi con Mira'}).click();
  const lessonExample=page.locator('[data-doc-example="console"]').first();

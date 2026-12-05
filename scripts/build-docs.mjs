@@ -203,8 +203,41 @@ const learning=[
     "descrizione": "Installazione SDK, esecuzione JS/PHP e pubblicazione di una GUI."
   }
 ];
+const cookbook=[
+  {
+    "id": "ricetta-compensi",
+    "titolo": "Calcolare compensi e saldo da incassare",
+    "descrizione": "Filtrare e sommare un registro senza modificare i dati originali."
+  },
+  {
+    "id": "ricetta-liste",
+    "titolo": "Aggiungere e rimuovere elementi per ID",
+    "descrizione": "Costruire nuove liste, conservando quella precedente."
+  },
+  {
+    "id": "ricetta-indici",
+    "titolo": "Raggruppare record e ritrovarli per chiave",
+    "descrizione": "Creare una funzione di ricerca riutilizzabile con index:by:."
+  },
+  {
+    "id": "ricetta-validazione",
+    "titolo": "Controllare una lista prima di elaborarla",
+    "descrizione": "Verificare requisiti globali con length of:, any: e all:."
+  },
+  {
+    "id": "ricetta-scheda-lezione",
+    "titolo": "Costruire una scheda con totale aggiornato",
+    "descrizione": "Collegare input, pulsanti e checkbox a un unico modello."
+  },
+  {
+    "id": "ricetta-identita-gui",
+    "titolo": "Riordinare una GUI senza perdere lo stato locale",
+    "descrizione": "Identità stabile dei componenti con each:identified by:view:."
+  }
+];
 const learningAssets=[];
-for(const [position,entry] of learning.entries()){
+function publishLearningPages(entries,{indexFile,indexTitle,eyebrow,indexIntro,otherLinks}){
+for(const [position,entry] of entries.entries()){
  const file=entry.id+'.mira';
  const source=readFileSync(resolve(root,'docs/mira-doc',file),'utf8');
  const js=usageContext.MiraStudioCompiler.compile(source,'js',docStaticManifest,false,staticModules,true);
@@ -228,21 +261,33 @@ for(const [position,entry] of learning.entries()){
    }
   }
  }
- const neighbors='<nav aria-label="Percorso didattico">'+(position?link(learning[position-1].id+'.html','← '+learning[position-1].titolo):'')+' '+link('learn.html','Indice del corso')+' '+(position+1<learning.length?link(learning[position+1].id+'.html',learning[position+1].titolo+' →'):'')+'</nav>';
- const page=html(entry.titolo,'<p class="eyebrow">MIRA / IMPARA</p><h1>'+esc(entry.titolo)+'</h1><h2>'+esc(entry.descrizione)+'</h2>'+lesson.document.html+neighbors,'../style.css',link('learn.html','Impara Mira')+' '+link('../','Documentazione')+' '+link(file,'Sorgente Mira Doc'),lesson.examples.length?'<script src="../../ui-host.js" defer></script><script src="example-chrome.js" defer></script><script src="examples.js" defer></script>':'').replace('</head>','<link rel="stylesheet" href="../../atelier-tokens.css"><link rel="stylesheet" href="../../mira-atelier.css"><link rel="stylesheet" href="examples.css"></head>');
+ const neighbors='<nav aria-label="Navigazione della raccolta">'+(position?link(entries[position-1].id+'.html','← '+entries[position-1].titolo):'')+' '+link(indexFile,indexTitle)+' '+(position+1<entries.length?link(entries[position+1].id+'.html',entries[position+1].titolo+' →'):'')+'</nav>';
+ const page=html(entry.titolo,'<p class="eyebrow">'+esc(eyebrow)+'</p><h1>'+esc(entry.titolo)+'</h1><h2>'+esc(entry.descrizione)+'</h2>'+lesson.document.html+neighbors,'../style.css',link(indexFile,indexTitle)+' '+link('../','Documentazione')+' '+link(file,'Sorgente Mira Doc'),lesson.examples.length?'<script src="../../ui-host.js" defer></script><script src="example-chrome.js" defer></script><script src="examples.js" defer></script>':'').replace('</head>','<link rel="stylesheet" href="../../atelier-tokens.css"><link rel="stylesheet" href="../../mira-atelier.css"><link rel="stylesheet" href="examples.css"></head>');
  writeFileSync(resolve(docSpecimen,entry.id+'.html'),page);
  writeFileSync(resolve(docSpecimen,file),source);
  writeFileSync(resolve(root,'dist/doc-lesson-'+entry.id+'.php'),php.output);
  learningAssets.push(entry.id+'.html',file);
  entry.url=entry.id+'.html';entry.examples=lesson.examples.length;
 }
-writeFileSync(resolve(docSpecimen,'learn.json'),JSON.stringify({schemaVersion:1,lessons:learning},null,2)+'\n');
-writeFileSync(resolve(docSpecimen,'learn.html'),html('Impara Mira','<p class="eyebrow">MIRA / IMPARA</p><h1>Impara Mira</h1><p>Un percorso pratico, in italiano, dal primo programma alla prima applicazione. Nessuna installazione per gli esempi nel browser.</p>'+learning.map(l=>'<article class="panel"><h2>'+link(l.url,l.titolo)+'</h2>'+p(l.descrizione)+(l.examples?'<small>'+l.examples+' esempi editabili</small>':'')+'</article>').join('')+'<p>Gli esempi sono compilati in modalità checked per JavaScript e PHP durante la build. I risultati console sono verificati in JavaScript. Le GUI sono eseguite nel browser; PHP è disponibile come sorgente generato.</p><p>'+link('../../guide.html','Catalogo e riferimento di Studio')+' · '+link('./','Mira Doc: laboratorio documentale')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
-learningAssets.push('learn.html','learn.json');
+const jsonFile=indexFile.replace(/\.html$/,'.json');
+writeFileSync(resolve(docSpecimen,jsonFile),JSON.stringify({schemaVersion:1,lessons:entries},null,2)+'\n');
+writeFileSync(resolve(docSpecimen,indexFile),html(indexTitle,'<p class="eyebrow">'+esc(eyebrow)+'</p><h1>'+esc(indexTitle)+'</h1>'+p(indexIntro)+entries.map(l=>'<article class="panel"><h2>'+link(l.url,l.titolo)+'</h2>'+p(l.descrizione)+(l.examples?'<small>'+l.examples+(l.examples===1?' esempio editabile':' esempi editabili')+'</small>':'')+'</article>').join('')+'<p>Gli esempi sono compilati in modalità checked per JavaScript e PHP durante la build. I risultati console sono verificati in JavaScript. Le GUI sono eseguite nel browser; PHP è disponibile come sorgente generato.</p><p>'+otherLinks+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+learningAssets.push(indexFile,jsonFile);
+}
+publishLearningPages(learning,{
+ indexFile:'learn.html',indexTitle:'Impara Mira',eyebrow:'MIRA / IMPARA',
+ indexIntro:'Un percorso pratico, in italiano, dal primo programma alla prima applicazione. Nessuna installazione per gli esempi nel browser.',
+ otherLinks:link('cookbook.html','Mira Cookbook — problemi e soluzioni')+' · '+link('../../guide.html','Catalogo e riferimento di Studio')+' · '+link('./','Mira Doc: laboratorio documentale')
+});
+publishLearningPages(cookbook,{
+ indexFile:'cookbook.html',indexTitle:'Mira Cookbook',eyebrow:'MIRA / COOKBOOK',
+ indexIntro:'Parti da un problema concreto. Ogni ricetta contiene una soluzione completa, la spiegazione, un esperimento da provare e i limiti da conoscere. Non occorre seguire un ordine; se sei alle prime armi, inizia dal corso Impara Mira.',
+ otherLinks:link('learn.html','Impara Mira — corso introduttivo')+' · '+link('../../guide.html','Catalogo e riferimento di Studio')
+});
 
-const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',impara:{titolo:'Impara Mira',url:'mira-doc/learn.html',dati:'mira-doc/learn.json'},sezioni:[{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
+const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',impara:{titolo:'Impara Mira',url:'mira-doc/learn.html',dati:'mira-doc/learn.json'},cookbook:{titolo:'Mira Cookbook',url:'mira-doc/cookbook.html',dati:'mira-doc/cookbook.json'},sezioni:[{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
-writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Impara il linguaggio, consulta gli esempi e sviluppa le tue applicazioni.</p><article class="panel"><h2>'+link(index.impara.url,index.impara.titolo)+'</h2><p>Il corso pratico: primi passi, funzioni e dati, tipi, GUI e SDK. Esempi editabili direttamente nella pagina.</p>'+link(index.impara.dati,'Indice del corso in JSON')+'</article><h2>Approfondimenti e sviluppo del linguaggio</h2>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
+writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Impara il linguaggio, consulta gli esempi e sviluppa le tue applicazioni.</p><article class="panel"><h2>'+link(index.impara.url,index.impara.titolo)+'</h2><p>Il corso pratico: primi passi, funzioni e dati, tipi, GUI e SDK. Esempi editabili direttamente nella pagina.</p>'+link(index.impara.dati,'Indice del corso in JSON')+'</article><article class="panel"><h2>'+link(index.cookbook.url,index.cookbook.titolo)+'</h2><p>Problemi e soluzioni: collezioni, calcoli, indici, validazione e interfacce. Programmi completi da modificare ed eseguire.</p>'+link(index.cookbook.dati,'Indice delle ricette in JSON')+'</article><h2>Approfondimenti e sviluppo del linguaggio</h2>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
 console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.length,0)+' versioni, '+data.roadmap.length+' roadmap; dist/studio/docs');
 
  // An ordinary local build has no fabricated timing report. CI replaces this

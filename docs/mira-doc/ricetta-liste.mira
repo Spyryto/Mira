@@ -1,0 +1,11 @@
+# Ricetta pratica: problema, programma completo, spiegazione, esperimento e limiti.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "lessons = [{id: 1, hours: 2}, {id: 2, hours: 1}];\nadded = append: {id: 3, hours: 4}, to: lessons;\nremaining = remove: added, if: {item | item ~ id == 2};\nresult = {original: lessons, remaining: remaining};", gui: false}, expected: "{\"original\":[{\"id\":1,\"hours\":2},{\"id\":2,\"hours\":1}],\"remaining\":[{\"id\":1,\"hours\":2},{\"id\":3,\"hours\":4}]}"};
+document ([Doc Block]) = [
+  Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Devi aggiungere una riga a un registro e cancellarne un'altra, conservando una fotografia precedente per un confronto o un annullamento."]},
+  Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "append:to: produce una nuova lista. remove:if: elimina tutti gli elementi che soddisfano il predicato, preservando l'ordine degli altri. L'identificatore è un campo del dato, non la posizione nella lista."]},
+  Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Esegui e confronta original con remaining. Cambia l'ID da rimuovere in 3: rimarranno le due righe originali. Se cerchi un ID assente, nessuna riga viene rimossa."]},
+  Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "L'ID non viene generato né reso univoco automaticamente da append. Se l'applicazione richiede unicità, imponila nel modello."]}
+];
+result = {document: (render checked document: document), examples: [recipe]};
