@@ -14,11 +14,15 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const read=path=>readFileSync(resolve(root,path),'utf8');
 const warmups=2,repetitions=7;
 const key='lesson';
+const policyRef='359da52d59fb56d6e825ec81e1a3b543e24db9d7';
+const policyPath='lib/common/Data/Soil Storage Policy.mira';
+const policyModule='Data / Soil Storage Policy';
 const invalid='a'.repeat(63)+'!';
 const small='Caffè 🎸';
 const large='é'.repeat(32768);
 const scenarios=[
   {id:'invalid',label:'Chiave non valida (nessun I/O)',js:4000,php:4000,payloadBytes:0,unit:'request'},
+  {id:'invalidText',label:'Testo non valido (nessun I/O)',js:4000,php:4000,payloadBytes:null,unit:'request'},
   {id:'small',label:'Ciclo con testo Unicode breve',js:2000,php:120,payloadBytes:Buffer.byteLength(small),unit:'cycle'},
   {id:'large',label:'Ciclo con 64 KiB UTF-8',js:100,php:40,payloadBytes:Buffer.byteLength(large),unit:'cycle'}
 ];
@@ -38,8 +42,16 @@ function compiled(compiler,baselines){
     assert.equal(out.ok,true,out.message);
     programs.legacy[target]=out.output;
   }
+  const previous=spawnSync('git',['show',policyRef+':'+policyPath],{cwd:root,encoding:'utf8'});
+  const oldPolicy=previous.status===0?previous.stdout:null;
+  if(baselines.status==='measured')assert.ok(oldPolicy,'Pinned policy source missing');
+  const historicalProject=oldPolicy?{...project,source,modules:{...project.modules,[policyModule]:oldPolicy}}:{...project,source};
+  if(oldPolicy){
+    const data=buildProject(compiler,historicalProject);
+    programs.soilBeforeRepresentation={js:data.js,php:data.php};
+  }
   for(const [kind,baseline] of Object.entries(baselines.compilers)){
-    const data=buildProject(baseline,{...project,source});
+    const data=buildProject(baseline,historicalProject);
     programs[kind]={js:data.js,php:data.php};
   }
   return programs;
@@ -63,6 +75,9 @@ function jsRunner(code,kind){
       if(scenario.id==='invalid'){
         const r=p.read(invalid);
         if(r.tag!=='Err'||r.value.tag!=='InvalidKey')throw Error('Incorrect rejection');
+      }else if(scenario.id==='invalidText'){
+        const r=p.save('\uD800',key);
+        if(r.tag!=='Err'||r.value.tag!=='InvalidText')throw Error('Incorrect text rejection');
       }else{
         const s=p.save(value,key),r=p.read(key),d=p.remove(key);
         if(s.tag!=='Ok'||s.value!==true||r.tag!=='Ok'||r.value.tag!=='Some'||r.value.value!==value||d.tag!=='Ok'||d.value!==true)
@@ -70,7 +85,7 @@ function jsRunner(code,kind){
       }
     }
     const ns=Number(process.hrtime.bigint()-begin)/count;
-    assert.equal(calls-before,scenario.id==='invalid'?0:count*3);
+    assert.equal(calls-before,(scenario.id==='invalid'||scenario.id==='invalidText')?0:count*3);
     assert.equal(map.size,0);
     return ns;
   };
@@ -135,16 +150,17 @@ export function benchmarkSoilStorage(compiler,baselines=storageCompilerBaselines
     const code=programs[kind][target];
     return [kind,{sha256:createHash('sha256').update(code).digest('hex'),bytes:Buffer.byteLength(code),handlerReferences:(code.match(/__miraMatchHandler/g)||[]).length,fieldGuardSites:(code.match(/Missing record field:/g)||[]).length}];
   }))]));
-  return {schemaVersion:2,status:'measured',compilerComparison:{status:baselines.status,reason:baselines.reason??null,refs:baselines.refs,variants:kinds,emitted},revision:revision.status===0?revision.stdout.trim():null,runId:process.env.GITHUB_RUN_ID||null,
+  const representationComparison={status:programs.soilBeforeRepresentation?'measured':'unavailable',ref:policyRef,path:policyPath,scope:'Same current compiler and adapters; only Storage policy source differs'};
+  return {schemaVersion:2,status:'measured',representationComparison,compilerComparison:{status:baselines.status,reason:baselines.reason??null,refs:baselines.refs,variants:kinds,emitted},revision:revision.status===0?revision.stdout.trim():null,runId:process.env.GITHUB_RUN_ID||null,
     environment:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model||null},
     workload:{warmups,repetitions,scenarios,key,invalidKey:invalid},targets:{js,php},
     limitations:[
       'Node uses an in-memory Map implementing Storage methods, not browser localStorage.',
       'PHP measures real temporary-directory filesystem operations with OS caches; no fsync.',
-      'Invalid-key workload performs no storage operations; includes boundary/Result costs, not a pure isolated policy function.',
+      'Invalid-key and invalid-text workloads perform no storage operations; include boundary/Result costs, not a pure isolated policy function. Malformed input is a lone UTF-16 surrogate in JS and invalid UTF-8 bytes in PHP; not a common byte count.',
       'Each valid cycle includes save, read, remove and success checks. Times are per cycle, not per single I/O.',
       'Compilation, program setup and process startup excluded; PHP warms up inside each sample process.',
-      'All variants share current library sources, host adapters, checked settings and Haxe. Only Compiler, TypeChecker, SourceEmitter, JsEmitter and PhpEmitter are substituted from pinned revisions; these are not full historical builds.',
+      'Historical compiler variants use the pinned pre-representation Storage policy and otherwise current library sources, host adapters, checked settings and Haxe. soilBeforeRepresentation uses the current compiler with that same pinned policy; soil uses the current policy. Only Compiler, TypeChecker, SourceEmitter, JsEmitter and PhpEmitter are substituted for historical Storage compilers; these are not full historical builds.',
       'Handler references count generated identifiers, not runtime allocations. Field guard sites count emitted missing-field diagnostics, not executed guards.',
       'No timing gates, no claim of general performance or mobile-device results.'
     ]};

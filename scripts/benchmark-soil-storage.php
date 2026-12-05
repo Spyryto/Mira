@@ -21,6 +21,10 @@ foreach ($scenarios as $scenario) {
                 $r = $p['read']($invalid);
                 if ($r['tag'] !== 'Err' || $r['value']['tag'] !== 'InvalidKey')
                     throw new RuntimeException('Incorrect rejection');
+            } elseif ($id === 'invalidText') {
+                $r = $p['save']("\xFF", $key);
+                if ($r['tag'] !== 'Err' || $r['value']['tag'] !== 'InvalidText')
+                    throw new RuntimeException('Incorrect text rejection');
             } else {
                 $s = $p['save']($value, $key);
                 $r = $p['read']($key);

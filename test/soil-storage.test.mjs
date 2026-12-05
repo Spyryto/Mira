@@ -33,6 +33,8 @@ test('Soil Storage: checked browser and filesystem adapters share policy',()=>{
   assert.equal(writes,2);assert.equal(reads,5);
   for(const [key,valid] of [['a',true],['a_9-',true],['a'.repeat(64),true],['a'.repeat(65),false],['',false],['9x',false],['A',false],['é',false],['a\n',false],['../x',false],['a\0',false],['a'.repeat(63)+'!',false],['a'.repeat(63)+'é',false],['a-'.repeat(32),true],['a\uD800',false]])
     assert.equal(p.keyValid(key),valid,key);
+  assert.deepEqual(plain(p.textIssue('')),none);
+  assert.deepEqual(plain(p.textIssue('\uD800')),some({tag:'InvalidText'}));
   assert.deepEqual(plain(p.textIssue('é'.repeat(32768))),none);
   assert.deepEqual(plain(p.textIssue('é'.repeat(32769))),some({tag:'ValueTooLarge'}));
   map.set('mira:kv:test:outside','\uD800');assert.deepEqual(plain(p.read('outside')),err('InvalidText'));
@@ -43,6 +45,10 @@ test('Soil Storage: checked browser and filesystem adapters share policy',()=>{
   p.save('same data','note');assert.deepEqual(plain(legacy['browser read text']('note')),['same data']);
   legacy['browser save text:for:']('from legacy','note');assert.deepEqual(plain(p.read('note')),ok(some('from legacy')));
   assert.equal(ctx.MiraStudioCompiler.check(project.source+'\nleak = soil raw read "note";',d.host,d.modules,d.jsBindings).ok,false);
+  const leak=project.source.replace('storage text issue: ;','storage text issue: ; check storage text: ;');
+  assert.equal(ctx.MiraStudioCompiler.check(leak,d.host,d.modules,d.jsBindings).ok,false);
+  assert.match(d.js,/__miraMatchValue === 0/);
+  assert.match(d.php,/\$__miraMatchValue === 0/);
   const dir=mkdtempSync(resolve(tmpdir(),'mira-soil-storage-')),outside=dir+'-outside';
   try{
     writeFileSync(outside,'untouched');symlinkSync(outside,resolve(dir,'broken.txt'));
@@ -50,9 +56,9 @@ test('Soil Storage: checked browser and filesystem adapters share policy',()=>{
     writeFileSync(resolve(dir,'oversized.txt'),'x'.repeat(65537));
     writeFileSync(resolve(dir,'existing.txt'),'legacy');
     const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];$GLOBALS["__miraHost"]=(require $argv[2])+\\Mira\\Storage\\soilFiles($argv[3]);')+
-      '\n$p=$'+name+';$r=[$p["read"]("note"),$p["save"]("","note"),$p["read"]("note"),$p["save"]("Caffè 🎸","note"),$p["read"]("note"),$p["read"]("../x"),$p["save"](str_repeat("x",65537),"note"),$p["save"]("\\xFF","note"),$p["read"]("broken"),$p["remove"]("note"),$p["read"]("note")];$r[]=$p["read"]("invalid");$r[]=$p["read"]("oversized");$r[]=$p["read"]("existing");$r[]=$p["save"]("updated","existing");$r[]=$p["keyValid"]("a_9-");$r[]=$p["keyValid"]("a\\n");$r[]=$p["textIssue"](str_repeat("é",32768));$r[]=$p["textIssue"](str_repeat("é",32769));echo json_encode($r,JSON_THROW_ON_ERROR);';
+      '\n$p=$'+name+';$r=[$p["read"]("note"),$p["save"]("","note"),$p["read"]("note"),$p["save"]("Caffè 🎸","note"),$p["read"]("note"),$p["read"]("../x"),$p["save"](str_repeat("x",65537),"note"),$p["save"]("\\xFF","note"),$p["read"]("broken"),$p["remove"]("note"),$p["read"]("note")];$r[]=$p["read"]("invalid");$r[]=$p["read"]("oversized");$r[]=$p["read"]("existing");$r[]=$p["save"]("updated","existing");$r[]=$p["keyValid"]("a_9-");$r[]=$p["keyValid"]("a\\n");$r[]=$p["textIssue"](str_repeat("é",32768));$r[]=$p["textIssue"](str_repeat("é",32769));$r[]=$p["textIssue"]("");$r[]=$p["textIssue"]("\\xFF");echo json_encode($r,JSON_THROW_ON_ERROR);';
     const result=spawnSync('php',['-r',code,resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),dir],{encoding:'utf8'});
-    assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),[...expected,err('InvalidText'),err('ValueTooLarge'),ok(some('legacy')),ok(true),true,false,none,some({tag:'ValueTooLarge'})]);
+    assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),[...expected,err('InvalidText'),err('ValueTooLarge'),ok(some('legacy')),ok(true),true,false,none,some({tag:'ValueTooLarge'}),none,some({tag:'InvalidText'})]);
     assert.equal(readFileSync(outside,'utf8'),'untouched');
     assert.equal(readFileSync(resolve(dir,'existing.txt'),'utf8'),'updated');
   }finally{rmSync(dir,{recursive:true,force:true});rmSync(outside,{force:true});}
@@ -76,6 +82,9 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
   assert.equal(report.schemaVersion,2);
   assert.equal(report.workload.repetitions,7);
   const c=report.compilerComparison;
+  assert.ok(report.workload.scenarios.some(s=>s.id==='invalidText'));
+  assert.ok(['measured','unavailable'].includes(report.representationComparison.status));
+  if(process.env.MIRA_REQUIRE_STORAGE_BASELINES==='true')assert.equal(report.representationComparison.status,'measured');
   assert.ok(['measured','unavailable'].includes(c.status));
   if(process.env.MIRA_REQUIRE_STORAGE_BASELINES==='true')assert.equal(c.status,'measured',c.reason);
   if(c.status==='measured')assert.ok(c.variants.includes('soilBeforeFields')&&c.variants.includes('soilBeforeMatch')&&c.variants.includes('soilBeforeBlocks')&&c.variants.includes('soilBeforeForwarding'));
@@ -99,18 +108,22 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
     }
   }
   if(c.status==='measured')for(const target of ['js','php']){
-    const rows=c.emitted[target];
+    const rows=c.emitted[target],baseline=rows.soilBeforeRepresentation;
+    assert.ok(baseline);
+    assert.notEqual(rows.soil.sha256,baseline.sha256);
+    assert.equal(rows.soil.fieldGuardSites,baseline.fieldGuardSites);
     // Real dogfood: the captured-handler optimization must reach Storage.
-    assert.ok(rows.soil.handlerReferences<rows.soilBeforeMatch.handlerReferences,JSON.stringify(rows));
-    assert.notEqual(rows.soil.sha256,rows.soilBeforeMatch.sha256);
-    assert.equal(rows.soil.fieldGuardSites,rows.soilBeforeMatch.fieldGuardSites);
-    assert.equal(rows.soil.handlerReferences,rows.soilBeforeBlocks.handlerReferences);
-    assert.notEqual(rows.soil.sha256,rows.soilBeforeBlocks.sha256,'Tail-block lowering must reach the actual Storage '+target+' workload');
-    assert.equal(rows.soil.fieldGuardSites,rows.soilBeforeBlocks.fieldGuardSites);
-    assert.notEqual(rows.soil.sha256,rows.soilBeforeForwarding.sha256,'Forwarder specialization must reach Storage '+target);
+    assert.ok(baseline.handlerReferences<rows.soilBeforeMatch.handlerReferences,JSON.stringify(rows));
+    assert.notEqual(baseline.sha256,rows.soilBeforeMatch.sha256);
+    assert.equal(baseline.fieldGuardSites,rows.soilBeforeMatch.fieldGuardSites);
+    assert.equal(baseline.handlerReferences,rows.soilBeforeBlocks.handlerReferences);
+    assert.notEqual(baseline.sha256,rows.soilBeforeBlocks.sha256,'Tail-block lowering must reach the actual Storage '+target+' workload');
+    assert.equal(baseline.fieldGuardSites,rows.soilBeforeBlocks.fieldGuardSites);
+    assert.notEqual(baseline.sha256,rows.soilBeforeForwarding.sha256,'Forwarder specialization must reach Storage '+target);
   }
   const page=read('dist/studio/docs/soil/index.html');
   assert.match(page,/Benchmark Storage Safe/);
   assert.match(page,/confronto controllato delle ottimizzazioni compiler/);
   assert.match(page,/storage-benchmark.json/);
+  assert.match(page,/Policy scalare privata/);
 });

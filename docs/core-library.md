@@ -131,3 +131,8 @@ negativo. L'incremento successivo sostituisce le catture globali PHP
 con snapshot locali in coda; mantiene il confine host e richiede
 cambiamento reale del codice PHP, non una soglia di velocità.
 [Misure della revisione](https://spyryto.github.io/Mira-Preview/revisions/pr-305/7d8ed923337edc45dba12aa86c27f87ea869e101-47564466477/docs/soil/storage-benchmark.json).
+
+
+### Prima specializzazione della rappresentazione in Soil Storage
+
+La policy privata usa ora StorageTextCheck (tre alternative scalari nominali 0/1/2) per il controllo del testo, con il supporto scalar variants già disponibile. Evita la costruzione del Some intermedio e il dispatch su tag di Option nel percorso interno di read/save; None era già una costante, non un'allocazione per invocazione. L'API storage text issue mantiene Option (Storage Error), il contratto pubblico mantiene Result (Option (Text), Storage Error) e Result (Boolean, Storage Error). Nessuna modifica agli adapter, ai limiti, alla precedenza degli errori o al compilatore. Le alternative restano esaustive; il tipo non è esportato. Il benchmark confronta la policy storica dalla revisione 359da52 con quella scalare usando lo stesso compilatore e gli stessi adapter; le vecchie varianti compiler usano tutte la policy storica. Aggiunto il caso di testo malformato senza I/O e test su rappresentazione pubblica e privacy. Non si presume un guadagno: CI e misurazioni da verificare. Righe della policy Mira 66 → 80, adapter JS/PHP invariati; solo sorgenti della policy, non libreria intera.

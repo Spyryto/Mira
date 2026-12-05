@@ -28,10 +28,22 @@ valid storage key: key =
     })
   else false;
 
-storage text issue: value =
+# Private scalar encoding: no Option or error wrapper in the hot path.
+# Keep the nominal type and exhaustive matches; only the representation is numeric.
+StorageTextCheck :: TextAccepted = 0 | TextMalformed = 1 | TextOversized = 2;
+
+check storage text: value (Text) -> StorageTextCheck =
   if (valid scalar text: value) then
-    (if ((utf8 bytes: value) > 65536) then (Some: ValueTooLarge) else None)
-  else (Some: InvalidText);
+    (if ((utf8 bytes: value) > 65536) then TextOversized else TextAccepted)
+  else TextMalformed;
+
+# Public API retains the original Option (Storage Error) representation.
+storage text issue: value =
+  match: (check storage text: value) {
+    textAccepted: {| None},
+    textMalformed: {| Some: InvalidText},
+    textOversized: {| Some: ValueTooLarge}
+  };
 
 checked read outcome: envelope =
   match: (read outcome: envelope) {
@@ -39,9 +51,10 @@ checked read outcome: envelope =
       match: maybe {
         none: {| Ok: None},
         some: {value |
-          match: (storage text issue: value) {
-            none: {| Ok: (Some: value)},
-            some: {issue | Err: issue}
+          match: (check storage text: value) {
+            textAccepted: {| Ok: (Some: value)},
+            textMalformed: {| Err: InvalidText},
+            textOversized: {| Err: ValueTooLarge}
           }
         }
       }
@@ -55,9 +68,10 @@ soil read: key, using: action =
 
 soil save: value, for: key, using: action =
   if (valid storage key: key) then
-    (match: (storage text issue: value) {
-      none: {| write outcome: (key >> action)},
-      some: {issue | Err: issue}
+    (match: (check storage text: value) {
+      textAccepted: {| write outcome: (key >> action)},
+      textMalformed: {| Err: InvalidText},
+      textOversized: {| Err: ValueTooLarge}
     })
   else (Err: InvalidKey);
 
