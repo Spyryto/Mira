@@ -1,0 +1,51 @@
+# Native extern — primo incremento sperimentale
+
+La dichiarazione resta una normale funzione Mira: `= extern { ... }` è una forma speciale del corpo, non un modificatore della firma né un'espressione generale. Una firma, una o più implementazioni target. La sintassi iniziale delimita il codice con Text (anche raw multilinea con tre doppi apici), anziché tentare di analizzare delimitatori di JavaScript e PHP con il lexer Mira.
+
+```mira
+double: x (Number) -> Number = extern {
+  JS expression: """x * 2""",
+  PHP expression: """$x * 2"""
+};
+
+sum below: n (Integer) -> Number = extern {
+  JS body: """
+    let total = 0;
+    for (let i = 0; i < n; i++) total += i;
+    return total;
+  """,
+  PHP body: """
+    $total = 0;
+    for ($i = 0; $i < $n; $i++) $total += $i;
+    return $total;
+  """
+};
+```
+
+Solo compilazione checked e autorizzazione esplicita del chiamante con host JSON `{"allowExterns":true}`. Non impostare questa autorizzazione per sorgenti non fidati: il corpo nativo può eseguire qualsiasi operazione disponibile al target. Il compilatore non esegue né interpreta il corpo, non dimostra che soddisfi il contratto, non lo rende sandboxed. I parametri sono identificatori semplici non rimappati; PHP usa il prefisso $. Una sola definizione per selector, niente generici espliciti in questo incremento. Un target mancante è un errore in emissione se il selector rimane nel programma. Il codice raw non può contenere il delimitatore di tre doppi apici; usare Text JSON escapato se necessario.
+
+Si riusano firme, risoluzione dei selettori, moduli, provider e tree shaking. Ogni extern rimasto dopo pruning emette una funzione del target, con return per expression e corpo verbatim per body. Non usa __miraHost. Non viene ancora effettuato inlining delle espressioni: valutazione degli argomenti ed effetti restano quelli di una normale chiamata. Il corpo non può riferire simboli Mira impliciti; solo i parametri e le API del target sono il contratto supportato. Le capability dinamiche restano disponibili. Il bridge di Studio permette compilazione/check soltanto quando il chiamante fornisce il permesso; non abilitiamo gli extern nelle UI non fidate.
+
+PR #299 verificata con cinque workflow verdi; PR #300 verifica il provider Text e il manifest di progetto. Prossimi incrementi: misure con riferimento nativo, integrazione progressiva dei consumer fidati, eventuale emissione diretta per espressioni con ordine/numero di valutazioni preservati. La forma prefissa `extern nome: ...` del primo prototipo è sostituita, senza alias di compatibilità.
+
+La pagina Mira Docs → Native extern usa il renderer statico; nessun esempio di codice nativo è eseguibile nel browser da quella pagina.
+
+## Primo provider reale: Soil Text
+
+Il progetto examples/soil-text-extern usa `allowExterns: true` nel proprio manifest fidato (non nella lista dei manifest capability). Providers / Text Extern implementa il contratto Text con chiamate native e composizione Mira; il provider host precedente resta per confronto e applicazioni non fidate. La build pubblica text-comparison.json, con byte di codice emesso e mediane su un carico misto. I due programmi Mira usano la stessa entry e tree shaking. Non viene abilitato il codice nativo negli editor.
+
+
+## Risultati storici verificati (#300)
+
+[Preview con grafici](https://spyryto.github.io/Mira-Preview/revisions/pr-300/02ec676400a5f6d8185475d4721f7b0357682008-47545367632/docs/externs/) · [Dati originali](https://spyryto.github.io/Mira-Preview/revisions/pr-300/02ec676400a5f6d8185475d4721f7b0357682008-47545367632/docs/externs/text-comparison.json).
+
+| Target | Host (ns) | Extern (ns) | Tempo risparmiato | Speedup | Host + adapter (B) | Extern (B) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| JS | 2120 | 1514 | 28,6% | 1,40× | 4348 | 5968 |
+| PHP | 17013 | 11079 | 34,9% | 1,54× | 4929 | 6257 |
+
+Run 47545367632, Node 22.23.5, PHP 8.3.37, Linux x64; 2 warm-up, 7 campioni, 1000 iterazioni. Tutti i cinque workflow verdi. Il tempo è per il gruppo degli otto risultati di App.mira, non per il singolo builtin; JS variabile, PHP stabile. Risparmio = 100 × (1 − nuovo/storico); speedup = storico/nuovo. Throughput stimato = 10^9 / mediana in ns. La dimensione emessa cresce, anche includendo gli adapter storici. Non misura Storage o l'intero ecosistema.
+
+## Confronto a tre implementazioni
+
+Il nuovo benchmark usa 10000 iterazioni, sette campioni, due warm-up, ordine ruotato, medesimo realm JS e processi PHP separati. Aggiunge scripts/soil-text-native.js e .php: stesso gruppo di risultati e stesse verifiche Unicode, lista e budget. I fixture nativi mantengono le validazioni ripetute invece di sostituirle con un controllo unico; sono un riferimento pragmatico, non un limite teorico. I test verificano anche input malformati e limiti 64/66 byte. Il JSON schema 2 conserva campioni, ambiente, byte emessi o sorgente nativo, byte inclusi adapter, rapporti rispetto al riferimento, speedup e throughput derivato. Mira Doc mostra grafici generati nella build; i risultati storici restano separati. Nessun gate temporale; la nuova misura è da validare via CI.

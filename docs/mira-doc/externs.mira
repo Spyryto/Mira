@@ -1,0 +1,78 @@
+import "lib/doc-static.mira";
+import "docs/mira-doc/extern-text-measures.mira";
+
+document ([Doc Block]) = [
+  Section: {id: "contract", heading: "Una firma Mira, implementazioni native", blocks: [
+    Paragraph: "Primo incremento sperimentale, checked e opt-in. La firma resta una normale dichiarazione Mira; extern è una forma speciale del corpo dopo =, non un'espressione generale. I selettori, tipi e moduli sono quelli di Mira.",
+    Code: "double: x (Number) -> Number = extern {\n  JS expression: \"\"\"x * 2\"\"\",\n  PHP expression: \"\"\"$x * 2\"\"\"\n};",
+    Code: "sum below: n (Integer) -> Number = extern {\n  JS body: \"\"\"\n    let total = 0;\n    for (let i = 0; i < n; i++) total += i;\n    return total;\n  \"\"\",\n  PHP body: \"\"\"\n    $total = 0;\n    for ($i = 0; $i < $n; $i++) $total += $i;\n    return $total;\n  \"\"\"\n};",
+    Paragraph: "Expression emette un return; body emette le istruzioni native. La prima versione usa testo raw delimitato da tre doppi apici (o testo JSON escapato), non il parsing di JS o PHP. Le due implementazioni condividono la stessa firma. Il target mancante è un errore per una definizione emessa."
+  ]},
+  Section: {id: "emission", heading: "Emissione e costi", blocks: [
+    FlowBlock: {caption: "Il percorso statico", steps: [
+      {label: "Mira", detail: "Risoluzione del selettore e controllo degli argomenti."},
+      {label: "Extern", detail: "Selezione del corpo JS o PHP a compile time."},
+      {label: "Target", detail: "Funzione nativa emessa una volta, senza dispatch nella tabella host."}
+    ], note: "L'inlining dell'espressione non è ancora implementato. Non è una promessa di costo zero.", source: "docs/externs.md."}
+  ]},
+  Section: {id: "trust", heading: "Confine di fiducia", blocks: [
+    Paragraph: "Il corpo nativo è opaco per il compilatore: non viene eseguito durante l'analisi e il tipo dichiarato del risultato è una promessa, non una prova. Il chiamante deve abilitare allowExterns nel manifest host e compilare checked. Non abilitare su sorgenti non fidati.",
+    Code: "{\"allowExterns\":true}",
+    Paragraph: "Gli esempi sono statici e non eseguibili in questa pagina. Il sistema host dinamico rimane per le dipendenze iniettate. Non si autorizza automaticamente il codice nativo nelle UI di Studio."
+  ]},
+  Section: {id: "soil-text", heading: "Primo provider Soil Text", blocks: [
+    Paragraph: "Providers / Text Extern implementa il contratto Text senza la tabella host. Le funzioni primitive usano extern, la composizione e le decisioni restano in Mira. Le validazioni Unicode e le verifiche di lista rimangono. Il provider storico resta disponibile.",
+    Code: "raw bytes: value (Text) -> Number = extern {\n  JS expression: \"new TextEncoder().encode(value).length\",\n  PHP expression: \"strlen($value)\"\n};",
+    Paragraph: "Il progetto di prova abilita esplicitamente allowExterns. La build confronta i due provider sullo stesso sorgente checked e aggiunge un riferimento nativo scritto a mano, con gli stessi risultati e controlli Unicode/lista. Il JSON contiene i campioni originali, le mediane, i byte dei programmi e degli adapter. Nessuna soglia temporale. Nessun editor non fidato abilita gli extern."
+  ]},
+  Section: {id: "measures", heading: "Misure della build", blocks: [
+    Paragraph: "Un carico comprende otto risultati: punti di codice, byte UTF-8, contiene, prefisso, suffisso, caratteri, join, verifica del budget. La misura include tutte le validazioni e la costruzione del risultato, ma non compilazione o avvio. Un nanosecondo è un miliardesimo di secondo; 1000 ns = 1 µs. Non è una misura del singolo builtin.",
+    ChartBlock: {caption: "Dimensione del programma emesso o sorgente nativo", unit: "byte", points: [
+      {label: "JS host", value: text js legacy bytes}, {label: "JS extern", value: text js extern bytes}, {label: "JS nativo", value: text js native bytes},
+      {label: "PHP host", value: text php legacy bytes}, {label: "PHP extern", value: text php extern bytes}, {label: "PHP nativo", value: text php native bytes}
+    ], note: "Stesso programma checked, stesso compilatore e tree shaking. Gli adapter separati non sono inclusi nei byte emessi.", source: "text-comparison.json; extern-text-measures.mira."},
+    ChartBlock: {caption: "JavaScript: tempo mediano per carico misto", unit: "ns", points: [
+      {label: "Host", value: text js legacy ns}, {label: "Extern", value: text js extern ns}, {label: "Nativo", value: text js native ns}
+    ], note: "Valore più basso migliore. Stesso contesto JavaScript, 10000 iterazioni per campione, sette campioni dopo riscaldamento.", source: "text-comparison.json."},
+    ChartBlock: {caption: "PHP: tempo mediano per carico misto", unit: "ns", points: [
+      {label: "Host", value: text php legacy ns}, {label: "Extern", value: text php extern ns}, {label: "Nativo", value: text php native ns}
+    ], note: "Valore più basso migliore. Processi separati e due warm-up per campione; compilazione e avvio esclusi.", source: "text-comparison.json."}
+  ]},
+  Section: {id: "interpretation", heading: "Come interpretare prima e dopo", blocks: [
+    TableBlock: {caption: "Prima misura verificata — PR #300, run 47545367632", headers: ["Target", "Host (µs)", "Extern (µs)", "Tempo risparmiato", "Speedup"], rows: [
+      ["JS", "2,120", "1,514", "28,6%", "1,40×"],
+      ["PHP", "17,013", "11,079", "34,9%", "1,54×"]
+    ]},
+    Paragraph: "Il risparmio è 100 × (1 − tempo nuovo / tempo storico). Lo speedup è tempo storico / tempo nuovo. Nel run storico PHP è molto stabile, JS più variabile. Questi sono risultati storici su 1000 iterazioni, non quelli della build corrente a 10000 iterazioni. Non misurano il costo isolato del dispatch né l'intera libreria Soil.",
+    ChartBlock: {caption: "JavaScript: carico al secondo (stima da mediana)", unit: "gruppi/s", points: [
+      {label: "Host", value: text js legacy throughput}, {label: "Extern", value: text js extern throughput}, {label: "Nativo", value: text js native throughput}
+    ], note: "1 miliardo diviso i nanosecondi mediani. Non è una misura separata.", source: "text-comparison.json."},
+    ChartBlock: {caption: "PHP: carico al secondo (stima da mediana)", unit: "gruppi/s", points: [
+      {label: "Host", value: text php legacy throughput}, {label: "Extern", value: text php extern throughput}, {label: "Nativo", value: text php native throughput}
+    ], note: "Valore più alto migliore.", source: "text-comparison.json."},
+    ChartBlock: {caption: "Costo relativo al riferimento nativo JS", unit: "% del nativo", points: [
+      {label: "Host", value: text js legacy relative}, {label: "Extern", value: text js extern relative}, {label: "Nativo", value: text js native relative}
+    ], note: "100% = riferimento nativo; 150% significa un tempo superiore del 50%. Valori arrotondati per il grafico.", source: "text-comparison.json."},
+    ChartBlock: {caption: "Costo relativo al riferimento nativo PHP", unit: "% del nativo", points: [
+      {label: "Host", value: text php legacy relative}, {label: "Extern", value: text php extern relative}, {label: "Nativo", value: text php native relative}
+    ], note: "100% = riferimento nativo; valori arrotondati. Il riferimento è un programma specifico, non il limite teorico di PHP.", source: "text-comparison.json."},
+    ChartBlock: {caption: "Ingombro incluso adapter storico", unit: "byte", points: [
+      {label: "JS host", value: text js legacy total bytes}, {label: "JS extern", value: text js extern total bytes}, {label: "JS nativo", value: text js native total bytes},
+      {label: "PHP host", value: text php legacy total bytes}, {label: "PHP extern", value: text php extern total bytes}, {label: "PHP nativo", value: text php native total bytes}
+    ], note: "Sorgenti non minificati; il riferimento contiene il programma e le sue funzioni. Esclusi runner, compilatore e asset condivisi.", source: "text-comparison.json."},
+    Paragraph: "Il confronto con il nativo misura la differenza tra implementazioni complete, non soltanto il costo del compilatore. Stesso carico e controlli, ma diversa organizzazione delle funzioni. I risultati non vanno generalizzati a GUI, Storage o altre piattaforme."
+  ]},
+  Section: {id: "fresh-record", heading: "Accesso diretto ai campi", blocks: [
+    Paragraph: "Primo incremento di specializzazione generale: per costruzioni fresche e proiezioni locali immediatamente successive, Mira riusa la prova di presenza per emettere direttamente il campo nativo. Una firma non dimostra l’integrità di un parametro esterno.",
+    Code: "value = ({a: 42, b: 0}) ~ a;\nlocal = () >> {| r = {a: 7}; r ~ a};",
+    FlowBlock: {caption: "La prova precede l’emissione", steps: [
+      {label: "Record fresco", detail: "La costruzione stabilisce le chiavi proprie."},
+      {label: "Type checker", detail: "Registra una prova circoscritta di presenza."},
+      {label: "Emitter", detail: "Indicizzazione JS/PHP, niente closure di accesso."}
+    ], note: "Conserva l’ordine degli effetti, non elimina la costruzione del record. Parametri, risultati di chiamate e accessi dopo effetti mantengono le guardie per i campi obbligatori.", source: "docs/type-checker.md; test/types.test.mjs."}
+  ]},
+  Section: {id: "next", heading: "Da consolidare", blocks: [
+    Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
+  ]}
+];
+result = render checked document: document;

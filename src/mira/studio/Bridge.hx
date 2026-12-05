@@ -182,7 +182,7 @@ class Bridge {
                         : definition.isFunction() ? "Function" : "Value",
                     line: definition.origin.line,
                     column: definition.origin.column,
-                    body: expression(definition.body)
+                    body: definition.isExtern() ? {kind:"NativeExtern",js:definition.externJs != null,php:definition.externPhp != null} : expression(definition.body)
                 };
                 if (definition.scalarValue != null) Reflect.setField(node,"scalarEncoding",expression(definition.scalarValue));
                 if (definition.origin.file != null) Reflect.setField(node, "file", definition.origin.file);
