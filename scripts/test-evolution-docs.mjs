@@ -501,6 +501,51 @@ try{
  assert.equal(await keyed.getByRole('textbox',{name:'Note'}).last().inputValue(),'');
  assert.ok(await cookbookPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }finally{await cookbookPage.close();}
+// Mira Feedback: same archive across logical documents, stable section
+// anchors, explicit selection and no collection of edited source values.
+const feedbackPage=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'});
+try{
+ await feedbackPage.goto(origin+'mira-doc/ricetta-compensi.html');
+ const host=feedbackPage.locator('atelier-feedback');
+ const paragraph=feedbackPage.locator('#mira-doc-brick-3 p').first();
+ await host.getByRole('button',{name:'✎ Feedback'}).click();
+ await paragraph.click();
+ await host.getByRole('textbox',{name:'Commento',exact:true}).fill('Spiegare accumulatore');
+ await host.getByRole('button',{name:'Salva commento'}).click();
+ await feedbackPage.goto(origin+'mira-doc/ricetta-liste.html');
+ await host.getByRole('button',{name:'Archivio commenti'}).click();
+ let exported=JSON.parse(await host.getByRole('textbox',{name:'JSON da condividere'}).inputValue());
+ assert.equal(exported.schema,'mira-feedback/1');
+ assert.equal(exported.comments.length,1);
+ assert.equal(exported.comments[0].document,'docs/mira-doc/ricetta-compensi');
+ assert.equal(exported.comments[0].section,'mira-doc-brick-3');
+ assert.ok(exported.comments[0].revision.build);
+ await host.getByRole('button',{name:'Chiudi',exact:true}).click();
+ await feedbackPage.locator('#mira-doc-problem p').first().evaluate(node=>{
+  const range=document.createRange();range.selectNodeContents(node);
+  const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+  document.dispatchEvent(new Event('selectionchange'));
+ });
+ await host.getByRole('button',{name:'Commenta il testo selezionato'}).click();
+ await host.getByRole('textbox',{name:'Commento',exact:true}).fill('Testo da chiarire');
+ await host.getByRole('button',{name:'Salva commento'}).click();
+ await host.getByRole('button',{name:'Archivio commenti'}).click();
+ exported=JSON.parse(await host.getByRole('textbox',{name:'JSON da condividere'}).inputValue());
+ assert.equal(exported.comments.length,2);
+ assert.equal(exported.comments[1].kind,'text');
+ assert.equal(exported.comments[1].section,'mira-doc-problem');
+ assert.match(exported.comments[1].quote,/aggiungere una riga/);
+ await host.getByRole('button',{name:'Commenta questa pagina'}).click();
+ await host.getByRole('textbox',{name:'Commento',exact:true}).fill('Nota generale');
+ await host.getByRole('button',{name:'Salva commento'}).click();
+ await feedbackPage.reload();
+ await host.getByRole('button',{name:'Archivio commenti'}).click();
+ exported=JSON.parse(await host.getByRole('textbox',{name:'JSON da condividere'}).inputValue());
+ assert.equal(exported.comments.length,3);
+ assert.equal(exported.comments[2].kind,'page');
+ assert.equal(exported.comments[2].section,null);
+ assert.ok(await host.getByText('Nota generale',{exact:true}).isVisible());
+}finally{await feedbackPage.close();}
 const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();

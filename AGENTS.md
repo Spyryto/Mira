@@ -30,3 +30,7 @@
 - Prioritize guides, tutorials, practical examples and task-oriented reference in Mira Doc over history and compiler internals. Use checked Mira source for lesson content; compile every embedded example for JS/PHP, validate exact rendered source and expected console result during the build. Keep the existing technical documents available as secondary material. No untested language features in beginner lessons.
 
 - Cookbook recipes are independent, problem-oriented Mira Doc pages: problem, building blocks (language constructs, core functions and recurring patterns explained with checked standalone editable examples), strategy, complete editable solution, explanation, concrete experiment and limits. Use the same checked build and browser/offline tests as the course; do not introduce a parallel rendering pipeline. Keep course and Cookbook navigation prominent.
+
+## Mira Feedback
+
+- Reuse the standalone Atelier Feedback adapter for Mira Doc; keep legacy labs compatible. Documentation annotations are local-only and keyed by logical document, not revision URL. Export original build/preview revision, section and example context, target geometry, category and user comment. Capture quoted text only by explicit selection of published content; never collect editor drafts or form values. Archive is shared among documents in the same deployment storage namespace, including different revisions of one PR. No automatic transmission. Test offline and across pages.
