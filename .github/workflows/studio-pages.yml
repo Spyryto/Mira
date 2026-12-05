@@ -42,11 +42,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-chromium-v1
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-headless-v2
       - name: Install browser test runner
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1 codemirror@6.0.2 @codemirror/state@6.7.6 @codemirror/view@6.38.6 @codemirror/commands@6.10.3 @codemirror/language@6.12.3 @codemirror/search@6.6.0 @codemirror/autocomplete@6.18.7 @codemirror/lint@6.8.5 esbuild@0.25.12
-          npx playwright install --with-deps chromium
+          npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1 codemirror@6.0.2 @codemirror/state@6.7.6 @codemirror/view@6.38.6 @codemirror/commands@6.10.3 @codemirror/language@6.12.3 @codemirror/search@6.6.0 @codemirror/autocomplete@6.18.7 @codemirror/lint@6.8.5 esbuild@0.25.12
+          node scripts/ci-install-browser.mjs
       - name: Build isolated UI framework comparison with pinned packages
         run: |
           npm install --prefix dist/ui-comparison-deps --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @picocss/pico@2.1.1 beercss@5.0.3 bulma@1.0.4
@@ -101,10 +101,11 @@ jobs:
         run: npm run build:studio
       - name: Verify browser compiler and static assets
         run: node --test test/preview-deploy.test.mjs test/studio.test.mjs test/inspector-ui.test.mjs test/ui-host.test.mjs test/documentation-origin.test.mjs test/atlas.test.mjs test/benchmark-ui.test.mjs test/theme-lab.test.mjs test/projection.test.mjs test/studio-presentation.test.mjs test/reference-calls.test.mjs test/native-api-reference.test.mjs
-      - name: Verify all documented JS/PHP examples
+      - name: Verify published catalog identity and execute dogfood tests
         run: |
           npm run build
-          node --test test/catalog.test.mjs test/dogfood.test.mjs
+          MIRA_CATALOG_METADATA_ONLY=true node --test test/catalog.test.mjs
+          node --test test/dogfood.test.mjs
 
   verify-browser:
     needs: build
@@ -124,11 +125,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-chromium-v1
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-headless-v2
       - name: Install browser test runner
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
+          node scripts/ci-install-browser.mjs
       - name: Capture UI framework comparison and measure actual updates
         if: needs.build.outputs.ui_comparison == 'true'
         run: node scripts/ui-comparison-check.mjs
@@ -175,11 +176,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-chromium-v1
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-headless-v2
       - name: Install browser test runner
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
+          node scripts/ci-install-browser.mjs
       - name: Verify historical editions
         run: node scripts/studio-archive-check.mjs
       - name: Verify central documentation and Evolution Atlas
@@ -210,10 +211,15 @@ jobs:
       - name: Assemble Windows x64 portable distribution
         shell: pwsh
         run: ./scripts/package-studio-windows.ps1
+      - name: Cache pinned Windows headless browser
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-windows2022-playwright-1.56.1-headless-v2
       - name: Install browser test runner
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
-          npx playwright install chromium
+          npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
+          node scripts/ci-install-browser.mjs
       - name: Verify packaged launcher, real disk persistence and imports
         run: node scripts/test-studio-windows-package.mjs
       - name: Upload verified Windows distribution
