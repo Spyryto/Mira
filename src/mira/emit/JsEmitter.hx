@@ -13,6 +13,18 @@ class JsEmitter {
         var generatedLine = lines.length + 1;
         for (definition in definitions) {
             final first = lines.length;
+            if (definition.isExtern()) {
+                final nativeBody = definition.externJs;
+                if (nativeBody == null) throw new MiraError("Extern has no JavaScript implementation",definition.origin);
+                final args = [for (param in definition.parameters) "" + Mangle.name(param)];
+                lines.push("function " + Mangle.selector(definition.labels) + "(" + args.join(", ") + ") {");
+                if (nativeBody.expression) lines.push("  return (" + nativeBody.code + ");");
+                else for (line in nativeBody.code.split("\n")) lines.push(line);
+                lines.push("}");
+                lines.push("");
+                if (locations != null) generatedLine = SourceLocations.append(locations,definition,lines,first,generatedLine);
+                continue;
+            }
             if (definition.body == null) throw new MiraError("Missing resolved body", definition.origin);
             // Function parameters shadow outer named values, but global values remain
             // accessible from every function in both backends.

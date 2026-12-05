@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {spawnSync} from 'node:child_process';
+const ctx={};runInNewContext(readFileSync(new URL('../dist/studio/compiler.js',import.meta.url),'utf8'),ctx);
+const bridge=ctx.MiraStudioCompiler,permission=JSON.stringify({allowExterns:true});
+const source = 'extern native double: x (Number) -> Number = {JS: expression """x * 2""", PHP: expression """$x * 2"""};\n'
+  +'extern native sum: n (Integer) -> Number = {JS: body """\nlet total = 0;\nfor (let i = 0; i < n; i++) { total += i; }\nreturn total;\n""", PHP: body """\n$total = 0;\nfor ($i=0; $i<$n; $i++) { $total += $i; }\nreturn $total;\n"""};\n'
+  +'result = [(native double: 6), (native sum: 5)];';
+test('typed extern: checked expression and multiline body on both targets',()=>{
+  assert.equal(bridge.check(source,permission).ok,true);
+  for(const target of ['js','php']){
+    const out=bridge.compile(source,target,permission,false,null,true,true);
+    assert.equal(out.ok,true,out.message);
+    assert.ok(!out.output.includes('__miraHost'));
+    if(target==='js')assert.deepEqual(Array.from(runInNewContext(out.output+'\nresult',{})),[12,10]);
+    else {
+      const php=spawnSync('php',['-r',out.output.replace(/^<\?php/,'')+'\necho json_encode($result);'],{encoding:'utf8'});
+      assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[12,10]);
+    }
+  }
+});
+test('extern: trust, target, type and syntax diagnostics',()=>{
+  assert.equal(bridge.check(source).ok,false);
+  assert.equal(bridge.compile(source,'js',permission,false,null,false).ok,false);
+  assert.equal(bridge.compile(source.replace('native double: 6','native double: "bad"'),'js',permission,false,null,true).ok,false);
+  assert.equal(bridge.check(source.replace('x (Number)','x'),permission).ok,false);
+  assert.equal(bridge.check(source.replace('PHP: expression """$x * 2"""','JS: expression "x"'),permission).ok,false);
+  const only='extern native double: x (Number) -> Number = {JS: expression "x * 2"}; result = native double: 4;';
+  assert.equal(bridge.compile(only,'php',permission,false,null,true).ok,false);
+  assert.equal(bridge.compile(only,'js',permission,false,null,true).ok,true);
+  assert.equal(bridge.check('x = """unterminated',permission).ok,false);
+  assert.equal(bridge.check(source,JSON.stringify({allowExterns:"true"})).ok,false);
+});
+test('extern imported module preserves canonical selector and public type',()=>{
+  const modules=JSON.stringify({'Providers / Native Demo':'module Providers / Native Demo; interface double: :: (Number) -> Number; implementation extern double: x (Number) -> Number = {JS: expression "x * 2", PHP: expression "$x * 2"};'});
+  const src='module App; interface result; import Providers / Native Demo { double: ; }; implementation result = double: 9;';
+  for(const target of ['js','php']){
+    const out=bridge.compile(src,target,permission,false,modules,true,true);
+    assert.equal(out.ok,true,out.message);
+    const name='__miraModule_v_417070202F20726573756C74';
+    if(target==='js')assert.equal(runInNewContext(out.output+'\n'+name,{}),18);
+    else {const r=spawnSync('php',['-r',out.output.replace(/^<\?php/,'')+'\necho $'+name+';'],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.equal(r.stdout,'18');}
+  }
+});
