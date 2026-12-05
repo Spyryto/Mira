@@ -26,7 +26,7 @@ class ConstantData {
     function new(program:Array<Definition>,pureCalls:Bool) {
         this.pureCalls = pureCalls;
         for (d in program) {
-            if (d.isStatement || d.modulePath != null || d.isAbstractContract)
+            if (d.isStatement || d.modulePath != null || d.isAbstractContract || d.isExtern())
                 throw new MiraError("Constant data requires plain declarations",d.origin);
             if (d.isFunction() && !pureCalls) switch (d.body) {
                 case Variant(_,_,_):
@@ -54,6 +54,7 @@ class ConstantData {
     public static function grammarPrefix(program:Array<Definition>,types:Map<String,Type>,name:String):mira.grammar.GrammarMachine {
         final copies = [];
         for (d in program) {
+            if (d.isExtern()) throw new MiraError("Native extern cannot participate in constant grammar evaluation",d.origin);
             if (d.isStatement || d.modulePath != null) throw new MiraError("Grammar refinement requires preceding flat declarations");
             final copy = new Definition(d.name,d.labels,d.parameters,d.bodyTokens,d.origin,false,d.parameterOrigins);
             copy.body = d.body;

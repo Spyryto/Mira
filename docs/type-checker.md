@@ -1523,3 +1523,40 @@ In Studio: Laboratorio tipi, esempio di cardinalità, Controlla tipi;
 Compila checked JS/PHP per ispezionare l'emissione. Il notebook della
 PWA include questo documento. La CI verde della PR non equivale da sola
 a una verifica della pubblicazione Pages o a una prova formale generale.
+
+
+## Specializzazione delle proiezioni di record freschi (sperimentale)
+
+Il compilatore checked riusa la mappa `provenPresence` già introdotta
+per i campi opzionali. Ora può emettere direttamente anche una proiezione
+di un campo obbligatorio quando la presenza fisica è garantita da una
+costruzione fresca, senza affidarsi alla sola firma del tipo.
+
+```mira
+value = ({a: 42, b: 0}) ~ a;
+choose: flag (Boolean) =
+  (if (flag) then {a: 1} else {a: 2}) ~ a;
+local = () >> {| r = {a: 7}; r ~ a};
+```
+
+Per le costruzioni fresche dirette, i rami che costruiscono entrambi il
+campo e la proiezione immediatamente successiva a un binding locale
+fresco, l'emettitore usa l'indicizzazione nativa, una sola valutazione
+del ricevente e nessuna nuova closure/guardia. Non si eliminano le
+espressioni degli altri campi del record: possono avere effetti.
+
+```mira
+read: r ({a: Number}) -> Number = r ~ a;
+```
+
+La funzione sopra mantiene il controllo runtime: un parametro tipizzato
+non dimostra che un chiamante esterno rispetti l'ABI. Rimangono anche
+le guardie per risultati di chiamate, valori globali, alias non provati,
+closure e accessi dopo un possibile effetto, per questa nuova
+ottimizzazione dei campi obbligatori. Non si cambia la precedente
+politica dei campi opzionali. Unchecked resta invariato. Nessuna nuova
+sintassi, inferenza interprocedurale o eliminazione di allocazioni.
+I test confrontano JS/PHP checked e unchecked, dimensioni del codice,
+ordine/numero di valutazioni dei campi, conservazione delle guardie
+e mutazione attraverso host JS. CI e benchmark temporale ancora da
+validare.
