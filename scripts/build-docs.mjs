@@ -1,3 +1,4 @@
+import {benchmarkSoilStorage} from './benchmark-soil-storage.mjs';
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
 import {createDocStaticEnvironment,validateDocIslands} from './doc-static-host.mjs';
@@ -181,7 +182,18 @@ const soilSource=readFileSync(resolve(root,'docs/mira-doc/soil.mira'),'utf8');
 const lessonComparison=JSON.parse(readFileSync(resolve(root,'dist/lesson-storage-comparison.json'),'utf8'));
 const measureLines=[['lesson legacy js',lessonComparison.targets.js.legacyBytes],['lesson soil js',lessonComparison.targets.js.soilBytes],['lesson legacy php',lessonComparison.targets.php.legacyBytes],['lesson soil php',lessonComparison.targets.php.soilBytes]];
 if(measureLines.some(([,n])=>!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error('Invalid Soil source measure');
-const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\n';
+const storageBenchmark=benchmarkSoilStorage(usageContext.MiraStudioCompiler);
+const benchmarkRows=[];
+for(const [target,data] of Object.entries(storageBenchmark.targets)){
+ for(const scenario of storageBenchmark.workload.scenarios){
+  const row=data.scenarios?.[scenario.id];
+  benchmarkRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,
+   row?(row.legacy.medianNs/1000).toFixed(3):'non misurato',
+   row?(row.soil.medianNs/1000).toFixed(3):'non misurato',
+   row&&row.legacy.medianNs>0?(row.soil.medianNs/row.legacy.medianNs).toFixed(2)+'x':'n.d.']);
+ }
+}
+const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\n';
 const soilModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/soil-measures.mira':measureSource});
 const soilJs=usageContext.MiraStudioCompiler.compile(soilSource,'js',docStaticManifest,false,soilModules,true);
 const soilPhp=usageContext.MiraStudioCompiler.compile(soilSource,'php',docStaticManifest,false,soilModules,true);
@@ -189,11 +201,12 @@ if(!soilJs.ok||!soilPhp.ok)throw Error('Mira Soil document: '+(soilJs.message||s
 const soilReport=runInNewContext(soilJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
 if(typeof soilReport.html!=='string'||soilReport.errors.length||soilReport.islands.length)throw Error('Invalid Soil document');
 const soilFiles=['lib/common/Data/Soil Storage Policy.mira','lib/storage/Providers/Soil Storage Browser.mira','lib/storage/Providers/Soil Storage Files.mira','lib/storage/soil-storage-host.js','lib/storage/storage-host.php'];
-const soilData={schemaVersion:1,scope:'Selected handwritten sources, including legacy PHP implementation; not whole-library totals',files:soilFiles.map(path=>({path,lines:readFileSync(resolve(root,path),'utf8').trimEnd().split('\n').length})),performance:'not-measured',lessonImport:lessonComparison};
+const soilData={schemaVersion:1,scope:'Selected handwritten sources, including legacy PHP implementation; not whole-library totals',files:soilFiles.map(path=>({path,lines:readFileSync(resolve(root,path),'utf8').trimEnd().split('\n').length})),performance:storageBenchmark.status,lessonImport:lessonComparison};
 writeFileSync(resolve(soilDir,'data.json'),JSON.stringify(soilData,null,2)+'\n');
+writeFileSync(resolve(soilDir,'storage-benchmark.json'),JSON.stringify(storageBenchmark,null,2)+'\n');
 writeFileSync(resolve(soilDir,'soil.mira'),soilSource);
 writeFileSync(resolve(soilDir,'soil-measures.mira'),measureSource);
-writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('soil-measures.mira','Dati Mira della build')+' · '+link('data.json','Misure JSON')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('soil-measures.mira','Dati Mira della build')+' · '+link('data.json','Misure JSON')+' · '+link('storage-benchmark.json','Benchmark Storage JSON')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
 writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 
 const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
@@ -205,7 +218,7 @@ console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.leng
  // placeholder before packaging, and both forms are valid offline assets.
 writeFileSync(resolve(docSpecimen,'island-benchmark.json'),JSON.stringify({schemaVersion:1,status:'not-measured',reason:'Run scripts/benchmark-doc-islands.mjs after building Studio.'},null,2)+'\n');
 export const docOfflineAssets=[
- 'index.html','index.json','style.css','offline.js','soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira',
+ 'index.html','index.json','style.css','offline.js','soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira','soil/storage-benchmark.json',
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',

@@ -65,7 +65,31 @@ test('Mira Docs Soil is indexed and available offline',()=>{
   assert.match(page,/Mira Soil/);assert.match(page,/Storage Safe/);assert.match(page,/43/);
   assert.doesNotMatch(page,/compiler\.js/);
   const data=JSON.parse(read('dist/studio/docs/soil/data.json'));
-  assert.equal(data.performance,'not-measured');
+  assert.equal(data.performance,'measured');
   for(const entry of data.files)assert.equal(entry.lines,read(entry.path).trimEnd().split('\n').length);
-  for(const path of ['soil/index.html','soil/data.json','soil/soil.mira'])assert.ok(read('dist/studio/sw.js').includes('./docs/'+path));
+  for(const path of ['soil/index.html','soil/data.json','soil/soil.mira','soil/storage-benchmark.json'])assert.ok(read('dist/studio/sw.js').includes('./docs/'+path));
+});
+
+test('Soil Storage benchmark publishes real samples and medians without timing gates',()=>{
+  const report=JSON.parse(read('dist/studio/docs/soil/storage-benchmark.json'));
+  assert.equal(report.status,'measured');
+  assert.equal(report.workload.repetitions,7);
+  assert.equal(report.workload.warmups,2);
+  assert.equal(report.targets.js.status,'measured');
+  for(const target of Object.values(report.targets)){
+    // A normal local Studio build without PHP remains usable.
+    if(target.status==='unavailable'){assert.equal(target.reason,'PHP executable not found');continue;}
+    assert.equal(target.status,'measured');
+    for(const scenario of report.workload.scenarios){
+      for(const kind of ['legacy','soil']){
+        const row=target.scenarios[scenario.id][kind];
+        assert.equal(row.samples.length,7);
+        assert.ok(row.samples.every(n=>Number.isFinite(n)&&n>=0));
+        assert.equal(row.medianNs,Math.round([...row.samples].sort((a,b)=>a-b)[3]));
+      }
+    }
+  }
+  const page=read('dist/studio/docs/soil/index.html');
+  assert.match(page,/Benchmark Storage Safe/);
+  assert.match(page,/storage-benchmark.json/);
 });
