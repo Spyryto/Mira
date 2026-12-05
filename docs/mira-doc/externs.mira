@@ -1,0 +1,26 @@
+import "lib/doc-static.mira";
+
+document ([Doc Block]) = [
+  Section: {id: "contract", heading: "Una firma Mira, implementazioni native", blocks: [
+    Paragraph: "Primo incremento sperimentale, checked e opt-in. La firma resta una normale dichiarazione Mira; extern è una forma speciale del corpo dopo =, non un'espressione generale. I selettori, tipi e moduli sono quelli di Mira.",
+    Code: "double: x (Number) -> Number = extern {\n  JS expression: \"\"\"x * 2\"\"\",\n  PHP expression: \"\"\"$x * 2\"\"\"\n};",
+    Code: "sum below: n (Integer) -> Number = extern {\n  JS body: \"\"\"\n    let total = 0;\n    for (let i = 0; i < n; i++) total += i;\n    return total;\n  \"\"\",\n  PHP body: \"\"\"\n    $total = 0;\n    for ($i = 0; $i < $n; $i++) $total += $i;\n    return $total;\n  \"\"\"\n};",
+    Paragraph: "Expression emette un return; body emette le istruzioni native. La prima versione usa testo raw delimitato da tre doppi apici (o testo JSON escapato), non il parsing di JS o PHP. Le due implementazioni condividono la stessa firma. Il target mancante è un errore per una definizione emessa."
+  ]},
+  Section: {id: "emission", heading: "Emissione e costi", blocks: [
+    FlowBlock: {caption: "Il percorso statico", steps: [
+      {label: "Mira", detail: "Risoluzione del selettore e controllo degli argomenti."},
+      {label: "Extern", detail: "Selezione del corpo JS o PHP a compile time."},
+      {label: "Target", detail: "Funzione nativa emessa una volta, senza dispatch nella tabella host."}
+    ], note: "L'inlining dell'espressione non è ancora implementato. Non è una promessa di costo zero.", source: "docs/externs.md."}
+  ]},
+  Section: {id: "trust", heading: "Confine di fiducia", blocks: [
+    Paragraph: "Il corpo nativo è opaco per il compilatore: non viene eseguito durante l'analisi e il tipo dichiarato del risultato è una promessa, non una prova. Il chiamante deve abilitare allowExterns nel manifest host e compilare checked. Non abilitare su sorgenti non fidati.",
+    Code: "{\"allowExterns\":true}",
+    Paragraph: "Gli esempi sono statici e non eseguibili in questa pagina. Il sistema host dinamico rimane per le dipendenze iniettate. Non si autorizza automaticamente il codice nativo nelle UI di Studio."
+  ]},
+  Section: {id: "next", heading: "Da consolidare", blocks: [
+    Paragraph: "Binding dei progetti, editor e diagnostica native, migrazione di un provider Soil reale e benchmark. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
+  ]}
+];
+result = render checked document: document;

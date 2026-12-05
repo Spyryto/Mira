@@ -46,6 +46,8 @@ class Compiler {
             scopes.set(key,new Symbols(group,host == null ? null : host.forModule(key == "" ? null : key),key == "" ? null : key,bindings.get(key)));
         if (profile != null) profile.mark("scopes");
         for (definition in definitions) {
+            if (definition.isExtern() && (host == null || !host.allowExterns))
+                throw new MiraError("Native extern requires explicit host permission",definition.origin);
             if (definition.body != null || definition.isAbstractContract) continue; // synthesized sum constructor
             final key = definition.modulePath == null ? "" : definition.modulePath;
             final locals = definition.isFunction() ? definition.parameters : [];
@@ -78,8 +80,10 @@ class Compiler {
     public static function transpile(source:String, target:Target, ?host:HostEnvironment,
         ?locations:Array<GeneratedLocation>, ?readModule:String->Null<String>, ?entry:String):String {
         final definitions = parse(source, host, readModule, entry);
-        for (definition in definitions) if (definition.scalarValue != null)
-            throw new MiraError("Scalar variants require checked compilation",definition.origin);
+        for (definition in definitions) {
+            if (definition.isExtern()) throw new MiraError("Native extern requires checked compilation",definition.origin);
+            if (definition.scalarValue != null) throw new MiraError("Scalar variants require checked compilation",definition.origin);
+        }
         final symbols = new Symbols(definitions, host);
         return switch (target) {
             case JavaScript: JsEmitter.emit(definitions, symbols, locations);
