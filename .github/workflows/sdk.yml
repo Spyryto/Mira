@@ -43,12 +43,20 @@ jobs:
         run: node scripts/build-sdk.mjs
       - if: steps.scope.outputs.sdk == 'true'
         run: node scripts/test-sdk.mjs
-      - if: steps.scope.outputs.sdk == 'true'
-        run: npm install --no-save --package-lock=false playwright@1.56.1
       - if: steps.scope.outputs.sdk == 'true' && runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-headless-v2
       - if: steps.scope.outputs.sdk == 'true' && runner.os == 'Windows'
-        run: npx playwright install chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-windows2022-playwright-1.56.1-headless-v2
+      - if: steps.scope.outputs.sdk == 'true'
+        run: npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/ci-install-browser.mjs
       - if: steps.scope.outputs.sdk == 'true'
         run: node scripts/test-sdk-browser.mjs
       - uses: actions/upload-artifact@v4

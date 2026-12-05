@@ -84,3 +84,28 @@ traffic. Every other unexpected request still fails the test with its URL.
 Navigation, lazy activation, stale-revision rejection and the subsequent
 explicit online update checks remain intact. PR #303's first run failed by
 one request; the old aggregate counter did not identify that request.
+
+## Third increment: eliminate repeated work
+
+PR #303 successful run (2026-12-05): Studio critical path 178 s versus
+approximately 281 s for PR #301, with different changes and runner loads.
+Cumulative Studio job time increased from about 274 to 371 s. The three
+Linux Playwright installations still took about 32, 15 and 30 s respectively
+even with a browser cache hit; IDE browser assertions took 43 s.
+
+- Use the pinned Playwright 1.56.1 headless Chromium shell only, on Linux
+  and Windows. The browser scripts already use the default headless launch.
+  A real launch and page check must succeed before proceeding. Linux installs
+  system dependencies on smoke failure and retries once, rather than always
+  upgrading packages and installing fonts. Browser cache keys are shared with
+  SDK by OS/architecture and updated to identify the shell-only installation.
+  Runner fonts may differ from the previous full dependency installation;
+  screenshots are review artifacts rather than pixel comparison baselines.
+- The canonical CLI workflow executes every catalog fixture on JS and PHP.
+  Studio validates its published catalog against the canonical manifest,
+  exact composed sources, host and library references, retaining all structural
+  catalog tests and all dogfood tests. Only the duplicate CLI invocations in
+  the Studio job are skipped; ordinary local tests still execute them.
+- No changes to the deployment gate, responsive tests, offline tests,
+  Windows package tests or the language runtime. Measure warm and cold runs
+  before claiming a further speedup.
