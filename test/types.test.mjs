@@ -3346,3 +3346,38 @@ test('checked tail blocks lower to local statements without changing effects or 
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('checked closed-world forwarders preserve effects, sections and provider host boundaries',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-forwarders-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({selectors:['tick:'],types:{'tick:':{parameters:['Number'],result:'Number'}}}));
+    writeFileSync(join(dir,'Helpers.mira'),'module Helpers; interface pass: ; again: ; implementation pass: n = tick: n; again: n = pass: n;');
+    const m=(selector)=>'__miraModule_s_'+Buffer.from('Helpers / '+selector).toString('hex').toUpperCase();
+    const result='__miraModule_v_'+Buffer.from('App / result').toString('hex').toUpperCase();
+    const simple='module App; interface result; implementation import Helpers {again: ;}; read: n (Number) = again: n; result = [(again: 2),(read: 3)];';
+    const effectful='module App; interface result; implementation import Helpers {pass: ;}; seed = 4; f = pass: _; result = [(pass: (tick: 1)),(pass: seed),5 >> f];';
+    const build=(source,target,shake)=>{
+      writeFileSync(input,source);
+      const r=spawnSync('node',['dist/mira.cjs',input,target,'--checked','--host',host,...(shake?['--tree-shake']:[])],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);return r.stdout;
+    };
+    for(const target of ['js','php']){
+      const execute=code=>{
+        const js='const events=[];const __miraHost={"tick:":x=>(events.push(x),x)};\n'+code+'\nconsole.log(JSON.stringify(['+result+',events]));';
+        const php=code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);$events=[];$GLOBALS["__miraHost"]=["tick:"=>function($x)use(&$events){$events[]=$x;return $x;}];')+'\necho json_encode([$'+result+',$events]);';
+        const r=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',target==='js'?js:php],{encoding:'utf8'});
+        assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+      };
+      const a=build(simple,target,false),b=build(simple,target,true);
+      assert.ok(a.includes(m('pass'))&&a.includes(m('again')));
+      assert.ok(!b.includes(m('pass'))&&!b.includes(m('again')),b);
+      assert.ok(Buffer.byteLength(b)<Buffer.byteLength(a));
+      for(const code of [a,b])assert.deepEqual(execute(code),[[2,3],[2,3]]);
+      const c=build(effectful,target,false),d=build(effectful,target,true);
+      assert.ok(d.includes(m('pass')));
+      for(const code of [c,d])assert.deepEqual(execute(code),[[1,4,5],[1,1,4,5]]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

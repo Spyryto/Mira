@@ -86,6 +86,11 @@ document ([Doc Block]) = [
     Code: "read: n (Number) = () >> {|\n  doubled = n * 2;\n  doubled + 1\n};",
     Paragraph: "Non si spostano espressioni attraverso operandi o effetti. Collisioni native e guardie sul blocco mantengono il percorso precedente. In PHP i globali catturati vengono copiati in temporanei, separati dal riferimento globale con unset locale e riassegnati; il blocco conserva la cattura per valore e non modifica il globale. Questo avviene solo su un percorso che termina con return. Gli accessi a dati esterni restano protetti. Il benchmark Storage confronta anche la revisione precedente ai blocchi."
   ]},
+  Section: {id: "forwarders", heading: "Inoltri statici e tree shaking", blocks: [
+    Paragraph: "Una funzione di un modulo importato che inoltra esattamente tutti i parametri, nello stesso ordine, a un selettore risolto può essere specializzata nei call site checked con tree shaking. Il compilatore conserva le guardie e non anticipa il dispatch rispetto a effetti.",
+    Code: "utf8 bytes: value = native utf8 bytes value;",
+    Paragraph: "Solo letterali e nomi lessicali già disponibili senza guardie possono essere passati direttamente. Le chiamate con argomenti calcolati, globali, proiezioni e section conservano gli inoltri. Le catene cicliche sono escluse. Le definizioni non più raggiungibili vengono eliminate dal tree shaker. Gli adapter e la validazione nativa non cambiano."
+  ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
     Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
   ]}

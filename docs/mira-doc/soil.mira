@@ -57,10 +57,15 @@ document ([Doc Block]) = [
       ["PHP", "17465", "17465", "14,732", "14,753", "374,609", "391,156"]
     ]},
     Paragraph: "Studio 4 workflow verdi su 5 complessivi, con un test di shadowing non valido da correggere. Il benchmark è pubblicato ma la revisione non è integrabile. SHA-256 PHP identico: nessuna ottimizzazione nel programma PHP di quel run; le differenze temporali non derivano da questo pass. JS cambia di quattro byte. L'incremento successivo esplicita le copie dei globali catturati in PHP per raggiungere anche Storage.",
+    TableBlock: {caption: "Snapshot PHP dei blocchi — run 47566133523, CI 5/5 verde", headers: ["Target", "Prima (byte)", "Dopo (byte)", "Ciclo breve prima (µs)", "Dopo (µs)"], rows: [
+      ["JS", "11548", "11544", "4,861", "4,793"],
+      ["PHP", "17465", "18019", "370,231", "382,366"]
+    ]},
+    Paragraph: "La cattura PHP tramite copie locali elimina la closure ma aumenta il codice di 554 byte; il vantaggio temporale non è dimostrato. Il pass successivo riguarda gli inoltri esatti, con potatura delle definizioni non più usate.",
     Paragraph: storage compiler status,
-    TableBlock: {caption: "Storage: confronto controllato delle ottimizzazioni compiler (µs)", headers: ["Ambiente", "Scenario", "Prima proiezioni", "Prima match", "Prima blocchi", "Attuale"], rows: storage compiler rows},
+    TableBlock: {caption: "Storage: confronto controllato delle ottimizzazioni compiler (µs)", headers: ["Ambiente", "Scenario", "Prima proiezioni", "Prima match", "Prima blocchi", "Prima inoltri", "Attuale"], rows: storage compiler rows},
     TableBlock: {caption: "Storage: dimensione e siti nel codice generato", headers: ["Target", "Compilatore", "Byte", "Riferimenti handler", "Guardie campi"], rows: storage emitted rows},
-    Paragraph: "Stesso sorgente applicativo, librerie, adapter, compilazione checked e tree shaking. Haxe ricompila tre varianti sostituendo TypeChecker, SourceEmitter e i due emitter di definizioni dalle revisioni fissate #300, #302 e #305; la quarta usa i file correnti. I contatori descrivono il sorgente emesso, non allocazioni o guardie effettivamente eseguite. Niente confronto fra macchine diverse. Il filesystem può mascherare costi di CPU; la chiave invalida non esegue I/O.",
+    Paragraph: "Stesso sorgente applicativo, librerie, adapter, compilazione checked e tree shaking. Haxe ricompila quattro varianti sostituendo Compiler, TypeChecker, SourceEmitter e i due emitter di definizioni dalle revisioni fissate; l'ultima usa i file correnti. I contatori descrivono il sorgente emesso, non allocazioni o guardie effettivamente eseguite. Niente confronto fra macchine diverse. Il filesystem può mascherare costi di CPU; la chiave invalida non esegue I/O.",
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [

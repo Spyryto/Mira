@@ -106,6 +106,7 @@ class Compiler {
         new mira.types.TypeChecker(origins,host == null ? HostEnvironment.empty() : host,guards,visibility,comparisons,scalarMatches,provenPresence).check(definitions);
         if (profile != null) profile.mark("checking");
         if (treeShake) {
+            mira.optimize.Forwarders.run(definitions,guards,comparisons,scalarMatches,provenPresence);
             definitions = mira.optimize.TreeShaker.run(definitions,guards,optimization);
             if (profile != null) profile.mark("pruning");
         }

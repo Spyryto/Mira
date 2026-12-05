@@ -145,7 +145,7 @@ export function benchmarkSoilStorage(compiler){
       'Invalid-key workload performs no storage operations; includes boundary/Result costs, not a pure isolated policy function.',
       'Each valid cycle includes save, read, remove and success checks. Times are per cycle, not per single I/O.',
       'Compilation, program setup and process startup excluded; PHP warms up inside each sample process.',
-      'All variants share current library sources, host adapters, checked settings and Haxe. Only TypeChecker, SourceEmitter, JsEmitter and PhpEmitter are substituted from pinned revisions; these are not full historical builds.',
+      'All variants share current library sources, host adapters, checked settings and Haxe. Only Compiler, TypeChecker, SourceEmitter, JsEmitter and PhpEmitter are substituted from pinned revisions; these are not full historical builds.',
       'Handler references count generated identifiers, not runtime allocations. Field guard sites count emitted missing-field diagnostics, not executed guards.',
       'No timing gates, no claim of general performance or mobile-device results.'
     ]};

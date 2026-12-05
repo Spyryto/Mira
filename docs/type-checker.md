@@ -1634,3 +1634,23 @@ muta il globale durante il blocco e controlla sia valore catturato
 sia globale aggiornato; test di closure restituita. Richiede
 differenze di hash nel benchmark Storage JS e PHP, senza togliere
 guardie né imporre miglioramenti temporali. Nuova CI da verificare.
+
+
+## Inoltro esatto post-check e potatura (sperimentale)
+
+Il run 47566133523 è verde 5/5: JS 11548 → 11544 byte, PHP 17465 →
+18019 byte; tempo sostanzialmente simile, nessun vantaggio dimostrato
+dalle copie PHP. Il nuovo pass Forwarders opera solo dopo il checking,
+prima del tree shaker. Candidati: funzioni di moduli importati che
+inoltrano esattamente tutti i parametri in ordine a un HostCall o Call
+risolto, senza guardie sulla definizione o sui suoi argomenti; esclusi
+extern, GUI primitive, scalar constructors, builtin e cicli.
+Solo i call site con letterali/nome lessicale senza guardia vengono
+riscritti: non anticipare il dispatch rispetto a una valutazione con
+effetti, non spostare letture globali. Le section e i call site non
+eleggibili mantengono le definizioni. La riscrittura conserva le quattro
+mappe di prove dell'emettitore; il tree shaker rimuove solo le funzioni
+non più raggiungibili. Nessuna autorizzazione host aggiuntiva: si
+riutilizzano i binding risolti e verificati nel modulo originario.
+Il benchmark Storage include una variante prima del pass e richiede
+una differenza negli hash, nessuna soglia temporale. CI da verificare.

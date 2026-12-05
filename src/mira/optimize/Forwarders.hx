@@ -1,0 +1,153 @@
+package mira.optimize;
+
+import haxe.ds.ObjectMap;
+import mira.syntax.Definition;
+import mira.syntax.Expr;
+import mira.resolve.Symbols;
+import mira.types.NumericGuard;
+import mira.types.ScalarComparison;
+import mira.types.NativeVariants.NativeCase;
+
+private typedef Forward = {
+    final selector:String;
+    final host:Bool;
+}
+
+// Closed-world, checked, post-inference specialization. Only exact
+// forwarding of all parameters in their original order is eligible.
+// Retain real definitions for sections, effectful calls and entry roots.
+class Forwarders {
+    public static function run(program:Array<Definition>,guards:ObjectMap<Dynamic,NumericGuard>,
+        comparisons:ObjectMap<Dynamic,ScalarComparison>,matches:ObjectMap<Dynamic,Array<NativeCase>>,
+        presence:ObjectMap<Dynamic,Bool>):Void {
+        final forwards = new Map<String,Forward>();
+        for (d in program) {
+            if (!d.isFunction() || d.origin.file == null || d.modulePath == null ||
+                d.isAbstractContract || d.isExtern() || d.guiPrimitive || d.scalarValue != null ||
+                d.body == null || guards.exists(d.body)) continue;
+            final candidate:Null<Forward> = switch (d.body) {
+                case HostCall(selector,args) if (exact(args,d.parameters,guards)):
+                    {selector:selector,host:true};
+                case Call(selector,args) if (selector != d.selector() &&
+                    Symbols.nativeSelectors().indexOf(selector) < 0 && exact(args,d.parameters,guards)):
+                    {selector:selector,host:false};
+                default: null;
+            };
+            if (candidate != null) forwards.set(d.selector(),candidate);
+        }
+        // Collapse chains only if they terminate; recursive forwarding is
+        // not an optimization opportunity. Every intermediate was checked.
+        final resolved = new Map<String,Forward>();
+        for (selector => first in forwards) {
+            final seen = new Map<String,Bool>();
+            seen.set(selector,true);
+            var next = first;
+            var cycle = false;
+            while (!next.host && forwards.exists(next.selector)) {
+                if (seen.exists(next.selector)) { cycle = true; break; }
+                seen.set(next.selector,true);
+                next = forwards.get(next.selector);
+            }
+            if (!cycle) resolved.set(selector,next);
+        }
+        if (!resolved.keys().hasNext()) return;
+        final pass = new ForwarderPass(resolved,guards,comparisons,matches,presence);
+        for (d in program) {
+            if (d.body == null || d.isExtern() || d.isAbstractContract || d.guiPrimitive || d.scalarValue != null) continue;
+            d.body = pass.walk(d.body,d.parameters);
+        }
+    }
+
+    static function exact(args:Array<Expr>,parameters:Array<String>,guards:ObjectMap<Dynamic,NumericGuard>):Bool {
+        if (args.length != parameters.length) return false;
+        for (i in 0...args.length) {
+            if (guards.exists(args[i])) return false;
+            switch (args[i]) {
+                case Name(name) if (name == parameters[i]):
+                default: return false;
+            }
+        }
+        return true;
+    }
+}
+
+private class ForwarderPass {
+    final forwards:Map<String,Forward>;
+    final guards:ObjectMap<Dynamic,NumericGuard>;
+    final comparisons:ObjectMap<Dynamic,ScalarComparison>;
+    final matches:ObjectMap<Dynamic,Array<NativeCase>>;
+    final presence:ObjectMap<Dynamic,Bool>;
+
+    public function new(forwards,guards,comparisons,matches,presence) {
+        this.forwards = forwards;
+        this.guards = guards;
+        this.comparisons = comparisons;
+        this.matches = matches;
+        this.presence = presence;
+    }
+
+    // Reading a bound lexical variable or literal cannot execute a host
+    // effect. Moving dispatch before effectful arguments is not allowed.
+    // In particular a global read, projection or call remains a wrapper.
+    function stable(expr:Expr,locals:Array<String>):Bool {
+        if (guards.exists(expr)) return false;
+        return switch (expr) {
+            case Name(name): locals.indexOf(name) >= 0;
+            case Numeric(_) | Text(_) | BooleanLiteral(_): true;
+            default: false;
+        };
+    }
+
+    static function carry<T>(map:ObjectMap<Dynamic,T>,source:Expr,dest:Expr):Void {
+        if (map != null && map.exists(source)) map.set(dest,map.get(source));
+    }
+
+    public function walk(expr:Expr,locals:Array<String>):Expr {
+        if (expr == null) return expr;
+        final w = (value:Expr) -> walk(value,locals);
+        final ws = (values:Array<Expr>) -> [for (value in values) w(value)];
+        final out:Expr = switch (expr) {
+            case Call(selector,args):
+                final forwarded = forwards.get(selector);
+                final rewritten = ws(args);
+                if (forwarded != null && !Lambda.exists(args,a -> !stable(a,locals)))
+                    forwarded.host ? HostCall(forwarded.selector,rewritten) : Call(forwarded.selector,rewritten);
+                else Call(selector,rewritten);
+            case HostCall(selector,args): HostCall(selector,ws(args));
+            case Section(selector,args): Section(selector,ws(args));
+            case HostSection(selector,args): HostSection(selector,ws(args));
+            case Sequence(items): Sequence(ws(items));
+            case Record(keys,values): Record(keys,ws(values));
+            case FieldGet(record,key): FieldGet(w(record),key);
+            case OptionalFieldGet(record,key,option): OptionalFieldGet(w(record),key,option);
+            case Match(input,tags,handlers): Match(w(input),tags,ws(handlers));
+            case Variant(sum,tag,payload): Variant(sum,tag,payload == null ? null : w(payload));
+            case ValidateResult(input,required,result): ValidateResult(w(input),required,result);
+            case Validate(input,required,yes,no): Validate(w(input),required,w(yes),w(no));
+            case Conditional(predicate,yes,no): Conditional(w(predicate),w(yes),w(no));
+            case Binary(op,left,right): Binary(op,w(left),w(right));
+            case OperatorSection(op,left,right): OperatorSection(op,w(left),w(right));
+            case Apply(callee,arg): Apply(w(callee),arg == null ? null : w(arg));
+            case Block(parameters,body): Block(parameters,walk(body,parameters.concat(locals)));
+            case Local(name,value): Local(name,w(value));
+            case Steps(items):
+                final inner = locals.copy();
+                final rewritten:Array<Expr> = [];
+                for (item in items) {
+                    rewritten.push(walk(item,inner));
+                    switch (item) { case Local(name,_): inner.push(name); default: }
+                }
+                Steps(rewritten);
+            default: expr;
+        };
+        // The emitter's evidence is attached to expression identity.
+        // Never lose guards, scalar ABI facts or proven field presence.
+        if (out != expr) {
+            carry(guards,expr,out);
+            carry(comparisons,expr,out);
+            carry(matches,expr,out);
+            carry(presence,expr,out);
+        }
+        return out;
+    }
+}
