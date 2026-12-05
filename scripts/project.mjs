@@ -1,6 +1,7 @@
 import {readFileSync,readdirSync,lstatSync,realpathSync,statSync} from 'node:fs';
 import {resolve,dirname,join,relative,sep,isAbsolute} from 'node:path';
 import {generateJsonDecoder} from './json-contract.mjs';
+import {generateJsonValidator} from './json-validator.mjs';
 
 const fail=message=>{throw Error('Mira project: '+message);};
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -128,7 +129,11 @@ export function buildProject(compiler,project){
   if(project.allowExterns===true)mergedHost.allowExterns=true;
   const host=JSON.stringify(mergedHost);
   const data={source,modules,host};
-  if(generated)data.decoder=generated.decoder;
+  if(generated){
+    data.decoder=generated.decoder;
+    if(project.decoder.specializeValidation!==undefined&&typeof project.decoder.specializeValidation!=='boolean')fail('specializeValidation must be Boolean');
+    if(project.decoder.specializeValidation===true)data.validator=generateJsonValidator(generated.decoder.schema);
+  }
   for(const [target,entries] of Object.entries(project.targets)){
     const selected=JSON.stringify(mergeBindings([...project.shared,...entries,...(generated?[generated.bindings]:[])]));
     const result=compiler.compile(source,target,host,false,modules,true,project.treeShake,selected);

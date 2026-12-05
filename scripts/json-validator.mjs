@@ -1,7 +1,7 @@
 import {requirePortable} from './data-schema.mjs';
 
 // Trusted canonical compiler schema, never data supplied by the JSON sender.
-// Prototype: generate validators only. No runtime compilation or codec change.
+// Generate standalone validators and optional schema-bound host modules.
 const phpKey=value=>'"'+Array.from(Buffer.from(value,'utf8'),b=>'\\x'+b.toString(16).padStart(2,'0')).join('')+'"';
 export function generateJsonValidator(schema){
   requirePortable(schema);
@@ -48,9 +48,15 @@ export function generateJsonValidator(schema){
     js.push('  function '+name+'(value){'+j+'}');
     php.push('    $'+name+'=static function($value)'+(captures.length?' use ('+captures.join(',')+')':'')+': bool {'+p+'};');
   }
-  return {
+  const standalone={
     js:'export default (()=>{\n'+js.join('\n')+'\n  return '+root+';\n})();\n',
     php:'<?php\ndeclare(strict_types=1);\nreturn (static function(){\n'+php.join('\n')+'\n    return $'+root+';\n})();\n',
     nodes:nodes.length
+  };
+  // The trusted module carries the exact schema used at generation time.
+  // The host rejects a mismatched bundle before exposing capabilities.
+  return {...standalone,
+    jsBundle:'const validate = '+standalone.js.replace(/^export default /,'')+'export default {schema:'+JSON.stringify(schema)+',validate};\n',
+    phpBundle:standalone.php.replace('return (static function(){','$validate = (static function(){')+'return ["schema"=>json_decode('+phpKey(JSON.stringify(schema))+',true,512,JSON_THROW_ON_ERROR),"validate"=>$validate];\n'
   };
 }

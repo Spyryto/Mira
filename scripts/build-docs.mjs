@@ -217,8 +217,13 @@ for(const [target,scenarios] of Object.entries(jsonValidation.report.targets))fo
  const row=scenarios[s.id];
  jsonRows.push([target.toUpperCase(),s.label,(row.interpreted.medianNs/1000).toFixed(3),(row.specialized.medianNs/1000).toFixed(3),(row.interpreted.medianNs/row.specialized.medianNs).toFixed(2)+'x']);
 }
+const jsonCodecRows=[];
+for(const [target,scenarios] of Object.entries(jsonValidation.report.codecComparison.targets))for(const s of jsonValidation.report.codecComparison.workloads){
+ const row=scenarios[s.id];
+ jsonCodecRows.push([target.toUpperCase(),s.label,(row.interpreted.medianNs/1000).toFixed(3),(row.specialized.medianNs/1000).toFixed(3),(row.interpreted.medianNs/row.specialized.medianNs).toFixed(2)+'x']);
+}
 const jsonSizes=[['JS',String(jsonValidation.report.generated.jsBytes)],['PHP',String(jsonValidation.report.generated.phpBytes)]];
-const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\nstorage compiler rows = '+JSON.stringify(comparisonRows)+';\nstorage emitted rows = '+JSON.stringify(emittedRows)+';\nstorage representation rows = '+JSON.stringify(representationRows)+';\nstorage provider rows = '+JSON.stringify(providerRows)+';\njson validation rows = '+JSON.stringify(jsonRows)+';\njson validator sizes = '+JSON.stringify(jsonSizes)+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
+const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\nstorage compiler rows = '+JSON.stringify(comparisonRows)+';\nstorage emitted rows = '+JSON.stringify(emittedRows)+';\nstorage representation rows = '+JSON.stringify(representationRows)+';\nstorage provider rows = '+JSON.stringify(providerRows)+';\njson validation rows = '+JSON.stringify(jsonRows)+';\njson validator sizes = '+JSON.stringify(jsonSizes)+';\njson codec rows = '+JSON.stringify(jsonCodecRows)+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
 const soilModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/soil-measures.mira':measureSource});
 const soilJs=usageContext.MiraStudioCompiler.compile(soilSource,'js',docStaticManifest,false,soilModules,true);
 const soilPhp=usageContext.MiraStudioCompiler.compile(soilSource,'php',docStaticManifest,false,soilModules,true);

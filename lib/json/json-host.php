@@ -3,9 +3,13 @@ declare(strict_types=1);
 namespace Mira\Json;
 require_once __DIR__ . '/../../runtime/php/TypedData.php';
 
-function host(array $binding): array {
+function host(array $binding, ?array $specialization = null): array {
     $schema = $binding['schema'];
-    $decode = static fn($source) => \Mira\TypedData\decodeJson($source,$schema);
+    // Only trusted, build-generated modules may be installed here.
+    if ($specialization !== null && (($specialization['schema'] ?? null) !== $schema || !is_callable($specialization['validate'] ?? null)))
+        throw new \InvalidArgumentException('JSON validator schema mismatch');
+    $validate = $specialization === null ? null : $specialization['validate'];
+    $decode = static fn($source) => \Mira\TypedData\decodeJson($source,$schema,$validate);
     $capabilities = [$binding['capability'] => $decode];
     if (isset($binding['fallibleCapability'])) {
         $capabilities[$binding['fallibleCapability']] = static function ($source) use ($decode): array {
@@ -16,7 +20,7 @@ function host(array $binding): array {
         };
     }
     if (isset($binding['encoderCapability'])) {
-        $encode = static fn($value) => \Mira\TypedData\encodeJson($value,$schema);
+        $encode = static fn($value) => \Mira\TypedData\encodeJson($value,$schema,$validate);
         $capabilities[$binding['encoderCapability']] = $encode;
         if (isset($binding['fallibleEncoderCapability'])) {
             $capabilities[$binding['fallibleEncoderCapability']] = static function ($value) use ($encode): array {

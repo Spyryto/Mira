@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -22,18 +24,27 @@ test('Soil JSON: one canonical schema for both directions, typed Results and JS/
   const native={TextEncoder};
   for(const path of ['runtime/js/typed-data.js','lib/json/json-host.js'])new Function('globalThis','TextEncoder',read(path))(native,TextEncoder);
   const name='__miraModule_v_417070202F20726573756C74';
-  const p=new Function('__miraHost',d.js+'\nreturn '+name+';')(native.MiraJsonDecoder.host(d.decoder));
+  const make=host=>new Function('__miraHost',d.js+'\nreturn '+name+';')(host);
+  const p=make(native.MiraJsonDecoder.host(d.decoder));
+  const bundle=new Function(d.validator.jsBundle.replace('export default {schema:','return {schema:'))();
+  let calls=0;
+  const specialized=make(native.MiraJsonDecoder.host(d.decoder,{...bundle,validate:value=>{calls++;return bundle.validate(value)}}));
+  assert.ok(calls>0);
+  assert.throws(()=>native.MiraJsonDecoder.host(d.decoder,{...bundle,schema:{kind:'Text'}}),/schema mismatch/);
   const lesson={name:'Ada 🎸',hours:2.5,paid:false,tags:['chitarra','jazz']};
   const err={tag:'Err',value:'invalid_json_data'};
   assert.deepEqual(JSON.parse(p.source),lesson);assert.deepEqual(p.roundtrip,lesson);
   assert.deepEqual(p.tryDecode(p.encode(lesson)),{tag:'Ok',value:lesson});
   assert.deepEqual(JSON.parse(p.tryEncode(lesson).value),lesson);
+  for(const app of [p,specialized]){
+  assert.deepEqual(app.roundtrip,lesson);assert.deepEqual(app.tryDecode(app.encode(lesson)),{tag:'Ok',value:lesson});
   for(const invalid of [{...lesson,hours:'2'},{...lesson,extra:true},{...lesson,name:'\uD800'},{...lesson,hours:NaN},{...lesson,hours:9007199254740992},{...lesson,name:'é'.repeat(8192)}]){
-    assert.deepEqual(p.tryEncode(invalid),err);
-    assert.throws(()=>p.encode(invalid),/invalid_json_data/);
+    assert.deepEqual(app.tryEncode(invalid),err);
+    assert.throws(()=>app.encode(invalid),/invalid_json_data/);
   }
   for(const invalid of ['null','[]','{}','not json','{"name":"Ada","hours":"2","paid":false,"tags":[]}'])
-    assert.deepEqual(p.tryDecode(invalid),err);
+    assert.deepEqual(app.tryDecode(invalid),err);
+  }
   // Unexpected faults must not be hidden by the fallible adapter.
   const original=native.MiraTypedData;
   native.MiraTypedData={...original,encodeJson:()=>{throw Error('unexpected');}};
@@ -46,6 +57,15 @@ test('Soil JSON: one canonical schema for both directions, typed Results and JS/
   const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);',prefix)+tail,fileURLToPath(new URL('../lib/json/json-host.php',import.meta.url)),JSON.stringify(d.decoder)],{encoding:'utf8'});
   assert.equal(php.status,0,php.stderr);
   assert.deepEqual(JSON.parse(php.stdout),[lesson,lesson,{tag:'Ok',value:lesson},lesson,Array(6).fill(err),Array(5).fill(err)]);
+  const temp=mkdtempSync(join(tmpdir(),'soil-json-codec-'));
+  try{
+    const path=join(temp,'validator.php');writeFileSync(path,d.validator.phpBundle);
+    const specializedPrefix=prefix.replace('JSON_THROW_ON_ERROR));','JSON_THROW_ON_ERROR),require $argv[3]);');
+    const r=spawnSync('php',['-r',d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);',specializedPrefix)+tail,fileURLToPath(new URL('../lib/json/json-host.php',import.meta.url)),JSON.stringify(d.decoder),path],{encoding:'utf8'});
+    assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),JSON.parse(php.stdout));
+    const mismatch=spawnSync('php',['-r','require $argv[1];$b=require $argv[2];$b["schema"]=["kind"=>"Text"];try{\\Mira\\Json\\host(json_decode($argv[3],true,512,JSON_THROW_ON_ERROR),$b);exit(1);}catch(InvalidArgumentException $e){echo $e->getMessage();}',fileURLToPath(new URL('../lib/json/json-host.php',import.meta.url)),path,JSON.stringify(d.decoder)],{encoding:'utf8'});
+    assert.equal(mismatch.status,0,mismatch.stderr);assert.match(mismatch.stdout,/schema mismatch/);
+  }finally{rmSync(temp,{recursive:true,force:true});}
   const report=ctx.MiraStudioCompiler.interfaces(project.source,null,JSON.stringify(project.modules));
   assert.equal(report.ok,true,report.message);
   const data=JSON.parse(report.output),config=project.decoder;

@@ -6,7 +6,6 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import {loadProject,buildProject} from './project.mjs';
-import {generateJsonValidator} from './json-validator.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const warmups=2,samples=7;
@@ -22,8 +21,9 @@ const order=i=>i%2?kinds.slice().reverse():kinds;
 
 export function benchmarkSoilJson(compiler){
   const project=loadProject(resolve(root,'examples/soil-json/mira.project.json'));
-  const {decoder}=buildProject(compiler,project);
-  const schema=decoder.schema,generated=generateJsonValidator(schema);
+  const {decoder,validator:generated}=buildProject(compiler,project);
+  const schema=decoder.schema;
+  assert.ok(generated,'Expected explicit specialization in the example project');
   const native={};new Function('globalThis','TextEncoder',read('runtime/js/typed-data.js'))(native,TextEncoder);
   // Only the benchmark executes generated source this way, in the same realm
   // as the baseline. Deployable generated sources are ordinary modules.
@@ -42,16 +42,49 @@ export function benchmarkSoilJson(compiler){
     }
     report.targets.js[s.id]=Object.fromEntries(kinds.map(k=>[k,{medianNs:Math.round(median(timings[k])),samplesNs:timings[k]}]));
   }
+  // Timed native host codec calls, including both fallible envelopes.
+  // This is a separate benchmark from validation-only; Mira dispatch is not timed.
+  new Function('globalThis',read('lib/json/json-host.js'))(native);
+  const bundle=new Function(generated.jsBundle.replace('export default {schema:','return {schema:'))();
+  const hosts={interpreted:native.MiraJsonDecoder.host(decoder),specialized:native.MiraJsonDecoder.host(decoder,bundle)};
+  const codecWorkloads=[
+    {id:'roundtripSmall',label:'Roundtrip lezione',iterations:5000,mode:'roundtrip',value:lesson,expected:lesson},
+    {id:'roundtripLarge',label:'Roundtrip 256 tag',iterations:400,mode:'roundtrip',value:workloads[2].value,expected:workloads[2].value},
+    {id:'invalidDecode',label:'Decodifica non valida',iterations:5000,mode:'decode',value:JSON.stringify(workloads[1].value),expected:null},
+    {id:'invalidEncode',label:'Codifica non valida',iterations:5000,mode:'encode',value:workloads[1].value,expected:null}
+  ];
+  const codecCall=(h,s)=>{
+    const decode=h[decoder.fallibleCapability],encode=h[decoder.fallibleEncoderCapability];
+    if(s.mode==='decode')return decode(s.value);
+    const encoded=encode(s.value);
+    if(s.mode==='encode'||encoded.error!=='')return encoded;
+    return decode(encoded.values[0]);
+  };
+  report.codecComparison={scope:'Fallible host codec calls, parsing and serialization included, no Mira dispatch or I/O; same binding, optional generated validator only',workloads:codecWorkloads.map(({value,expected,...s})=>({...s,success:expected!==null})),targets:{js:{},php:{}},bundleBytes:{js:Buffer.byteLength(generated.jsBundle),php:Buffer.byteLength(generated.phpBundle)}};
+  for(const s of codecWorkloads){
+    const times=Object.fromEntries(kinds.map(k=>[k,[]]));
+    const expected=s.expected===null?{values:[],error:'invalid_json_data'}:{values:[s.expected],error:''};
+    for(const k of kinds)assert.deepEqual(codecCall(hosts[k],s),expected);
+    for(let i=0;i<warmups+samples;i++)for(const k of order(i)){
+      const h=hosts[k],start=process.hrtime.bigint();let checksum=0;
+      for(let n=0;n<s.iterations;n++)checksum+=Number(codecCall(h,s).error==='');
+      const ns=Number(process.hrtime.bigint()-start)/s.iterations;
+      assert.equal(checksum,s.expected===null?0:s.iterations);
+      if(i>=warmups)times[k].push(ns);
+    }
+    report.codecComparison.targets.js[s.id]=Object.fromEntries(kinds.map(k=>[k,{medianNs:Math.round(median(times[k])),samplesNs:times[k]}]));
+  }
   const temp=mkdtempSync(resolve(tmpdir(),'soil-json-'));
   try{
     const generatedPath=resolve(temp,'validator.php');
     writeFileSync(generatedPath,generated.php);
     const input=resolve(temp,'workload.json');
-    writeFileSync(input,JSON.stringify({schema,workloads,warmups,samples}));
-    const run=spawnSync('php',[resolve(root,'scripts/benchmark-soil-json.php'),resolve(root,'runtime/php/TypedData.php'),generatedPath,input],{encoding:'utf8',timeout:30000});
+    const bundlePath=resolve(temp,'validator-bundle.php');writeFileSync(bundlePath,generated.phpBundle);
+    writeFileSync(input,JSON.stringify({schema,workloads,warmups,samples,codecWorkloads,decoder,bundlePath,hostPath:resolve(root,'lib/json/json-host.php')}));
+    const run=spawnSync('php',[resolve(root,'scripts/benchmark-soil-json.php'),resolve(root,'runtime/php/TypedData.php'),generatedPath,input],{encoding:'utf8',timeout:60000});
     assert.equal(run.status,0,run.stderr||String(run.error??''));
     const result=JSON.parse(run.stdout);
-    report.environment.php=result.version;report.targets.php=result.scenarios;
+    report.environment.php=result.version;report.targets.php=result.scenarios;report.codecComparison.targets.php=result.codecScenarios;
   }finally{rmSync(temp,{recursive:true,force:true});}
   return {report,generated};
 }

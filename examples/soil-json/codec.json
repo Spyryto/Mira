@@ -9,5 +9,6 @@
   "encoderSelector": "encode lesson:",
   "encoderCapability": "native encode lesson codec",
   "fallibleEncoderSelector": "try encode lesson:",
-  "fallibleEncoderCapability": "native try encode lesson codec"
+  "fallibleEncoderCapability": "native try encode lesson codec",
+  "specializeValidation": true
 }

@@ -35,6 +35,10 @@ test('generated validators preserve the interpreter result on closed portable da
     const row=report.targets[target][s.id][kind];
     assert.equal(row.samplesNs.length,7);assert.ok(row.samplesNs.every(n=>Number.isFinite(n)&&n>0));assert.ok(row.medianNs>0);
   }
+  for(const target of ['js','php'])for(const s of report.codecComparison.workloads)for(const kind of ['interpreted','specialized']){
+    const row=report.codecComparison.targets[target][s.id][kind];
+    assert.equal(row.samplesNs.length,7);assert.ok(row.samplesNs.every(n=>Number.isFinite(n)&&n>0));assert.ok(row.medianNs>0);
+  }
   const nested=record(Object.fromEntries([['__proto__',leaf('Text')],['$x"\\\n🎸',list(record({n:leaf('Number')}))]]));
   const n=generateJsonValidator(nested);
   const nf=new Function(n.js.replace(/^export default /,'return '))();
