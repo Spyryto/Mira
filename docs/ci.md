@@ -39,3 +39,73 @@ No runtime/compiler change. Historic builds remain uncached for now (roughly
 Cross-job build sharing, conditional full-stack/Windows packaging, and further
 browser-test selection are deliberately deferred until dependency boundaries
 and fresh timing data are available. No blanket skipping of tests.
+
+## Second increment: build, verify, publish
+
+Baseline PR #301 (2026-12-05): CLI Haxe build 405 ms, browser Haxe build
+522 ms, PWA assembly 6.4 s, Studio build job 223 s, Windows packaging
+52 s, full workflow path about 281 s. The separate graph profiling job
+took 213 s; the core test job took 66 s.
+
+The Studio workflow now separates assembly from validation:
+- build assembles the complete PWA (including CodeMirror, both pinned
+  historical editions, CSS comparison assets and the measured Mira Doc
+  island report) and uploads the immutable run-local mira-studio-candidate.
+- verify-static runs the original static/JS/PHP suites in parallel with
+  assembly, against the same base Studio build as before. This deliberately
+  repeats the inexpensive compiler build to keep pre-IDE test semantics.
+- verify-browser and verify-docs download the candidate and run the original
+  browser, UX, documentation, archive and offline checks. The Windows job
+  downloads the same candidate and starts at the same time as those checks.
+- publish waits for all five jobs before promoting the exact candidate
+  to mira-studio-preview and preparing Pages. The trusted external PR
+  publisher still checks the successful workflow; Windows packaging still
+  uploads its independently tested package. Official deployment now also
+  waits for Windows and the other checks.
+- Pinned Chromium binaries use a native Actions cache on Linux in Studio;
+  install --with-deps still runs to verify system dependencies. A cache miss
+  is safe. No cache-hit timing claims yet.
+
+For PRs changing only compiler source (or the cheap benchmark/Studio inputs),
+the performance workflow keeps the cheap transpiler benchmark but skips the
+three large graph workloads. Graph inputs, unknown/mixed paths, main,
+manual and weekly runs retain the full profiling suite. Ordinary correctness
+tests remain unchanged. Graph performance regressions from compiler-only
+changes are thus caught by full main/weekly measurements rather than every PR.
+No production compiler or runtime changes. Measure the actual new critical
+path before further restructuring or claiming a speedup.
+
+### Offline verification on isolated runners
+The offline browser regression test also disconnects its fixture HTTP server
+(responding 503) during the offline phase. Browser-managed GET requests for
+sw.js with the Service-Worker: script header are recorded separately and
+rejected, since page-level offline emulation may not cover browser update
+traffic. Every other unexpected request still fails the test with its URL.
+Navigation, lazy activation, stale-revision rejection and the subsequent
+explicit online update checks remain intact. PR #303's first run failed by
+one request; the old aggregate counter did not identify that request.
+
+## Third increment: eliminate repeated work
+
+PR #303 successful run (2026-12-05): Studio critical path 178 s versus
+approximately 281 s for PR #301, with different changes and runner loads.
+Cumulative Studio job time increased from about 274 to 371 s. The three
+Linux Playwright installations still took about 32, 15 and 30 s respectively
+even with a browser cache hit; IDE browser assertions took 43 s.
+
+- Use the pinned Playwright 1.56.1 headless Chromium shell only, on Linux
+  and Windows. The browser scripts already use the default headless launch.
+  A real launch and page check must succeed before proceeding. Linux installs
+  system dependencies on smoke failure and retries once, rather than always
+  upgrading packages and installing fonts. Browser cache keys are shared with
+  SDK by OS/architecture and updated to identify the shell-only installation.
+  Runner fonts may differ from the previous full dependency installation;
+  screenshots are review artifacts rather than pixel comparison baselines.
+- The canonical CLI workflow executes every catalog fixture on JS and PHP.
+  Studio validates its published catalog against the canonical manifest,
+  exact composed sources, host and library references, retaining all structural
+  catalog tests and all dogfood tests. Only the duplicate CLI invocations in
+  the Studio job are skipped; ordinary local tests still execute them.
+- No changes to the deployment gate, responsive tests, offline tests,
+  Windows package tests or the language runtime. Measure warm and cold runs
+  before claiming a further speedup.

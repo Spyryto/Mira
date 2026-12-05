@@ -183,8 +183,25 @@ test('generator writes complete crosslinked Markdown references', () => {
   assert.match(examples, /language\.md#feature-/);
 });
 
+// The CLI workflow executes the canonical fixtures on both targets.
+// Studio adds indexes and metadata, not executable inputs. Verify that
+// invariant before omitting redundant CLI invocations in Studio CI.
+test('published catalog preserves every canonical execution input', () => {
+  assert.equal(reference.examples.length, manifest.examples.length);
+  for (const [i, expected] of manifest.examples.entries()) {
+    const actual = reference.examples[i];
+    for (const key of new Set([...Object.keys(expected), 'host', 'library'])) {
+      assert.deepEqual(actual[key], expected[key], expected.id + ': ' + key);
+    }
+    const source = (expected.library
+      ? readFileSync(resolve(root, expected.library), 'utf8') + '\n' : '')
+      + readFileSync(resolve(root, expected.path), 'utf8');
+    assert.equal(actual.source, source, expected.id + ': source');
+  }
+});
+const metadataOnly = process.env.MIRA_CATALOG_METADATA_ONLY === 'true';
 for (const example of reference.examples) {
-  test(example.feature + ' / ' + example.id + ': JS and PHP agree with the fixture', () => {
+  test(example.feature + ' / ' + example.id + ': JS and PHP agree with the fixture', {skip: metadataOnly}, () => {
     invoke(example, 'js');
     invoke(example, 'php');
   });
