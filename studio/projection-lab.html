@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mira · Projection Lab</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./projection-lab.css"></head>
+<title>Mira · Projection Lab</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./projection-lab.css"><link rel="stylesheet" href="./keyboard-lab.css"></head>
 <body><main class="projection-shell">
 <a href="./index.html">← Mira Studio</a>
 <header><p class="eyebrow">ESPERIMENTO · EDITING STRUTTURALE</p><h1>Projection Lab</h1><p>Seleziona un nodo e modifica la struttura, non la punteggiatura. Il programma viene verificato dal compilatore reale.</p></header>
@@ -10,6 +10,7 @@
 </section>
 <section class="projection-panel">
 <h2>Programma</h2><label for="projection-sample">Esempio</label><select id="projection-sample"><option value="arithmetic">Aritmetica</option><option value="match">Match esaustivo</option><option value="composition">Composizione Integer / Text</option></select><div id="projection-code" class="projection-code" aria-label="Programma strutturale"></div>
+<label><input id="projection-custom-keyboard" type="checkbox"> Tastiera Mira (sperimentale)</label><div id="projection-keyboard" hidden></div><p><a href="./keyboard-lab.html">Keyboard Lab · corpus e telemetria</a></p>
 <p class="projection-note">Tocca un numero o un riferimento per modificarlo sul posto. Invio conferma e passa al prossimo buco; Tab e Maiusc+Tab navigano tra i buchi, Esc annulla. Frecce ← → tra nodi, ↑ padre, ↓ figlio. Digita + − * / per avvolgere. Nell’esempio Match digita mat sul risultato.</p>
 <div class="projection-actions" aria-label="Navigazione"><button data-nav="previous">←</button><button data-nav="parent">↑</button><button data-nav="child">↓</button><button data-nav="next">→</button><button id="projection-undo">Annulla</button><button id="projection-redo">Ripeti</button></div>
 </section>

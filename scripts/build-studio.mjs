@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {generateJsonDecoder} from './json-contract.mjs';
 import {loadProject,buildProject} from './project.mjs';
+import {buildKeyboardCorpus} from './keyboard-corpus.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const destination = resolve(root, 'dist/studio');
@@ -29,6 +30,11 @@ const assets = [
   'projection-lab.css',
   'projection-lab.js',
   'projection-core.js',
+  'keyboard-core.js',
+  'keyboard-view.js',
+  'keyboard-lab.html',
+  'keyboard-lab.js',
+  'keyboard-lab.css',
   'projection-model.mira',
   'styles.css',
   'app.js',
@@ -109,6 +115,8 @@ copyFileSync(resolve(root, 'studio/dogfood/host.json'),
 for (const filename of assets) {
   copyFileSync(resolve(root, 'studio', filename), resolve(destination, filename));
 }
+
+buildKeyboardCorpus(root,destination);
 
 // One static directory shared by the standalone page and the historical Workbench anchor.
 const directory=readFileSync(resolve(root,'studio/lab-directory.html'),'utf8').trim();
