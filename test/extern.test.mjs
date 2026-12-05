@@ -7,9 +7,9 @@ const ctx={};runInNewContext(readFileSync(new URL('../dist/studio/compiler.js',i
 const bridge=ctx.MiraStudioCompiler,permission=JSON.stringify({allowExterns:true});
 const source = 'native double: x (Number) -> Number = extern {JS expression: """x * 2""", PHP expression: """$x * 2"""};\n'
   +'native sum: n (Integer) -> Number = extern {JS body: """\nlet total = 0;\nfor (let i = 0; i < n; i++) { total += i; }\nreturn total;\n""", PHP body: """\n$total = 0;\nfor ($i=0; $i<$n; $i++) { $total += $i; }\nreturn $total;\n"""};\n'
-  +'result = [(native double: 6), (native sum: 5)];';
+  +'count (Integer) = 5; result = [(native double: 6), (native sum: count)];';
 test('typed extern: checked expression and multiline body on both targets',()=>{
-  assert.equal(bridge.check(source,permission).ok,true);
+  const checked=bridge.check(source,permission);assert.equal(checked.ok,true,checked.message);
   for(const target of ['js','php']){
     const out=bridge.compile(source,target,permission,false,null,true,true);
     assert.equal(out.ok,true,out.message);
