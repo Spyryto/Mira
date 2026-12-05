@@ -1,0 +1,24 @@
+module Data / Lists;
+interface
+empty list (T): :: ([T]) -> Boolean;
+find first (T): satisfying: :: ([T], (T) -> Boolean) -> Option (T);
+count matching (T): satisfying: :: ([T], (T) -> Boolean) -> Number;
+import Data / Outcome { Option; };
+implementation
+import Data / Outcome { Some: ; None; };
+
+empty list: items = (length of: items) == 0;
+
+# The fold still visits all elements, but the predicate stops at the first hit.
+find first: items, satisfying: predicate =
+  fold: items, with: {found, item |
+    match: found {
+      some: {value | found},
+      none: {| if (item >> predicate) then (Some: item) else None}
+    }
+  }, from: None;
+
+count matching: items, satisfying: predicate =
+  fold: items, with: {total, item |
+    if (item >> predicate) then total + 1 else total
+  }, from: 0;

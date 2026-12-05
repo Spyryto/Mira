@@ -172,3 +172,18 @@ Test CI da verificare; nessuna misura prestazionale dichiarata.
 ## Soil Date Safe — primo consumer sperimentale di Number
 
 Il provider alternativo Providers / Soil Date Safe usa safe integer e absolute value del contratto Number per verificare in Mira il conteggio civile (±3652058 giorni). Il percorso invalido ritorna Err prima di invocare l'aritmetica; verifica comunque la data per preservare InvalidDate prima di InvalidDayCount, anche su valori opachi malformati forniti dall'host. La costruzione fallibile usa valid date e date from del servizio già esistente. Per un conteggio valido si riusa la capability nativa try add days, compresi i controlli difensivi di data e conteggio, gli esiti di overflow e il calendario gregoriano. Nessun algoritmo calendario duplicato o cambiamento del tipo Date. L'adapter e i binding dei consumer esistenti restano identici; una sola scope host è estesa al nuovo provider. La piccola conversione di envelope è duplicata temporaneamente rispetto a Date Safe Native per mantenere il baseline indipendente; condividere tale codice solo se si adotta il provider. Il progetto examples/soil-date abilita extern esplicitamente, confronta entrambi i provider su JS/PHP, inclusi date bisestili, estremi 0001–9999, valori non numerici e precedenza errori. Nessun vantaggio temporale presunto: il percorso valido ripete il controllo numerico al confine, quello invalido evita l'aritmetica. CI da verificare. Nessun consumer migrato.
+
+
+## Collections — primo modulo parametrico concreto
+
+Data / Lists (lib/collections) esporta empty list:, find first:satisfying:
+e count matching:satisfying: con firme parametriche esplicite. Non è un
+contratto ambientale e non richiede provider/host/extern. Riusa length of,
+fold e Option. La ricerca conserva il primo Some e non richiama il
+predicato dopo il primo hit, ma continua il fold O(n); nessuna promessa
+di short circuit del traversal. Il conteggio non alloca una lista filtrata.
+L'esempio usa Number, Text e record di lezioni; test di parità, ordine,
+assenza, callback e rifiuto statico. Nessuna migrazione dei consumer,
+nessun benchmark temporale. Accesso indicizzato, ricerca nativa a
+terminazione anticipata, Dictionary e Set restano da valutare. Vedi
+[Collections](../lib/collections/README.md).

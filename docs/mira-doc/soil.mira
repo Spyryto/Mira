@@ -90,6 +90,12 @@ document ([Doc Block]) = [
     Code: "valid day count: count =\n  (safe integer: count) AND ((absolute value: count) <= 3652058);",
     Paragraph: "Il conteggio invalido non invoca la capability di somma; una data invalida mantiene precedenza sull'errore del conteggio. Sul percorso valido restano i controlli nativi difensivi. Gli esiti Result e la rappresentazione Date sono identici al contratto precedente. I test confrontano entrambi i provider; non abbiamo ancora un benchmark temporale."
   ]},
+  Section: {id: "collections", heading: "Soil Collections — Lists", blocks: [
+    Paragraph: "Primo modulo concreto parametrico Data / Lists. Non richiede provider, adapter, extern o nuovi builtin. select conserva il significato Smalltalk di filtro; collect quello di trasformazione.",
+    TableBlock: {caption: "Operazioni disponibili", headers: ["Selettore", "Risultato"], rows: [["empty list:", "Boolean"], ["find first:satisfying:", "Option (T)"], ["count matching:satisfying:", "Number"]]},
+    Code: "find first (T): satisfying: :: ([T], (T) -> Boolean) -> Option (T);\n\nfirst = find first: [1,2,3], satisfying: (_ > 1);",
+    Paragraph: "find first usa fold e conserva il primo Some. Dopo il primo hit non chiama più il predicato, ma attraversa comunque tutta la lista: O(n), non short circuit del ciclo. count matching evita la lista filtrata. Esempio con liste Number, Text e record di lezioni; test JS/PHP e negativi. Nessuna migrazione dei consumer o misura temporale."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
