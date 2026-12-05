@@ -1161,12 +1161,17 @@ test('types: recursive trees and chains use ordinary native sum records on JS an
       assert.equal(r.status,0,r.stderr);
       const plain=spawnSync('node',['dist/mira.cjs',input,target],{encoding:'utf8'});
       assert.equal(plain.status,0,plain.stderr);
-      assert.equal(r.stdout,plain.stdout);
+      // Checked may specialize match dispatch; native sum ABI and behavior must
+      // still agree exactly with unchecked, including recursive payloads.
+      assert.doesNotMatch(r.stdout,/__miraMatchHandler/);
+      assert.match(plain.stdout,/__miraMatchHandler/);
       const file=join(dir,target==='js'?'program.mjs':'program.php');
-      writeFileSync(file,r.stdout+(target==='js'?'\nconsole.log(JSON.stringify([a,result]));':'\necho json_encode([$a,$result]);'));
-      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
-      assert.equal(run.status,0,run.stderr);
-      assert.deepEqual(JSON.parse(run.stdout),[{tag:'Branch',value:[{tag:'Leaf',value:2},{tag:'Branch',value:[{tag:'Leaf',value:3},{tag:'Leaf',value:4}]}]},9]);
+      for(const compiled of [r,plain]){
+        writeFileSync(file,compiled.stdout+(target==='js'?'\nconsole.log(JSON.stringify([a,result]));':'\necho json_encode([$a,$result]);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[{tag:'Branch',value:[{tag:'Leaf',value:2},{tag:'Branch',value:[{tag:'Leaf',value:3},{tag:'Leaf',value:4}]}]},9]);
+      }
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
