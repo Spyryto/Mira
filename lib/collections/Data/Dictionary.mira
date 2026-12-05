@@ -16,8 +16,14 @@ dictionary from (T): entries ([{key: Text, value: T}]) -> Dictionary (T) =
 
 # Keep last association for a duplicate key, without inspecting other buckets.
 lookup key (T): key (Text), in: dictionary (Dictionary (T)) -> Option (T) =
-  fold: (key >> (dictionary ~ lookup)),
-    with: {previous, entry | Some: (entry ~ value)}, from: None;
+  () >> {|
+    lookup = dictionary ~ lookup;
+    fold: (key >> lookup),
+      with: {previous, entry | Some: (entry ~ value)}, from: None
+  };
 
 has key (T): key (Text), in: dictionary (Dictionary (T)) -> Boolean =
-  (length of: (key >> (dictionary ~ lookup))) > 0;
+  () >> {|
+    lookup = dictionary ~ lookup;
+    (length of: (key >> lookup)) > 0
+  };
