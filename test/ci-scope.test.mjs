@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classify} from '../scripts/ci-scope.mjs';
+import {classify,needsKnowledgeProfiling} from '../scripts/ci-scope.mjs';
 const full={sdk:true,ui_comparison:true,screenshots:true};
 
 test('IDE-only change does not rebuild SDK or measure independent comparison',()=>{
@@ -22,4 +22,12 @@ test('comparison fixture remains covered; docs changes preserve screenshots',()=
 test('non-PR events and unavailable or empty diffs fail open',()=>{
  for(const event of ['push','workflow_dispatch','schedule'])assert.deepEqual(classify(['studio/ide/ide.html'],event),full);
  for(const paths of [null,undefined,[]])assert.deepEqual(classify(paths),full);
+});
+
+test('graph profiling stays full for graph inputs, mixed or unknown paths and non-PR runs',()=>{
+ for(const paths of [['lib/graph/graph.mira'],['docs/knowledge/model.mira'],['src/mira/Main.hx','lib/graph/graph.mira'],['unknown'],null,[]])
+  assert.equal(needsKnowledgeProfiling(paths),true);
+ assert.equal(needsKnowledgeProfiling(['src/mira/Main.hx']),false);
+ assert.equal(needsKnowledgeProfiling(['src/mira/Main.hx','scripts/benchmark.mjs']),false);
+ for(const event of ['push','schedule','workflow_dispatch'])assert.equal(needsKnowledgeProfiling(['src/mira/Main.hx'],event),true);
 });

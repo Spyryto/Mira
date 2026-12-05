@@ -15,8 +15,11 @@ concurrency:
 
 jobs:
   build:
-    # Playwright 1.56 supports Ubuntu 24.04, not the rolling 26.04 image.
+    # Publish a complete candidate early; no browser suite is on this path.
     runs-on: ubuntu-24.04
+    outputs:
+      screenshots: ${{ steps.scope.outputs.screenshots }}
+      ui_comparison: ${{ steps.scope.outputs.ui_comparison }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,12 +38,11 @@ jobs:
           php-version: '8.3'
       - name: Compile Haxe browser frontend and assemble PWA
         run: npm run build:studio
-      - name: Verify browser compiler and static assets
-        run: node --test test/preview-deploy.test.mjs test/studio.test.mjs test/inspector-ui.test.mjs test/ui-host.test.mjs test/documentation-origin.test.mjs test/atlas.test.mjs test/benchmark-ui.test.mjs test/theme-lab.test.mjs test/projection.test.mjs test/studio-presentation.test.mjs test/reference-calls.test.mjs test/native-api-reference.test.mjs
-      - name: Verify all documented JS/PHP examples
-        run: |
-          npm run build
-          node --test test/catalog.test.mjs test/dogfood.test.mjs
+      - name: Cache pinned Playwright browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-chromium-v1
       - name: Install browser test runner
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1 codemirror@6.0.2 @codemirror/state@6.7.6 @codemirror/view@6.38.6 @codemirror/commands@6.10.3 @codemirror/language@6.12.3 @codemirror/search@6.6.0 @codemirror/autocomplete@6.18.7 @codemirror/lint@6.8.5 esbuild@0.25.12
@@ -49,18 +51,6 @@ jobs:
         run: |
           npm install --prefix dist/ui-comparison-deps --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @picocss/pico@2.1.1 beercss@5.0.3 bulma@1.0.4
           node scripts/build-ui-comparison.mjs
-      - name: Capture UI framework comparison and measure actual updates
-        if: steps.scope.outputs.ui_comparison == 'true'
-        run: node scripts/ui-comparison-check.mjs
-      - name: Upload UI comparison report and screenshots
-        if: always() && steps.scope.outputs.ui_comparison == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: mira-ui-comparison
-          path: |
-            dist/ui-comparison-report/
-            dist/studio/ui-compare/
-          if-no-files-found: warn
       - name: Verify native CodeMirror history and dependency tree
         run: |
           npm ls @codemirror/state @codemirror/commands @codemirror/view
@@ -73,31 +63,10 @@ jobs:
         run: |
           node scripts/test-ide-workspace.mjs
           node scripts/test-studio-desktop.mjs
-      - name: Verify CodeMirror editing and diagnostics
-        env:
-          MIRA_CAPTURE_SCREENSHOTS: ${{ steps.scope.outputs.screenshots }}
-        run: node scripts/studio-ide-check.mjs
       - name: Build pinned historical Studio editions
         run: node scripts/studio-archives.mjs
-      - name: Verify historical editions
-        run: node scripts/studio-archive-check.mjs
-      - name: Verify central documentation and Evolution Atlas
-        run: node scripts/test-evolution-docs.mjs
       - name: Measure Mira Doc island lifecycle in Chromium
         run: node scripts/benchmark-doc-islands.mjs
-      - name: Verify offline documentation and lazy island activation
-        run: node scripts/test-doc-offline.mjs
-      - name: Responsive Studio screenshots and UX checks
-        env:
-          MIRA_CAPTURE_SCREENSHOTS: ${{ steps.scope.outputs.screenshots }}
-        run: node scripts/studio-visual.mjs
-      - name: Upload responsive Studio screenshots
-        if: always() && steps.scope.outputs.screenshots == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: mira-studio-screenshots
-          path: dist/studio-screenshots/
-          if-no-files-found: warn
       - name: Upload generated reference and provenance
         uses: actions/upload-artifact@v4
         with:
@@ -106,6 +75,117 @@ jobs:
             docs/reference/
             docs/documentation-origin.md
           if-no-files-found: error
+      - name: Upload assembled PWA candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: mira-studio-candidate
+          path: dist/studio/
+          if-no-files-found: error
+
+  verify-static:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: '4.3.7'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Compile Haxe browser frontend and assemble PWA
+        run: npm run build:studio
+      - name: Verify browser compiler and static assets
+        run: node --test test/preview-deploy.test.mjs test/studio.test.mjs test/inspector-ui.test.mjs test/ui-host.test.mjs test/documentation-origin.test.mjs test/atlas.test.mjs test/benchmark-ui.test.mjs test/theme-lab.test.mjs test/projection.test.mjs test/studio-presentation.test.mjs test/reference-calls.test.mjs test/native-api-reference.test.mjs
+      - name: Verify all documented JS/PHP examples
+        run: |
+          npm run build
+          node --test test/catalog.test.mjs test/dogfood.test.mjs
+
+  verify-browser:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mira-studio-candidate
+          path: dist/studio
+      - name: Cache pinned Playwright browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-chromium-v1
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Capture UI framework comparison and measure actual updates
+        if: needs.build.outputs.ui_comparison == 'true'
+        run: node scripts/ui-comparison-check.mjs
+      - name: Upload UI comparison report and screenshots
+        if: always() && needs.build.outputs.ui_comparison == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mira-ui-comparison
+          path: |
+            dist/ui-comparison-report/
+            dist/studio/ui-compare/
+          if-no-files-found: warn
+      - name: Verify CodeMirror editing and diagnostics
+        env:
+          MIRA_CAPTURE_SCREENSHOTS: ${{ needs.build.outputs.screenshots }}
+        run: node scripts/studio-ide-check.mjs
+      - name: Responsive Studio screenshots and UX checks
+        env:
+          MIRA_CAPTURE_SCREENSHOTS: ${{ needs.build.outputs.screenshots }}
+        run: node scripts/studio-visual.mjs
+      - name: Upload responsive Studio screenshots
+        if: always() && needs.build.outputs.screenshots == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mira-studio-screenshots
+          path: dist/studio-screenshots/
+          if-no-files-found: warn
+
+  verify-docs:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mira-studio-candidate
+          path: dist/studio
+      - name: Cache pinned Playwright browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-chromium-v1
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify historical editions
+        run: node scripts/studio-archive-check.mjs
+      - name: Verify central documentation and Evolution Atlas
+        run: node scripts/test-evolution-docs.mjs
+      - name: Verify offline documentation and lazy island activation
+        run: node scripts/test-doc-offline.mjs
       - name: Compare Mira Atlas runtime with handwritten JavaScript
         run: node scripts/benchmark-atlas.mjs
       - name: Upload Mira Atlas timing data
@@ -114,17 +194,6 @@ jobs:
           name: mira-atlas-benchmark
           path: dist/atlas-benchmark.json
           if-no-files-found: error
-      - name: Upload downloadable preview
-        uses: actions/upload-artifact@v4
-        with:
-          name: mira-studio-preview
-          path: dist/studio/
-          if-no-files-found: error
-      - name: Prepare GitHub Pages bundle
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist/studio/
 
   windows-portable:
     needs: build
@@ -136,7 +205,7 @@ jobs:
           node-version: '22'
       - uses: actions/download-artifact@v4
         with:
-          name: mira-studio-preview
+          name: mira-studio-candidate
           path: dist/studio
       - name: Assemble Windows x64 portable distribution
         shell: pwsh
@@ -160,9 +229,30 @@ jobs:
           path: dist/windows-desktop.png
           if-no-files-found: error
 
+  publish:
+    # Only the exact candidate that passed every check becomes a preview.
+    needs: [build, verify-static, verify-browser, verify-docs, windows-portable]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mira-studio-candidate
+          path: dist/studio
+      - name: Upload downloadable preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: mira-studio-preview
+          path: dist/studio/
+          if-no-files-found: error
+      - name: Prepare GitHub Pages bundle
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/studio/
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: publish
     runs-on: ubuntu-latest
     permissions:
       pages: write

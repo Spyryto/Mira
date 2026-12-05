@@ -39,3 +39,38 @@ No runtime/compiler change. Historic builds remain uncached for now (roughly
 Cross-job build sharing, conditional full-stack/Windows packaging, and further
 browser-test selection are deliberately deferred until dependency boundaries
 and fresh timing data are available. No blanket skipping of tests.
+
+## Second increment: build, verify, publish
+
+Baseline PR #301 (2026-12-05): CLI Haxe build 405 ms, browser Haxe build
+522 ms, PWA assembly 6.4 s, Studio build job 223 s, Windows packaging
+52 s, full workflow path about 281 s. The separate graph profiling job
+took 213 s; the core test job took 66 s.
+
+The Studio workflow now separates assembly from validation:
+- build assembles the complete PWA (including CodeMirror, both pinned
+  historical editions, CSS comparison assets and the measured Mira Doc
+  island report) and uploads the immutable run-local mira-studio-candidate.
+- verify-static runs the original static/JS/PHP suites in parallel with
+  assembly, against the same base Studio build as before. This deliberately
+  repeats the inexpensive compiler build to keep pre-IDE test semantics.
+- verify-browser and verify-docs download the candidate and run the original
+  browser, UX, documentation, archive and offline checks. The Windows job
+  downloads the same candidate and starts at the same time as those checks.
+- publish waits for all five jobs before promoting the exact candidate
+  to mira-studio-preview and preparing Pages. The trusted external PR
+  publisher still checks the successful workflow; Windows packaging still
+  uploads its independently tested package. Official deployment now also
+  waits for Windows and the other checks.
+- Pinned Chromium binaries use a native Actions cache on Linux in Studio;
+  install --with-deps still runs to verify system dependencies. A cache miss
+  is safe. No cache-hit timing claims yet.
+
+For PRs changing only compiler source (or the cheap benchmark/Studio inputs),
+the performance workflow keeps the cheap transpiler benchmark but skips the
+three large graph workloads. Graph inputs, unknown/mixed paths, main,
+manual and weekly runs retain the full profiling suite. Ordinary correctness
+tests remain unchanged. Graph performance regressions from compiler-only
+changes are thus caught by full main/weekly measurements rather than every PR.
+No production compiler or runtime changes. Measure the actual new critical
+path before further restructuring or claiming a speedup.
