@@ -1,0 +1,54 @@
+module Providers / Number Extern;
+implements Services / Number;
+implementation
+import Data / Outcome { Some: ; None; };
+
+# Native boundary: reject coercions, NaN, infinity and unsafe PHP integer values.
+finite number: value (Number) -> Boolean = extern {
+  JS expression: """Number.isFinite(value)""",
+  PHP expression: """(is_int($value) && $value >= -9007199254740991 && $value <= 9007199254740991) || (is_float($value) && is_finite($value))"""
+};
+safe integer: value (Number) -> Boolean = extern {
+  JS expression: """Number.isSafeInteger(value)""",
+  PHP expression: """(is_int($value) || is_float($value)) && is_finite((float)$value) && $value >= -9007199254740991 && $value <= 9007199254740991 && floor((float)$value) === (float)$value"""
+};
+checked number: value (Number) -> Number =
+  if (finite number: value) then value
+  else (invalid number: value);
+invalid number: value (Number) -> Number = extern {
+  JS body: """throw new TypeError('Expected finite portable Number');""",
+  PHP body: """throw new \InvalidArgumentException('Expected finite portable Number');"""
+};
+raw absolute: value (Number) -> Number = extern {
+  JS expression: """Math.abs(value)""",
+  PHP expression: """abs($value)"""
+};
+raw floor: value (Number) -> Number = extern {
+  JS expression: """Math.floor(value)""",
+  PHP expression: """floor($value)"""
+};
+raw ceiling: value (Number) -> Number = extern {
+  JS expression: """Math.ceil(value)""",
+  PHP expression: """ceil($value)"""
+};
+absolute value: value = raw absolute: (checked number: value);
+floor of: value = raw floor: (checked number: value);
+ceiling of: value = raw ceiling: (checked number: value);
+
+# Compositions and range policy live in Mira, not in native fragments.
+minimum: left, and: right = () >> {|
+  a = checked number: left;
+  b = checked number: right;
+  if (a <= b) then a else b
+};
+maximum: left, and: right = () >> {|
+  a = checked number: left;
+  b = checked number: right;
+  if (a >= b) then a else b
+};
+try clamp: value, between: lower, and: upper =
+  if ((finite number: value) AND (finite number: lower) AND (finite number: upper)) then
+    (if (lower <= upper) then
+      (Some: (if (value < lower) then lower else (if (value > upper) then upper else value)))
+    else None)
+  else None;

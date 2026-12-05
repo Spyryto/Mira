@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "entry": "App.mira",
+  "moduleRoots": [
+    {
+      "root": "../../lib/common",
+      "include": [
+        "Data"
+      ]
+    },
+    {
+      "root": "../../lib/number",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    }
+  ],
+  "allowExterns": true,
+  "targets": {
+    "js": {
+      "bindings": [
+        {
+          "Services / Number": {
+            "provider": "Providers / Number Extern"
+          }
+        }
+      ]
+    },
+    "php": {
+      "bindings": [
+        {
+          "Services / Number": {
+            "provider": "Providers / Number Extern"
+          }
+        }
+      ]
+    }
+  },
+  "treeShake": true
+}

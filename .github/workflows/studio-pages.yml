@@ -100,7 +100,9 @@ jobs:
       - name: Compile Haxe browser frontend and assemble PWA
         run: npm run build:studio
       - name: Verify browser compiler and static assets
-        run: node --test test/preview-deploy.test.mjs test/studio.test.mjs test/inspector-ui.test.mjs test/ui-host.test.mjs test/documentation-origin.test.mjs test/atlas.test.mjs test/benchmark-ui.test.mjs test/theme-lab.test.mjs test/projection.test.mjs test/studio-presentation.test.mjs test/reference-calls.test.mjs test/native-api-reference.test.mjs
+        env:
+          MIRA_REQUIRE_STORAGE_BASELINES: 'true'
+        run: node --test test/soil-number.test.mjs test/soil-storage.test.mjs test/soil-text-extern.test.mjs test/extern.test.mjs test/preview-deploy.test.mjs test/studio.test.mjs test/inspector-ui.test.mjs test/ui-host.test.mjs test/documentation-origin.test.mjs test/atlas.test.mjs test/benchmark-ui.test.mjs test/theme-lab.test.mjs test/projection.test.mjs test/studio-presentation.test.mjs test/reference-calls.test.mjs test/native-api-reference.test.mjs
       - name: Verify published catalog identity and execute dogfood tests
         run: |
           npm run build
