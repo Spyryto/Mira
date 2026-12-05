@@ -76,3 +76,27 @@ ide ast stats: model (AST Stats View) -> View (AST Stats View) =
       (row: [(text: "Chiamate"), (text: (item ~ calls)), (text: "Host"), (text: (item ~ hostCalls))])
     ]}))
   ]);
+
+# Code-first shell: all tools share the same live document, not separate editors.
+editor shell layout (View (No State)) = column: [
+  (native slot: "heading"),
+  (row: [
+    (collapsible: "Workspace", initially open: true, content: (native slot: "workspace")),
+    (native slot: "editor"),
+    (collapsible: "Inspector", initially open: true, content: (native slot: "inspector")),
+    (native slot: "output"),
+    (native slot: "tools")
+  ]),
+  (native slot: "statusbar"),
+  (native slot: "navigation")
+];
+editor shell navigation: command ((Text) -> Text) -> View (No State) = row: [
+  (button: "File", on click: {| "browse" >> command}),
+  (button: "Codice", on click: {| "code" >> command}),
+  (button: "Output", on click: {| "output" >> command}),
+  (button: "Ispeziona", on click: {| "inspect" >> command})
+];
+editor shell primary: caption (Text), command: command ((Text) -> Text) -> View (Text) =
+  button: caption, on click: {| "primary" >> command};
+editor shell more: command ((Text) -> Text) -> View (No State) =
+  button: "Altro", on click: {| "tools" >> command};

@@ -108,7 +108,7 @@ body.workbench-atelier .workspace.workbench-fullscreen{border-radius:0}
 
 /* Sober Editor shell proposal: geometry only, canonical Atelier palette and
    Mira descriptors unchanged. Keep native adapters visibly native. */
-body.ide-sober.ide-atelier #ide-layout>.mira-ui-row{gap:var(--density-shellGap);padding:var(--density-shellGap)}
+body.ide-sober.ide-atelier #ide-layout>.mira-ui-row{gap:var(--ui-gap);padding:var(--ui-gap)}
 body.ide-sober.ide-atelier #ide-layout>.mira-ui-row>.mira-ui-collapsible,
 body.ide-sober.ide-atelier .editor-panel{border-radius:2px;box-shadow:none}
 body.ide-sober.ide-atelier>header,body.ide-sober.ide-atelier>footer{padding:4px 8px;gap:6px}
