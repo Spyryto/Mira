@@ -1,0 +1,23 @@
+module Data / Dictionary;
+interface
+Dictionary (T);
+dictionary from (T): :: ([{key: Text, value: T}]) -> Dictionary (T);
+lookup key (T): in: :: (Text, Dictionary (T)) -> Option (T);
+has key (T): in: :: (Text, Dictionary (T)) -> Boolean;
+import Data / Outcome { Option; };
+implementation
+import Data / Outcome { Some: ; None; };
+
+# A private read-only index of associations. No native handle crosses the API.
+Dictionary (T) :: {lookup: (Text) -> [{key: Text, value: T}]};
+
+dictionary from: entries =
+  {lookup: (index: entries, by: {entry | entry ~ key})};
+
+# Keep last association for a duplicate key, without inspecting other buckets.
+lookup key: key, in: dictionary =
+  fold: (key >> (dictionary ~ lookup)),
+    with: {previous, entry | Some: (entry ~ value)}, from: None;
+
+has key: key, in: dictionary =
+  (length of: (key >> (dictionary ~ lookup))) > 0;

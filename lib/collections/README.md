@@ -31,3 +31,24 @@ Accesso indicizzato, Dictionary, Set e ricerca a terminazione anticipata
 restano incrementi separati: evitare un builtin senza un carico reale.
 
 La prima CI (47575564584) ha rilevato che il match nel callback fold non dispone ancora del tipo della somma. Un helper generico privato annota esplicitamente Option (T), senza modificare il type checker o il comportamento. Nuova CI da verificare.
+
+
+## Dictionary — primo incremento di sola lettura
+
+Data / Dictionary esporta il tipo opaco parametrico Dictionary (T) e tre operazioni:
+dictionary from: costruisce da associazioni {key: Text, value: T};
+lookup key:in: restituisce Option (T); has key:in: restituisce Boolean.
+Le chiavi sono Text esatto, senza conversioni numeriche o normalizzazione.
+Duplicati: ultima associazione vince. None distingue assenza da testo vuoto o zero.
+Il modulo usa index:by: esistente, quindi Map JS e array associativo PHP
+con chiavi prefissate e bucket ordinati. La rappresentazione privata è un
+record che conserva la closure di lookup. Costruzione O(n) attesa a parte
+la lunghezza delle chiavi; accesso al bucket O(1) atteso, lookup O(k)
+per k associazioni con la stessa chiave, has key usa la cardinalità.
+Non è un dizionario persistente generale: niente aggiornamento, rimozione,
+enumerazione o serializzazione; non si promette O(1) per duplicati.
+La semantica è di sola lettura in Mira, non protegge da mutazioni arbitrarie
+di valori esterni. Nessun nuovo builtin, extern o adapter. Esempio con
+chiavi numeriche testuali, Unicode, chiave vuota, __proto__, duplicati,
+Number/Text/record e test di opacità. CI da verificare, nessuna misura
+temporale o migrazione consumer ancora dichiarata.
