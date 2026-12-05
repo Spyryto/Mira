@@ -44,3 +44,13 @@ test('extern imported module preserves canonical selector and public type',()=>{
     else {const r=spawnSync('php',['-r',out.output.replace(/^<\?php/,'')+'\necho $'+name+';'],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.equal(r.stdout,'18');}
   }
 });
+
+test('native extern documentation is static and discoverable offline',()=>{
+  const read=path=>readFileSync(new URL('../dist/studio/'+path,import.meta.url),'utf8');
+  assert.ok(JSON.parse(read('docs/index.json')).sezioni.some(s=>s.id==='externs'));
+  const page=read('docs/externs/index.html');
+  assert.match(page,/Native extern/);assert.match(page,/allowExterns/);
+  assert.doesNotMatch(page,/compiler\.js/);
+  for(const name of ['externs/index.html','externs/data.json','externs/externs.mira'])
+    assert.ok(read('sw.js').includes('./docs/'+name));
+});
