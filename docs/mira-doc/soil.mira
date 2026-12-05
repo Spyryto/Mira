@@ -104,8 +104,8 @@ document ([Doc Block]) = [
   ]},
   Section: {id: "text-set", heading: "Soil Text Set", blocks: [
     Paragraph: "Insieme opaco di Text, di sola lettura, costruito sopra Dictionary (Boolean). Nessuna nuova struttura associativa, extern, host o primitiva compiler.",
-    Code: "set from: :: ([Text]) -> Text Set;\nhas member: in: :: (Text, Text Set) -> Boolean;\ncontains all members: in: :: ([Text], Text Set) -> Boolean;\ncontains any member: in: :: ([Text], Text Set) -> Boolean;",
-    Code: "roles = set from: [\"editor\", \"reader\", \"editor\"];\nallowed = has member: \"editor\", in: roles;",
+    Code: "set from: :: ([Text]) -> Text Set;\nmember: is in: :: (Text, Text Set) -> Boolean;\nall members: contained in: :: ([Text], Text Set) -> Boolean;\nany member: contained in: :: ([Text], Text Set) -> Boolean;",
+    Code: "roles = set from: [\"editor\", \"reader\", \"editor\"];\nallowed = member: \"editor\", is in: roles;\nauthorized = all members: [\"editor\", \"reader\"], contained in: roles;",
     Paragraph: "Duplicati irrilevanti per la membership ma ancora presenti nei bucket; non si promette deduplicazione fisica. All e any usano le quantificazioni native con terminazione anticipata: lista vuota rispettivamente true e false. Niente cardinalità, enumerazione, algebra o aggiornamento; non ancora Set (T). Test JS/PHP e negativi, nessuna misura temporale."
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [

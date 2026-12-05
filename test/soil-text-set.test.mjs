@@ -22,9 +22,9 @@ test('Soil Text Set: opaque membership, quantifiers, exact keys and JS/PHP parit
   for(const invalid of [
     'bad = roles ~ members;',
     'bad = set from: [1,2];',
-    'bad = has member: 1, in: roles;',
-    'bad = contains all members: [1], in: roles;',
-    'bad = has member: "editor", in: ["editor"];'
+    'bad = member: 1, is in: roles;',
+    'bad = all members: [1], contained in: roles;',
+    'bad = member: "editor", is in: ["editor"];'
   ]){
     assert.equal(ctx.MiraStudioCompiler.compile(project.source+'\n'+invalid,'js',d.host,false,d.modules,true,true,d.jsBindings).ok,false,invalid);
   }

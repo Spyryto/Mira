@@ -213,8 +213,8 @@ temporale o migrazione consumer ancora dichiarata.
 ## Text Set — insieme di sola lettura sopra Dictionary
 
 Data / Text Set esporta un tipo opaco Text Set e quattro operazioni:
-set from: ([Text]), has member:in:, contains all members:in:,
-contains any member:in:. Il modulo usa Dictionary (Boolean) e conserva
+set from: ([Text]), member:is in:, all members:contained in:,
+any member:contained in:. Il modulo usa Dictionary (Boolean) e conserva
 privata la rappresentazione; non aggiunge una seconda hash table, host,
 extern o primitive compiler. La costruzione proietta ogni elemento
 in un'associazione con valore true; i duplicati non cambiano la membership,
@@ -228,3 +228,5 @@ Niente cardinalità, enumerazione, unione, intersezione o aggiornamenti
 persistenti in questo incremento. Non è un Set (T) generico: non
 introduce ancora hashing/uguaglianza arbitrari. Esempio di ruoli e test
 positivi/negativi JS/PHP; CI da verificare, nessuna misura temporale.
+
+La forma canonica scelta per la membership è member:is in:, coerente con all members:contained in: e any member:contained in:. Evitiamo alias equivalenti in questa prima API, non ancora integrata. Semantica, ordine dei parametri e rappresentazione invariati.

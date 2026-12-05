@@ -2,9 +2,9 @@ module Data / Text Set;
 interface
 Text Set;
 set from: :: ([Text]) -> Text Set;
-has member: in: :: (Text, Text Set) -> Boolean;
-contains all members: in: :: ([Text], Text Set) -> Boolean;
-contains any member: in: :: ([Text], Text Set) -> Boolean;
+member: is in: :: (Text, Text Set) -> Boolean;
+all members: contained in: :: ([Text], Text Set) -> Boolean;
+any member: contained in: :: ([Text], Text Set) -> Boolean;
 implementation
 import Data / Dictionary { Dictionary; dictionary from: ; has key: in: ; };
 
@@ -13,11 +13,11 @@ Text Set :: {members: Dictionary (Boolean)};
 set from: items =
   {members: (dictionary from: (collect: items, with: {item | {key: item, value: true}}))};
 
-has member: item, in: group =
+member: item, is in: group =
   has key: item, in: (group ~ members);
 
-contains all members: items, in: group =
-  all: items, satisfy: {item | has member: item, in: group};
+all members: items, contained in: group =
+  all: items, satisfy: {item | member: item, is in: group};
 
-contains any member: items, in: group =
-  any: items, satisfies: {item | has member: item, in: group};
+any member: items, contained in: group =
+  any: items, satisfies: {item | member: item, is in: group};
