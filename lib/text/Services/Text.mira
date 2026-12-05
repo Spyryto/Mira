@@ -8,3 +8,4 @@ valid scalar text: :: (Text) -> Boolean;
 utf8 bytes: :: (Text) -> Number;
 join text: with: :: ([Text], Text) -> Text;
 fits utf8: within: :: (Text, Number) -> Boolean;
+characters of: :: (Text) -> [Text];

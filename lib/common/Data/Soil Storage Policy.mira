@@ -1,0 +1,47 @@
+module Data / Soil Storage Policy;
+interface
+valid storage key: :: (Text) -> Boolean;
+storage text issue: :: (Text) -> Option (Storage Error);
+checked read outcome: :: ({values: [Text], error: Text}) -> Result (Option (Text), Storage Error);
+import Data / Outcome { Option; Result; };
+import Data / Storage Outcome { Storage Error; };
+implementation
+import Services / Text { valid scalar text: ; utf8 bytes: ; characters of: ; contains: in: ; };
+import Data / Outcome { Some: ; None; Ok: ; Err: ; };
+import Data / Storage Outcome { InvalidText; ValueTooLarge; read outcome: ; };
+
+initial alphabet = "abcdefghijklmnopqrstuvwxyz";
+key alphabet = "abcdefghijklmnopqrstuvwxyz0123456789_-";
+valid key characters: chars =
+  if ((length of: chars) >= 1 AND (length of: chars) <= 64) then
+    ((fold: chars, with: {state, ch |
+      {first: false, valid: ((state ~ valid) AND
+        (contains: ch, in: (if (state ~ first) then initial alphabet else key alphabet)))}
+    }, from: {first: true, valid: true}) ~ valid)
+  else false;
+
+valid storage key: key =
+  if (valid scalar text: key) then
+    (if ((utf8 bytes: key) <= 64) then (valid key characters: (characters of: key)) else false)
+  else false;
+
+storage text issue: value =
+  if (valid scalar text: value) then
+    (if ((utf8 bytes: value) > 65536) then (Some: ValueTooLarge) else None)
+  else (Some: InvalidText);
+
+checked read outcome: envelope =
+  match: (read outcome: envelope) {
+    ok: {maybe |
+      match: maybe {
+        none: {| Ok: None},
+        some: {value |
+          match: (storage text issue: value) {
+            none: {| Ok: (Some: value)},
+            some: {issue | Err: issue}
+          }
+        }
+      }
+    },
+    err: {issue | Err: issue}
+  };

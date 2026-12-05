@@ -1,0 +1,62 @@
+{
+  "callables": [
+    "soil raw read",
+    "soil raw remove"
+  ],
+  "selectors": [
+    "soil raw save:for:"
+  ],
+  "types": {
+    "soil raw read": {
+      "parameters": [
+        "Text"
+      ],
+      "result": {
+        "record": {
+          "values": {
+            "list": "Text"
+          },
+          "error": "Text"
+        }
+      }
+    },
+    "soil raw save:for:": {
+      "parameters": [
+        "Text",
+        "Text"
+      ],
+      "result": {
+        "record": {
+          "values": {
+            "list": "Boolean"
+          },
+          "error": "Text"
+        }
+      }
+    },
+    "soil raw remove": {
+      "parameters": [
+        "Text"
+      ],
+      "result": {
+        "record": {
+          "values": {
+            "list": "Boolean"
+          },
+          "error": "Text"
+        }
+      }
+    }
+  },
+  "scopes": {
+    "soil raw read": [
+      "Providers / Soil Storage Browser"
+    ],
+    "soil raw save:for:": [
+      "Providers / Soil Storage Browser"
+    ],
+    "soil raw remove": [
+      "Providers / Soil Storage Browser"
+    ]
+  }
+}

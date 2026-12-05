@@ -1,0 +1,13 @@
+module App;
+interface
+result;
+import Services / Storage Safe { try read text: ; try save text: for: ; try remove text: ; };
+import Data / Soil Storage Policy { valid storage key: ; storage text issue: ; };
+implementation
+result = {
+  read: {key | try read text: key},
+  save: {value,key | try save text: value, for: key},
+  remove: {key | try remove text: key},
+  keyValid: {key | valid storage key: key},
+  textIssue: {value | storage text issue: value}
+};

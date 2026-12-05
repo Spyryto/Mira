@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "entry": "App.mira",
+  "moduleRoots": [
+    {
+      "root": "../../lib/common",
+      "include": [
+        "Data"
+      ]
+    },
+    {
+      "root": "../../lib/text",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    },
+    {
+      "root": "../../lib/storage",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    }
+  ],
+  "hosts": [
+    "../../lib/text/host.json",
+    "../../lib/storage/host.json",
+    "../../lib/storage/soil-host.json"
+  ],
+  "bindings": [
+    "../../lib/text/bindings.json"
+  ],
+  "targets": {
+    "js": {
+      "bindings": [
+        {
+          "Services / Storage Safe": {
+            "provider": "Providers / Soil Storage Browser"
+          }
+        }
+      ]
+    },
+    "php": {
+      "bindings": [
+        {
+          "Services / Storage Safe": {
+            "provider": "Providers / Storage Safe Files"
+          }
+        }
+      ]
+    }
+  },
+  "treeShake": true
+}

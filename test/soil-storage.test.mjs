@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,mkdtempSync,rmSync,writeFileSync,symlinkSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {runInNewContext} from 'node:vm';
+import {spawnSync} from 'node:child_process';
+import {loadProject,buildProject} from '../scripts/project.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const read=path=>readFileSync(resolve(root,path),'utf8');
+
+test('Soil Storage: checked browser adapter and portable policy',()=>{
+  const ctx={TextEncoder};
+  for(const path of ['dist/studio/compiler.js','lib/text/text-host.js','lib/storage/soil-storage-host.js','lib/storage/storage-host.js'])
+    runInNewContext(read(path),ctx);
+  const project=loadProject(resolve(root,'examples/soil-storage/mira.project.json'));
+  const d=buildProject(ctx.MiraStudioCompiler,project);
+  const name='__miraModule_v_417070202F20726573756C74';
+  const ok=value=>({tag:'Ok',value}),err=tag=>({tag:'Err',value:{tag}});
+  const some=value=>({tag:'Some',value}),none={tag:'None'};
+  const expected=[ok(none),ok(true),ok(some('')),ok(true),ok(some('Caffè 🎸')),err('InvalidKey'),err('ValueTooLarge'),err('InvalidText'),err('StorageFailure'),ok(true),ok(none)];
+  const plain=x=>JSON.parse(JSON.stringify(x));
+  const map=new Map();let writes=0,reads=0;
+  const storage={
+    getItem:k=>{reads++;if(k.endsWith(':broken'))throw Error('denied');return map.get(k)??null;},
+    setItem:(k,v)=>{writes++;map.set(k,v);},removeItem:k=>map.delete(k)
+  };
+  const host={...ctx.MiraTextHost,...ctx.MiraSoilStorageHost.browser(storage,'test')};
+  const p=new Function('__miraHost',d.js+'\nreturn '+name+';')(host);
+  assert.deepEqual(plain([p.read('note'),p.save('','note'),p.read('note'),p.save('Caffè 🎸','note'),p.read('note'),p.read('../x'),p.save('x'.repeat(65537),'note'),p.save('\uD800','note'),p.read('broken'),p.remove('note'),p.read('note')]),expected);
+  assert.equal(writes,2);assert.equal(reads,5);
+  for(const [key,valid] of [['a',true],['a_9-',true],['a'.repeat(64),true],['a'.repeat(65),false],['',false],['9x',false],['A',false],['é',false],['a\n',false],['../x',false],['a\0',false]])
+    assert.equal(p.keyValid(key),valid,key);
+  assert.deepEqual(plain(p.textIssue('é'.repeat(32768))),none);
+  assert.deepEqual(plain(p.textIssue('é'.repeat(32769))),some({tag:'ValueTooLarge'}));
+  map.set('mira:kv:test:outside','\uD800');assert.deepEqual(plain(p.read('outside')),err('InvalidText'));
+  map.set('mira:kv:test:outside','x'.repeat(65537));assert.deepEqual(plain(p.read('outside')),err('ValueTooLarge'));
+  map.set('mira:kv:test:outside','');assert.deepEqual(plain(p.read('outside')),ok(some('')));
+  assert.deepEqual(plain(host['soil raw read']('../x')),{values:[],error:'invalid_key'});
+  const legacy=ctx.MiraStorageHost.browser(storage,'test');
+  p.save('same data','note');assert.deepEqual(plain(legacy['browser read text']('note')),['same data']);
+  legacy['browser save text:for:']('from legacy','note');assert.deepEqual(plain(p.read('note')),ok(some('from legacy')));
+  assert.equal(ctx.MiraStudioCompiler.check(project.source+'\nleak = soil raw read "note";',d.host,d.modules,d.jsBindings).ok,false);
+  const dir=mkdtempSync(resolve(tmpdir(),'mira-soil-storage-')),outside=dir+'-outside';
+  try{
+    writeFileSync(outside,'untouched');symlinkSync(outside,resolve(dir,'broken.txt'));
+    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];$GLOBALS["__miraHost"]=(require $argv[2])+\\Mira\\Storage\\files($argv[3]);')+
+      '\n$p=$'+name+';$r=[$p["read"]("note"),$p["save"]("","note"),$p["read"]("note"),$p["save"]("Caffè 🎸","note"),$p["read"]("note"),$p["read"]("../x"),$p["save"](str_repeat("x",65537),"note"),$p["save"]("\\xFF","note"),$p["read"]("broken"),$p["remove"]("note"),$p["read"]("note")];$r[]=$p["keyValid"]("a_9-");$r[]=$p["keyValid"]("a\\n");$r[]=$p["textIssue"](str_repeat("é",32768));$r[]=$p["textIssue"](str_repeat("é",32769));echo json_encode($r,JSON_THROW_ON_ERROR);';
+    const result=spawnSync('php',['-r',code,resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),dir],{encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),[...expected,true,false,none,some({tag:'ValueTooLarge'})]);
+    assert.equal(readFileSync(outside,'utf8'),'untouched');
+  }finally{rmSync(dir,{recursive:true,force:true});rmSync(outside,{force:true});}
+});
