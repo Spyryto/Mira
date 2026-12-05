@@ -9,7 +9,8 @@
     "native contains:in:",
     "native starts with:in:",
     "native ends with:in:",
-    "native join text:with:"
+    "native join text:with:",
+    "native ascii span:in:"
   ],
   "types": {
     "native code points": {
@@ -67,6 +68,13 @@
       "result": {
         "list": "Text"
       }
+    },
+    "native ascii span:in:": {
+      "parameters": [
+        "Text",
+        "Text"
+      ],
+      "result": "Number"
     }
   },
   "scopes": {
@@ -92,6 +100,9 @@
       "Providers / Text Native"
     ],
     "native characters": [
+      "Providers / Text Native"
+    ],
+    "native ascii span:in:": [
       "Providers / Text Native"
     ]
   }

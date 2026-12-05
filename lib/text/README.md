@@ -44,9 +44,13 @@ Le prime tre operazioni riusano API native; la quarta è una normale funzione Mi
 
 `characters of:` restituisce una lista di punti di codice Unicode come Text (non grafemi; lista vuota per testo vuoto). Riusa Array.from e preg_split sul testo validato.
 
+## ASCII span
+
+`ascii span: value, in: alphabet` restituisce il numero di caratteri iniziali appartenenti all'insieme ASCII esplicito (non una regex e non intervalli: "a-z" contiene a, trattino e z). Un insieme vuoto produce zero; il primo carattere fuori dall'insieme termina la scansione. Entrambi gli argomenti devono essere Text Unicode scalare; un alfabeto non ASCII viene rifiutato. JS usa una scansione senza lista intermedia, PHP strspn su byte ASCII. La policy Storage rimane in Mira e usa due span, lunghezza UTF-8 e limiti. Nessun nuovo builtin del compilatore; nessun dato persistito cambia.
+
 ## Provider sperimentale extern
 
-`Providers / Text Extern` è selezionato dal progetto fidato `examples/soil-text-extern`. Le validazioni scalar Unicode e lista sono conservate, le API native sono dichiarate nel sorgente Mira. `fits utf8` rimane composizione Mira. Il provider storico resta disponibile; il confronto in Mira Docs Native extern è generato in build. ASCII span è incluso per il contratto ampliato nella PR #297, quando integrato. Nessuna modifica ai binding dei consumer esistenti.
+`Providers / Text Extern` è selezionato dal progetto fidato `examples/soil-text-extern`. Le validazioni scalar Unicode e lista sono conservate, le API native sono dichiarate nel sorgente Mira. `fits utf8` rimane composizione Mira. Il provider storico resta disponibile; il confronto in Mira Docs Native extern è generato in build. ASCII span implementa il contratto ampliato nella PR #297. Nessuna modifica ai binding dei consumer esistenti.
 
 
 Il confronto prestazionale storico #300 (CI verde) mostra −28,6% tempo mediano JS e −34,9% PHP sul carico misto Text; non si tratta di un benchmark dell'intera Soil. Mira Docs Native extern conserva il run storico e aggiunge un riferimento nativo scritto a mano con medesimi controlli, 10000 iterazioni e grafici generati dalla build. Vedi [Native extern](../../docs/externs.md).
