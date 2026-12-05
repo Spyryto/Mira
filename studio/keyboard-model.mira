@@ -37,7 +37,7 @@ keyboard plan: kind (Text), input: input (Keyboard Input) -> Keyboard Plan =
 
 # Pure statistics. The host supplies Unicode code points / windows and
 # unique keys; the native index primitive builds buckets in one pass.
-Keyboard Frequency := {key: Text, count: Number};
+Keyboard Frequency := {key: Text, count: Integer};
 keyboard frequencies: items ([Text]), keys: keys ([Text]) -> [Keyboard Frequency] =
   () >> {|
     lookup = index: items, by: {item (Text) | item};
