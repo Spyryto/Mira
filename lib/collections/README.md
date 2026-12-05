@@ -52,3 +52,5 @@ di valori esterni. Nessun nuovo builtin, extern o adapter. Esempio con
 chiavi numeriche testuali, Unicode, chiave vuota, __proto__, duplicati,
 Number/Text/record e test di opacità. CI da verificare, nessuna misura
 temporale o migrazione consumer ancora dichiarata.
+
+Prima CI Dictionary (47576194176): il pipeline verso un campo funzione non era ancora inferito durante l'analisi del corpo. Annotazioni esplicite nelle implementazioni generiche di Dictionary, preservando contratto e opacità. Nuova CI da verificare.
