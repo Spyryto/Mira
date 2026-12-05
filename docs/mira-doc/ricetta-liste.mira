@@ -1,0 +1,26 @@
+# Ricetta pratica: problema, mattoni, strategia, programma completo, esperimento e limiti.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "lessons = [{id: 1, hours: 2}, {id: 2, hours: 1}];\nadded = append: {id: 3, hours: 4}, to: lessons;\nremaining = remove: added, if: {item | item ~ id == 2};\nresult = {original: lessons, remaining: remaining};", gui: false}, expected: "{\"original\":[{\"id\":1,\"hours\":2},{\"id\":2,\"hours\":1}],\"remaining\":[{\"id\":1,\"hours\":2},{\"id\":3,\"hours\":4}]}"};
+brick one (Tutorial Example) = {example: {caption: "Conservare due versioni", source: "original = [1, 2];\nadded = append: 3, to: original;\nresult = {original: original, added: added};", gui: false}, expected: "{\"original\":[1,2],\"added\":[1,2,3]}"};
+brick two (Tutorial Example) = {example: {caption: "Eliminare per identificatore", source: "items = [{id: 7}, {id: 9}, {id: 4}];\nresult = remove: items, if: {item | item ~ id == 9};", gui: false}, expected: "[{\"id\":7},{\"id\":4}]"};
+document ([Doc Block]) = [
+  Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Devi aggiungere una riga a un registro e cancellarne un'altra, conservando una fotografia precedente per un confronto o un annullamento."]},
+  Section: {id: "bricks", heading: "I mattoni della soluzione", blocks: [
+    Section: {id: "brick-1", heading: "Immutabilità: una versione nuova, non una modifica", blocks: [
+      Paragraph: "Una lista Mira è un valore. append:to: restituisce una lista che comprende l'elemento aggiunto; la lista precedente rimane utilizzabile. Nominare le due versioni esplicitamente rende evidente quale viene usata.",
+      ExampleBlock: (brick one ~ example),
+      Paragraph: "Modifica l'elemento aggiunto e verifica che original non cambi."
+    ]},
+    Section: {id: "brick-2", heading: "Identità del dato e predicati di rimozione", blocks: [
+      Paragraph: "L'ID appartiene al record e non dipende dalla posizione. remove:if: elimina gli elementi per cui il predicato è vero; a differenza di select, un esito true significa scartare.",
+      ExampleBlock: (brick two ~ example),
+      Paragraph: "Cambia 9 in 4, oppure in un ID inesistente."
+    ]}
+  ]},
+  Section: {id: "strategy", heading: "Strategia", blocks: [Paragraph: "Parti dalla lista originale, crea una versione con la nuova riga e passa quella versione a remove. Restituisci originale e versione finale per poterle confrontare. Non confondere l'ID con un indice numerico di posizione."]},
+  Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "append:to: produce una nuova lista. remove:if: elimina tutti gli elementi che soddisfano il predicato, preservando l'ordine degli altri. L'identificatore è un campo del dato, non la posizione nella lista."]},
+  Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Esegui e confronta original con remaining. Cambia l'ID da rimuovere in 3: rimarranno le due righe originali. Se cerchi un ID assente, nessuna riga viene rimossa."]},
+  Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "L'ID non viene generato né reso univoco automaticamente da append. Se l'applicazione richiede unicità, imponila nel modello."]}
+];
+result = {document: (render checked document: document), examples: [brick one, brick two, recipe]};

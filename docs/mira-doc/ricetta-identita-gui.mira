@@ -1,0 +1,32 @@
+# Ricetta pratica: problema, mattoni, strategia, programma completo, esperimento e limiti.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "import \"lib/gui.mira\";\nada = {id: 1, name: \"Ada\"};\nlia = {id: 2, name: \"Lia\"};\nlocal editor: model = column: [\n  text input: \"Note\", value: (model ~ note),\n    update: {old, entered | update: old, with: {note: entered}},\n  text: (model ~ count),\n  button: \"+1\", update: {old | update: old, with: {count: (old ~ count + 1)}}\n];\nstudent row: item = column: [\n  title: (item ~ name),\n  state: {note: \"\", count: 0}, view: (local editor: _)\n];\nvisible students: model = select: (\n  if (model ~ reversed) then [lia, ada] else [ada, lia]\n), if: {item |\n  if (item ~ id == 1) then (model ~ show ada) else true\n};\nview: model = column: [\n  column: (each: (visible students: model), identified by: (_ ~ id), view: (student row: _)),\n  button: \"Inverti\", update: {old | update: old, with: {reversed: (if (old ~ reversed) then false else true)}},\n  button: \"Mostra/nascondi Ada\", update: {old | update: old, with: {show ada: (if (old ~ show ada) then false else true)}}\n];\nrender (state: {reversed: false, show ada: true}, view: (view: _));", gui: true}, expected: ""};
+brick one (Tutorial Example) = {example: {caption: "Le chiavi seguono i dati", source: "ada = {id: 1, name: \"Ada\"};\nlia = {id: 2, name: \"Lia\"};\nbefore = collect: [ada, lia], with: (_ ~ id);\nafter = collect: [lia, ada], with: (_ ~ id);\nresult = {before: before, after: after};", gui: false}, expected: "{\"before\":[1,2],\"after\":[2,1]}"};
+brick two (Tutorial Example) = {example: {caption: "Due contatori indipendenti", source: "import \"lib/gui.mira\";\ncounter: caption = state: 0, view: {n | row: [\n  button: caption, update: {old | old + 1},\n  text: n\n]};\nrender (column: [(counter: \"A +1\"), (counter: \"B +1\")]);", gui: true}, expected: ""};
+brick three (Tutorial Example) = {example: {caption: "Una lista di righe identificate", source: "import \"lib/gui.mira\";\nstudents = [{id: 1, name: \"Ada\"}, {id: 2, name: \"Lia\"}];\nstudent row: item = text: (item ~ name);\nrender (column: (each: students,\n  identified by: (_ ~ id), view: (student row: _)));", gui: true}, expected: ""};
+document ([Doc Block]) = [
+  Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Hai righe con un editor locale. Se cambi l'ordine degli allievi, le note e i contatori devono continuare ad appartenere alla persona giusta."]},
+  Section: {id: "bricks", heading: "I mattoni della soluzione", blocks: [
+    Section: {id: "brick-1", heading: "Identità distinta dalla posizione", blocks: [
+      Paragraph: "Una riga di dati porta una chiave stabile, per esempio id. Se invertiamo due record, cambiano le posizioni, non gli identificatori. Il pattern consiste nel proiettare una chiave dal record: (_ ~ id).",
+      ExampleBlock: (brick one ~ example),
+      Paragraph: "Le stesse due chiavi compaiono in ordine diverso."
+    ]},
+    Section: {id: "brick-2", heading: "Componenti con stato locale", blocks: [
+      Paragraph: "state: crea una vista figlia con il proprio stato iniziale. Due istanze della stessa funzione possono avere stati distinti: non serve spostare ogni dato locale nel modello del genitore.",
+      ExampleBlock: (brick two ~ example),
+      Paragraph: "Premi A due volte e B una volta: i contatori non si influenzano."
+    ]},
+    Section: {id: "brick-3", heading: "Liste di componenti con chiavi", blocks: [
+      Paragraph: "each:identified by:view: combina una lista, una proiezione della chiave e una funzione che descrive ogni riga. L'host GUI riconosce le istanze per chiave e tipo tra fratelli. Al contrario, una normale lista di widget senza chiave è riconciliata per posizione.",
+      ExampleBlock: (brick three ~ example),
+      Paragraph: "Inverti i due record nel sorgente e riesegui per osservare l'ordine delle righe. Nella soluzione completa il riordino avviene invece durante la stessa esecuzione."
+    ]}
+  ]},
+  Section: {id: "strategy", heading: "Strategia", blocks: [Paragraph: "Mantieni l'ordine e la visibilità nel modello del genitore; usa un componente con stato locale per ogni allievo. Costruisci le righe con each e l'ID stabile come chiave. Il renderer può così spostare le istanze senza scambiarne lo stato."]},
+  Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "each:identified by:view: assegna a ciascuna riga la chiave ricavata dall'ID, indipendente dalla posizione. state crea un modello locale per la riga. Il renderer mantiene le istanze riconosciute per chiave e tipo durante il riordino, anziché scambiare i contenuti dei controlli."]},
+  Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Inserisci una nota per Ada e premi il suo +1. Premi Inverti: la nota e il contatore seguono Ada. Nascondi e mostra Ada: il componente è stato rimosso e ricreato, quindi lo stato locale torna iniziale."]},
+  Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "Le chiavi devono essere univoche tra fratelli e stabili nel tempo. La chiave identifica un'istanza montata, non uno storage permanente: la rimozione non garantisce di recuperare lo stato."]}
+];
+result = {document: (render checked document: document), examples: [brick one, brick two, brick three, recipe]};

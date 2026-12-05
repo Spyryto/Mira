@@ -47,3 +47,6 @@
 
 /* Knowledge graph: a navigable neighborhood, not a full-screen hairball. */
 .kg-category,.kg-node{min-width:0;overflow-wrap:anywhere}.kg-node{padding:.65rem;margin:.5rem 0}.kg-node summary{font-weight:550}.kg-node summary small{font-weight:400}.kg-detail{padding:.5rem .25rem;scroll-margin-top:1rem}.kg-detail ul{padding-left:1.1rem}.kg-detail ul:empty::before{content:"Nessuna";color:var(--muted)}.kg-detail li{margin:.35rem 0}.kg-relation{color:var(--green);font-size:.82rem;font-weight:650;margin-right:.35rem}.kg-detail:target{border-left:3px solid var(--green);padding-left:.65rem}
+
+/* Mira Doc pedagogical blocks also appear outside the specimen. */
+.mira-doc-section{margin-block:1.2rem;min-width:0}.mira-doc-toc ol{padding-inline-start:1.4rem}.mira-doc-toc a{overflow-wrap:anywhere}.mira-doc-section pre:not(.doc-example pre){max-width:100%;overflow:auto;white-space:pre;padding:.7rem;border:1px solid var(--line);border-radius:.5rem;background:var(--paper)}.mira-doc-section .flow{list-style:none;padding:0}.mira-doc-section .flow li{border:1px solid var(--line);border-radius:.5rem;padding:.65rem;text-align:center}.mira-doc-section .flow li+li{margin-top:1.4rem;position:relative}.mira-doc-section .flow li+li::before{content:'↓';position:absolute;top:-1.45rem;left:50%;transform:translateX(-50%)}.mira-doc-section .flow small{display:block}

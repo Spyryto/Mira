@@ -416,9 +416,145 @@ try{
  assert.equal(await guiInput.inputValue(),edited);
  assert.ok(await examplesPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }finally{await examplesPage.close();}
+// Real tutorial pages, same shared editor and actual compiler.
+const learningPage=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'});
+try{
+ await learningPage.goto(origin);
+ await learningPage.getByRole('link',{name:'Impara Mira',exact:true}).click();
+ await learningPage.getByRole('link',{name:'1. Primi passi con Mira'}).click();
+ const first=learningPage.locator('[data-doc-example="console"]').first();
+ await first.getByRole('button',{name:'Esegui'}).click();
+ await first.locator('[data-example-output]').filter({hasText:'60'}).waitFor();
+ await first.getByRole('button',{name:'Mira',exact:true}).click();
+ await first.getByRole('textbox').fill('hours = 3;\nrate = 30;\nresult = hours * rate;');
+ await first.getByRole('button',{name:'Esegui'}).click();
+ await first.locator('[data-example-output]').filter({hasText:'90'}).waitFor();
+ await learningPage.getByRole('link',{name:/2\. Funzioni, record e collezioni/}).click();
+ const last=learningPage.locator('[data-doc-example="console"]').last();
+ await last.getByRole('button',{name:'Esegui'}).click();
+ await last.locator('[data-example-output]').filter({hasText:'60'}).waitFor();
+ await learningPage.getByRole('link',{name:/3\. Programmare con i tipi/}).click();
+ const typed=learningPage.locator('[data-doc-example="console"]').first();
+ await typed.getByRole('textbox').fill('rate (Number) = 30;\nfee: hours (Number) -> Number = hours * rate;\nresult = fee: "due";');
+ await typed.getByRole('button',{name:'Esegui'}).click();
+ await typed.locator('[data-compile-state="error"]').waitFor();
+ await typed.getByRole('button',{name:'Ripristina'}).click();
+ await typed.getByRole('button',{name:'Esegui'}).click();
+ await typed.locator('[data-example-output]').filter({hasText:'60'}).waitFor();
+ await learningPage.getByRole('link',{name:/4\. La tua prima GUI/}).click();
+ const form=learningPage.locator('[data-doc-example="gui"]').last();
+ await form.getByRole('button',{name:'Esegui'}).click();
+ const dialog=learningPage.getByRole('dialog',{name:'Un input collegato al modello'});
+ const inside=dialog.frameLocator('iframe');
+ await inside.getByRole('textbox',{name:'Nome'}).fill('Ada');
+ await inside.locator('.mira-ui-text').filter({hasText:/^Ada$/}).waitFor();
+ await inside.getByRole('checkbox',{name:'Attivo'}).uncheck();
+ await inside.locator('.mira-ui-text').filter({hasText:/^Ada$/}).waitFor();
+ await dialog.getByRole('button',{name:'Chiudi'}).click();
+ await learningPage.getByRole('link',{name:/5\. Dal browser al tuo computer/}).click();
+ assert.ok(await learningPage.getByRole('heading',{name:'5. Dal browser al tuo computer'}).isVisible());
+ assert.ok(await learningPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+}finally{await learningPage.close();}
+// Cookbook is a task-oriented sibling of the course, not a second runtime.
+const cookbookPage=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'});
+try{
+ await cookbookPage.goto(origin);
+ await cookbookPage.getByRole('link',{name:'Mira Cookbook',exact:true}).click();
+ assert.equal(await cookbookPage.locator('main article.panel').count(),6);
+ await cookbookPage.getByRole('link',{name:'Calcolare compensi e saldo da incassare'}).click();
+ const bricks=cookbookPage.locator('#mira-doc-bricks [data-doc-example]');
+ assert.equal(await bricks.count(),3);
+ assert.ok(await cookbookPage.evaluate(()=>{
+  const ids=['problem','bricks','strategy','solution','try','limits'];
+  const nodes=ids.map(id=>document.getElementById('mira-doc-'+id));
+  return nodes.every(Boolean)&&nodes.slice(1).every((node,i)=>Boolean(nodes[i].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING));
+ }));
+ await bricks.last().getByRole('button',{name:'Esegui'}).click();
+ await bricks.last().locator('[data-example-output]').filter({hasText:/^150$/}).waitFor();
+ const example=cookbookPage.locator('#mira-doc-solution [data-doc-example="console"]');
+ await example.getByRole('button',{name:'Esegui'}).click();
+ await example.locator('[data-example-output]').filter({hasText:/"outstanding": 90/}).waitFor();
+ await example.getByRole('button',{name:'Mira',exact:true}).click();
+ const source=await example.getByRole('textbox').inputValue();
+ await example.getByRole('textbox').fill(source.replace('paid: false','paid: true'));
+ await example.getByRole('button',{name:'Esegui'}).click();
+ await example.locator('[data-example-output]').filter({hasText:/"outstanding": 0/}).waitFor();
+ await cookbookPage.goto(origin+'mira-doc/ricetta-scheda-lezione.html');
+ const form=cookbookPage.locator('#mira-doc-solution [data-doc-example="gui"]');
+ await form.getByRole('button',{name:'Esegui'}).click();
+ const dialog=cookbookPage.getByRole('dialog',{name:'Programma completo'});
+ const inside=dialog.frameLocator('iframe');
+ await inside.locator('.mira-ui-text').filter({hasText:/^60$/}).waitFor();
+ await inside.getByRole('button',{name:'+1 ora'}).click();
+ await inside.locator('.mira-ui-text').filter({hasText:/^90$/}).waitFor();
+ await inside.getByRole('checkbox',{name:'Pagato'}).check();
+ await inside.locator('.mira-ui-text').filter({hasText:/^Saldato$/}).waitFor();
+ await dialog.getByRole('button',{name:'Chiudi'}).click();
+ await cookbookPage.goto(origin+'mira-doc/ricetta-identita-gui.html');
+ await cookbookPage.locator('#mira-doc-solution [data-doc-example="gui"]').getByRole('button',{name:'Esegui'}).click();
+ const keyed=cookbookPage.getByRole('dialog',{name:'Programma completo'}).frameLocator('iframe');
+ await keyed.getByRole('textbox',{name:'Note'}).first().fill('Ada note');
+ await keyed.getByRole('button',{name:'Inverti'}).click();
+ assert.equal(await keyed.getByRole('textbox',{name:'Note'}).last().inputValue(),'Ada note');
+ await keyed.getByRole('button',{name:'Mostra/nascondi Ada'}).click();
+ await keyed.getByRole('button',{name:'Mostra/nascondi Ada'}).click();
+ assert.equal(await keyed.getByRole('textbox',{name:'Note'}).last().inputValue(),'');
+ assert.ok(await cookbookPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+}finally{await cookbookPage.close();}
+// Mira Feedback: same archive across logical documents, stable section
+// anchors, explicit selection and no collection of edited source values.
+const feedbackPage=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'});
+try{
+ await feedbackPage.goto(origin+'mira-doc/ricetta-compensi.html');
+ const host=feedbackPage.locator('atelier-feedback');
+ const paragraph=feedbackPage.locator('#mira-doc-brick-3 p').first();
+ await host.getByRole('button',{name:'✎ Feedback'}).click();
+ await paragraph.click();
+ await host.getByRole('textbox',{name:'Commento',exact:true}).fill('Spiegare accumulatore');
+ await host.getByRole('button',{name:'Salva commento'}).click();
+ await feedbackPage.goto(origin+'mira-doc/ricetta-liste.html');
+ await host.getByRole('button',{name:'Archivio commenti'}).click();
+ let exported=JSON.parse(await host.getByRole('textbox',{name:'JSON da condividere'}).inputValue());
+ assert.equal(exported.schema,'mira-feedback/1');
+ assert.equal(exported.comments.length,1);
+ assert.equal(exported.comments[0].document,'docs/mira-doc/ricetta-compensi');
+ assert.equal(exported.comments[0].section,'mira-doc-brick-3');
+ assert.ok(exported.comments[0].revision.build);
+ await host.getByRole('button',{name:'Chiudi',exact:true}).click();
+ await feedbackPage.locator('#mira-doc-problem p').first().evaluate(node=>{
+  const range=document.createRange();range.selectNodeContents(node);
+  const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+  document.dispatchEvent(new Event('selectionchange'));
+ });
+ await host.getByRole('button',{name:'Commenta il testo selezionato'}).click();
+ await host.getByRole('textbox',{name:'Commento',exact:true}).fill('Testo da chiarire');
+ await host.getByRole('button',{name:'Salva commento'}).click();
+ await host.getByRole('button',{name:'Archivio commenti'}).click();
+ exported=JSON.parse(await host.getByRole('textbox',{name:'JSON da condividere'}).inputValue());
+ assert.equal(exported.comments.length,2);
+ assert.equal(exported.comments[1].kind,'text');
+ assert.equal(exported.comments[1].section,'mira-doc-problem');
+ assert.match(exported.comments[1].quote,/aggiungere una riga/);
+ await host.getByRole('button',{name:'Commenta questa pagina'}).click();
+ await host.getByRole('textbox',{name:'Commento',exact:true}).fill('Nota generale');
+ await host.getByRole('button',{name:'Salva commento'}).click();
+ await feedbackPage.reload();
+ await host.getByRole('button',{name:'Archivio commenti'}).click();
+ exported=JSON.parse(await host.getByRole('textbox',{name:'JSON da condividere'}).inputValue());
+ assert.equal(exported.comments.length,3);
+ assert.equal(exported.comments[2].kind,'page');
+ assert.equal(exported.comments[2].section,null);
+ assert.ok(await host.getByText('Nota generale',{exact:true}).isVisible());
+}finally{await feedbackPage.close();}
 const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptEnabled:false,viewport:{width:375,height:812}});
 try{
  const plainDoc=await specimenPlain.newPage();
+ await plainDoc.goto(origin+'mira-doc/ricetta-compensi.html');
+ assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),4);
+ assert.equal(await plainDoc.locator('textarea').count(),0);
+ await plainDoc.goto(origin+'mira-doc/primi-passi.html');
+ assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),3);
+ assert.equal(await plainDoc.locator('textarea').count(),0);
  await plainDoc.goto(origin+'mira-doc/examples.html');
  assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),2);
  assert.equal(await plainDoc.locator('.mira-ui-tabs').count(),0);

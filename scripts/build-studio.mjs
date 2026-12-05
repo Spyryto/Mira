@@ -348,7 +348,9 @@ writeFileSync(serviceWorkerPath,serviceWorker.replace(docMarker,()=>JSON.stringi
 for(const asset of docOfflineAssets.filter(path=>path.endsWith('.html'))){
  const path=resolve(destination,asset);
  const page=readFileSync(path,'utf8');
- const stamped=page.replace('</head>','<meta name="mira-doc-build" content="'+buildId+'"></head>')
+ const documentId=asset.slice('./'.length).replace(/\/index\.html$/,'/').replace(/\.html$/,'');
+ const feedbackSrc='../'.repeat(asset.slice('./'.length).split('/').length-1)+'atelier-feedback.js';
+ const stamped=page.replace('</head>','<meta name="mira-doc-build" content="'+buildId+'"><meta name="mira-feedback-document" content="'+documentId+'"><script src="'+feedbackSrc+'" defer></script></head>')
   .replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"]+)(")/g,(all,start,url,end)=>{
    if(/^(?:[a-z]+:|\/\/|#)/i.test(url))return all;
    return start+url+(url.includes('?')?'&amp;':'?')+'doc-build='+encodeURIComponent(buildId)+end;

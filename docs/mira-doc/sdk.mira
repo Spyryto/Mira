@@ -1,0 +1,24 @@
+# Guida pratica. I sorgenti mostrati sono gli stessi verificati dalla build.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+
+examples ([Tutorial Example]) = [];
+document ([Doc Block]) = [
+  Paragraph: "Per programmare nel browser non devi installare l'SDK. Per lavorare su file locali, il progetto offre due bootstrap sperimentali, mira.js e mira.php, con gli stessi comandi. Le versioni sono pre-1.0; verifica le release e usa soltanto sorgenti fidati.",
+  Section: {id: "install", heading: "Installa una versione", blocks: [
+    RichParagraph: [Plain: "Scarica il bootstrap e il pacchetto da ", ExternalLink: {label: "GitHub Releases", url: "https://github.com/Spyryto/Mira/releases"}, Plain: ". Il bootstrap JS richiede Node 22+, quello PHP richiede PHP CLI 8.3+ e proc_open; il download HTTPS richiede OpenSSL per il bootstrap PHP."],
+    Code: "node mira.js install\nphp mira.php install",
+    Paragraph: "Sono due alternative, non due installazioni obbligatorie. MIRA_VERSION seleziona la versione e MIRA_HOME la cartella della cache. Copia la directory quickstart installata in una cartella scrivibile, inclusa lib/gui.mira. Il README dell'SDK descrive anche l'installazione offline."
+  ]},
+  Section: {id: "console", heading: "Compila ed esegui un programma", blocks: [
+    Paragraph: "Dalla cartella quickstart, sostituisci /path/to/ con il percorso reale del bootstrap. Il programma hello.mira stampa 150. Esegui oppure genera codice per il target scelto; occorre avere il runtime corrispondente.",
+    Code: "node /path/to/mira.js run hello.mira\nphp /path/to/mira.php run hello.mira\nnode /path/to/mira.js build hello.mira php\nphp /path/to/mira.php build hello.mira js",
+    Paragraph: "I programmi del browser usano result come convenzione dell'esecutore; nell'SDK console usa log quando vuoi stampare un valore. log restituisce anche il valore ricevuto."
+  ]},
+  Section: {id: "web", heading: "Pubblica una GUI", blocks: [
+    Code: "node /path/to/mira.js web counter.mira site\nphp /path/to/mira.php serve counter.mira 8765",
+    Paragraph: "web genera tre file statici pubblicabili su un server web. serve avvia un server locale su 127.0.0.1:8765; termina con Ctrl+C. Non è un ambiente isolato per sorgenti non fidati.",
+    RichParagraph: [Plain: "Per opzioni, limiti e procedura di installazione aggiornata consulta il ", ExternalLink: {label: "README dell’SDK", url: "https://github.com/Spyryto/Mira/tree/main/sdk"}, Plain: ". La modalità checked di Mira Doc non implica che ogni comando SDK supporti le stesse capability."]
+  ]}
+];
+result = {document: (render checked document: document), examples: examples};

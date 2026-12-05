@@ -1,0 +1,21 @@
+# Guida pratica. I sorgenti mostrati sono gli stessi verificati dalla build.
+import "lib/doc-static.mira";
+Tutorial Example := {example: Doc Example Data, expected: Text};
+counter example (Tutorial Example) = {example: {caption: "Contatore con stato", source: "import \"lib/gui.mira\";\ncounter: n = column: [\n  title: \"Contatore\",\n  text: n,\n  button: \"+1\", update: {old | old + 1}\n];\nrender (state: 0, view: (counter: _));", gui: true}, expected: ""};
+profile example (Tutorial Example) = {example: {caption: "Un input collegato al modello", source: "import \"lib/gui.mira\";\nprofile: model = column: [\n  title: \"Profilo\",\n  text input: \"Nome\", value: (model ~ name),\n    update: {old, entered | {name: entered, active: (old ~ active)}},\n  checkbox: \"Attivo\", checked: (model ~ active),\n    update: {old, checked | {name: (old ~ name), active: checked}},\n  text: (model ~ name)\n];\nrender (state: {name: \"Mira\", active: true}, view: (profile: _));", gui: true}, expected: ""};
+examples ([Tutorial Example]) = [counter example, profile example];
+document ([Doc Block]) = [
+  Paragraph: "Mira GUI è una libreria di normali funzioni Mira. Importala da lib/gui.mira. In questa guida Esegui avvia la GUI a schermo intero: Chiudi torna al sorgente senza perdere le modifiche. PHP mostra il codice generato, ma non esegue il DOM nel browser.",
+  Section: {id: "counter", heading: "Stato, vista, aggiornamento", blocks: [
+    FlowBlock: {caption: "Ciclo di aggiornamento", steps: [{label: "Stato", detail: "Un valore iniziale, ad esempio 0."}, {label: "View", detail: "Una funzione descrive la GUI a partire dallo stato."}, {label: "Evento", detail: "Il pulsante invoca update."}, {label: "Nuovo stato", detail: "La transizione restituisce un valore e il renderer aggiorna la vista."}], note: "Il ciclo riparte a ogni interazione.", source: "lib/gui.mira e host GUI di Studio."},
+    ExampleBlock: (counter example ~ example),
+    Paragraph: "Prova: modifica l'incremento da 1 a 5 e il valore iniziale da 0 a 10. Ogni pressione aggiunge cinque. Nessun accesso diretto al DOM è necessario."
+  ]},
+  Section: {id: "binding", heading: "Binding di input e checkbox", blocks: [
+    Paragraph: "Nel secondo esempio lo stato è un record. Il callback di un controllo riceve lo stato precedente e il nuovo valore del controllo; restituisce un nuovo record. L'input cambia name, la checkbox cambia active.",
+    ExampleBlock: (profile example ~ example),
+    Paragraph: "Prova: scrivi il tuo nome. Il testo sottostante segue il modello. La checkbox aggiorna active senza cambiare name. Puoi provare a sostituire la ricostruzione esplicita del record con update:with:.",
+    Paragraph: "Per un'app web il target JavaScript usa il renderer. Il prossimo capitolo mostra come usare l'SDK per uscire dal laboratorio e pubblicare un programma."
+  ]}
+];
+result = {document: (render checked document: document), examples: examples};
