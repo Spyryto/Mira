@@ -35,6 +35,8 @@ document ([Doc Block]) = [
       {label: "PHP storico", value: lesson legacy php},
       {label: "PHP Soil", value: lesson soil php}
     ], note: "Stesso App.mira, compilatore, manifest e tree shaking; cambia solo il binding Storage Safe. Misura del codice emesso UTF-8, esclusi adapter e asset. Non è un benchmark temporale.", source: "Build corrente, data.json: lessonImport."},
+    TableBlock: {caption: "Benchmark Storage Safe — mediane in microsecondi per richiesta o ciclo", headers: ["Ambiente", "Scenario", "Storico (µs)", "Soil (µs)", "Rapporto Soil/storico"], rows: storage benchmark rows},
+    Paragraph: "Sette campioni dopo due warm-up. Node usa una Map in memoria, non localStorage. PHP usa una directory temporanea reale. Chiave invalida: nessun I/O; ciclo valido: scrittura, lettura, rimozione e verifica degli esiti. Sono esclusi compilazione e avvio dei processi. Un rapporto superiore a 1 indica Soil più lento; nessuna soglia temporale in CI. Dati grezzi, revisione, ambiente e limiti in storage-benchmark.json.",
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
