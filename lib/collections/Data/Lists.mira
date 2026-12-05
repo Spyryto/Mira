@@ -10,12 +10,15 @@ import Data / Outcome { Some: ; None; };
 empty list: items = (length of: items) == 0;
 
 # The fold still visits all elements, but the predicate stops at the first hit.
+advance first (T): found (Option (T)), item: item (T), using: predicate ((T) -> Boolean) -> Option (T) =
+  match: found {
+    some: {value | found},
+    none: {| if (item >> predicate) then (Some: item) else None}
+  };
+
 find first: items, satisfying: predicate =
   fold: items, with: {found, item |
-    match: found {
-      some: {value | found},
-      none: {| if (item >> predicate) then (Some: item) else None}
-    }
+    advance first: found, item: item, using: predicate
   }, from: None;
 
 count matching: items, satisfying: predicate =

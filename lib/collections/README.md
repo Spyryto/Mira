@@ -29,3 +29,5 @@ lista vuota, assenza e rifiuto statico di tipi incompatibili. Non è ancora
 una migrazione di Lesson Import e nessuna misura temporale è disponibile.
 Accesso indicizzato, Dictionary, Set e ricerca a terminazione anticipata
 restano incrementi separati: evitare un builtin senza un carico reale.
+
+La prima CI (47575564584) ha rilevato che il match nel callback fold non dispone ancora del tipo della somma. Un helper generico privato annota esplicitamente Option (T), senza modificare il type checker o il comportamento. Nuova CI da verificare.
