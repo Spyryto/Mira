@@ -46,7 +46,10 @@ class PhpEmitter {
                 final globals = [for (name in visibleGlobals)
                     if (definition.parameters.indexOf(name) == -1) "$" + Mangle.name(name)];
                 if (globals.length > 0) lines.push("  global " + globals.join(", ") + ";");
-                lines.push("  return " + expr + ";");
+                final tail = SourceEmitter.tailStatements(
+                    cast (definition.scalarValue == null ? definition.body : definition.scalarValue), Php,
+                    scope,definition.parameters,symbols.hostNames,guards,comparisons,scalarMatches,provenPresence);
+                lines.push("  " + (tail == null ? "return " + expr + ";" : tail));
                 lines.push("}");
                 lines.push("");
             } else {

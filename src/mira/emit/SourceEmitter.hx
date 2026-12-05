@@ -328,6 +328,65 @@ class SourceEmitter {
         return guards != null && guards.exists(expr) ? numericGuard(emitted,target,guards.get(expr)) : emitted;
     }
 
+    // Statement lowering is deliberately confined to a named function's tail.
+    // No hoisting across sibling operands, no change to lexical block values.
+    // Null means that the normal expression emitter must be used.
+    public static function tailStatements(expr:Expr,target:Target,scope:Array<String>,
+        parameters:Array<String>,reservedHostNames:Array<String>,
+        ?guards:ObjectMap<Dynamic,NumericGuard>,?comparisons:ObjectMap<Dynamic,ScalarComparison>,
+        ?scalarMatches:ObjectMap<Dynamic,Array<NativeCase>>,?provenPresence:ObjectMap<Dynamic,Bool>):Null<String> {
+        if (guards == null || guards.exists(expr)) return null;
+        final emit = (value:Expr,visible:Array<String>) -> expression(value,target,visible,reservedHostNames,guards,comparisons,scalarMatches,provenPresence);
+        return switch (expr) {
+            case Conditional(predicate,yes,no):
+                final a = tailStatements(yes,target,scope,parameters,reservedHostNames,guards,comparisons,scalarMatches,provenPresence);
+                final b = tailStatements(no,target,scope,parameters,reservedHostNames,guards,comparisons,scalarMatches,provenPresence);
+                if (a == null && b == null) null;
+                else "if (" + emit(predicate,scope) + ") { " + (a == null ? "return " + emit(yes,scope) + ";" : a)
+                    + " } else { " + (b == null ? "return " + emit(no,scope) + ";" : b) + " }";
+            case Apply(callee,null):
+                switch (callee) {
+                    case Block(formals,body) if (formals.length == 0 && !guards.exists(callee) && !guards.exists(body)):
+                        switch (body) {
+                            case Steps(items) if (items.length > 0):
+                                final free:Array<String> = [];
+                                referencedNames(body,[],free);
+                                // PHP's original closure snapshots globals by value.
+                                // A native call can mutate a global during the body.
+                                if (target == Php && Lambda.exists(free,n -> parameters.indexOf(n) < 0)) null;
+                                else {
+                                    final visible = scope.copy();
+                                    final nativeNames = [for (name in visible) Mangle.name(name)];
+                                    final statements:Array<String> = [];
+                                    var safe = true;
+                                    for (index in 0...(items.length-1)) {
+                                        switch (items[index]) {
+                                            case Local(name,value):
+                                                final symbol = Mangle.name(name);
+                                                if (symbol == "__miraHost" || nativeNames.indexOf(symbol) >= 0 || guards.exists(items[index])) {
+                                                    safe = false;
+                                                } else if (safe) {
+                                                    statements.push((target == Php ? "$" : "const ") + symbol + " = " + emit(value,visible) + ";");
+                                                    visible.unshift(name);
+                                                    nativeNames.push(symbol);
+                                                }
+                                            default: if (safe) statements.push(emit(items[index],visible) + ";");
+                                        }
+                                    }
+                                    if (!safe) null;
+                                    else {
+                                        statements.push("return " + emit(items[items.length-1],visible) + ";");
+                                        statements.join(" ");
+                                    }
+                                }
+                            default: null;
+                        }
+                    default: null;
+                }
+            default: null;
+        };
+    }
+
     // The generated parameter has its own scope; the operand is evaluated once.
     // Explicit validation is a boundary operation. A literal needs no
     // runtime membership test; unknown inputs use portable strict equality.

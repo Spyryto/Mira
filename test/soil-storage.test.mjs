@@ -78,7 +78,7 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
   const c=report.compilerComparison;
   assert.ok(['measured','unavailable'].includes(c.status));
   if(process.env.MIRA_REQUIRE_STORAGE_BASELINES==='true')assert.equal(c.status,'measured',c.reason);
-  if(c.status==='measured')assert.ok(c.variants.includes('soilBeforeFields')&&c.variants.includes('soilBeforeMatch'));
+  if(c.status==='measured')assert.ok(c.variants.includes('soilBeforeFields')&&c.variants.includes('soilBeforeMatch')&&c.variants.includes('soilBeforeBlocks'));
   else assert.match(c.reason,/Git history/);
   for(const target of ['js','php'])for(const kind of c.variants){
     const m=c.emitted[target][kind];assert.ok(m.bytes>0&&m.handlerReferences>=0&&m.fieldGuardSites>=0);assert.match(m.sha256,/^[a-f0-9]{64}$/);
@@ -104,6 +104,8 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
     assert.ok(rows.soil.handlerReferences<rows.soilBeforeMatch.handlerReferences,JSON.stringify(rows));
     assert.notEqual(rows.soil.sha256,rows.soilBeforeMatch.sha256);
     assert.equal(rows.soil.fieldGuardSites,rows.soilBeforeMatch.fieldGuardSites);
+    assert.equal(rows.soil.handlerReferences,rows.soilBeforeBlocks.handlerReferences);
+    if(target==='js')assert.notEqual(rows.soil.sha256,rows.soilBeforeBlocks.sha256,'Tail-block lowering must reach the actual Storage JS workload');
   }
   const page=read('dist/studio/docs/soil/index.html');
   assert.match(page,/Benchmark Storage Safe/);

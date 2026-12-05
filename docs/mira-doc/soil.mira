@@ -47,10 +47,15 @@ document ([Doc Block]) = [
       ["PHP", "Chiave invalida", "5,887", "10,473"], ["PHP", "Breve", "298,834", "344,474"], ["PHP", "64 KiB", "368,594", "423,624"]
     ]},
     Paragraph: "In quel run le tre varianti Soil avevano 11877 byte JS, 17570 byte PHP, 16 riferimenti agli handler e 6 siti di guardia ciascuna. Le prime specializzazioni non raggiungevano il carico: non attribuire le differenze temporali a quelle modifiche. I match di Storage catturano valori esterni; l'incremento successivo estende l'emissione diretta anche a rami espressione con catture. Il report corrente include SHA-256 per distinguere codice identico da uguale dimensione.",
+    TableBlock: {caption: "Match con catture verificato — run 47561547177 (µs)", headers: ["Target", "Scenario", "Prima match", "Dopo match"], rows: [
+      ["JS", "Chiave invalida", "1,093", "1,154"], ["JS", "Breve", "3,110", "3,111"], ["JS", "64 KiB", "101,330", "101,203"],
+      ["PHP", "Chiave invalida", "7,910", "7,810"], ["PHP", "Breve", "257,646", "260,559"], ["PHP", "64 KiB", "307,437", "302,228"]
+    ]},
+    Paragraph: "CI 5/5 verde: i riferimenti agli handler passano da 16 a zero, le guardie campi restano 6. Byte JS 11877 → 11548, PHP 17570 → 17465. Tempi sostanzialmente simili, nessun guadagno generale dimostrato. Il confronto include ora una quarta variante, prima dell'abbassamento dei blocchi immediati.",
     Paragraph: storage compiler status,
-    TableBlock: {caption: "Storage: confronto controllato delle ottimizzazioni compiler (µs)", headers: ["Ambiente", "Scenario", "Prima proiezioni", "Prima match", "Attuale"], rows: storage compiler rows},
+    TableBlock: {caption: "Storage: confronto controllato delle ottimizzazioni compiler (µs)", headers: ["Ambiente", "Scenario", "Prima proiezioni", "Prima match", "Prima blocchi", "Attuale"], rows: storage compiler rows},
     TableBlock: {caption: "Storage: dimensione e siti nel codice generato", headers: ["Target", "Compilatore", "Byte", "Riferimenti handler", "Guardie campi"], rows: storage emitted rows},
-    Paragraph: "Stesso sorgente applicativo, librerie, adapter, compilazione checked e tree shaking. Haxe ricompila due varianti sostituendo soltanto TypeChecker e SourceEmitter dalle revisioni fissate #300 e #302; il terzo usa i file correnti. I contatori descrivono il sorgente emesso, non allocazioni o guardie effettivamente eseguite. Niente confronto fra macchine diverse. Il filesystem può mascherare costi di CPU; la chiave invalida non esegue I/O.",
+    Paragraph: "Stesso sorgente applicativo, librerie, adapter, compilazione checked e tree shaking. Haxe ricompila tre varianti sostituendo TypeChecker, SourceEmitter e i due emitter di definizioni dalle revisioni fissate #300, #302 e #305; la quarta usa i file correnti. I contatori descrivono il sorgente emesso, non allocazioni o guardie effettivamente eseguite. Niente confronto fra macchine diverse. Il filesystem può mascherare costi di CPU; la chiave invalida non esegue I/O.",
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [

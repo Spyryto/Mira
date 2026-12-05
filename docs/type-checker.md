@@ -1597,3 +1597,20 @@ Non cambia la rappresentazione delle somme o la validazione dei tag.
 Il nuovo test dogfood richiede meno riferimenti agli handler di Storage
 e mantiene il conteggio delle guardie sui campi; SHA-256 rende verificabile
 la differenza di codice. Nessuna soglia temporale, risultati da validare.
+
+
+## Abbassamento dei blocchi immediati in coda (sperimentale)
+
+Solo nelle funzioni nominate checked, un Apply di un Block senza parametri
+con Steps in posizione di ritorno può diventare direttamente istruzioni
+e return, anche nei rami di Conditional. Si riusa expression per ogni
+inizializzatore, effetto e valore finale: nessun nuovo nodo AST, nessun
+riordino di argomenti o operandi. Guardie sul blocco/applicazione/condizionale
+e collisioni native conservano il fallback. PHP limita il pass a catture
+dei parametri della funzione: le catture globali della closure precedente
+sono per valore e un host potrebbe mutare il globale durante il blocco.
+JS mantiene la semantica lessicale; non si appiattiscono blocchi in
+posizione arbitraria. Le closure restituite mantengono i binding locali.
+Unchecked resta invariato. Il benchmark Storage aggiunge la revisione
+fb762e0 (prima del pass); richiede una differenza nel codice JS reale,
+non una soglia di velocità. CI ancora da validare.

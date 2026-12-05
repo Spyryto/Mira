@@ -3292,3 +3292,43 @@ test('checked direct match branches avoid handler allocation and preserve dispat
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('checked tail blocks lower to local statements without changing effects or PHP captures',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-tail-blocks-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({callables:['probe'],types:{probe:{parameters:['Number'],result:'Number'}}}));
+    const build=(source,target,checked=true)=>{
+      writeFileSync(input,source);
+      const r=spawnSync('node',['dist/mira.cjs',input,target,...(checked?['--checked']:[]),'--host',host],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);return r.stdout;
+    };
+    const source='read: n (Number) = if (n > 0) then (() >> {| doubled = probe (n*2); probe 7; doubled+1}) else (probe 0); result = [(read: 3),(read: 0)];';
+    const global='seed = {value: 1}; read: n (Number) = () >> {| v = probe n; v + (seed ~ value)}; result = read: 2;';
+    const collision='read: n (Number) = () >> {| n = 7; n}; result = read: 2;';
+    const escaped='read: n (Number) = () >> {| v = n+1; {x | x+v}}; f = read: 3; result = 5 >> f;';
+    for(const target of ['js','php']){
+      const execute=(code,mutate=false)=>{
+        const jsHead='const trace=[];const __miraHost={probe:x=>{trace.push(x);'+(mutate?'seed.value=8;':'')+'return x;}};\n';
+        const phpHead=' $trace=[]; $GLOBALS["__miraHost"]=["probe"=>function($x)use(&$trace){$trace[]=$x;'+(mutate?'$GLOBALS["seed"]["value"]=8;':'')+'return $x;}];';
+        const program=target==='js'?jsHead+code+'\nconsole.log(JSON.stringify({result,trace}));':code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+phpHead)+'\necho json_encode(["result"=>$result,"trace"=>$trace]);';
+        const r=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',program],{encoding:'utf8'});
+        assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+      };
+      const checked=build(source,target),plain=build(source,target,false);
+      assert.match(checked,/if \(/);
+      assert.match(checked,target==='js'?/const doubled =/:/\$doubled =/);
+      assert.doesNotMatch(checked,target==='js'?/\(\(\) => \{/:/function\(\) use/);
+      assert.match(plain,target==='js'?/\(\(\) => \{/:/function\(\) use/);
+      for(const code of [checked,plain])assert.deepEqual(execute(code),{result:[7,0],trace:[6,7,0]});
+      const g=build(global,target),gp=build(global,target,false);
+      if(target==='php')assert.match(g,/function\(\) use/);
+      else assert.doesNotMatch(g,/\(\(\) => \{/);
+      for(const code of [g,gp])assert.deepEqual(execute(code,true),{result:target==='php'?3:10,trace:[2]});
+      const shadow=build(collision,target);assert.equal(shadow,build(collision,target,false));
+      assert.deepEqual(execute(shadow),{result:7,trace:[]});
+      for(const mode of [true,false])assert.deepEqual(execute(build(escaped,target,mode)),{result:9,trace:[]});
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

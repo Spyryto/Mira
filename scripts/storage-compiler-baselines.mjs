@@ -1,4 +1,4 @@
-// Build historical variants of the two optimization files against the SAME
+// Build historical variants of the optimization files against the SAME
 // current compiler tree, resources, Haxe and project inputs. Never check out
 // over the working tree; no network fetch is performed by this benchmark.
 import {cpSync,readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
@@ -10,11 +10,12 @@ import {runInNewContext} from 'node:vm';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const beforeFields='02ec676400a5f6d8185475d4721f7b0357682008';
 const beforeMatch='8d4b228a2f0c761dc9e7436a1def924139130db3';
-const files=['src/mira/types/TypeChecker.hx','src/mira/emit/SourceEmitter.hx'];
+const beforeBlocks='fb762e01962136206f7367107919195b1835e230';
+const files=['src/mira/types/TypeChecker.hx','src/mira/emit/SourceEmitter.hx','src/mira/emit/JsEmitter.hx','src/mira/emit/PhpEmitter.hx'];
 const git=(...args)=>spawnSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
 export function storageCompilerBaselines(){
   // Shallow/local source archives may not contain the pinned objects.
-  const refs=[beforeFields,beforeMatch];
+  const refs=[beforeFields,beforeMatch,beforeBlocks];
   if(refs.some(ref=>git('cat-file','-e',ref+'^{commit}').status!==0))
     return {status:'unavailable',reason:'Pinned compiler revisions not present in local Git history',refs,compilers:{}};
   const temp=mkdtempSync(resolve(tmpdir(),'soil-storage-compilers-'));
@@ -29,7 +30,7 @@ export function storageCompilerBaselines(){
     });
     if(!args.includes(output)||!args.includes(resolve(temp,'src')))throw Error('Studio compiler configuration changed');
     const compilers={};
-    for(const [kind,ref] of [['soilBeforeFields',beforeFields],['soilBeforeMatch',beforeMatch]]){
+    for(const [kind,ref] of [['soilBeforeFields',beforeFields],['soilBeforeMatch',beforeMatch],['soilBeforeBlocks',beforeBlocks]]){
       for(const path of files){
         const src=git('show',ref+':'+path);
         if(src.status!==0)throw Error('Cannot read '+ref+':'+path+' '+src.stderr);

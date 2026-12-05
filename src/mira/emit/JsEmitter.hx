@@ -41,7 +41,10 @@ class JsEmitter {
                 final args = [for (param in definition.parameters) Mangle.name(param)];
                 lines.push("function " + Mangle.selector(definition.labels)
                     + "(" + args.join(", ") + ") {");
-                lines.push("  return " + expr + ";");
+                final tail = SourceEmitter.tailStatements(
+                    cast (definition.scalarValue == null ? definition.body : definition.scalarValue), JavaScript,
+                    scope,definition.parameters,symbols.hostNames,guards,null,scalarMatches,provenPresence);
+                lines.push("  " + (tail == null ? "return " + expr + ";" : tail));
                 lines.push("}");
                 lines.push("");
             } else {
