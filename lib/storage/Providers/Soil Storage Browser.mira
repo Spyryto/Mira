@@ -1,22 +1,7 @@
 module Providers / Soil Storage Browser;
 implements Services / Storage Safe;
 implementation
-import Data / Outcome { Err: ; };
-import Data / Storage Outcome { InvalidKey; write outcome: ; };
-import Data / Soil Storage Policy { valid storage key: ; storage text issue: ; checked read outcome: ; };
-
-try read text: key =
-  if (valid storage key: key) then (checked read outcome: (soil raw read key))
-  else (Err: InvalidKey);
-
-try save text: value, for: key =
-  if (valid storage key: key) then
-    (match: (storage text issue: value) {
-      none: {| write outcome: (soil raw save: value, for: key)},
-      some: {issue | Err: issue}
-    })
-  else (Err: InvalidKey);
-
-try remove text: key =
-  if (valid storage key: key) then (write outcome: (soil raw remove key))
-  else (Err: InvalidKey);
+import Data / Soil Storage Policy { soil read: using: ; soil save: for: using: ; soil remove: using: ; };
+try read text: key = soil read: key, using: {k | soil raw read k};
+try save text: value, for: key = soil save: value, for: key, using: {k | soil raw save: value, for: k};
+try remove text: key = soil remove: key, using: {k | soil raw remove k};

@@ -3,12 +3,15 @@ interface
 valid storage key: :: (Text) -> Boolean;
 storage text issue: :: (Text) -> Option (Storage Error);
 checked read outcome: :: ({values: [Text], error: Text}) -> Result (Option (Text), Storage Error);
+soil read: using: :: (Text, (Text) -> {values: [Text], error: Text}) -> Result (Option (Text), Storage Error);
+soil save: for: using: :: (Text, Text, (Text) -> {values: [Boolean], error: Text}) -> Result (Boolean, Storage Error);
+soil remove: using: :: (Text, (Text) -> {values: [Boolean], error: Text}) -> Result (Boolean, Storage Error);
 import Data / Outcome { Option; Result; };
 import Data / Storage Outcome { Storage Error; };
 implementation
 import Services / Text { valid scalar text: ; utf8 bytes: ; characters of: ; contains: in: ; };
 import Data / Outcome { Some: ; None; Ok: ; Err: ; };
-import Data / Storage Outcome { InvalidText; ValueTooLarge; read outcome: ; };
+import Data / Storage Outcome { InvalidKey; InvalidText; ValueTooLarge; read outcome: ; write outcome: ; };
 
 initial alphabet = "abcdefghijklmnopqrstuvwxyz";
 key alphabet = "abcdefghijklmnopqrstuvwxyz0123456789_-";
@@ -45,3 +48,19 @@ checked read outcome: envelope =
     },
     err: {issue | Err: issue}
   };
+
+soil read: key, using: action =
+  if (valid storage key: key) then (checked read outcome: (key >> action))
+  else (Err: InvalidKey);
+
+soil save: value, for: key, using: action =
+  if (valid storage key: key) then
+    (match: (storage text issue: value) {
+      none: {| write outcome: (key >> action)},
+      some: {issue | Err: issue}
+    })
+  else (Err: InvalidKey);
+
+soil remove: key, using: action =
+  if (valid storage key: key) then (write outcome: (key >> action))
+  else (Err: InvalidKey);

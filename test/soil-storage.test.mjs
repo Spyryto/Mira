@@ -11,7 +11,7 @@ import {loadProject,buildProject} from '../scripts/project.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=path=>readFileSync(resolve(root,path),'utf8');
 
-test('Soil Storage: checked browser adapter and portable policy',()=>{
+test('Soil Storage: checked browser and filesystem adapters share policy',()=>{
   const ctx={TextEncoder};
   for(const path of ['dist/studio/compiler.js','lib/text/text-host.js','lib/storage/soil-storage-host.js','lib/storage/storage-host.js'])
     runInNewContext(read(path),ctx);
@@ -46,10 +46,26 @@ test('Soil Storage: checked browser adapter and portable policy',()=>{
   const dir=mkdtempSync(resolve(tmpdir(),'mira-soil-storage-')),outside=dir+'-outside';
   try{
     writeFileSync(outside,'untouched');symlinkSync(outside,resolve(dir,'broken.txt'));
-    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];$GLOBALS["__miraHost"]=(require $argv[2])+\\Mira\\Storage\\files($argv[3]);')+
-      '\n$p=$'+name+';$r=[$p["read"]("note"),$p["save"]("","note"),$p["read"]("note"),$p["save"]("Caffè 🎸","note"),$p["read"]("note"),$p["read"]("../x"),$p["save"](str_repeat("x",65537),"note"),$p["save"]("\\xFF","note"),$p["read"]("broken"),$p["remove"]("note"),$p["read"]("note")];$r[]=$p["keyValid"]("a_9-");$r[]=$p["keyValid"]("a\\n");$r[]=$p["textIssue"](str_repeat("é",32768));$r[]=$p["textIssue"](str_repeat("é",32769));echo json_encode($r,JSON_THROW_ON_ERROR);';
+    writeFileSync(resolve(dir,'invalid.txt'),Buffer.from([0xff]));
+    writeFileSync(resolve(dir,'oversized.txt'),'x'.repeat(65537));
+    writeFileSync(resolve(dir,'existing.txt'),'legacy');
+    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];$GLOBALS["__miraHost"]=(require $argv[2])+\\Mira\\Storage\\soilFiles($argv[3]);')+
+      '\n$p=$'+name+';$r=[$p["read"]("note"),$p["save"]("","note"),$p["read"]("note"),$p["save"]("Caffè 🎸","note"),$p["read"]("note"),$p["read"]("../x"),$p["save"](str_repeat("x",65537),"note"),$p["save"]("\\xFF","note"),$p["read"]("broken"),$p["remove"]("note"),$p["read"]("note")];$r[]=$p["read"]("invalid");$r[]=$p["read"]("oversized");$r[]=$p["read"]("existing");$r[]=$p["save"]("updated","existing");$r[]=$p["keyValid"]("a_9-");$r[]=$p["keyValid"]("a\\n");$r[]=$p["textIssue"](str_repeat("é",32768));$r[]=$p["textIssue"](str_repeat("é",32769));echo json_encode($r,JSON_THROW_ON_ERROR);';
     const result=spawnSync('php',['-r',code,resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),dir],{encoding:'utf8'});
-    assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),[...expected,true,false,none,some({tag:'ValueTooLarge'})]);
+    assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),[...expected,err('InvalidText'),err('ValueTooLarge'),ok(some('legacy')),ok(true),true,false,none,some({tag:'ValueTooLarge'})]);
     assert.equal(readFileSync(outside,'utf8'),'untouched');
+    assert.equal(readFileSync(resolve(dir,'existing.txt'),'utf8'),'updated');
   }finally{rmSync(dir,{recursive:true,force:true});rmSync(outside,{force:true});}
+});
+
+test('Mira Docs Soil is indexed and available offline',()=>{
+  const index=JSON.parse(read('dist/studio/docs/index.json'));
+  assert.ok(index.sezioni.some(s=>s.id==='soil'&&s.url==='soil/'));
+  const page=read('dist/studio/docs/soil/index.html');
+  assert.match(page,/Mira Soil/);assert.match(page,/Storage Safe/);assert.match(page,/43/);
+  assert.doesNotMatch(page,/compiler\.js/);
+  const data=JSON.parse(read('dist/studio/docs/soil/data.json'));
+  assert.equal(data.performance,'not-measured');
+  for(const entry of data.files)assert.equal(entry.lines,read(entry.path).trimEnd().split('\n').length);
+  for(const path of ['soil/index.html','soil/data.json','soil/soil.mira'])assert.ok(read('dist/studio/sw.js').includes('./docs/'+path));
 });
