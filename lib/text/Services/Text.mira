@@ -4,3 +4,7 @@ code points: :: (Text) -> Number;
 contains: in: :: (Text, Text) -> Boolean;
 starts with: in: :: (Text, Text) -> Boolean;
 ends with: in: :: (Text, Text) -> Boolean;
+valid scalar text: :: (Text) -> Boolean;
+utf8 bytes: :: (Text) -> Number;
+join text: with: :: ([Text], Text) -> Text;
+fits utf8: within: :: (Text, Number) -> Boolean;

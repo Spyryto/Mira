@@ -1,11 +1,14 @@
 {
   "callables": [
-    "native code points"
+    "native code points",
+    "native valid scalar text",
+    "native utf8 bytes"
   ],
   "selectors": [
     "native contains:in:",
     "native starts with:in:",
-    "native ends with:in:"
+    "native ends with:in:",
+    "native join text:with:"
   ],
   "types": {
     "native code points": {
@@ -34,6 +37,27 @@
         "Text"
       ],
       "result": "Boolean"
+    },
+    "native valid scalar text": {
+      "parameters": [
+        "Text"
+      ],
+      "result": "Boolean"
+    },
+    "native utf8 bytes": {
+      "parameters": [
+        "Text"
+      ],
+      "result": "Number"
+    },
+    "native join text:with:": {
+      "parameters": [
+        {
+          "list": "Text"
+        },
+        "Text"
+      ],
+      "result": "Text"
     }
   },
   "scopes": {
@@ -47,6 +71,15 @@
       "Providers / Text Native"
     ],
     "native ends with:in:": [
+      "Providers / Text Native"
+    ],
+    "native valid scalar text": [
+      "Providers / Text Native"
+    ],
+    "native utf8 bytes": [
+      "Providers / Text Native"
+    ],
+    "native join text:with:": [
       "Providers / Text Native"
     ]
   }

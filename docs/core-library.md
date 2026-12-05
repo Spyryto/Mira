@@ -1,4 +1,6 @@
-# Mira Core Library
+# Mira Core
+
+Mira Core è il nome della libreria fondamentale, non un nuovo runtime o un nuovo linguaggio.
 
 Primo incremento post-0.108. La libreria fondamentale cresce attraverso casi reali (Knowledge Graph, documentazione, GUI), con semantica comune JS/PHP, tipi espliciti, test positivi e negativi e misure riproducibili.
 
@@ -72,3 +74,9 @@ Nomi, firme e primitive future non sono ancora contratti. Implementare in Mira c
 ## Riscontro dal Knowledge Graph (30 novembre 2026)
 
 PR #181, #183 e #186 integrate; #184 e #187 usano rispettivamente arresto anticipato e adiacenze indicizzate. La factory di lookup (#196) usa firme funzione esplicite e alias parametrici (#195, #197). La scelta di una closure di sola lettura precede un Dictionary generale. Il [percorso consolidato](knowledge/trajectory.md) collega le esigenze reali, i benchmark e le scelte di tipo. Il significato Smalltalk di select (selezionare gli elementi che soddisfano il predicato) e collect (trasformare ciascun elemento) rimane il riferimento, come nelle primitive attuali. Le proposte della tabella roadmap non sono ancora tutte implementate.
+
+## Text — primo incremento Mira-first per Storage
+
+Il contratto Services / Text espone valid scalar text:, utf8 bytes: e join text:with: tramite capability native. fits utf8:within: è invece una funzione Mira: verifica il testo e poi confronta la dimensione in byte con il limite. Nessuna nuova primitiva nel compilatore.
+
+La distinzione tra punti di codice e byte è essenziale per il limite di 64 KiB di Storage. Testo malformato non deve diventare testo sostitutivo tramite TextEncoder. La concatenazione usa join/implode del target, non un fold che ricopia ripetutamente il prefisso. Il prossimo incremento trasferirà le policy Storage al codice Mira mantenendo le protezioni I/O e di namespace al confine. Non è ancora una migrazione degli adapter Storage e non si dichiarano riduzioni di LOC o prestazioni non misurate. Vedi [Mira Text](../lib/text/README.md).
