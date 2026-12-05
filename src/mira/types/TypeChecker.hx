@@ -116,6 +116,7 @@ class TypeChecker {
                 Reflect.setField(item,"exported",d.isExported);
                 if (d.isExported) Reflect.setField(item,"explicitSignature",d.hasPublicSignature);
                 if (d.isAbstractContract) Reflect.setField(item,"abstractContract",true);
+                if (d.isExtern()) Reflect.setField(item,"extern",true);
             }
             result.push(item);
         }
@@ -725,7 +726,7 @@ class TypeChecker {
                 active.set(name,signature);
                 continue;
             }
-            if (d.isAbstractContract) {
+            if (d.isAbstractContract || d.isExtern()) {
                 final signature:Type = d.isFunction() ? FunctionType([for (a in d.parameterAnnotations) a],d.resultAnnotation) : d.resultAnnotation;
                 active.set(name,instantiate(signature));
                 continue;
@@ -769,7 +770,7 @@ class TypeChecker {
             final d = definitions.get(name);
             origin = d.origin;
             moduleOwner = d.modulePath;
-            if (d.guiPrimitive || d.isAbstractContract) continue; // verified ABI or explicit contract
+            if (d.guiPrimitive || d.isAbstractContract || d.isExtern()) continue; // verified ABI or explicit contract
             final scope = new Map<String,LocalScheme>();
             final params:Array<Type> = switch (active.get(name)) {
                 case FunctionType(args,_) if (d.isFunction()): args;
