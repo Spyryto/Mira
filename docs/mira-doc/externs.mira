@@ -37,6 +37,15 @@ document ([Doc Block]) = [
       {label: "Host", value: text php legacy ns}, {label: "Extern", value: text php extern ns}
     ], note: "Valore più basso migliore. Processi separati e due warm-up per campione; compilazione e avvio esclusi.", source: "text-comparison.json."}
   ]},
+  Section: {id: "fresh-record", heading: "Accesso diretto ai campi", blocks: [
+    Paragraph: "Primo incremento di specializzazione generale: per costruzioni fresche e proiezioni locali immediatamente successive, Mira riusa la prova di presenza per emettere direttamente il campo nativo. Una firma non dimostra l’integrità di un parametro esterno.",
+    Code: "value = ({a: 42, b: 0}) ~ a;\nlocal = () >> {| r = {a: 7}; r ~ a};",
+    FlowBlock: {caption: "La prova precede l’emissione", steps: [
+      {label: "Record fresco", detail: "La costruzione stabilisce le chiavi proprie."},
+      {label: "Type checker", detail: "Registra una prova circoscritta di presenza."},
+      {label: "Emitter", detail: "Indicizzazione JS/PHP, niente closure di accesso."}
+    ], note: "Conserva l’ordine degli effetti, non elimina la costruzione del record. Parametri, risultati di chiamate e accessi dopo effetti mantengono le guardie per i campi obbligatori.", source: "docs/type-checker.md; test/types.test.mjs."}
+  ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
     Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
   ]}

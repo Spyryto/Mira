@@ -3180,3 +3180,50 @@ test('scalar equality: primitive Integer and Number are comparable without unify
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('checked fresh record projections use native access without trusting external inputs',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-fresh-record-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({callables:['probe','touch'],types:{
+      probe:{parameters:['Number'],result:'Number'},
+      touch:{forall:['a'],parameters:[{var:'a'}],result:'Boolean'}
+    }}));
+    const build=(source,target,checked=true)=>{
+      writeFileSync(input,source);
+      const r=spawnSync('node',['dist/mira.cjs',input,target,...(checked?['--checked']:[]),'--host',host],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);return r.stdout;
+    };
+    const source='literal = ({a: (probe 1), b: (probe 2)}) ~ a; choose: yes (Boolean) = (if (yes) then {a: 3} else {a: 4}) ~ a; local = () >> {| rec = {a: 5}; rec ~ a}; local binding = () >> {| rec = {a: 6}; v = rec ~ a; v}; result = [literal, (choose: true), (choose: false), local, local binding];';
+    for(const target of ['js','php']){
+      const checked=build(source,target),unchecked=build(source,target,false);
+      assert.doesNotMatch(checked,/Object\.hasOwn|array_key_exists|Missing record field/);
+      assert.match(unchecked,/Missing record field/);
+      assert.ok(Buffer.byteLength(checked)<Buffer.byteLength(unchecked));
+      const code=target==='js'?
+        'const trace=[];const __miraHost={probe:x=>{trace.push(x);return x;}};\n'+checked+'\nconsole.log(JSON.stringify({result,trace}));':
+        checked.replace('declare(strict_types=1);','declare(strict_types=1); $trace=[]; $GLOBALS["__miraHost"]=["probe"=>function($x) use (&$trace){$trace[]=$x;return $x;}];').replace(/^<\?php/,'')+'\necho json_encode(["result"=>$result,"trace"=>$trace]);';
+      const executed=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',code],{encoding:'utf8'});
+      assert.equal(executed.status,0,executed.stderr);
+      assert.deepEqual(JSON.parse(executed.stdout),{result:[1,3,4,5,6],trace:[1,2]});
+      const unknown=build('read field: r ({a: Number}) -> Number = r ~ a;',target);
+      assert.match(unknown,/Missing record field/);
+      const escaped=build('result = () >> {| rec = {a: 5}; touch rec; rec ~ a};',target);
+      assert.match(escaped,/Missing record field/);
+      const nested=build('result = () >> {| rec = {a: 5}; f = {| rec ~ a}; () >> f};',target);
+      assert.match(nested,/Missing record field/);
+      const global=build('rec = {a: 5}; result = rec ~ a;',target);
+      assert.match(global,/Missing record field/);
+      if(target==='js'){
+        const invalid=spawnSync('node',['-e','const __miraHost={touch:r=>{delete r.a;return true;}};\n'+escaped],{encoding:'utf8'});
+        assert.notEqual(invalid.status,0);assert.match(invalid.stderr,/Missing record field: a/);
+        const bad=spawnSync('node',['-e',unknown+'\nread_field({});'],{encoding:'utf8'});
+        assert.notEqual(bad.status,0);assert.match(bad.stderr,/Missing record field: a/);
+      }else{
+        const bad=spawnSync('php',['-r',unknown.replace(/^<\?php/,'')+'\nread_field([]);'],{encoding:'utf8'});
+        assert.notEqual(bad.status,0);assert.match(bad.stderr,/Missing record field: a/);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

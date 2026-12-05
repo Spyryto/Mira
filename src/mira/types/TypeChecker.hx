@@ -1069,6 +1069,37 @@ class TypeChecker {
         };
     }
 
+    // A type annotation alone is not evidence that a native caller really
+    // supplied a record with this own key. New required-field optimizations
+    // use only fresh allocations, not host results or arbitrary aliases.
+    static function freshRecordKeys(expr:Expr):Null<Array<String>> {
+        return switch (expr) {
+            case Record(keys,_): keys;
+            case Conditional(_,yes,no):
+                final a = freshRecordKeys(yes);
+                final b = freshRecordKeys(no);
+                a == null || b == null ? null : [for (key in a) if (b.indexOf(key) >= 0) key];
+            case Steps(items) if (items.length > 0):
+                freshRecordKeys(items[items.length-1]);
+            default: null;
+        };
+    }
+
+    // One straight-line step after a fresh local binding. No intervening
+    // unknown effect, alias, closure invocation or sibling evaluation.
+    function markAdjacentProjection(expr:Expr,name:Null<String>,keys:Null<Array<String>>):Void {
+        if (provenPresence == null || name == null || keys == null) return;
+        final candidate = switch (expr) {
+            case Local(_,value): value;
+            default: expr;
+        };
+        switch (candidate) {
+            case FieldGet(Name(receiver),key) if (receiver == name && keys.indexOf(key) >= 0):
+                provenPresence.set(candidate,true);
+            default:
+        }
+    }
+
     function knownPresent(receiver:Expr,key:String):Bool {
         final fields = presentFields.get(receiver);
         return fields != null && fields.indexOf(key) >= 0;
@@ -1382,6 +1413,9 @@ class TypeChecker {
                 FunctionType(holes,result);
             case FieldGet(record,key):
                 final receiver = infer(record,scope);
+                final freshKeys = freshRecordKeys(record);
+                if (provenPresence != null && freshKeys != null && freshKeys.indexOf(key) >= 0)
+                    provenPresence.set(expr,true);
                 switch (representation(receiver)) {
                     case OptionalRecordType(_,optional) if (optional.exists(key) && knownPresent(record,key)):
                         if (provenPresence != null) provenPresence.set(expr,true);
@@ -1442,7 +1476,14 @@ class TypeChecker {
             case Steps(items):
                 final inner = scope.copy();
                 var result:Type = fresh();
-                for (e in items) switch (e) {
+                var adjacentName:Null<String> = null;
+                var adjacentKeys:Null<Array<String>> = null;
+                for (e in items) {
+                    // The preceding statement completed before this one begins.
+                    markAdjacentProjection(e,adjacentName,adjacentKeys);
+                    adjacentName = null;
+                    adjacentKeys = null;
+                    switch (e) {
                     case Local(name,value):
                         final type = infer(value,inner);
                         final annotations = origins.annotations(e);
@@ -1454,7 +1495,13 @@ class TypeChecker {
                             origin = previous;
                             inner.set(name,mono(annotations[0],presentFields.get(value),textFacts.get(value),lengthFacts.get(value)));
                         } else inner.set(name,localScheme(value,type,inner));
+                        final freshKeys = freshRecordKeys(value);
+                        if (freshKeys != null) {
+                            adjacentName = name;
+                            adjacentKeys = freshKeys;
+                        }
                     default: result = infer(e,inner);
+                    }
                 }
                 result;
             case Local(_,_) | Placeholder: fail("unexpected expression");
