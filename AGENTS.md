@@ -1,5 +1,15 @@
 # Mira repository instructions
 
+## Mira-first implementation and progressive native interoperability
+
+- Prefer Mira for new and revised ecosystem logic (GUI, Mira Doc, Studio, libraries, adapters and build tooling), including target-specific modules. Use native libraries and platform capabilities directly where practical; portability is optional and should emerge from concrete needs.
+- Keep handwritten target code (JavaScript, PHP and other targets) as thin as practical: native API calls, unavoidable ABI/effect/lifecycle adaptation, trust-boundary checks, or reuse of a native implementation with a concrete benefit. Do not put portable algorithms, domain policy, state transitions or validation in an adapter merely because it calls a native API.
+- Reuse the existing checked type system, grammar refinements, contracts, providers and host capabilities before adding compiler features. Prefer statically resolved bindings and direct native emission where justified; do not introduce a parallel language, general runtime abstraction or mandatory cross-target portability.
+- Use real ecosystem migrations as dogfooding: identify the smallest missing language or interoperability capability from a concrete use case, implement and test it separately when useful, then migrate incrementally. Avoid wholesale rewrites for purity or line-count targets; preserve justified native integrations (including CodeMirror in Studio), security, accessibility, behavior and performance.
+- Treat host signatures as trusted declarations, not proofs of native behavior. Remove redundant checks only on paths where the relevant invariants are established and preserved; retain validation for unchecked and external inputs. Preserve effects, evaluation order, identity and lifecycle semantics.
+- For substantial changes, report handwritten Mira versus target source lines over an explicit comparable scope, excluding generated output and reporting manifests, compiler changes and tests separately as relevant. Distinguish measured results from estimates; use generated code size, runtime dependencies and representative performance tests to verify improvements. Do not optimize the ratio at the expense of correctness or simplicity.
+- Document remaining native code and its rationale in the relevant documentation or review summary. Keep JS/PHP parity where the contract requires it, test positive and negative cases, and follow existing CI and preview/review rules.
+
 ## Studio UI: component provenance
 
 - Reuse the existing GUI constructors and composable Mira functions in `lib/gui.mira` and `lib/gui-components.mira` before introducing HTML/JS UI. Keep existing native integrations where they are justified (e.g. CodeMirror); do not rewrite them merely for purity.
