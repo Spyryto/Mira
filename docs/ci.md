@@ -74,3 +74,13 @@ tests remain unchanged. Graph performance regressions from compiler-only
 changes are thus caught by full main/weekly measurements rather than every PR.
 No production compiler or runtime changes. Measure the actual new critical
 path before further restructuring or claiming a speedup.
+
+### Offline verification on isolated runners
+The offline browser regression test also disconnects its fixture HTTP server
+(responding 503) during the offline phase. Browser-managed GET requests for
+sw.js with the Service-Worker: script header are recorded separately and
+rejected, since page-level offline emulation may not cover browser update
+traffic. Every other unexpected request still fails the test with its URL.
+Navigation, lazy activation, stale-revision rejection and the subsequent
+explicit online update checks remain intact. PR #303's first run failed by
+one request; the old aggregate counter did not identify that request.

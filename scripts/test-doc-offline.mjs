@@ -7,12 +7,22 @@ import assert from 'node:assert/strict';
 const root=resolve('dist/studio');
 const prefix='/Mira/';
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
-let networkRequests=0, nextEdition=false, priorEdition='';
+let offlinePhase=false, nextEdition=false, priorEdition='';
+const offlineRequests=[], offlineWorkerUpdates=[];
 const replacementEdition='doc-update-test';
 const server=createServer((req,res)=>{
- networkRequests++;
+ const path=new URL(req.url,'http://localhost').pathname;
+ if(offlinePhase){
+  // Chromium's browser-managed service worker update can outlive a page's
+  // network emulation. It is not a document resource fetch. Refuse it too,
+  // but record it separately from application requests.
+  const workerUpdate=req.method==='GET'&&path===prefix+'sw.js'&&req.headers['service-worker']==='script';
+  (workerUpdate?offlineWorkerUpdates:offlineRequests).push({method:req.method,url:req.url,destination:req.headers['sec-fetch-dest']??null});
+  res.writeHead(503,{'Cache-Control':'no-store','Content-Type':'text/plain'});
+  res.end('Test server disconnected');
+  return;
+ }
  try{
-  const path=new URL(req.url,'http://localhost').pathname;
   if(!path.startsWith(prefix))throw Error('outside scope');
   const relative=path.slice(prefix.length);
   const file=resolve(root,relative+(relative.endsWith('/')||!relative?'index.html':''));
@@ -39,7 +49,7 @@ try{
  });
  for(const path of ['docs/index.html','docs/mira-doc/index.html','docs/mira-doc/island-checkpoint.js','docs/mira-doc/island-note.js','docs/mira-doc/island-benchmark.json','docs/evolution/data.json','ui-host.js','persistent-state.js','typed-data.js'])assert.ok(cacheInfo.assets.includes(prefix+path),path);
  await context.setOffline(true);
- const before=networkRequests;
+ offlinePhase=true;
  await page.goto(origin+'docs/mira-doc/examples.html');
  const example=page.locator('[data-doc-example="console"]');
  await example.getByRole('textbox').fill('result = 21 * 2;');
@@ -77,9 +87,11 @@ try{
  const finalBuild=await page.locator('meta[name="mira-doc-build"]').getAttribute('content');
  assert.ok(finalBuild);
  assert.equal(await page.evaluate(async version=>(await fetch('island-note.js?doc-build='+version)).status,finalBuild),200);
- assert.equal(networkRequests,before,'offline documentation must not reach network');
+ assert.deepEqual(offlineRequests,[],'offline documentation must not reach network: '+JSON.stringify(offlineRequests));
+ console.log('Blocked browser service worker update requests during offline phase: '+JSON.stringify(offlineWorkerUpdates));
  await assert.rejects(()=>page.goto(origin+'docs/not-in-manifest.html'));
  // A direct document visit must offer the same explicit update as Studio.
+ offlinePhase=false;
  await context.setOffline(false);
  await page.goto(origin+'docs/mira-doc/examples.html');
  priorEdition=await page.locator('meta[name="mira-doc-build"]').getAttribute('content');
