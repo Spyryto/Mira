@@ -3227,3 +3227,47 @@ test('checked fresh record projections use native access without trusting extern
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('checked direct match branches avoid handler allocation and preserve dispatch semantics',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'mira-direct-match-'));
+  try{
+    const input=join(dir,'program.mira'),host=join(dir,'host.json');
+    writeFileSync(host,JSON.stringify({callables:['probe'],types:{probe:{parameters:['Number'],result:'Number'}}}));
+    const build=(source,target,checked=true)=>{
+      writeFileSync(input,source);
+      const r=spawnSync('node',['dist/mira.cjs',input,target,...(checked?['--checked']:[]),'--host',host],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);return r.stdout;
+    };
+    const source='State :: Idle | Running (Number); select state: s (State) -> Number = match: s {idle: {| probe 0}, running: {n | probe n}}; result = [ (select state: (Running: (probe 7))), (select state: Idle) ];';
+    const scalar='Code :: Zero = 0 | Word (Text) = _; decode: x (Code) -> Text = match: x {zero: {| "zero"}, word: {v | v}}; result = [(decode: Zero), (decode: (Word: "x"))];';
+    const optional='Option (T) :: Some (T) | None; Style :: {padding?: Number}; read: s (Style) -> Number = match: (s ~? padding) {some: {p | p}, none: {| 9}}; a (Style) = {padding: 0}; b (Style) = {}; result = [(read: a),(read: b)];';
+    for(const target of ['js','php']){
+      const checked=build(source,target),unchecked=build(source,target,false);
+      assert.doesNotMatch(checked,/__miraMatchHandler/);
+      assert.match(unchecked,/__miraMatchHandler/);
+      assert.ok(Buffer.byteLength(checked)<Buffer.byteLength(unchecked));
+      const execute=(code,withProbe=false)=>{
+        const jsHead=withProbe?'const trace=[];const __miraHost={probe:x=>{trace.push(x);return x;}};\n':'';
+        const phpHead=withProbe?' $trace=[]; $GLOBALS["__miraHost"]=["probe"=>function($x)use(&$trace){$trace[]=$x;return $x;}];':'';
+        const jsEnd=withProbe?'\nconsole.log(JSON.stringify({result,trace}));':'\nconsole.log(JSON.stringify(result));';
+        const phpEnd=withProbe?'\necho json_encode(["result"=>$result,"trace"=>$trace]);':'\necho json_encode($result);';
+        const program=target==='js'?jsHead+code+jsEnd:code.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);'+phpHead)+phpEnd;
+        const r=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',program],{encoding:'utf8'});
+        assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);
+      };
+      for(const code of [checked,unchecked])assert.deepEqual(execute(code,true),{result:[7,0],trace:[7,7,0]});
+      for(const [src,expected] of [[scalar,['zero','x']],[optional,[0,9]]]){
+        const code=build(src,target);assert.doesNotMatch(code,/__miraMatchHandler/);assert.deepEqual(execute(code),expected);
+      }
+      const fallback='State :: Idle | Running (Number); read: x (Number) = match: (Running: 2) {idle: {| x}, running: {n | n+x}}; result = read: 4;';
+      const capture=build(fallback,target);assert.match(capture,/__miraMatchHandler/);assert.equal(execute(capture),6);
+      const steps=build('State :: Idle | Running (Number); result = match: (Running: 2) {idle: {| 0}, running: {n | v = n+1; v}};',target);
+      assert.match(steps,/__miraMatchHandler/);assert.equal(execute(steps),3);
+      const malformed=target==='js'?checked+'\nselect_state({tag:"Other"});':checked.replace(/^<\?php/,'')+'\nselect_state(["tag"=>"Other"]);';
+      // Provide probe for the earlier top-level initializers.
+      const bad=target==='js'?spawnSync('node',['-e','const __miraHost={probe:x=>x};\n'+malformed],{encoding:'utf8'}):spawnSync('php',['-r',malformed.replace('declare(strict_types=1);','declare(strict_types=1);$GLOBALS["__miraHost"]=["probe"=>fn($x)=>$x];')],{encoding:'utf8'});
+      assert.notEqual(bad.status,0);assert.match(bad.stderr,/Mira unmatched sum alternative/);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

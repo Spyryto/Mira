@@ -49,3 +49,21 @@ Run 47545367632, Node 22.23.5, PHP 8.3.37, Linux x64; 2 warm-up, 7 campioni, 100
 ## Confronto a tre implementazioni
 
 Il nuovo benchmark usa 10000 iterazioni, sette campioni, due warm-up, ordine ruotato, medesimo realm JS e processi PHP separati. Aggiunge scripts/soil-text-native.js e .php: stesso gruppo di risultati e stesse verifiche Unicode, lista e budget. I fixture nativi mantengono le validazioni ripetute invece di sostituirle con un controllo unico; sono un riferimento pragmatico, non un limite teorico. I test verificano anche input malformati e limiti 64/66 byte. Il JSON schema 2 conserva campioni, ambiente, byte emessi o sorgente nativo, byte inclusi adapter, rapporti rispetto al riferimento, speedup e throughput derivato. Mira Doc mostra grafici generati nella build; i risultati storici restano separati. Nessun gate temporale; la nuova misura è da validare via CI.
+
+
+### Misura verificata con riferimento nativo (#302)
+
+Run 47546943633, Intel Xeon 6975P-C, Node 22.23.5, PHP 8.3.37, Linux x64; 10000 iterazioni, 7 campioni, 2 warm-up, CI 5/5 verde. Mediane in ns per gruppo di otto risultati:
+
+| Target | Host | Extern | Nativo | Extern / nativo | Extern / host |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| JS | 1305 | 1559 | 1296 | 1,203× | 1,195× |
+| PHP | 17008 | 11068 | 10936 | 1,012× | 0,651× |
+
+Il guadagno PHP rispetto a host è del 34,9% in tempo; il divario dal
+nativo è dell'1,2%. Il risultato JS non conferma il vantaggio del run
+#300; campioni e macchine differiscono. Non attribuire la differenza
+al JIT senza profiling. I byte totali JS sono 4348/5968/1111 e PHP
+4929/6257/1492 (host/extern/nativo). Il riferimento misura questo
+programma equivalente, non un limite teorico né l'intera Soil.
+[Grafici e JSON verificati](https://spyryto.github.io/Mira-Preview/revisions/pr-302/8d4b228a2f0c761dc9e7436a1def924139130db3-47546943633/docs/externs/).

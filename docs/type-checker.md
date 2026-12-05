@@ -1560,3 +1560,24 @@ I test confrontano JS/PHP checked e unchecked, dimensioni del codice,
 ordine/numero di valutazioni dei campi, conservazione delle guardie
 e mutazione attraverso host JS. CI e benchmark temporale ancora da
 validare.
+
+
+## Specializzazione dei rami match chiusi
+
+Per il solo codice checked, se tutti i rami sono blocchi a espressione
+singola, senza riferimenti lessicali liberi e con zero o un parametro,
+SourceEmitter emette direttamente i rami del dispatcher. Una funzione
+immediatamente invocata valuta il discriminante una sola volta; i
+parametri del payload sono binding locali. Non alloca le closure dei
+singoli handler. Si conservano i predicati per tag, encoding scalare,
+payload nativo e proiezioni opzionali fuse, nonché l'errore per tag
+sconosciuti. Rimangono le guardie del corpo, l'ordine degli effetti e
+l'esecuzione di un solo ramo. I blocchi con catture o istruzioni
+mantengono il percorso precedente per preservare le semantiche di
+cattura PHP e JS; unchecked non cambia. Nessuna nuova sintassi o nodo AST.
+
+I test verificano codice emesso, dimensione del fixture, parità
+checked/unchecked, payload, optional, encoding scalare, effetti,
+catture, blocchi a più istruzioni e tag sconosciuti. L'ottimizzazione
+non implica un miglioramento prestazionale universale; CI e misure
+della nuova revisione ancora da validare.

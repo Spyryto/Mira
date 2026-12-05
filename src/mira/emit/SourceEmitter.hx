@@ -87,6 +87,9 @@ class SourceEmitter {
                 final prefix = target == Php ? "$" : "";
                 final v = prefix + "__miraMatchValue";
                 final formals = [v];
+                // Checked, closed expression handlers need no allocated closures.
+                // Keep the existing path for lexical captures and statement blocks.
+                final direct = guards != null && !Lambda.exists(handlers,h -> !directMatchHandler(h));
                 // A directly matched optional projection need not allocate an Option.
                 final fused = switch (input) {
                     case OptionalFieldGet(receiver,key,_) if (tags.length == 2 && tags.indexOf("Some") >= 0 && tags.indexOf("None") >= 0
@@ -105,8 +108,10 @@ class SourceEmitter {
                 final branches:Array<String> = [];
                 for (i in 0...tags.length) {
                     final handler = prefix + "__miraMatchHandler" + i;
-                    formals.push(handler);
-                    args.push(expression(handlers[i],target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence));
+                    if (!direct) {
+                        formals.push(handler);
+                        args.push(expression(handlers[i],target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence));
+                    }
                     final arity = switch (handlers[i]) { case Block(parameters,_): parameters.length; default: 0; };
                     final predicate = fused != null
                         ? (tags[i] == "Some" ? "" : "!") + optionalPresence(target,v,target == Php ? phpString(fused.key) : haxe.Json.stringify(fused.key))
@@ -120,9 +125,18 @@ class SourceEmitter {
                     final argument = arity == 0 ? "" : fused != null
                         ? v + "[" + (target == Php ? phpString(fused.key) : haxe.Json.stringify(fused.key)) + "]"
                         : codes == null ? payload : v;
+                    final action = if (direct) switch (handlers[i]) {
+                        case Block(parameters,branch):
+                            final binding = parameters.length == 0 ? "" :
+                                (target == Php ? "$" : "const ") + Mangle.name(parameters[0]) + " = " + argument + "; ";
+                            // A block scope isolates JS names; PHP returns immediately.
+                            "{ " + binding + "return " + expression(branch,target,parameters.concat(scope),
+                                reservedHostNames,guards,comparisons,scalarMatches,provenPresence) + "; }";
+                        default: throw new MiraError("Expected direct match handler");
+                    } else "return " + handler + "(" + argument + ");";
                     if (knownSome) {
-                        if (tags[i] == "Some") branches.push("return " + handler + "(" + argument + ");");
-                    } else branches.push((fused != null && i == 1 ? "" : "if (" + predicate + ") ") + "return " + handler + "(" + argument + ");");
+                        if (tags[i] == "Some") branches.push(action);
+                    } else branches.push((fused != null && i == 1 ? "" : "if (" + predicate + ") ") + action);
                 }
                 branches.push("throw new " + (target == Php ? "\\RuntimeException" : "Error") + "('Mira unmatched sum alternative');");
                 final body = branches.join(" ");
@@ -383,6 +397,17 @@ class SourceEmitter {
     // Collect only lexical names actually referenced by a block body.
     // Nested blocks introduce their own parameters, but references to
     // enclosing parameters remain captures for their ancestors.
+    static function directMatchHandler(handler:Expr):Bool {
+        switch (handler) {
+            case Block(parameters,body) if (parameters.length <= 1):
+                switch (body) { case Steps(_): return false; default: }
+                final free:Array<String> = [];
+                referencedNames(body,parameters,free);
+                return free.length == 0;
+            default: return false;
+        }
+    }
+
     static function referencedNames(value:Expr, bound:Array<String>,
         names:Array<String>):Void {
         switch (value) {
