@@ -56,3 +56,23 @@ temporale o migrazione consumer ancora dichiarata.
 Prima CI Dictionary (47576194176): il pipeline verso un campo funzione non era ancora inferito durante l'analisi del corpo. Annotazioni esplicite nelle implementazioni generiche di Dictionary, preservando contratto e opacità. Nuova CI da verificare.
 
 Diagnosi precisa del secondo run (47576307767): il rifiuto di FieldGet come destinazione del pipeline è sintattico, in ExpressionParser, non un problema di inferenza. Il campo callable viene legato a un nome locale immutabile prima dell'applicazione. Le firme esplicite restano; nessun cambiamento alla grammatica o al checker. CI da verificare.
+
+
+## Text Set — insieme di sola lettura sopra Dictionary
+
+Data / Text Set esporta un tipo opaco Text Set e quattro operazioni:
+set from: ([Text]), has member:in:, contains all members:in:,
+contains any member:in:. Il modulo usa Dictionary (Boolean) e conserva
+privata la rappresentazione; non aggiunge una seconda hash table, host,
+extern o primitive compiler. La costruzione proietta ogni elemento
+in un'associazione con valore true; i duplicati non cambiano la membership,
+ma occupano ancora spazio nei bucket del Dictionary. Non si promette
+deduplicazione fisica. Le quantificazioni riusano all:satisfy: e
+any:satisfies:, con short circuit; all su lista vuota è true, any è false.
+Chiavi Text esatte, nessuna normalizzazione. Costruzione O(n) attesa con
+lista temporanea, membership O(1) attesa rispetto al numero di chiavi,
+query su m membri O(m) al massimo (oltre al costo delle stringhe).
+Niente cardinalità, enumerazione, unione, intersezione o aggiornamenti
+persistenti in questo incremento. Non è un Set (T) generico: non
+introduce ancora hashing/uguaglianza arbitrari. Esempio di ruoli e test
+positivi/negativi JS/PHP; CI da verificare, nessuna misura temporale.

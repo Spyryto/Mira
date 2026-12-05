@@ -22,6 +22,10 @@ test('native API indexes actual contracts and legacy libraries',()=>{
  assert.equal(dictionary.category,'Collections');
  assert.ok(dictionary.types.some(t=>t.name==='Dictionary'));
  assert.equal(dictionary.symbols.length,3);
+ const set=groups.find(x=>x.name==='Data / Text Set');
+ assert.equal(set.category,'Collections');
+ assert.ok(set.types.some(t=>t.name==='Text Set'));
+ assert.equal(set.symbols.filter(s=>s.kind==='selector').length,4);
  const column=groups.find(x=>x.name==='GUI').symbols.find(s=>s.name==='column:');
  assert.deepEqual(column.parameters,['items']);
  assert.deepEqual(column.labels,['column']);

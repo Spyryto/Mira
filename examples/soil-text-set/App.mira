@@ -1,0 +1,24 @@
+module App;
+interface
+result;
+import Data / Text Set { Text Set; set from: ; has member: in: ; contains all members: in: ; contains any member: in: ; };
+implementation
+roles = set from: ["editor", "reader", "editor", "1", "01", "", "__proto__", "é🎸"];
+empty group = set from: [];
+result = {
+  present: (has member: "editor", in: roles),
+  absent: (has member: "admin", in: roles),
+  numeric: (has member: "1", in: roles),
+  leading: (has member: "01", in: roles),
+  different: (has member: "001", in: roles),
+  emptyMember: (has member: "", in: roles),
+  special: (has member: "__proto__", in: roles),
+  unicode: (has member: "é🎸", in: roles),
+  all: (contains all members: ["editor","reader","editor"], in: roles),
+  notAll: (contains all members: ["editor","admin"], in: roles),
+  any: (contains any member: ["admin","reader"], in: roles),
+  notAny: (contains any member: ["admin","owner"], in: roles),
+  allEmpty: (contains all members: [], in: roles),
+  anyEmpty: (contains any member: [], in: roles),
+  emptySet: (has member: "", in: empty group)
+};

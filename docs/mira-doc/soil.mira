@@ -102,6 +102,12 @@ document ([Doc Block]) = [
     FlowBlock: {caption: "Rappresentazione privata", steps: [{label: "Associazioni Mira", detail: "Lista di record key/value."}, {label: "index:by:", detail: "Map JS o array associativo PHP; bucket per chiave."}, {label: "Dictionary (T)", detail: "Closure privata. Ultima associazione vince."}], note: "Lookup del bucket a costo atteso costante; O(k) per k duplicati. Nessuna mutazione, aggiornamento persistente o serializzazione.", source: "lib/collections/Data/Dictionary.mira."},
     Paragraph: "I test confrontano JS/PHP, chiavi numeriche testuali distinte, Unicode, chiave vuota, assenza, valori vuoti, duplicati e opacità. Nessuna misura temporale o migrazione consumer."
   ]},
+  Section: {id: "text-set", heading: "Soil Text Set", blocks: [
+    Paragraph: "Insieme opaco di Text, di sola lettura, costruito sopra Dictionary (Boolean). Nessuna nuova struttura associativa, extern, host o primitiva compiler.",
+    Code: "set from: :: ([Text]) -> Text Set;\nhas member: in: :: (Text, Text Set) -> Boolean;\ncontains all members: in: :: ([Text], Text Set) -> Boolean;\ncontains any member: in: :: ([Text], Text Set) -> Boolean;",
+    Code: "roles = set from: [\"editor\", \"reader\", \"editor\"];\nallowed = has member: \"editor\", in: roles;",
+    Paragraph: "Duplicati irrilevanti per la membership ma ancora presenti nei bucket; non si promette deduplicazione fisica. All e any usano le quantificazioni native con terminazione anticipata: lista vuota rispettivamente true e false. Niente cardinalità, enumerazione, algebra o aggiornamento; non ancora Set (T). Test JS/PHP e negativi, nessuna misura temporale."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
