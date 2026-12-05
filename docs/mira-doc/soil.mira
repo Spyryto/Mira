@@ -19,6 +19,9 @@ document ([Doc Block]) = [
       ["join text:with:", "Concatenazione nativa"],
       ["fits utf8:within:", "Composizione in Mira: validità e limite"]
     ]},
+    Paragraph: "PR #300: il provider Text Extern riduce il tempo mediano del carico misto da 2,120 a 1,514 µs in JS (−28,6%) e da 17,013 a 11,079 µs in PHP (−34,9%). Sono misure storiche di Text, non di tutta Soil; JS più variabile. I provider mantengono le verifiche Unicode.",
+    RichParagraph: [ExternalLink: {label: "Benchmark storico verificato e grafici", url: "https://spyryto.github.io/Mira-Preview/revisions/pr-300/02ec676400a5f6d8185475d4721f7b0357682008-47545367632/docs/externs/"}],
+    Paragraph: "Nella sezione Native extern della documentazione, il benchmark corrente include anche un riferimento JS/PHP scritto a mano e mostra tempo, throughput, costo relativo e dimensione inclusi gli adapter. Il confronto non costituisce una prova di overhead zero.",
     Code: "fits utf8: value, within: budget =\n  if (valid scalar text: value)\n  then ((utf8 bytes: value) <= budget)\n  else false;"
   ]},
   Section: {id: "storage", heading: "Storage Safe", blocks: [

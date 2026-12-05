@@ -47,3 +47,6 @@ Le prime tre operazioni riusano API native; la quarta è una normale funzione Mi
 ## Provider sperimentale extern
 
 `Providers / Text Extern` è selezionato dal progetto fidato `examples/soil-text-extern`. Le validazioni scalar Unicode e lista sono conservate, le API native sono dichiarate nel sorgente Mira. `fits utf8` rimane composizione Mira. Il provider storico resta disponibile; il confronto in Mira Docs Native extern è generato in build. ASCII span è incluso per il contratto ampliato nella PR #297, quando integrato. Nessuna modifica ai binding dei consumer esistenti.
+
+
+Il confronto prestazionale storico #300 (CI verde) mostra −28,6% tempo mediano JS e −34,9% PHP sul carico misto Text; non si tratta di un benchmark dell'intera Soil. Mira Docs Native extern conserva il run storico e aggiunge un riferimento nativo scritto a mano con medesimi controlli, 10000 iterazioni e grafici generati dalla build. Vedi [Native extern](../../docs/externs.md).

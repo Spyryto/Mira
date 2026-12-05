@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {tmpdir,arch,platform} from 'node:os';
+import {tmpdir,arch,platform,cpus} from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
@@ -10,16 +10,18 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const name='__miraModule_v_417070202F20726573756C74';
 const inputs=['Caffè 🎸','abc','','é🎸','Caffè 🎸🎸'];
-const warmups=2,samples=7,iterations=1000;
+const warmups=2,samples=7,iterations=10000;
+const kinds=['legacy','extern','native'];
+const order=i=>[kinds[i%3],kinds[(i+1)%3],kinds[(i+2)%3]];
 const median=a=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)];
 export function compareSoilText(compiler){
   const project=loadProject(resolve(root,'examples/soil-text-extern/mira.project.json'));
   const external=buildProject(compiler,project);
   const binding={'Services / Text':{provider:'Providers / Text Native'}};
   const legacy=buildProject(compiler,{...project,allowExterns:false,hosts:[JSON.parse(read('lib/text/host.json'))],targets:{js:[binding],php:[binding]}});
-  const programs={legacy,extern:external};
+  const programs={legacy,extern:external,native:{js:read('scripts/soil-text-native.js'),php:read('scripts/soil-text-native.php')}};
   const expected=inputs.map(value=>({points:Array.from(value).length,bytes:Buffer.byteLength(value),contains:value.includes('🎸'),starts:value.startsWith('Caffè'),ends:value.endsWith('🎸'),chars:Array.from(value),joined:value+'-ok',fits:true}));
-  const result={schemaVersion:1,scope:'Checked Text contract; same Mira app, tree shaking; code bytes exclude adapters; runtime per mixed Text call (8 operations), no timing gates',environment:{node:process.version,platform:platform(),arch:arch(),revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,legacyAdapterBytes:{js:Buffer.byteLength(read('lib/text/text-host.js')),php:Buffer.byteLength(read('lib/text/text-host.php'))},targets:{}};
+  const result={schemaVersion:2,scope:'Checked Text contract; same Mira app for host and extern, handwritten equivalent native reference; bytes exclude external adapters; mixed Text call (8 operations), no timing gates',environment:{node:process.version,platform:platform(),arch:arch(),cpu:cpus()[0]?.model??null,revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,legacyAdapterBytes:{js:Buffer.byteLength(read('lib/text/text-host.js')),php:Buffer.byteLength(read('lib/text/text-host.php'))},targets:{}};
   // Load the historical adapter and both generated programs in the same JS realm.
   // Avoid both cross-realm array prototypes in assertions and an asymmetric VM boundary in timings.
   const jsCtx={};new Function('globalThis','TextEncoder',read('lib/text/text-host.js'))(jsCtx,TextEncoder);
@@ -28,39 +30,51 @@ export function compareSoilText(compiler){
     if(kind==='extern')assert.ok(!d.js.includes('__miraHost')&&!d.php.includes('__miraHost'));
     const fn=kind==='legacy'
       ? new Function('__miraHost',d.js+'\nreturn '+name+';')(jsCtx.MiraTextHost)
-      : new Function(d.js+'\nreturn '+name+';')();
+      : kind==='extern' ? new Function(d.js+'\nreturn '+name+';')() : new Function(d.js)();
     assert.deepEqual(inputs.map(v=>fn.run(v)),expected);
     assert.equal(fn.valid('\uD800'),false);
     assert.throws(()=>fn.bytes('\uD800'),/valid Unicode Text/);
     assert.throws(()=>fn.join(Array(1),''),/valid Unicode Text/);
     assert.throws(()=>fn.join(['\uD800'],''),/valid Unicode Text/);
+    for(const bad of [null,42,'\uDC00']){assert.equal(fn.valid(bad),false);assert.throws(()=>fn.bytes(bad),/valid Unicode Text/);}
+    assert.throws(()=>fn.join([],42),/valid Unicode Text/);
+    assert.throws(()=>fn.run('\uD800'),/valid Unicode Text/);
+    assert.equal(fn.run('é'.repeat(33)).fits,false);
+    assert.equal(fn.run('é'.repeat(32)).fits,true);
     fns[kind]=fn.run;
   }
-  const times={legacy:[],extern:[]};
+  const times={legacy:[],extern:[],native:[]};
   const checksum=iterations/inputs.length*expected.reduce((n,v)=>n+v.bytes,0);
-  for(let i=0;i<warmups+samples;i++)for(const kind of i%2?['extern','legacy']:['legacy','extern']){
+  for(let i=0;i<warmups+samples;i++)for(const kind of order(i)){
     const fn=fns[kind],start=process.hrtime.bigint();let sum=0;
     for(let n=0;n<iterations;n++)sum+=fn(inputs[n%inputs.length]).bytes;
     const ns=Number(process.hrtime.bigint()-start)/iterations;
     assert.equal(sum,checksum);if(i>=warmups)times[kind].push(ns);
   }
   const measured=(target,kind,values)=>({bytes:Buffer.byteLength(programs[kind][target]),medianNs:Math.round(median(values)),samplesNs:values});
-  result.targets.js={legacy:measured('js','legacy',times.legacy),extern:measured('js','extern',times.extern)};
+  result.targets.js=Object.fromEntries(kinds.map(kind=>[kind,measured('js',kind,times[kind])]));
   const temp=mkdtempSync(resolve(tmpdir(),'soil-text-'));
   try{
     const runner=resolve(temp,'runner.php');
     writeFileSync(runner,read('scripts/benchmark-soil-text.php'));
     const paths={};
     for(const [kind,d] of Object.entries(programs)){paths[kind]=resolve(temp,kind+'.php');writeFileSync(paths[kind],d.php);}
-    const phpTimes={legacy:[],extern:[]};
-    for(let i=0;i<samples;i++)for(const kind of i%2?['extern','legacy']:['legacy','extern']){
+    const phpTimes={legacy:[],extern:[],native:[]};
+    for(let i=0;i<samples;i++)for(const kind of order(i)){
       const p=spawnSync('php',[runner,paths[kind],resolve(root,'lib/text/text-host.php'),kind,JSON.stringify(inputs),String(iterations),String(warmups)],{encoding:'utf8',timeout:30000});
       assert.equal(p.status,0,p.stderr||String(p.error??''));
       const r=JSON.parse(p.stdout);assert.deepEqual(r.values,expected);assert.equal(r.checksum,checksum);assert.ok(r.ns>0);
       result.environment.php=r.version;phpTimes[kind].push(r.ns);
     }
-    result.targets.php={legacy:measured('php','legacy',phpTimes.legacy),extern:measured('php','extern',phpTimes.extern)};
+    result.targets.php=Object.fromEntries(kinds.map(kind=>[kind,measured('php',kind,phpTimes[kind])]));
   }finally{rmSync(temp,{recursive:true,force:true});}
+  for(const [target,rows] of Object.entries(result.targets)){
+    rows.legacy.totalBytes=rows.legacy.bytes+result.legacyAdapterBytes[target];
+    for(const kind of ['extern','native'])rows[kind].totalBytes=rows[kind].bytes;
+    for(const kind of kinds){rows[kind].relativeToNative=rows[kind].medianNs/rows.native.medianNs;rows[kind].callsPerSecond=Math.round(1e9/rows[kind].medianNs);}
+    rows.extern.timeSavedPercent=100*(1-rows.extern.medianNs/rows.legacy.medianNs);
+    rows.extern.speedup=rows.legacy.medianNs/rows.extern.medianNs;
+  }
   return result;
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
