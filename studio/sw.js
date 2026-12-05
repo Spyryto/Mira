@@ -88,6 +88,7 @@ const ASSETS = [
   './date-host.js',
   './date-module-data.js',
   './storage-host.js',
+  './soil-storage-host.js',
   './storage-module-data.js',
   './storage-module-program.js',
   './storage-module-lab.js',

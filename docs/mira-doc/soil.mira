@@ -1,4 +1,5 @@
 import "lib/doc-static.mira";
+import "docs/mira-doc/soil-measures.mira";
 
 document ([Doc Block]) = [
   Section: {id: "architecture", heading: "Core e Soil", blocks: [
@@ -27,7 +28,13 @@ document ([Doc Block]) = [
     ChartBlock: {caption: "Primo adapter browser (PR #292)", unit: "righe", points: [
       {label: "Storico JS", value: 43}, {label: "Soil JS", value: 21}
     ], note: "Misura storica di due file; legacy più Safe contro Safe soltanto. Non misura codice complessivo né prestazioni.", source: "PR #292; docs/core-library.md."},
-    Paragraph: "La migrazione è opt-in. Studio e gli adapter storici non sono ancora sostituiti. Le misure di runtime e la rimozione delle duplicazioni legacy restano aperte.",
+    Paragraph: "Lesson Import in Studio usa ora i provider Soil su JS e PHP: App.mira non cambia, cambiano i binding e la registrazione delle capability. Namespace, chiave e file restano compatibili. Il laboratorio Storage legacy rimane disponibile.",
+    ChartBlock: {caption: "Byte di codice emesso — Lesson Import", unit: "byte", points: [
+      {label: "JS storico", value: lesson legacy js},
+      {label: "JS Soil", value: lesson soil js},
+      {label: "PHP storico", value: lesson legacy php},
+      {label: "PHP Soil", value: lesson soil php}
+    ], note: "Stesso App.mira, compilatore, manifest e tree shaking; cambia solo il binding Storage Safe. Misura del codice emesso UTF-8, esclusi adapter e asset. Non è un benchmark temporale.", source: "Build corrente, data.json: lessonImport."},
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
