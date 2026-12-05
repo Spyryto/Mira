@@ -8,10 +8,10 @@
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
 | Generata automaticamente dal tooling | 34.378 | 26,7% | 4 |
-| Redatta con assistenza IA (dichiarata) | 84.879 | 65,9% | 27 |
+| Redatta con assistenza IA (dichiarata) | 85.031 | 65,9% | 27 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9528 | 7,4% | 3 |
-| **Totale** | **128.785** | **100%** | **33** |
+| **Totale** | **128.937** | **100%** | **33** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -26,7 +26,7 @@ arrotondamenti).
 | [`docs/browser-interop.md`](../docs/browser-interop.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 5567 | — |
 | [`docs/ci.md`](../docs/ci.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 385 | — |
 | [`docs/consolidation-089.md`](../docs/consolidation-089.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2433 | — |
-| [`docs/core-library.md`](../docs/core-library.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 865 | — |
+| [`docs/core-library.md`](../docs/core-library.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1017 | — |
 | [`docs/decisions.md`](../docs/decisions.md) | Intero documento | Provenienza non verificata | 1569 | — |
 | [`docs/declarative-contracts.md`](../docs/declarative-contracts.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 610 | — |
 | [`docs/design-notes.md`](../docs/design-notes.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 8486 | — |
@@ -96,5 +96,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **950.614 byte UTF-8**,
+Dimensione totale classificata: **951.574 byte UTF-8**,
 in **33 documenti** e **34 sezioni attribuite**.
