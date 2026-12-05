@@ -130,7 +130,9 @@ test('Non-restrictive completion supports top-down, bottom-up and checked export
 
 // Keyboard is a pure editing action layer and is shared by the structural and
 // native editor surfaces. Existing Projection tests exercise its real hints.
-import {editText,createRecorder,analyzeCorpus,miraLayout,summarize} from '../dist/studio/keyboard-core.js';
+import {createRecorder,analyzeCorpus,summarize} from '../dist/studio/keyboard-core.js';
+import {editText,miraLayout} from '../dist/studio/keyboard-edit.js';
+import {keyboard_layout,keyboard_plan__input} from '../dist/studio/keyboard-program.js';
 test('Keyboard actions preserve selection and Unicode code points',()=>{
  assert.deepEqual(editText({text:'abc',start:1,end:2},{kind:'insert',text:'>>'}),{text:'a>>c',start:3,end:3});
  assert.deepEqual(editText({text:'a😀b',start:3,end:3},{kind:'backspace'}),{text:'ab',start:1,end:1});
@@ -159,9 +161,18 @@ test('Corpus counts code points, separates groups and never crosses file boundar
 });
 test('Keyboard Lab is discoverable, packaged offline and uses existing Projection hints',()=>{
  const sw=read('../dist/studio/sw.js');
- for(const asset of ['keyboard-core.js','keyboard-view.js','keyboard-lab.js','keyboard-lab.css','keyboard-lab.html','keyboard-corpus.json'])assert.ok(sw.includes("'./"+asset+"'"),asset);
+ for(const asset of ['keyboard-core.js','keyboard-edit.js','keyboard-model.mira','keyboard-program.js','keyboard-view.js','keyboard-lab.js','keyboard-lab.css','keyboard-lab.html','keyboard-corpus.json'])assert.ok(sw.includes("'./"+asset+"'"),asset);
  assert.match(read('../dist/studio/labs.html'),/href="\.\/keyboard-lab.html"/);
  assert.match(read('../dist/studio/keyboard-lab.html'),/inputmode="none"/);
  const projection=read('../dist/studio/projection-lab.js');
  assert.match(projection,/mountKeyboard/);assert.match(projection,/all=completions\(s,compiler/);assert.match(projection,/value:c\.action/);
+});
+
+test('Checked keyboard plans and layout have JS/PHP parity',()=>{
+ const input={start:1,end:3,previous:0,next:4,added:'>>',length:2,allowed:true};
+ const cases=['left','right','backspace','insert','enter','unknown'].flatMap(kind=>[true,false].map(allowed=>({kind,input:{...input,allowed}})));
+ const expected={layout:keyboard_layout,plans:cases.map(c=>keyboard_plan__input(c.kind,c.input))};
+ const php=read('../dist/keyboard-program.php').replace(/^\s*<\?php\s*/,'').replace(/\?>\s*$/,'');
+ const call="\n$p=json_decode(stream_get_contents(STDIN),true); echo json_encode(['layout'=>$keyboard_layout,'plans'=>array_map(fn($c)=>keyboard_plan__input($c['kind'],$c['input']),$p)]);";
+ assert.deepEqual(JSON.parse(execFileSync('php',['-r',php+call],{input:JSON.stringify(cases),encoding:'utf8'})),expected);
 });

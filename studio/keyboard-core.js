@@ -2,27 +2,9 @@
 const insert=(text)=>({kind:'insert',text});
 const command=(kind)=>({kind});
 const key=(label,action)=>({label,action});
-export function createLayout({symbols=[],letters=['qwertyuiop','asdfghjkl','zxcvbnm'],id='base-v1'}={}){
+export function createLayout({symbols=[],letters=['qwertyuiop','asdfghjkl','zxcvbnm'],id='base-v1',controls=[key('←',command('left')),key('→',command('right')),key('spazio',insert(' ')),key('↵',command('enter')),key('⌫',command('backspace'))]}={}){
  return {id,symbols,letters:letters.map(row=>Array.from(row,c=>key(c,insert(c)))),
-  controls:[key('←',command('left')),key('→',command('right')),key('spazio',insert(' ')),key('↵',command('enter')),key('⌫',command('backspace'))]};
-}
-export const miraLayout=createLayout({id:'mira-v1',symbols:['>>','~','::','{','}','[',']','(',')','=','|',':',';',',','.','+','-','*','/','_','<','>','"','?'].map(c=>key(c,insert(c)))});
-// DOM offsets are UTF-16; preserve surrogate pairs on character movement/deletion.
-// Grapheme-cluster navigation is not yet a goal of this prototype.
-const previous=(text,pos)=>pos-Array.from(text.slice(0,pos)).at(-1)?.length||0;
-const following=(text,pos)=>pos+(Array.from(text.slice(pos))[0]?.length||0);
-export function editText(state,action,{singleLine=false}={}){
- const {text,start,end}=state;
- let a=start,b=end,added='';
- switch(action.kind){
- case 'left':a=start===end?previous(text,start):start;return {text,start:a,end:a};
- case 'right':a=start===end?following(text,end):end;return {text,start:a,end:a};
- case 'backspace':if(a===b)a=previous(text,a);break;
- case 'enter':if(singleLine)return state;added='\n';break;
- case 'insert':added=action.text;if(singleLine&&/[\r\n]/.test(added))return state;break;
- default:return state;
- }
- return {text:text.slice(0,a)+added+text.slice(b),start:a+added.length,end:a+added.length};
+  controls};
 }
 // No raw text, symbol names, candidate strings, clipboard content, or document
 // snapshots. A session is explicitly started; clock is monotonic, relative.

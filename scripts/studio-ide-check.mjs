@@ -497,7 +497,7 @@ try{
   assert.equal(await page.locator('#source,.cm-editor').count(),0);
   assert.equal(await page.evaluate(()=>typeof globalThis.MiraStudioCompiler),'undefined');
   const labLinks=await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
-  assert.equal(labLinks.length,12);assert.equal(new Set(labLinks).size,labLinks.length);
+  assert.equal(labLinks.length,13);assert.ok(labLinks.includes('./keyboard-lab.html'));assert.equal(new Set(labLinks).size,labLinks.length);
   for(const href of labLinks)assert.equal((await page.request.get(new URL(href,page.url()).href)).ok(),true,href);
   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeGuide);
   await page.getByRole('link',{name:'Sviluppa',exact:true}).click();

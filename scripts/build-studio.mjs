@@ -31,6 +31,8 @@ const assets = [
   'projection-lab.js',
   'projection-core.js',
   'keyboard-core.js',
+  'keyboard-edit.js',
+  'keyboard-model.mira',
   'keyboard-view.js',
   'keyboard-lab.html',
   'keyboard-lab.js',
@@ -232,6 +234,13 @@ const projectionPHP=context.MiraStudioCompiler.compile(projectionSource,'php',nu
 if(!projectionJS.ok||!projectionPHP.ok)throw Error('Projection model: '+(projectionJS.message||projectionPHP.message));
 writeFileSync(resolve(destination,'projection-program.js'),projectionJS.output+'\nexport {projection_replace__in, projection_wrap__left__right__in, projection_enclose__child__in, projection_rank__expected};\n');
 writeFileSync(resolve(root,'dist/projection-program.php'),projectionPHP.output);
+// Checked keyboard policy, shared between native editors and offline tools.
+const keyboardSource=readFileSync(resolve(root,'studio/keyboard-model.mira'),'utf8');
+const keyboardJS=context.MiraStudioCompiler.compile(keyboardSource,'js',null,false,null,true);
+const keyboardPHP=context.MiraStudioCompiler.compile(keyboardSource,'php',null,false,null,true);
+if(!keyboardJS.ok||!keyboardPHP.ok)throw Error('Keyboard model: '+(keyboardJS.message||keyboardPHP.message));
+writeFileSync(resolve(destination,'keyboard-program.js'),keyboardJS.output+'\nexport {keyboard_layout, keyboard_plan__input};\n');
+writeFileSync(resolve(root,'dist/keyboard-program.php'),keyboardPHP.output);
 // Generate the decoder schema and host signature from the unbound Mira contract.
 const jsonFile=path=>readFileSync(resolve(root,'lib/json',path),'utf8');
 const commonFile=path=>readFileSync(resolve(root,'lib/common',path),'utf8');

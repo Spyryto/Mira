@@ -1,4 +1,5 @@
-import {miraLayout,editText,createRecorder,summarize} from './keyboard-core.js';
+import {createRecorder,summarize} from './keyboard-core.js';
+import {miraLayout,editText} from './keyboard-edit.js';
 import {mountKeyboard,readTextControl,writeTextControl} from './keyboard-view.js';
 const $=id=>document.getElementById(id),el=$('code'),recorder=createRecorder();
 let last=readTextControl(el);

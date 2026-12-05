@@ -1,6 +1,6 @@
 import {seedSource,matchPrefix,matchSeed,compositionSeed,compositionPrefix,compositionHost,checkSource,fromAst,getNode,source,history,operators,completions,semanticContext,revealDelta,nextHole} from './projection-core.js';
 import * as mira from './projection-program.js';
-import {miraLayout,editText} from './keyboard-core.js';
+import {miraLayout,editText} from './keyboard-edit.js';
 import {mountKeyboard,readTextControl,writeTextControl} from './keyboard-view.js';
 const q=id=>document.getElementById('projection-'+id);
 const compiler=globalThis.MiraStudioCompiler,code=q('code'),message=q('message');

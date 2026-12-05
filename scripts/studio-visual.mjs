@@ -226,10 +226,39 @@ try{
    await page.locator('#theme-preview .mira-ui-button').first().waitFor();
    if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-widgets.png'),fullPage:true});
    if(name==='phone'||name==='desktop'){
-    for(const route of ['type-lab','grammar-lab','host-module-lab','module-explorer','projection-lab','lesson-import','persistent-ledger','effects-demo','gui-benchmark','theme-lab','laboratory','design-notes']){
+    for(const route of ['type-lab','grammar-lab','host-module-lab','module-explorer','keyboard-lab','projection-lab','lesson-import','persistent-ledger','effects-demo','gui-benchmark','theme-lab','laboratory','design-notes']){
      await page.goto(url+route+'.html');
      if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-'+route+'.png'),fullPage:false});
      if(['type-lab','grammar-lab','module-explorer','host-module-lab'].includes(route))assert.ok((await page.locator('textarea#source').boundingBox()).height>=180,name+' '+route+' editor too short');
+     if(route==='keyboard-lab'){
+      const input=page.locator('#code');
+      await page.locator('#keyboard .mk-symbols button').first().waitFor();
+      const original=await input.inputValue();
+      await input.evaluate(el=>el.setSelectionRange(el.value.length,el.value.length));
+      await page.locator('#record').click();
+      await page.locator('#keyboard .mk-symbols button').filter({hasText:/^>>$/}).click();
+      assert.equal(await input.inputValue(),original+'>>');
+      await page.locator('#keyboard .mk-controls button').filter({hasText:/^⌫$/}).click();
+      assert.equal(await input.inputValue(),original+'>');
+      assert.match(await page.locator('#stats').innerText(),/edit\.backspace/);
+      await page.locator('#clear').click();
+      assert.match(await page.locator('#stats').innerText(),/"events": 0/);
+      await page.locator('#native').check();
+      assert.equal(await input.getAttribute('inputmode'),'text');
+     }
+     if(route==='projection-lab'){
+      await page.locator('#projection-custom-keyboard').check();
+      await page.locator('#projection-sample').selectOption('match');
+      await page.locator('#projection-edit').click();
+      const input=page.locator('.inline-editor input');
+      assert.equal(await input.getAttribute('inputmode'),'none');
+      await page.locator('#projection-keyboard .mk-row button').filter({hasText:/^m$/}).click();
+      await page.locator('#projection-keyboard .mk-row button').filter({hasText:/^a$/}).click();
+      await page.locator('#projection-keyboard .mk-row button').filter({hasText:/^t$/}).click();
+      const hint=page.locator('#projection-keyboard .mk-suggestions button').filter({hasText:/^match: payment$/});
+      await hint.waitFor();await hint.click();
+      assert.match(await page.locator('#projection-code').innerText(),/match/);
+     }
      if(route==='gui-benchmark'){
       const presentation=await page.evaluate(()=>{
        const b=document.body.getBoundingClientRect();
