@@ -29,7 +29,7 @@ const name='__miraModule_v_417070202F20726573756C74';
 function compiled(compiler,baselines){
   const project=loadProject(resolve(root,'examples/soil-storage/mira.project.json'));
   const soil=buildProject(compiler,{...project,source});
-  const programs={soil:{js:soil.js,php:soil.php},legacy:{}};
+  const programs={legacy:{},soil:{js:soil.js,php:soil.php}};
   for(const [target,provider] of [['js','Providers / Storage Safe Browser'],['php','Providers / Storage Safe Files']]){
     const bindings=JSON.parse(soil[target+'Bindings']);
     bindings['Services / Storage Safe']={provider};
@@ -84,7 +84,7 @@ function phpSamples(programs,dir,kinds){
   const result={status:'measured',runtime:version.stdout,scenarios:{}};
   for(const scenario of scenarios)result.scenarios[scenario.id]={};
   // Separate PHP processes avoid colliding generated module symbols.
-  // Alternate process order for each paired repetition.
+  // Rotate process order for each repetition.
   const paths={};
   for(const kind of kinds){
     const program=resolve(dir,kind+'.php');writeFileSync(program,programs[kind].php);
@@ -105,7 +105,7 @@ function phpSamples(programs,dir,kinds){
       }
     }
   }
-  for(const scenario of scenarios)for(const kind of ['legacy','soil'])
+  for(const scenario of scenarios)for(const kind of kinds)
     result.scenarios[scenario.id][kind]=summarize(collected[scenario.id][kind]);
   return result;
 }
