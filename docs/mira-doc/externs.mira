@@ -105,6 +105,14 @@ document ([Doc Block]) = [
     TableBlock: {caption: "Confronto controllato prima e dopo strlen diretto (µs)", headers: ["Target", "Byte prima", "Byte dopo", "Tempo prima", "Tempo dopo", "Wrapper prima", "Wrapper dopo"], rows: text native inline rows},
     Paragraph: "Baseline 6b10a57, stessa libreria e runner. Le verifiche mantengono errori Unicode e lista e controllano l'eliminazione effettiva del wrapper raw bytes in PHP. I tempi non sono un gate."
   ]},
+  Section: {id: "native-text-builtins", heading: "Specializzazione dei builtin Text PHP", blocks: [
+    TableBlock: {caption: "strlen diretto verificato — run 47571607117", headers: ["Target", "Prima (µs)", "Dopo (µs)", "Nativo (µs)", "Byte prima", "Byte dopo"], rows: [["JS", "1,289", "1,556", "1,278", "5500", "5500"], ["PHP", "10,410", "10,093", "11,009", "5783", "5414"]]},
+    Paragraph: "CI 5/5 verde. PHP -3,0% in tempo e -6,4% in byte nell'ultimo pass; rispetto al nativo -8,3% in tempo. Il codice JS è identico: la differenza di tempo misura variabilità, non effetto del pass.",
+    Code: "raw contains: needle (Text), in: value (Text) -> Boolean = extern {\n  JS expression: \"value.includes(needle)\",\n  PHP expression: \"str_contains($value, $needle)\"\n};",
+    Paragraph: "Il compilatore riconosce quattro nuove forme esatte: str_contains, str_starts_with, str_ends_with con parametri invertiti, e preg_split Unicode con pattern e flag costanti. PHP usa argomenti nominati needle e haystack nell'ordine originario delle valutazioni. Le validazioni si eseguono prima dell'invocazione nativa e il primo errore interrompe il secondo argomento. Niente riordino o sostituzione arbitraria. JS non cambia.",
+    TableBlock: {caption: "Confronto controllato dei quattro builtin (µs)", headers: ["Target", "Byte prima", "Byte dopo", "Tempo prima", "Tempo dopo", "Wrapper prima", "Wrapper dopo"], rows: text builtin rows},
+    Paragraph: "Baseline 461b160. Si conservano i test Unicode, lista, budget e le section; i quattro wrapper PHP devono sparire nel carico reale. Nessun gate temporale. I tempi storici restano separati; le tabelle automatiche confrontano la build corrente con le revisioni fissate."
+  ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
     Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
   ]}

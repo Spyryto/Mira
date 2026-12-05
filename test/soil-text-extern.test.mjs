@@ -46,6 +46,13 @@ test('trusted Text extern project and published comparison',()=>{
     assert.equal(before.rawBytesWrapper,true);
     assert.equal(rows.extern.rawBytesWrapper,target==='js');
   }
+  if(process.env.MIRA_REQUIRE_STORAGE_BASELINES==='true')assert.equal(report.builtinComparison.status,'measured');
+  if(report.builtinComparison.status==='measured')for(const target of ['js','php']){
+    const rows=report.targets[target],before=rows.externBeforeBuiltins;
+    assert.equal(before.samplesNs.length,7);
+    assert.equal(before.builtinWrappers.length,4);
+    assert.equal(rows.extern.builtinWrappers.length,target==='js'?4:0);
+  }
   const measures=read('dist/studio/docs/externs/extern-text-measures.mira');
   for(const target of ['js','php'])for(const kind of ['legacy','extern','native']){
     const row=report.targets[target][kind];

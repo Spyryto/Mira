@@ -14,13 +14,14 @@ const beforeBlocks='fb762e01962136206f7367107919195b1835e230';
 const beforeForwarding='731228b7ce2a6fe4c51c304167f52436f6fbfb08';
 const beforeComposition='89b654b8c3ac4ac5b009a8f797a757dbfad4acd3';
 const beforeNative='6b10a575a7c9375f58e2038cb5823464818242d9';
+const beforeTextBuiltins='461b160a0646e8a40930a277c281a64da71c3945';
 const files=['src/mira/Compiler.hx','src/mira/types/TypeChecker.hx','src/mira/emit/SourceEmitter.hx','src/mira/emit/JsEmitter.hx','src/mira/emit/PhpEmitter.hx'];
 const git=(...args)=>spawnSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
 export function storageCompilerBaselines(){
   // Shallow/local source archives may not contain the pinned objects.
-  const refs=[beforeFields,beforeMatch,beforeBlocks,beforeForwarding,beforeComposition,beforeNative];
+  const refs=[beforeFields,beforeMatch,beforeBlocks,beforeForwarding,beforeComposition,beforeNative,beforeTextBuiltins];
   if(refs.some(ref=>git('cat-file','-e',ref+'^{commit}').status!==0))
-    return {status:'unavailable',reason:'Pinned compiler revisions not present in local Git history',refs,compilers:{},textCompiler:null,nativeCompiler:null};
+    return {status:'unavailable',reason:'Pinned compiler revisions not present in local Git history',refs,compilers:{},textCompiler:null,nativeCompiler:null,builtinCompiler:null};
   const temp=mkdtempSync(resolve(tmpdir(),'soil-storage-compilers-'));
   try{
     cpSync(resolve(root,'src'),resolve(temp,'src'),{recursive:true});
@@ -32,8 +33,8 @@ export function storageCompilerBaselines(){
       const i=line.indexOf(' ');return i<0?[line]:[line.slice(0,i),line.slice(i+1).trim()];
     });
     if(!args.includes(output)||!args.includes(resolve(temp,'src')))throw Error('Studio compiler configuration changed');
-    const compilers={};let textCompiler=null,nativeCompiler=null;
-    for(const [kind,ref] of [['soilBeforeFields',beforeFields],['soilBeforeMatch',beforeMatch],['soilBeforeBlocks',beforeBlocks],['soilBeforeForwarding',beforeForwarding],['textBeforeComposition',beforeComposition],['textBeforeNative',beforeNative]]){
+    const compilers={};let textCompiler=null,nativeCompiler=null,builtinCompiler=null;
+    for(const [kind,ref] of [['soilBeforeFields',beforeFields],['soilBeforeMatch',beforeMatch],['soilBeforeBlocks',beforeBlocks],['soilBeforeForwarding',beforeForwarding],['textBeforeComposition',beforeComposition],['textBeforeNative',beforeNative],['textBeforeBuiltins',beforeTextBuiltins]]){
       for(const path of kind.startsWith('text')?[...files,'src/mira/optimize/Forwarders.hx']:files){
         const src=git('show',ref+':'+path);
         if(src.status!==0)throw Error('Cannot read '+ref+':'+path+' '+src.stderr);
@@ -44,8 +45,9 @@ export function storageCompilerBaselines(){
       const ctx={};runInNewContext(readFileSync(output,'utf8'),ctx);
       if(kind==='textBeforeComposition')textCompiler=ctx.MiraStudioCompiler;
       else if(kind==='textBeforeNative')nativeCompiler=ctx.MiraStudioCompiler;
+      else if(kind==='textBeforeBuiltins')builtinCompiler=ctx.MiraStudioCompiler;
       else compilers[kind]=ctx.MiraStudioCompiler;
     }
-    return {status:'measured',refs,compilers,textCompiler,textRef:beforeComposition,nativeCompiler,nativeRef:beforeNative};
+    return {status:'measured',refs,compilers,textCompiler,textRef:beforeComposition,nativeCompiler,nativeRef:beforeNative,builtinCompiler,builtinRef:beforeTextBuiltins};
   }finally{rmSync(temp,{recursive:true,force:true});}
 }

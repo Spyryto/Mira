@@ -228,7 +228,7 @@ writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 const externDir=resolve(dest,'externs');
 mkdirSync(externDir,{recursive:true});
 const externSource=readFileSync(resolve(root,'docs/mira-doc/externs.mira'),'utf8');
-const textComparison=compareSoilText(usageContext.MiraStudioCompiler,compilerBaselines.textCompiler,compilerBaselines.textRef,compilerBaselines.nativeCompiler,compilerBaselines.nativeRef);
+const textComparison=compareSoilText(usageContext.MiraStudioCompiler,compilerBaselines.textCompiler,compilerBaselines.textRef,compilerBaselines.nativeCompiler,compilerBaselines.nativeRef,compilerBaselines.builtinCompiler,compilerBaselines.builtinRef);
 const compositionRows=['js','php'].map(target=>{
   const rows=textComparison.targets[target],before=rows.externBeforeComposition,after=rows.extern;
   return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.compositionWrappers.length):'n.d.',after.compositionWrappers?String(after.compositionWrappers.length):'n.d.'];
@@ -237,10 +237,14 @@ const nativeInlineRows=['js','php'].map(target=>{
  const rows=textComparison.targets[target],before=rows.externBeforeNative,after=rows.extern;
  return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.rawBytesWrapper):'n.d.',after.rawBytesWrapper===undefined?'n.d.':String(after.rawBytesWrapper)];
 });
+const builtinRows=['js','php'].map(target=>{
+ const rows=textComparison.targets[target],before=rows.externBeforeBuiltins,after=rows.extern;
+ return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.builtinWrappers.length):'n.d.',after.builtinWrappers?String(after.builtinWrappers.length):'n.d.'];
+});
 const textMeasureSource=['js','php'].flatMap(target=>['legacy','extern','native'].flatMap(kind=>{
   const row=textComparison.targets[target][kind];
   return [['text '+target+' '+kind+' bytes',row.bytes],['text '+target+' '+kind+' total bytes',row.totalBytes],['text '+target+' '+kind+' ns',row.medianNs],['text '+target+' '+kind+' throughput',row.callsPerSecond],['text '+target+' '+kind+' relative',Math.round(row.relativeToNative*100)]];
-})).map(([name,value])=>name+' = '+value+';').join('\n')+'\ntext composition rows = '+JSON.stringify(compositionRows)+';\ntext native inline rows = '+JSON.stringify(nativeInlineRows)+';\n';
+})).map(([name,value])=>name+' = '+value+';').join('\n')+'\ntext composition rows = '+JSON.stringify(compositionRows)+';\ntext native inline rows = '+JSON.stringify(nativeInlineRows)+';\ntext builtin rows = '+JSON.stringify(builtinRows)+';\n';
 const externModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/extern-text-measures.mira':textMeasureSource});
 writeFileSync(resolve(externDir,'extern-text-measures.mira'),textMeasureSource);
 writeFileSync(resolve(externDir,'text-comparison.json'),JSON.stringify(textComparison,null,2)+'\n');
@@ -254,7 +258,7 @@ for(const target of ['js','php']){
  }
 }
 writeFileSync(resolve(externDir,'externs.mira'),externSource);
-writeFileSync(resolve(externDir,'data.json'),JSON.stringify({schemaVersion:1,status:'experimental',forms:['expression','body'],checked:true,permission:'allowExterns',inline:'php-strlen-only'},null,2)+'\n');
+writeFileSync(resolve(externDir,'data.json'),JSON.stringify({schemaVersion:1,status:'experimental',forms:['expression','body'],checked:true,permission:'allowExterns',inline:'php-exact-text-builtins'},null,2)+'\n');
 
 const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'externs',titolo:'Native extern — interoperabilità statica',url:'externs/',dati:'externs/data.json',descrizione:'Firme Mira, espressioni e corpi nativi; confine di fiducia esplicito.'},{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');

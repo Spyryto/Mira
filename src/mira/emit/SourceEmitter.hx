@@ -306,9 +306,17 @@ class SourceEmitter {
                 final emittedArgs = [
                     for (arg in arguments) expression(arg, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)
                 ];
-                if (target == Php && nativeCalls != null && nativeCalls.get(expr) == "strlen")
-                    "\\strlen(" + emittedArgs[0] + ")";
-                else selectorCall(selector,emittedArgs,target,false);
+                final builtin = target == Php && nativeCalls != null ? nativeCalls.get(expr) : null;
+                switch (builtin) {
+                    case "strlen": "\\strlen(" + emittedArgs[0] + ")";
+                    case "unicode_split": "\\preg_split('//u', " + emittedArgs[0] + ", -1, \\PREG_SPLIT_NO_EMPTY)";
+                    case "str_contains" | "str_starts_with" | "str_ends_with":
+                        // PHP evaluates named arguments in written order.
+                        // Preserve the original needle-then-haystack calls,
+                        // even when both arguments perform validation.
+                        "\\" + builtin + "(needle: " + emittedArgs[0] + ", haystack: " + emittedArgs[1] + ")";
+                    default: selectorCall(selector,emittedArgs,target,false);
+                }
 
             case HostCall(selector, arguments):
                 selectorCall(selector, [

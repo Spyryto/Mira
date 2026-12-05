@@ -138,3 +138,38 @@ test('native expression inlining: exact PHP strlen, argument once, sections and 
   assert.equal(bridge.compile(src,'php',host,false,missing,true,true).ok,false);
   assert.equal(bridge.compile(src,'php',null,false,modules,true,true).ok,false);
 });
+
+
+test('PHP Text builtins inline reversed arguments without reversing effects or deleting validation',()=>{
+  const mod='module Providers / Native Demo; interface has:in: :: (Text,Text) -> Boolean; starts:in: :: (Text,Text) -> Boolean; ends:in: :: (Text,Text) -> Boolean; chars: :: (Text) -> [Text]; implementation '
+    +'has: needle (Text), in: value (Text) -> Boolean = extern {JS expression: """value.includes(needle)""", PHP expression: """str_contains($value, $needle)"""}; '
+    +'starts: needle (Text), in: value (Text) -> Boolean = extern {JS expression: """value.startsWith(needle)""", PHP expression: """str_starts_with($value, $needle)"""}; '
+    +'ends: needle (Text), in: value (Text) -> Boolean = extern {JS expression: """value.endsWith(needle)""", PHP expression: """str_ends_with($value, $needle)"""}; '
+    +'chars: value (Text) -> [Text] = extern {JS expression: """Array.from(value)""", PHP expression: """preg_split(\'//u\', $value, -1, PREG_SPLIT_NO_EMPTY)"""};';
+  const modules=JSON.stringify({'Providers / Native Demo':mod});
+  const host=JSON.stringify({allowExterns:true,callables:['probe'],types:{probe:{parameters:['Text'],result:'Text'}}});
+  const name='__miraModule_v_417070202F20726573756C74';
+  const symbol=selector=>'__miraModule_s_'+Buffer.from('Providers / Native Demo / '+selector).toString('hex').toUpperCase();
+  const src='module App; interface result; import Providers / Native Demo {has:in: ; starts:in: ; ends:in: ; chars: ;}; implementation result = {has: (has: (probe "b"), in: (probe "abc")), starts: (starts: (probe "a"), in: (probe "abc")), ends: (ends: (probe "c"), in: (probe "abc")), chars: (chars: (probe "è🎸"))};';
+  for(const shake of [false,true]){
+    const p=bridge.compile(src,'php',host,false,modules,true,shake);
+    assert.equal(p.ok,true,p.message);
+    for(const selector of ['has','starts','ends','chars'])assert.equal(p.output.includes(symbol(selector)),!shake);
+    if(shake){
+      assert.match(p.output,/\\str_contains\(needle: /);
+      assert.match(p.output,/\\preg_split\('\/\/u',/);
+    }
+    const php=p.output.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);$trace=[];$GLOBALS["__miraHost"]=["probe"=>function($x)use(&$trace){$trace[]=$x;return $x;}];')+'\necho json_encode([$'+name+',$trace]);';
+    const r=spawnSync('php',['-r',php],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout),[{has:true,starts:true,ends:true,chars:['è','🎸']},['b','abc','a','abc','c','abc','è🎸']]);
+    // The first argument can fail: the second must not be evaluated.
+    const fail=php.replace('$trace[]=$x;return $x;', '$trace[]=$x;if($x==="b")throw new RuntimeException("first");return $x;');
+    const failing=fail.replace('declare(strict_types=1);','declare(strict_types=1);register_shutdown_function(function(){echo json_encode($GLOBALS["trace"]);});');
+    const bad=spawnSync('php',['-r',failing],{encoding:'utf8'});
+    assert.notEqual(bad.status,0);assert.match(bad.stderr,/first/);assert.deepEqual(JSON.parse(bad.stdout),['b']);
+  }
+  const section=bridge.compile('module App; interface result; import Providers / Native Demo {has:in: ;}; implementation result = has: _, in: "abc";','php',host,false,modules,true,true);
+  assert.equal(section.ok,true,section.message);assert.ok(section.output.includes(symbol('has')));
+  const js=bridge.compile(src,'js',host,false,modules,true,true);
+  assert.equal(js.ok,true,js.message);for(const selector of ['has','starts','ends','chars'])assert.ok(js.output.includes(symbol(selector)));
+});

@@ -72,3 +72,8 @@ programma equivalente, non un limite teorico né l'intera Soil.
 ### Composizioni e primo builtin inline
 
 [Run 47571004830 verificato](https://spyryto.github.io/Mira-Preview/revisions/pr-305/6b10a575a7c9375f58e2038cb5823464818242d9-47571004830/docs/externs/): JS 1375 → 1373 ns, PHP 11147 → 10351 ns; nativo 1378/10985 ns; byte 5968 → 5500 e 6257 → 5783. Tre wrapper eliminati; CI 5/5 verde. Nel nuovo incremento solo la forma PHP expression esatta strlen($parametro) può essere emessa direttamente, con checked e tree shaking. Nessuna sostituzione arbitraria del sorgente, nessuna nuova sintassi; la validazione resta. Section, root e altre forme conservano la definizione. JS non cambia. Il nuovo confronto controllato è da validare.
+
+
+### Estensione dei builtin Text
+
+[Run 47571607117 verificato](https://spyryto.github.io/Mira-Preview/revisions/pr-305/461b160a0646e8a40930a277c281a64da71c3945-47571607117/docs/externs/): PHP 10410 → 10093 ns, 5783 → 5414 byte; nativo 11009 ns. JS codice identico, tempi variabili. CI 5/5 verde. Nuovo incremento sperimentale: riconoscimento esatto di str_contains, str_starts_with, str_ends_with con parametri invertiti, emessi tramite argomenti nominati PHP per preservare l'ordine degli effetti, e preg_split Unicode a pattern e flag costanti. Le validazioni non cambiano. Il confronto include baseline 461b160 e quattro wrapper eliminabili in PHP; JS resta invariato. Da validare.

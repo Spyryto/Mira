@@ -34,9 +34,21 @@ class Forwarders {
             externs.set(d.selector(),true);
             // Recognize a complete, exact native expression, not a string
             // template. No identifiers or snippets are substituted.
-            if (nativeCalls != null && d.parameters.length == 1 && d.externPhp != null &&
-                d.externPhp.expression && StringTools.trim(d.externPhp.code) == "strlen($" + mira.resolve.Mangle.name(d.parameters[0]) + ")")
-                nativeSelectors.set(d.selector(),"strlen");
+            if (nativeCalls != null && d.externPhp != null && d.externPhp.expression) {
+                final code = StringTools.trim(d.externPhp.code);
+                final args = [for (name in d.parameters) "$" + mira.resolve.Mangle.name(name)];
+                if (args.length == 1) {
+                    if (code == "strlen(" + args[0] + ")")
+                        nativeSelectors.set(d.selector(),"strlen");
+                    else if (code == "preg_split('//u', " + args[0] + ", -1, PREG_SPLIT_NO_EMPTY)")
+                        nativeSelectors.set(d.selector(),"unicode_split");
+                } else if (args.length == 2) {
+                    for (builtin in ["str_contains","str_starts_with","str_ends_with"]) {
+                        if (code == builtin + "(" + args[1] + ", " + args[0] + ")")
+                            nativeSelectors.set(d.selector(),builtin);
+                    }
+                }
+            }
         }
         for (d in program) {
             if (!d.isFunction() || d.origin.file == null || d.modulePath == null ||
@@ -195,7 +207,7 @@ private class ForwarderPass {
             carry(presence,expr,out);
         }
         if (nativeCalls != null) switch (out) {
-            case Call(selector,args) if (args.length == 1 && nativeSelectors.exists(selector)):
+            case Call(selector,args) if (nativeSelectors.exists(selector)):
                 nativeCalls.set(out,nativeSelectors.get(selector));
             default:
         }
