@@ -52,6 +52,11 @@ document ([Doc Block]) = [
       ["PHP", "Chiave invalida", "7,910", "7,810"], ["PHP", "Breve", "257,646", "260,559"], ["PHP", "64 KiB", "307,437", "302,228"]
     ]},
     Paragraph: "CI 5/5 verde: i riferimenti agli handler passano da 16 a zero, le guardie campi restano 6. Byte JS 11877 → 11548, PHP 17570 → 17465. Tempi sostanzialmente simili, nessun guadagno generale dimostrato. Il confronto include ora una quarta variante, prima dell'abbassamento dei blocchi immediati.",
+    TableBlock: {caption: "Prima prova dei blocchi immediati — run 47564466477", headers: ["Target", "Prima (byte)", "Dopo (byte)", "Chiave invalida prima (µs)", "Dopo (µs)", "Ciclo breve prima (µs)", "Dopo (µs)"], rows: [
+      ["JS", "11548", "11544", "2,230", "2,188", "4,833", "4,727"],
+      ["PHP", "17465", "17465", "14,732", "14,753", "374,609", "391,156"]
+    ]},
+    Paragraph: "Studio 4 workflow verdi su 5 complessivi, con un test di shadowing non valido da correggere. Il benchmark è pubblicato ma la revisione non è integrabile. SHA-256 PHP identico: nessuna ottimizzazione nel programma PHP di quel run; le differenze temporali non derivano da questo pass. JS cambia di quattro byte. L'incremento successivo esplicita le copie dei globali catturati in PHP per raggiungere anche Storage.",
     Paragraph: storage compiler status,
     TableBlock: {caption: "Storage: confronto controllato delle ottimizzazioni compiler (µs)", headers: ["Ambiente", "Scenario", "Prima proiezioni", "Prima match", "Prima blocchi", "Attuale"], rows: storage compiler rows},
     TableBlock: {caption: "Storage: dimensione e siti nel codice generato", headers: ["Target", "Compilatore", "Byte", "Riferimenti handler", "Guardie campi"], rows: storage emitted rows},

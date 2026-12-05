@@ -118,3 +118,16 @@ La build confronta Storage Safe legacy e Soil corrente e, se le revisioni Git so
 Run 47556041444, AMD EPYC 9V74, Node 22.23.5, PHP 8.3.37, CI 5/5 verde. Tempi mediani ns legacy/Soil: JS invalid 4249/1573, small 1870/4713, large 122258/130160; PHP 5887/10473, 298834/344474, 368594/423624. Le tre varianti Soil hanno stessa dimensione (11877 JS, 17570 PHP) e stessi contatori (16 riferimenti handler, 6 guardie campi). Non attribuire differenze temporali alle prime due ottimizzazioni. Il prossimo incremento specializza i rami con catture: mantiene le guardie e richiede un effetto osservabile nel codice Storage, non un miglioramento temporale obbligatorio. Il report aggiunge hash SHA-256.
 
 [Preview e dati storici](https://spyryto.github.io/Mira-Preview/revisions/pr-305/2b8d4651e96bdb70addf82af48633ce1782cae44-47556041444/docs/soil/).
+
+
+### Evidenza del primo lowering dei blocchi
+
+Run 47564466477, AMD EPYC 7763, Node 22.23.5, PHP 8.3.37: il benchmark
+Studio pubblicato misura JS 11548 → 11544 B; PHP 17465 B invariati con
+SHA-256 identico. Il ciclo breve JS passa da 4833 a 4727 ns, variazione
+modesta. Nessun vantaggio PHP attribuibile al pass. CI complessiva 4/5:
+fixture con nome locale shadowed non ammesso, corretto come test
+negativo. L'incremento successivo sostituisce le catture globali PHP
+con snapshot locali in coda; mantiene il confine host e richiede
+cambiamento reale del codice PHP, non una soglia di velocità.
+[Misure della revisione](https://spyryto.github.io/Mira-Preview/revisions/pr-305/7d8ed923337edc45dba12aa86c27f87ea869e101-47564466477/docs/soil/storage-benchmark.json).

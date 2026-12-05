@@ -84,7 +84,7 @@ document ([Doc Block]) = [
   Section: {id: "tail-blocks", heading: "Blocchi immediati in posizione di ritorno", blocks: [
     Paragraph: "Il compilatore checked può abbassare un blocco senza parametri invocato immediatamente in coda a una funzione, anche nei rami di if. I binding diventano variabili locali native e il risultato diventa return. Nessuna nuova sintassi o IR.",
     Code: "read: n (Number) = () >> {|\n  doubled = n * 2;\n  doubled + 1\n};",
-    Paragraph: "Non si spostano espressioni attraverso operandi o effetti. Collisioni native, guardie sul blocco e catture globali PHP mantengono il percorso precedente. Gli accessi a dati esterni restano protetti. Il benchmark Storage confronta anche la revisione precedente ai blocchi."
+    Paragraph: "Non si spostano espressioni attraverso operandi o effetti. Collisioni native e guardie sul blocco mantengono il percorso precedente. In PHP i globali catturati vengono copiati in temporanei, separati dal riferimento globale con unset locale e riassegnati; il blocco conserva la cattura per valore e non modifica il globale. Questo avviene solo su un percorso che termina con return. Gli accessi a dati esterni restano protetti. Il benchmark Storage confronta anche la revisione precedente ai blocchi."
   ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
     Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."

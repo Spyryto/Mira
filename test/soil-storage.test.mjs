@@ -105,7 +105,8 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
     assert.notEqual(rows.soil.sha256,rows.soilBeforeMatch.sha256);
     assert.equal(rows.soil.fieldGuardSites,rows.soilBeforeMatch.fieldGuardSites);
     assert.equal(rows.soil.handlerReferences,rows.soilBeforeBlocks.handlerReferences);
-    if(target==='js')assert.notEqual(rows.soil.sha256,rows.soilBeforeBlocks.sha256,'Tail-block lowering must reach the actual Storage JS workload');
+    assert.notEqual(rows.soil.sha256,rows.soilBeforeBlocks.sha256,'Tail-block lowering must reach the actual Storage '+target+' workload');
+    assert.equal(rows.soil.fieldGuardSites,rows.soilBeforeBlocks.fieldGuardSites);
   }
   const page=read('dist/studio/docs/soil/index.html');
   assert.match(page,/Benchmark Storage Safe/);

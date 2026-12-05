@@ -3305,7 +3305,8 @@ test('checked tail blocks lower to local statements without changing effects or 
       assert.equal(r.status,0,r.stderr);return r.stdout;
     };
     const source='read: n (Number) = if (n > 0) then (() >> {| doubled = probe (n*2); probe 7; doubled+1}) else (probe 0); result = [(read: 3),(read: 0)];';
-    const global='seed = {value: 1}; read: n (Number) = () >> {| v = probe n; v + (seed ~ value)}; result = read: 2;';
+    const global='seed = {value: 1}; read: n (Number) = () >> {| v = probe n; v + (seed ~ value)}; r = read: 2; result = [r, seed ~ value];';
+    const globalClosure='seed = {value: 1}; read: n (Number) = () >> {| v = probe n; {x | x+v+(seed ~ value)}}; f = read: 2; result = [3 >> f, seed ~ value];';
     const collision='read: n (Number) = () >> {| n = 7; n}; result = read: 2;';
     const escaped='read: n (Number) = () >> {| v = n+1; {x | x+v}}; f = read: 3; result = 5 >> f;';
     for(const target of ['js','php']){
@@ -3323,9 +3324,18 @@ test('checked tail blocks lower to local statements without changing effects or 
       assert.match(plain,target==='js'?/\(\(\) => \{/:/function\(\) use/);
       for(const code of [checked,plain])assert.deepEqual(execute(code),{result:[7,0],trace:[6,7,0]});
       const g=build(global,target),gp=build(global,target,false);
-      if(target==='php')assert.match(g,/function\(\) use/);
-      else assert.doesNotMatch(g,/\(\(\) => \{/);
-      for(const code of [g,gp])assert.deepEqual(execute(code,true),{result:target==='php'?3:10,trace:[2]});
+      if(target==='php'){
+        assert.doesNotMatch(g,/function\(\) use/);
+        assert.match(g,/\$__miraTailCapture0 = \$seed;/);
+        assert.match(g,/unset\(\$seed\)/);
+        assert.match(gp,/function\(\) use/);
+      }else assert.doesNotMatch(g,/\(\(\) => \{/);
+      for(const code of [g,gp])assert.deepEqual(execute(code,true),{result:[target==='php'?3:10,8],trace:[2]});
+      for(const mode of [true,false]){
+        const compiled=build(globalClosure,target,mode);
+        if(mode&&target==='php')assert.match(compiled,/unset\(\$seed\)/);
+        assert.deepEqual(execute(compiled,true),{result:[target==='php'?6:13,8],trace:[2]});
+      }
       // Local shadowing is intentionally forbidden by the language.
       writeFileSync(input,collision);
       for(const mode of [true,false]){

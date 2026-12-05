@@ -1614,3 +1614,23 @@ posizione arbitraria. Le closure restituite mantengono i binding locali.
 Unchecked resta invariato. Il benchmark Storage aggiunge la revisione
 fb762e0 (prima del pass); richiede una differenza nel codice JS reale,
 non una soglia di velocità. CI ancora da validare.
+
+
+### Snapshot dei globali PHP in coda
+
+Nel run 47564466477, Studio ha pubblicato il benchmark della prima
+versione del lowering: JS 11548 → 11544 byte, PHP hash e dimensione
+identici (17465 byte). Il test compiler ha rifiutato il fixture con
+shadowing locale vietato; corretto come test negativo, non cambiata
+la grammatica. L'estensione successiva preserva la cattura per valore
+anche per globali PHP: legge in ordine di scope i valori catturati
+prima di eseguire gli effetti, poi usa unset sul binding locale
+importato e riassegna la copia. I temporanei usano il prefisso
+riservato. Non modifica il globale, né espone la copia fuori dalla
+funzione salvo closure effettivamente restituite. Solo percorsi di
+ritorno: nessun accesso successivo al vecchio alias. Mantiene il
+fallback per collisioni native, host sentinel e guardie. Test host
+muta il globale durante il blocco e controlla sia valore catturato
+sia globale aggiornato; test di closure restituita. Richiede
+differenze di hash nel benchmark Storage JS e PHP, senza togliere
+guardie né imporre miglioramenti temporali. Nuova CI da verificare.

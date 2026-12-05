@@ -351,13 +351,33 @@ class SourceEmitter {
                             case Steps(items) if (items.length > 0):
                                 final free:Array<String> = [];
                                 referencedNames(body,[],free);
-                                // PHP's original closure snapshots globals by value.
-                                // A native call can mutate a global during the body.
-                                if (target == Php && Lambda.exists(free,n -> parameters.indexOf(n) < 0)) null;
+                                // A PHP named function imports globals by reference;
+                                // the old block captured them by value. Snapshot in
+                                // the original scope order, then detach the local
+                                // aliases. This is safe only on a returning path.
+                                final snapshots:Array<String> = [];
+                                var safeCaptures = true;
+                                if (target == Php) for (outer in scope) {
+                                    if (free.indexOf(outer) < 0 || parameters.indexOf(outer) >= 0) continue;
+                                    final symbol = Mangle.name(outer);
+                                    if (symbol == "__miraHost" || Lambda.exists(scope,n -> n != outer && Mangle.name(n) == symbol)) {
+                                        safeCaptures = false;
+                                        break;
+                                    }
+                                    if (snapshots.indexOf(symbol) < 0) snapshots.push(symbol);
+                                }
+                                if (!safeCaptures) null;
                                 else {
                                     final visible = scope.copy();
                                     final nativeNames = [for (name in visible) Mangle.name(name)];
                                     final statements:Array<String> = [];
+                                    for (i in 0...snapshots.length)
+                                        statements.push("$__miraTailCapture" + i + " = $" + snapshots[i] + ";");
+                                    for (i in 0...snapshots.length) {
+                                        final name = "$" + snapshots[i];
+                                        statements.push("unset(" + name + "); " + name + " = $__miraTailCapture" + i + ";");
+                                        statements.push("unset($__miraTailCapture" + i + ");");
+                                    }
                                     var safe = true;
                                     for (index in 0...(items.length-1)) {
                                         switch (items[index]) {
