@@ -1,0 +1,23 @@
+module App;
+interface
+result;
+import Services / Text {
+  code points: ; contains: in: ; starts with: in: ; ends with: in: ;
+  characters of: ; utf8 bytes: ; valid scalar text: ; join text: with: ; fits utf8: within: ;
+};
+implementation
+result = {
+  run: {value | {
+    points: (code points: value),
+    bytes: (utf8 bytes: value),
+    contains: (contains: "🎸", in: value),
+    starts: (starts with: "Caffè", in: value),
+    ends: (ends with: "🎸", in: value),
+    chars: (characters of: value),
+    joined: (join text: [value, "ok"], with: "-"),
+    fits: (fits utf8: value, within: 64)
+  }},
+  valid: {value | valid scalar text: value},
+  bytes: {value | utf8 bytes: value},
+  join: {parts, separator | join text: parts, with: separator}
+};
