@@ -42,7 +42,10 @@ try{
  const before=networkRequests;
  await page.goto(origin+'docs/mira-doc/cookbook.html');
  await page.getByRole('link',{name:'Calcolare compensi e saldo da incassare'}).click();
- const recipe=page.locator('[data-doc-example="console"]');
+ const brick=page.locator('#mira-doc-bricks [data-doc-example]').last();
+ await brick.getByRole('button',{name:'Esegui'}).click();
+ await brick.locator('[data-example-output]').filter({hasText:/^150$/}).waitFor();
+ const recipe=page.locator('#mira-doc-solution [data-doc-example="console"]');
  await recipe.getByRole('button',{name:'Esegui'}).click();
  await recipe.locator('[data-example-output]').filter({hasText:/"outstanding": 90/}).waitFor();
  await page.goto(origin+'docs/mira-doc/learn.html');

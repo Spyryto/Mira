@@ -1,11 +1,26 @@
-# Ricetta pratica: problema, programma completo, spiegazione, esperimento e limiti.
+# Ricetta pratica: problema, mattoni, strategia, programma completo, esperimento e limiti.
 import "lib/doc-static.mira";
 Tutorial Example := {example: Doc Example Data, expected: Text};
 recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "hours = [2, 1, 3];\nnot empty = (length of: hours) > 0;\nvalid hours = all: hours, satisfy: (_ > 0);\nhas long lesson = any: hours, satisfies: (_ > 2);\nresult = {valid: (not empty AND valid hours), long lesson: has long lesson};", gui: false}, expected: "{\"valid\":true,\"long lesson\":true}"};
+brick one (Tutorial Example) = {example: {caption: "Verificare tutti o almeno uno", source: "hours = [2, 0, 3];\nresult = {all positive: (all: hours, satisfy: (_ > 0)),\n  has long: (any: hours, satisfies: (_ > 2))};", gui: false}, expected: "{\"all positive\":false,\"has long\":true}"};
+brick two (Tutorial Example) = {example: {caption: "Una lista vuota non è valida", source: "hours ([Number]) = [];\nnonempty = (length of: hours) > 0;\npositive = all: hours, satisfy: (_ > 0);\nresult = {positive: positive, valid: (nonempty AND positive)};", gui: false}, expected: "{\"positive\":true,\"valid\":false}"};
 document ([Doc Block]) = [
   Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Prima di calcolare un riepilogo, vuoi controllare che ci sia almeno una lezione e che tutte le durate siano positive. Vuoi anche sapere se esiste una lezione più lunga di due ore."]},
+  Section: {id: "bricks", heading: "I mattoni della soluzione", blocks: [
+    Section: {id: "brick-1", heading: "Predicati e quantificatori", blocks: [
+      Paragraph: "Un predicato è una funzione che risponde true o false. all:satisfy: verifica tutti gli elementi; any:satisfies: verifica l'esistenza di almeno un elemento. La sezione (_ > 0) è un predicato già pronto.",
+      ExampleBlock: (brick one ~ example),
+      Paragraph: "Sostituisci 0 con 1, poi 3 con 2."
+    ]},
+    Section: {id: "brick-2", heading: "Cardinalità e composizione di condizioni", blocks: [
+      Paragraph: "La cardinalità è il numero di elementi. all è true sulla lista vuota: non esiste un elemento che violi il predicato. Se vuoi almeno un elemento, usa un controllo separato e combina le condizioni con AND.",
+      ExampleBlock: (brick two ~ example),
+      Paragraph: "Aggiungi 2 alla lista: positive e valid saranno entrambi true."
+    ]}
+  ]},
+  Section: {id: "strategy", heading: "Strategia", blocks: [Paragraph: "Esprimi separatamente le tre domande: ci sono elementi? Sono tutti positivi? Ne esiste uno lungo? Combina solo le prime due per stabilire la validità; la terza è un'informazione aggiuntiva."]},
   Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "length of: conta gli elementi. all:satisfy: verifica che il predicato sia vero per tutti; any:satisfies: verifica che sia vero almeno per uno. Entrambe interrompono la visita appena hanno un esito decisivo. Per una lista vuota all è true, perciò la verifica di non-vuotezza è separata."]},
   Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Sostituisci 1 con 0: valid diventa false. Sostituisci 3 con 2: long lesson diventa false. Ripristina e prova una lista vuota (se occorre annota hours con [Number])."]},
   Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "Questa è una validazione del contenuto di una lista già tipizzata, non un parser per dati provenienti da input testuali o servizi esterni."]}
 ];
-result = {document: (render checked document: document), examples: [recipe]};
+result = {document: (render checked document: document), examples: [brick one, brick two, recipe]};

@@ -462,7 +462,16 @@ try{
  await cookbookPage.getByRole('link',{name:'Mira Cookbook',exact:true}).click();
  assert.equal(await cookbookPage.locator('main article.panel').count(),6);
  await cookbookPage.getByRole('link',{name:'Calcolare compensi e saldo da incassare'}).click();
- const example=cookbookPage.locator('[data-doc-example="console"]');
+ const bricks=cookbookPage.locator('#mira-doc-bricks [data-doc-example]');
+ assert.equal(await bricks.count(),3);
+ assert.ok(await cookbookPage.evaluate(()=>{
+  const ids=['problem','bricks','strategy','solution','try','limits'];
+  const nodes=ids.map(id=>document.getElementById('mira-doc-'+id));
+  return nodes.every(Boolean)&&nodes.slice(1).every((node,i)=>Boolean(nodes[i].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING));
+ }));
+ await bricks.last().getByRole('button',{name:'Esegui'}).click();
+ await bricks.last().locator('[data-example-output]').filter({hasText:/^150$/}).waitFor();
+ const example=cookbookPage.locator('#mira-doc-solution [data-doc-example="console"]');
  await example.getByRole('button',{name:'Esegui'}).click();
  await example.locator('[data-example-output]').filter({hasText:/"outstanding": 90/}).waitFor();
  await example.getByRole('button',{name:'Mira',exact:true}).click();
@@ -471,7 +480,7 @@ try{
  await example.getByRole('button',{name:'Esegui'}).click();
  await example.locator('[data-example-output]').filter({hasText:/"outstanding": 0/}).waitFor();
  await cookbookPage.goto(origin+'mira-doc/ricetta-scheda-lezione.html');
- const form=cookbookPage.locator('[data-doc-example="gui"]');
+ const form=cookbookPage.locator('#mira-doc-solution [data-doc-example="gui"]');
  await form.getByRole('button',{name:'Esegui'}).click();
  const dialog=cookbookPage.getByRole('dialog',{name:'Programma completo'});
  const inside=dialog.frameLocator('iframe');
@@ -482,7 +491,7 @@ try{
  await inside.locator('.mira-ui-text').filter({hasText:/^Saldato$/}).waitFor();
  await dialog.getByRole('button',{name:'Chiudi'}).click();
  await cookbookPage.goto(origin+'mira-doc/ricetta-identita-gui.html');
- await cookbookPage.locator('[data-doc-example="gui"]').getByRole('button',{name:'Esegui'}).click();
+ await cookbookPage.locator('#mira-doc-solution [data-doc-example="gui"]').getByRole('button',{name:'Esegui'}).click();
  const keyed=cookbookPage.getByRole('dialog',{name:'Programma completo'}).frameLocator('iframe');
  await keyed.getByRole('textbox',{name:'Note'}).first().fill('Ada note');
  await keyed.getByRole('button',{name:'Inverti'}).click();
@@ -496,7 +505,7 @@ const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptE
 try{
  const plainDoc=await specimenPlain.newPage();
  await plainDoc.goto(origin+'mira-doc/ricetta-compensi.html');
- assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),1);
+ assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),4);
  assert.equal(await plainDoc.locator('textarea').count(),0);
  await plainDoc.goto(origin+'mira-doc/primi-passi.html');
  assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),3);

@@ -1,11 +1,32 @@
-# Ricetta pratica: problema, programma completo, spiegazione, esperimento e limiti.
+# Ricetta pratica: problema, mattoni, strategia, programma completo, esperimento e limiti.
 import "lib/doc-static.mira";
 Tutorial Example := {example: Doc Example Data, expected: Text};
 recipe (Tutorial Example) = {example: {caption: "Programma completo", source: "import \"lib/gui.mira\";\nlesson view: model = column: [\n  title: \"Scheda lezione\",\n  text input: \"Allievo\", value: (model ~ student),\n    update: {old, entered | update: old, with: {student: entered}},\n  row: [\n    button: \"-1 ora\", update: {old |\n      update: old, with: {hours: (if (old ~ hours > 1) then (old ~ hours - 1) else 1)}\n    },\n    text: (model ~ hours),\n    button: \"+1 ora\", update: {old | update: old, with: {hours: (old ~ hours + 1)}}\n  ],\n  checkbox: \"Pagato\", checked: (model ~ paid),\n    update: {old, checked | update: old, with: {paid: checked}},\n  text: \"Compenso in euro (30 / ora)\",\n  text: (model ~ hours * 30),\n  text: (if (model ~ paid) then \"Saldato\" else \"Da saldare\")\n];\nrender (state: {student: \"Ada\", hours: 2, paid: false}, view: (lesson view: _));", gui: true}, expected: ""};
+brick one (Tutorial Example) = {example: {caption: "Una transizione sul modello", source: "lesson = {student: \"Ada\", hours: 2, paid: false};\nincrement: old = update: old, with: {hours: (old ~ hours + 1)};\nresult = lesson >> (increment: _);", gui: false}, expected: "{\"student\":\"Ada\",\"hours\":3,\"paid\":false}"};
+brick two (Tutorial Example) = {example: {caption: "Un totale derivato", source: "lesson = {hours: 2, paid: false};\nfee: item = item ~ hours * 30;\nnext = update: lesson, with: {hours: 3};\nresult = {before: (fee: lesson), after: (fee: next)};", gui: false}, expected: "{\"before\":60,\"after\":90}"};
+brick three (Tutorial Example) = {example: {caption: "Il ciclo minimo di una GUI", source: "import \"lib/gui.mira\";\nview: n = column: [\n  text: n,\n  button: \"+1\", update: {old | old + 1}\n];\nrender (state: 0, view: (view: _));", gui: true}, expected: ""};
 document ([Doc Block]) = [
   Section: {id: "problem", heading: "Problema", blocks: [Paragraph: "Vuoi una piccola scheda di inserimento lezioni che aggiorni automaticamente il compenso quando cambiano le ore."]},
+  Section: {id: "bricks", heading: "I mattoni della soluzione", blocks: [
+    Section: {id: "brick-1", heading: "Stato immutabile e transizioni", blocks: [
+      Paragraph: "Il modello è il dato che descrive lo stato dell'applicazione. Una transizione riceve lo stato precedente e restituisce quello successivo. update:with: sostituisce i campi della patch, lasciando intatti gli altri. Prova la logica anche senza GUI.",
+      ExampleBlock: (brick one ~ example),
+      Paragraph: "Cambia +1 in +2 e osserva che student e paid non vengono modificati."
+    ]},
+    Section: {id: "brick-2", heading: "Valori derivati, non stato duplicato", blocks: [
+      Paragraph: "Il compenso può essere calcolato a partire dalle ore. Non serve memorizzarlo nel modello: sarebbe una seconda informazione da mantenere coerente. Una funzione della view può ricavarlo a ogni aggiornamento.",
+      ExampleBlock: (brick two ~ example),
+      Paragraph: "Cambia la tariffa in un solo punto."
+    ]},
+    Section: {id: "brick-3", heading: "View e binding", blocks: [
+      Paragraph: "Una view descrive i controlli in funzione dello stato. Il pulsante chiama una transizione con old; un input o una checkbox passa anche il nuovo valore. Il renderer aggiorna la view dopo la transizione.",
+      ExampleBlock: (brick three ~ example),
+      Paragraph: "Apri la GUI e premi +1: non devi accedere direttamente al DOM."
+    ]}
+  ]},
+  Section: {id: "strategy", heading: "Strategia", blocks: [Paragraph: "Definisci un unico record per lo stato. Collega ogni controllo a un aggiornamento del solo campo interessato, calcola il compenso direttamente nella view e imponi il limite minimo nella transizione di decremento."]},
   Section: {id: "solution", heading: "Soluzione", blocks: [ExampleBlock: (recipe ~ example), Paragraph: "Il modello è un record con allievo, ore e pagamento. Ogni callback restituisce un record aggiornato con update:with:. Il totale non fa parte dello stato: è una quantità derivata, calcolata dalla view. Il decremento impedisce di scendere sotto un'ora. Il renderer ricalcola la vista dopo gli eventi."]},
   Section: {id: "try", heading: "Prova tu", blocks: [Paragraph: "Apri la GUI: il compenso è 60. Premi +1 ora: diventa 90. Seleziona Pagato: appare Saldato. Cambia il nome dell'allievo e controlla che gli altri campi restino invariati."]},
   Section: {id: "limits", heading: "Da sapere", blocks: [Paragraph: "Questa scheda conserva lo stato solo durante l'esecuzione corrente. Non salva dati su disco o server. Chiudendo e rieseguendo riparte dal modello iniziale."]}
 ];
-result = {document: (render checked document: document), examples: [recipe]};
+result = {document: (render checked document: document), examples: [brick one, brick two, brick three, recipe]};

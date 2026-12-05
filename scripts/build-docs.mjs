@@ -281,7 +281,7 @@ publishLearningPages(learning,{
 });
 publishLearningPages(cookbook,{
  indexFile:'cookbook.html',indexTitle:'Mira Cookbook',eyebrow:'MIRA / COOKBOOK',
- indexIntro:'Parti da un problema concreto. Ogni ricetta contiene una soluzione completa, la spiegazione, un esperimento da provare e i limiti da conoscere. Non occorre seguire un ordine; se sei alle prime armi, inizia dal corso Impara Mira.',
+ indexIntro:'Parti da un problema concreto. Ogni ricetta presenta i mattoni del linguaggio con micro-esempi editabili, una strategia, la soluzione completa, un esperimento e i limiti da conoscere. Non occorre seguire un ordine; se sei alle prime armi, inizia dal corso Impara Mira.',
  otherLinks:link('learn.html','Impara Mira — corso introduttivo')+' · '+link('../../guide.html','Catalogo e riferimento di Studio')
 });
 
