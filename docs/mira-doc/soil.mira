@@ -108,6 +108,12 @@ document ([Doc Block]) = [
     Code: "roles = set from: [\"editor\", \"reader\", \"editor\"];\nallowed = member: \"editor\", is in: roles;\nauthorized = all members: [\"editor\", \"reader\"], contained in: roles;",
     Paragraph: "Duplicati irrilevanti per la membership ma ancora presenti nei bucket; non si promette deduplicazione fisica. All e any usano le quantificazioni native con terminazione anticipata: lista vuota rispettivamente true e false. Niente cardinalità, enumerazione, algebra o aggiornamento; non ancora Set (T). Test JS/PHP e negativi, nessuna misura temporale."
   ]},
+  Section: {id: "json", heading: "Soil JSON", blocks: [
+    Paragraph: "Primo codec bidirezionale tipizzato. Il generatore esistente ricava un unico schema dal risultato del decoder e controlla che il parametro dell'encoder sia esattamente lo stesso tipo. Nessuna duplicazione dello schema o nuovo parser JSON.",
+    Code: "Lesson Data := {name: Text, hours: Number, paid: Boolean, tags: [Text]};\ndecode lesson: :: (Text) -> Lesson Data;\nencode lesson: :: (Lesson Data) -> Text;\ntry encode lesson: :: (Lesson Data) -> Result (Text, Text);",
+    FlowBlock: {caption: "Contratto e codec", steps: [{label: "Tipo Mira", detail: "Alias e firme del contratto indipendente."}, {label: "Generatore", detail: "Un solo schema canonico, capability tipizzate e scoped."}, {label: "Provider", detail: "Mira costruisce Result; TypedData riusa le API JSON native."}], note: "Validazione runtime tramite schema, non ancora specializzazione statica. I vecchi decoder restano invariati.", source: "scripts/json-contract.mjs; lib/json/; runtime TypedData."},
+    Paragraph: "Limiti invariati: 16 KiB, schema chiuso, profondità 30, Unicode valido, numeri wire portabili, nessuna coercizione. Roundtrip semanticamente equivalente, non necessariamente byte identici. Test di errori, schema discordante, scope e compatibilità decoder-only; nessuna migrazione consumer o misura temporale."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

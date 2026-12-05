@@ -10,6 +10,7 @@ const legacy=[
  ['lib/gui-typed-styles.mira','GUI Styles','Tipi e refinement opzionali per gli stili GUI.','./type-lab.html']
 ];
 const notes={
+ 'Services / Lesson Codec':['JSON','Codec bidirezionale tipizzato di un record lezione.','./docs/soil/#json'],
  'Data / Text Set':['Collections','Insieme opaco Text di sola lettura sopra Dictionary.','./docs/soil/#text-set'],
  'Data / Dictionary':['Collections','Dizionario opaco parametrico di sola lettura; chiavi Text.','./docs/soil/#dictionary'],
  'Data / Lists':['Collections','Operazioni parametriche sulle liste; nessun provider richiesto.','./docs/soil/#collections'],

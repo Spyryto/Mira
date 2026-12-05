@@ -1,0 +1,13 @@
+{
+  "service": "Services / Lesson Codec",
+  "selector": "decode lesson:",
+  "provider": "Providers / Lesson Codec Native",
+  "capability": "native decode lesson codec",
+  "fallibleSelector": "try decode lesson:",
+  "fallibleCapability": "native try decode lesson codec",
+  "resultType": "Data / Outcome / Result",
+  "encoderSelector": "encode lesson:",
+  "encoderCapability": "native encode lesson codec",
+  "fallibleEncoderSelector": "try encode lesson:",
+  "fallibleEncoderCapability": "native try encode lesson codec"
+}
