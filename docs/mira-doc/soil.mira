@@ -79,6 +79,12 @@ document ([Doc Block]) = [
     TableBlock: {caption: "Storage: Text Host e Text Extern (µs)", headers: ["Ambiente", "Scenario", "Host", "Extern"], rows: storage provider rows},
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
   ]},
+  Section: {id: "number", heading: "Soil Number", blocks: [
+    Paragraph: "Primo contratto sperimentale: finite number, safe integer, absolute value, floor of, ceiling of, minimum, maximum e try clamp. Il provider extern riusa le API native; confronti, composizione e policy di clamp restano Mira. Nessun adapter separato e nessuna nuova primitiva.",
+    TableBlock: {caption: "Confine numerico", headers: ["Caso", "Comportamento"], rows: [["NaN, infinito, non Number", "Rifiutato"], ["Intero sicuro", "Da -9007199254740991 a 9007199254740991"], ["PHP int oltre limite sicuro", "Rifiutato al confine"], ["Float finito oltre limite", "Ammesso, non safe integer"], ["Clamp con intervallo invertito", "None"]]},
+    Code: "valid day count: count =\n  (safe integer: count) AND ((absolute value: count) <= 3652058);",
+    Paragraph: "Candidato per Date Safe: il conteggio civile massimo è già definito dal servizio Date. Non è ancora una migrazione del consumer. Round e range restano aperti; il segno di zero e int/float PHP non sono parte del contratto portabile. Nessuna misura temporale ancora disponibile."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

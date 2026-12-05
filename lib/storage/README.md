@@ -64,3 +64,15 @@ La policy privata usa ora StorageTextCheck (tre alternative scalari nominali 0/1
 Run 47573023047, CI 5/5 verde: policy Option/scalare, byte JS 10973/11676, PHP 17468/21446. Mediane ns JS invalid 1658/1648, invalidText 556/566, small 4016/3936, large 71304/82114; PHP 8994/9290, 10924/10948, 108067/110576, 181967/193928. L'aumento di codice e l'assenza di un vantaggio consistente non giustificano l'adozione. Ripristinata la policy Option (identica alla revisione 359da52); la policy scalare resta riproducibile dalla revisione d8de910 nel benchmark. Nuova variante soilExtern usa il provider Text Extern con autorizzazione esplicita solo nel progetto di benchmark, stesso compilatore e policy Option; il runner non registra l'adapter Text. Test parità JS/PHP su assenza, testo vuoto, Unicode, errori, precedenza della chiave e limite. I binding dei consumer restano invariati. Nessun cambiamento del compilatore o degli adapter, nessuna nuova cifra prima della CI.
 
 [Misure storiche verificate](https://spyryto.github.io/Mira-Preview/revisions/pr-305/d8de9100fd3701d47ccc5a7fcfb2a66b7936a95d-47573023047/docs/soil/).
+
+
+## Consolidamento Text e Storage — run 47573655766
+
+CI 5/5 verde. Stessa policy Option e compilatore, Text Host / Extern:
+JS mediane ns invalid 1570/1535, invalidText 574/523, small 4192/3971,
+large 136157/116486; PHP 9894/6961, 11884/8956, 333194/321123, 400532/393117.
+Byte JS 10973/12585, PHP 17468/18692 (esclusi adapter); Extern non carica
+l'adapter Text, non cambia i binding dei consumer. Risultato promettente,
+non garanzia di vantaggio universale. La policy scalare resta un esperimento
+non predefinito. [Preview verificata](https://spyryto.github.io/Mira-Preview/revisions/pr-305/619f26922dc97a2bbfd30d054e9f02881e9b67d7-47573655766/docs/soil/).
+

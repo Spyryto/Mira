@@ -1,0 +1,12 @@
+module Services / Number;
+interface
+import Data / Outcome { Option; };
+finite number: :: (Number) -> Boolean;
+safe integer: :: (Number) -> Boolean;
+absolute value: :: (Number) -> Number;
+floor of: :: (Number) -> Number;
+ceiling of: :: (Number) -> Number;
+minimum: and: :: (Number, Number) -> Number;
+maximum: and: :: (Number, Number) -> Number;
+try clamp: between: and: :: (Number, Number, Number) -> Option (Number);
+implementation
