@@ -42,6 +42,11 @@ document ([Doc Block]) = [
     Paragraph: "La validazione Storage usa ora due span ASCII e il limite in byte, senza costruire una lista di caratteri o invocare un fold per ogni chiave. Il set di caratteri e la policy sono Mira; PHP riusa strspn, JS una scansione semplice. Le guardie sul confine nativo restano.",
     TableBlock: {caption: "Benchmark Storage Safe — mediane in microsecondi per richiesta o ciclo", headers: ["Ambiente", "Scenario", "Storico (µs)", "Soil (µs)", "Rapporto Soil/storico"], rows: storage benchmark rows},
     Paragraph: "Sette campioni dopo due warm-up. Node usa una Map in memoria, non localStorage. PHP usa una directory temporanea reale. Chiave invalida: nessun I/O; ciclo valido: scrittura, lettura, rimozione e verifica degli esiti. Sono esclusi compilazione e avvio dei processi. Un rapporto superiore a 1 indica Soil più lento; nessuna soglia temporale in CI. Dati grezzi, revisione, ambiente e limiti in storage-benchmark.json.",
+    TableBlock: {caption: "Risultati storici verificati — PR #305, run 47556041444 (µs)", headers: ["Target", "Scenario", "Storico", "Soil"], rows: [
+      ["JS", "Chiave invalida", "4,249", "1,573"], ["JS", "Breve", "1,870", "4,713"], ["JS", "64 KiB", "122,258", "130,160"],
+      ["PHP", "Chiave invalida", "5,887", "10,473"], ["PHP", "Breve", "298,834", "344,474"], ["PHP", "64 KiB", "368,594", "423,624"]
+    ]},
+    Paragraph: "In quel run le tre varianti Soil avevano 11877 byte JS, 17570 byte PHP, 16 riferimenti agli handler e 6 siti di guardia ciascuna. Le prime specializzazioni non raggiungevano il carico: non attribuire le differenze temporali a quelle modifiche. I match di Storage catturano valori esterni; l'incremento successivo estende l'emissione diretta anche a rami espressione con catture. Il report corrente include SHA-256 per distinguere codice identico da uguale dimensione.",
     Paragraph: storage compiler status,
     TableBlock: {caption: "Storage: confronto controllato delle ottimizzazioni compiler (µs)", headers: ["Ambiente", "Scenario", "Prima proiezioni", "Prima match", "Attuale"], rows: storage compiler rows},
     TableBlock: {caption: "Storage: dimensione e siti nel codice generato", headers: ["Target", "Compilatore", "Byte", "Riferimenti handler", "Guardie campi"], rows: storage emitted rows},

@@ -81,7 +81,7 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
   if(c.status==='measured')assert.ok(c.variants.includes('soilBeforeFields')&&c.variants.includes('soilBeforeMatch'));
   else assert.match(c.reason,/Git history/);
   for(const target of ['js','php'])for(const kind of c.variants){
-    const m=c.emitted[target][kind];assert.ok(m.bytes>0&&m.handlerReferences>=0&&m.fieldGuardSites>=0);
+    const m=c.emitted[target][kind];assert.ok(m.bytes>0&&m.handlerReferences>=0&&m.fieldGuardSites>=0);assert.match(m.sha256,/^[a-f0-9]{64}$/);
   }
   assert.equal(report.workload.warmups,2);
   assert.equal(report.targets.js.status,'measured');
@@ -97,6 +97,13 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
         assert.equal(row.medianNs,Math.round([...row.samples].sort((a,b)=>a-b)[3]));
       }
     }
+  }
+  if(c.status==='measured')for(const target of ['js','php']){
+    const rows=c.emitted[target];
+    // Real dogfood: the captured-handler optimization must reach Storage.
+    assert.ok(rows.soil.handlerReferences<rows.soilBeforeMatch.handlerReferences,JSON.stringify(rows));
+    assert.notEqual(rows.soil.sha256,rows.soilBeforeMatch.sha256);
+    assert.equal(rows.soil.fieldGuardSites,rows.soilBeforeMatch.fieldGuardSites);
   }
   const page=read('dist/studio/docs/soil/index.html');
   assert.match(page,/Benchmark Storage Safe/);

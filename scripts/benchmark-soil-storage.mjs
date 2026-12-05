@@ -1,5 +1,6 @@
 // Measure the real checked Storage Safe implementation; no timing thresholds.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync,mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -133,7 +134,7 @@ export function benchmarkSoilStorage(compiler){
   const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'});
   const emitted=Object.fromEntries(['js','php'].map(target=>[target,Object.fromEntries(kinds.map(kind=>{
     const code=programs[kind][target];
-    return [kind,{bytes:Buffer.byteLength(code),handlerReferences:(code.match(/__miraMatchHandler/g)||[]).length,fieldGuardSites:(code.match(/Missing record field:/g)||[]).length}];
+    return [kind,{sha256:createHash('sha256').update(code).digest('hex'),bytes:Buffer.byteLength(code),handlerReferences:(code.match(/__miraMatchHandler/g)||[]).length,fieldGuardSites:(code.match(/Missing record field:/g)||[]).length}];
   }))]));
   return {schemaVersion:2,status:'measured',compilerComparison:{status:baselines.status,reason:baselines.reason??null,refs:baselines.refs,variants:kinds,emitted},revision:revision.status===0?revision.stdout.trim():null,runId:process.env.GITHUB_RUN_ID||null,
     environment:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model||null},

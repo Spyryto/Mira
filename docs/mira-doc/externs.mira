@@ -77,9 +77,9 @@ document ([Doc Block]) = [
     ], note: "Conserva l’ordine degli effetti, non elimina la costruzione del record. Parametri, risultati di chiamate e accessi dopo effetti mantengono le guardie per i campi obbligatori.", source: "docs/type-checker.md; test/types.test.mjs."}
   ]},
   Section: {id: "direct-match", heading: "Pattern matching senza closure dei rami", blocks: [
-    Paragraph: "Per rami checked a espressione singola senza catture lessicali, Mira emette direttamente il corpo dentro il dispatcher. Il valore viene valutato una sola volta. Rimane il controllo del tag e l'errore per una variante sconosciuta; le guardie nel corpo non vengono rimosse.",
+    Paragraph: "Per rami checked a espressione singola, Mira emette direttamente il corpo dentro il dispatcher, anche in presenza di catture lessicali compatibili. Il valore viene valutato una sola volta. Rimane il controllo del tag e l'errore per una variante sconosciuta; le guardie nel corpo non vengono rimosse.",
     Code: "State :: Idle | Running (Number);\nread: s (State) = match: s {idle: {| 0}, running: {n | n + 1}};",
-    Paragraph: "Il percorso precedente resta per catture e blocchi a più istruzioni. Il primo incremento non elimina la funzione che avvolge il match e non modifica il sistema dei tipi."
+    Paragraph: "JS mantiene la cattura lessicale; PHP passa i valori catturati dopo il discriminante, preservando la precedente cattura per valore. Il fallback resta per blocchi a più istruzioni o collisioni di nomi. Non elimina la funzione che avvolge il match né cambia i tipi."
   ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
     Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."

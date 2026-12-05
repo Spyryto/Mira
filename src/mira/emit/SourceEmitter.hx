@@ -87,9 +87,11 @@ class SourceEmitter {
                 final prefix = target == Php ? "$" : "";
                 final v = prefix + "__miraMatchValue";
                 final formals = [v];
-                // Checked, closed expression handlers need no allocated closures.
-                // Keep the existing path for lexical captures and statement blocks.
-                final direct = guards != null && !Lambda.exists(handlers,h -> !directMatchHandler(h));
+                // Checked expression handlers need no allocated closures.
+                // PHP snapshots captures as arguments AFTER the scrutinee, just
+                // as the former handler closures were created after it.
+                final captures = guards == null ? null : directMatchCaptures(handlers,scope);
+                final direct = captures != null;
                 // A directly matched optional projection need not allocate an Option.
                 final fused = switch (input) {
                     case OptionalFieldGet(receiver,key,_) if (tags.length == 2 && tags.indexOf("Some") >= 0 && tags.indexOf("None") >= 0
@@ -101,6 +103,11 @@ class SourceEmitter {
                     default: null;
                 };
                 final args = [expression(fused == null ? input : fused.receiver,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence)];
+                if (direct && target == Php) for (name in captures) {
+                    final symbol = "$" + Mangle.name(name);
+                    formals.push(symbol);
+                    args.push(symbol);
+                }
                 final knownSome = fused != null && provenPresence != null && provenPresence.exists(input);
                 final codes = scalarMatches == null ? null : scalarMatches.get(expr);
                 final tag = codes != null ? v : target == Php ? v + "['tag']" : v + ".tag";
@@ -397,15 +404,30 @@ class SourceEmitter {
     // Collect only lexical names actually referenced by a block body.
     // Nested blocks introduce their own parameters, but references to
     // enclosing parameters remain captures for their ancestors.
-    static function directMatchHandler(handler:Expr):Bool {
-        switch (handler) {
+    static function directMatchCaptures(handlers:Array<Expr>,scope:Array<String>):Null<Array<String>> {
+        final captures:Array<String> = [];
+        final parametersSeen:Array<String> = [];
+        for (handler in handlers) switch (handler) {
             case Block(parameters,body) if (parameters.length <= 1):
-                switch (body) { case Steps(_): return false; default: }
+                switch (body) { case Steps(_): return null; default: }
                 final free:Array<String> = [];
                 referencedNames(body,parameters,free);
-                return free.length == 0;
-            default: return false;
+                for (name in free) {
+                    if (scope.indexOf(name) < 0) return null;
+                    if (captures.indexOf(name) < 0) captures.push(name);
+                }
+                for (name in parameters) if (parametersSeen.indexOf(name) < 0) parametersSeen.push(name);
+            default: return null;
         }
+        // Never introduce new native-name collisions into the dispatcher.
+        // Ordinary lexical shadowing of the same Mira name is safe.
+        for (name in captures) {
+            final symbol = Mangle.name(name);
+            if (symbol == "__miraHost") return null;
+            for (other in captures.concat(parametersSeen))
+                if (other != name && Mangle.name(other) == symbol) return null;
+        }
+        return captures;
     }
 
     static function referencedNames(value:Expr, bound:Array<String>,

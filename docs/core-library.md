@@ -111,3 +111,10 @@ Il laboratorio Storage di Studio usa lib/storage/Safe.mira e i binding Soil del 
 ### Confronto controllato del compilatore su Soil Storage
 
 La build confronta Storage Safe legacy e Soil corrente e, se le revisioni Git sono disponibili, Soil compilato con due varianti dei file TypeChecker.hx e SourceEmitter.hx: #300 (prima delle proiezioni) e #302 (prima del match diretto). Tutti usano librerie, progetto, adapter, Haxe, checked e tree shaking della stessa build. Le due revisioni differiscono nel compilatore solo per TypeChecker; da #302 alla prima versione match differisce solo SourceEmitter. Le varianti si compilano in directory temporanea, non modificano il sorgente di lavoro e non scaricano revisioni. Git shallow/archivio: confronto storico esplicitamente indisponibile; la CI statica richiede le revisioni. Node stesso realm, Map senza I/O; PHP filesystem reale, processi separati; ordine ruotato, sette campioni dopo due warm-up. Il JSON schema 2 conserva byte, riferimenti agli handler e siti di guardia, oltre alle misure. Sono indicatori statici, non conteggi di allocazioni runtime. Nessun gate temporale, nessuna attribuzione di speedup prima della nuova CI. Il confronto non altera i provider dei consumer.
+
+
+### Evidenza #305 e prossimo incremento
+
+Run 47556041444, AMD EPYC 9V74, Node 22.23.5, PHP 8.3.37, CI 5/5 verde. Tempi mediani ns legacy/Soil: JS invalid 4249/1573, small 1870/4713, large 122258/130160; PHP 5887/10473, 298834/344474, 368594/423624. Le tre varianti Soil hanno stessa dimensione (11877 JS, 17570 PHP) e stessi contatori (16 riferimenti handler, 6 guardie campi). Non attribuire differenze temporali alle prime due ottimizzazioni. Il prossimo incremento specializza i rami con catture: mantiene le guardie e richiede un effetto osservabile nel codice Storage, non un miglioramento temporale obbligatorio. Il report aggiunge hash SHA-256.
+
+[Preview e dati storici](https://spyryto.github.io/Mira-Preview/revisions/pr-305/2b8d4651e96bdb70addf82af48633ce1782cae44-47556041444/docs/soil/).

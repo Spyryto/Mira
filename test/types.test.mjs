@@ -3266,7 +3266,23 @@ test('checked direct match branches avoid handler allocation and preserve dispat
         const code=build(src,target);assert.doesNotMatch(code,/__miraMatchHandler/);assert.deepEqual(execute(code),expected);
       }
       const fallback='State :: Idle | Running (Number); read: x (Number) = match: (Running: 2) {idle: {| x}, running: {n | n+x}}; result = read: 4;';
-      const capture=build(fallback,target);assert.match(capture,/__miraMatchHandler/);assert.equal(execute(capture),6);
+      const capture=build(fallback,target);assert.doesNotMatch(capture,/__miraMatchHandler/);assert.equal(execute(capture),6);
+      assert.equal(execute(build(fallback,target,false)),6);
+      const shadow='State :: Idle | Running (Number); read: x (Number), from: s (State) = match: s {idle: {| x}, running: {x | x + 1}}; result = [(read: 9, from: Idle),(read: 9, from: (Running: 2))];';
+      const shadowed=build(shadow,target);assert.doesNotMatch(shadowed,/__miraMatchHandler/);
+      assert.deepEqual(execute(shadowed),[9,3]);assert.deepEqual(execute(build(shadow,target,false)),[9,3]);
+      const returned='State :: Idle | Running (Number); make: x (Number), from: s (State) = match: s {idle: {| {v | x+v}}, running: {n | {v | x+n+v}}}; a = make: 4, from: Idle; b = make: 4, from: (Running: 2); result = [3 >> a,3 >> b];';
+      const escaped=build(returned,target);assert.doesNotMatch(escaped,/__miraMatchHandler/);
+      assert.deepEqual(execute(escaped),[7,9]);assert.deepEqual(execute(build(returned,target,false)),[7,9]);
+      const effect='State :: Idle | Running (Number); seed = {value: 1}; select: x (Number) = match: (Running: (probe x)) {idle: {| seed ~ value}, running: {n | (seed ~ value)+n}}; result = select: 2;';
+      for(const mode of [true,false]){
+        const compiled=build(effect,target,mode);
+        if(mode)assert.doesNotMatch(compiled,/__miraMatchHandler/);
+        const program=target==='js'?'const __miraHost={probe:x=>{seed.value=8;return x;}};\n'+compiled+'\nconsole.log(result);':
+          compiled.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);$GLOBALS["__miraHost"]=["probe"=>function($x){$GLOBALS["seed"]["value"]=8;return $x;}];')+'\necho $result;';
+        const run=spawnSync(target==='js'?'node':'php',[target==='js'?'-e':'-r',program],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);assert.equal(run.stdout.trim(),'10');
+      }
       const steps=build('State :: Idle | Running (Number); result = match: (Running: 2) {idle: {| 0}, running: {n | v = n+1; v}};',target);
       assert.match(steps,/__miraMatchHandler/);assert.equal(execute(steps),3);
       const malformed=target==='js'?checked+'\nselect_state({tag:"Other"});':checked.replace(/^<\?php/,'')+'\nselect_state(["tag"=>"Other"]);';

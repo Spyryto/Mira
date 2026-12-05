@@ -1581,3 +1581,19 @@ checked/unchecked, payload, optional, encoding scalare, effetti,
 catture, blocchi a più istruzioni e tag sconosciuti. L'ottimizzazione
 non implica un miglioramento prestazionale universale; CI e misure
 della nuova revisione ancora da validare.
+
+
+### Estensione ai rami con catture
+
+La prima specializzazione (#305, run 47556041444, tutti i workflow verdi)
+non raggiungeva i match di Soil Storage: per tutte le varianti 11877 byte JS,
+17570 byte PHP, 16 riferimenti a handler e 6 siti di guardia. Il confronto
+corrente estende i rami a espressione singola anche alle catture lessicali.
+JS usa la cattura lessicale del dispatcher; PHP passa le variabili libere
+come argomenti dopo il discriminante, rispettando la precedente cattura
+per valore. Binding di payload locale, shadowing e closure restituite
+restano validi; possibili collisioni native e Steps conservano il fallback.
+Non cambia la rappresentazione delle somme o la validazione dei tag.
+Il nuovo test dogfood richiede meno riferimenti agli handler di Storage
+e mantiene il conteggio delle guardie sui campi; SHA-256 rende verificabile
+la differenza di codice. Nessuna soglia temporale, risultati da validare.
