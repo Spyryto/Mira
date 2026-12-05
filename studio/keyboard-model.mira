@@ -33,3 +33,26 @@ keyboard plan: kind (Text), input: input (Keyboard Input) -> Keyboard Plan =
   else (if ((kind == "insert") OR (kind == "enter")) then
     (keyboard replace: (input ~ start), to: (input ~ end), text: (input ~ added), length: (input ~ length))
   else (keyboard unchanged: input)))));
+
+
+# Pure statistics. The host supplies Unicode code points / windows and
+# unique keys; the native index primitive builds buckets in one pass.
+Keyboard Frequency := {key: Text, count: Number};
+keyboard frequencies: items ([Text]), keys: keys ([Text]) -> [Keyboard Frequency] =
+  () >> {|
+    lookup = index: items, by: {item (Text) | item};
+    collect: keys, with: {key (Text) |
+      {key: key, count: (length of: (key >> lookup))}
+    }
+  };
+
+Keyboard Event := {action: Text, inserted: Number, removed: Number};
+Keyboard Totals := {events: Number, inserted: Number, removed: Number};
+keyboard totals: events ([Keyboard Event]) -> Keyboard Totals =
+  fold: events, with: {total (Keyboard Totals), event (Keyboard Event) |
+    {events: (total ~ events + 1), inserted: (total ~ inserted + event ~ inserted),
+      removed: (total ~ removed + event ~ removed)}
+  }, from: {events: 0, inserted: 0, removed: 0};
+
+keyboard action frequencies: events ([Keyboard Event]), keys: keys ([Text]) -> [Keyboard Frequency] =
+  keyboard frequencies: (collect: events, with: {event (Keyboard Event) | event ~ action}), keys: keys;

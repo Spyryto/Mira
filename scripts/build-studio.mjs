@@ -32,6 +32,7 @@ const assets = [
   'projection-core.js',
   'keyboard-core.js',
   'keyboard-edit.js',
+  'keyboard-statistics.js',
   'keyboard-model.mira',
   'keyboard-view.js',
   'keyboard-lab.html',
@@ -118,7 +119,7 @@ for (const filename of assets) {
   copyFileSync(resolve(root, 'studio', filename), resolve(destination, filename));
 }
 
-buildKeyboardCorpus(root,destination);
+// Corpus is built after the checked keyboard model below.
 
 // One static directory shared by the standalone page and the historical Workbench anchor.
 const directory=readFileSync(resolve(root,'studio/lab-directory.html'),'utf8').trim();
@@ -239,8 +240,9 @@ const keyboardSource=readFileSync(resolve(root,'studio/keyboard-model.mira'),'ut
 const keyboardJS=context.MiraStudioCompiler.compile(keyboardSource,'js',null,false,null,true);
 const keyboardPHP=context.MiraStudioCompiler.compile(keyboardSource,'php',null,false,null,true);
 if(!keyboardJS.ok||!keyboardPHP.ok)throw Error('Keyboard model: '+(keyboardJS.message||keyboardPHP.message));
-writeFileSync(resolve(destination,'keyboard-program.js'),keyboardJS.output+'\nexport {keyboard_layout, keyboard_plan__input};\n');
+writeFileSync(resolve(destination,'keyboard-program.js'),keyboardJS.output+'\nexport {keyboardLayout, keyboard_plan__input, keyboard_frequencies__keys, keyboard_totals, keyboard_action_frequencies__keys};\n');
 writeFileSync(resolve(root,'dist/keyboard-program.php'),keyboardPHP.output);
+await buildKeyboardCorpus(root,destination);
 // Generate the decoder schema and host signature from the unbound Mira contract.
 const jsonFile=path=>readFileSync(resolve(root,'lib/json',path),'utf8');
 const commonFile=path=>readFileSync(resolve(root,'lib/common',path),'utf8');

@@ -1,10 +1,10 @@
 // Native text encoding adapter; the generated checked Mira module owns policy.
 import {createLayout} from './keyboard-core.js';
-import {keyboard_layout,keyboard_plan__input} from './keyboard-program.js';
+import {keyboardLayout,keyboard_plan__input} from './keyboard-program.js';
 export const miraLayout=createLayout({
- id:keyboard_layout.id,letters:keyboard_layout.letters,
- symbols:keyboard_layout.symbols.map(text=>({label:text,action:{kind:'insert',text}})),
- controls:keyboard_layout.controls.map(({label,kind,text})=>({label,action:kind==='insert'?{kind,text}:{kind}}))
+ id:keyboardLayout.id,letters:keyboardLayout.letters,
+ symbols:keyboardLayout.symbols.map(text=>({label:text,action:{kind:'insert',text}})),
+ controls:keyboardLayout.controls.map(({label,kind,text})=>({label,action:kind==='insert'?{kind,text}:{kind}}))
 });
 const previous=(text,pos)=>pos-(Array.from(text.slice(0,pos)).at(-1)?.length||0);
 const following=(text,pos)=>pos+(Array.from(text.slice(pos))[0]?.length||0);

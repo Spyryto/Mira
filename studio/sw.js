@@ -17,6 +17,7 @@ const ASSETS = [
   './projection-core.js',
   './keyboard-core.js',
   './keyboard-edit.js',
+  './keyboard-statistics.js',
   './keyboard-model.mira',
   './keyboard-program.js',
   './keyboard-view.js',
