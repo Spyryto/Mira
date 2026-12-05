@@ -1,0 +1,58 @@
+# Soil Collections — Lists
+
+Modulo concreto Data / Lists: non è un servizio ambientale, non richiede
+binding, adapter, autorizzazione extern o nuove primitive compiler.
+
+| Selettore | Semantica |
+| --- | --- |
+| empty list: | Boolean, true per lista vuota |
+| find first:satisfying: | Option (T), primo elemento che soddisfa il predicato |
+| count matching:satisfying: | Number, numero degli elementi che soddisfano il predicato |
+
+Tutti e tre hanno firme parametriche pubbliche. find first non costruisce
+una lista filtrata: usa fold e conserva il primo Some; dopo il primo hit
+il predicato non viene più chiamato, ma fold continua a visitare gli
+elementi. Costo O(n) anche con hit iniziale; non promette terminazione
+anticipata del ciclo. count matching visita ogni elemento una volta,
+senza lista intermedia. Le primitive mantengono le proprie guardie;
+empty list delega a length of. Niente mutazioni della lista, nessuna
+uguaglianza generica implicita; il predicato definisce la selezione.
+Si conserva il significato Smalltalk di select e collect.
+
+```sh
+npm run build:project -- examples/soil-lists/mira.project.json dist/soil-lists
+```
+
+L'esempio usa le stesse funzioni con liste Number, Text e record di
+lezioni. I test confrontano JS/PHP, ordine, numero di chiamate al predicato,
+lista vuota, assenza e rifiuto statico di tipi incompatibili. Non è ancora
+una migrazione di Lesson Import e nessuna misura temporale è disponibile.
+Accesso indicizzato, Dictionary, Set e ricerca a terminazione anticipata
+restano incrementi separati: evitare un builtin senza un carico reale.
+
+La prima CI (47575564584) ha rilevato che il match nel callback fold non dispone ancora del tipo della somma. Un helper generico privato annota esplicitamente Option (T), senza modificare il type checker o il comportamento. Nuova CI da verificare.
+
+
+## Dictionary — primo incremento di sola lettura
+
+Data / Dictionary esporta il tipo opaco parametrico Dictionary (T) e tre operazioni:
+dictionary from: costruisce da associazioni {key: Text, value: T};
+lookup key:in: restituisce Option (T); has key:in: restituisce Boolean.
+Le chiavi sono Text esatto, senza conversioni numeriche o normalizzazione.
+Duplicati: ultima associazione vince. None distingue assenza da testo vuoto o zero.
+Il modulo usa index:by: esistente, quindi Map JS e array associativo PHP
+con chiavi prefissate e bucket ordinati. La rappresentazione privata è un
+record che conserva la closure di lookup. Costruzione O(n) attesa a parte
+la lunghezza delle chiavi; accesso al bucket O(1) atteso, lookup O(k)
+per k associazioni con la stessa chiave, has key usa la cardinalità.
+Non è un dizionario persistente generale: niente aggiornamento, rimozione,
+enumerazione o serializzazione; non si promette O(1) per duplicati.
+La semantica è di sola lettura in Mira, non protegge da mutazioni arbitrarie
+di valori esterni. Nessun nuovo builtin, extern o adapter. Esempio con
+chiavi numeriche testuali, Unicode, chiave vuota, __proto__, duplicati,
+Number/Text/record e test di opacità. CI da verificare, nessuna misura
+temporale o migrazione consumer ancora dichiarata.
+
+Prima CI Dictionary (47576194176): il pipeline verso un campo funzione non era ancora inferito durante l'analisi del corpo. Annotazioni esplicite nelle implementazioni generiche di Dictionary, preservando contratto e opacità. Nuova CI da verificare.
+
+Diagnosi precisa del secondo run (47576307767): il rifiuto di FieldGet come destinazione del pipeline è sintattico, in ExpressionParser, non un problema di inferenza. Il campo callable viene legato a un nome locale immutabile prima dell'applicazione. Le firme esplicite restano; nessun cambiamento alla grammatica o al checker. CI da verificare.

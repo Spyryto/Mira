@@ -2,108 +2,104 @@
   "schemaVersion": 1,
   "explanation": "Dichiarazioni editoriali, non inferenze automatiche sullo stile o sulla cronologia Git. Classificare i nuovi documenti quando vengono aggiunti; le attribuzioni storiche non verificabili restano unverified.",
   "files": {
-    "README.md": {
+    "docs/atlas.md": {
       "kind": "ai_assisted",
-      "note": "Testo editoriale sviluppato con assistenza IA; la tabella delle feature è generata dal tooling ed è conteggiata separatamente."
+      "note": "Rapporto editoriale e note di architettura sviluppate con assistenza IA; graph e programmi sono derivati dal tooling."
     },
     "docs/browser-interop.md": {
       "kind": "ai_assisted",
       "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
     },
-    "docs/dogfooding.md": {
+    "docs/ci.md": {
       "kind": "ai_assisted",
-      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
+      "note": "Consolidamento CI e misurazioni dei workflow documentati durante lo sviluppo assistito."
     },
-    "docs/performance.md": {
+    "docs/consolidation-089.md": {
       "kind": "ai_assisted",
-      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
+      "note": "Sintesi editoriale assistita delle decisioni, della documentazione storica e delle discussioni di progetto; distingue stato verificato, limiti e proposte."
     },
-    "docs/structured-data.md": {
+    "docs/core-library.md": {
       "kind": "ai_assisted",
-      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
-    },
-    "docs/studio.md": {
-      "kind": "ai_assisted",
-      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
-    },
-    "docs/reference/README.md": {
-      "kind": "ai_assisted",
-      "note": "Introduzione editoriale alla documentazione generata."
+      "note": "Roadmap Core Library e contratto della cardinalità, redatti durante lo sviluppo assistito."
     },
     "docs/decisions.md": {
       "kind": "unverified",
       "note": "Origine redazionale storica non certificata per intero."
     },
+    "docs/declarative-contracts.md": {
+      "kind": "ai_assisted",
+      "note": "Progettazione e documentazione della candidata 0.96 con assistenza IA."
+    },
+    "docs/design-notes.md": {
+      "kind": "ai_assisted",
+      "note": "Sintesi delle discussioni con l'autore e delle linee guida di progetto; distingue implementazioni, decisioni e proposte."
+    },
+    "docs/dogfooding.md": {
+      "kind": "ai_assisted",
+      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
+    },
+    "docs/externs.md": {
+      "kind": "ai_assisted",
+      "note": "Documentazione editoriale del primo incremento extern, con assistenza IA e sintassi concordata con l'utente."
+    },
     "docs/grammar.md": {
       "kind": "unverified",
       "note": "Origine redazionale storica non certificata per intero."
     },
-    "docs/syntax.md": {
-      "kind": "unverified",
-      "note": "Origine redazionale storica non certificata per intero."
+    "docs/gui-rendering.md": {
+      "kind": "ai_assisted",
+      "note": "Sintesi della storia GUI e delle decisioni; dati CI recuperati dai log e risultati iPhone/TV trascritti dalle immagini fornite dall'autore. L'archivio JSON conserva i dati."
     },
-    "docs/reference/language.md": {
-      "kind": "tool_generated",
-      "generator": "scripts/generate-reference.mjs",
-      "note": "Composizione automatica di materiale proveniente da catalog/manifest.json."
+    "docs/knowledge/README.md": {
+      "kind": "ai_assisted",
+      "note": "Documentazione del pilot Knowledge Graph redatta durante lo sviluppo assistito."
     },
-    "docs/reference/examples.md": {
-      "kind": "tool_generated",
-      "generator": "scripts/generate-reference.mjs",
-      "note": "Composizione automatica di esempi .mira e metadati editoriali."
+    "docs/knowledge/trajectory.md": {
+      "kind": "ai_assisted",
+      "note": "Ricostruzione editoriale da discussioni recuperabili, documentazione tecnica e metadati PR 177–203; non trascrizione integrale."
+    },
+    "docs/mira04.md": {
+      "kind": "ai_assisted",
+      "note": "Spiegazione delle nuove feature 0.4 redatta con assistenza IA; esempi e risultati vengono verificati dal tooling."
+    },
+    "docs/module-design.md": {
+      "kind": "ai_assisted",
+      "note": "Progetto dei moduli redatto con assistenza IA a partire dal campionario sintattico revisionato dall'autore e dalle sue decisioni esplicite; distingue proposte e stato implementato."
+    },
+    "docs/open-questions.md": {
+      "kind": "ai_assisted",
+      "note": "Sintesi editoriale assistita delle decisioni, della documentazione storica e delle discussioni di progetto; distingue stato verificato, limiti e proposte."
+    },
+    "docs/performance.md": {
+      "kind": "ai_assisted",
+      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
+    },
+    "docs/projection-editor.md": {
+      "kind": "ai_assisted",
+      "note": "Sintesi editoriale delle discussioni con l'autore su Projection Lab, editing strutturale, UX e dogfooding; distingue direzioni condivise, proposte e scelte aperte."
     },
     "docs/reference/api.md": {
       "kind": "tool_generated",
       "generator": "scripts/generate-reference.mjs",
       "note": "Firme estratte automaticamente dai sorgenti Haxe; descrizioni prese da catalog/api-notes.json."
     },
-    "docs/atlas.md": {
-      "kind": "ai_assisted",
-      "note": "Rapporto editoriale e note di architettura sviluppate con assistenza IA; graph e programmi sono derivati dal tooling."
+    "docs/reference/examples.md": {
+      "kind": "tool_generated",
+      "generator": "scripts/generate-reference.mjs",
+      "note": "Composizione automatica di esempi .mira e metadati editoriali."
     },
-    "docs/mira04.md": {
-      "kind": "ai_assisted",
-      "note": "Spiegazione delle nuove feature 0.4 redatta con assistenza IA; esempi e risultati vengono verificati dal tooling."
+    "docs/reference/language.md": {
+      "kind": "tool_generated",
+      "generator": "scripts/generate-reference.mjs",
+      "note": "Composizione automatica di materiale proveniente da catalog/manifest.json."
     },
-    "docs/gui-rendering.md": {
+    "docs/reference/README.md": {
       "kind": "ai_assisted",
-      "note": "Sintesi della storia GUI e delle decisioni; dati CI recuperati dai log e risultati iPhone/TV trascritti dalle immagini fornite dall'autore. L'archivio JSON conserva i dati."
+      "note": "Introduzione editoriale alla documentazione generata."
     },
-    "docs/type-checker.md": {
+    "docs/structured-data.md": {
       "kind": "ai_assisted",
-      "note": "Descrizione del checker e dei limiti sperimentali redatta con assistenza IA."
-    },
-    "docs/design-notes.md": {
-      "kind": "ai_assisted",
-      "note": "Sintesi delle discussioni con l'autore e delle linee guida di progetto; distingue implementazioni, decisioni e proposte."
-    },
-    "docs/module-design.md": {
-      "kind": "ai_assisted",
-      "note": "Progetto dei moduli redatto con assistenza IA a partire dal campionario sintattico revisionato dall'autore e dalle sue decisioni esplicite; distingue proposte e stato implementato."
-    },
-    "docs/consolidation-089.md": {
-      "kind": "ai_assisted",
-      "note": "Sintesi editoriale assistita delle decisioni, della documentazione storica e delle discussioni di progetto; distingue stato verificato, limiti e proposte."
-    },
-    "docs/open-questions.md": {
-      "kind": "ai_assisted",
-      "note": "Sintesi editoriale assistita delle decisioni, della documentazione storica e delle discussioni di progetto; distingue stato verificato, limiti e proposte."
-    },
-    "docs/declarative-contracts.md": {
-      "kind": "ai_assisted",
-      "note": "Progettazione e documentazione della candidata 0.96 con assistenza IA."
-    },
-    "docs/type-representation.md": {
-      "kind": "ai_assisted",
-      "note": "Analisi comparativa e roadmap redatte con assistenza IA."
-    },
-    "docs/theme.md": {
-      "kind": "ai_assisted",
-      "note": "Fondazione del tema, scelte architetturali e limiti documentati con assistenza IA."
-    },
-    "docs/projection-editor.md": {
-      "kind": "ai_assisted",
-      "note": "Sintesi editoriale delle discussioni con l'autore su Projection Lab, editing strutturale, UX e dogfooding; distingue direzioni condivise, proposte e scelte aperte."
+      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
     },
     "docs/studio-cozy-roadmap.md": {
       "kind": "ai_assisted",
@@ -113,29 +109,37 @@
       "kind": "ai_assisted",
       "note": "Documentazione del pilota IDE, limiti e scelte architetturali redatti con assistenza IA."
     },
-    "docs/core-library.md": {
+    "docs/studio-previews.md": {
       "kind": "ai_assisted",
-      "note": "Roadmap Core Library e contratto della cardinalità, redatti durante lo sviluppo assistito."
+      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
     },
-    "docs/knowledge/README.md": {
+    "docs/studio.md": {
       "kind": "ai_assisted",
-      "note": "Documentazione del pilot Knowledge Graph redatta durante lo sviluppo assistito."
+      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
+    },
+    "docs/syntax.md": {
+      "kind": "unverified",
+      "note": "Origine redazionale storica non certificata per intero."
+    },
+    "docs/theme.md": {
+      "kind": "ai_assisted",
+      "note": "Fondazione del tema, scelte architetturali e limiti documentati con assistenza IA."
+    },
+    "docs/type-checker.md": {
+      "kind": "ai_assisted",
+      "note": "Descrizione del checker e dei limiti sperimentali redatta con assistenza IA."
+    },
+    "docs/type-representation.md": {
+      "kind": "ai_assisted",
+      "note": "Analisi comparativa e roadmap redatte con assistenza IA."
     },
     "docs/usage-index.md": {
       "kind": "ai_assisted",
       "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
     },
-    "docs/knowledge/trajectory.md": {
+    "README.md": {
       "kind": "ai_assisted",
-      "note": "Ricostruzione editoriale da discussioni recuperabili, documentazione tecnica e metadati PR 177–203; non trascrizione integrale."
-    },
-    "docs/studio-previews.md": {
-      "kind": "ai_assisted",
-      "note": "Documentazione redatta durante lo sviluppo assistito dall'IA."
-    },
-    "docs/ci.md": {
-      "kind": "ai_assisted",
-      "note": "Consolidamento CI e misurazioni dei workflow documentati durante lo sviluppo assistito."
+      "note": "Testo editoriale sviluppato con assistenza IA; la tabella delle feature è generata dal tooling ed è conteggiata separatamente."
     }
   },
   "generatedSections": {
