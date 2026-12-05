@@ -204,7 +204,7 @@ const externSource=readFileSync(resolve(root,'docs/mira-doc/externs.mira'),'utf8
 const textComparison=compareSoilText(usageContext.MiraStudioCompiler);
 const textMeasureSource=['js','php'].flatMap(target=>['legacy','extern','native'].flatMap(kind=>{
   const row=textComparison.targets[target][kind];
-  return [['text '+target+' '+kind+' bytes',row.bytes],['text '+target+' '+kind+' total bytes',row.totalBytes],['text '+target+' '+kind+' ns',row.medianNs],['text '+target+' '+kind+' throughput',row.callsPerSecond],['text '+target+' '+kind+' relative',Math.round(row.relativeToNative*100)/100]];
+  return [['text '+target+' '+kind+' bytes',row.bytes],['text '+target+' '+kind+' total bytes',row.totalBytes],['text '+target+' '+kind+' ns',row.medianNs],['text '+target+' '+kind+' throughput',row.callsPerSecond],['text '+target+' '+kind+' relative',Math.round(row.relativeToNative*100)]];
 })).map(([name,value])=>name+' = '+value+';').join('\n')+'\n';
 const externModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/extern-text-measures.mira':textMeasureSource});
 writeFileSync(resolve(externDir,'extern-text-measures.mira'),textMeasureSource);

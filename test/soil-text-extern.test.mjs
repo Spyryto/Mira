@@ -38,6 +38,7 @@ test('trusted Text extern project and published comparison',()=>{
     assert.ok(measures.includes('text '+target+' '+kind+' bytes = '+row.bytes+';'));
     assert.ok(measures.includes('text '+target+' '+kind+' ns = '+row.medianNs+';'));
     assert.ok(measures.includes('text '+target+' '+kind+' total bytes = '+row.totalBytes+';'));
+    assert.ok(measures.includes('text '+target+' '+kind+' relative = '+Math.round(row.relativeToNative*100)+';'));
   }
   assert.ok(report.legacyAdapterBytes.js>0&&report.legacyAdapterBytes.php>0);
   const html=read('dist/studio/docs/externs/index.html');

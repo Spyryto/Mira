@@ -50,12 +50,12 @@ document ([Doc Block]) = [
     ChartBlock: {caption: "PHP: carico al secondo (stima da mediana)", unit: "gruppi/s", points: [
       {label: "Host", value: text php legacy throughput}, {label: "Extern", value: text php extern throughput}, {label: "Nativo", value: text php native throughput}
     ], note: "Valore più alto migliore.", source: "text-comparison.json."},
-    ChartBlock: {caption: "Costo relativo al riferimento nativo JS", unit: "×", points: [
+    ChartBlock: {caption: "Costo relativo al riferimento nativo JS", unit: "% del nativo", points: [
       {label: "Host", value: text js legacy relative}, {label: "Extern", value: text js extern relative}, {label: "Nativo", value: text js native relative}
-    ], note: "1 = riferimento nativo; più vicino a 1 significa minore differenza in questo carico.", source: "text-comparison.json."},
-    ChartBlock: {caption: "Costo relativo al riferimento nativo PHP", unit: "×", points: [
+    ], note: "100% = riferimento nativo; 150% significa un tempo superiore del 50%. Valori arrotondati per il grafico.", source: "text-comparison.json."},
+    ChartBlock: {caption: "Costo relativo al riferimento nativo PHP", unit: "% del nativo", points: [
       {label: "Host", value: text php legacy relative}, {label: "Extern", value: text php extern relative}, {label: "Nativo", value: text php native relative}
-    ], note: "Il riferimento è un programma specifico, non il limite teorico di PHP.", source: "text-comparison.json."},
+    ], note: "100% = riferimento nativo; valori arrotondati. Il riferimento è un programma specifico, non il limite teorico di PHP.", source: "text-comparison.json."},
     ChartBlock: {caption: "Ingombro incluso adapter storico", unit: "byte", points: [
       {label: "JS host", value: text js legacy total bytes}, {label: "JS extern", value: text js extern total bytes}, {label: "JS nativo", value: text js native total bytes},
       {label: "PHP host", value: text php legacy total bytes}, {label: "PHP extern", value: text php extern total bytes}, {label: "PHP nativo", value: text php native total bytes}
