@@ -1,7 +1,7 @@
 # Keyboard policy independent of browser, editor, and host string encoding.
 # Native adapters normalize the selection offsets and character boundaries.
-Keyboard Key :: {label: Text, kind: Text, text: Text};
-Keyboard Layout :: {id: Text, symbols: [Text], letters: [Text], controls: [Keyboard Key]};
+Keyboard Key := {label: Text, kind: Text, text: Text};
+Keyboard Layout := {id: Text, symbols: [Text], letters: [Text], controls: [Keyboard Key]};
 keyboard layout (Keyboard Layout) = {
   id: "mira-v1",
   symbols: [">>", "~", "::", "{", "}", "[", "]", "(", ")", "=", "|", ":", ";", ",", ".", "+", "-", "*", "/", "_", "<", ">", "\"", "?"],
@@ -14,8 +14,8 @@ keyboard layout (Keyboard Layout) = {
     {label: "⌫", kind: "backspace", text: ""}
   ]
 };
-Keyboard Input :: {start: Number, end: Number, previous: Number, next: Number, added: Text, length: Number, allowed: Boolean};
-Keyboard Plan :: {replace: Boolean, from: Number, to: Number, text: Text, start: Number, end: Number};
+Keyboard Input := {start: Number, end: Number, previous: Number, next: Number, added: Text, length: Number, allowed: Boolean};
+Keyboard Plan := {replace: Boolean, from: Number, to: Number, text: Text, start: Number, end: Number};
 keyboard move: cursor (Number) -> Keyboard Plan =
   {replace: false, from: cursor, to: cursor, text: "", start: cursor, end: cursor};
 keyboard unchanged: input (Keyboard Input) -> Keyboard Plan =
