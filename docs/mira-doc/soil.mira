@@ -16,9 +16,13 @@ document ([Doc Block]) = [
       ["valid scalar text:", "Validità Unicode scalare"],
       ["utf8 bytes:", "Dimensione in byte UTF-8"],
       ["characters of:", "Lista dei punti di codice, non grafemi"],
+      ["ascii span:in:", "Lunghezza del prefisso in un insieme ASCII esplicito"],
       ["join text:with:", "Concatenazione nativa"],
       ["fits utf8:within:", "Composizione in Mira: validità e limite"]
     ]},
+    Paragraph: "PR #300: il provider Text Extern riduce il tempo mediano del carico misto da 2,120 a 1,514 µs in JS (−28,6%) e da 17,013 a 11,079 µs in PHP (−34,9%). Sono misure storiche di Text, non di tutta Soil; JS più variabile. I provider mantengono le verifiche Unicode.",
+    RichParagraph: [ExternalLink: {label: "Benchmark storico verificato e grafici", url: "https://spyryto.github.io/Mira-Preview/revisions/pr-300/02ec676400a5f6d8185475d4721f7b0357682008-47545367632/docs/externs/"}],
+    Paragraph: "Nella sezione Native extern della documentazione, il benchmark corrente include anche un riferimento JS/PHP scritto a mano e mostra tempo, throughput, costo relativo e dimensione inclusi gli adapter. Il confronto non costituisce una prova di overhead zero.",
     Code: "fits utf8: value, within: budget =\n  if (valid scalar text: value)\n  then ((utf8 bytes: value) <= budget)\n  else false;"
   ]},
   Section: {id: "storage", heading: "Storage Safe", blocks: [
@@ -28,17 +32,66 @@ document ([Doc Block]) = [
     ChartBlock: {caption: "Primo adapter browser (PR #292)", unit: "righe", points: [
       {label: "Storico JS", value: 43}, {label: "Soil JS", value: 21}
     ], note: "Misura storica di due file; legacy più Safe contro Safe soltanto. Non misura codice complessivo né prestazioni.", source: "PR #292; docs/core-library.md."},
-    Paragraph: "Lesson Import in Studio usa ora i provider Soil su JS e PHP: App.mira non cambia, cambiano i binding e la registrazione delle capability. Namespace, chiave e file restano compatibili. Il laboratorio Storage legacy rimane disponibile.",
+    Paragraph: "Lesson Import in Studio usa ora i provider Soil su JS e PHP: App.mira non cambia, cambiano i binding e la registrazione delle capability. Namespace, chiave e file restano compatibili. Anche il laboratorio Storage di Studio usa Soil Safe. Le API storiche restano disponibili per compatibilità e confronto, ma non sono più utilizzate dalle due demo.",
     ChartBlock: {caption: "Byte di codice emesso — Lesson Import", unit: "byte", points: [
       {label: "JS storico", value: lesson legacy js},
       {label: "JS Soil", value: lesson soil js},
       {label: "PHP storico", value: lesson legacy php},
       {label: "PHP Soil", value: lesson soil php}
     ], note: "Stesso App.mira, compilatore, manifest e tree shaking; cambia solo il binding Storage Safe. Misura del codice emesso UTF-8, esclusi adapter e asset. Non è un benchmark temporale.", source: "Build corrente, data.json: lessonImport."},
+    Paragraph: "La validazione Storage usa ora due span ASCII e il limite in byte, senza costruire una lista di caratteri o invocare un fold per ogni chiave. Il set di caratteri e la policy sono Mira; PHP riusa strspn, JS una scansione semplice. Le guardie sul confine nativo restano.",
+    TableBlock: {caption: "Benchmark Storage Safe — mediane in microsecondi per richiesta o ciclo", headers: ["Ambiente", "Scenario", "Storico (µs)", "Soil (µs)", "Rapporto Soil/storico"], rows: storage benchmark rows},
+    Paragraph: "Sette campioni dopo due warm-up. Node usa una Map in memoria, non localStorage. PHP usa una directory temporanea reale. Chiave invalida: nessun I/O; ciclo valido: scrittura, lettura, rimozione e verifica degli esiti. Sono esclusi compilazione e avvio dei processi. Un rapporto superiore a 1 indica Soil più lento; nessuna soglia temporale in CI. Dati grezzi, revisione, ambiente e limiti in storage-benchmark.json.",
+    TableBlock: {caption: "Risultati storici verificati — PR #305, run 47556041444 (µs)", headers: ["Target", "Scenario", "Storico", "Soil"], rows: [
+      ["JS", "Chiave invalida", "4,249", "1,573"], ["JS", "Breve", "1,870", "4,713"], ["JS", "64 KiB", "122,258", "130,160"],
+      ["PHP", "Chiave invalida", "5,887", "10,473"], ["PHP", "Breve", "298,834", "344,474"], ["PHP", "64 KiB", "368,594", "423,624"]
+    ]},
+    Paragraph: "In quel run le tre varianti Soil avevano 11877 byte JS, 17570 byte PHP, 16 riferimenti agli handler e 6 siti di guardia ciascuna. Le prime specializzazioni non raggiungevano il carico: non attribuire le differenze temporali a quelle modifiche. I match di Storage catturano valori esterni; l'incremento successivo estende l'emissione diretta anche a rami espressione con catture. Il report corrente include SHA-256 per distinguere codice identico da uguale dimensione.",
+    TableBlock: {caption: "Match con catture verificato — run 47561547177 (µs)", headers: ["Target", "Scenario", "Prima match", "Dopo match"], rows: [
+      ["JS", "Chiave invalida", "1,093", "1,154"], ["JS", "Breve", "3,110", "3,111"], ["JS", "64 KiB", "101,330", "101,203"],
+      ["PHP", "Chiave invalida", "7,910", "7,810"], ["PHP", "Breve", "257,646", "260,559"], ["PHP", "64 KiB", "307,437", "302,228"]
+    ]},
+    Paragraph: "CI 5/5 verde: i riferimenti agli handler passano da 16 a zero, le guardie campi restano 6. Byte JS 11877 → 11548, PHP 17570 → 17465. Tempi sostanzialmente simili, nessun guadagno generale dimostrato. Il confronto include ora una quarta variante, prima dell'abbassamento dei blocchi immediati.",
+    TableBlock: {caption: "Prima prova dei blocchi immediati — run 47564466477", headers: ["Target", "Prima (byte)", "Dopo (byte)", "Chiave invalida prima (µs)", "Dopo (µs)", "Ciclo breve prima (µs)", "Dopo (µs)"], rows: [
+      ["JS", "11548", "11544", "2,230", "2,188", "4,833", "4,727"],
+      ["PHP", "17465", "17465", "14,732", "14,753", "374,609", "391,156"]
+    ]},
+    Paragraph: "Studio 4 workflow verdi su 5 complessivi, con un test di shadowing non valido da correggere. Il benchmark è pubblicato ma la revisione non è integrabile. SHA-256 PHP identico: nessuna ottimizzazione nel programma PHP di quel run; le differenze temporali non derivano da questo pass. JS cambia di quattro byte. L'incremento successivo esplicita le copie dei globali catturati in PHP per raggiungere anche Storage.",
+    TableBlock: {caption: "Snapshot PHP dei blocchi — run 47566133523, CI 5/5 verde", headers: ["Target", "Prima (byte)", "Dopo (byte)", "Ciclo breve prima (µs)", "Dopo (µs)"], rows: [
+      ["JS", "11548", "11544", "4,861", "4,793"],
+      ["PHP", "17465", "18019", "370,231", "382,366"]
+    ]},
+    Paragraph: "La cattura PHP tramite copie locali elimina la closure ma aumenta il codice di 554 byte; il vantaggio temporale non è dimostrato. Il pass successivo riguarda gli inoltri esatti, con potatura delle definizioni non più usate.",
+    Paragraph: storage compiler status,
+    TableBlock: {caption: "Storage: confronto controllato delle ottimizzazioni compiler (µs)", headers: ["Ambiente", "Scenario", "Prima proiezioni", "Prima match", "Prima blocchi", "Prima inoltri", "Attuale (Option)"], rows: storage compiler rows},
+    TableBlock: {caption: "Storage: dimensione e siti nel codice generato", headers: ["Target", "Compilatore", "Byte", "Riferimenti handler", "Guardie campi"], rows: storage emitted rows},
+    Paragraph: "Stesso sorgente applicativo, policy storica fissata, altre librerie, adapter, checked e tree shaking. Haxe ricompila quattro varianti sostituendo Compiler, TypeChecker, SourceEmitter e i due emitter di definizioni dalle revisioni fissate; l'ultima usa i file correnti con la medesima policy storica. I contatori descrivono il sorgente emesso, non allocazioni o guardie effettivamente eseguite. Niente confronto fra macchine diverse. Il filesystem può mascherare costi di CPU; la chiave invalida non esegue I/O.",
+    Paragraph: "Policy scalare privata (esperimento, non predefinita): il controllo del testo ha tre esiti nominali, TextAccepted, TextMalformed, TextOversized, rappresentati da 0, 1, 2. Nell'esperimento il percorso interno di read/save usa direttamente la somma scalare esistente. storage text issue continua a restituire Option (Storage Error); read, save e remove mantengono Result e l'ABI tag/value. Nessuna modifica agli adapter, alla validazione o al compilatore.",
+    Code: "StorageTextCheck :: TextAccepted = 0 | TextMalformed = 1 | TextOversized = 2;",
+    TableBlock: {caption: "Stesso compilatore: confronto policy storica e scalare (µs)", headers: ["Ambiente", "Scenario", "Storica", "Scalare"], rows: storage representation rows},
+    Paragraph: "La policy Option è stata ripristinata: la variante scalare viene letta dalla revisione d8de910 soltanto per il benchmark. Le misure del compilatore usano tutte la policy Option. Nuovo scenario testo malformato senza I/O: JS surrogate isolato, PHP UTF-8 invalido. Il controllo della dimensione e il risultato pubblico rimangono invariati. Nessun gate temporale e nessuna garanzia di miglioramento.",
+    TableBlock: {caption: "Risultati verificati della policy scalare — run 47573023047", headers: ["Target", "Scenario", "Option (µs)", "Scalare (µs)"], rows: [
+      ["JS", "Chiave invalida", "1,658", "1,648"], ["JS", "Testo invalido", "0,556", "0,566"], ["JS", "Breve", "4,016", "3,936"], ["JS", "64 KiB", "71,304", "82,114"],
+      ["PHP", "Chiave invalida", "8,994", "9,290"], ["PHP", "Testo invalido", "10,924", "10,948"], ["PHP", "Breve", "108,067", "110,576"], ["PHP", "64 KiB", "181,967", "193,928"]
+    ]},
+    Paragraph: "CI 5/5 verde, ma la policy scalare aumenta i byte JS da 10973 a 11676 e PHP da 17468 a 21446 senza un vantaggio temporale convincente. Decisione: ripristinare Option, conservare l'esperimento e i dati. Non è un limite generale delle varianti scalari.",
+    Paragraph: "Text Extern in Storage: confronto dello stesso programma, policy Option, compilatore e adapter Storage. Il provider alternativo è attivato solo nel progetto di benchmark con allowExterns esplicito; non usa l'adapter Text a runtime. Nessun cambio dei binding dei consumer. Le misure e i test confrontano i risultati pubblici, gli errori e il ciclo I/O.",
+    TableBlock: {caption: "Storage: Text Host e Text Extern (µs)", headers: ["Ambiente", "Scenario", "Host", "Extern"], rows: storage provider rows},
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
   ]},
+  Section: {id: "number", heading: "Soil Number", blocks: [
+    Paragraph: "Primo contratto sperimentale: finite number, safe integer, absolute value, floor of, ceiling of, minimum, maximum e try clamp. Il provider extern riusa le API native; confronti, composizione e policy di clamp restano Mira. Nessun adapter separato e nessuna nuova primitiva.",
+    TableBlock: {caption: "Confine numerico", headers: ["Caso", "Comportamento"], rows: [["NaN, infinito, non Number", "Rifiutato"], ["Intero sicuro", "Da -9007199254740991 a 9007199254740991"], ["PHP int oltre limite sicuro", "Rifiutato al confine"], ["Float finito oltre limite", "Ammesso, non safe integer"], ["Clamp con intervallo invertito", "None"]]},
+    Code: "valid day count: count =\n  (safe integer: count) AND ((absolute value: count) <= 3652058);",
+    Paragraph: "Candidato per Date Safe: il conteggio civile massimo è già definito dal servizio Date. Non è ancora una migrazione del consumer. Round e range restano aperti; il segno di zero e int/float PHP non sono parte del contratto portabile. Nessuna misura temporale ancora disponibile."
+  ]},
+  Section: {id: "date-safe", heading: "Soil Date Safe", blocks: [
+    Paragraph: "Primo consumer sperimentale di Number. Il nuovo provider usa il limite dei giorni civili in Mira e riusa Date Native per costruzione e aritmetica. Il provider storico e i binding dei consumer restano invariati.",
+    Code: "valid day count: count =\n  (safe integer: count) AND ((absolute value: count) <= 3652058);",
+    Paragraph: "Il conteggio invalido non invoca la capability di somma; una data invalida mantiene precedenza sull'errore del conteggio. Sul percorso valido restano i controlli nativi difensivi. Gli esiti Result e la rappresentazione Date sono identici al contratto precedente. I test confrontano entrambi i provider; non abbiamo ancora un benchmark temporale."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
-    Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
+    Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
 ];
 result = render checked document: document;

@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "entry": "App.mira",
+  "moduleRoots": [
+    {
+      "root": "../../lib/common",
+      "include": [
+        "Data",
+        "Services/Date Safe.mira"
+      ]
+    },
+    {
+      "root": "../../lib/date",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    },
+    {
+      "root": "../../lib/number",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    }
+  ],
+  "hosts": [
+    "../../lib/date/host.json"
+  ],
+  "bindings": [
+    "../../lib/date/bindings.json",
+    {
+      "Services / Number": {
+        "provider": "Providers / Number Extern"
+      }
+    }
+  ],
+  "allowExterns": true,
+  "targets": {
+    "js": {
+      "bindings": [
+        {
+          "Services / Date Safe": {
+            "provider": "Providers / Soil Date Safe"
+          }
+        }
+      ]
+    },
+    "php": {
+      "bindings": [
+        {
+          "Services / Date Safe": {
+            "provider": "Providers / Soil Date Safe"
+          }
+        }
+      ]
+    }
+  },
+  "treeShake": true
+}
