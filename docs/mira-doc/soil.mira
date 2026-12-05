@@ -114,6 +114,12 @@ document ([Doc Block]) = [
     FlowBlock: {caption: "Contratto e codec", steps: [{label: "Tipo Mira", detail: "Alias e firme del contratto indipendente."}, {label: "Generatore", detail: "Un solo schema canonico, capability tipizzate e scoped."}, {label: "Provider", detail: "Mira costruisce Result; TypedData riusa le API JSON native."}], note: "Validazione runtime tramite schema, non ancora specializzazione statica. I vecchi decoder restano invariati.", source: "scripts/json-contract.mjs; lib/json/; runtime TypedData."},
     Paragraph: "Limiti invariati: 16 KiB, schema chiuso, profondità 30, Unicode valido, numeri wire portabili, nessuna coercizione. Roundtrip semanticamente equivalente, non necessariamente byte identici. Test di errori, schema discordante, scope e compatibilità decoder-only; nessuna migrazione consumer o misura temporale."
   ]},
+  Section: {id: "json-validation", heading: "Validazione specializzata", blocks: [
+    Paragraph: "Prototipo separato, non ancora adottato nel codec. Il generatore usa lo schema canonico del contratto Lesson Codec per produrre funzioni native specializzate. Non interpreta kind, fields o item a runtime; i nomi dei campi sono costanti. Restano le verifiche di struttura, tipo, Unicode, numeri e liste dense. I sottoalberi di tipo identici condividono una funzione.",
+    TableBlock: {caption: "Validazione in memoria, tempo mediano (µs)", headers: ["Target", "Scenario", "Interpretata", "Specializzata", "Speedup"], rows: json validation rows},
+    TableBlock: {caption: "Dimensione del validatore generato (byte)", headers: ["Target", "Byte"], rows: json validator sizes},
+    Paragraph: "Due warmup e sette campioni, ordine alternato. Stesso schema e stessi valori per entrambe le funzioni. Esclusi parsing, serializzazione, conversione wire e I/O: non è un benchmark del roundtrip JSON. Nessun gate temporale. Il prototipo non modifica TypedData o i binding. Generatore JS di build provvisorio, nessun nuovo Haxe o PHP applicativo. Verificare correttezza e dimensioni prima di adottarlo."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

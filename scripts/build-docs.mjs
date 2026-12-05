@@ -1,5 +1,6 @@
 import {benchmarkSoilStorage} from './benchmark-soil-storage.mjs';
 import {storageCompilerBaselines} from './storage-compiler-baselines.mjs';
+import {benchmarkSoilJson} from './benchmark-soil-json.mjs';
 import {compareSoilText} from './benchmark-soil-text.mjs';
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
@@ -210,7 +211,14 @@ for(const [target,data] of Object.entries(storageBenchmark.targets)){
   emittedRows.push([target.toUpperCase(),kind==='soil'?'Option / Text Host':kind==='soilScalarExperimental'?'Scalare sperimentale':kind==='soilExtern'?'Option / Text Extern':kind==='soilBeforeFields'?'Prima delle proiezioni':kind==='soilBeforeMatch'?'Prima del match':kind==='soilBeforeBlocks'?'Prima dei blocchi':'Prima degli inoltri',row?String(row.bytes):'n.d.',row?String(row.handlerReferences):'n.d.',row?String(row.fieldGuardSites):'n.d.']);
  }
 }
-const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\nstorage compiler rows = '+JSON.stringify(comparisonRows)+';\nstorage emitted rows = '+JSON.stringify(emittedRows)+';\nstorage representation rows = '+JSON.stringify(representationRows)+';\nstorage provider rows = '+JSON.stringify(providerRows)+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
+const jsonValidation=benchmarkSoilJson(usageContext.MiraStudioCompiler);
+const jsonRows=[];
+for(const [target,scenarios] of Object.entries(jsonValidation.report.targets))for(const s of jsonValidation.report.workloads){
+ const row=scenarios[s.id];
+ jsonRows.push([target.toUpperCase(),s.label,(row.interpreted.medianNs/1000).toFixed(3),(row.specialized.medianNs/1000).toFixed(3),(row.interpreted.medianNs/row.specialized.medianNs).toFixed(2)+'x']);
+}
+const jsonSizes=[['JS',String(jsonValidation.report.generated.jsBytes)],['PHP',String(jsonValidation.report.generated.phpBytes)]];
+const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\nstorage compiler rows = '+JSON.stringify(comparisonRows)+';\nstorage emitted rows = '+JSON.stringify(emittedRows)+';\nstorage representation rows = '+JSON.stringify(representationRows)+';\nstorage provider rows = '+JSON.stringify(providerRows)+';\njson validation rows = '+JSON.stringify(jsonRows)+';\njson validator sizes = '+JSON.stringify(jsonSizes)+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
 const soilModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/soil-measures.mira':measureSource});
 const soilJs=usageContext.MiraStudioCompiler.compile(soilSource,'js',docStaticManifest,false,soilModules,true);
 const soilPhp=usageContext.MiraStudioCompiler.compile(soilSource,'php',docStaticManifest,false,soilModules,true);
@@ -221,9 +229,12 @@ const soilFiles=['lib/common/Data/Soil Storage Policy.mira','lib/storage/Provide
 const soilData={schemaVersion:1,scope:'Selected handwritten sources, including legacy PHP implementation; not whole-library totals',files:soilFiles.map(path=>({path,lines:readFileSync(resolve(root,path),'utf8').trimEnd().split('\n').length})),performance:storageBenchmark.status,lessonImport:lessonComparison};
 writeFileSync(resolve(soilDir,'data.json'),JSON.stringify(soilData,null,2)+'\n');
 writeFileSync(resolve(soilDir,'storage-benchmark.json'),JSON.stringify(storageBenchmark,null,2)+'\n');
+writeFileSync(resolve(soilDir,'json-validation.json'),JSON.stringify(jsonValidation.report,null,2)+'\n');
+writeFileSync(resolve(soilDir,'json-validator.mjs'),jsonValidation.generated.js);
+writeFileSync(resolve(soilDir,'json-validator.php'),jsonValidation.generated.php);
 writeFileSync(resolve(soilDir,'soil.mira'),soilSource);
 writeFileSync(resolve(soilDir,'soil-measures.mira'),measureSource);
-writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('soil-measures.mira','Dati Mira della build')+' · '+link('data.json','Misure JSON')+' · '+link('storage-benchmark.json','Benchmark Storage JSON')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('soil-measures.mira','Dati Mira della build')+' · '+link('data.json','Misure JSON')+' · '+link('storage-benchmark.json','Benchmark Storage JSON')+' · '+link('json-validation.json','Benchmark JSON')+' · '+link('json-validator.mjs','Validatore JS generato')+' · '+link('json-validator.php','Validatore PHP generato')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
 writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 
 // Native extern documentation is static: no untrusted native code is run.
@@ -271,7 +282,7 @@ console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.leng
  // placeholder before packaging, and both forms are valid offline assets.
 writeFileSync(resolve(docSpecimen,'island-benchmark.json'),JSON.stringify({schemaVersion:1,status:'not-measured',reason:'Run scripts/benchmark-doc-islands.mjs after building Studio.'},null,2)+'\n');
 export const docOfflineAssets=[
- 'index.html','index.json','style.css','offline.js','externs/index.html','externs/data.json','externs/externs.mira','externs/text-comparison.json','externs/extern-text-measures.mira','soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira','soil/storage-benchmark.json',
+ 'index.html','index.json','style.css','offline.js','externs/index.html','externs/data.json','externs/externs.mira','externs/text-comparison.json','externs/extern-text-measures.mira','soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira','soil/storage-benchmark.json','soil/json-validation.json','soil/json-validator.mjs','soil/json-validator.php',
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
