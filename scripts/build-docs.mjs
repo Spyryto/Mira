@@ -1,4 +1,5 @@
 import {benchmarkSoilStorage} from './benchmark-soil-storage.mjs';
+import {storageCompilerBaselines} from './storage-compiler-baselines.mjs';
 import {compareSoilText} from './benchmark-soil-text.mjs';
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
@@ -183,7 +184,8 @@ const soilSource=readFileSync(resolve(root,'docs/mira-doc/soil.mira'),'utf8');
 const lessonComparison=JSON.parse(readFileSync(resolve(root,'dist/lesson-storage-comparison.json'),'utf8'));
 const measureLines=[['lesson legacy js',lessonComparison.targets.js.legacyBytes],['lesson soil js',lessonComparison.targets.js.soilBytes],['lesson legacy php',lessonComparison.targets.php.legacyBytes],['lesson soil php',lessonComparison.targets.php.soilBytes]];
 if(measureLines.some(([,n])=>!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error('Invalid Soil source measure');
-const storageBenchmark=benchmarkSoilStorage(usageContext.MiraStudioCompiler);
+const compilerBaselines=storageCompilerBaselines();
+const storageBenchmark=benchmarkSoilStorage(usageContext.MiraStudioCompiler,compilerBaselines);
 const benchmarkRows=[];
 for(const [target,data] of Object.entries(storageBenchmark.targets)){
  for(const scenario of storageBenchmark.workload.scenarios){
@@ -226,11 +228,15 @@ writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 const externDir=resolve(dest,'externs');
 mkdirSync(externDir,{recursive:true});
 const externSource=readFileSync(resolve(root,'docs/mira-doc/externs.mira'),'utf8');
-const textComparison=compareSoilText(usageContext.MiraStudioCompiler);
+const textComparison=compareSoilText(usageContext.MiraStudioCompiler,compilerBaselines.textCompiler,compilerBaselines.textRef);
+const compositionRows=['js','php'].map(target=>{
+  const rows=textComparison.targets[target],before=rows.externBeforeComposition,after=rows.extern;
+  return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.compositionWrappers.length):'n.d.',after.compositionWrappers?String(after.compositionWrappers.length):'n.d.'];
+});
 const textMeasureSource=['js','php'].flatMap(target=>['legacy','extern','native'].flatMap(kind=>{
   const row=textComparison.targets[target][kind];
   return [['text '+target+' '+kind+' bytes',row.bytes],['text '+target+' '+kind+' total bytes',row.totalBytes],['text '+target+' '+kind+' ns',row.medianNs],['text '+target+' '+kind+' throughput',row.callsPerSecond],['text '+target+' '+kind+' relative',Math.round(row.relativeToNative*100)]];
-})).map(([name,value])=>name+' = '+value+';').join('\n')+'\n';
+})).map(([name,value])=>name+' = '+value+';').join('\n')+'\ntext composition rows = '+JSON.stringify(compositionRows)+';\n';
 const externModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/extern-text-measures.mira':textMeasureSource});
 writeFileSync(resolve(externDir,'extern-text-measures.mira'),textMeasureSource);
 writeFileSync(resolve(externDir,'text-comparison.json'),JSON.stringify(textComparison,null,2)+'\n');

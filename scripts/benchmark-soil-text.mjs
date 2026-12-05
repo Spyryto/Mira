@@ -11,26 +11,28 @@ const read=p=>readFileSync(resolve(root,p),'utf8');
 const name='__miraModule_v_417070202F20726573756C74';
 const inputs=['Caffè 🎸','abc','','é🎸','Caffè 🎸🎸'];
 const warmups=2,samples=7,iterations=10000;
-const kinds=['legacy','extern','native'];
-const order=i=>[kinds[i%3],kinds[(i+1)%3],kinds[(i+2)%3]];
+
 const median=a=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)];
-export function compareSoilText(compiler){
+export function compareSoilText(compiler,beforeCompiler=null,beforeRef=null){
   const project=loadProject(resolve(root,'examples/soil-text-extern/mira.project.json'));
   const external=buildProject(compiler,project);
   const binding={'Services / Text':{provider:'Providers / Text Native'}};
   const legacy=buildProject(compiler,{...project,allowExterns:false,hosts:[JSON.parse(read('lib/text/host.json'))],targets:{js:[binding],php:[binding]}});
   const programs={legacy,extern:external,native:{js:read('scripts/soil-text-native.js'),php:read('scripts/soil-text-native.php')}};
+  if(beforeCompiler)programs.externBeforeComposition=buildProject(beforeCompiler,project);
+  const kinds=Object.keys(programs);
+  const order=i=>kinds.map((_,j)=>kinds[(i+j)%kinds.length]);
   const expected=inputs.map(value=>({points:Array.from(value).length,bytes:Buffer.byteLength(value),contains:value.includes('🎸'),starts:value.startsWith('Caffè'),ends:value.endsWith('🎸'),chars:Array.from(value),joined:value+'-ok',fits:true}));
-  const result={schemaVersion:2,scope:'Checked Text contract; same Mira app for host and extern, handwritten equivalent native reference; bytes exclude external adapters; mixed Text call (8 operations), no timing gates',environment:{node:process.version,platform:platform(),arch:arch(),cpu:cpus()[0]?.model??null,revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,legacyAdapterBytes:{js:Buffer.byteLength(read('lib/text/text-host.js')),php:Buffer.byteLength(read('lib/text/text-host.php'))},targets:{}};
+  const result={schemaVersion:2,scope:'Checked Text contract; same Mira app for host and extern, handwritten equivalent native reference; bytes exclude external adapters; mixed Text call (8 operations), no timing gates',environment:{node:process.version,platform:platform(),arch:arch(),cpu:cpus()[0]?.model??null,revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,compositionComparison:{status:beforeCompiler?'measured':'unavailable',ref:beforeRef},legacyAdapterBytes:{js:Buffer.byteLength(read('lib/text/text-host.js')),php:Buffer.byteLength(read('lib/text/text-host.php'))},targets:{}};
   // Load the historical adapter and both generated programs in the same JS realm.
   // Avoid both cross-realm array prototypes in assertions and an asymmetric VM boundary in timings.
   const jsCtx={};new Function('globalThis','TextEncoder',read('lib/text/text-host.js'))(jsCtx,TextEncoder);
   const fns={};
   for(const [kind,d] of Object.entries(programs)){
-    if(kind==='extern')assert.ok(!d.js.includes('__miraHost')&&!d.php.includes('__miraHost'));
+    if(kind.startsWith('extern'))assert.ok(!d.js.includes('__miraHost')&&!d.php.includes('__miraHost'));
     const fn=kind==='legacy'
       ? new Function('__miraHost',d.js+'\nreturn '+name+';')(jsCtx.MiraTextHost)
-      : kind==='extern' ? new Function(d.js+'\nreturn '+name+';')() : new Function(d.js)();
+      : kind.startsWith('extern') ? new Function(d.js+'\nreturn '+name+';')() : new Function(d.js)();
     assert.deepEqual(inputs.map(v=>fn.run(v)),expected);
     assert.equal(fn.valid('\uD800'),false);
     assert.throws(()=>fn.bytes('\uD800'),/valid Unicode Text/);
@@ -43,7 +45,7 @@ export function compareSoilText(compiler){
     assert.equal(fn.run('é'.repeat(32)).fits,true);
     fns[kind]=fn.run;
   }
-  const times={legacy:[],extern:[],native:[]};
+  const times=Object.fromEntries(kinds.map(kind=>[kind,[]]));
   const checksum=iterations/inputs.length*expected.reduce((n,v)=>n+v.bytes,0);
   for(let i=0;i<warmups+samples;i++)for(const kind of order(i)){
     const fn=fns[kind],start=process.hrtime.bigint();let sum=0;
@@ -59,7 +61,7 @@ export function compareSoilText(compiler){
     writeFileSync(runner,read('scripts/benchmark-soil-text.php'));
     const paths={};
     for(const [kind,d] of Object.entries(programs)){paths[kind]=resolve(temp,kind+'.php');writeFileSync(paths[kind],d.php);}
-    const phpTimes={legacy:[],extern:[],native:[]};
+    const phpTimes=Object.fromEntries(kinds.map(kind=>[kind,[]]));
     for(let i=0;i<samples;i++)for(const kind of order(i)){
       const p=spawnSync('php',[runner,paths[kind],resolve(root,'lib/text/text-host.php'),kind,JSON.stringify(inputs),String(iterations),String(warmups)],{encoding:'utf8',timeout:30000});
       assert.equal(p.status,0,p.stderr||String(p.error??''));
@@ -70,10 +72,17 @@ export function compareSoilText(compiler){
   }finally{rmSync(temp,{recursive:true,force:true});}
   for(const [target,rows] of Object.entries(result.targets)){
     rows.legacy.totalBytes=rows.legacy.bytes+result.legacyAdapterBytes[target];
-    for(const kind of ['extern','native'])rows[kind].totalBytes=rows[kind].bytes;
+    for(const kind of kinds)if(kind!=='legacy')rows[kind].totalBytes=rows[kind].bytes;
     for(const kind of kinds){rows[kind].relativeToNative=rows[kind].medianNs/rows.native.medianNs;rows[kind].callsPerSecond=Math.round(1e9/rows[kind].medianNs);}
     rows.extern.timeSavedPercent=100*(1-rows.extern.medianNs/rows.legacy.medianNs);
     rows.extern.speedup=rows.legacy.medianNs/rows.extern.medianNs;
+    if(beforeCompiler){
+      const marker=selector=>'__miraModule_s_'+Buffer.from('Providers / Text Extern / '+selector).toString('hex').toUpperCase();
+      rows.extern.compositionWrappers=['code points','characters of','utf8 bytes'].filter(s=>programs.extern[target].includes(marker(s)));
+      rows.externBeforeComposition.compositionWrappers=['code points','characters of','utf8 bytes'].filter(s=>programs.externBeforeComposition[target].includes(marker(s)));
+      assert.deepEqual(rows.extern.compositionWrappers,[],'Text composition wrappers must be eliminated');
+      assert.equal(rows.externBeforeComposition.compositionWrappers.length,3,'Historical baseline must retain all three wrappers');
+    }
   }
   return result;
 }

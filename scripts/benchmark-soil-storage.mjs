@@ -112,8 +112,7 @@ function phpSamples(programs,dir,kinds){
 }
 
 const rotate=(kinds,i)=>kinds.map((_,j)=>kinds[(i+j)%kinds.length]);
-export function benchmarkSoilStorage(compiler){
-  const baselines=storageCompilerBaselines();
+export function benchmarkSoilStorage(compiler,baselines=storageCompilerBaselines()){
   const programs=compiled(compiler,baselines);
   const kinds=Object.keys(programs);
   const runners=Object.fromEntries(kinds.map(k=>[k,jsRunner(programs[k].js,k)]));

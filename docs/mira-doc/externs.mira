@@ -91,6 +91,12 @@ document ([Doc Block]) = [
     Code: "utf8 bytes: value = native utf8 bytes value;",
     Paragraph: "Solo letterali e nomi lessicali già disponibili senza guardie possono essere passati direttamente. Le chiamate con argomenti calcolati, globali, proiezioni e section conservano gli inoltri. Le catene cicliche sono escluse. Le definizioni non più raggiungibili vengono eliminate dal tree shaker. Gli adapter e la validazione nativa non cambiano. La prima CI aveva evidenziato che i callable host, rappresentati come Apply(HostRef), non erano riconosciuti: per Soil Storage gli hash JS erano identici. La forma è ora trattata separatamente dai selettori host; la CI verifica entrambi i casi e il binding privato al provider."
   ]},
+  Section: {id: "extern-composition", heading: "Composizioni di extern: prima e dopo", blocks: [
+    Paragraph: "Gli inoltri host e callable sono stati verificati con CI 5/5 verde nella revisione 89b654b. Il passo successivo elimina funzioni importate unarie della forma outer(inner(x)), soltanto se entrambi i selettori risolti sono extern e non ci sono guardie intermedie da preservare. Il parametro compare una volta; argomenti con effetti, globali e section mantengono il wrapper.",
+    Code: "utf8 bytes: value = raw bytes: (checked scalar: value);",
+    TableBlock: {caption: "Stesso Soil Text Extern, confronto controllato del pass (µs)", headers: ["Target", "Byte prima", "Byte dopo", "Tempo prima", "Tempo dopo", "Wrapper prima", "Wrapper dopo"], rows: text composition rows},
+    Paragraph: "Il baseline usa la revisione 89b654b del compilatore; stessa libreria, progetto checked, Haxe, runner e campioni. Se la storia Git non è disponibile il baseline è indicato come n.d. Entrambe le funzioni native rimangono: la validazione Unicode non viene inlined o cancellata. Non si analizza il testo nativo, non si fa sostituzione di stringhe. I contatori riguardano le tre funzioni code points, characters of e utf8 bytes. I campioni originali sono in text-comparison.json."
+  ]},
   Section: {id: "next", heading: "Da consolidare", blocks: [
     Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
   ]}

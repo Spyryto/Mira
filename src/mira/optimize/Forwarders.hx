@@ -8,6 +8,11 @@ import mira.types.NumericGuard;
 import mira.types.ScalarComparison;
 import mira.types.NativeVariants.NativeCase;
 
+private typedef Composition = {
+    final outer:String;
+    final inner:String;
+}
+
 private typedef Forward = {
     final selector:String;
     final host:Bool;
@@ -22,6 +27,9 @@ class Forwarders {
         comparisons:ObjectMap<Dynamic,ScalarComparison>,matches:ObjectMap<Dynamic,Array<NativeCase>>,
         presence:ObjectMap<Dynamic,Bool>):Void {
         final forwards = new Map<String,Forward>();
+        final compositions = new Map<String,Composition>();
+        final externs = new Map<String,Bool>();
+        for (d in program) if (d.isExtern()) externs.set(d.selector(),true);
         for (d in program) {
             if (!d.isFunction() || d.origin.file == null || d.modulePath == null ||
                 d.isAbstractContract || d.isExtern() || d.guiPrimitive || d.scalarValue != null ||
@@ -40,6 +48,18 @@ class Forwarders {
                 default: null;
             };
             if (candidate != null) forwards.set(d.selector(),candidate);
+            else if (d.parameters.length == 1) switch (d.body) {
+                // A two-call template, not arbitrary substitution. Both callees
+                // are resolved, named extern functions, and the parameter is
+                // used once. Never move a host lookup ahead of a validation.
+                case Call(outer,[nested]) if (externs.exists(outer) && !guards.exists(nested)):
+                    switch (nested) {
+                        case Call(inner,args) if (externs.exists(inner) && exact(args,d.parameters,guards)):
+                            compositions.set(d.selector(),{outer:outer,inner:inner});
+                        default:
+                    }
+                default:
+            }
         }
         // Collapse chains only if they terminate; recursive forwarding is
         // not an optimization opportunity. Every intermediate was checked.
@@ -56,8 +76,8 @@ class Forwarders {
             }
             if (!cycle) resolved.set(selector,next);
         }
-        if (!resolved.keys().hasNext()) return;
-        final pass = new ForwarderPass(resolved,guards,comparisons,matches,presence);
+        if (!resolved.keys().hasNext() && !compositions.keys().hasNext()) return;
+        final pass = new ForwarderPass(resolved,compositions,guards,comparisons,matches,presence);
         for (d in program) {
             if (d.body == null || d.isExtern() || d.isAbstractContract || d.guiPrimitive || d.scalarValue != null) continue;
             d.body = pass.walk(d.body,d.parameters);
@@ -79,13 +99,15 @@ class Forwarders {
 
 private class ForwarderPass {
     final forwards:Map<String,Forward>;
+    final compositions:Map<String,Composition>;
     final guards:ObjectMap<Dynamic,NumericGuard>;
     final comparisons:ObjectMap<Dynamic,ScalarComparison>;
     final matches:ObjectMap<Dynamic,Array<NativeCase>>;
     final presence:ObjectMap<Dynamic,Bool>;
 
-    public function new(forwards,guards,comparisons,matches,presence) {
+    public function new(forwards,compositions,guards,comparisons,matches,presence) {
         this.forwards = forwards;
+        this.compositions = compositions;
         this.guards = guards;
         this.comparisons = comparisons;
         this.matches = matches;
@@ -119,7 +141,12 @@ private class ForwarderPass {
                 if (forwarded != null && !Lambda.exists(args,a -> !stable(a,locals)))
                     forwarded.callable ? Apply(HostRef(forwarded.selector),rewritten[0]) :
                         forwarded.host ? HostCall(forwarded.selector,rewritten) : Call(forwarded.selector,rewritten);
-                else Call(selector,rewritten);
+                else {
+                    final composition = compositions.get(selector);
+                    if (composition != null && args.length == 1 && stable(args[0],locals))
+                        Call(composition.outer,[Call(composition.inner,rewritten)]);
+                    else Call(selector,rewritten);
+                }
             case HostCall(selector,args): HostCall(selector,ws(args));
             case Section(selector,args): Section(selector,ws(args));
             case HostSection(selector,args): HostSection(selector,ws(args));

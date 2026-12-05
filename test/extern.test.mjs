@@ -74,3 +74,38 @@ test('extern preserves ordinary definitions and mixes target forms',()=>{
   const out=bridge.compile(ordinary,'js',null,false,null,true);
   assert.equal(out.ok,true,out.message);assert.equal(runInNewContext(out.output+'\nresult',{}),18);
 });
+
+
+test('checked tree shaking inlines two named extern calls without removing validation or duplicating effects',()=>{
+  const modules=JSON.stringify({'Providers / Native Demo':`module Providers / Native Demo;
+interface measure: :: (Number) -> Number;
+implementation
+checked: n (Number) -> Number = extern {
+  JS body: """if (n < 0) throw new Error('negative'); return n;""",
+  PHP body: """if ($n < 0) throw new \RuntimeException('negative'); return $n;"""
+};
+raw: n (Number) -> Number = extern {
+  JS expression: """n * 2""", PHP expression: """$n * 2"""
+};
+measure: n = raw: (checked: n);
+`});
+  const host=JSON.stringify({allowExterns:true,callables:['probe'],types:{probe:{parameters:['Number'],result:'Number'}}});
+  const name='__miraModule_v_417070202F20726573756C74';
+  const symbol=selector=>'__miraModule_s_'+Buffer.from('Providers / Native Demo / '+selector).toString('hex').toUpperCase();
+  const src='module App; interface result; import Providers / Native Demo {measure: ;}; implementation result = {run: {n | measure: n}};';
+  for(const target of ['js','php']){
+    for(const shake of [false,true]){
+      const out=bridge.compile(src,target,host,false,modules,true,shake);
+      assert.equal(out.ok,true,out.message);
+      assert.equal(out.output.includes(symbol('measure')),!shake);
+      for(const selector of ['checked','raw'])assert.ok(out.output.includes(symbol(selector)));
+      const run=arg=>target==='js'?spawnSync('node',['-e',out.output+'\nconsole.log('+name+'.run('+arg+'));'],{encoding:'utf8'}):spawnSync('php',['-r',out.output.replace(/^<\?php/,'')+'\necho $'+name+'["run"]('+arg+');'],{encoding:'utf8'});
+      const good=run(4);assert.equal(good.status,0,good.stderr);assert.equal(good.stdout.trim(),'8');
+      const bad=run(-1);assert.notEqual(bad.status,0);assert.match(bad.stderr,/negative/);
+    }
+    const effect=bridge.compile('module App; interface result; import Providers / Native Demo {measure: ;}; implementation result = measure: (probe 4);',target,host,false,modules,true,true);
+    assert.equal(effect.ok,true,effect.message);assert.ok(effect.output.includes(symbol('measure')));
+    const section=bridge.compile('module App; interface result; import Providers / Native Demo {measure: ;}; implementation result = measure: _;',target,host,false,modules,true,true);
+    assert.equal(section.ok,true,section.message);assert.ok(section.output.includes(symbol('measure')));
+  }
+});
