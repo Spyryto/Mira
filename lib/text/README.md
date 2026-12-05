@@ -30,3 +30,14 @@ vuoto sempre vero. Nessuna segmentazione in grafemi. I due adapter
 rifiutano input non stringa e Unicode malformato. Queste sono verifiche
 al confine host, non un invariante globale di Text. PHP richiede PHP 8
 e PCRE standard, non mbstring. Il ritorno del conteggio è Number.
+
+## Mira Core — primitive testuali per Storage
+
+| Selettore | Semantica |
+| --- | --- |
+| valid scalar text: | Verifica Unicode scalare, senza normalizzazione |
+| utf8 bytes: | Numero di byte UTF-8, rifiuta testo malformato |
+| join text:with: | Concatenazione di una lista di Text con separatore (lista vuota: testo vuoto) |
+| fits utf8:within: | Text valido e dimensione UTF-8 non superiore al budget Number |
+
+Le prime tre operazioni riusano API native; la quarta è una normale funzione Mira che compone le prime due. Il limite è inclusivo e viene confrontato come Number, senza arrotondamento; non definisce da solo una policy Storage. La validazione rifiuta surrogate isolate in JS e UTF-8 invalido in PHP; gli input esterni restano non fidati. JS usa TextEncoder, PHP strlen sul testo verificato. PHP richiede almeno 8.1 per array_is_list nel join. Nessun nuovo builtin o sintassi; provider e manifest esistenti estesi. Le vecchie firme rimangono invariate. La migrazione di Storage, inclusi namespace, grammatica delle chiavi ed errori I/O, è un incremento successivo.

@@ -1,8 +1,9 @@
 <?php
 declare(strict_types=1);
 // Validate Unicode scalar text at the host boundary, without mbstring.
-$text = static function ($value): string {
-    if (!is_string($value) || preg_match('//u', $value) !== 1) {
+$valid = static fn($value): bool => is_string($value) && preg_match('//u', $value) === 1;
+$text = static function ($value) use ($valid): string {
+    if (!$valid($value)) {
         throw new InvalidArgumentException('Expected valid Unicode Text');
     }
     return $value;
@@ -16,4 +17,12 @@ return [
     'native contains:in:' => static fn($needle, $value): bool => str_contains($text($value), $text($needle)),
     'native starts with:in:' => static fn($prefix, $value): bool => str_starts_with($text($value), $text($prefix)),
     'native ends with:in:' => static fn($suffix, $value): bool => str_ends_with($text($value), $text($suffix)),
+    'native valid scalar text' => $valid,
+    'native utf8 bytes' => static fn($value): int => strlen($text($value)),
+    'native join text:with:' => static function ($parts, $separator) use ($text): string {
+        if (!is_array($parts) || !array_is_list($parts)) throw new InvalidArgumentException('Expected list of Text');
+        $delimiter = $text($separator);
+        foreach ($parts as $part) $text($part);
+        return implode($delimiter, $parts);
+    },
 ];
