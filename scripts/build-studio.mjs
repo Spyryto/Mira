@@ -240,7 +240,7 @@ copyFileSync(resolve(root,'lib/json/json-host.js'),resolve(destination,'json-hos
 const storageProject=loadProject(resolve(root,'examples/soil-storage/mira.project.json'));
 const storageData=buildProject(context.MiraStudioCompiler,{...storageProject,source:readFileSync(resolve(root,'lib/storage/Safe.mira'),'utf8')});
 writeFileSync(resolve(destination,'storage-module-data.js'),'globalThis.MiraStorageModuleData = '+JSON.stringify(storageData)+';\n');
-writeFileSync(resolve(destination,'storage-module-program.js'),'globalThis.MiraStorageProgram = function(__miraHost){\n'+storageJS.output+'\nreturn __miraModule_v_417070202F20726573756C74;\n};\n');
+writeFileSync(resolve(destination,'storage-module-program.js'),'globalThis.MiraStorageProgram = function(__miraHost){\n'+storageData.js+'\nreturn __miraModule_v_417070202F20726573756C74;\n};\n');
 copyFileSync(resolve(root,'lib/storage/storage-host.js'),resolve(destination,'storage-host.js'));
 const httpFile=path=>readFileSync(resolve(root,'lib/http',path),'utf8');
 const httpData={source:httpFile('App.mira'),modules:JSON.stringify({'Services / Http':httpFile('Services/Http.mira')})};
