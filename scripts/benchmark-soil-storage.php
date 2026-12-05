@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require $argv[1];
-$GLOBALS['__miraHost'] = (require $argv[2]) + ($argv[5] === 'soil'
+$GLOBALS['__miraHost'] = ($argv[5] === 'soilExtern' ? [] : (require $argv[2])) + ($argv[5] !== 'legacy'
     ? \Mira\Storage\soilFiles($argv[4]) : \Mira\Storage\files($argv[4]));
 require $argv[3];
 $p = $__miraModule_v_417070202F20726573756C74;

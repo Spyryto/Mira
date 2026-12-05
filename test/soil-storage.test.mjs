@@ -47,8 +47,8 @@ test('Soil Storage: checked browser and filesystem adapters share policy',()=>{
   assert.equal(ctx.MiraStudioCompiler.check(project.source+'\nleak = soil raw read "note";',d.host,d.modules,d.jsBindings).ok,false);
   const leak=project.source.replace('storage text issue: ;','storage text issue: ; check storage text: ;');
   assert.equal(ctx.MiraStudioCompiler.check(leak,d.host,d.modules,d.jsBindings).ok,false);
-  assert.match(d.js,/__miraMatchValue === 0/);
-  assert.match(d.php,/\$__miraMatchValue === 0/);
+  assert.doesNotMatch(d.js,/__miraMatchValue === 0/);
+  assert.doesNotMatch(d.php,/\$__miraMatchValue === 0/);
   const dir=mkdtempSync(resolve(tmpdir(),'mira-soil-storage-')),outside=dir+'-outside';
   try{
     writeFileSync(outside,'untouched');symlinkSync(outside,resolve(dir,'broken.txt'));
@@ -83,6 +83,8 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
   assert.equal(report.workload.repetitions,7);
   const c=report.compilerComparison;
   assert.ok(report.workload.scenarios.some(s=>s.id==='invalidText'));
+  assert.equal(report.textProviderComparison.status,'measured');
+  assert.ok(c.variants.includes('soilExtern'));
   assert.ok(['measured','unavailable'].includes(report.representationComparison.status));
   if(process.env.MIRA_REQUIRE_STORAGE_BASELINES==='true')assert.equal(report.representationComparison.status,'measured');
   assert.ok(['measured','unavailable'].includes(c.status));
@@ -108,10 +110,10 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
     }
   }
   if(c.status==='measured')for(const target of ['js','php']){
-    const rows=c.emitted[target],baseline=rows.soilBeforeRepresentation;
+    const rows=c.emitted[target],baseline=rows.soil;
     assert.ok(baseline);
-    assert.notEqual(rows.soil.sha256,baseline.sha256);
-    assert.equal(rows.soil.fieldGuardSites,baseline.fieldGuardSites);
+    assert.notEqual(rows.soilScalarExperimental.sha256,baseline.sha256);
+    assert.equal(rows.soilScalarExperimental.fieldGuardSites,baseline.fieldGuardSites);
     // Real dogfood: the captured-handler optimization must reach Storage.
     assert.ok(baseline.handlerReferences<rows.soilBeforeMatch.handlerReferences,JSON.stringify(rows));
     assert.notEqual(baseline.sha256,rows.soilBeforeMatch.sha256);
@@ -126,4 +128,29 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
   assert.match(page,/confronto controllato delle ottimizzazioni compiler/);
   assert.match(page,/storage-benchmark.json/);
   assert.match(page,/Policy scalare privata/);
+  assert.match(page,/Text Extern in Storage/);
+});
+
+
+test('Storage with Text Extern needs only Storage capabilities and retains public outcomes',()=>{
+  const ctx={TextEncoder};
+  for(const path of ['dist/studio/compiler.js','lib/storage/soil-storage-host.js'])
+    runInNewContext(read(path),ctx);
+  const project=loadProject(resolve(root,'examples/soil-storage/mira.project.json'));
+  const d=buildProject(ctx.MiraStudioCompiler,{...project,allowExterns:true,shared:[{'Services / Text':{provider:'Providers / Text Extern'}}]});
+  const name='__miraModule_v_417070202F20726573756C74';
+  const map=new Map();let writes=0,reads=0;
+  const storage={getItem:k=>{reads++;return map.get(k)??null;},setItem:(k,v)=>{writes++;map.set(k,v);},removeItem:k=>map.delete(k)};
+  const p=new Function('__miraHost',d.js+'\nreturn '+name+';')(ctx.MiraSoilStorageHost.browser(storage,'extern'));
+  const ok=value=>({tag:'Ok',value}),err=tag=>({tag:'Err',value:{tag}}),some=value=>({tag:'Some',value}),none={tag:'None'};
+  const expected=[ok(none),ok(true),ok(some('')),err('InvalidKey'),err('InvalidText'),err('ValueTooLarge'),ok(true),ok(some('é🎸')),ok(true),ok(none)];
+  assert.deepEqual(JSON.parse(JSON.stringify([p.read('a'),p.save('','a'),p.read('a'),p.save('\uD800','../x'),p.save('\uD800','a'),p.save('x'.repeat(65537),'a'),p.save('é🎸','a'),p.read('a'),p.remove('a'),p.read('a')])),expected);
+  assert.equal(writes,2);assert.equal(reads,4);
+  const dir=mkdtempSync(resolve(tmpdir(),'soil-storage-extern-'));
+  try{
+    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];$GLOBALS["__miraHost"]=\\Mira\\Storage\\soilFiles($argv[2]);')+
+      '\n$p=$'+name+';echo json_encode([$p["read"]("a"),$p["save"]("","a"),$p["read"]("a"),$p["save"]("\\xFF","../x"),$p["save"]("\\xFF","a"),$p["save"](str_repeat("x",65537),"a"),$p["save"]("é🎸","a"),$p["read"]("a"),$p["remove"]("a"),$p["read"]("a")],JSON_THROW_ON_ERROR);';
+    const r=spawnSync('php',['-r',code,resolve(root,'lib/storage/storage-host.php'),dir],{encoding:'utf8'});
+    assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),expected);
+  }finally{rmSync(dir,{recursive:true,force:true});}
 });

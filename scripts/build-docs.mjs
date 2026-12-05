@@ -196,20 +196,21 @@ for(const [target,data] of Object.entries(storageBenchmark.targets)){
    row&&row.legacy.medianNs>0?(row.soil.medianNs/row.legacy.medianNs).toFixed(2)+'x':'n.d.']);
  }
 }
-const comparisonRows=[],emittedRows=[],representationRows=[];
+const comparisonRows=[],emittedRows=[],representationRows=[],providerRows=[];
 for(const [target,data] of Object.entries(storageBenchmark.targets)){
  for(const scenario of storageBenchmark.workload.scenarios){
   const row=data.scenarios?.[scenario.id];
   const fmt=k=>row?.[k]?(row[k].medianNs/1000).toFixed(3):'n.d.';
-  comparisonRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,fmt('soilBeforeFields'),fmt('soilBeforeMatch'),fmt('soilBeforeBlocks'),fmt('soilBeforeForwarding'),fmt('soilBeforeRepresentation')]);
-  representationRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,fmt('soilBeforeRepresentation'),fmt('soil')]);
+  comparisonRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,fmt('soilBeforeFields'),fmt('soilBeforeMatch'),fmt('soilBeforeBlocks'),fmt('soilBeforeForwarding'),fmt('soil')]);
+  representationRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,fmt('soil'),fmt('soilScalarExperimental')]);
+  providerRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,fmt('soil'),fmt('soilExtern')]);
  }
- for(const kind of ['soilBeforeFields','soilBeforeMatch','soilBeforeBlocks','soilBeforeForwarding','soilBeforeRepresentation','soil']){
+ for(const kind of ['soilBeforeFields','soilBeforeMatch','soilBeforeBlocks','soilBeforeForwarding','soil','soilScalarExperimental','soilExtern']){
   const row=storageBenchmark.compilerComparison.emitted[target][kind];
-  emittedRows.push([target.toUpperCase(),kind==='soil'?'Policy scalare':kind==='soilBeforeRepresentation'?'Compilatore attuale, policy storica':kind==='soilBeforeFields'?'Prima delle proiezioni':kind==='soilBeforeMatch'?'Prima del match':kind==='soilBeforeBlocks'?'Prima dei blocchi':'Prima degli inoltri',row?String(row.bytes):'n.d.',row?String(row.handlerReferences):'n.d.',row?String(row.fieldGuardSites):'n.d.']);
+  emittedRows.push([target.toUpperCase(),kind==='soil'?'Option / Text Host':kind==='soilScalarExperimental'?'Scalare sperimentale':kind==='soilExtern'?'Option / Text Extern':kind==='soilBeforeFields'?'Prima delle proiezioni':kind==='soilBeforeMatch'?'Prima del match':kind==='soilBeforeBlocks'?'Prima dei blocchi':'Prima degli inoltri',row?String(row.bytes):'n.d.',row?String(row.handlerReferences):'n.d.',row?String(row.fieldGuardSites):'n.d.']);
  }
 }
-const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\nstorage compiler rows = '+JSON.stringify(comparisonRows)+';\nstorage emitted rows = '+JSON.stringify(emittedRows)+';\nstorage representation rows = '+JSON.stringify(representationRows)+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
+const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\nstorage compiler rows = '+JSON.stringify(comparisonRows)+';\nstorage emitted rows = '+JSON.stringify(emittedRows)+';\nstorage representation rows = '+JSON.stringify(representationRows)+';\nstorage provider rows = '+JSON.stringify(providerRows)+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
 const soilModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/soil-measures.mira':measureSource});
 const soilJs=usageContext.MiraStudioCompiler.compile(soilSource,'js',docStaticManifest,false,soilModules,true);
 const soilPhp=usageContext.MiraStudioCompiler.compile(soilSource,'php',docStaticManifest,false,soilModules,true);

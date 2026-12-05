@@ -15,6 +15,7 @@ const read=path=>readFileSync(resolve(root,path),'utf8');
 const warmups=2,repetitions=7;
 const key='lesson';
 const policyRef='359da52d59fb56d6e825ec81e1a3b543e24db9d7';
+const scalarRef='d8de9100fd3701d47ccc5a7fcfb2a66b7936a95d';
 const policyPath='lib/common/Data/Soil Storage Policy.mira';
 const policyModule='Data / Soil Storage Policy';
 const invalid='a'.repeat(63)+'!';
@@ -46,10 +47,18 @@ function compiled(compiler,baselines){
   const oldPolicy=previous.status===0?previous.stdout:null;
   if(baselines.status==='measured')assert.ok(oldPolicy,'Pinned policy source missing');
   const historicalProject=oldPolicy?{...project,source,modules:{...project.modules,[policyModule]:oldPolicy}}:{...project,source};
-  if(oldPolicy){
-    const data=buildProject(compiler,historicalProject);
-    programs.soilBeforeRepresentation={js:data.js,php:data.php};
+  // Keep the rejected representation reproducible without using it in production.
+  const scalar=spawnSync('git',['show',scalarRef+':'+policyPath],{cwd:root,encoding:'utf8'});
+  if(baselines.status==='measured')assert.equal(scalar.status,0,scalar.stderr);
+  if(scalar.status===0){
+    const data=buildProject(compiler,{...project,source,modules:{...project.modules,[policyModule]:scalar.stdout}});
+    programs.soilScalarExperimental={js:data.js,php:data.php};
   }
+  // Same Option policy, current compiler and Storage capabilities. Only the
+  // Text provider changes. The opt-in is scoped to this benchmark project.
+  const external=buildProject(compiler,{...project,source,allowExterns:true,
+    shared:[{'Services / Text':{provider:'Providers / Text Extern'}}]});
+  programs.soilExtern={js:external.js,php:external.php};
   for(const [kind,baseline] of Object.entries(baselines.compilers)){
     const data=buildProject(baseline,historicalProject);
     programs[kind]={js:data.js,php:data.php};
@@ -66,7 +75,7 @@ function jsRunner(code,kind){
     setItem:(k,v)=>{calls++;map.set(k,v);},
     removeItem:k=>{calls++;map.delete(k);}
   };
-  const host={...ctx.MiraTextHost,...(kind==='legacy'?ctx.MiraStorageHost:ctx.MiraSoilStorageHost).browser(storage,'bench')};
+  const host={...(kind==='soilExtern'?{}:ctx.MiraTextHost),...(kind==='legacy'?ctx.MiraStorageHost:ctx.MiraSoilStorageHost).browser(storage,'bench')};
   const p=new Function('__miraHost',code+'\nreturn '+name+';')(host);
   return scenario=>{
     const count=scenario.js,value=scenario.id==='large'?large:small;
@@ -111,7 +120,7 @@ function phpSamples(programs,dir,kinds){
   for(let i=0;i<repetitions;i++){
     for(const kind of rotate(kinds,i)){
       const {program,files}=paths[kind];
-      const run=spawnSync('php',[runner,resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),program,files,kind==='legacy'?'legacy':'soil',JSON.stringify(scenarios),String(warmups)],{encoding:'utf8',timeout:30000});
+      const run=spawnSync('php',[runner,resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),program,files,kind,JSON.stringify(scenarios),String(warmups)],{encoding:'utf8',timeout:30000});
       assert.equal(run.status,0,run.stderr||String(run.error??''));
       const samples=JSON.parse(run.stdout);
       for(const scenario of scenarios){
@@ -150,8 +159,9 @@ export function benchmarkSoilStorage(compiler,baselines=storageCompilerBaselines
     const code=programs[kind][target];
     return [kind,{sha256:createHash('sha256').update(code).digest('hex'),bytes:Buffer.byteLength(code),handlerReferences:(code.match(/__miraMatchHandler/g)||[]).length,fieldGuardSites:(code.match(/Missing record field:/g)||[]).length}];
   }))]));
-  const representationComparison={status:programs.soilBeforeRepresentation?'measured':'unavailable',ref:policyRef,path:policyPath,scope:'Same current compiler and adapters; only Storage policy source differs'};
-  return {schemaVersion:2,status:'measured',representationComparison,compilerComparison:{status:baselines.status,reason:baselines.reason??null,refs:baselines.refs,variants:kinds,emitted},revision:revision.status===0?revision.stdout.trim():null,runId:process.env.GITHUB_RUN_ID||null,
+  const representationComparison={status:programs.soilScalarExperimental?'measured':'unavailable',ref:scalarRef,path:policyPath,scope:'Same current compiler and adapters; Option policy is default, scalar policy experimental only'};
+  const textProviderComparison={status:'measured',baseline:'soil',experimental:'soilExtern',scope:'Same current compiler, Option policy and Storage adapter; Text Extern runs without Text host adapter'};
+  return {schemaVersion:2,status:'measured',representationComparison,textProviderComparison,compilerComparison:{status:baselines.status,reason:baselines.reason??null,refs:baselines.refs,variants:kinds,emitted},revision:revision.status===0?revision.stdout.trim():null,runId:process.env.GITHUB_RUN_ID||null,
     environment:{platform:platform(),arch:arch(),cpu:cpus()[0]?.model||null},
     workload:{warmups,repetitions,scenarios,key,invalidKey:invalid},targets:{js,php},
     limitations:[
@@ -160,7 +170,7 @@ export function benchmarkSoilStorage(compiler,baselines=storageCompilerBaselines
       'Invalid-key and invalid-text workloads perform no storage operations; include boundary/Result costs, not a pure isolated policy function. Malformed input is a lone UTF-16 surrogate in JS and invalid UTF-8 bytes in PHP; not a common byte count.',
       'Each valid cycle includes save, read, remove and success checks. Times are per cycle, not per single I/O.',
       'Compilation, program setup and process startup excluded; PHP warms up inside each sample process.',
-      'Historical compiler variants use the pinned pre-representation Storage policy and otherwise current library sources, host adapters, checked settings and Haxe. soilBeforeRepresentation uses the current compiler with that same pinned policy; soil uses the current policy. Only Compiler, TypeChecker, SourceEmitter, JsEmitter and PhpEmitter are substituted for historical Storage compilers; these are not full historical builds.',
+      'Historical compiler variants use the pinned pre-representation Storage policy and otherwise current library sources, host adapters, checked settings and Haxe. soil uses the restored Option policy; soilScalarExperimental uses the pinned scalar policy; soilExtern uses the same Option policy with Text Extern. The latter runs without the Text host adapter. Only Compiler, TypeChecker, SourceEmitter, JsEmitter and PhpEmitter are substituted for historical Storage compilers; these are not full historical builds.',
       'Handler references count generated identifiers, not runtime allocations. Field guard sites count emitted missing-field diagnostics, not executed guards.',
       'No timing gates, no claim of general performance or mobile-device results.'
     ]};
