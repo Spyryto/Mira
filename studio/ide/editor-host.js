@@ -13,10 +13,10 @@ import {checkedGuiHostJson,checkedConsoleHostJson} from '../../dist/studio/check
 import {astTreeNodes} from '../ast-inspector.js';
 import {createTreeHost,fileTreeNodes} from '../tree-host.js';
 import {tree_rows__selected} from '../../dist/ide/editor-services.js';
-import {ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command,ide_ast_stats} from '../../dist/ide/ide-layout.js';
+import {editorShellLayout,editor_shell_navigation,editor_shell_primary__command,editor_shell_more,ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command,ide_ast_stats} from '../../dist/ide/ide-layout.js';
 import {studioNavigation,studioDensities,studio_density,studio_workspace_actions} from '../../dist/ide/editor-services.js';
 import {ideInitial,ide_invalidate,ide_document_changed,ide_choose_target__in,ide_choose_gui__in,ide_primary_intent,ide_request_build__in,ide_accepts_build__revision__in,ide_compiled__ok__code__message__timing,ide_executed__ok__output__timing,ide_preview_event__message__in,ide_interrupt__in,ide_build_view} from '../../dist/ide/editor-services.js';
-import {fieldContext,fieldRows,formatSchema} from './field-context.js';
+import {fieldContext,dotFieldContext,fieldRows,formatSchema} from './field-context.js';
 import {editor_complete__from,editor_lookup__from,editor_tooltip,editor_templates,editor_fields__prefix__from,editor_field_lookup__name__from,editor_field_tooltip,editor_signature__returning,editor_visible__globals} from '../../dist/ide/editor-services.js';
 
 import {openWorkspaceStorage,projectPrefix,projectStorageKey,browserProjects,createBrowserProject,createBrowserProjectCopy,projectSelectionKey,buildOptions,withBuildOptions,update,get,modulesFor,newFile,importSource,validate,readFolder,saveDisk,logical,recoverWorkbench} from './workspace-host.js';
@@ -24,15 +24,31 @@ import {desktopEnabled,openDesktop,saveDesktop} from './desktop-host.js';
 import {applyIdeTheme,ideThemeNames} from './ide-theme.js';
 const $=id=>document.getElementById(id);
 // Mount once, before initializing CodeMirror inside the native editor slot.
-const slots=Object.fromEntries(['workspace','editor','inspector'].map(name=>[
+const newShell=document.body.classList.contains('mira-editor-shell');
+const slots=Object.fromEntries((newShell?['workspace','editor','inspector','heading','output','tools','statusbar','navigation']:['workspace','editor','inspector']).map(name=>[
  name,()=>document.importNode($('slot-'+name).content.firstElementChild,true)
 ]));
 const shell=globalThis.MiraUiHost.createUiHost(document,$('ide-layout'),console.error,undefined,undefined,slots);
 const compact=matchMedia('(max-width:850px)');
-shell.render(ide_panel_layout(compact.matches));
+shell.render(newShell?editorShellLayout:ide_panel_layout(compact.matches));
 // Name the native disclosure wrappers for the editor's existing adapters.
 document.querySelector('#ide-layout nav').closest('details').id='workspace-tree';
 document.querySelector('#ide-layout aside').closest('details').id='inspector-panel';
+function showShellView(name){
+ if(!newShell)return;
+ if(!['browse','code','output','inspect','tools'].includes(name))throw Error('Unknown editor view: '+name);
+ document.body.dataset.editorView=name;
+ if(name==='browse')$('workspace-tree').open=true;
+ if(name==='inspect')$('inspector-panel').open=true;
+ const buttons=$('shell-navigation').querySelectorAll('button');
+ ['browse','code','output','inspect'].forEach((view,i)=>buttons[i]?.setAttribute('aria-pressed',String(view===name)));
+ $('shell-more').querySelector('button')?.setAttribute('aria-pressed',String(name==='tools'));
+ editor.requestMeasure();
+}
+function shellCommand(name){
+ if(name==='primary'){requestBuild(ide_primary_intent(session));return name;}
+ showShellView(name);return name;
+}
 // Native binding of Mira navigation and the shared canonical Cozy provider.
 $('studio-navigation').replaceChildren(...studioNavigation.map(item=>{
  const a=document.createElement('a');a.textContent=item.label;a.href=item.href;
@@ -126,6 +142,7 @@ function renderFiles(){
  fileTree.render(tree_rows__selected(fileTreeNodes(workspace.files),'file:'+workspace.active));
 }
 function switchFile(path){
+ if(newShell&&document.body.dataset.editorView==='browse'&&compact.matches)showShellView('code');
  if(path===workspace.active)return;
  states.set(workspace.active,editor.state);workspace={...workspace,active:path};
  lastValid=[];inspected=[];validRevision=-1;fieldCache=null;scopeCache=null;$('symbols').replaceChildren();
@@ -177,7 +194,7 @@ function refreshInspector(){
  const items=inspected.map(item=>item.origin==='Documento verificato'||item.origin==='Ultima analisi valida (non aggiornata)'?{...(lastValid.find(s=>s.label===item.label)||item),origin:lastValid.some(s=>s.label===item.label)?provenance():'Simbolo non presente nell’ultima analisi'}:item);
  $('inspect').replaceChildren(...items.map(renderTooltip));if(!items.length)$('inspect').textContent='Nessuna informazione semantica disponibile per questa selezione.';
 }
-function inspect(items){inspected=items;refreshInspector();setFocusMode(false);$('inspector-panel').open=true;if(compact.matches)$('inspect').scrollIntoView({block:'nearest'});}
+function inspect(items){inspected=items;refreshInspector();setFocusMode(false);if(newShell)showShellView('inspect');$('inspector-panel').open=true;if(compact.matches)$('inspect').scrollIntoView({block:'nearest'});}
 function wordAt(state,pos){
  const line=state.doc.lineAt(pos),offset=pos-line.from;
  const left=line.text.slice(0,offset).match(/[A-Za-z_][A-Za-z_0-9]*$/)?.[0]||'';
@@ -223,11 +240,14 @@ async function complete(context){
  if(path){const prefix=path[1]||'',items=Object.keys(modulesFor(workspace)).map(name=>make(name,'','Modulo del progetto','','Workspace','namespace'));
   return {from:context.pos-prefix.length,options:editor_complete__from(prefix,items.map(item=>({...item,first:item.label}))).map(item=>({label:item.label,type:'namespace',apply:item.label})),filter:false};}
 
- const field=fieldContext(context.state.doc.toString(),context.pos);
+ const sourceAtCursor=context.state.doc.toString();
+ const dot=dotFieldContext(sourceAtCursor,context.pos);
+ const field=dot||fieldContext(sourceAtCursor,context.pos);
  if(field){
    const rows=await fieldsFor(field.base);
    if(context.aborted||editor.state.doc!==context.state.doc)return null;
-   const options=editor_fields__prefix__from(field.receiver,field.prefix,rows).map(editor_field_tooltip).map(item=>({label:item.label,type:'property',detail:item.signature,info:()=>renderTooltip(item)}));
+   const options=editor_fields__prefix__from(field.receiver,field.prefix,rows).map(editor_field_tooltip).map(item=>({label:item.label,type:'property',detail:item.signature,info:()=>renderTooltip(item),...(dot?{apply:' ~ '+item.label}:{})}));
+   if(dot&&!options.length)return null;
    return {from:field.from,options,filter:false};
  }
  const prefix=context.matchBefore(/[A-Za-z_][A-Za-z_0-9]*/);
@@ -296,6 +316,7 @@ function updateWorkspaceSource(source){return update(workspace,workspace.active,
 const editor=new EditorView({parent:$('editor'),state:EditorState.create({doc:saved,extensions})});
 // Presentation-only changes: preserve the same EditorView and EditorState.
 function setFocusMode(enabled){
+ if(newShell){if(enabled)showShellView('code');return;}
  const previous=document.body.classList.contains('ide-focus');
  if(enabled===previous)return;
  document.body.classList.toggle('ide-focus',enabled);
@@ -339,7 +360,8 @@ function bindDiagnosticJump(button,location,revision,label){
   if(revision!==session.revision||get(workspace,path)?.source!==source)return;
   if(path!==workspace.active)switchFile(path);
   const target=diagnosticRange(editor.state.doc,location);if(!target)return;
-  editor.dispatch({selection:{anchor:target.from,head:target.to},scrollIntoView:true});editor.focus();
+  if(newShell)showShellView('code');
+   editor.dispatch({selection:{anchor:target.from,head:target.to},scrollIntoView:true});editor.focus();
  };
  return true;
 }
@@ -442,6 +464,7 @@ const editorCommands=Object.freeze({
  signature:async()=>{const state=editor.state,items=await lookupAt(state,state.selection.main.head);if(editor.state.doc===state.doc)inspect(items)}
 });
 function dispatchEditorCommand(name){
+ if(newShell)showShellView('code');
  if(!Object.hasOwn(editorCommands,name))throw Error('Unknown editor command: '+name);
  Promise.resolve(editorCommands[name]()).catch(error=>{$('status').textContent=String(error.message??error)});
  return name;
@@ -570,6 +593,13 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
  const buildToolbar=globalThis.MiraUiHost.createUiHost(document,$('build-commands'),console.error)
   .renderState(controls=>ide_build_toolbar__command(controls,dispatchBuildCommand),controlsOf(ide_build_view(session)));
 
+ const primaryCaption=()=>({run:'Esegui',preview:'Anteprima',compile:'Compila'}[ide_primary_intent(session)]);
+ const primaryToolbar=newShell?globalThis.MiraUiHost.createUiHost(document,$('shell-primary'),console.error).renderState(caption=>editor_shell_primary__command(caption,shellCommand),primaryCaption()):null;
+ if(newShell){
+  globalThis.MiraUiHost.createUiHost(document,$('shell-navigation'),console.error).render(editor_shell_navigation(shellCommand));
+  globalThis.MiraUiHost.createUiHost(document,$('shell-more'),console.error).render(editor_shell_more(shellCommand));
+  showShellView('code');
+ }
  function detachExecution(){
   clearTimeout(executionTimer);executionTimer=null;
   if(execution)execution.terminate();execution=null;
@@ -578,6 +608,7 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
  function renderBuild(){
   const v=ide_build_view(session);
   $('build-panel').hidden=!v.visible;
+  if(newShell){$('shell-output-empty').hidden=v.visible;primaryToolbar.dispatch(()=>primaryCaption());}
   $('generated-code').textContent=v.code;$('build-status').textContent=v.status;$('run-result').textContent=v.output;
   $('download-generated').disabled=!v.code;
   const primary=ide_primary_intent(session);
@@ -591,7 +622,7 @@ fetch('./reference.json').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return
   if(desktopEnabled&&!desktopReady)return;
   const next=ide_request_build__in(intent,session);
   if(next.serial===session.serial)return;
-  session=next;detachExecution();renderBuild();
+  session=next;detachExecution();renderBuild();if(newShell)showShellView('output');
   $('generated-details').open=intent==='compile';
   worker.postMessage({kind:'build',request:session.serial,revision:session.revision,source:editor.state.doc.toString(),modules:moduleJson(),host:hostJson(),target:session.target,run:session.intent});
  }

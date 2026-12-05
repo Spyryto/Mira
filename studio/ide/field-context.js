@@ -50,3 +50,15 @@ export function fieldRows(report){
  for(const symbol of report)if(!symbol.file&&/^[A-Za-z_][A-Za-z_0-9]*$/.test(symbol.name))descend(symbol.name,symbol.schema,0);
  return rows;
 }
+
+// Dot is an editing shortcut, never a grammar extension. Preserve the typed
+// dot until a compiler-verified field is accepted. A hypothetical ~ site
+// must satisfy the exact same narrow recognizer as ordinary field completion.
+export function dotFieldContext(source,pos){
+ const match=source.slice(0,pos).match(/\.([A-Za-z_][A-Za-z_0-9]*)?$/);
+ if(!match)return null;
+ const from=pos-match[0].length;
+ const converted=source.slice(0,from)+' ~ '+source.slice(from+1);
+ const site=fieldContext(converted,pos+2);
+ return site?{...site,from}:null;
+}

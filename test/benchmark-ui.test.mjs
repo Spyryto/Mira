@@ -354,13 +354,21 @@ async function chromiumEvaluate(t,filename,expression,width=800,afterReload){
     for(let i=0;i<100&&!existsSync(portFile);i++)await delay(100);
     assert.ok(existsSync(portFile),'Chromium debugging port missing');
     const port=readFileSync(portFile,'utf8').split('\n')[0];
-    let page;
-    for(let i=0;i<100&&!page;i++){
-      const list=await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(2000)}).then(r=>r.json());
-      page=list.find(p=>p.type==='page'&&p.url===url);
+    let page,lastConnectionError;
+    // The port file can exist before Chromium's HTTP endpoint accepts
+    // connections. Retry startup only; CDP and all test assertions stay strict.
+    const deadline=Date.now()+10000;
+    while(!page&&Date.now()<deadline){
+      if(child.exitCode!==null)throw Error('Chromium exited before CDP was ready: '+child.exitCode);
+      try{
+        const response=await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(1000)});
+        if(!response.ok)throw Error('CDP HTTP '+response.status);
+        const list=await response.json();
+        page=list.find(p=>p.type==='page'&&p.url===url);
+      }catch(error){lastConnectionError=error;}
       if(!page)await delay(100);
     }
-    assert.ok(page,'benchmark page missing');
+    assert.ok(page,'benchmark page missing'+(lastConnectionError?': '+lastConnectionError.message+' ('+(lastConnectionError.cause?.code??'no cause code')+')':''));
     ws=new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((ok,fail)=>{
       const timeout=setTimeout(()=>fail(new Error('CDP socket timeout')),5000);

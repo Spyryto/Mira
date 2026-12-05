@@ -1,0 +1,53 @@
+/* Code-first layout, not a new material. Mira GUI renders layout and buttons;
+   CSS supplies responsive placement of persistent native slots. */
+body.mira-editor-shell{margin:0;height:100dvh;min-height:0;overflow:hidden;background:var(--editor);color:var(--ink);font:14px/1.35 system-ui,sans-serif}
+body.mira-editor-shell #ide-layout{display:block;flex:1;min-height:0;overflow:hidden;padding:0}
+body.mira-editor-shell #ide-layout>.mira-ui-column{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:0;min-height:0;background:var(--editor)}
+body.mira-editor-shell #ide-layout>.mira-ui-column>.mira-ui-row{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:0;padding:0;min-height:0;overflow:hidden}
+body.mira-editor-shell .editor-shell-heading{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+body.mira-editor-shell .document-identity{flex:1;min-width:0}
+body.mira-editor-shell #active-project{display:none}
+body.mira-editor-shell #active-file{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.mira-editor-shell :is(#shell-primary,#shell-more){flex:none}
+body.mira-editor-shell :is(#shell-primary,#shell-more,#shell-navigation) .mira-ui-button{box-shadow:none;border-radius:3px;white-space:nowrap;font-size:13px}
+body.mira-editor-shell #shell-primary .mira-ui-button{background:var(--accent);border-color:var(--accent);color:var(--ui-accent-ink,#fff)}
+body.mira-editor-shell #shell-more .mira-ui-button{border-color:transparent;background:transparent}
+body.mira-editor-shell #ide-layout .editor-panel{display:none;min-height:0;border:0;border-radius:0;box-shadow:none;background:var(--editor);padding:0}
+body.mira-editor-shell #editor{display:flex;flex:1;min-height:0;overflow:hidden}
+body.mira-editor-shell #editor .cm-editor{width:100%;height:100%;min-height:0;outline:0}
+body.mira-editor-shell #editor .cm-scroller{overflow:auto}
+body.mira-editor-shell #ide-layout :is(#workspace-tree,#inspector-panel,#shell-output,#shell-tools){display:none;min-width:0;min-height:0;overflow:auto;align-self:stretch;border:0;border-radius:0;box-shadow:none;background:var(--panel);color:var(--ink)}
+body.mira-editor-shell #ide-layout :is(#workspace-tree,#inspector-panel)>summary{display:none}
+body.mira-editor-shell #ide-layout :is(#workspace-tree,#inspector-panel)>:is(nav,aside){padding:10px;border:0;background:transparent}
+body.mira-editor-shell #ide-layout :is(#shell-output,#shell-tools){padding:12px}
+body.mira-editor-shell #shell-tools h2{font-size:14px;margin:12px 0 6px}
+body.mira-editor-shell #shell-tools .build-toolbar{padding:0;gap:8px;border:0;background:transparent;color:inherit}
+body.mira-editor-shell #shell-tools #editing-commands{padding:0;background:transparent;border:0}
+body.mira-editor-shell #shell-tools .shell-settings{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+body.mira-editor-shell #shell-tools #studio-navigation{flex-basis:100%}
+body.mira-editor-shell .editor-shell-status{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;padding:3px 8px;max-height:24dvh;overflow:auto;background:var(--panel);border-top:1px solid var(--line);font-size:11px}
+body.mira-editor-shell .editor-shell-status .status{font-size:11px;min-height:0;padding:0;border:0;background:transparent;color:var(--muted);overflow-wrap:anywhere;flex:1;min-width:0}
+body.mira-editor-shell .editor-shell-status .status.error{color:var(--error)}
+body.mira-editor-shell #save-state{font-size:10px}
+body.mira-editor-shell #diagnostic-details{flex-basis:100%;min-width:0}
+body.mira-editor-shell #diagnostic-json{white-space:pre-wrap;overflow-wrap:anywhere}
+body.mira-editor-shell #shell-navigation{background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+body.mira-editor-shell #shell-navigation>.mira-ui-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+body.mira-editor-shell #shell-navigation .mira-ui-button{background:transparent;border:0;border-radius:0;border-bottom:2px solid transparent;padding:0 4px;min-width:0;color:var(--ink)}
+body.mira-editor-shell #shell-navigation .mira-ui-button[aria-pressed=true]{border-bottom-color:var(--accent);background:var(--selected);font-weight:650}
+body.mira-editor-shell[data-editor-view=code] #ide-layout .editor-panel,
+body.mira-editor-shell[data-editor-view=browse] #ide-layout #workspace-tree,
+body.mira-editor-shell[data-editor-view=inspect] #ide-layout #inspector-panel,
+body.mira-editor-shell[data-editor-view=output] #ide-layout #shell-output,
+body.mira-editor-shell[data-editor-view=tools] #ide-layout #shell-tools{display:flex;flex-direction:column}
+body.mira-editor-shell [hidden]{display:none!important}
+body.mira-editor-shell #build-panel{padding:0;border:0;background:transparent}
+body.mira-editor-shell #preview-mount iframe{height: min(60dvh,600px)}
+@media(min-width:851px){
+ body.mira-editor-shell[data-editor-view=browse] #ide-layout>.mira-ui-column>.mira-ui-row{grid-template-columns:minmax(200px,260px) minmax(0,1fr)}
+ body.mira-editor-shell[data-editor-view=inspect] #ide-layout>.mira-ui-column>.mira-ui-row{grid-template-columns:minmax(0,1fr) minmax(250px,340px)}
+ body.mira-editor-shell[data-editor-view=output] #ide-layout>.mira-ui-column>.mira-ui-row{grid-template-columns:minmax(0,1fr) minmax(280px,40%)}
+ body.mira-editor-shell:is([data-editor-view=browse],[data-editor-view=inspect],[data-editor-view=output]) #ide-layout .editor-panel{display:flex}
+ body.mira-editor-shell #shell-navigation>.mira-ui-row{grid-template-columns:repeat(4,minmax(90px,130px));justify-content:center}
+}
+@media(pointer:coarse){body.mira-editor-shell :is(#shell-primary,#shell-more,#shell-navigation) .mira-ui-button{min-height:44px}}
