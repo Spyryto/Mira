@@ -44,6 +44,11 @@ document ([Doc Block]) = [
       ["PHP", "17,013", "11,079", "34,9%", "1,54×"]
     ]},
     Paragraph: "Il risparmio è 100 × (1 − tempo nuovo / tempo storico). Lo speedup è tempo storico / tempo nuovo. Nel run storico PHP è molto stabile, JS più variabile. Questi sono risultati storici su 1000 iterazioni, non quelli della build corrente a 10000 iterazioni. Non misurano il costo isolato del dispatch né l'intera libreria Soil.",
+    TableBlock: {caption: "Confronto a tre implementazioni verificato — PR #302, run 47546943633", headers: ["Target", "Host (µs)", "Extern (µs)", "Nativo (µs)", "Extern / nativo"], rows: [
+      ["JS", "1,305", "1,559", "1,296", "120,3%"],
+      ["PHP", "17,008", "11,068", "10,936", "101,2%"]
+    ]},
+    Paragraph: "PHP: tempo inferiore del 34,9% rispetto a host, divario dal riferimento nativo dell'1,2%. JS: il vantaggio osservato nella PR #300 non è confermato; extern impiega il 19,5% di tempo in più rispetto a host. I due run non sono un esperimento controllato tra revisioni. Non attribuiamo la differenza al JIT senza profiling.",
     ChartBlock: {caption: "JavaScript: carico al secondo (stima da mediana)", unit: "gruppi/s", points: [
       {label: "Host", value: text js legacy throughput}, {label: "Extern", value: text js extern throughput}, {label: "Nativo", value: text js native throughput}
     ], note: "1 miliardo diviso i nanosecondi mediani. Non è una misura separata.", source: "text-comparison.json."},
