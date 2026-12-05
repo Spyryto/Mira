@@ -126,3 +126,69 @@ test('Non-restrictive completion supports top-down, bottom-up and checked export
   const graph=[{name:'a:',input:'Text',output:'Boolean'},{name:'b:',input:'Boolean',output:'Integer'},{name:'loop:',input:'Boolean',output:'Text'}];
   assert.deepEqual(pathsTo(graph,'Text','Integer').map(p=>p.map(x=>x.name)),[['a:','b:']]);
 });
+
+
+// Keyboard is a pure editing action layer and is shared by the structural and
+// native editor surfaces. Existing Projection tests exercise its real hints.
+import {createRecorder} from '../dist/studio/keyboard-core.js';
+import {analyzeCorpus,summarize,frequencies} from '../dist/studio/keyboard-statistics.js';
+import {editText,miraLayout} from '../dist/studio/keyboard-edit.js';
+import {keyboardLayout,keyboard_plan__input,keyboard_frequencies__keys,keyboard_totals,keyboard_action_frequencies__keys} from '../dist/studio/keyboard-program.js';
+test('Keyboard actions preserve selection and Unicode code points',()=>{
+ assert.deepEqual(editText({text:'abc',start:1,end:2},{kind:'insert',text:'>>'}),{text:'a>>c',start:3,end:3});
+ assert.deepEqual(editText({text:'a😀b',start:3,end:3},{kind:'backspace'}),{text:'ab',start:1,end:1});
+ assert.deepEqual(editText({text:'a😀b',start:1,end:1},{kind:'right'}),{text:'a😀b',start:3,end:3});
+ assert.deepEqual(editText({text:'ab',start:0,end:0},{kind:'left'}),{text:'ab',start:0,end:0});
+ assert.deepEqual(editText({text:'ab',start:1,end:1},{kind:'enter'},{singleLine:true}),{text:'ab',start:1,end:1});
+ assert.equal(miraLayout.id,'mira-v1');
+});
+test('Keyboard recording is opt-in and excludes raw content',()=>{
+ let now=100;const r=createRecorder(()=>now);
+ r.record({source:'custom',action:'insert',text:'secret'});
+ assert.equal(r.snapshot().events.length,0);
+ r.start('test');now+=20;r.record({source:'custom',action:'insert',inserted:1,text:'secret'});
+ r.stop();r.record({source:'custom',action:'insert'});
+ assert.deepEqual(r.snapshot(),{version:1,layout:'test',events:[{ms:20,source:'custom',action:'insert',inserted:1}]});
+ assert.equal(summarize(r.snapshot().events).inserted,1);
+ r.clear();assert.equal(r.snapshot().events.length,0);
+});
+test('Corpus counts code points, separates groups and never crosses file boundaries',()=>{
+ const report=analyzeCorpus([{group:'lib',text:'aa😀'},{group:'lib',text:'b'},{group:'docs',text:'aa'}]);
+ assert.equal(report.lib.characters,4);assert.equal(report.lib.files,2);
+ assert.deepEqual(Object.fromEntries(report.lib.grams[1]),{'aa':1,'a😀':1});
+ assert.equal(report.docs.grams[0][0][1],2);
+ const built=JSON.parse(read('../dist/studio/keyboard-corpus.json'));
+ assert.ok(built.lib.files>0);assert.ok(built.catalog.files>0);
+});
+test('Keyboard Lab is discoverable, packaged offline and uses existing Projection hints',()=>{
+ const sw=read('../dist/studio/sw.js');
+ for(const asset of ['keyboard-core.js','keyboard-edit.js','keyboard-statistics.js','keyboard-model.mira','keyboard-program.js','keyboard-view.js','keyboard-lab.js','keyboard-lab.css','keyboard-lab.html','keyboard-corpus.json'])assert.ok(sw.includes("'./"+asset+"'"),asset);
+ assert.match(read('../dist/studio/labs.html'),/href="\.\/keyboard-lab.html"/);
+ assert.match(read('../dist/studio/keyboard-lab.html'),/inputmode="none"/);
+ const projection=read('../dist/studio/projection-lab.js');
+ assert.match(projection,/mountKeyboard/);assert.match(projection,/all=completions\(s,compiler/);assert.match(projection,/value:c\.action/);
+});
+
+test('Checked keyboard plans and layout have JS/PHP parity',()=>{
+ const input={start:1,end:3,previous:0,next:4,added:'>>',length:2,allowed:true};
+ const cases=['left','right','backspace','insert','enter','unknown'].flatMap(kind=>[true,false].map(allowed=>({kind,input:{...input,allowed}})));
+ const expected={layout:keyboardLayout,plans:cases.map(c=>keyboard_plan__input(c.kind,c.input))};
+ const php=read('../dist/keyboard-program.php').replace(/^\s*<\?php\s*/,'').replace(/\?>\s*$/,'');
+ const call="\n$p=json_decode(stream_get_contents(STDIN),true); echo json_encode(['layout'=>$keyboardLayout,'plans'=>array_map(fn($c)=>keyboard_plan__input($c['kind'],$c['input']),$p)]);";
+ assert.deepEqual(JSON.parse(execFileSync('php',['-r',php+call],{input:JSON.stringify(cases),encoding:'utf8'})),expected);
+});
+
+test('Checked keyboard statistics preserve counts, order, empty inputs and JS/PHP parity',()=>{
+ const items=['a','😀','a','0','__proto__','😀','a'];
+ const keys=[...new Set(items)];
+ const events=[{action:'edit.insert',inserted:3,removed:0},{action:'edit.backspace',inserted:0,removed:1},{action:'edit.insert',inserted:1,removed:0}];
+ const actions=['edit.insert','edit.backspace','missing'];
+ assert.deepEqual(frequencies(items),[{key:'a',count:3},{key:'😀',count:2},{key:'0',count:1},{key:'__proto__',count:1}]);
+ assert.deepEqual(summarize(events),{events:3,counts:{'edit.insert':2,'edit.backspace':1},inserted:4,removed:1});
+ assert.deepEqual(summarize([]),{events:0,counts:{},inserted:0,removed:0});
+ assert.deepEqual(frequencies([]),[]);
+ const expected={frequencies:keyboard_frequencies__keys(items,keys),totals:keyboard_totals(events),actions:keyboard_action_frequencies__keys(events,actions)};
+ const php=read('../dist/keyboard-program.php').replace(/^\s*<\?php\s*/,'').replace(/\?>\s*$/,'');
+ const call="\n$p=json_decode(stream_get_contents(STDIN),true); echo json_encode(['frequencies'=>keyboard_frequencies__keys($p['items'],$p['keys']),'totals'=>keyboard_totals($p['events']),'actions'=>keyboard_action_frequencies__keys($p['events'],$p['actions'])]);";
+ assert.deepEqual(JSON.parse(execFileSync('php',['-r',php+call],{input:JSON.stringify({items,keys,events,actions}),encoding:'utf8'})),expected);
+});

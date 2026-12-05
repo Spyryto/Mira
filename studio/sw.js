@@ -15,6 +15,16 @@ const ASSETS = [
   './projection-lab.css',
   './projection-lab.js',
   './projection-core.js',
+  './keyboard-core.js',
+  './keyboard-edit.js',
+  './keyboard-statistics.js',
+  './keyboard-model.mira',
+  './keyboard-program.js',
+  './keyboard-view.js',
+  './keyboard-lab.html',
+  './keyboard-lab.js',
+  './keyboard-lab.css',
+  './keyboard-corpus.json',
   './projection-model.mira',
   './projection-program.js',
   './styles.css',
@@ -203,6 +213,7 @@ self.addEventListener('fetch', event => {
       : url.pathname.endsWith('/labs.html') ? './labs.html'
       : url.pathname.endsWith('/atelier-lab.html') ? './atelier-lab.html'
       : url.pathname.endsWith('/projection-lab.html') ? './projection-lab.html'
+      : url.pathname.endsWith('/keyboard-lab.html') ? './keyboard-lab.html'
       : url.pathname.endsWith('/design-notes.html') ? './design-notes.html'
       : url.pathname.endsWith('/host-module-lab.html') ? './host-module-lab.html'
       : url.pathname.endsWith('/module-explorer.html') ? './module-explorer.html'

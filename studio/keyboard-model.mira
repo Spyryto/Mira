@@ -1,0 +1,58 @@
+# Keyboard policy independent of browser, editor, and host string encoding.
+# Native adapters normalize the selection offsets and character boundaries.
+Keyboard Key := {label: Text, kind: Text, text: Text};
+Keyboard Layout := {id: Text, symbols: [Text], letters: [Text], controls: [Keyboard Key]};
+keyboard layout (Keyboard Layout) = {
+  id: "mira-v1",
+  symbols: [">>", "~", "::", "{", "}", "[", "]", "(", ")", "=", "|", ":", ";", ",", ".", "+", "-", "*", "/", "_", "<", ">", "\"", "?"],
+  letters: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+  controls: [
+    {label: "←", kind: "left", text: ""},
+    {label: "→", kind: "right", text: ""},
+    {label: "spazio", kind: "insert", text: " "},
+    {label: "↵", kind: "enter", text: ""},
+    {label: "⌫", kind: "backspace", text: ""}
+  ]
+};
+Keyboard Input := {start: Number, end: Number, previous: Number, next: Number, added: Text, length: Number, allowed: Boolean};
+Keyboard Plan := {replace: Boolean, from: Number, to: Number, text: Text, start: Number, end: Number};
+keyboard move: cursor (Number) -> Keyboard Plan =
+  {replace: false, from: cursor, to: cursor, text: "", start: cursor, end: cursor};
+keyboard unchanged: input (Keyboard Input) -> Keyboard Plan =
+  {replace: false, from: (input ~ start), to: (input ~ end), text: "", start: (input ~ start), end: (input ~ end)};
+keyboard replace: start (Number), to: end (Number), text: added (Text), length: length (Number) -> Keyboard Plan =
+  {replace: true, from: start, to: end, text: added, start: (start + length), end: (start + length)};
+keyboard plan: kind (Text), input: input (Keyboard Input) -> Keyboard Plan =
+  if (NOT (input ~ allowed)) then (keyboard unchanged: input)
+  else (if (kind == "left") then
+    (keyboard move: (if (input ~ start == input ~ end) then (input ~ previous) else (input ~ start)))
+  else (if (kind == "right") then
+    (keyboard move: (if (input ~ start == input ~ end) then (input ~ next) else (input ~ end)))
+  else (if (kind == "backspace") then
+    (keyboard replace: (if (input ~ start == input ~ end) then (input ~ previous) else (input ~ start)), to: (input ~ end), text: "", length: 0)
+  else (if ((kind == "insert") OR (kind == "enter")) then
+    (keyboard replace: (input ~ start), to: (input ~ end), text: (input ~ added), length: (input ~ length))
+  else (keyboard unchanged: input)))));
+
+
+# Pure statistics. The host supplies Unicode code points / windows and
+# unique keys; the native index primitive builds buckets in one pass.
+Keyboard Frequency := {key: Text, count: Integer};
+keyboard frequencies: items ([Text]), keys: keys ([Text]) -> [Keyboard Frequency] =
+  () >> {|
+    lookup = index: items, by: {item (Text) | item};
+    collect: keys, with: {key (Text) |
+      {key: key, count: (length of: (key >> lookup))}
+    }
+  };
+
+Keyboard Event := {action: Text, inserted: Number, removed: Number};
+Keyboard Totals := {events: Number, inserted: Number, removed: Number};
+keyboard totals: events ([Keyboard Event]) -> Keyboard Totals =
+  fold: events, with: {total (Keyboard Totals), event (Keyboard Event) |
+    {events: (total ~ events + 1), inserted: (total ~ inserted + event ~ inserted),
+      removed: (total ~ removed + event ~ removed)}
+  }, from: {events: 0, inserted: 0, removed: 0};
+
+keyboard action frequencies: events ([Keyboard Event]), keys: keys ([Text]) -> [Keyboard Frequency] =
+  keyboard frequencies: (collect: events, with: {event (Keyboard Event) | event ~ action}), keys: keys;

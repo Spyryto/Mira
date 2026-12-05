@@ -1,0 +1,17 @@
+.mira-keyboard{display:grid;gap:.45rem;padding:.65rem;background:#253142;color:#fff;border-radius:12px;max-width:100%;box-sizing:border-box}
+.mira-keyboard .mk-label{font-size:.75rem;color:#c2d0e0;margin-bottom:.3rem}
+.mira-keyboard .mk-keys{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.mira-keyboard .mk-row{display:flex;gap:3px;width:100%;justify-content:center}
+.mira-keyboard button{box-sizing:border-box;padding:.35rem .15rem;min-height:40px;min-width:0;margin:0;border:1px solid #6b819c;border-radius:6px;background:#40526a;color:#fff;font-size:1rem;line-height:1.15;touch-action:manipulation;cursor:pointer}
+.mira-keyboard button:focus-visible{outline:2px solid #ffdc91;outline-offset:1px}
+.mira-keyboard .mk-row button{flex:1;max-width:3rem}
+.mira-keyboard .mk-symbols button{flex:1 0 14%;max-width:4rem;background:#405d79}
+.mira-keyboard .mk-suggestions button{flex:1;overflow-wrap:anywhere;background:#285e51;font-size:.85rem}
+.mira-keyboard .mk-controls button{flex:1;font-size:.85rem}
+.mira-keyboard .mk-empty{font-size:.85rem;color:#c2d0e0;padding:.4rem}
+.keyboard-shell{max-width:44rem;margin:auto;padding:1rem;display:grid;gap:1rem}
+.keyboard-shell textarea{width:100%;min-height:8rem;font-family:monospace;font-size:16px;box-sizing:border-box}
+.keyboard-shell pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.keyboard-shell .keyboard-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.keyboard-shell .keyboard-corpus{width:100%;border-collapse:collapse;font-size:.9rem}
+.keyboard-shell .keyboard-corpus td,.keyboard-shell .keyboard-corpus th{padding:.35rem;text-align:left;border-bottom:1px solid #9995}

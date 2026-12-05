@@ -1,5 +1,7 @@
 import {seedSource,matchPrefix,matchSeed,compositionSeed,compositionPrefix,compositionHost,checkSource,fromAst,getNode,source,history,operators,completions,semanticContext,revealDelta,nextHole} from './projection-core.js';
 import * as mira from './projection-program.js';
+import {miraLayout,editText} from './keyboard-edit.js';
+import {mountKeyboard,readTextControl,writeTextControl} from './keyboard-view.js';
 const q=id=>document.getElementById('projection-'+id);
 const compiler=globalThis.MiraStudioCompiler,code=q('code'),message=q('message');
 let session,editing=null,exported='',revealFrame=0;
@@ -19,6 +21,29 @@ anchor.append(input,accept,close,choices,error);anchor.hidden=true;code.append(a
 // Pointer scrolling of the strip is still native.
 anchor.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});
 let candidates=[],all=[],active=0,context;
+const keyboardRoot=q('keyboard'),keyboardToggle=q('custom-keyboard');
+const keyboard=mountKeyboard(keyboardRoot,{layout:miraLayout,dispatch(action){
+ if(action.kind==='semantic'){
+  if(editing)apply(action.value,['match','call'].includes(action.value.kind));
+  return;
+ }
+ if(!editing)beginEdit('');
+ if(!editing)return;
+ if(action.kind==='enter'){commit();return;}
+ writeTextControl(input,editText(readTextControl(input),action,{singleLine:true}));
+ refresh();
+}});
+keyboardRoot.style.display='none';
+keyboardToggle.addEventListener('change',()=>{
+ keyboardRoot.hidden=!keyboardToggle.checked;
+ keyboardRoot.style.display=keyboardToggle.checked?'':'none';
+ input.inputMode=keyboardToggle.checked?'none':'text';
+ if(keyboardToggle.checked&&editing)paint();
+});
+function keyboardSuggestions(){
+ keyboard.setSuggestions(editing?candidates.map(c=>({label:c.label,detail:c.detail,
+  prefixLength:input.value.trim().length,action:{kind:'semantic',value:c.action}})):[]);
+}
 function positionEditor(){
   if(!editing)return;
   const slot=editing.slot,rect=slot.getBoundingClientRect(),base=code.getBoundingClientRect();
@@ -90,7 +115,7 @@ function check(){
 function endEdit(restore=true){
   if(!editing)return;
   if(restore)editing.slot.replaceWith(editing.original);
-  editing=null;anchor.hidden=true;
+  editing=null;anchor.hidden=true;keyboardSuggestions();
 }
 function changed(focus=true){endEdit(false);draw();selection(focus);check();}
 function cancel(focus=true){if(!editing)return;endEdit();selection(focus);message.textContent='Modifica annullata.';}
@@ -107,7 +132,7 @@ function apply(action,open=false){
     message.textContent='';
     const advance=wasHole&&['literal','reference','compose','adapt'].includes(action.kind)&&getNode(session.state).kind==='Hole';
     if(open||advance){selection(false);beginEdit('');}
-    else{anchor.hidden=true;selection(true);}
+    else{anchor.hidden=true;keyboardSuggestions();selection(true);}
     check();return true;
   }catch(e){message.textContent=e.message;if(editing){error.textContent=e.message;queueReveal();}return false;}
 }
@@ -119,6 +144,7 @@ function refresh(){
 function paint(){
   choices.replaceChildren(...candidates.map((c,i)=>{const b=button(c.label+' · '+c.detail,()=>apply(c.action,['match','call'].includes(c.action.kind)));b.className='inline-option';b.setAttribute('aria-pressed',String(i===active));return b;}));
   choices.hidden=!candidates.length;
+  if(keyboardToggle.checked)keyboardSuggestions();
   const selected=choices.children[active];
   if(selected){const a=choices.getBoundingClientRect(),b=selected.getBoundingClientRect();if(b.right>a.right)choices.scrollLeft+=b.right-a.right;else if(b.left<a.left)choices.scrollLeft-=a.left-b.left;}
   positionEditor();queueReveal();
