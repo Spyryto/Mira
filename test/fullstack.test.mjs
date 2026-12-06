@@ -8,6 +8,7 @@ import {createServer} from 'node:net';
 import {performance} from 'node:perf_hooks';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
+import {buildQuoteClient} from '../scripts/quote-client.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -40,6 +41,31 @@ test('Mira RPC declaration generates both registries without evaluating source',
   assert.throws(()=>generateRpcContract(compiler,'services = 1 + 2;',server),/only literal data/);
   const multi=generateRpcContract(compiler,source.replace('handler: "quote"','handler: "quote request"'),server.replace('quote: params','quote request: params'));
   assert.match(multi.server, /'quote_request'/);
+});
+
+
+test('checked RPC quote client agrees with server schema and preserves the scheduler ABI',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const read=path=>readFileSync(path,'utf8');
+  const source=read('examples/fullstack/quote-client.mira');
+  const effects=read('lib/common/Data/Effects.mira');
+  const server=read('examples/fullstack/ledger-server.mira'),services=read('examples/fullstack/services.mira');
+  const contract=generateRpcContract(compiler,services,server);
+  const d=buildQuoteClient(compiler,source,effects,contract);
+  const name='__miraModule_v_417070202F20726573756C74';
+  const p=new Function(d.js+'\nreturn '+name+';')();
+  const expected=[{service:'quote',id:1,reply:'quote reply',payload:{hours:2}},60];
+  assert.deepEqual([p.request({hours:2}),p.total({hours:2,total:60})],expected);
+  const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+'\n$p=$'+name+';echo json_encode([$p["request"](["hours"=>2]),$p["total"](["hours"=>2,"total"=>60])],JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),expected);
+  for(const invalid of ['bad = quote request: {hours: "2"};','bad = quote total: {hours: 2, total: "60"};','bad = quote total: {hours: 2};']){
+    for(const target of ['js','php'])assert.equal(compiler.compile(source+'\n'+invalid,target,null,false,d.modules,true,true).ok,false,invalid);
+  }
+  const drift=generateRpcContract(compiler,services,server.replace('total: (params ~ hours * 30)','cost: (params ~ hours * 30)'));
+  assert.throws(()=>buildQuoteClient(compiler,source,effects,drift),/Quote reply schema drift/);
+  const changed=source.replace('Quote Parameters := {hours: Number};','Quote Parameters := {hours: Text};');
+  assert.throws(()=>buildQuoteClient(compiler,changed,effects,contract),/Quote request schema drift/);
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
