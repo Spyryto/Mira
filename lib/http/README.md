@@ -77,8 +77,14 @@ Studio espone una pagina dedicata: GET same-origin, 404, timeout e
 risposta lenta simulati tramite fetch iniettata nel vero adapter.
 I descrittori GUI, il modello immutabile e il filtro per ID sono Mira;
 la policy checked del progetto soil-http produce una proiezione per la
-GUI. Il bootstrap GUI usa il percorso legacy del laboratorio effetti,
-non ancora checked end-to-end. JavaScript collega renderer e scheduler,
+GUI. Anche modello iniziale, transizioni e descrittori effetti sono ora
+checked in Mira (Lab Model, Lab Message, Lab Effect, Lab Change). I messaggi
+nominali distinguono quattro richieste, cancellazione, risposta, errore
+scheduler e ack ignorato. Il bridge JS valida e adatta i messaggi del
+protocollo preesistente; non decide transizioni o servizi da lanciare.
+Il bootstrap e la view GUI restano legacy: non ancora checked end-to-end.
+La tipizzazione non certifica l'associazione generica service/reply del
+scheduler. Test del reducer su JS/PHP e rifiuti statici su entrambi. JavaScript collega renderer e scheduler,
 conserva il controller attivo e propaga la cancellazione nativa; un nuovo
 GET annulla quello precedente. Nessuna modifica allo scheduler generico.
 La cancellazione è best effort: una risposta già completata può prevalere.
