@@ -8,7 +8,8 @@ import Services / Date Safe { try date from: ; };
 import Data / Date Outcome { date error code: ; };
 import Services / Storage Safe { try read text: ; try save text: for: ; try remove text: ; };
 import Data / Storage Outcome { storage error code: ; };
-import Services / Http { get text: ; successful: ; };
+import Services / Http { get text: ; };
+import Services / Http Outcome { body from response: ; http failure code: ; };
 implementation
 failure: message = {
   accepted: false, student: "", day: "", hours: 0, weekday: 0,
@@ -36,8 +37,10 @@ inspect lesson: raw =
   };
 
 accept response: response =
-  if (successful: response) then (inspect lesson: (response ~ body))
-  else (failure: "http_status");
+  match: (body from response: response) {
+    ok: {body | inspect lesson: body},
+    err: {error | failure: (http failure code: error)}
+  };
 
 persist lesson: raw =
   () >> {|

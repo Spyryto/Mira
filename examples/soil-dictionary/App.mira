@@ -1,0 +1,27 @@
+module App;
+interface
+result;
+import Data / Dictionary { Dictionary; dictionary from: ; lookup key: in: ; has key: in: ; };
+implementation
+numbers = dictionary from: [
+  {key: "1", value: 10}, {key: "01", value: 20},
+  {key: "__proto__", value: 30}, {key: "", value: 40},
+  {key: "é🎸", value: 50}, {key: "1", value: 60}
+];
+texts = dictionary from: [{key: "a", value: "Mira"}, {key: "empty", value: ""}];
+lessons = dictionary from: [{key: "Ada", value: {hours: 2, rate: 30}}];
+empty (Dictionary (Number)) = dictionary from: [];
+result = {
+  one: (lookup key: "1", in: numbers),
+  leading: (lookup key: "01", in: numbers),
+  special: (lookup key: "__proto__", in: numbers),
+  emptyKey: (lookup key: "", in: numbers),
+  unicode: (lookup key: "é🎸", in: numbers),
+  absent: (lookup key: "missing", in: numbers),
+  present: (has key: "1", in: numbers),
+  missing: (has key: "missing", in: numbers),
+  text: (lookup key: "a", in: texts),
+  emptyValue: (lookup key: "empty", in: texts),
+  lesson: (lookup key: "Ada", in: lessons),
+  empty: (lookup key: "a", in: empty)
+};

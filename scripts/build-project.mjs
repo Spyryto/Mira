@@ -25,6 +25,7 @@ try{
   writeFileSync(join(destination,'host.json'),data.host+'\n');
   if(data.decoder)writeFileSync(join(destination,'decoder.json'),JSON.stringify(data.decoder,null,2)+'\n');
   for(const target of Object.keys(project.targets)){
+    if(data.validator)writeFileSync(join(destination,target==='js'?'validator.mjs':'validator.php'),target==='js'?data.validator.jsBundle:data.validator.phpBundle);
     writeFileSync(join(destination,'program.'+target),data[target]);
     writeFileSync(join(destination,'bindings-'+target+'.json'),data[target+'Bindings']+'\n');
   }

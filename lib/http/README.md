@@ -29,3 +29,29 @@ Non è una difesa SSRF per URL arbitrari. Il laboratorio Studio usa
 un file same-origin versionato e disponibile offline.
 
 0.89.1: PHP verifica il Content-Length dichiarato per risposte senza Transfer-Encoding (eccetto 204), e rifiuta EOF prematuro come http_transport. Non garantisce rilevazione di ogni framing malformato.
+
+
+## Soil HTTP — policy degli esiti e primo consumer
+
+Il modulo concreto Services / Http Outcome non richiede un provider,
+adapter, extern o nuova primitiva. body from response: riusa successful:
+del modulo Http e restituisce Result (Text, Http Failure): Ok del body
+per status 2xx (anche vuoto), Err HttpStatus con lo status originale
+negli altri casi. Il record è quello già validato dal trasporto fidato;
+questa funzione non è un validatore wire di record arbitrari.
+http failure from: converte i codici di errore del trasporto in varianti
+nominali (HttpTransport, HttpRedirect, HttpTimeout, HttpTooLarge,
+HttpInvalidText, HttpCancelled, InvalidHttpPayload); codice sconosciuto
+diventa UnknownHttpFailure. http failure code: proietta i codici stabili;
+HttpStatus conserva il numero nella variante ma viene proiettato a
+http_status; UnknownHttpFailure diventa http_unknown. Non viene
+catturato alcun errore del runtime né introdotto un nuovo scheduler.
+Lesson Import usa body from response: e http failure code: per decidere
+se decodificare la lezione; risultato pubblico invariato. La conversione
+dei codici di trasporto è disponibile ma non ancora collegata al
+dispatcher degli effetti di Studio. Il test esegue il modulo puro
+su JS/PHP, verifica status, body vuoto, Unicode, varianti, codici,
+rifiuti statici e usa la pipeline di build/dogfood del consumer esistente.
+Nessuna nuova chiamata di rete nei test del modulo e nessuna modifica
+a URL fidati, redirect, streaming, budget, UTF-8 o cancellazione negli
+adapter esistenti. Nessuna misura temporale dichiarata. CI da verificare.

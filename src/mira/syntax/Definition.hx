@@ -3,6 +3,11 @@ package mira.syntax;
 import mira.lex.Token;
 import mira.types.Type;
 
+typedef NativeExternBody = {
+    final code:String;
+    final expression:Bool;
+}
+
 class Definition {
     public final name:String;
     public final labels:Array<String>;
@@ -27,6 +32,10 @@ class Definition {
     public var resultAnnotation:Null<Type> = null;
     public var resultAnnotationOrigin:Null<Token> = null;
     public var body:Null<Expr> = null;
+    // Explicit, trusted target code; not an executable Mira expression.
+    public var externJs:Null<NativeExternBody> = null;
+    public var externPhp:Null<NativeExternBody> = null;
+    public function isExtern():Bool return externJs != null || externPhp != null;
     // Native constructor expression (literal or payload identity).
     // The logical body remains Variant, preserving nominal typing.
     public var scalarValue:Null<Expr> = null;
@@ -70,6 +79,8 @@ class Definition {
         d.resultAnnotationOrigin = resultAnnotationOrigin;
         d.body = body;
         d.scalarValue = scalarValue;
+        d.externJs = externJs;
+        d.externPhp = externPhp;
         return d;
     }
 

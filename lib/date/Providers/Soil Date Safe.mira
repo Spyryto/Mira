@@ -1,0 +1,31 @@
+module Providers / Soil Date Safe;
+implements Services / Date Safe;
+implementation
+import Data / Outcome { Ok: ; Err: ; };
+import Data / Date Outcome { InvalidDate; InvalidDayCount; DateOutOfRange; };
+import Services / Date { valid date: ; date from: ; iso of: ; };
+import Services / Number { safe integer: ; absolute value: ; };
+
+valid day count: count =
+  (safe integer: count) AND ((absolute value: count) <= 3652058);
+
+# Keep native Gregorian arithmetic and its defensive checks.
+# Return the same Result representation and preserve error precedence.
+date error: code =
+  if (code == "invalid_day_count") then InvalidDayCount
+  else (if (code == "date_out_of_range") then DateOutOfRange else InvalidDate);
+date outcome: envelope =
+  if (envelope ~ error == "") then
+    (fold: (envelope ~ values), with: {acc, item | Ok: (date from: item)}, from: (Err: InvalidDate))
+  else (Err: (date error: (envelope ~ error)));
+
+try date from: source =
+  if (valid date: source) then (Ok: (date from: source))
+  else (Err: InvalidDate);
+
+try add days: count, to: day =
+  if (valid day count: count) then
+    (date outcome: (native try add days: count, to: (iso of: day)))
+  else
+    (if (valid date: (iso of: day)) then (Err: InvalidDayCount)
+     else (Err: InvalidDate));

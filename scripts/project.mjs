@@ -1,6 +1,7 @@
 import {readFileSync,readdirSync,lstatSync,realpathSync,statSync} from 'node:fs';
 import {resolve,dirname,join,relative,sep,isAbsolute} from 'node:path';
 import {generateJsonDecoder} from './json-contract.mjs';
+import {generateJsonValidator} from './json-validator.mjs';
 
 const fail=message=>{throw Error('Mira project: '+message);};
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -91,9 +92,10 @@ function sources(base,entry,roots){
 
 export function loadProject(filename){
   const path=resolve(filename),base=dirname(path),config=readJson(path);
-  fields(config,['format','entry','moduleRoots','hosts','bindings','targets','decoder','treeShake'],'project');
+  fields(config,['format','entry','moduleRoots','hosts','bindings','targets','decoder','treeShake','allowExterns'],'project');
   if(config.format!==1)fail('Expected project format 1');
   if(config.treeShake!==undefined&&typeof config.treeShake!=='boolean')fail('treeShake must be Boolean');
+  if(config.allowExterns!==undefined&&typeof config.allowExterns!=='boolean')fail('allowExterns must be Boolean');
   const entry=realpathSync(resolve(base,text(config.entry,'entry')));
   if(!statSync(entry).isFile())fail('Entry must be a file');
   const modules=sources(base,entry,config.moduleRoots??[]);
@@ -108,12 +110,13 @@ export function loadProject(filename){
   }));
   const decoder=config.decoder===undefined?null:manifest(base,config.decoder,'decoder');
   if(decoder!==null&&!object(decoder))fail('Decoder must be an object');
-  return {source,modules,hosts,shared,targets,decoder,treeShake:config.treeShake??true};
+  return {source,modules,hosts,shared,targets,decoder,treeShake:config.treeShake??true,allowExterns:config.allowExterns===true};
 }
 
 export function buildProject(compiler,project){
   const {source}=project,modules=JSON.stringify(project.modules);
   const baseHost=mergeHosts(project.hosts);
+  if(project.allowExterns===true)baseHost.allowExterns=true;
   // Validate collisions before doing any target compilation.
   for(const entries of Object.values(project.targets))mergeBindings([...project.shared,...entries]);
   let generated=null;
@@ -122,9 +125,15 @@ export function buildProject(compiler,project){
     if(!report.ok)fail('Decoder contract: '+report.message);
     generated=generateJsonDecoder(JSON.parse(report.output),project.decoder);
   }
-  const host=JSON.stringify(mergeHosts([...project.hosts,...(generated?[generated.host]:[])]));
+  const mergedHost=mergeHosts([...project.hosts,...(generated?[generated.host]:[])]);
+  if(project.allowExterns===true)mergedHost.allowExterns=true;
+  const host=JSON.stringify(mergedHost);
   const data={source,modules,host};
-  if(generated)data.decoder=generated.decoder;
+  if(generated){
+    data.decoder=generated.decoder;
+    if(project.decoder.specializeValidation!==undefined&&typeof project.decoder.specializeValidation!=='boolean')fail('specializeValidation must be Boolean');
+    if(project.decoder.specializeValidation===true)data.validator=generateJsonValidator(generated.decoder.schema,compiler);
+  }
   for(const [target,entries] of Object.entries(project.targets)){
     const selected=JSON.stringify(mergeBindings([...project.shared,...entries,...(generated?[generated.bindings]:[])]));
     const result=compiler.compile(source,target,host,false,modules,true,project.treeShake,selected);
