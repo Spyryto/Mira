@@ -82,5 +82,7 @@ non ancora checked end-to-end. JavaScript collega renderer e scheduler,
 conserva il controller attivo e propaga la cancellazione nativa; un nuovo
 GET annulla quello precedente. Nessuna modifica allo scheduler generico.
 La cancellazione è best effort: una risposta già completata può prevalere.
-Il test monta il renderer effettivo con DOM di prova; PHP compila la
-policy, non esegue la GUI browser.
+Il test monta il renderer effettivo con DOM di prova. I controlli Chromium
+verificano inoltre GET reale, 404, timeout, cancellazione e sostituzione di
+richiesta senza service worker, e GET dalla cache PWA offline. PHP compila
+la policy, non esegue la GUI browser.
