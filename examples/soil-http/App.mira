@@ -1,10 +1,11 @@
 module App;
 interface
 result;
-import Services / Http Outcome { body from response: ; http failure from: ; http failure code: ; };
+import Services / Http Outcome { body from response: ; http outcome from: ; http failure from: ; http failure code: ; };
 implementation
 result = {
   body: {response | body from response: response},
+  outcome: {reply | http outcome from: reply},
   failure: {code | http failure from: code},
   code: {error | http failure code: error}
 };
