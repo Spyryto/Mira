@@ -215,9 +215,9 @@ document ([Doc Block]) = [
             },
             ComparisonBlock: {
               caption: "Applicare una funzione contenuta in un record",
-              before: {label: "Forma rifiutata dal parser", code: "row >> (column ~ cell)"},
-              after: {label: "Forma accettata", code: "project = column ~ cell;\nrow >> project"},
-              note: "Correzione reale della PR #263: binding locale, senza modifiche alla grammatica."
+              before: {label: "Prima: binding intermedio", code: "project = column ~ cell;\nrow >> project"},
+              after: {label: "Ora: applicazione diretta", code: "row >> (column ~ cell)"},
+              note: "La PR #263 aggirava un limite del parser con un binding locale. La PR #324 ha rimosso quel limite: doc table e doc graph applicano direttamente le funzioni contenute nei record, senza nuove primitive."
             },
             checkpoint chart,
             compiler flow,
