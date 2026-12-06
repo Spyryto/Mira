@@ -22,16 +22,48 @@ test('Soil HTTP: typed response policy, transport failures and JS/PHP parity wit
   const ok=value=>({tag:'Ok',value}),err=value=>({tag:'Err',value});
   const statusError=value=>({tag:'HttpStatus',value});
   const expected=[responses.map(r=>r.status<300?ok(r.body):err(statusError(r.status))),tags.map(tag=>({tag})),[...codes.slice(0,-1),'http_unknown'],'http_status'];
+  const replies=[...responses.map(ok),...codes.map(err)];
+  const unified=[...expected[0],...tags.map(tag=>err({tag}))];
+  assert.deepEqual(replies.map(p.outcome),unified);
   const actual=[responses.map(p.body),codes.map(p.failure),codes.map(c=>p.code(p.failure(c))),p.code(statusError(404))];
   assert.deepEqual(actual,expected);
-  const tail='\n$p=$'+name+';$input=json_decode($argv[1],true,512,JSON_THROW_ON_ERROR);$failures=array_map($p["failure"],$input["codes"]);echo json_encode([array_map($p["body"],$input["responses"]),$failures,array_map($p["code"],$failures),$p["code"](["tag"=>"HttpStatus","value"=>404])],JSON_THROW_ON_ERROR);';
-  const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+tail,JSON.stringify({responses,codes})],{encoding:'utf8'});
-  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),expected);
-  for(const invalid of ['bad = body from response: {status: "200", body: ""};','bad = http failure code: "http_timeout";','bad = body from response: {status: 200};']){
+  const tail='\n$p=$'+name+';$input=json_decode($argv[1],true,512,JSON_THROW_ON_ERROR);$failures=array_map($p["failure"],$input["codes"]);echo json_encode([array_map($p["body"],$input["responses"]),$failures,array_map($p["code"],$failures),$p["code"](["tag"=>"HttpStatus","value"=>404]),array_map($p["outcome"],$input["replies"])],JSON_THROW_ON_ERROR);';
+  const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+tail,JSON.stringify({responses,codes,replies})],{encoding:'utf8'});
+  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[...expected,unified]);
+  for(const invalid of ['bad = body from response: {status: "200", body: ""};','bad = http failure code: "http_timeout";','bad = body from response: {status: 200};','bad = http outcome from: {status: 200, body: ""};']){
     const source=project.source+'\n'+invalid;
     assert.equal(ctx.MiraStudioCompiler.compile(source,'js',d.host,false,d.modules,true,true,d.jsBindings).ok,false,invalid);
   }
   assert.match(read('dist/studio/docs/soil/index.html'),/Soil HTTP/);
+});
+
+test('Soil HTTP opt-in host Result composes with the existing effect scheduler',async()=>{
+  const ctx={URL,AbortController,TextDecoder,setTimeout,clearTimeout};
+  for(const path of ['dist/studio/compiler.js','lib/http/http-host.js','studio/effects.js'])runInNewContext(read(path),ctx);
+  const project=loadProject(fileURLToPath(new URL('../examples/soil-http/mira.project.json',import.meta.url)));
+  const d=buildProject(ctx.MiraStudioCompiler,project);
+  const p=new Function(d.js+'\nreturn __miraModule_v_417070202F20726573756C74;')();
+  const plain=x=>JSON.parse(JSON.stringify(x));
+  let responseStatus=200,fail=false;
+  const service=ctx.MiraHttpHost.textOutcomeService('https://example.test/lesson',{fetcher:async()=>{
+    if(fail)throw Error('network');return new Response('body',{status:responseStatus});
+  }});
+  assert.deepEqual(plain(p.outcome(await service(true))),{tag:'Ok',value:'body'});
+  responseStatus=404;
+  assert.deepEqual(plain(p.outcome(await service(true))),{tag:'Err',value:{tag:'HttpStatus',value:404}});
+  fail=true;
+  assert.deepEqual(plain(p.outcome(await service(true))),{tag:'Err',value:{tag:'HttpTransport'}});
+  assert.deepEqual(plain(p.outcome(await service(false))),{tag:'Err',value:{tag:'InvalidHttpPayload'}});
+  let model,deliver;const done=new Promise(resolve=>{deliver=resolve;});
+  const renderer={renderState(view,initial){model=initial;return {isActive:()=>true,getState:()=>model,dispatch(fn){model=fn(model);return true;}};}};
+  const app=ctx.MiraEffects.createApp(renderer,{initial:null,view:()=>null,update(state,msg){
+    if(msg.type==='load')return {model:state,effects:[{service:'http text',id:7,reply:'http loaded',payload:true}]};
+    assert.equal(msg.type,'http loaded');assert.equal(msg.id,7);assert.equal(msg.ok,true);
+    const result=p.outcome(msg.value);deliver(plain(result));return {model:result,effects:[]};
+  }},{'http text':service},error=>deliver({unexpected:String(error)}));
+  try{app.dispatch({type:'load'});assert.deepEqual(await done,{tag:'Err',value:{tag:'HttpTransport'}});}finally{app.stop();}
+  const php=spawnSync('php',['-r','require $argv[1];$f=\\Mira\\Http\\textOutcomeService("https://example.test/lesson");echo json_encode($f(false),JSON_THROW_ON_ERROR);',fileURLToPath(new URL('../lib/http/http-host.php',import.meta.url))],{encoding:'utf8'});
+  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),{tag:'Err',value:'invalid_http_payload'});
 });
 
 test('Lesson Import uses the Soil HTTP response policy without changing its public error code',()=>{
