@@ -140,6 +140,9 @@ class ExpressionParser {
         return left;
     }
 
+    // Reject only syntactically known non-functions and wrong literal arities.
+    // A projection or other computed value may be a function; Apply and the
+    // type checker handle its actual type without changing the AST or runtime.
     static function validatePipeline(callee:Expr, arity:Int, token:Token):Void {
         final expected = arity == 0 ? "zero-argument" : "unary";
         switch (callee) {
@@ -163,7 +166,7 @@ class ExpressionParser {
                         + parameters.length + " parameters", token);
                 }
             case Numeric(_) | Text(_) | BooleanLiteral(_) | Binary(_, _, _) | Placeholder
-                | FieldGet(_, _) | OptionalFieldGet(_,_,_):
+                | OptionalFieldGet(_,_,_):
                 throw new MiraError("Pipeline target must be a function", token);
             case FieldSection(_) | FieldAccessor(_):
                 if (arity == 0) throw new MiraError("Pipeline needs a unary argument for a field accessor", token);
@@ -223,7 +226,8 @@ class ExpressionParser {
         return switch (expr) {
             case Name(_) | HostRef(_) | Call(_, _) | HostCall(_, _) | Section(_, _)
                 | HostSection(_, _) | OperatorSection(_, _, _) | FieldSection(_)
-                | Block(_, _) | Apply(_, _): true;
+                | Block(_, _) | Apply(_, _) | FieldGet(_, _) | FieldAccessor(_)
+                | Conditional(_, _, _) | Match(_, _, _) | Validate(_, _, _, _): true;
             default: false;
         };
     }

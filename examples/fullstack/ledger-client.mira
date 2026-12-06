@@ -39,9 +39,11 @@ transition: model, message: msg = if (msg ~ type == "quote") then (
      effects: [() >> quoteRequest]}
   )
 ) else (if (msg ~ type == "quote reply") then (
-  unchanged: (update: model, with: {quote pending: false,
-    quote status: (if (msg ~ ok) then "Preventivo pronto" else (msg ~ error)),
-    quote total: (if (msg ~ ok) then (quoteTotal (msg ~ value)) else 0)})
+  () >> {|
+    completion = quoteComplete msg;
+    unchanged: (update: model, with: {quote pending: false,
+      quote status: (completion ~ status), quote total: (completion ~ total)})
+  }
 ) else (ledger transition: model, message: msg));
 
 lesson row: item, editable: enabled = styled: (column: [

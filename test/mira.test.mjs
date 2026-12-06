@@ -32,10 +32,10 @@ function compileError(source, target = 'js') {
   ));
 }
 
-function run(source, target) {
+function run(source, target, checked = false) {
   return withSource(source, (path, directory) => {
     const generated = execFileSync(
-      'node', [compiler, path, target], { encoding: 'utf8' }
+      'node', [compiler, path, target, ...(checked ? ['--checked'] : [])], { encoding: 'utf8' }
     );
     const extension = target === 'js' ? 'mjs' : 'php';
     const outputPath = join(directory, 'program.' + extension);
@@ -1082,4 +1082,38 @@ test('Core index: stable text buckets, missing keys and immutable lookups on JS/
   assert.throws(()=>run('result = index: "a", by: {x | x};',target),/expects a list/);
   assert.throws(()=>run('result = index: [], by: 1;',target),/Expected collection callback/);
  }
+});
+
+test('computed function values compose with pipelines and parenthesized application', () => {
+  const cases = [
+    ['reply = 41; command = {succeeded: {x | x + 1}}; result = reply >> (command ~ succeeded);', '42'],
+    ['command = {succeeded: {x | x + 1}}; result = 41 >> command ~ succeeded;', '42'],
+    ['command = {succeeded: {x | x + 1}}; result = (command ~ succeeded) 41;', '42'],
+    ['command = {done: {| 42}}; result = () >> (command ~ done);', '42'],
+    ['command = {callbacks: {succeeded: {x | x + 1}}}; result = 41 >> command ~ callbacks ~ succeeded;', '42'],
+    ['make: n = {succeeded: {x | x + n}}; result = 40 >> ((make: 2) ~ succeeded);', '42'],
+    ['command = {succeeded: {x | {y | x + y}}}; result = 40 >> (command ~ succeeded) >> {f | f 2};', '42'],
+    ['result = 41 >> (if (true) then {x | x + 1} else {x | x - 1});', '42'],
+    ['result = (if (true) then {x | x + 1} else {x | x - 1}) 41;', '42']
+  ];
+  for (const [source, expected] of cases)
+    for (const target of ['js', 'php'])
+      for (const checked of [false, true])
+        assert.equal(run(source, target, checked), expected, source + ' / ' + target + ' / checked=' + checked);
+});
+
+test('checked application rejects non-functions, incorrect arity and argument types in fields', () => {
+  const cases = [
+    'command = {succeeded: 42}; result = 1 >> (command ~ succeeded);',
+    'command = {succeeded: {| 42}}; result = 1 >> (command ~ succeeded);',
+    'command = {succeeded: {x | x + 1}}; result = () >> (command ~ succeeded);',
+    'command = {succeeded: {x | x + 1}}; result = "wrong" >> (command ~ succeeded);',
+    'command = {succeeded: 42}; result = (command ~ succeeded) 1;',
+    'command = {other: 42}; result = 1 >> (command ~ succeeded);'
+  ];
+  for (const source of cases) for (const target of ['js', 'php']) {
+    const failure = withSource(source, path => spawnSync('node', [compiler, path, target, '--checked'], {encoding:'utf8'}));
+    assert.notEqual(failure.status, 0, source + ' / ' + target);
+    assert.ok(failure.stderr.trim(), source);
+  }
 });
