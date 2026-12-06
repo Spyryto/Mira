@@ -32,7 +32,7 @@ test('native API indexes actual contracts and legacy libraries',()=>{
  const http=groups.find(x=>x.name==='Services / Http Outcome');
  assert.equal(http.category,'HTTP');
  assert.ok(http.types.some(t=>t.name==='Http Failure'));
- assert.deepEqual(http.symbols.filter(s=>s.kind==='selector').map(s=>s.name).sort(),['HttpStatus:','body from response:','http failure from:','http failure code:'].sort());
+ assert.deepEqual(http.symbols.filter(s=>s.kind==='selector').map(s=>s.name).sort(),['HttpStatus:','body from response:','http outcome from:','http failure from:','http failure code:'].sort());
  const column=groups.find(x=>x.name==='GUI').symbols.find(s=>s.name==='column:');
  assert.deepEqual(column.parameters,['items']);
  assert.deepEqual(column.labels,['column']);
