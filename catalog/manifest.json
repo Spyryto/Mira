@@ -144,8 +144,7 @@
       "api": "mira.syntax.Expr",
       "examples": [
         "recording-level",
-        "revised-budget",
-        "record-function-application"
+        "revised-budget"
       ],
       "since": "0.2"
     },
