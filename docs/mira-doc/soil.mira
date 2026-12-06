@@ -183,6 +183,13 @@ document ([Doc Block]) = [
     Code: "reply >> (command ~ succeeded);",
     Paragraph: "Test di parità JS/PHP, rifiuto di callback per un altro servizio con tipo incompatibile e di success/failure con risultati incompatibili. La GUI e il registro legacy restano non checked; la verifica nativa rimane necessaria. Non è ancora un Cmd Msg opaco generalizzato, né un sistema di inferenza degli effetti. Nessuna misura di overhead."
   ]},
+  Section: {id: "rpc-command-composition", heading: "Composizione dei messaggi dei comandi", blocks: [
+    Code: "map reply command (Payload, Reply, Message, Mapped): using: :: (Reply Command (Payload, Reply, Message), (Message) -> Mapped) -> Reply Command (Payload, Reply, Mapped);",
+    Paragraph: "La funzione pura conserva Effect e i tipi Payload e Reply; compone il mapper con entrambe le callback. Il preventivo reale usa il mapper per proiettare Quote Message nel record di completamento della GUI legacy. Non servono nuove primitive.",
+    Code: "quote mapped = map reply command: quote part, using: {event | QuoteEvent: event};\nestimate mapped = map reply command: estimate part, using: {event | EstimateEvent: event};\nbatch ([Batch Command]) = [(QuoteWork: quote mapped), (EstimateWork: estimate mapped)];",
+    Paragraph: "Il test RPC usa un tipo somma chiuso Batch Command con due servizi distinti: conserva i tipi originali nelle varianti e ottiene un unico Batch Message con match esaustivo. Verifica gli esiti simulati, i descrittori invariati, la parità JS/PHP e i rifiuti statici di comandi o mapper incompatibili.",
+    Paragraph: "La lista eterogenea resta tipizzata nel programma Mira: non passa direttamente allo scheduler, e le funzioni non sono dati serializzabili. Non abbiamo ancora un Cmd Message aperto, una cancellazione generica dei tipi o un registro delle callback concorrenti. Nessuna modifica al runtime; il costo della composizione delle closure non è ancora misurato."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

@@ -121,6 +121,36 @@ test('RPC emits checked client modules for multiple typed capabilities, not host
       assert.equal(compiler.compile(source+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
     }
   }
+
+  // Both services retain their own payload and reply types inside a closed
+  // command sum. Only the resulting application message type is shared.
+  const batchSource=read('test/fixtures/rpc-command-batch.mira');
+  const batchExpected={
+    quote:{service:'quote',id:7,reply:'quote reply',payload:{hours:2}},
+    estimate:{service:'estimate',id:8,reply:'estimate reply',payload:{students:3}},
+    successes:[
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:60}},
+      {tag:'EstimateEvent',value:{tag:'EstimateValue',value:60}}
+    ],
+    failures:[
+      {tag:'QuoteEvent',value:{tag:'QuoteError',value:'offline'}},
+      {tag:'EstimateEvent',value:{tag:'EstimateError',value:'timeout'}}
+    ]
+  };
+  for(const target of ['js','php']){
+    const compiled=compiler.compile(batchSource,target,null,false,data.modules,true,true);
+    assert.equal(compiled.ok,true,compiled.message);
+    if(target==='js')assert.deepEqual(new Function(compiled.output+'\nreturn '+name+';')(),batchExpected);
+    else{
+      const php=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+',JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+      assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),batchExpected);
+    }
+    for(const invalid of [
+      'bad (Batch Command) = QuoteWork: estimate mapped;',
+      'bad = map reply command: quote part, using: {n (Number) | n};',
+      'bad ([Batch Command]) = [quote mapped, estimate mapped];'
+    ])assert.equal(compiler.compile(batchSource+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
+  }
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));

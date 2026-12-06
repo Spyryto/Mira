@@ -41,7 +41,8 @@ test('native API indexes actual contracts and legacy libraries',()=>{
   assert.equal(t.schema.arity,t.name==='Reply Command'?3:t.name==='Change'?2:1);
   assert.equal(t.schema.schema.kind,'Record');
  }
- assert.equal(effects.symbols.length,0);
+ assert.deepEqual(effects.symbols.filter(s=>s.kind==='selector').map(s=>s.name),['map reply command:using:']);
+ assert.equal(effects.symbols[0].schema.kind,'Function');
  const column=groups.find(x=>x.name==='GUI').symbols.find(s=>s.name==='column:');
  assert.deepEqual(column.parameters,['items']);
  assert.deepEqual(column.labels,['column']);

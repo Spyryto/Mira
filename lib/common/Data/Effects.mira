@@ -5,4 +5,11 @@ interface
 Effect (Payload) := {service: Text, id: Number, reply: Text, payload: Payload};
 Change (Model, Command) := {model: Model, effects: [Command]};
 Reply Command (Payload, Reply, Message) := {effect: Effect (Payload), succeeded: (Reply) -> Message, failed: (Text) -> Message};
+map reply command (Payload, Reply, Message, Mapped): using: ::
+  (Reply Command (Payload, Reply, Message), (Message) -> Mapped) -> Reply Command (Payload, Reply, Mapped);
 implementation
+map reply command: command, using: mapper = {
+  effect: (command ~ effect),
+  succeeded: {reply | (reply >> (command ~ succeeded)) >> mapper},
+  failed: {error | (error >> (command ~ failed)) >> mapper}
+};
