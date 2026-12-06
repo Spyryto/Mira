@@ -34,9 +34,28 @@
     'http slow':service({fetcher:delayed(1500)}),
     'http cancel':()=>{active?.abort();return true;}
   };
+  // Only protocol/ABI adaptation: the checked Mira reducer owns all policy.
+  const commands=Object.freeze({
+    'http real':'LoadReal','http 404':'LoadMissing',
+    'http timeout':'LoadTimeout','http slow':'LoadSlow'
+  });
+  function messageOf(message){
+    if(message.type==='load'&&Object.hasOwn(commands,message.service))return {tag:commands[message.service]};
+    if(message.type==='cancel')return {tag:'CancelLab'};
+    if(message.type==='cancel acknowledged')return {tag:'IgnoreLab'};
+    if(message.type==='http loaded'&&Number.isSafeInteger(message.id)&&message.id>0){
+      if(message.ok===false&&typeof message.error==='string')
+        return {tag:'FailedLab',value:{id:message.id,error:message.error}};
+      const reply=message.value;
+      if(message.ok===true&&reply&&(
+        (reply.tag==='Ok'&&Number.isInteger(reply.value?.status)&&reply.value.status>=200&&reply.value.status<=599&&typeof reply.value.body==='string')||
+        (reply.tag==='Err'&&typeof reply.value==='string')))
+        return {tag:'LoadedLab',value:{id:message.id,reply}};
+    }
+    throw Error('invalid_http_lab_message');
+  }
   try{MiraHttpLabProgram({
-    describe:policy.describe,
-    start(spec){if(app)throw Error('Only one effect app per page');app=MiraEffects.createApp(renderer,spec,services,report);return spec;},
+    start(spec){if(app)throw Error('Only one effect app per page');app=MiraEffects.createApp(renderer,{initial:policy.initial,view:spec.view,update:(model,message)=>policy.advance(model,messageOf(message))},services,report);return spec;},
     send(message){return app.dispatch(message);}
   });}catch(error){report(error);}
   window.addEventListener('pagehide',event=>{if(!event.persisted){active?.abort();app?.stop();}});

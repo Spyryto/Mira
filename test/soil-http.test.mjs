@@ -39,6 +39,40 @@ test('Soil HTTP: typed response policy, transport failures and JS/PHP parity wit
   assert.match(read('dist/studio/docs/soil/index.html'),/Soil HTTP/);
 });
 
+test('HTTP Lab checked nominal messages and pure reducer have JS/PHP parity',()=>{
+  const ctx={};runInNewContext(read('dist/studio/compiler.js'),ctx);
+  const project=loadProject(fileURLToPath(new URL('../examples/soil-http/mira.project.json',import.meta.url)));
+  const d=buildProject(ctx.MiraStudioCompiler,project);
+  const name='__miraModule_v_417070202F20726573756C74';
+  const p=new Function(d.js+'\nreturn '+name+';')();
+  const messages=[
+    {tag:'CancelLab'},{tag:'LoadReal'},{tag:'LoadMissing'},
+    {tag:'LoadedLab',value:{id:1,reply:{tag:'Ok',value:{status:200,body:'obsolete'}}}},
+    {tag:'LoadedLab',value:{id:2,reply:{tag:'Ok',value:{status:404,body:'missing'}}}},
+    {tag:'LoadSlow'},{tag:'CancelLab'},{tag:'IgnoreLab'},
+    {tag:'LoadedLab',value:{id:3,reply:{tag:'Err',value:'http_cancelled'}}},
+    {tag:'LoadTimeout'},{tag:'FailedLab',value:{id:4,error:'scheduler_failure'}},
+    {tag:'LoadReal'},{tag:'LoadedLab',value:{id:5,reply:{tag:'Ok',value:{status:200,body:'Caffè 🎸'}}}}
+  ];
+  let model=p.initial;
+  const trace=messages.map(message=>{const step=p.advance(model,message);model=step.model;return step;});
+  assert.equal(trace[0].model.pending,false);assert.deepEqual(trace[0].effects,[]);
+  assert.deepEqual(trace[1].effects,[{service:'http real',id:1,reply:'http loaded',payload:true}]);
+  assert.deepEqual(trace[3].model,trace[2].model);
+  assert.equal(trace[4].model.code,'http_status');assert.equal(trace[4].model.status,404);
+  assert.equal(trace[6].effects[0].service,'http cancel');assert.equal(trace[6].effects[0].id,3);
+  assert.deepEqual(trace[7].model,trace[6].model);
+  assert.equal(trace[8].model.code,'http_cancelled');assert.equal(trace[8].model.pending,false);
+  assert.equal(trace[10].model.outcome,'Errore scheduler');assert.equal(trace[10].model.code,'scheduler_failure');
+  assert.equal(model.body,'Caffè 🎸');assert.equal(model.outcome,'Ok');assert.equal(model.pending,false);
+  const tail='\n$p=$'+name+';$model=$p["initial"];$trace=[];foreach(json_decode($argv[1],true,512,JSON_THROW_ON_ERROR) as $msg){$step=$p["advance"]($model,$msg);$trace[]=$step;$model=$step["model"];}echo json_encode($trace,JSON_THROW_ON_ERROR);';
+  const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+tail,JSON.stringify(messages)],{encoding:'utf8'});
+  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),trace);
+  for(const invalid of ['bad = advance lab: lab initial, message: "load";','bad = advance lab: lab initial, message: (LoadedLab: {id: 1, reply: "bad"});','bad = advance lab: {request: 1}, message: LoadReal;']){
+    for(const target of ['js','php'])assert.equal(ctx.MiraStudioCompiler.compile(project.source+'\n'+invalid,target,d.host,false,d.modules,true,true,d[target+'Bindings']).ok,false,invalid);
+  }
+});
+
 test('Soil HTTP opt-in host Result composes with the existing effect scheduler',async()=>{
   const ctx={URL,AbortController,TextDecoder,setTimeout,clearTimeout};
   for(const path of ['dist/studio/compiler.js','lib/http/http-host.js','studio/effects.js'])runInNewContext(read(path),ctx);

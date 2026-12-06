@@ -257,7 +257,7 @@ copyFileSync(resolve(root,'lib/http/http-host.js'),resolve(destination,'http-hos
 const soilHttpData=buildProject(context.MiraStudioCompiler,loadProject(resolve(root,'examples/soil-http/mira.project.json')));
 writeFileSync(resolve(destination,'soil-http-program.js'),'globalThis.MiraSoilHttpProgram = function(){\n'+soilHttpData.js+'\nreturn __miraModule_v_417070202F20726573756C74;\n};\n');
 const httpLabSource=readFileSync(resolve(root,'studio/http-lab.mira'),'utf8');
-const httpLabHost=JSON.stringify({callables:['start','send','describe']});
+const httpLabHost=JSON.stringify({callables:['start','send']});
 const httpLab=context.MiraStudioCompiler.compile(httpLabSource,'js',httpLabHost);
 if(!httpLab.ok)throw Error('HTTP GUI lab: '+httpLab.message);
 writeFileSync(resolve(destination,'http-lab-program.js'),'globalThis.MiraHttpLabProgram = function(__miraHost){\n'+httpLab.output+'\n};\n');
