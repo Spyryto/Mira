@@ -1,11 +1,29 @@
 module App;
 interface
 result;
+Quote Message :: QuoteReady (Quote Reply) | QuoteFailed (Text);
 quote request: :: (Quote Parameters) -> Effect (Quote Parameters);
 quote total: :: (Quote Reply) -> Number;
-import Data / Effects { Effect; };
-import Services / Quote Types { Quote Parameters; Quote Reply; rpc quote request: with: ; };
+import Data / Effects { Effect; Reply Command; };
+import Services / Quote Types { Quote Parameters; Quote Reply; rpc quote request: with: ; rpc quote command: with: on success: on failure: ; };
 implementation
 quote request: params = rpc quote request: 1, with: params;
 quote total: reply = reply ~ total;
-result = {request: {params | quote request: params}, defaultRequest: {| quote request: {hours: 2}}, total: {reply | quote total: reply}};
+default command (Reply Command (Quote Parameters, Quote Reply, Quote Message)) =
+  rpc quote command: 1, with: {hours: 2},
+    on success: {reply | QuoteReady: reply},
+    on failure: {error | QuoteFailed: error};
+
+quote completed: message (Quote Message) -> {status: Text, total: Number} =
+  match: message {
+    quoteReady: {reply | {status: "Preventivo pronto", total: (quote total: reply)}},
+    quoteFailed: {error | {status: error, total: 0}}
+  };
+
+result = {
+  request: {params | quote request: params},
+  defaultRequest: {| default command ~ effect},
+  total: {reply | quote total: reply},
+  success: {reply | quote completed: (reply >> (default command ~ succeeded))},
+  failure: {error | quote completed: (error >> (default command ~ failed))}
+};
