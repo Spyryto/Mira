@@ -25,7 +25,16 @@
   by('load').addEventListener('click',async()=>{
     invalidate();const id=seq;controller=new AbortController();status('Caricamento…');
     try{
-      const effect=program.request(id),response=await http(effect.payload,controller.signal);
+      const effect=program.request(id);
+      let response;
+      try{response=await http(effect.payload,controller.signal);}
+      catch(error){
+        if(id===seq){
+          const failure=program.rejectHttp(typeof error?.message==='string'?error.message:'');
+          status('Errore: '+failure.error);
+        }
+        return;
+      }
       if(id!==seq)return;
       const result=program.accept(response);
       // Failed imports must never overwrite a user's draft.
