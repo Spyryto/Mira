@@ -106,8 +106,7 @@ test('RPC emits checked client modules for multiple typed capabilities, not host
     'import Services / Estimate Types { rpc estimate request: with: ; Estimate Reply; };\n'+
     'estimate total: reply (Estimate Reply) -> Number = reply ~ fee;\n'+
     'paired = rpc quote command: 9, with: {hours: 2}, on success: {reply | reply ~ total}, on failure: {error | 0};\n'+
-    'success callback = paired ~ succeeded; failure callback = paired ~ failed;\n'+
-    'result = {quote: (rpc quote request: 7, with: {hours: 2}), estimate: (rpc estimate request: 8, with: {students: 3}), paired: (paired ~ effect), success: ({hours: 2, total: 60} >> success callback), failure: ("offline" >> failure callback)};';
+    'result = {quote: (rpc quote request: 7, with: {hours: 2}), estimate: (rpc estimate request: 8, with: {students: 3}), paired: (paired ~ effect), success: ({hours: 2, total: 60} >> (paired ~ succeeded)), failure: ("offline" >> (paired ~ failed))};';
   const expected={quote:{service:'quote',id:7,reply:'quote reply',payload:{hours:2}},estimate:{service:'estimate',id:8,reply:'estimate reply',payload:{students:3}},paired:{service:'quote',id:9,reply:'quote reply',payload:{hours:2}},success:60,failure:0};
   const name='__miraModule_v_417070202F20726573756C74';
   for(const target of ['js','php']){

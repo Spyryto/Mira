@@ -20,13 +20,10 @@ quote completed: message (Quote Message) -> {status: Text, total: Number} =
     quoteFailed: {error | {status: error, total: 0}}
   };
 
-success callback = default command ~ succeeded;
-failure callback = default command ~ failed;
-
 result = {
   request: {params | quote request: params},
   defaultRequest: {| default command ~ effect},
   total: {reply | quote total: reply},
-  success: {reply | quote completed: (reply >> success callback)},
-  failure: {error | quote completed: (error >> failure callback)}
+  success: {reply | quote completed: (reply >> (default command ~ succeeded))},
+  failure: {error | quote completed: (error >> (default command ~ failed))}
 };
