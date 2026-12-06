@@ -169,7 +169,7 @@ API collegata: [`mira.emit.SourceEmitter.expression`](api.md#api-mira-emit-sourc
 
 Applicazione funzionale esplicita da sinistra a destra.
 
-`x >> f` applica `f` a `x` e si associa a sinistra; `>>` sostituisce il precedente `~` (0.2–0.5). Le sezioni a due placeholder non sono applicabili direttamente. Dalla 0.14, `() >> f` applica f senza argomenti.
+`x >> f` applica `f` a `x` e si associa a sinistra; `>>` sostituisce il precedente `~` (0.2–0.5). Le sezioni a due placeholder non sono applicabili direttamente. Dalla 0.14, `() >> f` applica f senza argomenti. Un campo contenente una funzione è applicabile senza wrapper: `reply >> (command ~ succeeded)`, `reply >> command ~ succeeded`, `(command ~ succeeded) reply` e, per una funzione nullaria, `() >> (command ~ done)`. Il type checker verifica arità e tipo degli argomenti; `~?` restituisce invece un Option, non una funzione.
 
 API collegata: [`mira.syntax.Expr`](api.md#api-mira-syntax-expr)
 
@@ -348,13 +348,14 @@ API collegata: [`mira.syntax.ExpressionParser.parse`](api.md#api-mira-syntax-exp
 
 `record ~ field` legge un campo senza dichiarare accessor.
 
-Il nome dopo `~` è un campo letterale: una o più parole consecutive, oppure una stringa tra virgolette. Un operatore o delimitatore termina il nome, che non viene cercato tra le variabili. Gli accessi si concatenano e i campi mancanti producono lo stesso errore su JS/PHP. `(_ ~ total hours)` è una sezione unaria; le espressioni complesse possono ora usare `{ _ | (_ ~ hours) >= 1 }` (0.8); le sezioni implicite più complesse non sono ancora implementate. Dalla 0.10 l'accesso `~` è associativo a sinistra e ha precedenza sulle operazioni aritmetiche, così `lesson ~ hours * lesson ~ rate` non richiede parentesi.
+Il nome dopo `~` è un campo letterale: una o più parole consecutive, oppure una stringa tra virgolette. Un operatore o delimitatore termina il nome, che non viene cercato tra le variabili. Gli accessi si concatenano e i campi mancanti producono lo stesso errore su JS/PHP. `(_ ~ total hours)` è una sezione unaria; le espressioni complesse possono ora usare `{ _ | (_ ~ hours) >= 1 }` (0.8); le sezioni implicite più complesse non sono ancora implementate. Dalla 0.10 l'accesso `~` è associativo a sinistra e ha precedenza sulle operazioni aritmetiche, così `lesson ~ hours * lesson ~ rate` non richiede parentesi. Un campo contenente una funzione è applicabile senza wrapper: `reply >> (command ~ succeeded)`, `reply >> command ~ succeeded`, `(command ~ succeeded) reply` e, per una funzione nullaria, `() >> (command ~ done)`. Il type checker verifica arità e tipo degli argomenti; `~?` restituisce invece un Option, non una funzione.
 
 API collegata: [`mira.syntax.Expr.FieldGet`](api.md#api-mira-syntax-expr-fieldget)
 
 - [Navigazione di record annidati](examples.md#example-record-field-path) — result = "Padova"
 - [Campo con spazi](examples.md#example-record-field-quoted) — result = 3
 - [Campo con nome composto, senza virgolette](examples.md#example-record-field-words) — result = 3
+- [Funzioni come campi di record](examples.md#example-record-function-application) — result = 42
 
 <a id="feature-blocks"></a>
 ## Blocchi funzione con parametro

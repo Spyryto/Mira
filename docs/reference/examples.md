@@ -2972,3 +2972,20 @@ render app;
 
 [Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/gui-checked-callbacks)
 
+<a id="example-record-function-application"></a>
+## Funzioni come campi di record
+
+La proiezione restituisce una funzione di prima classe, applicabile con pipeline e giustapposizione.
+
+Feature: [Accesso diretto ai campi `~`](language.md#feature-field-get)
+
+```mira
+reply = 41;
+command = {succeeded: {value | value + 1}};
+result = reply >> (command ~ succeeded);
+```
+
+**Risultato:** result = 42
+
+[Apri in Mira Studio](https://spyryto.github.io/Mira/#/example/record-function-application)
+
