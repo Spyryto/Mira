@@ -1,0 +1,53 @@
+import "lib/gui.mira";
+
+# GUI and immutable transitions use the existing effects protocol.
+# describe is the checked Mira policy compiled separately from Soil HTTP.
+load: model, service: service = {
+  model: (update: model, with: {request: (model ~ request + 1), pending: true,
+    outcome: "Caricamento…", code: "", status: 0, body: ""}),
+  effects: [{service: service, id: (model ~ request + 1), reply: "http loaded", payload: true}]
+};
+
+complete: model, message: msg = if (msg ~ ok) then (
+  () >> {|
+    summary = describe (msg ~ value);
+    {model: (update: model, with: {pending: false, outcome: (summary ~ outcome),
+      code: (summary ~ code), status: (summary ~ status), body: (summary ~ body)}), effects: []}
+  }
+) else (
+  {model: (update: model, with: {pending: false, outcome: "Errore scheduler",
+    code: (msg ~ error)}), effects: []}
+);
+
+transition: model, message: msg = if (msg ~ type == "load") then (
+  load: model, service: (msg ~ service)
+) else (if (msg ~ type == "cancel") then (
+  if (model ~ pending) then (
+    {model: (update: model, with: {outcome: "Annullamento…"}),
+     effects: [{service: "http cancel", id: (model ~ request), reply: "cancel acknowledged", payload: true}]}
+  ) else {model: model, effects: []}
+) else (if (msg ~ type == "http loaded") then (
+  if (msg ~ id == model ~ request) then (complete: model, message: msg)
+  else {model: model, effects: []}
+) else {model: model, effects: []}));
+
+view: model = column: [
+  title: "Esperimenti HTTP",
+  button: "GET reale · testo Studio", on click: {| send ({type: "load", service: "http real"})},
+  button: "Simula HTTP 404", on click: {| send ({type: "load", service: "http 404"})},
+  button: "Simula timeout", on click: {| send ({type: "load", service: "http timeout"})},
+  button: "Risposta lenta · 1,5 s", on click: {| send ({type: "load", service: "http slow"})},
+  button: "Annulla richiesta", enabled: (model ~ pending), on click: {| send ({type: "cancel"})},
+  title: "Esito",
+  text: (model ~ outcome),
+  text: (model ~ code),
+  text: "Status HTTP (0 = assente)",
+  text: (model ~ status),
+  text: "ID richiesta",
+  text: (model ~ request),
+  title: "Body",
+  text: (model ~ body)
+];
+
+start ({initial: {request: 0, pending: false, outcome: "Pronto", code: "", status: 0, body: ""},
+        view: (view: _), update: (transition: _, message: _)});
