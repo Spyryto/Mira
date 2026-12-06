@@ -36,7 +36,7 @@ ledger transition: model, message: msg = if (msg ~ type == "reply") then (
 transition: model, message: msg = if (msg ~ type == "quote") then (
   if (model ~ quote pending) then (unchanged: model) else (
     {model: (update: model, with: {quote pending: true, quote status: "Calcolo preventivo…"}),
-     effects: [quoteRequest ({hours: 2})]}
+     effects: [() >> quoteRequest]}
   )
 ) else (if (msg ~ type == "quote reply") then (
   unchanged: (update: model, with: {quote pending: false,
