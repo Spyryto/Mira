@@ -149,8 +149,13 @@ document ([Doc Block]) = [
   Section: {id: "effects", heading: "Descrittori parametrici degli effetti", blocks: [
     Paragraph: "Data / Effects estrae due alias trasparenti dal reducer HTTP Lab, senza funzioni native o nuovi builtin.",
     Code: "Effect (Payload) := {service: Text, id: Number, reply: Text, payload: Payload};\nChange (Model, Command) := {model: Model, effects: [Command]};",
-    Code: "Lab Effect := Effect (Boolean);\nLab Change := Change (Lab Model, Lab Effect);",
+    Code: "Lab Effect := Effect (Boolean);\nLab Change := Change (Lab Model, Lab Command);",
     Paragraph: "Payload e modello possono cambiare indipendentemente. Il descrittore mantiene l'ABI dello scheduler, inclusi service e reply testuali e id numerico. Change può anche contenere comandi nominali: non esegue nulla. Il tipo non prova che il servizio accetti il payload o restituisca il reply dichiarato; il confine host continua a essere validato. Il pilot usa i tipi nel reducer checked, con test di parità JS/PHP, rifiuti statici e confronto dell'emissione con il codice privo di annotazioni. Nessuna modifica allo scheduler."
+  ]},
+  Section: {id: "commands", heading: "Comandi nominali e confine dello scheduler", blocks: [
+    Code: "Lab Source :: RealSource | MissingSource | TimeoutSource | SlowSource;\nLab Command :: FetchLab ({id: Number, source: Lab Source}) | AbortLab (Number);",
+    Paragraph: "Il reducer restituisce Change (Lab Model, Lab Command). Il lowering puro associa esaustivamente ogni comando al record Effect (Boolean) con service e reply prefissati. Un record arbitrario non è un Lab Command; il reducer non può accoppiare direttamente GET e cancel acknowledged. Lab Reply vincola il valore ricevuto dal GET. La registry e la validazione JS dei reply rimangono il confine dinamico: non abbiamo ancora una prova statica generica della firma dei servizi nativi.",
+    FlowBlock: {caption: "Confine dei comandi", steps: [{label: "Reducer checked", detail: "Lab Message → Lab Change con Lab Command."}, {label: "Lowering Mira", detail: "Match esaustivo: Effect (Boolean), stesso ABI."}, {label: "Scheduler nativo", detail: "Registro servizi e gestione asincrona esistenti."}], note: "Parità delle tracce nominali e abbassate su JS/PHP, rifiuti statici e test browser invariati. Il lowering può allocare record intermedi; non misurato.", source: "examples/soil-http/App.mira; test/soil-http.test.mjs."}
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
