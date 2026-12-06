@@ -36,6 +36,11 @@ test('native API indexes actual contracts and legacy libraries',()=>{
  const effects=groups.find(x=>x.name==='Data / Effects');
  assert.equal(effects.category,'Effects');
  assert.deepEqual(effects.types.map(t=>t.name).sort(),['Change','Effect']);
+ for(const t of effects.types){
+  assert.equal(t.kind,'alias');
+  assert.equal(t.schema.arity,t.name==='Change'?2:1);
+  assert.equal(t.schema.schema.kind,'Record');
+ }
  assert.equal(effects.symbols.length,0);
  const column=groups.find(x=>x.name==='GUI').symbols.find(s=>s.name==='column:');
  assert.deepEqual(column.parameters,['items']);
