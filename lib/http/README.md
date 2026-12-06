@@ -47,9 +47,11 @@ HttpStatus conserva il numero nella variante ma viene proiettato a
 http_status; UnknownHttpFailure diventa http_unknown. Non viene
 catturato alcun errore del runtime né introdotto un nuovo scheduler.
 Lesson Import usa body from response: e http failure code: per decidere
-se decodificare la lezione; risultato pubblico invariato. La conversione
-dei codici di trasporto è disponibile ma non ancora collegata al
-dispatcher degli effetti di Studio. Il test esegue il modulo puro
+se decodificare la lezione; risultato pubblico invariato. Lesson Import converte anche i codici di trasporto con rejectHttp nel
+programma Mira: i codici noti restano stabili, quelli sconosciuti diventano
+http_unknown. Studio conserva la bozza, ignora risposte obsolete e separa
+le eccezioni del trasporto dagli errori di esecuzione del programma.
+Il dispatcher generico MiraEffects non cambia. Il test esegue il modulo puro
 su JS/PHP, verifica status, body vuoto, Unicode, varianti, codici,
 rifiuti statici e usa la pipeline di build/dogfood del consumer esistente.
 Nessuna nuova chiamata di rete nei test del modulo e nessuna modifica
