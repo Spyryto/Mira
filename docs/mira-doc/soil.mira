@@ -169,6 +169,12 @@ document ([Doc Block]) = [
     Paragraph: "Il generatore riusa requirePortable e rende solamente Number, Text, Boolean, liste e record chiusi non vuoti. Nomi di campo non rappresentabili vengono rifiutati; il compilatore controlla il modulo generato e il confronto delle firme resta come invariante di roundtrip. Nessun parser nuovo, nessuna generazione al runtime. Il modulo Mira generato è conservato con rpc-types.json nella directory privata del bundle.",
     Paragraph: "Test: parità JS/PHP, record annidati, nomi campo non ammessi, risposta estesa compatibile e campi richiesti rinominati incompatibili. La policy interi, l'adapter RPC e lo scheduler non cambiano. La view e il resto del registro rimangono legacy; la generazione è ancora specifica per il servizio quote. Nessuna misura prestazionale dichiarata."
   ]},
+  Section: {id: "rpc-client-modules", heading: "Moduli RPC multiservizio", blocks: [
+    Paragraph: "La registry validata e gli schemi derivati dal compilatore alimentano generateRpcClientModules. Ogni capability Mira con schema portabile genera un modulo con alias Parameters, Reply e costruttore tipizzato del descrittore Effect. I nomi di servizio e reply sono fissati nel modulo generato, non scelti dal consumer. Il client quote reale usa il costruttore generato.",
+    Code: "rpc quote request: with: :: (Number, Quote Parameters) -> Effect (Quote Parameters);",
+    Paragraph: "Il generatore verifica le firme e gli alias tramite compiler.interfaces, anche per moduli non ancora importati dal client. Il sorgente generato resta ispezionabile nel bundle privato. Test multiservizio con una seconda capability di prova, rifiuto di payload incrociati e parità JS/PHP; nessun endpoint aggiunto al registro pubblico. I servizi host senza schema, come ledger.command, non ricevono contratti inventati.",
+    Paragraph: "La registry, il runtime RPC, la policy interi e lo scheduler non cambiano. Reply rimane un alias dei dati, non una prova statica dell'associazione con il messaggio del reducer legacy. Nessun sistema di effetti generale o costo zero del costruttore dimostrato."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
