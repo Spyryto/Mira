@@ -2,8 +2,9 @@ module App;
 interface
 result;
 import Services / Http Outcome { body from response: ; http outcome from: ; http failure from: ; http failure code: ; };
+import Data / Outcome { Result; };
 implementation
-describe reply: reply =
+describe reply: reply (Result ({status: Number, body: Text}, Text)) -> {outcome: Text, code: Text, status: Number, body: Text} =
   () >> {|
     status = match: reply {
       ok: {response | response ~ status},
