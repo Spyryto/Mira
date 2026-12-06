@@ -91,7 +91,7 @@ test('checked RPC quote client agrees with server schema and preserves the sched
 });
 
 
-test('RPC emits checked client modules for multiple typed capabilities, not host methods',()=>{
+test('RPC emits checked client modules and executes heterogeneous typed commands',async()=>{
   const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
   const compiler=context.MiraStudioCompiler;
   const read=path=>readFileSync(path,'utf8');
@@ -151,6 +151,109 @@ test('RPC emits checked client modules for multiple typed capabilities, not host
       'bad ([Batch Command]) = [quote mapped, estimate mapped];'
     ])assert.equal(compiler.compile(batchSource+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
   }
+
+  // A real scheduler and real typed RPC adapter; only fetch and the renderer
+  // are test doubles. Functions remain in the compiled application.
+  const executable=compiler.compile(batchSource,'js',null,false,data.modules,true,true);
+  assert.equal(executable.ok,true,executable.message);
+  const program=new Function(executable.output+'\nreturn __miraModule_v_417070202F20657865637574696F6E;')();
+  const runtime={AbortController,TextEncoder};
+  for(const path of ['runtime/js/typed-data.js','studio/effects.js'])runInNewContext(read(path),runtime);
+  const schemas=JSON.parse(contract.schemas).methods;
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const success=value=>({ok:true,status:200,text:async()=>JSON.stringify({ok:true,value})});
+  function mount(){
+    let model,active=true;
+    const calls=[],errors=[];
+    const renderer={renderState(view,initial){
+      model=initial;
+      view(model);
+      return {isActive:()=>active,getState:()=>model,dispatch(fn){model=fn(model);view(model);return true;}};
+    }};
+    const fetcher=(url,options)=>new Promise((resolve,reject)=>{
+      assert.equal(url,'/rpc');
+      assert.equal(model.started,true,'effects must start after commit');
+      calls.push({request:JSON.parse(options.body),signal:options.signal,resolve,reject});
+    });
+    const adapters=Object.fromEntries(['quote','estimate'].map(capability=>{
+      const method=contract.bindings[capability];
+      return [capability,runtime.MiraEffects.rpcService('/rpc',method,fetcher,schemas[method])];
+    }));
+    const app=runtime.MiraEffects.createApp(renderer,{
+      initial:{started:false,events:program.initial},view:()=>null,
+      update(state,message){
+        if(message.type==='start'){
+          assert.equal(state.started,false);
+          return {model:{...state,started:true},effects:[program.requests.quote,program.requests.estimate]};
+        }
+        // This fixture has two fixed routes. A generic pending registry is
+        // deliberately not introduced; all application messages are made by Mira.
+        let event;
+        if(message.type==='quote reply'&&message.id===7){
+          if(message.ok===true&&runtime.MiraEffects.matchesType(message.value,schemas['ledger.quote'].result))
+            event=program.quoteSuccess(message.value);
+          else if(message.ok===false&&typeof message.error==='string')event=program.quoteFailure(message.error);
+          else throw Error('Invalid quote completion');
+        }else if(message.type==='estimate reply'&&message.id===8){
+          if(message.ok===true&&runtime.MiraEffects.matchesType(message.value,schemas['ledger.estimate'].result))
+            event=program.estimateSuccess(message.value);
+          else if(message.ok===false&&typeof message.error==='string')event=program.estimateFailure(message.error);
+          else throw Error('Invalid estimate completion');
+        }else throw Error('Unexpected batch completion');
+        return {model:{...state,events:program.record(state.events,event)},effects:[]};
+      }
+    },adapters,error=>errors.push(String(error)));
+    return {app,calls,errors,unmount:()=>{active=false;}};
+  }
+  const first=mount();
+  try{
+    first.app.dispatch({type:'start'});
+    assert.equal(first.calls.length,0);
+    await flush();
+    assert.deepEqual(first.calls.map(c=>c.request),[
+      {method:'ledger.quote',params:{hours:2}},
+      {method:'ledger.estimate',params:{students:3}}
+    ]);
+    first.calls[1].resolve(success({students:3,fee:63}));
+    await flush();
+    assert.deepEqual(plain(first.app.getState().events),[{tag:'EstimateEvent',value:{tag:'EstimateValue',value:63}}]);
+    first.calls[0].resolve(success({hours:2,total:60}));
+    await flush();
+    assert.deepEqual(plain(first.app.getState().events),[
+      {tag:'EstimateEvent',value:{tag:'EstimateValue',value:63}},
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:60}}
+    ]);
+    assert.deepEqual(first.errors,[]);
+  }finally{first.app.stop();}
+
+  const second=mount();
+  try{
+    second.app.dispatch({type:'start'});await flush();
+    // Wrong service's reply shape is rejected by the RPC adapter, not cast.
+    second.calls[0].resolve(success({students:3,fee:63}));
+    second.calls[1].reject(Error('offline'));
+    await flush();
+    const events=plain(second.app.getState().events);
+    assert.equal(events.length,2);
+    assert.deepEqual(events.find(e=>e.tag==='QuoteEvent'),{tag:'QuoteEvent',value:{tag:'QuoteError',value:'RPC invalid result type'}});
+    assert.deepEqual(events.find(e=>e.tag==='EstimateEvent'),{tag:'EstimateEvent',value:{tag:'EstimateError',value:'offline'}});
+    assert.deepEqual(second.errors,[]);
+  }finally{second.app.stop();}
+
+  const third=mount();
+  try{
+    third.app.dispatch({type:'start'});await flush();
+    assert.equal(third.calls.length,2);
+    third.app.stop();
+    assert.ok(third.calls.every(c=>c.signal.aborted));
+    third.calls[0].resolve(success({hours:2,total:60}));
+    third.calls[1].resolve(success({students:3,fee:63}));
+    await flush();
+    assert.deepEqual(plain(third.app.getState().events),[]);
+    assert.equal(third.app.dispatch({type:'start'}),false);
+    assert.deepEqual(third.errors,[]);
+  }finally{third.app.stop();}
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
