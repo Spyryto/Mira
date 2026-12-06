@@ -259,3 +259,29 @@ Il generatore di produzione ora separa un piano normalizzato JS (requirePortable
 Run 47630762705: CI 5/5 verde, primo emitter Mira verificato byte per byte su JS/PHP rispetto al riferimento; validatori 943/1048 byte, bundle 1205/2040 byte. [Preview verificata](https://spyryto.github.io/Mira-Preview/revisions/pr-312/6e261fa174c18da5223bbbde42a089e7e7321d34-47630762705/docs/soil/#json-emitter).
 
 Nuovo incremento: createJsonValidatorGraph produce un DAG internato con ordinali interi postorder, lista delle dipendenze (anche ripetute), campi con chiavi escaped, riferimento al figlio della lista e schema escaped. La trasformazione in Validator Plan (nomi vN, cardinalità dei campi, riferimenti, catture uniche nell'ordine della prima occorrenza) è ora Mira tipizzato. Due extern build-only riusano String/(string) e Set/array_unique, su ordinali fidati. Il Map JS che interna gli schemi resta al confine, insieme a requirePortable, visita e escaping, per non sostituirlo con una scansione o copia quadratica. Nessun nuovo servizio pubblico o builtin, nessuna modifica al runtime JSON. Deduplicazione del grafo distinta da deduplicazione delle catture: quest'ultima è nel generatore Mira con implementazioni native. Il test aggiunge grafo [0,1,0] e un record con 64 campi, verifica l'identità di validator e bundle da JS e PHP con il riferimento congelato. Righe del generatore (test e codice generato esclusi): prima 53 JS + 57 sorgente Mira, dopo 51 JS + 102 sorgente Mira (inclusi template target ed extern privati). Non è una riduzione dimostrata della complessità totale né una nuova accelerazione. CI nuova da verificare.
+
+
+## Soil HTTP — policy degli esiti e primo consumer
+
+Il modulo concreto Services / Http Outcome non richiede un provider,
+adapter, extern o nuova primitiva. body from response: riusa successful:
+del modulo Http e restituisce Result (Text, Http Failure): Ok del body
+per status 2xx (anche vuoto), Err HttpStatus con lo status originale
+negli altri casi. Il record è quello già validato dal trasporto fidato;
+questa funzione non è un validatore wire di record arbitrari.
+http failure from: converte i codici di errore del trasporto in varianti
+nominali (HttpTransport, HttpRedirect, HttpTimeout, HttpTooLarge,
+HttpInvalidText, HttpCancelled, InvalidHttpPayload); codice sconosciuto
+diventa UnknownHttpFailure. http failure code: proietta i codici stabili;
+HttpStatus conserva il numero nella variante ma viene proiettato a
+http_status; UnknownHttpFailure diventa http_unknown. Non viene
+catturato alcun errore del runtime né introdotto un nuovo scheduler.
+Lesson Import usa body from response: e http failure code: per decidere
+se decodificare la lezione; risultato pubblico invariato. La conversione
+dei codici di trasporto è disponibile ma non ancora collegata al
+dispatcher degli effetti di Studio. Il test esegue il modulo puro
+su JS/PHP, verifica status, body vuoto, Unicode, varianti, codici,
+rifiuti statici e usa la pipeline di build/dogfood del consumer esistente.
+Nessuna nuova chiamata di rete nei test del modulo e nessuna modifica
+a URL fidati, redirect, streaming, budget, UTF-8 o cancellazione negli
+adapter esistenti. Nessuna misura temporale dichiarata. CI da verificare.

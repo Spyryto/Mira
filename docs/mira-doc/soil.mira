@@ -133,7 +133,14 @@ document ([Doc Block]) = [
   Section: {id: "json-plan", heading: "Dal grafo di tipi al piano Mira", blocks: [
     Paragraph: "Il confine JS conserva Map per internare i sottotipi identici in ordine postorder e produce solo ordinali interi, dipendenze e letterali escaped. Il programma Mira assegna i nomi vN e costruisce i record del piano, i campi e le catture. Due extern privati convertono Integer in Text e deduplicano gli ordinali preservando il primo ordine con Set JS o array_unique PHP. Non sostituiamo la Map efficiente con un fold quadratico.",
     Code: "node name: ordinal (Integer) -> Text =\n  cat: [\"v\", (integer text: ordinal)];",
-    Paragraph: "Esempio: dipendenze 0, 1, 0 producono catture $v0, $v1, mantenendo tutti e tre i campi. Il runtime JSON non cambia; i test esigono identità dei quattro sorgenti anche con molte dipendenze duplicate. Non è un nuovo vantaggio temporale misurato."
+    Paragraph: "Esempio: dipendenze 0, 1, 0 producono catture $v0, $v1, mantenendo tutti e tre i campi. Il runtime JSON non cambia; run 47631827852: CI 5/5 verde e identità dei quattro sorgenti anche con molte dipendenze duplicate. Non è un nuovo vantaggio temporale misurato."
+  ]},
+  Section: {id: "http", heading: "Soil HTTP", blocks: [
+    Paragraph: "Primo modulo concreto di policy: Services / Http Outcome. Il trasporto resta quello esistente (fetch browser e stream PHP); nessuna nuova capability o adapter. La classificazione dello status e la conversione dei codici in varianti nominali avvengono in Mira.",
+    Code: "body from response: :: ({status: Number, body: Text}) -> Result (Text, Http Failure);\nhttp failure from: :: (Text) -> Http Failure;\nhttp failure code: :: (Http Failure) -> Text;",
+    TableBlock: {caption: "Esiti tipizzati", headers: ["Ingresso", "Esito"], rows: [["200–299", "Ok: body (anche vuoto)"], ["Altro status ricevuto", "Err: HttpStatus con numero"], ["http_timeout", "HttpTimeout"], ["http_cancelled", "HttpCancelled"], ["http_invalid_text", "HttpInvalidText"], ["Codice sconosciuto", "UnknownHttpFailure"]]},
+    FlowBlock: {caption: "Lesson Import", steps: [{label: "Trasporto nativo", detail: "URL fidato, streaming, limite, UTF-8 e cancellazione."}, {label: "Policy Mira", detail: "body from response: produce Result."}, {label: "Consumer", detail: "Ok: decodifica lezione; Err: codice stabile."}], note: "Migrazione senza cambiare l'esito pubblico http_status. La conversione degli errori di trasporto non è ancora collegata al dispatcher Studio.", source: "lib/http/Services/Http Outcome.mira; examples/lesson-import/App.mira."},
+    Paragraph: "Il record proviene dal confine host fidato; non si tratta di un parser o validatore wire. Test di parità JS/PHP senza rete e rifiuti statici. Nessun vantaggio temporale misurato."
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
