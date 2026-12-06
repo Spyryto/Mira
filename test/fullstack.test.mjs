@@ -10,6 +10,7 @@ import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
 import {buildQuoteClient} from '../scripts/quote-client.mjs';
 import {miraDataType} from '../scripts/data-schema.mjs';
+import {generateRpcClientModules} from '../scripts/rpc-client-modules.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -58,7 +59,9 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   const p=new Function(d.js+'\nreturn '+name+';')();
   const expected=[{service:'quote',id:1,reply:'quote reply',payload:{hours:2}},60];
   assert.deepEqual([p.request({hours:2}),p.total({hours:2,total:60})],expected);
-  assert.equal(d.typesSource,'module Services / Quote Types;\ninterface\nQuote Parameters := {hours: Number};\nQuote Reply := {hours: Number, total: Number};\nimplementation\n');
+  assert.match(d.typesSource,/Quote Parameters := \{hours: Number\};/);
+  assert.match(d.typesSource,/Quote Reply := \{hours: Number, total: Number\};/);
+  assert.match(d.typesSource,/rpc quote request: with: :: \(Number, Quote Parameters\) -> Effect \(Quote Parameters\);/);
   assert.equal(JSON.parse(d.modules)['Services / Quote Types'],d.typesSource);
   assert.deepEqual(p.defaultRequest(),expected[0]);
   assert.equal(miraDataType({kind:'Record',tail:null,fields:[
@@ -82,6 +85,37 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   assert.equal(expandedProgram.total({hours:2,total:60,discount:0}),60);
   const renamed=generateRpcContract(compiler,services.replace('name: "hours"','name: "minutes"'),server.replace('quote: params = {hours: (params ~ hours), total: (params ~ hours * 30)};','quote: params = {hours: (params ~ minutes), total: (params ~ minutes * 30)};'));
   assert.throws(()=>buildQuoteClient(compiler,source,effects,renamed),/Quote client/);
+});
+
+
+test('RPC emits checked client modules for multiple typed capabilities, not host methods',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const read=path=>readFileSync(path,'utf8');
+  const services=read('examples/fullstack/services.mira').replace('\n];',',\n  {capability: "estimate", method: "ledger.estimate", kind: "mira", handler: "estimate", parameters: [{name: "students", type: "integer", min: 1, max: 100}]}\n];');
+  const server=read('examples/fullstack/ledger-server.mira')+'\nestimate: params = {students: (params ~ students), fee: (params ~ students * 20)};\n';
+  const contract=generateRpcContract(compiler,services,server);
+  const data=generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira'));
+  assert.deepEqual(Object.keys(data.generated),['estimate','quote']);
+  assert.deepEqual(data,generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira')));
+  const source='module App; interface result; implementation\n'+
+    'import Services / Quote Types { rpc quote request: with: ; };\n'+
+    'import Services / Estimate Types { rpc estimate request: with: ; };\n'+
+    'result = {quote: (rpc quote request: 7, with: {hours: 2}), estimate: (rpc estimate request: 8, with: {students: 3})};';
+  const expected={quote:{service:'quote',id:7,reply:'quote reply',payload:{hours:2}},estimate:{service:'estimate',id:8,reply:'estimate reply',payload:{students:3}}};
+  const name='__miraModule_v_417070202F20726573756C74';
+  for(const target of ['js','php']){
+    const compiled=compiler.compile(source,target,null,false,data.modules,true,true);
+    assert.equal(compiled.ok,true,compiled.message);
+    if(target==='js')assert.deepEqual(new Function(compiled.output+'\nreturn '+name+';')(),expected);
+    else{
+      const php=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+',JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+      assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),expected);
+    }
+    for(const invalid of ['bad = rpc quote request: 1, with: {students: 3};','bad = rpc estimate request: "id", with: {students: 3};','bad = rpc estimate request: 1, with: {students: "3"};']){
+      assert.equal(compiler.compile(source+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
+    }
+  }
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
