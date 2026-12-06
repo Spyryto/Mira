@@ -55,7 +55,19 @@ test('HTTP Lab checked nominal messages and pure reducer have JS/PHP parity',()=
     {tag:'LoadReal'},{tag:'LoadedLab',value:{id:5,reply:{tag:'Ok',value:{status:200,body:'Caffè 🎸'}}}}
   ];
   let model=p.initial;
-  const trace=messages.map(message=>{const step=p.advance(model,message);model=step.model;return step;});
+  const typedTrace=[];
+  const trace=messages.map(message=>{
+    const typed=p.advanceTyped(model,message);
+    typedTrace.push(typed);
+    const step=p.advance(model,message);
+    assert.deepEqual(p.lower(typed),step);
+    model=step.model;return step;
+  });
+  assert.deepEqual(typedTrace[1].effects,[{tag:'FetchLab',value:{id:1,source:{tag:'RealSource'}}}]);
+  assert.deepEqual(typedTrace[2].effects,[{tag:'FetchLab',value:{id:2,source:{tag:'MissingSource'}}}]);
+  assert.deepEqual(typedTrace[5].effects,[{tag:'FetchLab',value:{id:3,source:{tag:'SlowSource'}}}]);
+  assert.deepEqual(typedTrace[6].effects,[{tag:'AbortLab',value:3}]);
+  assert.deepEqual(typedTrace[9].effects,[{tag:'FetchLab',value:{id:4,source:{tag:'TimeoutSource'}}}]);
   assert.equal(trace[0].model.pending,false);assert.deepEqual(trace[0].effects,[]);
   assert.deepEqual(trace[1].effects,[{service:'http real',id:1,reply:'http loaded',payload:true}]);
   assert.deepEqual(trace[3].model,trace[2].model);
@@ -65,10 +77,10 @@ test('HTTP Lab checked nominal messages and pure reducer have JS/PHP parity',()=
   assert.equal(trace[8].model.code,'http_cancelled');assert.equal(trace[8].model.pending,false);
   assert.equal(trace[10].model.outcome,'Errore scheduler');assert.equal(trace[10].model.code,'scheduler_failure');
   assert.equal(model.body,'Caffè 🎸');assert.equal(model.outcome,'Ok');assert.equal(model.pending,false);
-  const tail='\n$p=$'+name+';$model=$p["initial"];$trace=[];foreach(json_decode($argv[1],true,512,JSON_THROW_ON_ERROR) as $msg){$step=$p["advance"]($model,$msg);$trace[]=$step;$model=$step["model"];}echo json_encode($trace,JSON_THROW_ON_ERROR);';
+  const tail='\n$p=$'+name+';$model=$p["initial"];$trace=[];$typed=[];foreach(json_decode($argv[1],true,512,JSON_THROW_ON_ERROR) as $msg){$typed[]=$p["advanceTyped"]($model,$msg);$step=$p["advance"]($model,$msg);$trace[]=$step;$model=$step["model"];}echo json_encode([$trace,$typed],JSON_THROW_ON_ERROR);';
   const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+tail,JSON.stringify(messages)],{encoding:'utf8'});
-  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),trace);
-  for(const invalid of ['bad = advance lab: lab initial, message: "load";','bad = advance lab: lab initial, message: (LoadedLab: {id: 1, reply: "bad"});','bad = advance lab: {request: 1}, message: LoadReal;']){
+  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[trace,typedTrace]);
+  for(const invalid of ['bad = advance lab: lab initial, message: "load";','bad = advance lab: lab initial, message: (LoadedLab: {id: 1, reply: "bad"});','bad = advance lab: {request: 1}, message: LoadReal;','bad = load lab: lab initial, source: "http real";','bad = lower command: (FetchLab: {id: 1, source: "http real"});','bad = lower command: (AbortLab: true);','bad (Lab Change) = {model: lab initial, effects: [{service: "http real", id: 1, reply: "cancel acknowledged", payload: true}]};']){
     for(const target of ['js','php'])assert.equal(ctx.MiraStudioCompiler.compile(project.source+'\n'+invalid,target,d.host,false,d.modules,true,true,d[target+'Bindings']).ok,false,invalid);
   }
 });

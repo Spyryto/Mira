@@ -83,8 +83,13 @@ nominali distinguono quattro richieste, cancellazione, risposta, errore
 scheduler e ack ignorato. Il bridge JS valida e adatta i messaggi del
 protocollo preesistente; non decide transizioni o servizi da lanciare.
 Il bootstrap e la view GUI restano legacy: non ancora checked end-to-end.
-La tipizzazione non certifica l'associazione generica service/reply del
-scheduler. Test del reducer su JS/PHP e rifiuti statici su entrambi. JavaScript collega renderer e scheduler,
+Il reducer emette ora Lab Command (FetchLab con Lab Source, oppure AbortLab);
+Lab Change specializza Change con questi comandi nominali. Il lowering puro
+Mira associa ogni comando al descrittore Effect (Boolean) e al reply fisso
+previsto dallo scheduler. Nessuna stringa service/reply nel reducer. La
+validazione in ingresso al confine host resta necessaria: non è una prova
+generica che un servizio nativo restituisca il tipo dichiarato. Il lowering
+introduce valori intermedi; nessuna affermazione di costo zero per esso. Test del reducer su JS/PHP e rifiuti statici su entrambi. JavaScript collega renderer e scheduler,
 conserva il controller attivo e propaga la cancellazione nativa; un nuovo
 GET annulla quello precedente. Nessuna modifica allo scheduler generico.
 La cancellazione è best effort: una risposta già completata può prevalere.
