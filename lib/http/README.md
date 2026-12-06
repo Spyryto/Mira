@@ -57,3 +57,16 @@ rifiuti statici e usa la pipeline di build/dogfood del consumer esistente.
 Nessuna nuova chiamata di rete nei test del modulo e nessuna modifica
 a URL fidati, redirect, streaming, budget, UTF-8 o cancellazione negli
 adapter esistenti. Nessuna misura temporale dichiarata. CI da verificare.
+
+## Contratto unificato opt-in
+
+`http outcome from:` riceve `Result ({status: Number, body: Text}, Text)`
+e restituisce `Result (Text, Http Failure)`. `textOutcomeService` in JS/PHP
+riusa `textService` e adatta il solo ABI Ok/Err; la policy rimane Mira.
+La registrazione del servizio è esplicita: con MiraEffects un errore
+HTTP previsto è un valore del reply (`ok: true, value: Err ...`), non
+un errore dello scheduler. Le capability, la fiducia nell'URL, i limiti e
+la cancellazione non cambiano. PHP resta sincrono. Le API storiche e i
+consumer esistenti non vengono migrati automaticamente. Test di composizione
+con il vero scheduler, fetch simulata, parità della policy JS/PHP e payload
+invalido PHP senza rete. Nessuna garanzia di overhead zero.
