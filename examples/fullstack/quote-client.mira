@@ -1,0 +1,12 @@
+module App;
+interface
+result;
+Quote Parameters := {hours: Number};
+Quote Reply := {hours: Number, total: Number};
+quote request: :: (Quote Parameters) -> Effect (Quote Parameters);
+quote total: :: (Quote Reply) -> Number;
+import Data / Effects { Effect; };
+implementation
+quote request: params = {service: "quote", id: 1, reply: "quote reply", payload: params};
+quote total: reply = reply ~ total;
+result = {request: {params | quote request: params}, total: {reply | quote total: reply}};
