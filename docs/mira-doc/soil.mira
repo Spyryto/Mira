@@ -146,6 +146,12 @@ document ([Doc Block]) = [
     Paragraph: "I tre scenari simulati usano fetch iniettata nel vero adapter. La policy e il reducer del progetto soil-http sono checked su JS/PHP: Lab Model, Lab Message, Lab Effect e Lab Change. I messaggi nominali distinguono i quattro comandi di caricamento, cancellazione, esito HTTP, errore scheduler e ack. Il bridge JS adatta il protocollo esistente; la view e il bootstrap restano legacy, non ancora checked end-to-end. Nessuna garanzia statica generica di associazione service/reply. Il controller nativo è annullato quando si sostituisce una richiesta; Mira scarta le risposte obsolete per ID. Nessun nuovo widget.",
     Paragraph: "Il record proviene dal confine host fidato; non si tratta di un parser o validatore wire. Test di parità JS/PHP senza rete e rifiuti statici. Il test di Studio simula un errore di rete e verifica che la bozza rimanga intatta e il salvataggio disabilitato. Nessun vantaggio temporale misurato."
   ]},
+  Section: {id: "effects", heading: "Descrittori parametrici degli effetti", blocks: [
+    Paragraph: "Data / Effects estrae due alias trasparenti dal reducer HTTP Lab, senza funzioni native o nuovi builtin.",
+    Code: "Effect (Payload) := {service: Text, id: Number, reply: Text, payload: Payload};\nChange (Model, Command) := {model: Model, effects: [Command]};",
+    Code: "Lab Effect := Effect (Boolean);\nLab Change := Change (Lab Model, Lab Effect);",
+    Paragraph: "Payload e modello possono cambiare indipendentemente. Il descrittore mantiene l'ABI dello scheduler, inclusi service e reply testuali e id numerico. Change può anche contenere comandi nominali: non esegue nulla. Il tipo non prova che il servizio accetti il payload o restituisca il reply dichiarato; il confine host continua a essere validato. Il pilot usa i tipi nel reducer checked, con test di parità JS/PHP, rifiuti statici e confronto dell'emissione con il codice privo di annotazioni. Nessuna modifica allo scheduler."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
