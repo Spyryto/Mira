@@ -82,13 +82,11 @@ doc benchmark: data (Doc Benchmark Data) -> Doc Block =
 doc graph (T, R): data (Doc Graph Projection (T, R)) -> Doc Block =
   () >> {|
     original = data ~ graph;
-    node label = data ~ nodeLabel;
-    edge label = data ~ edgeLabel;
     nodes = collect: (original ~ nodes), with: {n |
-      make node: (node identifier: n), value: ((node payload: n) >> node label)
+      make node: (node identifier: n), value: ((node payload: n) >> (data ~ nodeLabel))
     };
     edges = collect: (original ~ edges), with: {e |
-      make edge: (edge identifier: e), source: (edge source: e), target: (edge target: e), relation: ((e ~ relation) >> edge label)
+      make edge: (edge identifier: e), source: (edge source: e), target: (edge target: e), relation: ((e ~ relation) >> (data ~ edgeLabel))
     };
     GraphBlock: {caption: (data ~ caption), graph: (make graph: nodes, edges: edges),
       positions: (data ~ positions), note: (data ~ note), source: (data ~ source)}
@@ -141,8 +139,7 @@ doc table (R): caption (Text), rows: rows ([R]), columns: columns ([Doc Column (
     headers: (collect: columns, with: {column | column ~ heading}),
     rows: (collect: rows, with: {row |
       collect: columns, with: {column |
-        project = column ~ cell;
-        row >> project
+        row >> (column ~ cell)
       }
     })
   };

@@ -466,8 +466,9 @@ try{
  const metric=staticDoc.locator('.metric');
  assert.equal(await metric.textContent(),'0 script richiesti');
  const comparison=staticDoc.locator('figure').filter({hasText:'Applicare una funzione contenuta in un record'});
- assert.deepEqual(await comparison.locator('pre code').allTextContents(),['row >> (column ~ cell)','project = column ~ cell;\nrow >> project']);
+ assert.deepEqual(await comparison.locator('pre code').allTextContents(),['project = column ~ cell;\nrow >> project','row >> (column ~ cell)']);
  assert.match(await comparison.locator('figcaption').textContent(),/PR #263/);
+ assert.match(await comparison.locator('figcaption').textContent(),/PR #324/);
  const chart=staticDoc.locator('figure.mira-doc-chart').filter({hasText:'Slot logici conservati con 10000 elementi'});
  assert.equal(await chart.count(),1);
  assert.deepEqual(await chart.locator('svg rect').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('width'))),['300','33','6']);
