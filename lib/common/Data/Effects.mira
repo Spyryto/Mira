@@ -1,0 +1,7 @@
+module Data / Effects;
+interface
+# Transparent data descriptions for the existing scheduler ABI.
+# No execution, host capability or service/reply relationship is implied.
+Effect (Payload) := {service: Text, id: Number, reply: Text, payload: Payload};
+Change (Model, Command) := {model: Model, effects: [Command]};
+implementation

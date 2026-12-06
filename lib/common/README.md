@@ -11,3 +11,7 @@ Services / Date Safe is now an independent contract with a selected native provi
 ## 0.89.7
 
 Data / Decoder Outcome provides decoded result:, a generic converter from the trusted decoder envelope {values: [T], error: Text} to Result (T, Text). Both JSON providers reuse it. The zero/one list invariant belongs to the adapter; this helper is not a general wire validator. No new runtime primitive. CLI library consumers can use --module-root lib/common; additional logical roots must not contain competing modules of the same identity.
+
+## Effects
+
+Data / Effects exports transparent generic aliases Effect (Payload) and Change (Model, Command), extracted from the checked Soil HTTP Lab reducer. Numeric ids and text service/reply names follow the existing scheduler ABI. No host dependency or runtime implementation; payload shape and model/command shape are statically checked, not the service-to-reply association or JSON boundary. Tests compare emitted JS/PHP with equivalent unannotated code and reject mismatched payloads, models and commands. Existing native validation remains required. CI for 69b41fd verified identical emitted code on JS/PHP, reducer parity and static rejection; Studio's API index must also include compiler-reported transparent aliases as aliases rather than nominal types.

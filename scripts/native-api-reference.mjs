@@ -10,6 +10,7 @@ const legacy=[
  ['lib/gui-typed-styles.mira','GUI Styles','Tipi e refinement opzionali per gli stili GUI.','./type-lab.html']
 ];
 const notes={
+ 'Data / Effects':['Effects','Descrittori parametrici trasparenti per lo scheduler esistente; nessun esecutore.','./docs/soil/#mira-doc-effects'],
  'Services / Http Outcome':['HTTP','Policy pura e fallibile delle risposte e degli errori HTTP.','./docs/soil/#http'],
  'Services / Lesson Codec':['JSON','Codec bidirezionale tipizzato di un record lezione.','./docs/soil/#json'],
  'Data / Text Set':['Collections','Insieme opaco Text di sola lettura sopra Dictionary.','./docs/soil/#text-set'],
@@ -44,7 +45,10 @@ export function buildNativeApi(root,compiler){
   if(!report?.surface)throw Error('Missing interface surface '+entry.name);
   const [category,description,lab]=notes[entry.name]||['Data','Tipi e operazioni condivisi.', './type-lab.html'];
   const symbols=report.surface.symbols.map(x=>({name:x.name,kind:x.kind,schema:x.schema}));
-  const types=report.surface.types.map(x=>({name:x.name,kind:'type',schema:x}));
+  // Aliases are transparent templates, not nominal identities. Preserve
+  // the compiler's distinction while making both searchable as types.
+  const types=[...report.surface.types.map(x=>({name:x.name,kind:'type',schema:x})),
+    ...(report.surface.aliases??[]).map(x=>({name:x.name,kind:'alias',schema:x}))];
   const interfaceSource=entry.source.split(/^implementation\s*$/m)[0].trim();
   groups.push({...entry,source:interfaceSource,category,description,lab,kind:'interface',symbols,types});
  }
