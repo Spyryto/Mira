@@ -3,6 +3,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from './rpc-contract.mjs';
+import {buildQuoteClient} from './quote-client.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const target=resolve(root,process.argv[2] ?? 'dist/fullstack');
@@ -14,7 +15,7 @@ runInNewContext(read('dist/studio/compiler.js'),ctx);
 const compiler=ctx.MiraStudioCompiler;
 const client=read('examples/fullstack/ledger-client.mira');
 const server=read('examples/fullstack/ledger-server.mira');
-const manifest=JSON.stringify({callables:['start','send']});
+const manifest=JSON.stringify({callables:['start','send','quoteRequest','quoteTotal']});
 function compile(source,target,host){
   const result=compiler.compile(source,target,host);
   if(!result.ok)throw Error(result.message);
@@ -26,6 +27,8 @@ compile(server,'js');
 writeFileSync(resolve(pub,'ledger-client-program.js'),'globalThis.MiraFullstackLedgerProgram = function(__miraHost) {\n'+output+'\n};\n');
 writeFileSync(resolve(priv,'ledger-program.php'),compile(server,'php'));
 const contract=generateRpcContract(compiler,read('examples/fullstack/services.mira'),server);
+const quote=buildQuoteClient(compiler,read('examples/fullstack/quote-client.mira'),read('lib/common/Data/Effects.mira'),contract);
+writeFileSync(resolve(pub,'quote-client-program.js'),'globalThis.MiraQuoteClientProgram = function(){\n'+quote.js+'\nreturn __miraModule_v_417070202F20726573756C74;\n};\n');
 writeFileSync(resolve(pub,'rpc-bindings.js'),contract.client);
 writeFileSync(resolve(priv,'rpc-methods.php'),contract.server);
 writeFileSync(resolve(priv,'rpc-types.json'),contract.schemas);
