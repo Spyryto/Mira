@@ -25,12 +25,14 @@ test('Soil HTTP: typed response policy, transport failures and JS/PHP parity wit
   const replies=[...responses.map(ok),...codes.map(err)];
   const unified=[...expected[0],...tags.map(tag=>err({tag}))];
   assert.deepEqual(replies.map(p.outcome),unified);
+  const summaries=[...responses.map(r=>({outcome:r.status<300?'Ok':'Err',code:r.status<300?'':'http_status',status:r.status,body:r.status<300?r.body:''})),...codes.map((code,i)=>({outcome:'Err',code:expected[2][i],status:0,body:''}))];
+  assert.deepEqual(replies.map(p.describe),summaries);
   const actual=[responses.map(p.body),codes.map(p.failure),codes.map(c=>p.code(p.failure(c))),p.code(statusError(404))];
   assert.deepEqual(actual,expected);
-  const tail='\n$p=$'+name+';$input=json_decode($argv[1],true,512,JSON_THROW_ON_ERROR);$failures=array_map($p["failure"],$input["codes"]);echo json_encode([array_map($p["body"],$input["responses"]),$failures,array_map($p["code"],$failures),$p["code"](["tag"=>"HttpStatus","value"=>404]),array_map($p["outcome"],$input["replies"])],JSON_THROW_ON_ERROR);';
+  const tail='\n$p=$'+name+';$input=json_decode($argv[1],true,512,JSON_THROW_ON_ERROR);$failures=array_map($p["failure"],$input["codes"]);echo json_encode([array_map($p["body"],$input["responses"]),$failures,array_map($p["code"],$failures),$p["code"](["tag"=>"HttpStatus","value"=>404]),array_map($p["outcome"],$input["replies"]),array_map($p["describe"],$input["replies"])],JSON_THROW_ON_ERROR);';
   const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+tail,JSON.stringify({responses,codes,replies})],{encoding:'utf8'});
-  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[...expected,unified]);
-  for(const invalid of ['bad = body from response: {status: "200", body: ""};','bad = http failure code: "http_timeout";','bad = body from response: {status: 200};','bad = http outcome from: {status: 200, body: ""};']){
+  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[...expected,unified,summaries]);
+  for(const invalid of ['bad = body from response: {status: "200", body: ""};','bad = http failure code: "http_timeout";','bad = body from response: {status: 200};','bad = http outcome from: {status: 200, body: ""};','bad = describe reply: {status: 200, body: ""};']){
     const source=project.source+'\n'+invalid;
     assert.equal(ctx.MiraStudioCompiler.compile(source,'js',d.host,false,d.modules,true,true,d.jsBindings).ok,false,invalid);
   }

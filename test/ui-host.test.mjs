@@ -1031,6 +1031,33 @@ test('compiled effects demo dispatches through the real generic renderer', async
 });
 
 
+test('Soil HTTP Lab mounts the real renderer and handles typed outcomes and cancellation',async()=>{
+  const {host,root,errors,document}=setup();
+  const errorNode=new FakeElement('p');
+  document.getElementById=id=>id==='mount'?root:errorNode;
+  const ctx={URL,AbortController,TextDecoder,Response,setTimeout,clearTimeout,document,
+    window:{location:{href:'https://example.test/studio/http-lab.html'},addEventListener(){}},
+    fetch:async()=>new Response('Real sample',{status:200}),
+    MiraUiHost:{createUiHost:()=>host}};
+  for(const name of ['effects.js','http-host.js','soil-http-program.js','http-lab-program.js','http-lab.js'])runInNewContext(read(name),ctx);
+  const buttons=findButtons(root);
+  assert.equal(buttons.length,5);
+  const waitFor=async expected=>{
+    for(let i=0;i<200&&!root.textContent.includes(expected);i++)await new Promise(r=>setTimeout(r,10));
+    assert.ok(root.textContent.includes(expected),root.textContent+' / '+errorNode.textContent);
+  };
+  buttons[0].click();await waitFor('Real sample');
+  buttons[1].click();await waitFor('http_status');assert.ok(root.textContent.includes('404'));
+  buttons[2].click();await waitFor('http_timeout');
+  buttons[3].click();await new Promise(r=>setImmediate(r));buttons[4].click();await waitFor('http_cancelled');
+  buttons[3].click();await new Promise(r=>setImmediate(r));buttons[0].click();await waitFor('Real sample');
+  assert.ok(!root.textContent.includes('http_cancelled'));
+  assert.equal(findButtons(root)[0],buttons[0]);
+  assert.deepEqual(errors,[]);assert.equal(errorNode.textContent,'');
+  for(const name of ['http-lab.html','http-lab.mira','http-lab.js','http-lab-program.js','soil-http-program.js'])assert.ok(read('sw.js').includes('./'+name));
+  assert.ok(read('index.html').includes('./http-lab.html'));
+});
+
 // 0.92 checked GUI regression tests; this file is executed by Studio CI.
 {
 const host=manifest;

@@ -96,6 +96,11 @@ const ASSETS = [
   './http-module-data.js',
   './http-module-program.js',
   './http-module-lab.js',
+  './http-lab.html',
+  './http-lab.mira',
+  './http-lab.js',
+  './http-lab-program.js',
+  './soil-http-program.js',
   './http-example.txt',
   './lesson-import.html',
   './lesson-import.css',
@@ -205,6 +210,7 @@ self.addEventListener('fetch', event => {
       : url.pathname.endsWith('/projection-lab.html') ? './projection-lab.html'
       : url.pathname.endsWith('/design-notes.html') ? './design-notes.html'
       : url.pathname.endsWith('/host-module-lab.html') ? './host-module-lab.html'
+      : url.pathname.endsWith('/http-lab.html') ? './http-lab.html'
       : url.pathname.endsWith('/module-explorer.html') ? './module-explorer.html'
       : url.pathname.endsWith('/grammar-lab.html') ? './grammar-lab.html'
       : url.pathname.endsWith('/type-lab.html') ? './type-lab.html'
