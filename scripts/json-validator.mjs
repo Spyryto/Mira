@@ -1,10 +1,10 @@
 import {requirePortable} from './data-schema.mjs';
 import {readFileSync} from 'node:fs';
 
-// The build boundary validates and normalizes the canonical schema.
-// Only fixed, escaped literals and internally assigned names enter the Mira emitter.
+// The native build boundary validates, escapes and interns the schema DAG.
+// The checked Mira emitter turns integer node identities into the source plan.
 const phpKey=value=>'"'+Array.from(Buffer.from(value,'utf8'),b=>'\\x'+b.toString(16).padStart(2,'0')).join('')+'"';
-export function createJsonValidatorPlan(schema){
+export function createJsonValidatorGraph(schema){
   requirePortable(schema);
   const nodes=[],seen=new Map();
   function visit(type){
@@ -14,14 +14,12 @@ export function createJsonValidatorPlan(schema){
       if(typeof f.name!=='string'||/[\uD800-\uDFFF]/u.test(f.name))throw Error('Nonportable JSON validator field');
       return visit(f.type);
     }):[];
-    const name='v'+nodes.length;
-    nodes.push({
-      name,kind:type.kind,'field count':String(type.kind==='Record'?type.fields.length:0),
+    const ordinal=nodes.length;
+    nodes.push({ordinal,kind:type.kind,children,
       fields:type.kind==='Record'?type.fields.map((f,i)=>({'js key':JSON.stringify(f.name),'php key':phpKey(f.name),child:children[i]})):[],
-      child:type.kind==='List'?children[0]:'',
-      captures:[...new Set(children)].map(n=>'$'+n)
+      child:type.kind==='List'?children[0]:0
     });
-    seen.set(key,name);return name;
+    seen.set(key,ordinal);return ordinal;
   }
   const root=visit(schema),source=JSON.stringify(schema);
   return {root,nodes,'schema js':source,'schema php':phpKey(source)};
@@ -42,12 +40,12 @@ export function compileJsonValidatorEmitter(compiler,target='js'){
 }
 const emitters=new WeakMap();
 export function generateJsonValidator(schema,compiler){
-  const plan=createJsonValidatorPlan(schema);
+  const graph=createJsonValidatorGraph(schema);
   let emit=emitters.get(compiler);
   if(!emit){
     const output=compileJsonValidatorEmitter(compiler);
     emit=new Function(output+'\nreturn '+emitterResultName+'.render;')();
     emitters.set(compiler,emit);
   }
-  return emit(plan);
+  return emit(graph);
 }

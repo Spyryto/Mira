@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {generateJsonValidator,createJsonValidatorPlan,compileJsonValidatorEmitter,emitterResultName} from '../scripts/json-validator.mjs';
+import {generateJsonValidator,createJsonValidatorGraph,compileJsonValidatorEmitter,emitterResultName} from '../scripts/json-validator.mjs';
 import {referenceJsonValidator} from './fixtures/json-validator-reference.mjs';
 import {runInNewContext} from 'node:vm';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -78,13 +78,19 @@ test('Mira emitter is byte-identical to frozen JS reference on both execution ta
     report.schema,leaf('Number'),leaf('Boolean'),leaf('Text'),
     list(list(leaf('Text'))),
     record({a:leaf('Text'),b:leaf('Text'),c:list(leaf('Text'))}),
+    record(Object.fromEntries(Array.from({length:64},(_,i)=>['field '+i,i%3===0?list(leaf('Text')):i%3===1?leaf('Boolean'):leaf('Text')]))),
     record(Object.fromEntries([['__proto__',leaf('Text')],['$x"\\\n🎸',list(record({n:leaf('Number')}))]])),
     Array.from({length:30}).reduce(s=>list(s),leaf('Text'))
   ];
+  const graph=createJsonValidatorGraph(record({a:leaf('Text'),b:leaf('Number'),c:leaf('Text')}));
+  assert.deepEqual(graph.nodes.map(n=>n.ordinal),[0,1,2]);
+  assert.equal(graph.root,2);
+  assert.deepEqual(graph.nodes[2].children,[0,1,0]);
+  assert.ok(graph.nodes.every(n=>!Object.hasOwn(n,'captures')&&!Object.hasOwn(n,'name')));
   const expected=schemas.map(referenceJsonValidator);
   assert.deepEqual(schemas.map(generate),expected);
   const php=compileJsonValidatorEmitter(compiler,'php');
   const tail='\n$render=$'+emitterResultName+'["render"];echo json_encode(array_map($render,json_decode($argv[1],true,512,JSON_THROW_ON_ERROR)),JSON_THROW_ON_ERROR);';
-  const r=spawnSync('php',['-r',php.replace(/^<\?php/,'')+tail,JSON.stringify(schemas.map(createJsonValidatorPlan))],{encoding:'utf8',maxBuffer:4*1024*1024});
+  const r=spawnSync('php',['-r',php.replace(/^<\?php/,'')+tail,JSON.stringify(schemas.map(createJsonValidatorGraph))],{encoding:'utf8',maxBuffer:4*1024*1024});
   assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),expected);
 });

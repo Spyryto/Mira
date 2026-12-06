@@ -3,12 +3,54 @@ interface
 result;
 import Services / Text { join text: with: ; };
 implementation
+# The private graph contains interned, postorder integer identities.
+# JSON/PHP key literals have already been escaped at the build boundary.
+Raw Field := {js key: Text, php key: Text, child: Integer};
+Raw Node := {ordinal: Integer, kind: Text, fields: [Raw Field], child: Integer, children: [Integer]};
+Validator Graph := {root: Integer, nodes: [Raw Node], schema js: Text, schema php: Text};
+
 Field Plan := {js key: Text, php key: Text, child: Text};
 Node Plan := {name: Text, kind: Text, field count: Text, fields: [Field Plan], child: Text, captures: [Text]};
 Validator Plan := {root: Text, nodes: [Node Plan], schema js: Text, schema php: Text};
 Validator Source := {js: Text, php: Text, jsBundle: Text, phpBundle: Text, nodes: Integer};
 
 cat: parts ([Text]) -> Text = join text: parts, with: "";
+
+# Trusted build-only native leaves: ordinals are nonnegative safe integers.
+# Reuse native stable deduplication rather than a quadratic immutable fold.
+integer text: value (Integer) -> Text = extern {
+  JS expression: """String(value)""",
+  PHP expression: """(string)$value"""
+};
+distinct child ids: values ([Integer]) -> [Integer] = extern {
+  JS expression: """Array.from(new Set(values))""",
+  PHP expression: """array_values(array_unique($values, SORT_REGULAR))"""
+};
+
+node name: ordinal (Integer) -> Text =
+  cat: ["v", (integer text: ordinal)];
+
+plan field: field (Raw Field) -> Field Plan = {
+  js key: (field ~ js key),
+  php key: (field ~ php key),
+  child: (node name: (field ~ child))
+};
+
+plan node: node (Raw Node) -> Node Plan = {
+  name: (node name: (node ~ ordinal)),
+  kind: (node ~ kind),
+  field count: (integer text: (length of: (node ~ fields))),
+  fields: (collect: (node ~ fields), with: (plan field: _)),
+  child: (if ((node ~ kind) == "List") then (node name: (node ~ child)) else ""),
+  captures: (collect: (distinct child ids: (node ~ children)), with: {ordinal | cat: ["$", (node name: ordinal)]})
+};
+
+plan graph: graph (Validator Graph) -> Validator Plan = {
+  root: (node name: (graph ~ root)),
+  nodes: (collect: (graph ~ nodes), with: (plan node: _)),
+  schema js: (graph ~ schema js),
+  schema php: (graph ~ schema php)
+};
 
 js field check: field (Field Plan) -> Text =
   cat: ["Object.hasOwn(value,", field ~ js key, ")&&", field ~ child, "(value[", field ~ js key, "])"];
@@ -54,4 +96,7 @@ render plan: plan (Validator Plan) -> Validator Source = {
   nodes: (length of: (plan ~ nodes))
 };
 
-result = {render: {plan | render plan: plan}};
+render graph: graph (Validator Graph) -> Validator Source =
+  render plan: (plan graph: graph);
+
+result = {render: {graph | render graph: graph}};
