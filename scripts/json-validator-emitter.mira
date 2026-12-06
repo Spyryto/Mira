@@ -6,7 +6,7 @@ implementation
 Field Plan := {js key: Text, php key: Text, child: Text};
 Node Plan := {name: Text, kind: Text, field count: Text, fields: [Field Plan], child: Text, captures: [Text]};
 Validator Plan := {root: Text, nodes: [Node Plan], schema js: Text, schema php: Text};
-Validator Source := {js: Text, php: Text, jsBundle: Text, phpBundle: Text, nodes: Number};
+Validator Source := {js: Text, php: Text, jsBundle: Text, phpBundle: Text, nodes: Integer};
 
 cat: parts ([Text]) -> Text = join text: parts, with: "";
 
