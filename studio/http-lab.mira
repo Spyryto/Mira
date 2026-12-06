@@ -1,36 +1,6 @@
 import "lib/gui.mira";
 
-# GUI and immutable transitions use the existing effects protocol.
-# describe is the checked Mira policy compiled separately from Soil HTTP.
-load: model, service: service = {
-  model: (update: model, with: {request: (model ~ request + 1), pending: true,
-    outcome: "Caricamento…", code: "", status: 0, body: ""}),
-  effects: [{service: service, id: (model ~ request + 1), reply: "http loaded", payload: true}]
-};
-
-complete: model, message: msg = if (msg ~ ok) then (
-  () >> {|
-    summary = describe (msg ~ value);
-    {model: (update: model, with: {pending: false, outcome: (summary ~ outcome),
-      code: (summary ~ code), status: (summary ~ status), body: (summary ~ body)}), effects: []}
-  }
-) else (
-  {model: (update: model, with: {pending: false, outcome: "Errore scheduler",
-    code: (msg ~ error)}), effects: []}
-);
-
-transition: model, message: msg = if (msg ~ type == "load") then (
-  load: model, service: (msg ~ service)
-) else (if (msg ~ type == "cancel") then (
-  if (model ~ pending) then (
-    {model: (update: model, with: {outcome: "Annullamento…"}),
-     effects: [{service: "http cancel", id: (model ~ request), reply: "cancel acknowledged", payload: true}]}
-  ) else {model: model, effects: []}
-) else (if (msg ~ type == "http loaded") then (
-  if (msg ~ id == model ~ request) then (complete: model, message: msg)
-  else {model: model, effects: []}
-) else {model: model, effects: []}));
-
+# GUI emits intents; the checked reducer lives in examples/soil-http/App.mira.
 view: model = column: [
   title: "Esperimenti HTTP",
   button: "GET reale · testo Studio", on click: {| send ({type: "load", service: "http real"})},
@@ -49,5 +19,4 @@ view: model = column: [
   text: (model ~ body)
 ];
 
-start ({initial: {request: 0, pending: false, outcome: "Pronto", code: "", status: 0, body: ""},
-        view: (view: _), update: (transition: _, message: _)});
+start ({view: (view: _)});
