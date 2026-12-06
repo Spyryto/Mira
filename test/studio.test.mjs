@@ -2143,6 +2143,10 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   assert.deepEqual(plain(p.inspect(raw)),expected);
   assert.deepEqual(plain(p.accept({status:200,body:raw})),expected);
   assert.equal(p.accept({status:404,body:raw}).error,'http_status');
+  for(const code of ['http_transport','http_timeout','http_cancelled','http_redirect','http_too_large','http_invalid_text','invalid_http_payload']){
+    const rejected=p.rejectHttp(code);assert.equal(rejected.accepted,false);assert.equal(rejected.error,code);
+  }
+  assert.equal(p.rejectHttp('unexpected private detail').error,'http_unknown');
   // A value persisted by the old provider must restore without migration.
   const legacy=ctx.MiraStorageHost.browser(storage,'test');
   legacy['browser save text:for:'](raw,'lesson');
@@ -2154,12 +2158,12 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   assert.deepEqual(plain(p.request(3)),{service:'http text',id:3,reply:'http loaded',payload:true});
   const dir=mkdtempSync(resolve(tmpdir(),'mira-import-'));
   try{
-    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];require $argv[2];$GLOBALS["__miraHost"]=array_merge(require $argv[3],require $argv[4],\\Mira\\Json\\host(json_decode($argv[5],true)),\\Mira\\Storage\\soilFiles($argv[6]));')+'\n$p=$__miraModule_v_417070202F20726573756C74;$raw=$argv[7];echo json_encode([$p["inspect"]($raw),$p["save"]($raw),$p["save"]("bad"),$p["restore"](),$p["accept"](["status"=>404,"body"=>$raw])],JSON_THROW_ON_ERROR);';
+    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];require $argv[2];$GLOBALS["__miraHost"]=array_merge(require $argv[3],require $argv[4],\\Mira\\Json\\host(json_decode($argv[5],true)),\\Mira\\Storage\\soilFiles($argv[6]));')+'\n$p=$__miraModule_v_417070202F20726573756C74;$raw=$argv[7];echo json_encode([$p["inspect"]($raw),$p["save"]($raw),$p["save"]("bad"),$p["restore"](), $p["accept"](["status"=>404,"body"=>$raw]),$p["rejectHttp"]("http_timeout"),$p["rejectHttp"]("unexpected private detail")],JSON_THROW_ON_ERROR);';
     const args=['-r',code,resolve(root,'lib/json/json-host.php'),resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),resolve(root,'lib/date/date-host.php'),JSON.stringify(d.decoder),dir,raw];
     const php=spawnSync('php',args,{encoding:'utf8'});
     assert.equal(php.status,0,php.stderr);
     const actual=JSON.parse(php.stdout);
-    assert.deepEqual(actual,[expected,expected,plain(p.inspect('bad')),{tag:'Ok',value:{tag:'Some',value:raw}},plain(p.accept({status:404,body:raw}))]);
+    assert.deepEqual(actual,[expected,expected,plain(p.inspect('bad')),{tag:'Ok',value:{tag:'Some',value:raw}},plain(p.accept({status:404,body:raw})),plain(p.rejectHttp('http_timeout')),plain(p.rejectHttp('unexpected private detail'))]);
   }finally{rmSync(dir,{recursive:true,force:true});}
   assert.deepEqual(plain(p.remove()),{tag:'Ok',value:true});assert.deepEqual(plain(p.restore()),{tag:'Ok',value:{tag:'None'}});
   assert.ok(d.js.includes('soil raw save:for:'));assert.ok(!d.js.includes('soil files save:for:'));
@@ -2167,7 +2171,8 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',hidden:false,disabled:false,listeners:{},addEventListener(event,fn){this.listeners[event]=fn;}});return nodes.get(id);};
   ctx.document={getElementById:node};ctx.window={localStorage:storage,location:{href:'https://example.test/studio/lesson-import.html'},confirm:()=>true,addEventListener(){}};
   let response={body:raw,status:200};
-  ctx.fetch=async()=>new Response(response.body,{status:response.status});
+  let rejectFetch=false;
+  ctx.fetch=async()=>{if(rejectFetch)throw Error('private network detail');return new Response(response.body,{status:response.status});};
   runInNewContext(read('lesson-import.js'),ctx);
   await node('load').listeners.click();assert.equal(node('student').textContent,'Ada');assert.equal(node('save').disabled,false);
   const setItem=storage.setItem;
@@ -2189,6 +2194,10 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   await node('load').listeners.click();assert.equal(node('raw').value,raw);assert.match(node('status').textContent,/http_status/);
   response={body:'bad',status:200};
   await node('load').listeners.click();assert.equal(node('raw').value,raw);assert.match(node('status').textContent,/invalid_json_data/);
+  rejectFetch=true;
+  await node('load').listeners.click();assert.equal(node('raw').value,raw);assert.equal(node('status').textContent,'Errore: http_transport');
+  assert.equal(node('save').disabled,true);assert.equal(node('summary').hidden,true);
+  rejectFetch=false;
   node('raw').value='bad';node('raw').listeners.input();assert.equal(node('save').disabled,true);
   node('restore').listeners.click();assert.equal(node('raw').value,raw);assert.match(node('status').textContent,/Recuperata/);
   node('remove').listeners.click();node('restore').listeners.click();assert.match(node('status').textContent,/Nessuna/);
