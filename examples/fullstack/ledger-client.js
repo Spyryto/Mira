@@ -6,7 +6,7 @@
   const services = MiraEffects.rpcServices('./ledger.php', MiraRpcBindings, 10000, MiraRpcTypes);
   const quote = MiraQuoteClientProgram();
   const host = Object.freeze({
-    quoteRequest: quote.request,
+    quoteRequest: quote.defaultRequest,
     quoteTotal: quote.total,
     start(spec) { app = MiraEffects.createApp(renderer, spec, services, report); },
     send(message) { return app.dispatch(message); }
