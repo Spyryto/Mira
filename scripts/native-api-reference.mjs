@@ -10,6 +10,7 @@ const legacy=[
  ['lib/gui-typed-styles.mira','GUI Styles','Tipi e refinement opzionali per gli stili GUI.','./type-lab.html']
 ];
 const notes={
+ 'Data / Effects':['Effects','Descrittori parametrici trasparenti per lo scheduler esistente; nessun esecutore.','./docs/soil/#mira-doc-effects'],
  'Services / Http Outcome':['HTTP','Policy pura e fallibile delle risposte e degli errori HTTP.','./docs/soil/#http'],
  'Services / Lesson Codec':['JSON','Codec bidirezionale tipizzato di un record lezione.','./docs/soil/#json'],
  'Data / Text Set':['Collections','Insieme opaco Text di sola lettura sopra Dictionary.','./docs/soil/#text-set'],
