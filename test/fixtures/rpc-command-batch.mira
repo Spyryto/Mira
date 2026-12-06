@@ -1,0 +1,43 @@
+module App;
+interface
+result;
+Quote Part :: QuoteValue (Number) | QuoteError (Text);
+Estimate Part :: EstimateValue (Number) | EstimateError (Text);
+Batch Message :: QuoteEvent (Quote Part) | EstimateEvent (Estimate Part);
+Batch Command :: QuoteWork (Reply Command (Quote Parameters, Quote Reply, Batch Message)) | EstimateWork (Reply Command (Estimate Parameters, Estimate Reply, Batch Message));
+import Data / Effects { Reply Command; map reply command: using: ; };
+import Services / Quote Types { Quote Parameters; Quote Reply; rpc quote command: with: on success: on failure: ; };
+import Services / Estimate Types { Estimate Parameters; Estimate Reply; rpc estimate command: with: on success: on failure: ; };
+implementation
+quote part (Reply Command (Quote Parameters, Quote Reply, Quote Part)) =
+  rpc quote command: 7, with: {hours: 2},
+    on success: {reply | QuoteValue: (reply ~ total)},
+    on failure: {error | QuoteError: error};
+
+estimate part (Reply Command (Estimate Parameters, Estimate Reply, Estimate Part)) =
+  rpc estimate command: 8, with: {students: 3},
+    on success: {reply | EstimateValue: (reply ~ fee)},
+    on failure: {error | EstimateError: error};
+
+quote mapped = map reply command: quote part, using: {event | QuoteEvent: event};
+estimate mapped = map reply command: estimate part, using: {event | EstimateEvent: event};
+batch ([Batch Command]) = [(QuoteWork: quote mapped), (EstimateWork: estimate mapped)];
+
+simulate success: command (Batch Command) -> Batch Message =
+  match: command {
+    quoteWork: {q | {hours: 2, total: 60} >> (q ~ succeeded)},
+    estimateWork: {e | {students: 3, fee: 60} >> (e ~ succeeded)}
+  };
+
+simulate failure: command (Batch Command) -> Batch Message =
+  match: command {
+    quoteWork: {q | "offline" >> (q ~ failed)},
+    estimateWork: {e | "timeout" >> (e ~ failed)}
+  };
+
+result = {
+  quote: (quote mapped ~ effect),
+  estimate: (estimate mapped ~ effect),
+  successes: (collect: batch, with: (simulate success: _)),
+  failures: (collect: batch, with: (simulate failure: _))
+};

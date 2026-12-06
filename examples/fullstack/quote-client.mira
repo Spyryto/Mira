@@ -4,7 +4,7 @@ result;
 Quote Message :: QuoteReady (Quote Reply) | QuoteFailed (Text);
 quote request: :: (Quote Parameters) -> Effect (Quote Parameters);
 quote total: :: (Quote Reply) -> Number;
-import Data / Effects { Effect; Reply Command; };
+import Data / Effects { Effect; Reply Command; map reply command: using: ; };
 import Services / Quote Types { Quote Parameters; Quote Reply; rpc quote request: with: ; rpc quote command: with: on success: on failure: ; };
 implementation
 quote request: params = rpc quote request: 1, with: params;
@@ -20,10 +20,12 @@ quote completed: message (Quote Message) -> {status: Text, total: Number} =
     quoteFailed: {error | {status: error, total: 0}}
   };
 
+completion command = map reply command: default command, using: (quote completed: _);
+
 result = {
   request: {params | quote request: params},
   defaultRequest: {| default command ~ effect},
   total: {reply | quote total: reply},
-  success: {reply | quote completed: (reply >> (default command ~ succeeded))},
-  failure: {error | quote completed: (error >> (default command ~ failed))}
+  success: {reply | reply >> (completion command ~ succeeded)},
+  failure: {error | error >> (completion command ~ failed)}
 };
