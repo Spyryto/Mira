@@ -30,11 +30,11 @@
   function bounded(source){
     return scalarText(source)&&source.length<=MAX&&new TextEncoder().encode(source).length<=MAX;
   }
-  function decodeJson(source,schema){
+  function decodeJson(source,schema,validate=null){
     if(!bounded(source))throw invalid();
     let value;
     try{value=JSON.parse(source);}catch{throw invalid();}
-    if(!matchesType(value,schema))throw invalid();
+    if((validate===null?matchesType(value,schema):validate(value))!==true)throw invalid();
     return value;
   }
   // Copy only checked schema fields, ignoring prototype methods such as toJSON.
@@ -46,8 +46,8 @@
       default:return value;
     }
   }
-  function encodeJson(value,schema){
-    if(!matchesType(value,schema))throw invalid();
+  function encodeJson(value,schema,validate=null){
+    if((validate===null?matchesType(value,schema):validate(value))!==true)throw invalid();
     const source=JSON.stringify(data(value,schema));
     if(!bounded(source))throw invalid();
     return source;

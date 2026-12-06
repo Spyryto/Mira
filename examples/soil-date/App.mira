@@ -1,0 +1,9 @@
+module App;
+interface
+result;
+import Services / Date Safe { try date from: ; try add days: to: ; };
+implementation
+result = {
+  from: {source | try date from: source},
+  add: {count, day | try add days: count, to: day}
+};

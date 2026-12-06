@@ -1,0 +1,122 @@
+import "lib/doc-static.mira";
+import "docs/mira-doc/extern-text-measures.mira";
+
+document ([Doc Block]) = [
+  Section: {id: "contract", heading: "Una firma Mira, implementazioni native", blocks: [
+    Paragraph: "Primo incremento sperimentale, checked e opt-in. La firma resta una normale dichiarazione Mira; extern è una forma speciale del corpo dopo =, non un'espressione generale. I selettori, tipi e moduli sono quelli di Mira.",
+    Code: "double: x (Number) -> Number = extern {\n  JS expression: \"\"\"x * 2\"\"\",\n  PHP expression: \"\"\"$x * 2\"\"\"\n};",
+    Code: "sum below: n (Integer) -> Number = extern {\n  JS body: \"\"\"\n    let total = 0;\n    for (let i = 0; i < n; i++) total += i;\n    return total;\n  \"\"\",\n  PHP body: \"\"\"\n    $total = 0;\n    for ($i = 0; $i < $n; $i++) $total += $i;\n    return $total;\n  \"\"\"\n};",
+    Paragraph: "Expression emette un return; body emette le istruzioni native. La prima versione usa testo raw delimitato da tre doppi apici (o testo JSON escapato), non il parsing di JS o PHP. Le due implementazioni condividono la stessa firma. Il target mancante è un errore per una definizione emessa."
+  ]},
+  Section: {id: "emission", heading: "Emissione e costi", blocks: [
+    FlowBlock: {caption: "Il percorso statico", steps: [
+      {label: "Mira", detail: "Risoluzione del selettore e controllo degli argomenti."},
+      {label: "Extern", detail: "Selezione del corpo JS o PHP a compile time."},
+      {label: "Target", detail: "Funzione nativa emessa una volta, senza dispatch nella tabella host."}
+    ], note: "L'inlining dell'espressione non è ancora implementato. Non è una promessa di costo zero.", source: "docs/externs.md."}
+  ]},
+  Section: {id: "trust", heading: "Confine di fiducia", blocks: [
+    Paragraph: "Il corpo nativo è opaco per il compilatore: non viene eseguito durante l'analisi e il tipo dichiarato del risultato è una promessa, non una prova. Il chiamante deve abilitare allowExterns nel manifest host e compilare checked. Non abilitare su sorgenti non fidati.",
+    Code: "{\"allowExterns\":true}",
+    Paragraph: "Gli esempi sono statici e non eseguibili in questa pagina. Il sistema host dinamico rimane per le dipendenze iniettate. Non si autorizza automaticamente il codice nativo nelle UI di Studio."
+  ]},
+  Section: {id: "soil-text", heading: "Primo provider Soil Text", blocks: [
+    Paragraph: "Providers / Text Extern implementa il contratto Text senza la tabella host. Le funzioni primitive usano extern, la composizione e le decisioni restano in Mira. Le validazioni Unicode e le verifiche di lista rimangono. Il provider storico resta disponibile.",
+    Code: "raw bytes: value (Text) -> Number = extern {\n  JS expression: \"new TextEncoder().encode(value).length\",\n  PHP expression: \"strlen($value)\"\n};",
+    Paragraph: "Il progetto di prova abilita esplicitamente allowExterns. La build confronta i due provider sullo stesso sorgente checked e aggiunge un riferimento nativo scritto a mano, con gli stessi risultati e controlli Unicode/lista. Il JSON contiene i campioni originali, le mediane, i byte dei programmi e degli adapter. Nessuna soglia temporale. Nessun editor non fidato abilita gli extern."
+  ]},
+  Section: {id: "measures", heading: "Misure della build", blocks: [
+    Paragraph: "Un carico comprende otto risultati: punti di codice, byte UTF-8, contiene, prefisso, suffisso, caratteri, join, verifica del budget. La misura include tutte le validazioni e la costruzione del risultato, ma non compilazione o avvio. Un nanosecondo è un miliardesimo di secondo; 1000 ns = 1 µs. Non è una misura del singolo builtin.",
+    ChartBlock: {caption: "Dimensione del programma emesso o sorgente nativo", unit: "byte", points: [
+      {label: "JS host", value: text js legacy bytes}, {label: "JS extern", value: text js extern bytes}, {label: "JS nativo", value: text js native bytes},
+      {label: "PHP host", value: text php legacy bytes}, {label: "PHP extern", value: text php extern bytes}, {label: "PHP nativo", value: text php native bytes}
+    ], note: "Stesso programma checked, stesso compilatore e tree shaking. Gli adapter separati non sono inclusi nei byte emessi.", source: "text-comparison.json; extern-text-measures.mira."},
+    ChartBlock: {caption: "JavaScript: tempo mediano per carico misto", unit: "ns", points: [
+      {label: "Host", value: text js legacy ns}, {label: "Extern", value: text js extern ns}, {label: "Nativo", value: text js native ns}
+    ], note: "Valore più basso migliore. Stesso contesto JavaScript, 10000 iterazioni per campione, sette campioni dopo riscaldamento.", source: "text-comparison.json."},
+    ChartBlock: {caption: "PHP: tempo mediano per carico misto", unit: "ns", points: [
+      {label: "Host", value: text php legacy ns}, {label: "Extern", value: text php extern ns}, {label: "Nativo", value: text php native ns}
+    ], note: "Valore più basso migliore. Processi separati e due warm-up per campione; compilazione e avvio esclusi.", source: "text-comparison.json."}
+  ]},
+  Section: {id: "interpretation", heading: "Come interpretare prima e dopo", blocks: [
+    TableBlock: {caption: "Prima misura verificata — PR #300, run 47545367632", headers: ["Target", "Host (µs)", "Extern (µs)", "Tempo risparmiato", "Speedup"], rows: [
+      ["JS", "2,120", "1,514", "28,6%", "1,40×"],
+      ["PHP", "17,013", "11,079", "34,9%", "1,54×"]
+    ]},
+    Paragraph: "Il risparmio è 100 × (1 − tempo nuovo / tempo storico). Lo speedup è tempo storico / tempo nuovo. Nel run storico PHP è molto stabile, JS più variabile. Questi sono risultati storici su 1000 iterazioni, non quelli della build corrente a 10000 iterazioni. Non misurano il costo isolato del dispatch né l'intera libreria Soil.",
+    TableBlock: {caption: "Confronto a tre implementazioni verificato — PR #302, run 47546943633", headers: ["Target", "Host (µs)", "Extern (µs)", "Nativo (µs)", "Extern / nativo"], rows: [
+      ["JS", "1,305", "1,559", "1,296", "120,3%"],
+      ["PHP", "17,008", "11,068", "10,936", "101,2%"]
+    ]},
+    Paragraph: "PHP: tempo inferiore del 34,9% rispetto a host, divario dal riferimento nativo dell'1,2%. JS: il vantaggio osservato nella PR #300 non è confermato; extern impiega il 19,5% di tempo in più rispetto a host. I due run non sono un esperimento controllato tra revisioni. Non attribuiamo la differenza al JIT senza profiling.",
+    ChartBlock: {caption: "JavaScript: carico al secondo (stima da mediana)", unit: "gruppi/s", points: [
+      {label: "Host", value: text js legacy throughput}, {label: "Extern", value: text js extern throughput}, {label: "Nativo", value: text js native throughput}
+    ], note: "1 miliardo diviso i nanosecondi mediani. Non è una misura separata.", source: "text-comparison.json."},
+    ChartBlock: {caption: "PHP: carico al secondo (stima da mediana)", unit: "gruppi/s", points: [
+      {label: "Host", value: text php legacy throughput}, {label: "Extern", value: text php extern throughput}, {label: "Nativo", value: text php native throughput}
+    ], note: "Valore più alto migliore.", source: "text-comparison.json."},
+    ChartBlock: {caption: "Costo relativo al riferimento nativo JS", unit: "% del nativo", points: [
+      {label: "Host", value: text js legacy relative}, {label: "Extern", value: text js extern relative}, {label: "Nativo", value: text js native relative}
+    ], note: "100% = riferimento nativo; 150% significa un tempo superiore del 50%. Valori arrotondati per il grafico.", source: "text-comparison.json."},
+    ChartBlock: {caption: "Costo relativo al riferimento nativo PHP", unit: "% del nativo", points: [
+      {label: "Host", value: text php legacy relative}, {label: "Extern", value: text php extern relative}, {label: "Nativo", value: text php native relative}
+    ], note: "100% = riferimento nativo; valori arrotondati. Il riferimento è un programma specifico, non il limite teorico di PHP.", source: "text-comparison.json."},
+    ChartBlock: {caption: "Ingombro incluso adapter storico", unit: "byte", points: [
+      {label: "JS host", value: text js legacy total bytes}, {label: "JS extern", value: text js extern total bytes}, {label: "JS nativo", value: text js native total bytes},
+      {label: "PHP host", value: text php legacy total bytes}, {label: "PHP extern", value: text php extern total bytes}, {label: "PHP nativo", value: text php native total bytes}
+    ], note: "Sorgenti non minificati; il riferimento contiene il programma e le sue funzioni. Esclusi runner, compilatore e asset condivisi.", source: "text-comparison.json."},
+    Paragraph: "Il confronto con il nativo misura la differenza tra implementazioni complete, non soltanto il costo del compilatore. Stesso carico e controlli, ma diversa organizzazione delle funzioni. I risultati non vanno generalizzati a GUI, Storage o altre piattaforme."
+  ]},
+  Section: {id: "fresh-record", heading: "Accesso diretto ai campi", blocks: [
+    Paragraph: "Primo incremento di specializzazione generale: per costruzioni fresche e proiezioni locali immediatamente successive, Mira riusa la prova di presenza per emettere direttamente il campo nativo. Una firma non dimostra l’integrità di un parametro esterno.",
+    Code: "value = ({a: 42, b: 0}) ~ a;\nlocal = () >> {| r = {a: 7}; r ~ a};",
+    FlowBlock: {caption: "La prova precede l’emissione", steps: [
+      {label: "Record fresco", detail: "La costruzione stabilisce le chiavi proprie."},
+      {label: "Type checker", detail: "Registra una prova circoscritta di presenza."},
+      {label: "Emitter", detail: "Indicizzazione JS/PHP, niente closure di accesso."}
+    ], note: "Conserva l’ordine degli effetti, non elimina la costruzione del record. Parametri, risultati di chiamate e accessi dopo effetti mantengono le guardie per i campi obbligatori.", source: "docs/type-checker.md; test/types.test.mjs."}
+  ]},
+  Section: {id: "direct-match", heading: "Pattern matching senza closure dei rami", blocks: [
+    Paragraph: "Per rami checked a espressione singola, Mira emette direttamente il corpo dentro il dispatcher, anche in presenza di catture lessicali compatibili. Il valore viene valutato una sola volta. Rimane il controllo del tag e l'errore per una variante sconosciuta; le guardie nel corpo non vengono rimosse.",
+    Code: "State :: Idle | Running (Number);\nread: s (State) = match: s {idle: {| 0}, running: {n | n + 1}};",
+    Paragraph: "JS mantiene la cattura lessicale; PHP passa i valori catturati dopo il discriminante, preservando la precedente cattura per valore. Il fallback resta per blocchi a più istruzioni o collisioni di nomi. Non elimina la funzione che avvolge il match né cambia i tipi."
+  ]},
+  Section: {id: "tail-blocks", heading: "Blocchi immediati in posizione di ritorno", blocks: [
+    Paragraph: "Il compilatore checked può abbassare un blocco senza parametri invocato immediatamente in coda a una funzione, anche nei rami di if. I binding diventano variabili locali native e il risultato diventa return. Nessuna nuova sintassi o IR.",
+    Code: "read: n (Number) = () >> {|\n  doubled = n * 2;\n  doubled + 1\n};",
+    Paragraph: "Non si spostano espressioni attraverso operandi o effetti. Collisioni native e guardie sul blocco mantengono il percorso precedente. In PHP i globali catturati vengono copiati in temporanei, separati dal riferimento globale con unset locale e riassegnati; il blocco conserva la cattura per valore e non modifica il globale. Questo avviene solo su un percorso che termina con return. Gli accessi a dati esterni restano protetti. Il benchmark Storage confronta anche la revisione precedente ai blocchi."
+  ]},
+  Section: {id: "forwarders", heading: "Inoltri statici e tree shaking", blocks: [
+    Paragraph: "Una funzione di un modulo importato che inoltra esattamente tutti i parametri, nello stesso ordine, a un selettore risolto o a un callable host può essere specializzata nei call site checked con tree shaking. Il compilatore conserva le guardie e non anticipa il dispatch rispetto a effetti.",
+    Code: "utf8 bytes: value = native utf8 bytes value;",
+    Paragraph: "Solo letterali e nomi lessicali già disponibili senza guardie possono essere passati direttamente. Le chiamate con argomenti calcolati, globali, proiezioni e section conservano gli inoltri. Le catene cicliche sono escluse. Le definizioni non più raggiungibili vengono eliminate dal tree shaker. Gli adapter e la validazione nativa non cambiano. La prima CI aveva evidenziato che i callable host, rappresentati come Apply(HostRef), non erano riconosciuti: per Soil Storage gli hash JS erano identici. La forma è ora trattata separatamente dai selettori host; la CI verifica entrambi i casi e il binding privato al provider."
+  ]},
+  Section: {id: "extern-composition", heading: "Composizioni di extern: prima e dopo", blocks: [
+    Paragraph: "Gli inoltri host e callable sono stati verificati con CI 5/5 verde nella revisione 89b654b. Il passo successivo elimina funzioni importate unarie della forma outer(inner(x)), soltanto se entrambi i selettori risolti sono extern e non ci sono guardie intermedie da preservare. Il parametro compare una volta; argomenti con effetti, globali e section mantengono il wrapper.",
+    Code: "utf8 bytes: value = raw bytes: (checked scalar: value);",
+    TableBlock: {caption: "Stesso Soil Text Extern, confronto controllato del pass (µs)", headers: ["Target", "Byte prima", "Byte dopo", "Tempo prima", "Tempo dopo", "Wrapper prima", "Wrapper dopo"], rows: text composition rows},
+    Paragraph: "Il baseline usa la revisione 89b654b del compilatore; stessa libreria, progetto checked, Haxe, runner e campioni. Se la storia Git non è disponibile il baseline è indicato come n.d. Entrambe le funzioni native rimangono: la validazione Unicode non viene inlined o cancellata. Non si analizza il testo nativo, non si fa sostituzione di stringhe. I contatori riguardano le tre funzioni code points, characters of e utf8 bytes. I campioni originali sono in text-comparison.json."
+  ]},
+  Section: {id: "native-inline", heading: "Inlining delle espressioni native: primo caso PHP", blocks: [
+    TableBlock: {caption: "Composizioni verificate, run 47571004830", headers: ["Target", "Prima (µs)", "Dopo (µs)", "Nativo (µs)", "Byte prima", "Byte dopo"], rows: [["JS", "1,375", "1,373", "1,378", "5968", "5500"], ["PHP", "11,147", "10,351", "10,985", "6257", "5783"]]},
+    Paragraph: "CI 5/5 verde. Il divario PHP rispetto al riferimento scritto a mano è -5,8% in tempo per questo carico, non un risultato universale. JS equivalente entro la variabilità. I tre wrapper di composizione spariscono.",
+    Code: "raw bytes: value (Text) -> Number = extern {\n  JS expression: \"new TextEncoder().encode(value).length\",\n  PHP expression: \"strlen($value)\"\n};",
+    Paragraph: "Il pass checked con tree shaking riconosce in PHP soltanto l'espressione esatta strlen($parametro). Il compilatore registra una prova di emissione per la Call; emette il builtin assoluto con l'argomento valutato una volta e conserva le guardie. La reachability ignora soltanto queste chiamate già specializzate; le section mantengono la definizione. Niente sostituzione testuale, niente nuova sintassi. JS e gli altri frammenti restano funzioni native.",
+    TableBlock: {caption: "Confronto controllato prima e dopo strlen diretto (µs)", headers: ["Target", "Byte prima", "Byte dopo", "Tempo prima", "Tempo dopo", "Wrapper prima", "Wrapper dopo"], rows: text native inline rows},
+    Paragraph: "Baseline 6b10a57, stessa libreria e runner. Le verifiche mantengono errori Unicode e lista e controllano l'eliminazione effettiva del wrapper raw bytes in PHP. I tempi non sono un gate."
+  ]},
+  Section: {id: "native-text-builtins", heading: "Specializzazione dei builtin Text PHP", blocks: [
+    TableBlock: {caption: "strlen diretto verificato — run 47571607117", headers: ["Target", "Prima (µs)", "Dopo (µs)", "Nativo (µs)", "Byte prima", "Byte dopo"], rows: [["JS", "1,289", "1,556", "1,278", "5500", "5500"], ["PHP", "10,410", "10,093", "11,009", "5783", "5414"]]},
+    Paragraph: "CI 5/5 verde. PHP -3,0% in tempo e -6,4% in byte nell'ultimo pass; rispetto al nativo -8,3% in tempo. Il codice JS è identico: la differenza di tempo misura variabilità, non effetto del pass.",
+    Code: "raw contains: needle (Text), in: value (Text) -> Boolean = extern {\n  JS expression: \"value.includes(needle)\",\n  PHP expression: \"str_contains($value, $needle)\"\n};",
+    Paragraph: "Il compilatore riconosce quattro nuove forme esatte: str_contains, str_starts_with, str_ends_with con parametri invertiti, e preg_split Unicode con pattern e flag costanti. PHP usa argomenti nominati needle e haystack nell'ordine originario delle valutazioni. Le validazioni si eseguono prima dell'invocazione nativa e il primo errore interrompe il secondo argomento. Niente riordino o sostituzione arbitraria. JS non cambia.",
+    TableBlock: {caption: "Confronto controllato dei quattro builtin (µs)", headers: ["Target", "Byte prima", "Byte dopo", "Tempo prima", "Tempo dopo", "Wrapper prima", "Wrapper dopo"], rows: text builtin rows},
+    Paragraph: "Baseline 461b160. Si conservano i test Unicode, lista, budget e le section; i quattro wrapper PHP devono sparire nel carico reale. Nessun gate temporale. I tempi storici restano separati; le tabelle automatiche confrontano la build corrente con le revisioni fissate.",
+    TableBlock: {caption: "Builtin Text verificati — run 47572273302, CI 5/5 verde", headers: ["Target", "Prima (µs)", "Dopo (µs)", "Nativo (µs)", "Byte prima", "Byte dopo"], rows: [["JS", "1,324", "1,272", "1,287", "5500", "5500"], ["PHP", "10,083", "9,493", "10,983", "5414", "4495"]]},
+    Paragraph: "Quattro wrapper PHP eliminati, tempo -5,9%, byte -17,0% nell’ultimo pass. Il codice JS rimane identico. Il confronto con il riferimento nativo resta limitato al carico Text."
+  ]},
+  Section: {id: "next", heading: "Da consolidare", blocks: [
+    Paragraph: "Validazione del primo provider, editor e diagnostica native, integrazione progressiva dei consumer fidati. Eventuale emissione diretta delle expression con ordine di valutazione preservato. La forma prefissa del prototipo è stata sostituita senza alias di compatibilità."
+  ]}
+];
+result = render checked document: document;

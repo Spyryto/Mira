@@ -13,8 +13,10 @@ class Dependencies {
     final onStack = new Map<String,Bool>();
     final groups:Array<Array<String>> = [];
     var next = 0;
+    final nativeCalls:Null<haxe.ds.ObjectMap<Dynamic,String>>;
 
-    public function new(program:Array<Definition>,orderComponents:Bool = true) {
+    public function new(program:Array<Definition>,orderComponents:Bool = true, ?nativeCalls:haxe.ds.ObjectMap<Dynamic,String>) {
+        this.nativeCalls = nativeCalls;
         for (d in program) if (!d.isStatement)
             edges.set(d.isFunction() ? d.selector() : d.name, []);
         for (d in program) if (!d.isStatement) {
@@ -78,10 +80,13 @@ class Dependencies {
         }
     }
 
-    static function walk(expr:Expr,locals:Array<String>,found:Map<String,Bool>):Void {
+    function walk(expr:Expr,locals:Array<String>,found:Map<String,Bool>):Void {
         switch (expr) {
             case Name(name): if (locals.indexOf(name) < 0) found.set(name,true);
-            case Call(selector,args) | Section(selector,args):
+            case Call(selector,args):
+                if (nativeCalls == null || !nativeCalls.exists(expr)) found.set(selector,true);
+                for (arg in args) walk(arg,locals,found);
+            case Section(selector,args):
                 found.set(selector,true);
                 for (arg in args) walk(arg,locals,found);
             case HostCall(_,args) | HostSection(_,args) | Sequence(args) | Record(_,args):

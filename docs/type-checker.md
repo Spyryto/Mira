@@ -1523,3 +1523,154 @@ In Studio: Laboratorio tipi, esempio di cardinalità, Controlla tipi;
 Compila checked JS/PHP per ispezionare l'emissione. Il notebook della
 PWA include questo documento. La CI verde della PR non equivale da sola
 a una verifica della pubblicazione Pages o a una prova formale generale.
+
+
+## Specializzazione delle proiezioni di record freschi (sperimentale)
+
+Il compilatore checked riusa la mappa `provenPresence` già introdotta
+per i campi opzionali. Ora può emettere direttamente anche una proiezione
+di un campo obbligatorio quando la presenza fisica è garantita da una
+costruzione fresca, senza affidarsi alla sola firma del tipo.
+
+```mira
+value = ({a: 42, b: 0}) ~ a;
+choose: flag (Boolean) =
+  (if (flag) then {a: 1} else {a: 2}) ~ a;
+local = () >> {| r = {a: 7}; r ~ a};
+```
+
+Per le costruzioni fresche dirette, i rami che costruiscono entrambi il
+campo e la proiezione immediatamente successiva a un binding locale
+fresco, l'emettitore usa l'indicizzazione nativa, una sola valutazione
+del ricevente e nessuna nuova closure/guardia. Non si eliminano le
+espressioni degli altri campi del record: possono avere effetti.
+
+```mira
+read: r ({a: Number}) -> Number = r ~ a;
+```
+
+La funzione sopra mantiene il controllo runtime: un parametro tipizzato
+non dimostra che un chiamante esterno rispetti l'ABI. Rimangono anche
+le guardie per risultati di chiamate, valori globali, alias non provati,
+closure e accessi dopo un possibile effetto, per questa nuova
+ottimizzazione dei campi obbligatori. Non si cambia la precedente
+politica dei campi opzionali. Unchecked resta invariato. Nessuna nuova
+sintassi, inferenza interprocedurale o eliminazione di allocazioni.
+I test confrontano JS/PHP checked e unchecked, dimensioni del codice,
+ordine/numero di valutazioni dei campi, conservazione delle guardie
+e mutazione attraverso host JS. CI e benchmark temporale ancora da
+validare.
+
+
+## Specializzazione dei rami match chiusi
+
+Per il solo codice checked, se tutti i rami sono blocchi a espressione
+singola, senza riferimenti lessicali liberi e con zero o un parametro,
+SourceEmitter emette direttamente i rami del dispatcher. Una funzione
+immediatamente invocata valuta il discriminante una sola volta; i
+parametri del payload sono binding locali. Non alloca le closure dei
+singoli handler. Si conservano i predicati per tag, encoding scalare,
+payload nativo e proiezioni opzionali fuse, nonché l'errore per tag
+sconosciuti. Rimangono le guardie del corpo, l'ordine degli effetti e
+l'esecuzione di un solo ramo. I blocchi con catture o istruzioni
+mantengono il percorso precedente per preservare le semantiche di
+cattura PHP e JS; unchecked non cambia. Nessuna nuova sintassi o nodo AST.
+
+I test verificano codice emesso, dimensione del fixture, parità
+checked/unchecked, payload, optional, encoding scalare, effetti,
+catture, blocchi a più istruzioni e tag sconosciuti. L'ottimizzazione
+non implica un miglioramento prestazionale universale; CI e misure
+della nuova revisione ancora da validare.
+
+
+### Estensione ai rami con catture
+
+La prima specializzazione (#305, run 47556041444, tutti i workflow verdi)
+non raggiungeva i match di Soil Storage: per tutte le varianti 11877 byte JS,
+17570 byte PHP, 16 riferimenti a handler e 6 siti di guardia. Il confronto
+corrente estende i rami a espressione singola anche alle catture lessicali.
+JS usa la cattura lessicale del dispatcher; PHP passa le variabili libere
+come argomenti dopo il discriminante, rispettando la precedente cattura
+per valore. Binding di payload locale, shadowing e closure restituite
+restano validi; possibili collisioni native e Steps conservano il fallback.
+Non cambia la rappresentazione delle somme o la validazione dei tag.
+Il nuovo test dogfood richiede meno riferimenti agli handler di Storage
+e mantiene il conteggio delle guardie sui campi; SHA-256 rende verificabile
+la differenza di codice. Nessuna soglia temporale, risultati da validare.
+
+
+## Abbassamento dei blocchi immediati in coda (sperimentale)
+
+Solo nelle funzioni nominate checked, un Apply di un Block senza parametri
+con Steps in posizione di ritorno può diventare direttamente istruzioni
+e return, anche nei rami di Conditional. Si riusa expression per ogni
+inizializzatore, effetto e valore finale: nessun nuovo nodo AST, nessun
+riordino di argomenti o operandi. Guardie sul blocco/applicazione/condizionale
+e collisioni native conservano il fallback. PHP limita il pass a catture
+dei parametri della funzione: le catture globali della closure precedente
+sono per valore e un host potrebbe mutare il globale durante il blocco.
+JS mantiene la semantica lessicale; non si appiattiscono blocchi in
+posizione arbitraria. Le closure restituite mantengono i binding locali.
+Unchecked resta invariato. Il benchmark Storage aggiunge la revisione
+fb762e0 (prima del pass); richiede una differenza nel codice JS reale,
+non una soglia di velocità. CI ancora da validare.
+
+
+### Snapshot dei globali PHP in coda
+
+Nel run 47564466477, Studio ha pubblicato il benchmark della prima
+versione del lowering: JS 11548 → 11544 byte, PHP hash e dimensione
+identici (17465 byte). Il test compiler ha rifiutato il fixture con
+shadowing locale vietato; corretto come test negativo, non cambiata
+la grammatica. L'estensione successiva preserva la cattura per valore
+anche per globali PHP: legge in ordine di scope i valori catturati
+prima di eseguire gli effetti, poi usa unset sul binding locale
+importato e riassegna la copia. I temporanei usano il prefisso
+riservato. Non modifica il globale, né espone la copia fuori dalla
+funzione salvo closure effettivamente restituite. Solo percorsi di
+ritorno: nessun accesso successivo al vecchio alias. Mantiene il
+fallback per collisioni native, host sentinel e guardie. Test host
+muta il globale durante il blocco e controlla sia valore catturato
+sia globale aggiornato; test di closure restituita. Richiede
+differenze di hash nel benchmark Storage JS e PHP, senza togliere
+guardie né imporre miglioramenti temporali. Nuova CI da verificare.
+
+
+## Inoltro esatto post-check e potatura (sperimentale)
+
+Il run 47566133523 è verde 5/5: JS 11548 → 11544 byte, PHP 17465 →
+18019 byte; tempo sostanzialmente simile, nessun vantaggio dimostrato
+dalle copie PHP. Il nuovo pass Forwarders opera solo dopo il checking,
+prima del tree shaker. Candidati: funzioni di moduli importati che
+inoltrano esattamente tutti i parametri in ordine a un HostCall o Call
+risolto, senza guardie sulla definizione o sui suoi argomenti; esclusi
+extern, GUI primitive, scalar constructors, builtin e cicli.
+Solo i call site con letterali/nome lessicale senza guardia vengono
+riscritti: non anticipare il dispatch rispetto a una valutazione con
+effetti, non spostare letture globali. Le section e i call site non
+eleggibili mantengono le definizioni. La riscrittura conserva le quattro
+mappe di prove dell'emettitore; il tree shaker rimuove solo le funzioni
+non più raggiungibili. Nessuna autorizzazione host aggiuntiva: si
+riutilizzano i binding risolti e verificati nel modulo originario.
+Il benchmark Storage include una variante prima del pass e richiede
+una differenza negli hash, nessuna soglia temporale. CI da verificare.
+
+
+### Inoltri di callable host
+
+La prima CI del pass (dd87880, run Studio 47570024486) ha fallito il controllo dogfood: hash Storage JS identico al baseline. Le primitive Text più usate, valid scalar text e utf8 bytes, sono callable host (Apply(HostRef, argument)), non HostCall di un selettore. Forwarders ora riconosce questa forma, preserva l'Apply e risolve le catene verso il callable. Gli argomenti devono comunque essere lessicali o letterali privi di guardie. I test verificano il provider reale, la sostituzione del callable durante un argomento con effetti (il dispatch deve restare successivo), e il rifiuto di accesso diretto dal sorgente di un modulo non autorizzato. Il test Storage resta obbligatorio. Nuova CI da verificare.
+
+
+### Composizioni unarie di extern
+
+La revisione 89b654b (CI 5/5 verde) riconosce gli inoltri a callable host; la preview con le nuove cifre non era ancora verificata al momento del nuovo incremento. Forwarders ora riconosce anche un template di due Call a extern risolti, outer(inner(x)), in un modulo importato. Il parametro compare una volta; si escludono guardie sui nodi del template, parametri multipli, callback e altre forme. I call site restano limitati a letterali e nomi lessicali privi di guardie, senza espandere codice nativo o alterare il controllo dei tipi. I nodi nuovi ricevono le prove del call site; non si perde alcuna prova intermedia perché il template è solo Call/Name senza guardie. TreeShaker conserva le due funzioni native e ogni wrapper ancora usato. Il benchmark Text include una variante prima del pass con gli stessi input e controlli, nello stesso runner. La CI verifica che i tre wrapper reali spariscano, oltre alla parità e alla validazione negativa. Nessun gate temporale, nuova CI da verificare.
+
+
+### Prima specializzazione di espressioni native PHP
+
+Run 47571004830, CI 5/5 verde: le composizioni riducono JS 5968 → 5500 byte, PHP 6257 → 5783; mediane JS 1375 → 1373 ns (nativo 1378), PHP 11147 → 10351 ns (nativo 10985). Nessuna generalizzazione oltre il carico. Il prossimo pass riconosce unicamente l'extern expression PHP esatto strlen($parametro), una forma unaria con builtin non sostituibile, senza riscrivere il testo nativo. Una ObjectMap di emissione per compilazione collega Call al builtin; conserva l'AST originale e le prove, ignora l'arco soltanto nella reachability checked con tree shaking, mantiene section e root. L'argomento è valutato una sola volta prima della funzione; anche un controllo Unicode con effetti resta eseguito. Altre espressioni, body e JS non cambiano. Il benchmark Text aggiunge la revisione 6b10a57 come baseline controllato, con verifica del wrapper reale e parità JS. CI nuova da verificare.
+
+
+### Builtin Text PHP con ordine di valutazione conservato
+
+Run 47571607117 CI 5/5 verde: strlen diretto PHP 10410 → 10093 ns, 5783 → 5414 byte; JS 5500 byte identici, tempi variabili. Nuovo incremento: quattro forme esatte di expression PHP (tre str_* a due parametri invertiti, preg_split Unicode a un parametro con costanti). Le prime emettono argomenti nominati needle e haystack, nell'ordine originario dei parametri Mira. Non si riordina la valutazione e il primo errore impedisce la valutazione del secondo argomento. Il pattern split usa flag costante; le funzioni native sono qualificate assolutamente. La prova di emissione e la potatura già esistenti vengono riutilizzate. Test positivi e negativi, section, traccia degli effetti e benchmark controllato con baseline 461b160. Nessuna nuova sintassi, JS non cambia. Nuova CI da verificare.

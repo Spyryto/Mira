@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "entry": "App.mira",
+  "moduleRoots": [
+    {
+      "root": "../../lib/common",
+      "include": [
+        "Data"
+      ]
+    },
+    {
+      "root": "../../lib/collections",
+      "include": [
+        "Data"
+      ]
+    }
+  ],
+  "targets": {
+    "js": {
+      "bindings": []
+    },
+    "php": {
+      "bindings": []
+    }
+  },
+  "treeShake": true
+}
