@@ -4,8 +4,8 @@ result;
 quote request: :: (Quote Parameters) -> Effect (Quote Parameters);
 quote total: :: (Quote Reply) -> Number;
 import Data / Effects { Effect; };
-import Services / Quote Types { Quote Parameters; Quote Reply; };
+import Services / Quote Types { Quote Parameters; Quote Reply; rpc quote request: with: ; };
 implementation
-quote request: params = {service: "quote", id: 1, reply: "quote reply", payload: params};
+quote request: params = rpc quote request: 1, with: params;
 quote total: reply = reply ~ total;
 result = {request: {params | quote request: params}, defaultRequest: {| quote request: {hours: 2}}, total: {reply | quote total: reply}};
