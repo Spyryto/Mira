@@ -73,6 +73,37 @@ test('HTTP Lab checked nominal messages and pure reducer have JS/PHP parity',()=
   }
 });
 
+
+test('shared effect and change aliases specialize without runtime or host code',()=>{
+  const ctx={};runInNewContext(read('dist/studio/compiler.js'),ctx);
+  const compiler=ctx.MiraStudioCompiler;
+  const modules=JSON.stringify({'Data / Effects':read('lib/common/Data/Effects.mira')});
+  const header='module App; interface result; import Data / Effects { Effect; Change; }; implementation\n';
+  const typed=header+
+    'flag (Effect (Boolean)) = {service: "http text", id: 1, reply: "loaded", payload: true};\n'+
+    'rpc (Effect ({name: Text, hours: Number})) = {service: "rpc", id: 2, reply: "saved", payload: {name: "Ada", hours: 2}};\n'+
+    'first (Change (Number, Effect (Boolean))) = {model: 1, effects: [flag]};\n'+
+    'second (Change (Text, Effect ({name: Text, hours: Number}))) = {model: "ready", effects: [rpc]};\n'+
+    'result = [first ~ model, 2];';
+  const plain=typed.replace('import Data / Effects { Effect; Change; }; ','')
+    .replace(' (Effect (Boolean))','').replace(' (Effect ({name: Text, hours: Number}))','')
+    .replace(' (Change (Number, Effect (Boolean)))','').replace(' (Change (Text, Effect ({name: Text, hours: Number})))','');
+  for(const target of ['js','php']){
+    const compiled=compiler.compile(typed,target,null,false,modules,true,true);
+    const baseline=compiler.compile(plain,target,null,false,modules,true,true);
+    assert.equal(compiled.ok,true,compiled.message);assert.equal(baseline.ok,true,baseline.message);
+    assert.equal(compiled.output,baseline.output,'transparent aliases must not change emitted code');
+    for(const invalid of [
+      'bad (Effect (Boolean)) = {service: "http text", id: 1, reply: "loaded", payload: "bad"};',
+      'bad (Change (Text, Effect (Boolean))) = {model: 1, effects: [flag]};',
+      'bad (Change (Number, Effect (Boolean))) = {model: 1, effects: [rpc]};'
+    ]){
+      const checked=compiler.compile(typed+'\n'+invalid,target,null,false,modules,true,true);
+      assert.equal(checked.ok,false,invalid);
+    }
+  }
+});
+
 test('Soil HTTP opt-in host Result composes with the existing effect scheduler',async()=>{
   const ctx={URL,AbortController,TextDecoder,setTimeout,clearTimeout};
   for(const path of ['dist/studio/compiler.js','lib/http/http-host.js','studio/effects.js'])runInNewContext(read(path),ctx);
