@@ -11,13 +11,15 @@ export function generateRpcClientModules(compiler,contract,effectSource){
     if(!/^[a-z][a-z0-9_]{0,47}$/.test(capability))throw Error('Invalid RPC capability');
     const schema=schemas[method], title=capability[0].toUpperCase()+capability.slice(1);
     const module='Services / '+title+' Types', params=title+' Parameters', reply=title+' Reply';
-    const selector='rpc '+capability+' request:';
+    const selector='rpc '+capability+' request:', command='rpc '+capability+' command';
     const source='module '+module+';\ninterface\n'+
       params+' := '+miraDataType(schema.parameters)+';\n'+
       reply+' := '+miraDataType(schema.result)+';\n'+
       selector+' with: :: (Number, '+params+') -> Effect ('+params+');\n'+
-      'import Data / Effects { Effect; };\nimplementation\n'+
-      selector+' id, with: params = {service: "'+capability+'", id: id, reply: "'+capability+' reply", payload: params};\n';
+      command+' (Message): with: on success: on failure: :: (Number, '+params+', ('+reply+') -> Message, (Text) -> Message) -> Reply Command ('+params+', '+reply+', Message);\n'+
+      'import Data / Effects { Effect; Reply Command; };\nimplementation\n'+
+      selector+' id, with: params = {service: "'+capability+'", id: id, reply: "'+capability+' reply", payload: params};\n'+
+      command+': id, with: params, on success: success, on failure: failure = {effect: ('+selector+' id, with: params), succeeded: success, failed: failure};\n';
     modules[module]=source;generated[capability]={module,source,method};
   }
   if(Object.keys(generated).length!==Object.keys(schemas).length)
@@ -39,6 +41,12 @@ export function generateRpcClientModules(compiler,contract,effectSource){
       {name:'id',type:{kind:'Number'}},{name:'payload',type:schema.parameters},
       {name:'reply',type:{kind:'Text'}},{name:'service',type:{kind:'Text'}}
     ],tail:null});
+    const paired=surface?.symbols.find(s=>s.name==='rpc '+capability+' command:with:on success:on failure:')?.schema;
+    assert.equal(paired?.kind,'Function');
+    assert.deepEqual(paired.parameters.slice(0,2),signature.parameters);
+    assert.deepEqual(paired.parameters[2].parameters,[schema.result]);
+    assert.deepEqual(paired.parameters[3].parameters,[{kind:'Text'}]);
+    assert.deepEqual(paired.parameters[2].result,paired.parameters[3].result);
   }
   return {modules:modulesJson,generated};
 }

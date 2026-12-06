@@ -35,10 +35,10 @@ test('native API indexes actual contracts and legacy libraries',()=>{
  assert.deepEqual(http.symbols.filter(s=>s.kind==='selector').map(s=>s.name).sort(),['HttpStatus:','body from response:','http outcome from:','http failure from:','http failure code:'].sort());
  const effects=groups.find(x=>x.name==='Data / Effects');
  assert.equal(effects.category,'Effects');
- assert.deepEqual(effects.types.map(t=>t.name).sort(),['Change','Effect']);
+ assert.deepEqual(effects.types.map(t=>t.name).sort(),['Change','Effect','Reply Command']);
  for(const t of effects.types){
   assert.equal(t.kind,'alias');
-  assert.equal(t.schema.arity,t.name==='Change'?2:1);
+  assert.equal(t.schema.arity,t.name==='Reply Command'?3:t.name==='Change'?2:1);
   assert.equal(t.schema.schema.kind,'Record');
  }
  assert.equal(effects.symbols.length,0);

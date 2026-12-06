@@ -4,4 +4,5 @@ interface
 # No execution, host capability or service/reply relationship is implied.
 Effect (Payload) := {service: Text, id: Number, reply: Text, payload: Payload};
 Change (Model, Command) := {model: Model, effects: [Command]};
+Reply Command (Payload, Reply, Message) := {effect: Effect (Payload), succeeded: (Reply) -> Message, failed: (Text) -> Message};
 implementation

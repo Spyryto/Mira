@@ -7,7 +7,15 @@
   const quote = MiraQuoteClientProgram();
   const host = Object.freeze({
     quoteRequest: quote.defaultRequest,
-    quoteTotal: quote.total,
+    quoteComplete(message) {
+      // The scheduler supplies the envelope; rpcService already validates the wire.
+      if (message.type !== 'quote reply' || message.id !== 1)
+        throw Error('Invalid quote reply envelope');
+      if (message.ok === true && MiraEffects.matchesType(message.value, MiraRpcTypes['ledger.quote'].result))
+        return quote.success(message.value);
+      if (message.ok === false && typeof message.error === 'string') return quote.failure(message.error);
+      throw Error('Invalid quote reply envelope');
+    },
     start(spec) { app = MiraEffects.createApp(renderer, spec, services, report); },
     send(message) { return app.dispatch(message); }
   });
