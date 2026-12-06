@@ -65,41 +65,7 @@ test('HTTP Lab checked nominal messages and pure reducer have JS/PHP parity',()=
   assert.equal(trace[8].model.code,'http_cancelled');assert.equal(trace[8].model.pending,false);
   assert.equal(trace[10].model.outcome,'Errore scheduler');assert.equal(trace[10].model.code,'scheduler_failure');
   assert.equal(model.body,'Caffè 🎸');assert.equal(model.outcome,'Ok');assert.equal(model.pending,false);
-  const tail='\n$p= composes with the existing effect scheduler',async()=>{
-  const ctx={URL,AbortController,TextDecoder,setTimeout,clearTimeout};
-  for(const path of ['dist/studio/compiler.js','lib/http/http-host.js','studio/effects.js'])runInNewContext(read(path),ctx);
-  const project=loadProject(fileURLToPath(new URL('../examples/soil-http/mira.project.json',import.meta.url)));
-  const d=buildProject(ctx.MiraStudioCompiler,project);
-  const p=new Function(d.js+'\nreturn __miraModule_v_417070202F20726573756C74;')();
-  const plain=x=>JSON.parse(JSON.stringify(x));
-  let responseStatus=200,fail=false;
-  const service=ctx.MiraHttpHost.textOutcomeService('https://example.test/lesson',{fetcher:async()=>{
-    if(fail)throw Error('network');return new Response('body',{status:responseStatus});
-  }});
-  assert.deepEqual(plain(p.outcome(await service(true))),{tag:'Ok',value:'body'});
-  responseStatus=404;
-  assert.deepEqual(plain(p.outcome(await service(true))),{tag:'Err',value:{tag:'HttpStatus',value:404}});
-  fail=true;
-  assert.deepEqual(plain(p.outcome(await service(true))),{tag:'Err',value:{tag:'HttpTransport'}});
-  assert.deepEqual(plain(p.outcome(await service(false))),{tag:'Err',value:{tag:'InvalidHttpPayload'}});
-  let model,deliver;const done=new Promise(resolve=>{deliver=resolve;});
-  const renderer={renderState(view,initial){model=initial;return {isActive:()=>true,getState:()=>model,dispatch(fn){model=fn(model);return true;}};}};
-  const app=ctx.MiraEffects.createApp(renderer,{initial:null,view:()=>null,update(state,msg){
-    if(msg.type==='load')return {model:state,effects:[{service:'http text',id:7,reply:'http loaded',payload:true}]};
-    assert.equal(msg.type,'http loaded');assert.equal(msg.id,7);assert.equal(msg.ok,true);
-    const result=p.outcome(msg.value);deliver(plain(result));return {model:result,effects:[]};
-  }},{'http text':service},error=>deliver({unexpected:String(error)}));
-  try{app.dispatch({type:'load'});assert.deepEqual(await done,{tag:'Err',value:{tag:'HttpTransport'}});}finally{app.stop();}
-  const php=spawnSync('php',['-r','require $argv[1];$f=\\Mira\\Http\\textOutcomeService("https://example.test/lesson");echo json_encode($f(false),JSON_THROW_ON_ERROR);',fileURLToPath(new URL('../lib/http/http-host.php',import.meta.url))],{encoding:'utf8'});
-  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),{tag:'Err',value:'invalid_http_payload'});
-});
-
-test('Lesson Import uses the Soil HTTP response policy without changing its public error code',()=>{
-  const source=read('examples/lesson-import/App.mira');
-  assert.match(source,/match: \(body from response: response\)/);
-  assert.match(source,/failure: \(http failure code: error\)/);
-});
-+name+';$model=$p["initial"];$trace=[];foreach(json_decode($argv[1],true,512,JSON_THROW_ON_ERROR) as $msg){$step=$p["advance"]($model,$msg);$trace[]=$step;$model=$step["model"];}echo json_encode($trace,JSON_THROW_ON_ERROR);';
+  const tail='\n$p=$'+name+';$model=$p["initial"];$trace=[];foreach(json_decode($argv[1],true,512,JSON_THROW_ON_ERROR) as $msg){$step=$p["advance"]($model,$msg);$trace[]=$step;$model=$step["model"];}echo json_encode($trace,JSON_THROW_ON_ERROR);';
   const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+tail,JSON.stringify(messages)],{encoding:'utf8'});
   assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),trace);
   for(const invalid of ['bad = advance lab: lab initial, message: "load";','bad = advance lab: lab initial, message: (LoadedLab: {id: 1, reply: "bad"});','bad = advance lab: {request: 1}, message: LoadReal;']){
