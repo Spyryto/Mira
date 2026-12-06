@@ -4,8 +4,8 @@ result;
 Lab Model := {request: Number, pending: Boolean, outcome: Text, code: Text, status: Number, body: Text};
 Lab Effect := Effect (Boolean);
 Lab Change := Change (Lab Model, Lab Effect);
-import Data / Effects { Effect; Change; };
 Lab Message :: LoadReal | LoadMissing | LoadTimeout | LoadSlow | CancelLab | LoadedLab ({id: Number, reply: Result ({status: Number, body: Text}, Text)}) | FailedLab ({id: Number, error: Text}) | IgnoreLab;
+import Data / Effects { Effect; Change; };
 import Services / Http Outcome { body from response: ; http outcome from: ; http failure from: ; http failure code: ; };
 import Data / Outcome { Result; };
 implementation
