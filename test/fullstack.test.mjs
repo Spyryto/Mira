@@ -64,6 +64,9 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   assert.match(d.typesSource,/rpc quote request: with: :: \(Number, Quote Parameters\) -> Effect \(Quote Parameters\);/);
   assert.equal(JSON.parse(d.modules)['Services / Quote Types'],d.typesSource);
   assert.deepEqual(p.defaultRequest(),expected[0]);
+  const completed={status:'Preventivo pronto',total:60},failed={status:'offline',total:0};
+  assert.deepEqual(p.success({hours:2,total:60}),completed);
+  assert.deepEqual(p.failure('offline'),failed);
   assert.equal(miraDataType({kind:'Record',tail:null,fields:[
     {name:'next id',type:{kind:'Number'}},
     {name:'items',type:{kind:'List',item:{kind:'Record',tail:null,fields:[{name:'paid',type:{kind:'Boolean'}},{name:'student',type:{kind:'Text'}}]}}}
@@ -71,8 +74,8 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   assert.throws(()=>miraDataType({kind:'Record',tail:null,fields:[{name:'x}; injected = 1; #',type:{kind:'Number'}}]}),/Unsupported Mira field name/);
   assert.throws(()=>miraDataType({kind:'Function'}),/concrete data types/);
 
-  const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+'\n$p=$'+name+';echo json_encode([$p["request"](["hours"=>2]),$p["total"](["hours"=>2,"total"=>60]),$p["defaultRequest"]()],JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
-  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[...expected,expected[0]]);
+  const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+'\n$p=$'+name+';echo json_encode([$p["request"](["hours"=>2]),$p["total"](["hours"=>2,"total"=>60]),$p["defaultRequest"](),$p["success"](["hours"=>2,"total"=>60]),$p["failure"]("offline")],JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[...expected,expected[0],completed,failed]);
   for(const invalid of ['bad = quote request: {hours: "2"};','bad = quote total: {hours: 2, total: "60"};','bad = quote total: {hours: 2};']){
     for(const target of ['js','php'])assert.equal(compiler.compile(source+'\n'+invalid,target,null,false,d.modules,true,true).ok,false,invalid);
   }
@@ -99,10 +102,12 @@ test('RPC emits checked client modules for multiple typed capabilities, not host
   assert.deepEqual(Object.keys(data.generated),['estimate','quote']);
   assert.deepEqual(data,generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira')));
   const source='module App; interface result; implementation\n'+
-    'import Services / Quote Types { rpc quote request: with: ; };\n'+
-    'import Services / Estimate Types { rpc estimate request: with: ; };\n'+
-    'result = {quote: (rpc quote request: 7, with: {hours: 2}), estimate: (rpc estimate request: 8, with: {students: 3})};';
-  const expected={quote:{service:'quote',id:7,reply:'quote reply',payload:{hours:2}},estimate:{service:'estimate',id:8,reply:'estimate reply',payload:{students:3}}};
+    'import Services / Quote Types { rpc quote request: with: ; rpc quote command: with: on success: on failure: ; Quote Reply; };\n'+
+    'import Services / Estimate Types { rpc estimate request: with: ; Estimate Reply; };\n'+
+    'estimate total: reply (Estimate Reply) -> Number = reply ~ fee;\n'+
+    'paired = rpc quote command: 9, with: {hours: 2}, on success: {reply | reply ~ total}, on failure: {error | 0};\n'+
+    'result = {quote: (rpc quote request: 7, with: {hours: 2}), estimate: (rpc estimate request: 8, with: {students: 3}), paired: (paired ~ effect), success: ({hours: 2, total: 60} >> (paired ~ succeeded)), failure: ("offline" >> (paired ~ failed))};';
+  const expected={quote:{service:'quote',id:7,reply:'quote reply',payload:{hours:2}},estimate:{service:'estimate',id:8,reply:'estimate reply',payload:{students:3}},paired:{service:'quote',id:9,reply:'quote reply',payload:{hours:2}},success:60,failure:0};
   const name='__miraModule_v_417070202F20726573756C74';
   for(const target of ['js','php']){
     const compiled=compiler.compile(source,target,null,false,data.modules,true,true);
@@ -112,7 +117,7 @@ test('RPC emits checked client modules for multiple typed capabilities, not host
       const php=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+',JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
       assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),expected);
     }
-    for(const invalid of ['bad = rpc quote request: 1, with: {students: 3};','bad = rpc estimate request: "id", with: {students: 3};','bad = rpc estimate request: 1, with: {students: "3"};']){
+    for(const invalid of ['bad = rpc quote request: 1, with: {students: 3};','bad = rpc estimate request: "id", with: {students: 3};','bad = rpc estimate request: 1, with: {students: "3"};','bad = rpc quote command: 1, with: {hours: 2}, on success: (estimate total: _), on failure: {error | 0};','bad = rpc quote command: 1, with: {hours: 2}, on success: {reply | reply ~ total}, on failure: {error | error};']){
       assert.equal(compiler.compile(source+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
     }
   }
