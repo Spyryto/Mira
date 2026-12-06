@@ -1,0 +1,3 @@
+reply = 41;
+command = {succeeded: {value | value + 1}};
+result = reply >> (command ~ succeeded);
