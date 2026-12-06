@@ -28,6 +28,8 @@ writeFileSync(resolve(pub,'ledger-client-program.js'),'globalThis.MiraFullstackL
 writeFileSync(resolve(priv,'ledger-program.php'),compile(server,'php'));
 const contract=generateRpcContract(compiler,read('examples/fullstack/services.mira'),server);
 const quote=buildQuoteClient(compiler,read('examples/fullstack/quote-client.mira'),read('lib/common/Data/Effects.mira'),contract);
+// Keep the generated Mira contract inspectable alongside the private RPC schemas.
+writeFileSync(resolve(priv,'quote-types.mira'),quote.typesSource);
 writeFileSync(resolve(pub,'quote-client-program.js'),'globalThis.MiraQuoteClientProgram = function(){\n'+quote.js+'\nreturn __miraModule_v_417070202F20726573756C74;\n};\n');
 writeFileSync(resolve(pub,'rpc-bindings.js'),contract.client);
 writeFileSync(resolve(priv,'rpc-methods.php'),contract.server);
