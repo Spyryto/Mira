@@ -1,6 +1,7 @@
 module App;
 interface
 result;
+execution;
 Quote Part :: QuoteValue (Number) | QuoteError (Text);
 Estimate Part :: EstimateValue (Number) | EstimateError (Text);
 Batch Message :: QuoteEvent (Quote Part) | EstimateEvent (Estimate Part);
@@ -40,4 +41,25 @@ result = {
   estimate: (estimate mapped ~ effect),
   successes: (collect: batch, with: (simulate success: _)),
   failures: (collect: batch, with: (simulate failure: _))
+};
+
+# The heterogeneous sum remains checked. Export only the two serializable
+# descriptors and typed reply entry points for the fixed scheduler fixture.
+initial events ([Batch Message]) = [];
+record event: events ([Batch Message]), message: event (Batch Message) -> [Batch Message] =
+  append: event, to: events;
+
+quote success: reply (Quote Reply) -> Batch Message =
+  reply >> (quote mapped ~ succeeded);
+estimate success: reply (Estimate Reply) -> Batch Message =
+  reply >> (estimate mapped ~ succeeded);
+
+execution = {
+  requests: {quote: (quote mapped ~ effect), estimate: (estimate mapped ~ effect)},
+  initial: initial events,
+  quoteSuccess: {reply | quote success: reply},
+  estimateSuccess: {reply | estimate success: reply},
+  quoteFailure: {error | error >> (quote mapped ~ failed)},
+  estimateFailure: {error | error >> (estimate mapped ~ failed)},
+  record: {events, event | record event: events, message: event}
 };
