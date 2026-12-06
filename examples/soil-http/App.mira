@@ -1,6 +1,10 @@
 module App;
 interface
 result;
+Lab Model := {request: Number, pending: Boolean, outcome: Text, code: Text, status: Number, body: Text};
+Lab Effect := {service: Text, id: Number, reply: Text, payload: Boolean};
+Lab Change := {model: Lab Model, effects: [Lab Effect]};
+Lab Message :: LoadReal | LoadMissing | LoadTimeout | LoadSlow | CancelLab | LoadedLab ({id: Number, reply: Result ({status: Number, body: Text}, Text)}) | FailedLab ({id: Number, error: Text}) | IgnoreLab;
 import Services / Http Outcome { body from response: ; http outcome from: ; http failure from: ; http failure code: ; };
 import Data / Outcome { Result; };
 implementation
@@ -16,7 +20,50 @@ describe reply: reply (Result ({status: Number, body: Text}, Text)) -> {outcome:
     }
   };
 
+lab initial (Lab Model) = {request: 0, pending: false, outcome: "Pronto", code: "", status: 0, body: ""};
+
+unchanged lab: model (Lab Model) -> Lab Change = {model: model, effects: []};
+
+load lab: model (Lab Model), service: service (Text) -> Lab Change = {
+  model: (update: model, with: {request: (model ~ request + 1), pending: true,
+    outcome: "Caricamento…", code: "", status: 0, body: ""}),
+  effects: [{service: service, id: (model ~ request + 1), reply: "http loaded", payload: true}]
+};
+
+cancel lab: model (Lab Model) -> Lab Change =
+  if (model ~ pending) then (
+    {model: (update: model, with: {outcome: "Annullamento…"}),
+     effects: [{service: "http cancel", id: (model ~ request), reply: "cancel acknowledged", payload: true}]}
+  ) else (unchanged lab: model);
+
+advance lab: model (Lab Model), message: message (Lab Message) -> Lab Change =
+  match: message {
+    loadReal: {| load lab: model, service: "http real"},
+    loadMissing: {| load lab: model, service: "http 404"},
+    loadTimeout: {| load lab: model, service: "http timeout"},
+    loadSlow: {| load lab: model, service: "http slow"},
+    cancelLab: {| cancel lab: model},
+    loadedLab: {event |
+      if (event ~ id == model ~ request) then (
+        () >> {|
+          summary = describe reply: (event ~ reply);
+          {model: (update: model, with: {pending: false, outcome: (summary ~ outcome),
+            code: (summary ~ code), status: (summary ~ status), body: (summary ~ body)}), effects: []}
+        }
+      ) else (unchanged lab: model)
+    },
+    failedLab: {event |
+      if (event ~ id == model ~ request) then (
+        {model: (update: model, with: {pending: false, outcome: "Errore scheduler",
+          code: (event ~ error)}), effects: []}
+      ) else (unchanged lab: model)
+    },
+    ignoreLab: {| unchanged lab: model}
+  };
+
 result = {
+  initial: lab initial,
+  advance: {model, message | advance lab: model, message: message},
   body: {response | body from response: response},
   outcome: {reply | http outcome from: reply},
   describe: {reply | describe reply: reply},
