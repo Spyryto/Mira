@@ -84,7 +84,7 @@ test('shared effect and change aliases specialize without runtime or host code',
     'rpc (Effect ({name: Text, hours: Number})) = {service: "rpc", id: 2, reply: "saved", payload: {name: "Ada", hours: 2}};\n'+
     'first (Change (Number, Effect (Boolean))) = {model: 1, effects: [flag]};\n'+
     'second (Change (Text, Effect ({name: Text, hours: Number}))) = {model: "ready", effects: [rpc]};\n'+
-    'result = [first ~ model, 2];';
+    'result = {first: first, second: second};';
   const plain=typed.replace('import Data / Effects { Effect; Change; }; ','')
     .replace(' (Effect (Boolean))','').replace(' (Effect ({name: Text, hours: Number}))','')
     .replace(' (Change (Number, Effect (Boolean)))','').replace(' (Change (Text, Effect ({name: Text, hours: Number})))','');
