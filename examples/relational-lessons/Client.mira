@@ -1,5 +1,6 @@
 import "lib/gui.mira";
 import "sdk/rpc-table-transition.mira";
+import "sdk/rpc-table-protocol.mira";
 
 Display Row := {key: Text, cells: [Text]};
 Model := {student: Text, name: Text, lesson: Text, minutes: Text, screen: Text, pending: Text, rows: [Display Row], serial: Number, busy: Boolean, ready: Boolean, status: Text, notice: Text};
@@ -7,9 +8,8 @@ Message := {type: Text, action: Text, arguments: [Text], id: Number, ok: Boolean
 Effect := {service: Text, id: Number, reply: Text, payload: {action: Text, arguments: [Text]}};
 Change := {model: Model, effects: [Effect]};
 
-is read: action = (action == "students" OR action == "lessons" OR action == "totals");
 transition: model (Model), message: msg (Message) -> Change =
-  rpc table transition: model, message: msg, service: "lessons", read with: (is read: _);
+  rpc table transition: model, message: msg, service: rpc table capability, read with: (rpc table is read: _);
 
 display row: item (Display Row) -> View (Model) =
   styled: (row: (collect: (item ~ cells), with: {cell | text: cell})), with: [{gap: 12, padding: 8, wrap: "wrap", background: "#eef4ff", color: "#172744", radius: 8}];
@@ -42,5 +42,5 @@ view: model (Model) -> View (Model) = () >> {|
     button: "Rimuovi allievo", enabled: editable, on click: {| send ({action: "remove-student", arguments: [(model ~ student)]})}
   ]
 };
-initial (Model) = {student: "", name: "", lesson: "", minutes: "60", screen: "totals", pending: "", rows: [], serial: 0, busy: false, ready: false, status: "Pronto", notice: ""};
+initial (Model) = {student: "", name: "", lesson: "", minutes: "60", screen: rpc table initial, pending: "", rows: [], serial: 0, busy: false, ready: false, status: "Pronto", notice: ""};
 start ({initial: initial, view: (view: _), update: (transition: _, message: _)});

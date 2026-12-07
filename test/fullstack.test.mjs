@@ -18,7 +18,7 @@ import {loadProject,loadProjectConfig,buildProject} from '../scripts/project.mjs
 import {readApplicationProject} from '../scripts/application-project.mjs';
 import {compileSQLiteTable} from '../scripts/sqlite-table-profile.mjs';
 import {assembleRpcProject} from '../scripts/build-rpc-project.mjs';
-import {readTableProtocol,compileTableProtocol,tablePage} from '../scripts/rpc-table-profile.mjs';
+import {readTableProtocol,compileTableProtocol,tableClientSource,tablePage} from '../scripts/rpc-table-profile.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -1256,10 +1256,16 @@ test('shared RPC table transition preserves both application models and baseline
       const start=project.source.indexOf('transition: model (Model)');
       const end=project.source.indexOf('display row:');
       assert.ok(start>=0&&end>start);
-      project.source=(project.source.slice(0,start)+baseline.replace('service: "stock"','service: "'+service+'"')+project.source.slice(end)).replace('import "sdk/rpc-table-transition.mira";\n','');
+      const historicalRead=app==='inventory'?'is read: action = (action == "items" OR action == "movements");\n':'is read: action = (action == "students" OR action == "lessons" OR action == "totals");\n';
+      project.source=(project.source.slice(0,start)+historicalRead+baseline.replace('service: "stock"','service: "'+service+'"')+project.source.slice(end))
+        .replace('import "sdk/rpc-table-transition.mira";\n','')
+        .replace('import "sdk/rpc-table-protocol.mira";\n','')
+        .replace('screen: rpc table initial','screen: "'+(app==='inventory'?'items':'totals')+'"');
       const invalid=loadProjectConfig(root,readApplicationProject(compiler,descriptor).client.project);
       invalid.modules['sdk/rpc-table-transition.mira']=readFileSync('sdk/rpc-table-transition.mira','utf8');
-      invalid.source=invalid.source.replace('read with: (is read: _)','read with: {value | "not a Boolean"}');
+      const protocol=JSON.parse(readFileSync(join(bundle,'public','rpc-table-config.js'),'utf8').replace('globalThis.MiraRpcTableConfig = ','').trim().replace(/;$/,''));
+      invalid.modules['sdk/rpc-table-protocol.mira']=tableClientSource(protocol);
+      invalid.source=invalid.source.replace('read with: (rpc table is read: _)','read with: {value | "not a Boolean"}');
       assert.ok(invalid.source.includes('not a Boolean'));
       assert.throws(()=>buildProject(compiler,invalid),/js:/i);
       const original=buildProject(compiler,project).js;
@@ -1305,4 +1311,23 @@ test('shared RPC table transition preserves both application models and baseline
       t.diagnostic(JSON.stringify({app,baselineBytes:Buffer.byteLength(baselineJs),candidateBytes:Buffer.byteLength(js),sample:'10000 pure request transitions; diagnostic only',baselineMs:measure(reference,oldReady),candidateMs:measure(candidate,ready)}));
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('RPC table client metadata is generated from validated literal protocol',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const source='protocol = {title: "Probe", capability: "probe", initial: "read-one", reads: [{action: "read-one", columns: 1},{action: "read_two", columns: 2}], writes: ["write"], errors: ["failed"], maxRows: 20};';
+  const binding={probe:'probe.command'};
+  const protocol=readTableProtocol(compiler,source,binding);
+  const generated=tableClientSource(protocol);
+  const modules=JSON.stringify({'sdk/rpc-table-protocol.mira':generated});
+  const program='import "sdk/rpc-table-protocol.mira"; result = {capability: rpc table capability, initial: rpc table initial, first: (rpc table is read: "read-one"), second: (rpc table is read: "read_two"), write: (rpc table is read: "write"), other: (rpc table is read: "unknown")};';
+  const out=compiler.compile(program,'js',null,false,modules,true);
+  assert.equal(out.ok,true,out.message);
+  assert.deepEqual(JSON.parse(JSON.stringify(runInNewContext(out.output+'\nresult',{}))),{capability:'probe',initial:'read-one',first:true,second:true,write:false,other:false});
+  assert.equal(tableClientSource(protocol),generated);
+  const changed=readTableProtocol(compiler,source.replaceAll('read-one','new-read'),binding);
+  assert.match(tableClientSource(changed),/action == "new-read"/);
+  assert.doesNotMatch(tableClientSource(changed),/read-one/);
+  assert.throws(()=>readTableProtocol(compiler,source.replace('initial: "read-one"','initial: "write"'),binding),/initial action/);
 });
