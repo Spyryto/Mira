@@ -176,3 +176,7 @@ Decisione: mantenere la fusione esplicita e non aggiungere una riscrittura gener
 ### Cattura diretta verificata (#336)
 
 [Report CI](https://github.com/Spyryto/Mira/actions/runs/47809618286/artifacts/16056020100), revisione `a0501ed5b424836000f60ae93d58d2846e666b01`, Intel Xeon Platinum 8370C, Node 22.23.5, PHP 8.3.37. Mediane in ns, Fused/Captured: costruzione + callback JS 154/153, PHP 8499/8610; sole callback JS 51/27, PHP 3870/2795; roundtrip JS 12885/12934. Preventivo reale: parità semantica, byte JS 5712/5794, PHP 7331/7405. Manteniamo il mapper di produzione: invocazione ripetuta più veloce non implica beneficio per il ciclo completo. Nessuna misura di memoria. Il nuovo report dei riferimenti host riusa Dependencies e riguarda il tooling, non cambia l'emissione; costo ancora da misurare.
+
+### Opportunità trasversale: cattura selettiva delle closure
+
+La #336 ha misurato una riduzione del costo delle sole callback pre-costruite (JS 51 → 27 ns, PHP 3870 → 2795 ns per coppia di invocazioni), non del ciclo completo. Potenziali consumer futuri: trasformazioni di collezioni, grafi, loop di elaborazione e pipeline con closure riutilizzate molte volte. Non estrapolare questi tempi a tali workload senza misure reali. Un eventuale code motion deve provare immutabilità, assenza di effetti e di eccezioni anticipate, preservando scope, ordine e semantica dei valori host. La memoria trattenuta non è stata misurata. Opportunità documentata, non obiettivo immediato di Soil.
