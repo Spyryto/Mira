@@ -110,7 +110,7 @@ test('checked relational application is packaged as a reusable RPC project and c
   try{
     const manifest=resolve('examples/relational-lessons/rpc.project.json');
     const files=assembleRpcProject(context.MiraStudioCompiler,manifest,bundle);
-    assert.deepEqual(files.public.sort(),['effects.js','rpc-bindings.js','rpc.php','typed-data.js']);
+    assert.deepEqual(files.public.sort(),['client-program.js','client.js','effects.js','index.html','persistent-ledger.css','rpc-bindings.js','rpc.php','styles.css','typed-data.js','ui-host.js']);
     assert.throws(()=>assembleRpcProject(context.MiraStudioCompiler,manifest,bundle),/must not exist/);
     const p=await port(),origin='http://127.0.0.1:'+p;
     const url=origin+'/rpc.php';
@@ -468,6 +468,60 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
     await confirmNumber("3");
     assert.equal(await js('document.querySelector(".inline-editor").hidden && !document.querySelector(".inline-slot") && document.getElementById("projection-check").textContent.includes("superata")'),true);
     await cdp.call('Emulation.clearDeviceMetricsOverride');
+
+    // The relational client and server both come from checked projects.
+    {
+      await stop(php);php=null;
+      const relational=join(dir,'relational');
+      const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+      assembleRpcProject(context.MiraStudioCompiler,resolve('examples/relational-lessons/rpc.project.json'),relational);
+      const relPort=await port(),relOrigin='http://127.0.0.1:'+relPort;
+      async function relationalServer(){
+        php=startProcess('php',['-S','127.0.0.1:'+relPort,'-t',join(relational,'public')]);
+        await until(async()=> (await fetch(relOrigin+'/rpc.php',{signal:AbortSignal.timeout(500)})).status===405,'relational GUI server ready');
+      }
+      await relationalServer();
+      await cdp.call('Page.navigate',{url:relOrigin+'/'});
+      await waitText('Sincronizzato');
+      const enabled=label=>js('(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.textContent==='+JSON.stringify(label)+');return !!b&&!b.disabled})()');
+      async function fillLabel(label,value){
+        assert.equal(await js('(()=>{const el=[...document.querySelectorAll("input")].find(e=>e.getAttribute("aria-label")==='+JSON.stringify(label)+');if(!el)return false;el.value='+JSON.stringify(value)+';el.dispatchEvent(new Event("input",{bubbles:true}));return el.value})()'),value);
+      }
+      async function command(label){
+        assert.equal(await enabled(label),true,label+' enabled');
+        await click(label);await waitText('Sincronizzato');
+      }
+      const relRpc=async(action,...args)=>{
+        const r=await fetch(relOrigin+'/rpc.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'lessons.command',params:{action,arguments:args}})});
+        assert.equal(r.status,200);return (await r.json()).value;
+      };
+      await fillLabel('Codice allievo','ada');await fillLabel('Nome allievo','Ada 🎸');
+      await fillLabel('Codice lezione','l1');await fillLabel('Minuti','60');
+      await command('Iscrivi con prima lezione');
+      await waitText('Ada 🎸');
+      assert.deepEqual(await relRpc('totals'),{tag:'Ok',value:[['ada','Ada 🎸','1','60','60']]});
+      await fillLabel('Codice lezione','l2');await fillLabel('Minuti','45');
+      await command('Aggiungi lezione');
+      assert.deepEqual(await relRpc('totals'),{tag:'Ok',value:[['ada','Ada 🎸','2','105','105']]});
+      await command('Segna saldata');
+      assert.deepEqual(await relRpc('totals'),{tag:'Ok',value:[['ada','Ada 🎸','2','105','60']]});
+      await command('Lezioni');await waitText('l2');
+      const relScreenshot=await cdp.call('Page.captureScreenshot',{format:'png'});
+      writeFileSync(join(report,'relational-ledger.png'),Buffer.from(relScreenshot.data,'base64'));
+      await fillLabel('Codice allievo','rollback');await fillLabel('Nome allievo','Rollback');
+      await click('Iscrivi con prima lezione');await waitText('database_failure');
+      assert.deepEqual(await relRpc('students'),{tag:'Ok',value:[['ada','Ada 🎸']]});
+      await stop(php);php=null;
+      await click('Riepilogo');
+      await until(async()=>!(await enabled('Aggiungi lezione'))&&!(await text()).includes('Attesa server'),'relational network failure');
+      await relationalServer();
+      await command('Riepilogo');await waitText('105');
+      await cdp.call('Page.reload');await waitText('Sincronizzato');await waitText('Ada 🎸');
+      await fillLabel('Codice lezione','l2');await command('Rimuovi lezione');
+      assert.deepEqual(await relRpc('totals'),{tag:'Ok',value:[['ada','Ada 🎸','1','60','60']]});
+      assert.equal(await js('document.getElementById("error").textContent'),'');
+    }
+
   } finally {
     if(cdp){try{await cdp.call('Browser.close');}catch{} cdp.close();}
     await stop(chrome);await stop(php);

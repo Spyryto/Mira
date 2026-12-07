@@ -1,0 +1,101 @@
+{
+  "callables": [
+    "start",
+    "send"
+  ],
+  "types": {
+    "start": {
+      "forall": [
+        "s",
+        "v"
+      ],
+      "parameters": [
+        {
+          "record": {
+            "initial": {
+              "var": "s"
+            },
+            "view": {
+              "parameters": [
+                {
+                  "var": "s"
+                }
+              ],
+              "result": {
+                "var": "v"
+              }
+            },
+            "update": {
+              "parameters": [
+                {
+                  "var": "s"
+                },
+                {
+                  "record": {
+                    "type": "Text",
+                    "action": "Text",
+                    "arguments": {
+                      "list": "Text"
+                    },
+                    "id": "Number",
+                    "ok": "Boolean",
+                    "transport": "Boolean",
+                    "rows": {
+                      "list": {
+                        "record": {
+                          "key": "Text",
+                          "cells": {
+                            "list": "Text"
+                          }
+                        }
+                      }
+                    },
+                    "status": "Text"
+                  }
+                }
+              ],
+              "result": {
+                "record": {
+                  "model": {
+                    "var": "s"
+                  },
+                  "effects": {
+                    "list": {
+                      "record": {
+                        "service": "Text",
+                        "id": "Number",
+                        "reply": "Text",
+                        "payload": {
+                          "record": {
+                            "action": "Text",
+                            "arguments": {
+                              "list": "Text"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "result": "Boolean"
+    },
+    "send": {
+      "parameters": [
+        {
+          "record": {
+            "action": "Text",
+            "arguments": {
+              "list": "Text"
+            }
+          }
+        }
+      ],
+      "result": "Boolean"
+    }
+  }
+}

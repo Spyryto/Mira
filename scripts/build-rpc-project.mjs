@@ -13,7 +13,7 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 export function assembleRpcProject(compiler,filename,destination){
   const base=dirname(resolve(filename));
   const spec=JSON.parse(readFileSync(filename,'utf8'));
-  if(!object(spec)||Object.keys(spec).sort().join(',')!=='endpoint,privateFiles,project,services'||
+  if(!object(spec)||!['endpoint,privateFiles,project,services','client,endpoint,privateFiles,project,services'].includes(Object.keys(spec).sort().join(','))||
      !object(spec.privateFiles))throw Error('Invalid RPC project descriptor');
   const read=path=>{
     if(typeof path!=='string'||!path.trim())throw Error('Expected source path');
@@ -41,6 +41,21 @@ export function assembleRpcProject(compiler,filename,destination){
     ['typed-data.js',readFileSync(join(root,'runtime/js/typed-data.js'))],
     ['effects.js',readFileSync(join(root,'studio/effects.js'))]
   ]);
+  if(Object.hasOwn(spec,'client')){
+    const client=spec.client;
+    if(!object(client)||Object.keys(client).sort().join(',')!=='files,project'||
+       typeof client.project!=='string'||!client.project.trim()||!object(client.files))
+      throw Error('Invalid RPC client descriptor');
+    const project=loadProject(resolve(base,client.project));
+    if(Object.keys(project.targets).join(',')!=='js')throw Error('RPC client project requires only JS target');
+    const compiled=buildProject(compiler,project);
+    pub.set('client-program.js','globalThis.MiraRpcClientProgram = function(__miraHost){\n'+compiled.js+'\n};\n');
+    for(const [name,path] of Object.entries(client.files)){
+      if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]*\.(html|js|css)$/.test(name)||pub.has(name))
+        throw Error('Invalid or reserved public output name '+name);
+      pub.set(name,read(path));
+    }
+  }
   // Validate/compile/read everything before writing. Require a fresh output
   // directory so stale executable/public assets cannot silently survive.
   const dest=resolve(destination);

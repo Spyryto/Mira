@@ -54,6 +54,12 @@ document ([Doc Block]) = [
     Code: "node scripts/build-rpc-project.mjs examples/relational-lessons/rpc.project.json dist/relational-rpc",
     Paragraph: "Il metodo lessons.command riceve action e arguments. Result Err resta esito applicativo HTTP 200 dopo rollback; parametri non validi HTTP 400, metodo sconosciuto 404. La registrazione è kind host: validazione esplicita, non schema wire inferito. Test candidato con client JS reale, fetch Node, PHP e SQLite: persistenza, rollback, accesso privato, riavvio e confronto CLI. Nessuna GUI nuova o deploy produttivo. Prossimo passo: GUI checked sullo stesso endpoint."
   ]},
+  Section: {id: "relational-gui", heading: "Applicazione relazionale — GUI checked", blocks: [
+    Paragraph: "PR #344 verificata: cinque workflow verdi. Il descriptor RPC ora può includere un progetto client JS checked e asset pubblici espliciti. Client.mira dichiara Model, Message, Effect, Change e View (Model). Riusa il renderer e il runtime RPC; il bridge valida e normalizza risultati eterogenei, non introduce un secondo framework.",
+    Paragraph: "La GUI gestisce allievi, lezioni, iscrizione atomica, pagamento e cancellazione, con riepiloghi relazionali. Dopo scrittura ricarica la vista; dopo errore di rete sospende mutazioni fino a lettura riuscita. Limite 100 righe visibili, no paginazione. Test candidato in Chromium reale, PHP e SQLite, screenshot e rollback. Nessuna autenticazione o deploy produttivo.",
+    Code: "npm run build:studio\nnode scripts/build-rpc-project.mjs examples/relational-lessons/rpc.project.json dist/relational-rpc\nphp -S 127.0.0.1:8080 -t dist/relational-rpc/public",
+    Paragraph: "Il prossimo passo è verificare la guida da progetto nuovo e consolidare il percorso, non aggiungere tipi SQL o effetti generali senza un bisogno applicativo."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
