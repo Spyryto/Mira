@@ -9,6 +9,11 @@ import {createServer as createHttpServer} from 'node:http';
 import {performance} from 'node:perf_hooks';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
+import {buildQuoteClient} from '../scripts/quote-client.mjs';
+import {miraDataType} from '../scripts/data-schema.mjs';
+import {generateRpcClientModules} from '../scripts/rpc-client-modules.mjs';
+import {commandRequirements} from '../scripts/command-requirements.mjs';
+import {selectCommandAdapters} from '../scripts/command-adapters.mjs';
 import {loadProject,loadProjectConfig,buildProject} from '../scripts/project.mjs';
 import {readApplicationProject} from '../scripts/application-project.mjs';
 import {compileSQLiteTable} from '../scripts/sqlite-table-profile.mjs';
@@ -46,6 +51,494 @@ test('Mira RPC declaration generates both registries without evaluating source',
   assert.throws(()=>generateRpcContract(compiler,'services = 1 + 2;',server),/only literal data/);
   const multi=generateRpcContract(compiler,source.replace('handler: "quote"','handler: "quote request"'),server.replace('quote: params','quote request: params'));
   assert.match(multi.server, /'quote_request'/);
+});
+
+
+test('checked RPC quote client agrees with server schema and preserves the scheduler ABI',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const read=path=>readFileSync(path,'utf8');
+  const source=read('examples/fullstack/quote-client.mira');
+  const effects=read('lib/common/Data/Effects.mira');
+  const server=read('examples/fullstack/ledger-server.mira'),services=read('examples/fullstack/services.mira');
+  const contract=generateRpcContract(compiler,services,server);
+  const d=buildQuoteClient(compiler,source,effects,contract);
+  const name='__miraModule_v_417070202F20726573756C74';
+  const p=new Function(d.js+'\nreturn '+name+';')();
+  const expected=[{service:'quote',id:1,reply:'quote reply',payload:{hours:2}},60];
+  assert.deepEqual([p.request({hours:2}),p.total({hours:2,total:60})],expected);
+  assert.match(d.typesSource,/Quote Parameters := \{hours: Number\};/);
+  assert.match(d.typesSource,/Quote Reply := \{hours: Number, total: Number\};/);
+  assert.match(d.typesSource,/rpc quote request: with: :: \(Number, Quote Parameters\) -> Effect \(Quote Parameters\);/);
+  assert.equal(JSON.parse(d.modules)['Services / Quote Types'],d.typesSource);
+  assert.deepEqual(p.defaultRequest(),expected[0]);
+  assert.deepEqual(d.requirements,{version:1,scope:'retained-generated-command-constructors',required:['quote'],unused:[],tags:{PackedQuote:'quote'}});
+  const packedGui=p.guiCommand();
+  assert.equal(d.commandTags[packedGui.tag],'quote');
+  const gui=packedGui.value;
+  assert.deepEqual(gui.effect,expected[0]);
+  assert.deepEqual(gui.succeeded({hours:2,total:60}),{type:'quote completed',status:'Preventivo pronto',total:60});
+  assert.deepEqual(gui.failed('offline'),{type:'quote completed',status:'offline',total:0});
+  // Reconstruct the previous two-map consumer to check equivalence with
+  // the fused source. The same contract and compiler drive both programs.
+  const fusedGui='gui command = map reply command: default command, using: {message |\n  event = quote completed: message;\n  {type: "quote completed", status: (event ~ status), total: (event ~ total)}\n};';
+  const previousGui='gui command = map reply command: completion command, using: {event |\n  {type: "quote completed", status: (event ~ status), total: (event ~ total)}\n};';
+  assert.ok(source.includes(fusedGui));
+  const previous=buildQuoteClient(compiler,source.replace(fusedGui,previousGui),effects,contract);
+  const oldProgram=new Function(previous.js+'\nreturn '+name+';')();
+  for(const reply of [{hours:2,total:60},{hours:0,total:0},{hours:1,total:30.5}]){
+    assert.deepEqual(gui.succeeded(reply),oldProgram.guiCommand().value.succeeded(reply));
+  }
+  for(const error of ['offline','','Caffè 🎸']){
+    assert.deepEqual(gui.failed(error),oldProgram.guiCommand().value.failed(error));
+  }
+  assert.deepEqual(gui.effect,oldProgram.guiCommand().value.effect);
+  assert.deepEqual(d.requirements,previous.requirements);
+  function phpGui(code){
+    const run=spawnSync('php',['-r',code.replace(/^<\?php/,'')+'\n$p=$'+name+';$g=$p["guiCommand"]()["value"];echo json_encode([$g["effect"],$g["succeeded"](["hours"=>2,"total"=>60]),$g["succeeded"](["hours"=>1,"total"=>30.5]),$g["failed"]("offline"),$g["failed"]("")],JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    return JSON.parse(run.stdout);
+  }
+  assert.deepEqual(phpGui(d.php),phpGui(previous.php));
+  assert.deepEqual(phpGui(d.php),[gui.effect,gui.succeeded({hours:2,total:60}),gui.succeeded({hours:1,total:30.5}),gui.failed('offline'),gui.failed('')]);
+  const completed={status:'Preventivo pronto',total:60},failed={status:'offline',total:0};
+  assert.deepEqual(p.success({hours:2,total:60}),completed);
+  assert.deepEqual(p.failure('offline'),failed);
+  assert.equal(miraDataType({kind:'Record',tail:null,fields:[
+    {name:'next id',type:{kind:'Number'}},
+    {name:'items',type:{kind:'List',item:{kind:'Record',tail:null,fields:[{name:'paid',type:{kind:'Boolean'}},{name:'student',type:{kind:'Text'}}]}}}
+  ]}),'{next id: Number, items: [{paid: Boolean, student: Text}]}');
+  assert.throws(()=>miraDataType({kind:'Record',tail:null,fields:[{name:'x}; injected = 1; #',type:{kind:'Number'}}]}),/Unsupported Mira field name/);
+  assert.throws(()=>miraDataType({kind:'Function'}),/concrete data types/);
+
+  const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+'\n$p=$'+name+';echo json_encode([$p["request"](["hours"=>2]),$p["total"](["hours"=>2,"total"=>60]),$p["defaultRequest"](),$p["success"](["hours"=>2,"total"=>60]),$p["failure"]("offline")],JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+  assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[...expected,expected[0],completed,failed]);
+  for(const invalid of ['bad = quote request: {hours: "2"};','bad = quote total: {hours: 2, total: "60"};','bad = quote total: {hours: 2};']){
+    for(const target of ['js','php'])assert.equal(compiler.compile(source+'\n'+invalid,target,null,false,d.modules,true,true).ok,false,invalid);
+  }
+  const drift=generateRpcContract(compiler,services,server.replace('total: (params ~ hours * 30)','cost: (params ~ hours * 30)'));
+  assert.throws(()=>buildQuoteClient(compiler,source,effects,drift),/Quote client/);
+  const extended=generateRpcContract(compiler,services,server.replace('total: (params ~ hours * 30)','total: (params ~ hours * 30), discount: 0'));
+  const expanded=buildQuoteClient(compiler,source,effects,extended);
+  assert.match(expanded.typesSource,/discount: Number/);
+  const expandedProgram=new Function(expanded.js+'\nreturn '+name+';')();
+  assert.equal(expandedProgram.total({hours:2,total:60,discount:0}),60);
+  const renamed=generateRpcContract(compiler,services.replace('name: "hours"','name: "minutes"'),server.replace('quote: params = {hours: (params ~ hours), total: (params ~ hours * 30)};','quote: params = {hours: (params ~ minutes), total: (params ~ minutes * 30)};'));
+  assert.throws(()=>buildQuoteClient(compiler,source,effects,renamed),/Quote client/);
+});
+
+
+test('RPC emits checked client modules and executes heterogeneous typed commands',async()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const read=path=>readFileSync(path,'utf8');
+  const services=read('examples/fullstack/services.mira').replace('\n];',',\n  {capability: "estimate", method: "ledger.estimate", kind: "mira", handler: "estimate", parameters: [{name: "students", type: "integer", min: 1, max: 100}]}\n];');
+  const server=read('examples/fullstack/ledger-server.mira')+'\nestimate: params = {students: (params ~ students), fee: (params ~ students * 20)};\n';
+  const contract=generateRpcContract(compiler,services,server);
+  const effects=read('lib/common/Data/Effects.mira');
+  const additional=[{capability:'http_text',module:'Services / Http Command',
+    parameters:'Http Parameters',reply:'Http Reply',source:read('lib/http/Services/Http Command.mira')},
+    ...['read','save'].map(action=>({capability:'storage_'+action,module:'Services / Storage Command',
+      parameters:'Storage '+action[0].toUpperCase()+action.slice(1)+' Parameters',
+      reply:'Storage '+action[0].toUpperCase()+action.slice(1)+' Reply',
+      source:read('lib/storage/Services/Storage Command.mira')}))];
+  const data=generateRpcClientModules(compiler,contract,effects,additional);
+  assert.throws(()=>generateRpcClientModules(compiler,contract,effects,[{...additional[0],capability:'quote'}]),/duplicate command capability/);
+  assert.deepEqual(Object.keys(data.generated),['estimate','quote']);
+  assert.deepEqual(data.commandTags,{PackedEstimate:'estimate',PackedHttp_text:'http_text',PackedQuote:'quote',PackedStorage_read:'storage_read',PackedStorage_save:'storage_save'});
+  assert.match(data.commandSource,/Cmd \(Message\);/);
+  assert.throws(()=>generateRpcClientModules(compiler,contract,effects,[...additional,{...additional[1],capability:'other',source:additional[1].source+'\n# conflicting source'}]),/Conflicting command module/);
+  assert.deepEqual(data,generateRpcClientModules(compiler,contract,effects,additional));
+
+  // A program using HTTP and Storage, despite the available RPC registry.
+  // Importing a packer is not the same thing as retaining its implementation.
+  const selectedSource='module App; interface result; '+
+    'import Services / Rpc Commands { Cmd; pack quote command: ; pack http_text command: ; pack storage_save command: ; }; '+
+    'import Services / Http Command { http text command: on success: on failure: ; }; '+
+    'import Services / Storage Command { storage save command: with: on success: on failure: ; }; implementation\n'+
+    'result ([Cmd (Number)]) = [(pack http_text command: (http text command: 1, on success: {reply | reply ~ status}, on failure: {error | 0})), '+
+    '(pack storage_save command: (storage save command: 2, with: {key: "note", value: "x"}, on success: {reply | 1}, on failure: {error | 0}))];';
+  const indirectSource='module App; interface result; '+
+    'import Services / Rpc Commands { Cmd; pack quote command: ; }; '+
+    'import Services / Quote Types { rpc quote command: with: on success: on failure: ; }; implementation\n'+
+    'packer = (pack quote command: _); '+
+    'result (Cmd (Number)) = (rpc quote command: 1, with: {hours: 2}, on success: {reply | reply ~ total}, on failure: {error | 0}) >> packer;';
+  for(const target of ['js','php']){
+    const selected=compiler.compile(selectedSource,target,null,true,data.modules,true,true);
+    assert.equal(selected.ok,true,selected.message);
+    assert.deepEqual(commandRequirements(selected,data.commandTags),{
+      version:1,scope:'retained-generated-command-constructors',
+      required:['http_text','storage_save'],unused:['estimate','quote','storage_read'],
+      tags:{PackedHttp_text:'http_text',PackedStorage_save:'storage_save'}
+    });
+    const indirect=compiler.compile(indirectSource,target,null,true,data.modules,true,true);
+    assert.equal(indirect.ok,true,indirect.message);
+    assert.deepEqual(commandRequirements(indirect,data.commandTags).required,['quote']);
+    const empty=compiler.compile('module App; interface result; implementation result = 42;',target,null,true,data.modules,true,true);
+    assert.equal(empty.ok,true,empty.message);
+    assert.deepEqual(commandRequirements(empty,data.commandTags).required,[]);
+    const noLocations=compiler.compile(selectedSource,target,null,false,data.modules,true,true);
+    assert.equal(noLocations.ok,true,noLocations.message);
+    assert.throws(()=>commandRequirements(noLocations,data.commandTags),/need checked tree-shaken compilation with locations/);
+    const noPruning=compiler.compile(selectedSource,target,null,true,data.modules,true,false);
+    assert.equal(noPruning.ok,true,noPruning.message);
+    assert.throws(()=>commandRequirements(noPruning,data.commandTags),/need checked tree-shaken compilation with locations/);
+  }
+
+
+  // An actual restricted build: load only the two selected native adapters.
+  const selectedBuild=compiler.compile(selectedSource,'js',null,true,data.modules,true,true);
+  assert.equal(selectedBuild.ok,true,selectedBuild.message);
+  const selectedRequirements=commandRequirements(selectedBuild,data.commandTags);
+  const catalog={
+    estimate:['runtime/js/typed-data.js'],
+    quote:['runtime/js/typed-data.js'],
+    http_text:['lib/http/http-host.js'],
+    storage_read:['lib/storage/storage-host.js'],
+    storage_save:['lib/storage/storage-host.js']
+  };
+  const plan=selectCommandAdapters(selectedRequirements,catalog);
+  assert.deepEqual(plan,{version:1,capabilities:['http_text','storage_save'],
+    files:['lib/http/http-host.js','lib/storage/storage-host.js']});
+  assert.deepEqual(selectCommandAdapters(selectedRequirements,catalog,['quote','estimate']).files,
+    ['lib/http/http-host.js','lib/storage/storage-host.js','runtime/js/typed-data.js']);
+  assert.throws(()=>selectCommandAdapters(selectedRequirements,{http_text:catalog.http_text}),/No authorized adapter for storage_save/);
+  assert.throws(()=>selectCommandAdapters(selectedRequirements,catalog,['unknown']),/No authorized adapter for unknown/);
+  assert.throws(()=>selectCommandAdapters({...selectedRequirements,required:['constructor']},catalog),/No authorized adapter for constructor/);
+  assert.deepEqual(selectCommandAdapters({...selectedRequirements,required:[]},catalog),
+    {version:1,capabilities:[],files:[]});
+  const restricted={AbortController,TextEncoder,TextDecoder,URL,setTimeout,clearTimeout};
+  for(const file of ['studio/effects.js',...plan.files])runInNewContext(read(file),restricted);
+  assert.equal(restricted.MiraTypedData,undefined);
+  const commands=new Function(selectedBuild.output+'\nreturn __miraModule_v_417070202F20726573756C74;')();
+  const storage=new Map();
+  const factories={
+    http_text:()=>restricted.MiraHttpHost.textService('https://example.test/lesson',{
+      fetcher:async()=>new Response('text',{status:200})}),
+    storage_save:()=>restricted.MiraStorageHost.commandServices({
+      getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)
+    },'selected').storage_save
+  };
+  const handlers=Object.fromEntries(plan.capabilities.map(name=>[name,factories[name]()]));
+  assert.deepEqual(Object.keys(handlers),['http_text','storage_save']);
+  let selectedModel=[];
+  const selectedErrors=[];
+  const selectedApp=restricted.MiraEffects.createCommandApp({
+    renderState(view,initial){
+      selectedModel=initial;
+      return {isActive:()=>true,getState:()=>selectedModel,dispatch(fn){selectedModel=fn(selectedModel);return true;}};
+    }
+  },{
+    initial:[],view:()=>null,
+    update:(model,message)=>message==='start'?{model,effects:commands}:{model:[...model,message],effects:[]}
+  },handlers,error=>selectedErrors.push(String(error)),selectedRequirements.tags);
+  try{
+    selectedApp.dispatch('start');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual([...selectedApp.getState()].sort((a,b)=>a-b),[1,200]);
+    assert.equal(storage.get('mira:kv:selected:note'),'x');
+    assert.deepEqual(selectedErrors,[]);
+  }finally{selectedApp.stop();}
+
+  const source='module App; interface result; implementation\n'+
+    'import Services / Quote Types { rpc quote request: with: ; rpc quote command: with: on success: on failure: ; Quote Reply; };\n'+
+    'import Services / Estimate Types { rpc estimate request: with: ; Estimate Reply; };\n'+
+    'estimate total: reply (Estimate Reply) -> Number = reply ~ fee;\n'+
+    'paired = rpc quote command: 9, with: {hours: 2}, on success: {reply | reply ~ total}, on failure: {error | 0};\n'+
+    'result = {quote: (rpc quote request: 7, with: {hours: 2}), estimate: (rpc estimate request: 8, with: {students: 3}), paired: (paired ~ effect), success: ({hours: 2, total: 60} >> (paired ~ succeeded)), failure: ("offline" >> (paired ~ failed))};';
+  const expected={quote:{service:'quote',id:7,reply:'quote reply',payload:{hours:2}},estimate:{service:'estimate',id:8,reply:'estimate reply',payload:{students:3}},paired:{service:'quote',id:9,reply:'quote reply',payload:{hours:2}},success:60,failure:0};
+  const name='__miraModule_v_417070202F20726573756C74';
+  for(const target of ['js','php']){
+    const compiled=compiler.compile(source,target,null,false,data.modules,true,true);
+    assert.equal(compiled.ok,true,compiled.message);
+    if(target==='js')assert.deepEqual(new Function(compiled.output+'\nreturn '+name+';')(),expected);
+    else{
+      const php=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+',JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+      assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),expected);
+    }
+    for(const invalid of ['bad = rpc quote request: 1, with: {students: 3};','bad = rpc estimate request: "id", with: {students: 3};','bad = rpc estimate request: 1, with: {students: "3"};','bad = rpc quote command: 1, with: {hours: 2}, on success: (estimate total: _), on failure: {error | 0};','bad = rpc quote command: 1, with: {hours: 2}, on success: {reply | reply ~ total}, on failure: {error | error};']){
+      assert.equal(compiler.compile(source+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
+    }
+  }
+
+  // Both services retain their own payload and reply types inside a closed
+  // command sum. Only the resulting application message type is shared.
+  const batchSource=read('test/fixtures/rpc-command-batch.mira');
+  const batchExpected={
+    quote:{service:'quote',id:7,reply:'quote reply',payload:{hours:2}},
+    estimate:{service:'estimate',id:8,reply:'estimate reply',payload:{students:3}},
+    successes:[
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:60}},
+      {tag:'EstimateEvent',value:{tag:'EstimateValue',value:60}}
+    ],
+    failures:[
+      {tag:'QuoteEvent',value:{tag:'QuoteError',value:'offline'}},
+      {tag:'EstimateEvent',value:{tag:'EstimateError',value:'timeout'}}
+    ]
+  };
+  for(const target of ['js','php']){
+    const compiled=compiler.compile(batchSource,target,null,false,data.modules,true,true);
+    assert.equal(compiled.ok,true,compiled.message);
+    if(target==='js')assert.deepEqual(new Function(compiled.output+'\nreturn '+name+';')(),batchExpected);
+    else{
+      const php=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+',JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+      assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),batchExpected);
+    }
+    for(const invalid of [
+      'bad (Batch Command) = QuoteWork: estimate mapped;',
+      'bad = map reply command: quote part, using: {n (Number) | n};',
+      'bad ([Batch Command]) = [quote mapped, estimate mapped];',
+      'bad (Cmd (Batch Message)) = pack quote command: estimate mapped;',
+      'bad ([Cmd (Batch Message)]) = [(pack quote command: quote part), (pack estimate command: estimate mapped)];',
+      'bad = (pack quote command: quote mapped) ~ value;',
+      'bad = pack http_text command: quote mapped;',
+      'bad = pack quote command: http command;',
+      'bad = pack storage_save command: read command;',
+      'bad = storage save command: 1, with: {key: "note", value: 42}, on success: {reply | StorageSaved: reply}, on failure: {error | StorageFailed: error};'
+    ])assert.equal(compiler.compile(batchSource+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
+  }
+
+  // A real scheduler and real typed RPC adapter; only fetch and the renderer
+  // are test doubles. Functions remain in the compiled application.
+  const executable=compiler.compile(batchSource,'js',null,true,data.modules,true,true);
+  assert.equal(executable.ok,true,executable.message);
+  const requirements=commandRequirements(executable,data.commandTags);
+  assert.deepEqual(requirements.required,['estimate','http_text','quote','storage_read','storage_save']);
+  assert.deepEqual(requirements.unused,[]);
+  const program=new Function(executable.output+'\nreturn __miraModule_v_417070202F20657865637574696F6E;')();
+  assert.deepEqual(program.packed.map(c=>c.tag),['PackedQuote','PackedEstimate']);
+  assert.deepEqual(program.packed.map(c=>c.value.effect),[program.requests.quote,program.requests.estimate]);
+  const runtime={AbortController,TextEncoder,TextDecoder,URL,setTimeout,clearTimeout};
+  for(const path of ['runtime/js/typed-data.js','studio/effects.js','lib/http/http-host.js','lib/storage/storage-host.js'])runInNewContext(read(path),runtime);
+  const schemas=JSON.parse(contract.schemas).methods;
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const success=value=>({ok:true,status:200,text:async()=>JSON.stringify({ok:true,value})});
+  function mount(commands=program.packed,optIn=true,store=new Map(),failStorage=false){
+    let model,active=true;
+    const calls=[],errors=[];
+    const renderer={renderState(view,initial){
+      model=initial;
+      view(model);
+      return {isActive:()=>active,getState:()=>model,dispatch(fn){model=fn(model);view(model);return true;}};
+    }};
+    const fetcher=(url,options)=>new Promise((resolve,reject)=>{
+      assert.ok(url==='/rpc'||url==='https://example.test/lesson');
+      assert.equal(model.started,true,'effects must start after commit');
+      calls.push({request:options.method==='GET'?{method:'GET',url}:JSON.parse(options.body),signal:options.signal,resolve,reject});
+    });
+    const adapters=Object.fromEntries(['quote','estimate'].map(capability=>{
+      const method=contract.bindings[capability];
+      return [capability,runtime.MiraEffects.rpcService('/rpc',method,fetcher,schemas[method])];
+    }));
+    adapters.http_text=runtime.MiraHttpHost.textService('https://example.test/lesson',{fetcher});
+    Object.assign(adapters,runtime.MiraStorageHost.commandServices({
+      getItem:key=>store.get(key)??null,
+      setItem:(key,value)=>{if(failStorage)throw Error('quota');store.set(key,value);}
+    },'batch'));
+    const create=optIn?(renderer,spec,adapters,onError)=>runtime.MiraEffects.createCommandApp(renderer,spec,adapters,onError,requirements.tags):runtime.MiraEffects.createApp;
+    const app=create(renderer,{
+      initial:{started:false,events:program.initial},view:()=>null,
+      update(state,message){
+        if(message.type==='start'){
+          assert.equal(state.started,false);
+          return {model:{...state,started:true},effects:commands};
+        }
+        return {model:{...state,events:program.record(state.events,message)},effects:[]};
+      }
+    },adapters,error=>errors.push(String(error)));
+    return {app,calls,errors,store,unmount:()=>{active=false;}};
+  }
+  const first=mount();
+  try{
+    first.app.dispatch({type:'start'});
+    assert.equal(first.calls.length,0);
+    await flush();
+    assert.deepEqual(first.calls.map(c=>c.request),[
+      {method:'ledger.quote',params:{hours:2}},
+      {method:'ledger.estimate',params:{students:3}}
+    ]);
+    first.calls[1].resolve(success({students:3,fee:63}));
+    await flush();
+    assert.deepEqual(plain(first.app.getState().events),[{tag:'EstimateEvent',value:{tag:'EstimateValue',value:63}}]);
+    first.calls[0].resolve(success({hours:2,total:60}));
+    await flush();
+    assert.deepEqual(plain(first.app.getState().events),[
+      {tag:'EstimateEvent',value:{tag:'EstimateValue',value:63}},
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:60}}
+    ]);
+    assert.deepEqual(first.errors,[]);
+  }finally{first.app.stop();}
+
+  const second=mount();
+  try{
+    second.app.dispatch({type:'start'});await flush();
+    // Wrong service's reply shape is rejected by the RPC adapter, not cast.
+    second.calls[0].resolve(success({students:3,fee:63}));
+    second.calls[1].reject(Error('offline'));
+    await flush();
+    const events=plain(second.app.getState().events);
+    assert.equal(events.length,2);
+    assert.deepEqual(events.find(e=>e.tag==='QuoteEvent'),{tag:'QuoteEvent',value:{tag:'QuoteError',value:'RPC invalid result type'}});
+    assert.deepEqual(events.find(e=>e.tag==='EstimateEvent'),{tag:'EstimateEvent',value:{tag:'EstimateError',value:'offline'}});
+    assert.deepEqual(second.errors,[]);
+  }finally{second.app.stop();}
+
+  const third=mount();
+  try{
+    third.app.dispatch({type:'start'});await flush();
+    assert.equal(third.calls.length,2);
+    third.app.stop();
+    assert.ok(third.calls.every(c=>c.signal.aborted));
+    third.calls[0].resolve(success({hours:2,total:60}));
+    third.calls[1].resolve(success({students:3,fee:63}));
+    await flush();
+    assert.deepEqual(plain(third.app.getState().events),[]);
+    assert.equal(third.app.dispatch({type:'start'}),false);
+    assert.deepEqual(third.errors,[]);
+  }finally{third.app.stop();}
+
+  // Same service, same id, different callbacks: routing belongs to the
+  // launch, not to an application-wide map keyed by strings or IDs.
+  const fourth=mount([
+    {...program.commands.quote,succeeded:reply=>({tag:'QuoteEvent',value:{tag:'QuoteValue',value:reply.total+100}})},
+    {...program.commands.quote,succeeded:reply=>({tag:'QuoteEvent',value:{tag:'QuoteValue',value:reply.total+200}})}
+  ]);
+  try{
+    fourth.app.dispatch({type:'start'});await flush();
+    assert.equal(fourth.calls.length,2);
+    fourth.calls[1].resolve(success({hours:2,total:60}));await flush();
+    fourth.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.deepEqual(plain(fourth.app.getState().events),[
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:260}},
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:160}}
+    ]);
+    assert.deepEqual(fourth.errors,[]);
+  }finally{fourth.app.stop();}
+
+  const malformed=mount([{...program.commands.quote,failed:null}]);
+  try{
+    assert.throws(()=>malformed.app.dispatch({type:'start'}),/Invalid reply command/);
+    await flush();
+    assert.equal(malformed.app.getState().started,false);
+    assert.equal(malformed.calls.length,0);
+  }finally{malformed.app.stop();}
+
+  let failureInvocations=0;
+  const throwing=mount([{...program.commands.quote,
+    succeeded(){throw Error('callback failed');},
+    failed(){failureInvocations++;return program.quoteFailure('unexpected');}
+  }]);
+  try{
+    throwing.app.dispatch({type:'start'});await flush();
+    throwing.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.deepEqual(throwing.errors,['Error: callback failed']);
+    assert.equal(failureInvocations,0);
+    assert.deepEqual(plain(throwing.app.getState().events),[]);
+  }finally{throwing.app.stop();}
+
+  for(const invalid of [
+    {tag:'UnknownCommand',value:program.commands.quote},
+    {tag:program.packed[0].tag,value:program.commands.estimate},
+    {tag:program.packed[0].tag,value:{...program.commands.quote,failed:null}}
+  ]){
+    const bad=mount([invalid]);
+    try{
+      assert.throws(()=>bad.app.dispatch({type:'start'}),/Invalid packed command|Invalid reply command/);
+      await flush();
+      assert.equal(bad.app.getState().started,false);
+      assert.equal(bad.calls.length,0);
+    }finally{bad.app.stop();}
+  }
+
+  // RPC and HTTP share one checked Cmd list but retain distinct transports.
+  const mixed=mount(program.mixed);
+  try{
+    mixed.app.dispatch({type:'start'});await flush();
+    assert.deepEqual(mixed.calls.map(c=>c.request),[
+      {method:'ledger.quote',params:{hours:2}},
+      {method:'GET',url:'https://example.test/lesson'}
+    ]);
+    mixed.calls[1].resolve(new Response('lesson text',{status:200}));await flush();
+    assert.deepEqual(plain(mixed.app.getState().events),[{tag:'HttpReady',value:{status:200,body:'lesson text'}}]);
+    mixed.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.deepEqual(plain(mixed.app.getState().events),[
+      {tag:'HttpReady',value:{status:200,body:'lesson text'}},
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:60}}
+    ]);
+    assert.deepEqual(mixed.errors,[]);
+  }finally{mixed.app.stop();}
+  const mixedFailure=mount(program.mixed);
+  try{
+    mixedFailure.app.dispatch({type:'start'});await flush();
+    mixedFailure.calls[1].reject(Error('network'));await flush();
+    assert.deepEqual(plain(mixedFailure.app.getState().events),[{tag:'HttpFailed',value:'http_transport'}]);
+    mixedFailure.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.equal(mixedFailure.app.getState().events.length,2);
+    assert.deepEqual(mixedFailure.errors,[]);
+  }finally{mixedFailure.app.stop();}
+
+  // A local write can finish while both remote requests are still pending.
+  const all=mount(program.all);
+  try{
+    all.app.dispatch({type:'start'});await flush();
+    assert.equal(all.calls.length,2);
+    assert.deepEqual(plain(all.app.getState().events),[{tag:'StorageSaved',value:true}]);
+    assert.equal(all.store.get('mira:kv:batch:note'),'Caffè 🎸');
+    all.calls[1].resolve(new Response('lesson text',{status:200}));await flush();
+    all.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.deepEqual(plain(all.app.getState().events),[
+      {tag:'StorageSaved',value:true},
+      {tag:'HttpReady',value:{status:200,body:'lesson text'}},
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:60}}
+    ]);
+    assert.deepEqual(all.errors,[]);
+  }finally{all.app.stop();}
+
+  // Reads are subsequent operations, not dependent on batch launch order.
+  for(const [seed,expected] of [
+    [[],[]],
+    [[''],['']],
+    [['Caffè 🎸'],['Caffè 🎸']]
+  ]){
+    const reader=mount([program.read],true,new Map(seed.map(value=>['mira:kv:batch:note',value])));
+    try{
+      reader.app.dispatch({type:'start'});await flush();
+      assert.deepEqual(plain(reader.app.getState().events),[{tag:'StorageRead',value:expected}]);
+      assert.equal(reader.calls.length,0);assert.deepEqual(reader.errors,[]);
+    }finally{reader.app.stop();}
+  }
+
+  const localFailure=mount(program.all,true,new Map(),true);
+  try{
+    localFailure.app.dispatch({type:'start'});await flush();
+    assert.deepEqual(plain(localFailure.app.getState().events),[{tag:'StorageFailed',value:'storage_failure'}]);
+    assert.equal(localFailure.store.size,0);
+    localFailure.calls[1].resolve(new Response('lesson text',{status:200}));await flush();
+    localFailure.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.equal(localFailure.app.getState().events.length,3);
+    assert.deepEqual(localFailure.errors,[]);
+  }finally{localFailure.app.stop();}
+
+  const badKey=mount([program.invalidSave]);
+  try{
+    badKey.app.dispatch({type:'start'});await flush();
+    assert.deepEqual(plain(badKey.app.getState().events),[{tag:'StorageFailed',value:'invalid_key'}]);
+    assert.equal(badKey.store.size,0);
+    assert.deepEqual(badKey.errors,[]);
+  }finally{badKey.app.stop();}
+  const rawStorage=runtime.MiraStorageHost.commandServices({
+    getItem:()=>null,setItem:()=>{throw Error('must not write');}
+  },'test');
+  assert.throws(()=>rawStorage.storage_save({key:'note',value:'valid',extra:true}),/invalid_storage_payload/);
+  assert.throws(()=>rawStorage.storage_save({key:'note',value:'x'.repeat(65537)}),/value_too_large/);
+  assert.throws(()=>rawStorage.storage_save({key:'note',value:'\uD800'}),/invalid_text/);
+
+  const legacy=mount([program.commands.quote],false);
+  try{
+    assert.throws(()=>legacy.app.dispatch({type:'start'}),/Expected acyclic JSON data/);
+    await flush();assert.equal(legacy.calls.length,0);
+  }finally{legacy.app.stop();}
 });
 
 
@@ -344,6 +837,12 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
   let php,chrome,cdp,profile;
   try {
     execFileSync('node',['scripts/build-fullstack.mjs',dir],{stdio:'inherit'});
+    assert.deepEqual(JSON.parse(readFileSync(join(dir,'private','command-requirements.json'),'utf8')).required,['quote']);
+    const bindings={};runInNewContext(readFileSync(join(dir,'public','rpc-bindings.js'),'utf8'),bindings);
+    assert.deepEqual(JSON.parse(JSON.stringify(bindings.MiraRpcCommandTags)),{PackedQuote:'quote'});
+    assert.deepEqual(JSON.parse(JSON.stringify(bindings.MiraRpcBindings)),{ledger:'ledger.command',quote:'ledger.quote'});
+    assert.deepEqual(JSON.parse(JSON.stringify(bindings.MiraRpcClientBindings)),{ledger:'ledger.command',quote:'ledger.quote'});
+    assert.deepEqual(JSON.parse(readFileSync(join(dir,'private','command-adapters.json'),'utf8')),{version:1,capabilities:['ledger','quote'],files:['runtime/js/typed-data.js']});
     const serverPort=await port();
     const origin='http://127.0.0.1:'+serverPort;
     const endpoint=origin+'/ledger.php';

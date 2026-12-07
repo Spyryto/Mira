@@ -46,6 +46,8 @@ class Compiler {
             scopes.set(key,new Symbols(group,host == null ? null : host.forModule(key == "" ? null : key),key == "" ? null : key,bindings.get(key)));
         if (profile != null) profile.mark("scopes");
         for (definition in definitions) {
+            if (definition.isExtern() && (host == null || !host.allowExterns))
+                throw new MiraError("Native extern requires explicit host permission",definition.origin);
             if (definition.body != null || definition.isAbstractContract) continue; // synthesized sum constructor
             final key = definition.modulePath == null ? "" : definition.modulePath;
             final locals = definition.isFunction() ? definition.parameters : [];
@@ -78,8 +80,10 @@ class Compiler {
     public static function transpile(source:String, target:Target, ?host:HostEnvironment,
         ?locations:Array<GeneratedLocation>, ?readModule:String->Null<String>, ?entry:String):String {
         final definitions = parse(source, host, readModule, entry);
-        for (definition in definitions) if (definition.scalarValue != null)
-            throw new MiraError("Scalar variants require checked compilation",definition.origin);
+        for (definition in definitions) {
+            if (definition.isExtern()) throw new MiraError("Native extern requires checked compilation",definition.origin);
+            if (definition.scalarValue != null) throw new MiraError("Scalar variants require checked compilation",definition.origin);
+        }
         final symbols = new Symbols(definitions, host);
         return switch (target) {
             case JavaScript: JsEmitter.emit(definitions, symbols, locations);
@@ -101,14 +105,17 @@ class Compiler {
         final provenPresence = new haxe.ds.ObjectMap<Dynamic,Bool>();
         new mira.types.TypeChecker(origins,host == null ? HostEnvironment.empty() : host,guards,visibility,comparisons,scalarMatches,provenPresence).check(definitions);
         if (profile != null) profile.mark("checking");
+        // Per-compilation emission evidence; no new source-level builtin.
+        final nativeCalls = target == Php && treeShake ? new haxe.ds.ObjectMap<Dynamic,String>() : null;
         if (treeShake) {
-            definitions = mira.optimize.TreeShaker.run(definitions,guards,optimization);
+            mira.optimize.Forwarders.run(definitions,guards,comparisons,scalarMatches,provenPresence,nativeCalls);
+            definitions = mira.optimize.TreeShaker.run(definitions,guards,optimization,nativeCalls);
             if (profile != null) profile.mark("pruning");
         }
         final symbols = new Symbols(definitions,host);
         final result = switch (target) {
             case JavaScript: JsEmitter.emit(definitions,symbols,locations,guards,scalarMatches,provenPresence);
-            case Php: PhpEmitter.emit(definitions,symbols,locations,guards,comparisons,scalarMatches,provenPresence);
+            case Php: PhpEmitter.emit(definitions,symbols,locations,guards,comparisons,scalarMatches,provenPresence,nativeCalls);
         };
         if (profile != null) profile.mark("emission");
         return result;

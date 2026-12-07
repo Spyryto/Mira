@@ -1,0 +1,23 @@
+module Data / Text Set;
+interface
+Text Set;
+set from: :: ([Text]) -> Text Set;
+member: is in: :: (Text, Text Set) -> Boolean;
+all members: contained in: :: ([Text], Text Set) -> Boolean;
+any member: contained in: :: ([Text], Text Set) -> Boolean;
+implementation
+import Data / Dictionary { Dictionary; dictionary from: ; has key: in: ; };
+
+Text Set :: {members: Dictionary (Boolean)};
+
+set from: items =
+  {members: (dictionary from: (collect: items, with: {item | {key: item, value: true}}))};
+
+member: item, is in: group =
+  has key: item, in: (group ~ members);
+
+all members: items, contained in: group =
+  all: items, satisfy: {item | member: item, is in: group};
+
+any member: items, contained in: group =
+  any: items, satisfies: {item | member: item, is in: group};

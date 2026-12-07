@@ -246,6 +246,41 @@ class DefinitionParser {
         }
     }
 
+    // A native body is a fenced Text token: the Mira parser does not parse
+    // JavaScript/PHP delimiters, comments or interpolation.
+    static function parseExtern(tokens:Array<Token>,names:Map<String,Type>,aliases:Map<String,AliasTemplate>):Definition {
+        final equals = topLevel(tokens,"=");
+        if (equals < 1 || equals + 4 >= tokens.length || !tokens[equals+2].isSymbol("{") || !tokens[tokens.length-1].isSymbol("}"))
+            throw new MiraError("Expected signature = extern {JS expression: Text, PHP body: Text}",tokens[0]);
+        // Reuse ordinary signature parsing; a non-executable marker is replaced by the emitter.
+        final header = tokens.slice(0,equals+1);
+        header.push(new Token(Text,"",tokens[0].line,tokens[0].column,tokens[0].file));
+        final d = parseOne(header,names,aliases);
+        if (!d.isFunction() || d.resultAnnotation == null || Lambda.exists(d.parameterAnnotations,a -> a == null) || d.typeParameters.length != 0)
+            throw new MiraError("Extern requires a fully annotated non-generic selector",tokens[0]);
+        final seen = new Map<String,Bool>();
+        for (parameter in d.parameters) {
+            if (!~/^[A-Za-z_][A-Za-z_0-9]*$/.match(parameter) || mira.resolve.Mangle.name(parameter) != parameter || seen.exists(parameter) || parameter == "__miraHost")
+                throw new MiraError("Extern parameter must be a unique native-safe identifier",tokens[0]);
+            seen.set(parameter,true);
+        }
+        final entries = splitHeader(tokens.slice(equals+3,tokens.length-1));
+        for (entry in entries) {
+            if (entry.length != 4 || entry[0].kind != Word || entry[1].kind != Word || !entry[2].isSymbol(":") || entry[3].kind != Text
+                || (entry[1].value != "expression" && entry[1].value != "body") || StringTools.trim(entry[3].value) == "")
+                throw new MiraError("Expected JS expression: Text or PHP body: Text (target and form before colon)",tokens[0]);
+            final nativeBody:Definition.NativeExternBody = {code:entry[3].value,expression:entry[1].value == "expression"};
+            switch (entry[0].value) {
+                case "JS" if (d.externJs == null): d.externJs = nativeBody;
+                case "PHP" if (d.externPhp == null): d.externPhp = nativeBody;
+                default: throw new MiraError("Unknown or duplicate extern target",entry[0]);
+            }
+        }
+        if (!d.isExtern()) throw new MiraError("Extern needs at least one target",tokens[0]);
+        d.body = Expr.Text("");
+        return d;
+    }
+
     static function parseOne(tokens:Array<Token>,names:Map<String,Type>,aliases:Map<String,AliasTemplate>):Definition {
         var equals = -1;
         var depth = 0;
@@ -268,6 +303,10 @@ class DefinitionParser {
         if (equals == 0 || equals == tokens.length - 1) {
             throw new MiraError("A definition needs a name, = and a body", tokens[0]);
         }
+
+        if (tokens[equals+1].kind == Word && tokens[equals+1].value == "extern"
+            && equals+2 < tokens.length && tokens[equals+2].isSymbol("{"))
+            return parseExtern(tokens,names,aliases);
 
         var header = tokens.slice(0, equals);
         // Explicit generics belong to the first selector label, not to its identity.

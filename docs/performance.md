@@ -142,3 +142,41 @@ Le operazioni native di calendario sono riusate. Il risultato di successo passa 
 ## Nucleo dati 0.91
 
 La condivisione del validatore elimina dipendenze architetturali, non il lavoro runtime di controllo. L'encoder JS costruisce una copia guidata dallo schema prima di serializzare, PHP converte record/list in valori wire; il decoder usa parser nativi. Limite 16 KiB del testo UTF-8, profondità 30 dei valori. Nessun benchmark di throughput/copie in questa iterazione; misurare su payload realistici prima di specializzare i codec.
+
+## Soil Commands
+
+`node scripts/benchmark-soil-commands.mjs` dopo `npm run build:studio`: confronto checked direct/mapped/packed, byte JS/PHP, costruzione con entrambe le callback, sole callback pre-costruite e roundtrip scheduler JS in memoria. Sette campioni con warmup, checksum e parità semantica; processi PHP separati per dichiarazioni canoniche. Report `dist/soil-commands-benchmark.json` nel workflow full-stack. Nessuna soglia di tempo o promessa zero-cost; non misura allocazioni, I/O o DOM. Risultati da verificare in CI.
+
+### Primo run verificato (#334)
+
+[Report CI](https://github.com/Spyryto/Mira/actions/runs/47796701099/artifacts/16049842107), run 47796701099, revisione di merge CI `ae7e758591b18930eab06aab7b73c454b73f8d73`, Node 22.23.5 / PHP 8.3.37, AMD EPYC 7763. Mediane di sette campioni.
+
+| Variante | JS costruzione + callback (ns) | PHP costruzione + callback (ns) | JS callback (ns) | PHP callback (ns) | JS roundtrip (ns) | Byte JS | Byte PHP |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Direct | 51 | 4102 | 24 | 1521 | 11851 | 1262 | 1383 |
+| Mapped | 110 | 8389 | 54 | 4293 | 11969 | 2269 | 2519 |
+| Packed | 108 | 9043 | 54 | 4271 | 12567 | 2664 | 2973 |
+
+Decisione: mantenere Cmd opaco, fondere esplicitamente le due proiezioni pure del consumer quote. Il benchmark aggiunge packedTwice e packedFused, con due operazioni aritmetiche identiche e stesso wrapper. Nessuna riscrittura automatica del compilatore. Misure nuove da verificare; i risultati storici non sono soglie o garanzie di prestazioni.
+
+### Fusione verificata (#335)
+
+[Report CI](https://github.com/Spyryto/Mira/actions/runs/47798330172/artifacts/16050815304), run 47798330172, revisione di merge CI `0439a0df042fccf589593b614b9c593c74174e2d`, Node 22.23.5 / PHP 8.3.37, Intel Xeon Platinum 8573C. Mediane di sette campioni; confrontare le varianti nello stesso run, non con #334 su CPU diversa.
+
+| Variante | JS costruzione + callback (ns) | PHP costruzione + callback (ns) | JS callback (ns) | PHP callback (ns) | JS roundtrip (ns) | Byte JS | Byte PHP |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Direct | 42 | 3475 | 20 | 1298 | 9318 | 1262 | 1383 |
+| Mapped | 93 | 7122 | 45 | 3697 | 9425 | 2269 | 2519 |
+| Packed | 97 | 7643 | 51 | 3698 | 10019 | 2664 | 2973 |
+| PackedTwice | 202 | 11306 | 103 | 6125 | 10529 | 2814 | 3123 |
+| PackedFused | 100 | 7704 | 48 | 3708 | 10037 | 2670 | 2979 |
+
+Decisione: mantenere la fusione esplicita e non aggiungere una riscrittura generale del compilatore. Esperimento successivo: `packedCaptured` compila lo stesso sorgente di `packedFused` con una variante di Data / Effects che cattura separatamente le callback. La libreria effettiva non cambia. Si verificano anche byte e parità JS/PHP del preventivo reale. Non è una misura della memoria trattenuta o della latenza GUI; tempi nuovi da verificare in CI. L'equivalenza presuppone record checked Mira immutabili, non oggetti host mutabili.
+
+### Cattura diretta verificata (#336)
+
+[Report CI](https://github.com/Spyryto/Mira/actions/runs/47809618286/artifacts/16056020100), revisione `a0501ed5b424836000f60ae93d58d2846e666b01`, Intel Xeon Platinum 8370C, Node 22.23.5, PHP 8.3.37. Mediane in ns, Fused/Captured: costruzione + callback JS 154/153, PHP 8499/8610; sole callback JS 51/27, PHP 3870/2795; roundtrip JS 12885/12934. Preventivo reale: parità semantica, byte JS 5712/5794, PHP 7331/7405. Manteniamo il mapper di produzione: invocazione ripetuta più veloce non implica beneficio per il ciclo completo. Nessuna misura di memoria. Il nuovo report dei riferimenti host riusa Dependencies e riguarda il tooling, non cambia l'emissione; costo ancora da misurare.
+
+### Opportunità trasversale: cattura selettiva delle closure
+
+La #336 ha misurato una riduzione del costo delle sole callback pre-costruite (JS 51 → 27 ns, PHP 3870 → 2795 ns per coppia di invocazioni), non del ciclo completo. Potenziali consumer futuri: trasformazioni di collezioni, grafi, loop di elaborazione e pipeline con closure riutilizzate molte volte. Non estrapolare questi tempi a tali workload senza misure reali. Un eventuale code motion deve provare immutabilità, assenza di effetti e di eccezioni anticipate, preservando scope, ordine e semantica dei valori host. La memoria trattenuta non è stata misurata. Opportunità documentata, non obiettivo immediato di Soil.

@@ -1,0 +1,25 @@
+module Services / Storage Command;
+interface
+Storage Read Parameters := Text;
+Storage Read Reply := [Text];
+Storage Save Parameters := {key: Text, value: Text};
+Storage Save Reply := Boolean;
+storage read command (Message): key: on success: on failure: ::
+  (Number, Storage Read Parameters, (Storage Read Reply) -> Message, (Text) -> Message)
+  -> Reply Command (Storage Read Parameters, Storage Read Reply, Message);
+storage save command (Message): with: on success: on failure: ::
+  (Number, Storage Save Parameters, (Storage Save Reply) -> Message, (Text) -> Message)
+  -> Reply Command (Storage Save Parameters, Storage Save Reply, Message);
+import Data / Effects { Reply Command; };
+implementation
+# The read reply follows the existing native zero/one list ABI.
+storage read command: id, key: key, on success: success, on failure: failure = {
+  effect: {service: "storage_read", id: id, reply: "storage read reply", payload: key},
+  succeeded: success,
+  failed: failure
+};
+storage save command: id, with: params, on success: success, on failure: failure = {
+  effect: {service: "storage_save", id: id, reply: "storage save reply", payload: params},
+  succeeded: success,
+  failed: failure
+};

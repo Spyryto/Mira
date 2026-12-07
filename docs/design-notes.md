@@ -878,6 +878,14 @@ generalizzazione del subtyping o del sistema dei vincoli. I dettagli,
 gli esempi positivi/negativi, i limiti e le prove CI sono nel
 [manuale del type checker](type-checker.md#compatibilita-numerica-pr258).
 
+
+## Native extern (sperimentale)
+
+Una firma tipizzata, implementazioni JS/PHP delimitate come testo nativo, espressioni o corpi multilinea. Checked e permesso esplicito allowExterns; il corpo è fidato, non analizzato. Funzione diretta senza dispatch host, non ancora inline. Vedi [Native extern](externs.md) e la sezione dedicata in Mira Docs.
+
+
+La sintassi concordata è `selettore: arg (Tipo) -> Tipo = extern { JS expression: "...", PHP body: "..." };`. Il costrutto appartiene al corpo della funzione; la forma prefissa iniziale è stata rimossa. Le etichette sono target e forma seguiti dai due punti. Nessuna modifica alla semantica o al modello di autorizzazione.
+
 ## Audit iniziale di utilizzabilità (7 dicembre 2026)
 
 Baseline sorgente main: `145aaf9719adf94d846e70ef63a17893d040a36b`, package 0.108. La PR documentale #339 (head `04f7a38a9e02a0d0172e7bd26e55f91fa878fd14`) ha quattro workflow verdi: [full-stack](https://github.com/Spyryto/Mira/actions/runs/47821942501), [compiler](https://github.com/Spyryto/Mira/actions/runs/47821942535), [Studio](https://github.com/Spyryto/Mira/actions/runs/47821942764), [SDK](https://github.com/Spyryto/Mira/actions/runs/47821942858). È evidenza del codice invariato della PR documentale, non una nuova esecuzione indipendente sullo SHA main. La pila Soil #313–#338 resta esclusa. Audit del sorgente, dei test e delle istruzioni; non certificazione di un nuovo progetto costruito da zero o di un servizio produttivo.
@@ -953,3 +961,7 @@ Dopo #347 (full-stack, Haxe, SDK e performance verdi all'avvio, Studio ancora in
 ### Mira-first — guida applicativa candidata
 
 #350 cinque workflow verdi. La sezione Applicazioni di Mira Docs è un documento checked (JS/PHP) con architettura, dieci capitoli, diagrammi, codice completo e laboratorio locale; la build legge i sette sorgenti dell'inventario direttamente, genera le misure e li pubblica nella cache offline. La sentinella Chromium ricrea l'applicazione da una directory nuova con i sorgenti pubblicati, anziché usare direttamente examples/inventory. Il test Studio controlla parità sorgenti e navigazione, quello offline controlla pagina e download senza rete. Nessun nuovo runtime o compilatore. La guida non esegue PHP nel browser; il laboratorio richiede server locale. La candidata deve superare CI e preview prima del consolidamento.
+
+## Consolidamento dei due filoni (7 dicembre 2026)
+
+Le candidate #338 (Soil/extern/ottimizzazioni/contratti/requirements) e #351 (utilizzabilità applicativa, database, profili full-stack, inventario e guida) discendono entrambe da main 145aaf9719adf94d846e70ef63a17893d040a36b. Tutti e cinque i workflow di ciascuna candidata sono verdi. Il merge di consolidamento conserva entrambi i genitori e combina le dieci modifiche concorrenti a documenti, build, loader e test. Non è una validazione del risultato congiunto: richiede nuova CI, inclusi compiler, SDK, performance, Studio offline e sentinelle applicative reali. Nessun aggiornamento a main prima di preview e revisione. Limiti invariati: profilo SQLite/RPC table locale, nessuna autenticazione o migrazione automatica; contratti di effetti e host requirements non provano purezza. La guida da sorgenti pubblicati e la catena Soil precedente devono sopravvivere insieme. Non chiudere automaticamente le PR alternative prima della revisione.

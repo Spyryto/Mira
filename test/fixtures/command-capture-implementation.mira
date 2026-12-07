@@ -1,0 +1,9 @@
+map reply command: command, using: mapper = () >> {|
+  success callback = command ~ succeeded;
+  failure callback = command ~ failed;
+  {
+    effect: (command ~ effect),
+    succeeded: {reply | (reply >> success callback) >> mapper},
+    failed: {error | (error >> failure callback) >> mapper}
+  }
+};

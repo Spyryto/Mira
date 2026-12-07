@@ -1,0 +1,96 @@
+module App;
+interface
+result;
+Lab Model := {request: Number, pending: Boolean, outcome: Text, code: Text, status: Number, body: Text};
+Lab Effect := Effect (Boolean);
+Lab Source :: RealSource | MissingSource | TimeoutSource | SlowSource;
+Lab Command :: FetchLab ({id: Number, source: Lab Source}) | AbortLab (Number);
+Lab Change := Change (Lab Model, Lab Command);
+Lab Reply := Result ({status: Number, body: Text}, Text);
+Lab Message :: LoadReal | LoadMissing | LoadTimeout | LoadSlow | CancelLab | LoadedLab ({id: Number, reply: Lab Reply}) | FailedLab ({id: Number, error: Text}) | IgnoreLab;
+import Data / Effects { Effect; Change; };
+import Services / Http Outcome { body from response: ; http outcome from: ; http failure from: ; http failure code: ; };
+import Data / Outcome { Result; };
+implementation
+describe reply: reply (Result ({status: Number, body: Text}, Text)) -> {outcome: Text, code: Text, status: Number, body: Text} =
+  () >> {|
+    status = match: reply {
+      ok: {response | response ~ status},
+      err: {code | 0}
+    };
+    match: (http outcome from: reply) {
+      ok: {body | {outcome: "Ok", code: "", status: status, body: body}},
+      err: {error | {outcome: "Err", code: (http failure code: error), status: status, body: ""}}
+    }
+  };
+
+lab initial (Lab Model) = {request: 0, pending: false, outcome: "Pronto", code: "", status: 0, body: ""};
+
+unchanged lab: model (Lab Model) -> Lab Change = {model: model, effects: []};
+
+load lab: model (Lab Model), source: source (Lab Source) -> Lab Change = {
+  model: (update: model, with: {request: (model ~ request + 1), pending: true,
+    outcome: "Caricamento…", code: "", status: 0, body: ""}),
+  effects: [FetchLab: {id: (model ~ request + 1), source: source}]
+};
+
+cancel lab: model (Lab Model) -> Lab Change =
+  if (model ~ pending) then (
+    {model: (update: model, with: {outcome: "Annullamento…"}),
+     effects: [AbortLab: (model ~ request)]}
+  ) else (unchanged lab: model);
+
+advance lab: model (Lab Model), message: message (Lab Message) -> Lab Change =
+  match: message {
+    loadReal: {| load lab: model, source: RealSource},
+    loadMissing: {| load lab: model, source: MissingSource},
+    loadTimeout: {| load lab: model, source: TimeoutSource},
+    loadSlow: {| load lab: model, source: SlowSource},
+    cancelLab: {| cancel lab: model},
+    loadedLab: {event |
+      if (event ~ id == model ~ request) then (
+        () >> {|
+          summary = describe reply: (event ~ reply);
+          {model: (update: model, with: {pending: false, outcome: (summary ~ outcome),
+            code: (summary ~ code), status: (summary ~ status), body: (summary ~ body)}), effects: []}
+        }
+      ) else (unchanged lab: model)
+    },
+    failedLab: {event |
+      if (event ~ id == model ~ request) then (
+        {model: (update: model, with: {pending: false, outcome: "Errore scheduler",
+          code: (event ~ error)}), effects: []}
+      ) else (unchanged lab: model)
+    },
+    ignoreLab: {| unchanged lab: model}
+  };
+
+# Only this boundary knows the scheduler's string protocol.
+service for source: source (Lab Source) -> Text =
+  match: source {
+    realSource: {| "http real"},
+    missingSource: {| "http 404"},
+    timeoutSource: {| "http timeout"},
+    slowSource: {| "http slow"}
+  };
+
+lower command: command (Lab Command) -> Lab Effect =
+  match: command {
+    fetchLab: {request | {service: (service for source: (request ~ source)), id: (request ~ id), reply: "http loaded", payload: true}},
+    abortLab: {id | {service: "http cancel", id: id, reply: "cancel acknowledged", payload: true}}
+  };
+
+lower change: change (Lab Change) -> Change (Lab Model, Lab Effect) =
+  {model: (change ~ model), effects: (collect: (change ~ effects), with: {command | lower command: command})};
+
+result = {
+  initial: lab initial,
+  advanceTyped: {model, message | advance lab: model, message: message},
+  lower: {change | lower change: change},
+  advance: {model, message | lower change: (advance lab: model, message: message)},
+  body: {response | body from response: response},
+  outcome: {reply | http outcome from: reply},
+  describe: {reply | describe reply: reply},
+  failure: {code | http failure from: code},
+  code: {error | http failure code: error}
+};

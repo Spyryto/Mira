@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "entry": "App.mira",
+  "moduleRoots": [
+    {
+      "root": "../../lib/common",
+      "include": [
+        "Data"
+      ]
+    },
+    {
+      "root": "../../lib/json",
+      "include": [
+        "Services/Lesson Codec.mira",
+        "Providers/Lesson Codec Native.mira"
+      ]
+    }
+  ],
+  "targets": {
+    "js": {
+      "bindings": []
+    },
+    "php": {
+      "bindings": []
+    }
+  },
+  "decoder": "codec.json",
+  "treeShake": true
+}

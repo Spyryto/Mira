@@ -57,12 +57,24 @@ try{
  await page.waitForURL('**/labs.html');
  await page.getByRole('heading',{name:'Laboratori e progetti'}).waitFor();
  const labLinks=await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
- assert.equal(labLinks.length,12);
+ assert.equal(labLinks.length,13);
+ assert.equal(new Set(labLinks).size,labLinks.length);
+ assert.ok(labLinks.includes('./http-lab.html'));
  assert.equal(await page.locator('#source,.cm-editor').count(),0);
  await page.reload();
  await page.getByRole('heading',{name:'Laboratori e progetti'}).waitFor();
  assert.deepEqual(await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),labLinks);
  assert.equal(await page.evaluate(()=>typeof globalThis.MiraStudioCompiler),'undefined');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'live sentinel');
+ // The new lab and its compiled code, styles and sample must work from
+ // the installed PWA without a network connection.
+ await page.getByRole('link',{name:/Soil HTTP Lab/}).click();
+ await page.waitForURL('**/http-lab.html');
+ const httpMount=page.locator('#mount');
+ await httpMount.getByRole('button',{name:'GET reale · testo Studio',exact:true}).click();
+ await httpMount.getByText('Ok',{exact:true}).waitFor();
+ await httpMount.getByText(/Caffè e chitarra/).waitFor();
+ assert.equal(await page.locator('#effect-error').textContent(),'');
  assert.equal(await page.evaluate(()=>localStorage.getItem('mira-studio:source:v1')),'live sentinel');
  await context.setOffline(false);
  await page.goto(origin+'index.html#lab-directory-title');

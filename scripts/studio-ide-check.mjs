@@ -497,9 +497,42 @@ try{
   assert.equal(await page.locator('#source,.cm-editor').count(),0);
   assert.equal(await page.evaluate(()=>typeof globalThis.MiraStudioCompiler),'undefined');
   const labLinks=await page.locator('.lab-entry').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
-  assert.equal(labLinks.length,12);assert.equal(new Set(labLinks).size,labLinks.length);
+  assert.equal(labLinks.length,13);assert.equal(new Set(labLinks).size,labLinks.length);
+  assert.ok(labLinks.includes('./http-lab.html'));
   for(const href of labLinks)assert.equal((await page.request.get(new URL(href,page.url()).href)).ok(),true,href);
   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),beforeGuide);
+  // Real browser, without a service worker: the sample GET must use HTTP.
+  const httpPage=await context.newPage();
+  try{
+   await httpPage.goto(new URL('./http-lab.html',page.url()).href);
+   const mount=httpPage.locator('#mount');
+   const click=label=>mount.getByRole('button',{name:label,exact:true}).click();
+   const cancel=mount.getByRole('button',{name:'Annulla richiesta',exact:true});
+   const real='GET reale · testo Studio',slow='Risposta lenta · 1,5 s';
+   const waitText=value=>mount.getByText(value,{exact:true}).waitFor();
+   await mount.getByText('Pronto',{exact:true}).waitFor();
+   assert.equal(await cancel.isDisabled(),true);
+   const sample= httpPage.waitForResponse(r=>r.url().endsWith('/http-example.txt')&&r.status()===200);
+   await click(real);await sample;await waitText('Ok');await mount.getByText(/Caffè e chitarra/).waitFor();
+   assert.equal(await cancel.isDisabled(),true);
+   await click('Simula HTTP 404');await waitText('http_status');await waitText('404');
+   await click('Simula timeout');await waitText('http_timeout');
+   // Both actions occur synchronously, avoiding a race with the simulated 1.5s reply.
+   await httpPage.evaluate(()=>{
+    const buttons=[...document.querySelectorAll('#mount button')];
+    buttons.find(b=>b.textContent==='Risposta lenta · 1,5 s').click();
+    buttons.find(b=>b.textContent==='Annulla richiesta').click();
+   });
+   await waitText('http_cancelled');assert.equal(await cancel.isDisabled(),true);
+   await httpPage.evaluate(()=>{
+    const buttons=[...document.querySelectorAll('#mount button')];
+    buttons.find(b=>b.textContent==='Risposta lenta · 1,5 s').click();
+    buttons.find(b=>b.textContent==='GET reale · testo Studio').click();
+   });
+   await waitText('Ok');await mount.getByText(/Caffè e chitarra/).waitFor();
+   assert.equal(await mount.getByText('http_cancelled',{exact:true}).count(),0);
+   assert.equal(await httpPage.locator('#effect-error').textContent(),'');
+  }finally{await httpPage.close();}
   await page.getByRole('link',{name:'Sviluppa',exact:true}).click();
   await page.waitForURL('**/ide.html');
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
