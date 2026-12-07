@@ -25,10 +25,14 @@ jobs:
           extensions: pdo_sqlite
       - name: Build Studio compiler and run browser integration
         run: npm run build:studio && node --test test/fullstack.test.mjs
+      - name: Measure typed command construction and dispatch
+        run: node scripts/benchmark-soil-commands.mjs
       - name: Keep screenshot and latency results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mira-fullstack-report
-          path: dist/fullstack-report/
+          path: |
+            dist/fullstack-report/
+            dist/soil-commands-benchmark.json
           if-no-files-found: warn

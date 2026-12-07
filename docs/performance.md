@@ -142,3 +142,7 @@ Le operazioni native di calendario sono riusate. Il risultato di successo passa 
 ## Nucleo dati 0.91
 
 La condivisione del validatore elimina dipendenze architetturali, non il lavoro runtime di controllo. L'encoder JS costruisce una copia guidata dallo schema prima di serializzare, PHP converte record/list in valori wire; il decoder usa parser nativi. Limite 16 KiB del testo UTF-8, profondità 30 dei valori. Nessun benchmark di throughput/copie in questa iterazione; misurare su payload realistici prima di specializzare i codec.
+
+## Soil Commands
+
+`node scripts/benchmark-soil-commands.mjs` dopo `npm run build:studio`: confronto checked direct/mapped/packed, byte JS/PHP, costruzione con entrambe le callback, sole callback pre-costruite e roundtrip scheduler JS in memoria. Sette campioni con warmup, checksum e parità semantica; processi PHP separati per dichiarazioni canoniche. Report `dist/soil-commands-benchmark.json` nel workflow full-stack. Nessuna soglia di tempo o promessa zero-cost; non misura allocazioni, I/O o DOM. Risultati da verificare in CI.
