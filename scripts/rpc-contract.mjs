@@ -43,7 +43,7 @@ export function generateRpcContract(compiler,source,serverSource){
   if(defs.length!==1||defs[0].kind!=='Value'||defs[0].name!=='services')fail('expected only services = [...]');
   const services=literal(defs[0].body);
   if(!Array.isArray(services)||!services.length||services.length>64)fail('expected 1–64 services');
-  const functions=ast(compiler,serverSource).filter(d=>d.kind==='Function'&&d.labels.length===1);
+  let functions;
   const capabilities=new Set(),methods=new Set(),bindings=Object.create(null),schemas=Object.create(null),php=[];
   for(const entry of services){
     const common=['capability','method','kind','handler'];
@@ -56,6 +56,8 @@ export function generateRpcContract(compiler,source,serverSource){
       if(typeof handler!=='string'||!phpName.test(handler))fail('invalid host callable');
       php.push(phpString(method)+' => '+phpString(handler));
     }else if(kind==='mira'){
+      if(typeof serverSource!=='string')fail('Mira services require server source');
+      functions??=ast(compiler,serverSource).filter(d=>d.kind==='Function'&&d.labels.length===1);
       if(typeof handler!=='string'||!selector.test(handler)||!functions.some(d=>d.labels[0]===handler))fail('unknown unary Mira selector '+handler);
       const params=entry.parameters;
       if(!Array.isArray(params)||!params.length||params.length>32)fail('expected parameter fields');

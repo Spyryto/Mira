@@ -1,0 +1,10 @@
+{
+  "project": "mira.project.json",
+  "services": "services.mira",
+  "endpoint": "rpc.php",
+  "privateFiles": {
+    "application.php": "application.php",
+    "schema.sql": "schema.sql",
+    "database-host.php": "../../lib/database/database-host.php"
+  }
+}
