@@ -5,6 +5,7 @@ import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,existsSync} from
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {createServer} from 'node:net';
+import {createServer as createHttpServer} from 'node:http';
 import {performance} from 'node:perf_hooks';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
@@ -260,6 +261,76 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
     await cdp.call('Page.reload');await waitLocal('Nessun dato salvato');
     const localScreenshot=await cdp.call('Page.captureScreenshot',{format:'png'});
     writeFileSync(join(report,'local-ledger.png'),Buffer.from(localScreenshot.data,'base64'));
+
+    // Real network sentinel: the existing compiled Mira demo with actual
+    // HTTP transport. The loopback server holds responses until the test
+    // releases them, so ordering and cancellation do not rely on timers.
+    const requests=[];
+    const assets=new Set(['styles.css','persistent-ledger.css','ui-host.js','typed-data.js',
+      'effects.js','http-host.js','effects-demo-program.js']);
+    const network=createHttpServer((req,res)=>{
+      const path=req.url;
+      if(['/slow','/fast','/failure'].includes(path)){
+        const record={path,res,closed:false,aborted:false};
+        requests.push(record);
+        res.on('close',()=>{record.closed=true;record.aborted=!res.writableEnded;});
+        return;
+      }
+      const file=path==='/'?'test/fixtures/network-sentinel.html':
+        path==='/network-sentinel.js'?'test/fixtures/network-sentinel.js':
+        assets.has(path.slice(1))?'dist/studio/'+path.slice(1):null;
+      if(!file){res.writeHead(404);res.end();return;}
+      const type=file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'text/javascript';
+      res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});
+      res.end(readFileSync(file));
+    });
+    try{
+      await new Promise((ok,fail)=>{network.once('error',fail);network.listen(0,'127.0.0.1',ok);});
+      const networkOrigin='http://127.0.0.1:'+network.address().port;
+      await cdp.call('Page.navigate',{url:networkOrigin+'/'});
+      await waitText('Pronto');
+      await until(()=>js('typeof networkSentinel==="object"'),'network sentinel ready');
+      const state=()=>js('networkSentinel.state()');
+      const waitRequest=(index,path)=>until(()=>{
+        const request=requests[index];
+        return request?.path===path?request:false;
+      },'HTTP '+path+' #'+index);
+      const release=(request,body,status=200)=>{
+        assert.equal(request.closed,false);
+        request.res.writeHead(status,{'Content-Type':'text/plain; charset=utf-8'});
+        request.res.end(body);
+      };
+      const waitSettled=count=>until(()=>js('networkSentinel.settled().length==='+count),'settled '+count);
+      await click('Richiesta riuscita');const slow=await waitRequest(0,'/slow');
+      await waitText('Caricamento');
+      await click('Incrementa');
+      assert.equal((await state()).count,1);
+      await click('Richiesta riuscita');const fast=await waitRequest(1,'/fast');
+      release(fast,'Risposta nuova');await waitText('Risposta nuova');
+      release(slow,'Risposta obsoleta');await waitSettled(2);
+      assert.deepEqual(await state(),{request:2,count:1,status:'Risposta nuova'});
+      assert.ok(!(await text()).includes('Risposta obsoleta'));
+      await click('Richiesta fallita');
+      const failure=await waitRequest(2,'/failure');release(failure,'Errore di prova',503);
+      await waitText('HTTP 503');await waitSettled(3);
+      assert.deepEqual(await state(),{request:3,count:1,status:'HTTP 503'});
+      const networkScreenshot=await cdp.call('Page.captureScreenshot',{format:'png'});
+      writeFileSync(join(report,'network-sentinel.png'),Buffer.from(networkScreenshot.data,'base64'));
+      await click('Richiesta riuscita');const pending=await waitRequest(3,'/fast');
+      await waitText('Caricamento');
+      const beforeStop=await state();
+      await js('networkSentinel.stop()');
+      await until(()=>pending.closed&&pending.aborted,'HTTP socket aborted by stop');
+      await waitSettled(4);
+      assert.deepEqual(await js('networkSentinel.settled().at(-1)'),{request:4,aborted:true});
+      await click('Incrementa');
+      assert.deepEqual(await state(),beforeStop);
+      assert.equal(await js('document.getElementById("effect-error").textContent'),'');
+      assert.equal(requests.length,4);
+    }finally{
+      network.closeAllConnections();
+      await new Promise(resolve=>network.close(resolve));
+    }
 
     // Actual Chromium layout at a narrow viewport. Reducing its height
     // simulates the lost visual space, not an actual iOS software keyboard.
