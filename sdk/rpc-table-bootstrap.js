@@ -9,6 +9,8 @@
   const codes=new Set(config.errors);
   async function execute(payload,signal){
     if(!Object.hasOwn(widths,payload.action)&&!writes.has(payload.action))throw Error('Azione RPC non registrata');
+    if(config.arities&&(!Array.isArray(payload.arguments)||payload.arguments.length!==config.arities[payload.action]||
+       !payload.arguments.every(x=>typeof x==='string')))throw Error('Argomenti RPC non validi');
     const value=await remote(payload,signal);
     if(value?.tag==='Err'&&codes.has(value.code))return {ok:false,rows:[],status:value.code};
     if(value?.tag!=='Ok')throw Error('Risposta RPC non valida');

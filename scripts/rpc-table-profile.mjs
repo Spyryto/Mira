@@ -7,7 +7,9 @@ const fail=msg=>{throw Error('RPC table profile: '+msg);};
 
 // Declarative transport profile, not an inferred wire contract.
 export function readTableProtocol(compiler,source,bindings){
-  const p=readLiteralDeclaration(compiler,source,'protocol');
+  return validateTableProtocol(readLiteralDeclaration(compiler,source,'protocol'),bindings);
+}
+function validateTableProtocol(p,bindings){
   if(!exact(p,'capability,errors,initial,maxRows,reads,title,writes')||
     typeof p.title!=='string'||!p.title.trim()||p.title.length>120||
     !ident(p.capability)||!Object.hasOwn(bindings,p.capability)||
@@ -30,6 +32,59 @@ export function readTableProtocol(compiler,source,bindings){
   }
   if(!p.errors.every(ident)||new Set(p.errors).size!==p.errors.length)fail('invalid error codes');
   return p;
+}
+
+
+// Shared contracts are an opt-in extension of the legacy client-only profile.
+// columns=0 describes a mutation returning a count; positive columns describe
+// a query returning text rows. This is a declared operation mode, not effect inference.
+export function compileTableProtocol(compiler,source,bindings,server){
+  const p=readLiteralDeclaration(compiler,source,'protocol');
+  if(!Object.hasOwn(p,'commands'))return {client:validateTableProtocol(p,bindings),server:null};
+  if(!exact(p,'capability,commands,errors,initial,maxRows,title')||
+    !Array.isArray(p.commands)||!p.commands.length||p.commands.length>64)
+    fail('invalid shared protocol fields');
+  const commands=Object.create(null),reads=[],writes=[],arities=Object.create(null);
+  for(const entry of p.commands){
+    if(!exact(entry,'action,arity,columns,handler')||!ident(entry.action)||
+      Object.hasOwn(commands,entry.action)||
+      typeof entry.handler!=='string'||!/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(entry.handler)||
+      entry.handler==='errorCode'||
+      !Number.isSafeInteger(entry.arity)||entry.arity<0||entry.arity>16||
+      !Number.isSafeInteger(entry.columns)||entry.columns<0||entry.columns>6)
+      fail('invalid shared command');
+    commands[entry.action]={handler:entry.handler,arity:entry.arity,columns:entry.columns};
+    arities[entry.action]=entry.arity;
+    if(entry.columns)reads.push({action:entry.action,columns:entry.columns});
+    else writes.push(entry.action);
+  }
+  const client=validateTableProtocol({title:p.title,capability:p.capability,initial:p.initial,reads,writes,errors:p.errors,maxRows:p.maxRows},bindings);
+  if(arities[p.initial]!==0)fail('initial action must take no arguments');
+  verifyTableHandlers(compiler,server,commands);
+  return {client:{...client,arities},server:{version:1,commands,errors:p.errors}};
+}
+
+export function verifyTableHandlers(compiler,server,commands){
+  const checked=compiler.check(server.source,server.host,server.modules,server.phpBindings);
+  if(!checked.ok)fail('server check: '+checked.message);
+  const rows=JSON.parse(checked.output);
+  const schema=rows.find(r=>r.name==='App / result'&&r.exported)?.schema;
+  if(schema?.kind!=='Record'||schema.tail!==null)fail('expected exported App / result record');
+  const fields=new Map(schema.fields.filter(f=>!f.optional).map(f=>[f.name,f.type]));
+  const code=fields.get('errorCode');
+  const nominal=t=>['Sum','SumReference'].includes(t?.kind)&&typeof t.name==='string'?t.name:null;
+  if(code?.kind!=='Function'||code.parameters.length!==1||!nominal(code.parameters[0])||code.result.kind!=='Text')
+    fail('expected errorCode: (Error) -> Text in result');
+  for(const [action,entry] of Object.entries(commands)){
+    const fn=fields.get(entry.handler),result=fn?.result;
+    const args=result?.arguments,ok=args?.[0];
+    const expected=entry.columns?ok?.kind==='List'&&ok.item?.kind==='List'&&ok.item.item?.kind==='Text':ok?.kind==='Number';
+    if(fn?.kind!=='Function'||fn.parameters.length!==entry.arity||
+       !fn.parameters.every(t=>t.kind==='Text')||
+       nominal(result)!=='Data / Outcome / Result'||args?.length!==2||
+       nominal(args[1])!==nominal(code.parameters[0])||!expected)
+      fail('handler signature mismatch: '+action+' ('+entry.handler+')');
+  }
 }
 
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");

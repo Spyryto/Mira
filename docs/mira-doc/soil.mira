@@ -65,6 +65,11 @@ document ([Doc Block]) = [
     Code: "protocol = {title: \"Registro\", capability: \"lessons\", initial: \"totals\", reads: [{action: \"totals\", columns: 5}], writes: [\"pay\"], errors: [\"database_failure\"], maxRows: 100};",
     Paragraph: "Profilo circoscritto al protocollo action/arguments con Result di righe Text o conteggio, prima colonna chiave univoca, massimo 100 righe e 6 colonne. Non è un sistema RPC generale né uno schema wire inferito. Il percorso custom rimane disponibile; i tre JSON di progetto e il codice PHP server restano. Test candidato di riuso con inventario simulato, metadati negativi e Chromium reale."
   ]},
+  Section: {id: "shared-table-contract", heading: "Mira-first — contratto condiviso", blocks: [
+    Paragraph: "PR #346 verificata, cinque workflow verdi. Protocol.mira dichiara una volta azioni, handler, arità e colonne. La build verifica le firme del record App / result con il checker esistente, genera configurazione pubblica senza handler e contratto privato per CLI e RPC. Non è inferenza degli effetti.",
+    Code: "{action: \"enroll\", handler: \"enroll\", arity: 4, columns: 0}\n{action: \"totals\", handler: \"totals\", arity: 0, columns: 5}",
+    Paragraph: "columns 0 indica una scrittura con Result Number, altrimenti una lettura con Result di righe Text. Il runtime condiviso verifica arità, celle, chiavi, conteggi e codici prima del commit. Il browser conserva i suoi controlli. CLI richiede ora il bundle con contratto privato generato. Tre JSON di progetto, catalogo SQL ed endpoint PHP restano; nessun JSON di contratto scritto a mano. Candidata da validare in CI. Prossimo passo: configurazione Project.mira."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

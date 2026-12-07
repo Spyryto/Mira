@@ -1,0 +1,18 @@
+protocol = {
+  title: "Registro relazionale",
+  capability: "lessons",
+  initial: "totals",
+  commands: [
+    {action: "students", handler: "students", arity: 0, columns: 2},
+    {action: "lessons", handler: "lessons", arity: 0, columns: 4},
+    {action: "totals", handler: "totals", arity: 0, columns: 5},
+    {action: "student", handler: "addStudent", arity: 2, columns: 0},
+    {action: "lesson", handler: "addLesson", arity: 3, columns: 0},
+    {action: "enroll", handler: "enroll", arity: 4, columns: 0},
+    {action: "pay", handler: "pay", arity: 1, columns: 0},
+    {action: "remove-lesson", handler: "removeLesson", arity: 1, columns: 0},
+    {action: "remove-student", handler: "removeStudent", arity: 1, columns: 0}
+  ],
+  errors: ["invalid_statement", "invalid_parameters", "invalid_result", "database_failure"],
+  maxRows: 100
+};

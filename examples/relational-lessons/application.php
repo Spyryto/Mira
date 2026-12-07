@@ -2,29 +2,9 @@
 declare(strict_types=1);
 
 // Shared application boundary, independent of CLI or HTTP.
-function lessonCommands(): array {
-    return [
-        'student'=>['addStudent',2,true], 'lesson'=>['addLesson',3,true],
-        'enroll'=>['enroll',4,true], 'pay'=>['pay',1,true],
-        'remove-lesson'=>['removeLesson',1,true], 'remove-student'=>['removeStudent',1,true],
-        'students'=>['students',0,false], 'lessons'=>['lessons',0,false],
-        'totals'=>['totals',0,false]
-    ];
-}
-
-function validLessonCommand(mixed $command, mixed $arguments): bool {
-    $commands = lessonCommands();
-    if (!is_string($command) || !isset($commands[$command]) ||
-        !is_array($arguments) || !array_is_list($arguments) ||
-        count($arguments) !== $commands[$command][1]) return false;
-    foreach ($arguments as $argument)
-        if (!is_string($argument) || strlen($argument) > 262144 || preg_match('//u', $argument) !== 1) return false;
-    return true;
-}
-
-function lessonCommand(string $path, string $command, array $arguments): array {
-    if (!validLessonCommand($command,$arguments)) throw new InvalidArgumentException('invalid command');
-    [$selector,, $write] = lessonCommands()[$command];
+function lessonCommand(array $contract, string $path, string $command, array $arguments): array {
+    if (!Mira\RpcTable\accepts($contract,$command,$arguments)) throw new InvalidArgumentException('invalid command');
+    $write = $contract['commands'][$command]['columns'] === 0;
     $db = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     $db->exec('PRAGMA foreign_keys = ON');
     $db->exec('PRAGMA busy_timeout = 3000');
@@ -43,7 +23,7 @@ function lessonCommand(string $path, string $command, array $arguments): array {
     $app = $__miraModule_v_417070202F20726573756C74;
     if ($write) $db->exec('BEGIN IMMEDIATE');
     try {
-        $result = $app[$selector](...$arguments);
+        $result = Mira\RpcTable\invoke($contract,$app,$command,$arguments);
         $ok = $result['tag'] === 'Ok';
         // Result errors are data, not exceptions: they too cause rollback.
         if ($write) $db->exec($ok ? 'COMMIT' : 'ROLLBACK');
@@ -51,5 +31,5 @@ function lessonCommand(string $path, string $command, array $arguments): array {
         if ($write) $db->exec('ROLLBACK');
         throw $e;
     }
-    return $ok ? $result : ['tag'=>'Err','code'=>$app['errorCode']($result['value'])];
+    return $result;
 }

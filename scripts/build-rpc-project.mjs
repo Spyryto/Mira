@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {loadProject,buildProject} from './project.mjs';
 import {generateRpcContract,readLiteralDeclaration} from './rpc-contract.mjs';
-import {readTableProtocol,tablePage} from './rpc-table-profile.mjs';
+import {compileTableProtocol,tablePage} from './rpc-table-profile.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -24,6 +24,7 @@ export function assembleRpcProject(compiler,filename,destination){
   const project=loadProject(resolve(base,spec.project));
   if(Object.keys(project.targets).join(',')!=='php')throw Error('RPC server project requires only PHP target');
   const compiled=buildProject(compiler,project);
+  const serverCompiled=compiled;
   // Host-registered methods use the existing registry generator. No fake
   // unary server function or unchecked recompilation of the checked project.
   const contract=generateRpcContract(compiler,read(spec.services).toString('utf8'));
@@ -55,7 +56,13 @@ export function assembleRpcProject(compiler,filename,destination){
     if(profile){
       const declarations=readLiteralDeclaration(compiler,read(spec.services).toString('utf8'),'services');
       const bindings=Object.fromEntries(declarations.map(s=>[s.capability,s.method]));
-      const protocol=readTableProtocol(compiler,read(client.protocol).toString('utf8'),bindings);
+      const table=compileTableProtocol(compiler,read(client.protocol).toString('utf8'),bindings,serverCompiled);
+      const protocol=table.client;
+      if(table.server){
+        if(priv.has('rpc-table-contract.json')||priv.has('RpcTable.php'))throw Error('Reserved table contract output name');
+        priv.set('rpc-table-contract.json',JSON.stringify(table.server,null,2)+'\n');
+        priv.set('RpcTable.php',readFileSync(join(root,'runtime/php/RpcTable.php')));
+      }
       // Verify that the checked source uses the exact shared profile ABI.
       const expected=JSON.parse(readFileSync(join(root,'sdk/rpc-table-host.json'),'utf8'));
       const actual=JSON.parse(compiled.host);

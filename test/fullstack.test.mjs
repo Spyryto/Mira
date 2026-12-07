@@ -11,7 +11,7 @@ import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
 import {loadProject,buildProject} from '../scripts/project.mjs';
 import {assembleRpcProject} from '../scripts/build-rpc-project.mjs';
-import {readTableProtocol,tablePage} from '../scripts/rpc-table-profile.mjs';
+import {readTableProtocol,compileTableProtocol,tablePage} from '../scripts/rpc-table-profile.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -71,8 +71,10 @@ test('relational lessons application persists joins, aggregates and atomic enrol
   const built=buildProject(context.MiraStudioCompiler,loadProject(resolve('examples/relational-lessons/mira.project.json')));
   const dir=mkdtempSync(join(tmpdir(),'mira-relational-'));
   try{
-    const program=join(dir,'program.php'),db=join(dir,'lessons.sqlite');
-    writeFileSync(program,built.php);
+    const bundle=join(dir,'bundle');
+    assembleRpcProject(context.MiraStudioCompiler,resolve('examples/relational-lessons/rpc.project.json'),bundle);
+    const program=join(bundle,'private','program.php'),db=join(dir,'lessons.sqlite');
+    assert.equal(readFileSync(program,'utf8'),built.php);
     function call(status,...args){
       const p=spawnSync('php',[resolve('examples/relational-lessons/run.php'),program,db,...args],{encoding:'utf8',timeout:15000});
       assert.equal(p.status,status,p.stderr+' '+p.stdout);
@@ -113,6 +115,11 @@ test('checked relational application is packaged as a reusable RPC project and c
     const files=assembleRpcProject(context.MiraStudioCompiler,manifest,bundle);
     assert.deepEqual(files.public.sort(),['client-program.js','effects.js','index.html','persistent-ledger.css','rpc-bindings.js','rpc-table-bootstrap.js','rpc-table-config.js','rpc.php','styles.css','typed-data.js','ui-host.js']);
     assert.throws(()=>assembleRpcProject(context.MiraStudioCompiler,manifest,bundle),/must not exist/);
+    const privateContract=JSON.parse(readFileSync(join(bundle,'private','rpc-table-contract.json'),'utf8'));
+    assert.deepEqual(privateContract.commands.enroll,{handler:'enroll',arity:4,columns:0});
+    const config={};runInNewContext(readFileSync(join(bundle,'public','rpc-table-config.js'),'utf8'),config);
+    assert.equal(config.MiraRpcTableConfig.arities.enroll,4);
+    assert.ok(!JSON.stringify(config.MiraRpcTableConfig).includes('addStudent'));
     const p=await port(),origin='http://127.0.0.1:'+p;
     const url=origin+'/rpc.php';
     async function start(){
@@ -142,7 +149,7 @@ test('checked relational application is packaged as a reusable RPC project and c
     await assert.rejects(remote({action:'students',arguments:[],extra:true},new AbortController().signal),/HTTP 400: invalid_parameters/);
     const unknown=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'phpinfo',params:[]})});
     assert.equal(unknown.status,404);
-    for(const path of ['/program.php','/schema.sql','/lessons.sqlite','/private/lessons.sqlite','/../private/program.php'])
+    for(const path of ['/program.php','/schema.sql','/lessons.sqlite','/private/lessons.sqlite','/../private/program.php','/rpc-table-contract.json','/RpcTable.php'])
       assert.equal((await fetch(origin+path)).status,404);
     await stop(php);php=null;await start();
     assert.deepEqual(await call('lessons'),ok([['l1','Ada 🎸','60','1'],['l2','Ada 🎸','45','0']]));
@@ -192,6 +199,23 @@ test('RPC table profile is declarative, reusable and rejects invalid metadata',(
     await assert.rejects(service({action:'unknown',arguments:[]},null),/non registrata/);
     assert.equal(calls.length,2);
   })();
+});
+
+
+test('shared table contract derives public and private projections and checks exported Mira signatures',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const server=buildProject(compiler,loadProject(resolve('examples/relational-lessons/mira.project.json')));
+  const source=readFileSync('examples/relational-lessons/Protocol.mira','utf8');
+  const bindings={lessons:'lessons.command'};
+  const contract=compileTableProtocol(compiler,source,bindings,server);
+  assert.equal(contract.server.commands.student.handler,'addStudent');
+  assert.equal(contract.client.arities.student,2);
+  assert.deepEqual(contract.client.reads.map(r=>r.action),['students','lessons','totals']);
+  assert.throws(()=>compileTableProtocol(compiler,source.replace('handler: "addStudent"','handler: "missing"'),bindings,server),/handler signature mismatch/);
+  assert.throws(()=>compileTableProtocol(compiler,source.replace('handler: "enroll", arity: 4','handler: "enroll", arity: 3'),bindings,server),/handler signature mismatch/);
+  assert.throws(()=>compileTableProtocol(compiler,source.replace('handler: "pay", arity: 1, columns: 0','handler: "pay", arity: 1, columns: 2'),bindings,server),/handler signature mismatch/);
+  assert.throws(()=>compileTableProtocol(compiler,source.replace('handler: "students", arity: 0','handler: "students", arity: 1').replace('initial: "totals"','initial: "students"'),bindings,server),/initial action/);
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));

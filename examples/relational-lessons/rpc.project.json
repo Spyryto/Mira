@@ -10,6 +10,6 @@
   "client": {
     "project": "client.project.json",
     "profile": "rpc-table",
-    "protocol": "Client Protocol.mira"
+    "protocol": "Protocol.mira"
   }
 }
