@@ -90,7 +90,12 @@ function sources(base,entry,roots){
 }
 
 export function loadProject(filename){
-  const path=resolve(filename),base=dirname(path),config=readJson(path);
+  const path=resolve(filename);
+  return loadProjectConfig(dirname(path),readJson(path));
+}
+
+// A resolved descriptor shares exactly the same validation and loading path.
+export function loadProjectConfig(base,config){
   fields(config,['format','entry','moduleRoots','hosts','bindings','targets','decoder','treeShake'],'project');
   if(config.format!==1)fail('Expected project format 1');
   if(config.treeShake!==undefined&&typeof config.treeShake!=='boolean')fail('treeShake must be Boolean');

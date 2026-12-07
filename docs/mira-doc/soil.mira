@@ -46,18 +46,18 @@ document ([Doc Block]) = [
     Paragraph: "PR #342 verificata, cinque workflow verdi. Il secondo consumer usa due tabelle SQLite STRICT: students e lessons, chiave esterna e indice. JOIN e LEFT JOIN aggregano lezioni e minuti anche per allievi senza lezioni. Nessuno snapshot JSON, nessuna nuova API.",
     Code: "enroll: student, named: name, lesson: lesson, minutes: minutes =\n  match: (add student: student, named: name) {\n    ok: {count | add lesson: lesson, for: student, minutes: minutes},\n    err: {issue | Err: issue}\n  };",
     Paragraph: "Il programma checked decide la composizione di Result; l'host delimita una transazione e fa rollback anche su Err, non soltanto su eccezioni. Il test candidato invoca PHP in processi distinti sullo stesso file, prova JOIN, aggregazioni, vincoli e rollback dopo la prima INSERT. Per ora CLI: nessun endpoint pubblico o GUI aggiuntiva. Le colonne numeriche restano INTEGER nel database e diventano Text solo con CAST esplicito.",
-    Code: "npm run build:project -- examples/relational-lessons/mira.project.json dist/relational-lessons\nphp examples/relational-lessons/run.php dist/relational-lessons/program.php dist/relational-lessons/demo.sqlite totals",
+    Code: "npm run build:studio\nnode scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-lessons\nphp examples/relational-lessons/run.php dist/relational-lessons/private/program.php dist/relational-lessons/private/demo.sqlite totals",
     Paragraph: "Vedi examples/relational-lessons/README.md per le istruzioni complete. La candidata non è ancora verificata in CI. Il prossimo passo è riusare il percorso checked per remoting e assemblaggio applicativo, senza ORM."
   ]},
   Section: {id: "relational-rpc", heading: "Remoting — progetto checked riusabile", blocks: [
     Paragraph: "Il registro relazionale riusa application.php per CLI e HTTP. Il descriptor rpc.project.json seleziona progetto PHP checked, servizi, endpoint e file privati. build-rpc-project.mjs usa buildProject e il generatore RPC esistente; nessun nuovo protocollo o scheduler. Programma, schema e DB restano fuori dalla root web.",
-    Code: "node scripts/build-rpc-project.mjs examples/relational-lessons/rpc.project.json dist/relational-rpc",
+    Code: "node scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-rpc",
     Paragraph: "Il metodo lessons.command riceve action e arguments. Result Err resta esito applicativo HTTP 200 dopo rollback; parametri non validi HTTP 400, metodo sconosciuto 404. La registrazione è kind host: validazione esplicita, non schema wire inferito. Test candidato con client JS reale, fetch Node, PHP e SQLite: persistenza, rollback, accesso privato, riavvio e confronto CLI. Nessuna GUI nuova o deploy produttivo. Prossimo passo: GUI checked sullo stesso endpoint."
   ]},
   Section: {id: "relational-gui", heading: "Applicazione relazionale — GUI checked", blocks: [
     Paragraph: "PR #344 verificata: cinque workflow verdi. Il descriptor RPC ora può includere un progetto client JS checked e asset pubblici espliciti. Client.mira dichiara Model, Message, Effect, Change e View (Model). Riusa il renderer e il runtime RPC; il bridge valida e normalizza risultati eterogenei, non introduce un secondo framework.",
     Paragraph: "La GUI gestisce allievi, lezioni, iscrizione atomica, pagamento e cancellazione, con riepiloghi relazionali. Dopo scrittura ricarica la vista; dopo errore di rete sospende mutazioni fino a lettura riuscita. Limite 100 righe visibili, no paginazione. Test candidato in Chromium reale, PHP e SQLite, screenshot e rollback. Nessuna autenticazione o deploy produttivo.",
-    Code: "npm run build:studio\nnode scripts/build-rpc-project.mjs examples/relational-lessons/rpc.project.json dist/relational-rpc\nphp -S 127.0.0.1:8080 -t dist/relational-rpc/public",
+    Code: "npm run build:studio\nnode scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-rpc\nphp -S 127.0.0.1:8080 -t dist/relational-rpc/public",
     Paragraph: "Il prossimo passo è verificare la guida da progetto nuovo e consolidare il percorso, non aggiungere tipi SQL o effetti generali senza un bisogno applicativo."
   ]},
   Section: {id: "rpc-table-profile", heading: "Mira-first — bootstrap GUI riusabile", blocks: [
@@ -69,6 +69,12 @@ document ([Doc Block]) = [
     Paragraph: "PR #346 verificata, cinque workflow verdi. Protocol.mira dichiara una volta azioni, handler, arità e colonne. La build verifica le firme del record App / result con il checker esistente, genera configurazione pubblica senza handler e contratto privato per CLI e RPC. Non è inferenza degli effetti.",
     Code: "{action: \"enroll\", handler: \"enroll\", arity: 4, columns: 0}\n{action: \"totals\", handler: \"totals\", arity: 0, columns: 5}",
     Paragraph: "columns 0 indica una scrittura con Result Number, altrimenti una lettura con Result di righe Text. Il runtime condiviso verifica arità, celle, chiavi, conteggi e codici prima del commit. Il browser conserva i suoi controlli. CLI richiede ora il bundle con contratto privato generato. Tre JSON di progetto, catalogo SQL ed endpoint PHP restano; nessun JSON di contratto scritto a mano. Candidata da validare in CI. Prossimo passo: configurazione Project.mira."
+  ]},
+  Section: {id: "application-project", heading: "Mira-first — Project.mira", blocks: [
+    Paragraph: "Un descrittore Mira letterale sostituisce i tre JSON del registro. Il profilo sqlite-rpc-table seleziona le dipendenze e il binding SQLite già presenti e usa gli stessi loader e assembler checked. Client.mira e App.mira invariati. Configurazioni JSON legacy ancora supportate.",
+    Code: "project = {format: 1, profile: \"sqlite-rpc-table\", client: \"Client.mira\", server: \"App.mira\", protocol: \"Protocol.mira\", services: \"services.mira\", schema: \"schema.sql\", application: \"application.php\", endpoint: \"rpc.php\"};",
+    Code: "node scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-rpc",
+    Paragraph: "Test candidato: parità byte per byte del bundle rispetto ai tre JSON originali e rifiuto di profili, campi, percorsi ed espressioni non validi. Il profilo non è una configurazione universale. PHP e SQL applicativi restano espliciti; prossimo passo bootstrap server."
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
