@@ -27,14 +27,17 @@ export function generateRpcClientModules(compiler,contract,effectSource){
   // A closed existential-like package specialized to the build's RPC registry.
   // Its variants are private; only the common application message type escapes.
   const commandTags={}, imports=[], declarations=[], variants=[], implementations=[];
+  const single=Object.keys(generated).length===1;
   for(const [capability,entry] of Object.entries(generated)){
     const title=capability[0].toUpperCase()+capability.slice(1);
     const tag='Packed'+title, typed='Reply Command ('+title+' Parameters, '+title+' Reply, Message)';
     commandTags[tag]=capability;
     imports.push('import '+entry.module+' { '+title+' Parameters; '+title+' Reply; };');
     declarations.push('pack '+capability+' command (Message): :: ('+typed+') -> Cmd (Message);');
-    variants.push(tag+' ('+typed+')');
-    implementations.push('pack '+capability+' command: command = '+tag+': command;');
+    // Mira's sum grammar requires at least two alternatives. A one-service
+    // registry uses the same opaque tagged representation as a named record.
+    variants.push(single?'{tag: Text, value: '+typed+'}':tag+' ('+typed+')');
+    implementations.push('pack '+capability+' command: command = '+(single?'{tag: "'+tag+'", value: command}':tag+': command')+';');
   }
   const commandSource=variants.length?
     ['module Services / Rpc Commands;','interface','Cmd (Message);',...declarations,
@@ -69,11 +72,12 @@ export function generateRpcClientModules(compiler,contract,effectSource){
     const checked=compiler.interfaces(commandSource,null,modulesJson);
     if(!checked.ok)throw Error('RPC Cmd: '+checked.message);
     const surface=JSON.parse(checked.output).interfaces.find(x=>x.module==='Services / Rpc Commands')?.surface;
-    assert.ok(surface?.types.some(t=>t.name==='Cmd'&&t.arity===1),'Missing opaque Cmd');
+    assert.ok(surface?.types.some(t=>t.name==='Cmd'),'Missing opaque Cmd');
     for(const capability of Object.values(commandTags)){
       const signature=surface.symbols.find(s=>s.name==='pack '+capability+' command:')?.schema;
       assert.equal(signature?.result.kind,'Opaque');
       assert.equal(signature.result.name,'Services / Rpc Commands / Cmd');
+      assert.equal(signature.result.arguments?.length,1);
     }
   }
   return {modules:modulesJson,generated,commandSource,commandTags};
