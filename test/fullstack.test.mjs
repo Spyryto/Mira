@@ -11,6 +11,7 @@ import {generateRpcContract} from '../scripts/rpc-contract.mjs';
 import {buildQuoteClient} from '../scripts/quote-client.mjs';
 import {miraDataType} from '../scripts/data-schema.mjs';
 import {generateRpcClientModules} from '../scripts/rpc-client-modules.mjs';
+import {commandRequirements} from '../scripts/command-requirements.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -64,6 +65,7 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   assert.match(d.typesSource,/rpc quote request: with: :: \(Number, Quote Parameters\) -> Effect \(Quote Parameters\);/);
   assert.equal(JSON.parse(d.modules)['Services / Quote Types'],d.typesSource);
   assert.deepEqual(p.defaultRequest(),expected[0]);
+  assert.deepEqual(d.requirements,{version:1,scope:'retained-generated-command-constructors',required:['quote'],unused:[],tags:{PackedQuote:'quote'}});
   const packedGui=p.guiCommand();
   assert.equal(d.commandTags[packedGui.tag],'quote');
   const gui=packedGui.value;
@@ -118,6 +120,42 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
   assert.match(data.commandSource,/Cmd \(Message\);/);
   assert.throws(()=>generateRpcClientModules(compiler,contract,effects,[...additional,{...additional[1],capability:'other',source:additional[1].source+'\n# conflicting source'}]),/Conflicting command module/);
   assert.deepEqual(data,generateRpcClientModules(compiler,contract,effects,additional));
+
+  // A program using HTTP and Storage, despite the available RPC registry.
+  // Importing a packer is not the same thing as retaining its implementation.
+  const selectedSource='module App; interface result; '+
+    'import Services / Rpc Commands { Cmd; pack quote command: ; pack http_text command: ; pack storage_save command: ; }; '+
+    'import Services / Http Command { http text command: on success: on failure: ; }; '+
+    'import Services / Storage Command { storage save command: with: on success: on failure: ; }; implementation\n'+
+    'result ([Cmd (Number)]) = [(pack http_text command: (http text command: 1, on success: {reply | reply ~ status}, on failure: {error | 0})), '+
+    '(pack storage_save command: (storage save command: 2, with: {key: "note", value: "x"}, on success: {reply | 1}, on failure: {error | 0}))];';
+  const indirectSource='module App; interface result; '+
+    'import Services / Rpc Commands { Cmd; pack quote command: ; }; '+
+    'import Services / Quote Types { rpc quote command: with: on success: on failure: ; }; implementation\n'+
+    'packer = (pack quote command: _); '+
+    'result (Cmd (Number)) = (rpc quote command: 1, with: {hours: 2}, on success: {reply | reply ~ total}, on failure: {error | 0}) >> packer;';
+  for(const target of ['js','php']){
+    const selected=compiler.compile(selectedSource,target,null,true,data.modules,true,true);
+    assert.equal(selected.ok,true,selected.message);
+    assert.deepEqual(commandRequirements(selected,data.commandTags),{
+      version:1,scope:'retained-generated-command-constructors',
+      required:['http_text','storage_save'],unused:['estimate','quote','storage_read'],
+      tags:{PackedHttp_text:'http_text',PackedStorage_save:'storage_save'}
+    });
+    const indirect=compiler.compile(indirectSource,target,null,true,data.modules,true,true);
+    assert.equal(indirect.ok,true,indirect.message);
+    assert.deepEqual(commandRequirements(indirect,data.commandTags).required,['quote']);
+    const empty=compiler.compile('module App; interface result; implementation result = 42;',target,null,true,data.modules,true,true);
+    assert.equal(empty.ok,true,empty.message);
+    assert.deepEqual(commandRequirements(empty,data.commandTags).required,[]);
+    const noLocations=compiler.compile(selectedSource,target,null,false,data.modules,true,true);
+    assert.equal(noLocations.ok,true,noLocations.message);
+    assert.throws(()=>commandRequirements(noLocations,data.commandTags),/need checked tree-shaken compilation with locations/);
+    const noPruning=compiler.compile(selectedSource,target,null,true,data.modules,true,false);
+    assert.equal(noPruning.ok,true,noPruning.message);
+    assert.throws(()=>commandRequirements(noPruning,data.commandTags),/need checked tree-shaken compilation with locations/);
+  }
+
   const source='module App; interface result; implementation\n'+
     'import Services / Quote Types { rpc quote request: with: ; rpc quote command: with: on success: on failure: ; Quote Reply; };\n'+
     'import Services / Estimate Types { rpc estimate request: with: ; Estimate Reply; };\n'+
@@ -178,8 +216,11 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
 
   // A real scheduler and real typed RPC adapter; only fetch and the renderer
   // are test doubles. Functions remain in the compiled application.
-  const executable=compiler.compile(batchSource,'js',null,false,data.modules,true,true);
+  const executable=compiler.compile(batchSource,'js',null,true,data.modules,true,true);
   assert.equal(executable.ok,true,executable.message);
+  const requirements=commandRequirements(executable,data.commandTags);
+  assert.deepEqual(requirements.required,['estimate','http_text','quote','storage_read','storage_save']);
+  assert.deepEqual(requirements.unused,[]);
   const program=new Function(executable.output+'\nreturn __miraModule_v_417070202F20657865637574696F6E;')();
   assert.deepEqual(program.packed.map(c=>c.tag),['PackedQuote','PackedEstimate']);
   assert.deepEqual(program.packed.map(c=>c.value.effect),[program.requests.quote,program.requests.estimate]);
@@ -211,7 +252,7 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
       getItem:key=>store.get(key)??null,
       setItem:(key,value)=>{if(failStorage)throw Error('quota');store.set(key,value);}
     },'batch'));
-    const create=optIn?(renderer,spec,adapters,onError)=>runtime.MiraEffects.createCommandApp(renderer,spec,adapters,onError,data.commandTags):runtime.MiraEffects.createApp;
+    const create=optIn?(renderer,spec,adapters,onError)=>runtime.MiraEffects.createCommandApp(renderer,spec,adapters,onError,requirements.tags):runtime.MiraEffects.createApp;
     const app=create(renderer,{
       initial:{started:false,events:program.initial},view:()=>null,
       update(state,message){
@@ -465,6 +506,10 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
   let php,chrome,cdp,profile;
   try {
     execFileSync('node',['scripts/build-fullstack.mjs',dir],{stdio:'inherit'});
+    assert.deepEqual(JSON.parse(readFileSync(join(dir,'private','command-requirements.json'),'utf8')).required,['quote']);
+    const bindings={};runInNewContext(readFileSync(join(dir,'public','rpc-bindings.js'),'utf8'),bindings);
+    assert.deepEqual(JSON.parse(JSON.stringify(bindings.MiraRpcCommandTags)),{PackedQuote:'quote'});
+    assert.deepEqual(JSON.parse(JSON.stringify(bindings.MiraRpcBindings)),{ledger:'ledger.command',quote:'ledger.quote'});
     const serverPort=await port();
     const origin='http://127.0.0.1:'+serverPort;
     const endpoint=origin+'/ledger.php';

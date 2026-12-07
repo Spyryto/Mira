@@ -32,7 +32,8 @@ const quote=buildQuoteClient(compiler,read('examples/fullstack/quote-client.mira
 for(const [capability,entry] of Object.entries(quote.generated))writeFileSync(resolve(priv,capability+'-types.mira'),entry.source);
 writeFileSync(resolve(pub,'quote-client-program.js'),'globalThis.MiraQuoteClientProgram = function(){\n'+quote.js+'\nreturn __miraModule_v_417070202F20726573756C74;\n};\n');
 if(quote.commandSource)writeFileSync(resolve(priv,'rpc-commands.mira'),quote.commandSource);
-writeFileSync(resolve(pub,'rpc-bindings.js'),contract.client+'globalThis.MiraRpcCommandTags = Object.freeze('+JSON.stringify(quote.commandTags)+');\n');
+writeFileSync(resolve(priv,'command-requirements.json'),JSON.stringify(quote.requirements,null,2)+'\n');
+writeFileSync(resolve(pub,'rpc-bindings.js'),contract.client+'globalThis.MiraRpcCommandTags = Object.freeze('+JSON.stringify(quote.requirements.tags)+');\n');
 writeFileSync(resolve(priv,'rpc-methods.php'),contract.server);
 writeFileSync(resolve(priv,'rpc-types.json'),contract.schemas);
 copyFileSync(resolve(root,'runtime/php/Rpc.php'),resolve(priv,'Rpc.php'));
