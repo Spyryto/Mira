@@ -1,0 +1,27 @@
+module Data / Database Outcome;
+interface
+Database Error :: InvalidStatement | InvalidParameters | InvalidResult | DatabaseFailure;
+Database Rows := [[Text]];
+rows outcome: :: ({values: Database Rows, error: Text}) -> Result (Database Rows, Database Error);
+affected outcome: :: ({values: [Number], error: Text}) -> Result (Number, Database Error);
+database error code: :: (Database Error) -> Text;
+import Data / Outcome { Result; };
+implementation
+import Data / Outcome { Ok: ; Err: ; };
+database error: code =
+  if (code == "invalid_statement") then InvalidStatement
+  else (if (code == "invalid_parameters") then InvalidParameters
+  else (if (code == "invalid_result") then InvalidResult else DatabaseFailure));
+database error code: error = match: error {
+  invalidStatement: {| "invalid_statement"},
+  invalidParameters: {| "invalid_parameters"},
+  invalidResult: {| "invalid_result"},
+  databaseFailure: {| "database_failure"}
+};
+rows outcome: envelope =
+  if (envelope ~ error == "") then (Ok: (envelope ~ values))
+  else (Err: (database error: (envelope ~ error)));
+affected outcome: envelope =
+  if (envelope ~ error == "") then
+    (fold: (envelope ~ values), with: {acc, item | Ok: item}, from: (Err: DatabaseFailure))
+  else (Err: (database error: (envelope ~ error)));

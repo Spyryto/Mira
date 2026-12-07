@@ -1,0 +1,10 @@
+module App;
+interface
+result;
+import Services / Database { query rows: with: ; execute statement: with: ; };
+implementation
+result = {
+  initialize: {snapshot | execute statement: "initialize", with: [snapshot]},
+  load: {| query rows: "load", with: []},
+  save: {snapshot | execute statement: "save", with: [snapshot]}
+};

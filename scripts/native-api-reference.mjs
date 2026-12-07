@@ -10,6 +10,8 @@ const legacy=[
  ['lib/gui-typed-styles.mira','GUI Styles','Tipi e refinement opzionali per gli stili GUI.','./type-lab.html']
 ];
 const notes={
+ 'Services / Database':['Database','Statement registrati, parametri Text, righe e Result; provider SQLite/PHP.','./design-notes.html'],
+ 'Data / Database Outcome':['Database','Tipi di esito DB e conversione dei risultati nativi.','./design-notes.html'],
  'Services / Text':['Text','Operazioni testuali; richiede un provider.','./host-module-lab.html'],
  'Services / Date':['Date','Date civili; richiede un provider.','./host-module-lab.html'],
  'Services / Date Safe':['Date','Operazioni fallibili su date civili; richiede un provider.','./host-module-lab.html'],
