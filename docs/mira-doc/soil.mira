@@ -226,6 +226,12 @@ document ([Doc Block]) = [
     Paragraph: "Il fixture verifica JS/PHP con due servizi usati su cinque disponibili, import non utilizzato, applicazione indiretta di un packer tramite funzione e programma senza Cmd. La build del preventivo produce private/command-requirements.json e pubblica soltanto i tag Cmd conservati; la registry RPC legacy resta completa.",
     Paragraph: "È una stima conservativa dei costruttori generati rimasti nel codice emesso, non inferenza generale degli effetti o prova di esecuzione. Le definizioni di entry e le inizializzazioni osservabili possono restare anche se non invocate. I descrittori legacy e le chiamate native arbitrarie non sono analizzati. Nessun cambiamento a compilatore, scheduler o autorizzazioni host, nessuna misura prestazionale."
   ]},
+  Section: {id: "command-adapter-selection", heading: "Selezione degli adapter durante la build", blocks: [
+    Paragraph: "selectCommandAdapters unisce le capability Cmd conservate e le dipendenze legacy dichiarate esplicitamente dall’host. Il catalogo di adapter è una configurazione fidata; una capability assente provoca errore. I file condivisi vengono deduplicati. Nessun caricamento deciso da stringhe del programma.",
+    Code: "{capabilities: [http_text, storage_save], files: [lib/http/http-host.js, lib/storage/storage-host.js]}",
+    Paragraph: "Il test compila un consumer HTTP/Storage e carica soltanto i due adapter selezionati oltre allo scheduler comune; MiraTypedData non viene caricato, nessun servizio RPC è registrato. Entrambi i comandi vengono eseguiti e producono messaggi; test anche su capability mancanti e deduplicazione.",
+    Paragraph: "La build full-stack scrive private/command-adapters.json, copia i file selezionati e genera MiraRpcClientBindings usato dal registro. Ledger rimane una dipendenza legacy esplicita, quote è dedotto. La registry RPC del server resta invariata. Il template HTML del registro rimane specifico dell’applicazione. Il catalogo è per build JS, non un sistema generale di packaging PHP o inferenza di tutti gli effetti. Nessuna modifica al compilatore o scheduler; nessuna misura prestazionale."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
