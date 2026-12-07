@@ -232,6 +232,11 @@ document ([Doc Block]) = [
     Paragraph: "Il test compila un consumer HTTP/Storage e carica soltanto i due adapter selezionati oltre allo scheduler comune; MiraTypedData non viene caricato, nessun servizio RPC è registrato. Entrambi i comandi vengono eseguiti e producono messaggi; test anche su capability mancanti e deduplicazione.",
     Paragraph: "La build full-stack scrive private/command-adapters.json, copia i file selezionati e genera MiraRpcClientBindings usato dal registro. Ledger rimane una dipendenza legacy esplicita, quote è dedotto. La registry RPC del server resta invariata. Il template HTML del registro rimane specifico dell’applicazione. Il catalogo è per build JS, non un sistema generale di packaging PHP o inferenza di tutti gli effetti. Nessuna modifica al compilatore o scheduler; nessuna misura prestazionale."
   ]},
+  Section: {id: "command-benchmark", heading: "Costo delle astrazioni Cmd", blocks: [
+    Paragraph: "Tre programmi checked generati dallo stesso compilatore e contratto quote: callback dirette, map reply command, map più Cmd opaco. Il benchmark confronta costruzione e invocazione di entrambe le callback, poi invocazione su valori già costruiti. Il risultato è consumato e verificato; i descrittori sono controllati. Byte emessi per variante e target.",
+    Paragraph: "JS e PHP: sette campioni e due warmup, ordine delle varianti alternato. PHP usa processi isolati per evitare collisioni delle dichiarazioni generate; ogni campione ha due warmup. JS misura anche un roundtrip dello scheduler reale con servizio immediato in memoria, senza rete, DOM o disco. Il dispatch comprende Promise, snapshot e ciclo di vita, non solo il costo del wrapper.",
+    Paragraph: "Il workflow full-stack pubblica dist/soil-commands-benchmark.json con campioni, mediane, versione runtime e revisione. Nessuna soglia temporale, nessuna ottimizzazione ancora applicata. Il benchmark è sintetico e non misura allocazioni o latenza reale; non dimostra zero-cost."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
