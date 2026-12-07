@@ -1434,6 +1434,60 @@ test('0.70.1 Studio compiles optimized virtual modules and reports actual remove
 });
 
 
+
+test('checked pruning reports retained host references including forwarding and sections',()=>{
+  const numberFunction={parameters:['Number'],result:'Number'};
+  const host=JSON.stringify({
+    values:['native base','shadowed'],
+    callables:['native tick','native dead','native init'],
+    selectors:['native add:to:'],
+    types:{'native base':'Number',shadowed:'Number','native tick':numberFunction,
+      'native dead':numberFunction,'native init':numberFunction,
+      'native add:to:':{parameters:['Number','Number'],result:'Number'}},
+    scopes:{'native tick':['Helpers']}
+  });
+  const modules=JSON.stringify({Helpers:'module Helpers; interface pass: ; unused: ; implementation pass: n = native tick n; unused: n = native dead n; initialized = native init 1;'});
+  const src='module App; interface result; import Helpers {pass: ; unused: ;}; implementation '+
+    'shadow: shadowed (Number) = shadowed; '+
+    'add = (native add: _, to: 2); '+
+    'result = [(pass: 3), (shadow: 4), native base, (5 >> add)];';
+  for(const target of ['js','php']){
+    const plain=bridge.compile(src,target,host,false,modules,true,false);
+    const checked=bridge.compile(src,target,host,false,modules,true,true);
+    assert.equal(plain.ok,true,plain.message);
+    assert.equal(checked.ok,true,checked.message);
+    assert.deepEqual(JSON.parse(JSON.stringify(checked.optimization.hostRequirements)),{
+      version:1,scope:'retained-resolved-host-references',
+      required:['native add:to:','native base','native init','native tick'],opaqueExterns:[]
+    });
+    assert.ok(Array.from(checked.optimization.removed).includes('Helpers / unused:'));
+    assert.equal(plain.optimization,undefined);
+    const pure=bridge.compile('result = 42;',target,host,false,null,true,true);
+    assert.equal(pure.ok,true,pure.message);
+    assert.deepEqual(Array.from(pure.optimization.hostRequirements.required),[]);
+    const denied=bridge.compile('module App; result = native tick 3;',target,host,false,modules,true,true);
+    assert.equal(denied.ok,false,'Report must not grant scoped host access');
+  }
+});
+
+test('Soil Storage reports target-specific host requirements without narrowing authorization',async()=>{
+  const {loadProject,buildProject}=await import('../scripts/project.mjs');
+  const project=loadProject(resolve(root,'examples/soil-storage/mira.project.json'));
+  const built=buildProject(bridge,project);
+  for(const [target,own,other] of [['js','soil raw','soil files'],['php','soil files','soil raw']]){
+    const report=built[target+'HostRequirements'];
+    assert.equal(report.scope,'retained-resolved-host-references');
+    assert.deepEqual(report.required.filter(n=>n.startsWith('soil ')),
+      [own+' read',own+' remove',own+' save:for:']);
+    assert.ok(!report.required.some(n=>n.startsWith(other)));
+    const full=JSON.parse(built.host);
+    assert.ok(full.callables.includes(other+' read'));
+    const direct=bridge.compile(project.source,target,built.host,false,built.modules,true,true,built[target+'Bindings']);
+    assert.equal(direct.ok,true,direct.message);
+    assert.equal(built[target],direct.output);
+  }
+});
+
 test('0.71 Module Explorer exposes real logical dependencies, typed contracts and forwarded identity',()=>{
   const modules=JSON.stringify({
     'Core':'module Core; interface Box (T); box (T): :: (T) -> Box (T); item (T): :: (Box (T)) -> T; implementation Box (T) :: {item: T}; box: x = {item: x}; item: b = b ~ item; secret = 42;',
@@ -2345,6 +2399,7 @@ test('0.90 standalone project and Studio build the same checked application',asy
     for(const target of ['js','php']){
       assert.equal(readFileSync(resolve(dir,'program.'+target),'utf8'),built[target]);
       assert.deepEqual(JSON.parse(readFileSync(resolve(dir,'bindings-'+target+'.json'),'utf8')),JSON.parse(built[target+'Bindings']));
+      assert.deepEqual(JSON.parse(readFileSync(resolve(dir,'host-requirements-'+target+'.json'),'utf8')),built[target+'HostRequirements']);
     }
     assert.deepEqual(JSON.parse(readFileSync(resolve(dir,'host.json'),'utf8')),JSON.parse(built.host));
     assert.deepEqual(JSON.parse(readFileSync(resolve(dir,'decoder.json'),'utf8')),built.decoder);

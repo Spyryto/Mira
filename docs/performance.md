@@ -172,3 +172,7 @@ Decisione: mantenere Cmd opaco, fondere esplicitamente le due proiezioni pure de
 | PackedFused | 100 | 7704 | 48 | 3708 | 10037 | 2670 | 2979 |
 
 Decisione: mantenere la fusione esplicita e non aggiungere una riscrittura generale del compilatore. Esperimento successivo: `packedCaptured` compila lo stesso sorgente di `packedFused` con una variante di Data / Effects che cattura separatamente le callback. La libreria effettiva non cambia. Si verificano anche byte e parità JS/PHP del preventivo reale. Non è una misura della memoria trattenuta o della latenza GUI; tempi nuovi da verificare in CI. L'equivalenza presuppone record checked Mira immutabili, non oggetti host mutabili.
+
+### Cattura diretta verificata (#336)
+
+[Report CI](https://github.com/Spyryto/Mira/actions/runs/47809618286/artifacts/16056020100), revisione `a0501ed5b424836000f60ae93d58d2846e666b01`, Intel Xeon Platinum 8370C, Node 22.23.5, PHP 8.3.37. Mediane in ns, Fused/Captured: costruzione + callback JS 154/153, PHP 8499/8610; sole callback JS 51/27, PHP 3870/2795; roundtrip JS 12885/12934. Preventivo reale: parità semantica, byte JS 5712/5794, PHP 7331/7405. Manteniamo il mapper di produzione: invocazione ripetuta più veloce non implica beneficio per il ciclo completo. Nessuna misura di memoria. Il nuovo report dei riferimenti host riusa Dependencies e riguarda il tooling, non cambia l'emissione; costo ancora da misurare.
