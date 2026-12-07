@@ -42,6 +42,13 @@ document ([Doc Block]) = [
     Code: "query rows: \"load\", with: []\nexecute statement: \"save\", with: [snapshot]",
     Paragraph: "Il registro full-stack compila ora il modulo Database.mira checked con buildProject. Le tre operazioni usano il provider; il controllo revisioni e BEGIN IMMEDIATE/COMMIT/ROLLBACK rimangono in PHP. Il formato SQLite non cambia. Righe vuote sono un successo; NULL e numeri non sono automaticamente convertiti. Errori nominali e limiti espliciti. Test candidato: SQLite relazionale, parametri con caratteri SQL e Unicode, errori, rollback e sentinella GUI. Nessuna prova prestazionale ancora."
   ]},
+  Section: {id: "relational-lessons", heading: "Database — registro relazionale", blocks: [
+    Paragraph: "PR #342 verificata, cinque workflow verdi. Il secondo consumer usa due tabelle SQLite STRICT: students e lessons, chiave esterna e indice. JOIN e LEFT JOIN aggregano lezioni e minuti anche per allievi senza lezioni. Nessuno snapshot JSON, nessuna nuova API.",
+    Code: "enroll: student, named: name, lesson: lesson, minutes: minutes =\n  match: (add student: student, named: name) {\n    ok: {count | add lesson: lesson, for: student, minutes: minutes},\n    err: {issue | Err: issue}\n  };",
+    Paragraph: "Il programma checked decide la composizione di Result; l'host delimita una transazione e fa rollback anche su Err, non soltanto su eccezioni. Il test candidato invoca PHP in processi distinti sullo stesso file, prova JOIN, aggregazioni, vincoli e rollback dopo la prima INSERT. Per ora CLI: nessun endpoint pubblico o GUI aggiuntiva. Le colonne numeriche restano INTEGER nel database e diventano Text solo con CAST esplicito.",
+    Code: "npm run build:project -- examples/relational-lessons/mira.project.json dist/relational-lessons\nphp examples/relational-lessons/run.php dist/relational-lessons/program.php dist/relational-lessons/demo.sqlite totals",
+    Paragraph: "Vedi examples/relational-lessons/README.md per le istruzioni complete. La candidata non è ancora verificata in CI. Il prossimo passo è riusare il percorso checked per remoting e assemblaggio applicativo, senza ORM."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
