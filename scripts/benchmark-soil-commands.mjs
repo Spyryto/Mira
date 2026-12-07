@@ -14,22 +14,28 @@ const ctx={};runInNewContext(read('dist/studio/compiler.js'),ctx);
 const compiler=ctx.MiraStudioCompiler;
 const contract=generateRpcContract(compiler,read('examples/fullstack/services.mira'),read('examples/fullstack/ledger-server.mira'));
 const data=generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira'));
-const variants=['direct','mapped','packed'],warmups=2,samples=7,iterations=100000,dispatchIterations=1500;
+const variants=['direct','mapped','packed','packedTwice','packedFused'],warmups=2,samples=7,iterations=100000,dispatchIterations=1500;
 const binding='__miraModule_v_417070202F20726573756C74';
 const header='module App; interface result; import Data / Effects {map reply command: using: ;}; import Services / Quote Types {rpc quote command: with: on success: on failure: ;}; import Services / Rpc Commands {pack quote command: ;}; implementation\n';
 const direct='make: hours = rpc quote command: 1, with: {hours: hours}, on success: {reply | reply ~ total + 1}, on failure: {error | 1};';
 const mapped='make: hours = () >> {| command = rpc quote command: 1, with: {hours: hours}, on success: {reply | reply ~ total}, on failure: {error | 0}; map reply command: command, using: {n | n + 1}};';
 const packed=mapped+'\npack: hours = pack quote command: (make: hours);';
+const original='command = rpc quote command: 1, with: {hours: hours}, on success: {reply | reply ~ total}, on failure: {error | 0};';
+const twice='make: hours = () >> {| '+original+' intermediate = map reply command: command, using: {n | n + 2}; map reply command: intermediate, using: {n | n - 1}};';
+const fused='make: hours = () >> {| '+original+' map reply command: command, using: {n | (n + 2) - 1}};';
+const packResult='\npack: hours = pack quote command: (make: hours);\nresult = {build: (pack: _)};';
 const sources={
   direct:header+direct+'\nresult = {build: (make: _)};',
   mapped:header+mapped+'\nresult = {build: (make: _)};',
-  packed:header+packed+'\nresult = {build: (pack: _)};'
+  packed:header+packed+'\nresult = {build: (pack: _)};',
+  packedTwice:header+twice+packResult,
+  packedFused:header+fused+packResult
 };
 const temp=mkdtempSync(resolve(tmpdir(),'soil-command-'));
 const summary=values=>({medianNs:Math.round([...values].sort((a,b)=>a-b)[Math.floor(values.length/2)]),samplesNs:values});
 const order=i=>i%2?[...variants].reverse():variants;
 const report={schemaVersion:1,scope:'Checked command construction and callback invocation, plus separate JS scheduler roundtrip; no network, disk, DOM or timing thresholds',environment:{node:process.version,platform:platform(),arch:arch(),cpu:cpus()[0]?.model??null,revision:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null},warmups,samples,iterations,dispatchIterations,generatedBytes:{},targets:{js:{},php:{}}};
-const unwrap=(kind,value)=>kind==='packed'?value.value:value;
+const unwrap=(kind,value)=>kind.startsWith('packed')?value.value:value;
 const reply={hours:2,total:60};
 const expected=iterations*62;
 try{

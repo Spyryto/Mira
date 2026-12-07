@@ -146,3 +146,15 @@ La condivisione del validatore elimina dipendenze architetturali, non il lavoro 
 ## Soil Commands
 
 `node scripts/benchmark-soil-commands.mjs` dopo `npm run build:studio`: confronto checked direct/mapped/packed, byte JS/PHP, costruzione con entrambe le callback, sole callback pre-costruite e roundtrip scheduler JS in memoria. Sette campioni con warmup, checksum e parità semantica; processi PHP separati per dichiarazioni canoniche. Report `dist/soil-commands-benchmark.json` nel workflow full-stack. Nessuna soglia di tempo o promessa zero-cost; non misura allocazioni, I/O o DOM. Risultati da verificare in CI.
+
+### Primo run verificato (#334)
+
+[Report CI](https://github.com/Spyryto/Mira/actions/runs/47796701099/artifacts/16049842107), run 47796701099, revisione di merge CI `ae7e758591b18930eab06aab7b73c454b73f8d73`, Node 22.23.5 / PHP 8.3.37, AMD EPYC 7763. Mediane di sette campioni.
+
+| Variante | JS costruzione + callback (ns) | PHP costruzione + callback (ns) | JS callback (ns) | PHP callback (ns) | JS roundtrip (ns) | Byte JS | Byte PHP |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Direct | 51 | 4102 | 24 | 1521 | 11851 | 1262 | 1383 |
+| Mapped | 110 | 8389 | 54 | 4293 | 11969 | 2269 | 2519 |
+| Packed | 108 | 9043 | 54 | 4271 | 12567 | 2664 | 2973 |
+
+Decisione: mantenere Cmd opaco, fondere esplicitamente le due proiezioni pure del consumer quote. Il benchmark aggiunge packedTwice e packedFused, con due operazioni aritmetiche identiche e stesso wrapper. Nessuna riscrittura automatica del compilatore. Misure nuove da verificare; i risultati storici non sono soglie o garanzie di prestazioni.

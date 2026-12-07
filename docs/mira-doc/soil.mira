@@ -237,6 +237,13 @@ document ([Doc Block]) = [
     Paragraph: "JS e PHP: sette campioni e due warmup, ordine delle varianti alternato. PHP usa processi isolati per evitare collisioni delle dichiarazioni generate; ogni campione ha due warmup. JS misura anche un roundtrip dello scheduler reale con servizio immediato in memoria, senza rete, DOM o disco. Il dispatch comprende Promise, snapshot e ciclo di vita, non solo il costo del wrapper.",
     Paragraph: "Il workflow full-stack pubblica dist/soil-commands-benchmark.json con campioni, mediane, versione runtime e revisione. Nessuna soglia temporale, nessuna ottimizzazione ancora applicata. Il benchmark è sintetico e non misura allocazioni o latenza reale; non dimostra zero-cost."
   ]},
+  Section: {id: "command-map-fusion", heading: "Misure iniziali e fusione dei mapper", blocks: [
+    Paragraph: "Run full-stack 47796701099 della PR #334, quattro workflow avviati e verdi. Node 22.23.5, PHP 8.3.37, AMD EPYC 7763, sette campioni. Mediane ns costruzione e due callback Direct/Mapped/Packed: JS 51/110/108, PHP 4102/8389/9043. Solo callback: JS 24/54/54, PHP 1521/4293/4271. Roundtrip scheduler JS 11851/11969/12567 ns. Byte JS 1262/2269/2664, PHP 1383/2519/2973.",
+    Paragraph: "Il packaging è relativamente contenuto, mentre map reply command introduce un costo visibile soprattutto su PHP. Nel microbenchmark completo JS Packed costa circa il 6 percento in più di Direct; non è una stima della latenza di rete. Conserviamo Cmd opaco e lo scheduler.",
+    Paragraph: "Il preventivo reale componeva due map reply command per la GUI. Ora un singolo mapper chiama quote completed e proietta il record nel messaggio GUI. Il comando completion originale rimane per le API pubbliche success/failure. Confronto semantico col sorgente precedente su JS/PHP, incluse risposte ed errori. Nessun cambiamento ai tipi, ai descriptor o al runtime.",
+    Code: "gui command = map reply command: default command, using: {message | event = quote completed: message; {type: \"quote completed\", status: (event ~ status), total: (event ~ total)}};",
+    Paragraph: "Il benchmark conserva le tre varianti originali e aggiunge packedTwice e packedFused: stesso calcolo in due mapper o in un unico mapper. Non si introduce una riscrittura generale del compilatore; la fusione è esplicita e valida per queste trasformazioni pure. I nuovi tempi devono ancora essere misurati."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
