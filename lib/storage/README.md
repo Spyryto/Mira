@@ -76,3 +76,7 @@ l'adapter Text, non cambia i binding dei consumer. Risultato promettente,
 non garanzia di vantaggio universale. La policy scalare resta un esperimento
 non predefinito. [Preview verificata](https://spyryto.github.io/Mira-Preview/revisions/pr-305/619f26922dc97a2bbfd30d054e9f02881e9b67d7-47573655766/docs/soil/).
 
+
+## Storage commands
+
+Services / Storage Command adds checked read/save descriptors with typed callbacks. The optional MiraStorageHost.commandServices adapter delegates to the existing validated browser operations. Read uses the existing zero/one list ABI; no change to Storage Safe or Soil providers. A mixed RPC/HTTP/Storage integration fixture uses a Map-backed storage double. The batch is not a transaction and does not guarantee completion ordering; stop suppresses late replies, not completed writes. Pure command types compile for JS/PHP; only the browser command adapter is supplied in this increment.

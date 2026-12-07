@@ -29,9 +29,15 @@ export function generateRpcClientModules(compiler,contract,effectSource,addition
     const title=capability[0].toUpperCase()+capability.slice(1);
     return {capability,module:entry.module,parameters:title+' Parameters',reply:title+' Reply'};
   });
+  const addedModules=new Map();
   for(const entry of additional){
-    if(Object.hasOwn(modules,entry.module))throw Error('Duplicate command module '+entry.module);
-    modules[entry.module]=entry.source;
+    if(Object.hasOwn(modules,entry.module)){
+      if(!addedModules.has(entry.module)||addedModules.get(entry.module)!==entry.source)
+        throw Error('Conflicting command module '+entry.module);
+    }else{
+      modules[entry.module]=entry.source;
+      addedModules.set(entry.module,entry.source);
+    }
     entries.push(entry);
   }
   const {commandSource,commandTags}=generateCommandModule(compiler,modules,entries);

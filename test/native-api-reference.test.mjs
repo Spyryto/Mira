@@ -33,6 +33,10 @@ test('native API indexes actual contracts and legacy libraries',()=>{
  assert.equal(http.category,'HTTP');
  assert.ok(http.types.some(t=>t.name==='Http Failure'));
  assert.deepEqual(http.symbols.filter(s=>s.kind==='selector').map(s=>s.name).sort(),['HttpStatus:','body from response:','http outcome from:','http failure from:','http failure code:'].sort());
+ const storage=groups.find(x=>x.name==='Services / Storage Command');
+ assert.equal(storage.category,'Storage');
+ assert.deepEqual(storage.types.map(t=>t.name).sort(),['Storage Read Parameters','Storage Read Reply','Storage Save Parameters','Storage Save Reply']);
+ assert.deepEqual(storage.symbols.map(s=>s.name).sort(),['storage read command:key:on success:on failure:','storage save command:with:on success:on failure:']);
  const effects=groups.find(x=>x.name==='Data / Effects');
  assert.equal(effects.category,'Effects');
  assert.deepEqual(effects.types.map(t=>t.name).sort(),['Change','Effect','Reply Command']);
