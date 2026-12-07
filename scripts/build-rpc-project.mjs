@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {loadProject,loadProjectConfig,buildProject} from './project.mjs';
 import {readApplicationProject} from './application-project.mjs';
 import {generateRpcContract,readLiteralDeclaration} from './rpc-contract.mjs';
-import {compileTableProtocol,parameterizedTableReads,tableClientSource,tablePage} from './rpc-table-profile.mjs';
+import {compileTableProtocol,parameterizedTableReads,tableClientSource,tableCommandSource,tablePage} from './rpc-table-profile.mjs';
 import {compileSQLiteTable} from './sqlite-table-profile.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -76,7 +76,7 @@ export function assembleRpcProject(compiler,filename,destination){
       // Both file imports are explicitly selected by the client. Generate only
       // from the same validated projection used for the browser bootstrap.
       parameterizedReads=parameterizedTableReads(protocol);
-      for(const name of [transitionModule,'sdk/rpc-table-protocol.mira'])
+      for(const name of [transitionModule,'sdk/rpc-table-protocol.mira','sdk/rpc-table-commands.mira'])
         if(Object.hasOwn(project.modules,name))throw Error('Reserved RPC table module '+name);
       // Let the compiler resolve imports, including unused/transitive imports.
       // Custom clients with parameterized reads keep the metadata module and
@@ -84,6 +84,8 @@ export function assembleRpcProject(compiler,filename,destination){
       if(!parameterizedReads.length)
         project.modules[transitionModule]=readFileSync(join(root,transitionModule),'utf8');
       project.modules['sdk/rpc-table-protocol.mira']=tableClientSource(protocol);
+      const commands=tableCommandSource(protocol);
+      if(commands!==null)project.modules['sdk/rpc-table-commands.mira']=commands;
     }
     let compiled;
     try{compiled=buildProject(compiler,project);}

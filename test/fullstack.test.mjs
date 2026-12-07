@@ -18,7 +18,7 @@ import {loadProject,loadProjectConfig,buildProject} from '../scripts/project.mjs
 import {readApplicationProject} from '../scripts/application-project.mjs';
 import {compileSQLiteTable} from '../scripts/sqlite-table-profile.mjs';
 import {assembleRpcProject} from '../scripts/build-rpc-project.mjs';
-import {readTableProtocol,compileTableProtocol,parameterizedTableReads,tableClientSource,tablePage} from '../scripts/rpc-table-profile.mjs';
+import {readTableProtocol,compileTableProtocol,parameterizedTableReads,tableClientSource,tableCommandSource,tablePage} from '../scripts/rpc-table-profile.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -1255,16 +1255,20 @@ test('shared RPC table transition preserves both application models and baseline
       const project=loadProjectConfig(root,readApplicationProject(compiler,descriptor).client.project);
       const start=project.source.indexOf('transition: model (Model)');
       const end=project.source.indexOf('display row:');
-      assert.ok(start>=0&&end>start);
+      const initial=project.source.indexOf('initial (Model)');
+      const historicalViews={"inventory":"display row: item (Display Row) -> View (Model) =\n  row: (collect: (item ~ cells), with: {cell | text: cell});\n\nview: model (Model) -> View (Model) = () >> {|\n  idle = if (model ~ busy) then false else true;\n  editable = idle AND (model ~ ready);\n  column: [\n    title: \"Inventario\",\n    text: (model ~ status),\n    text: (model ~ notice),\n    row: [\n      button: \"Articoli\", enabled: idle, on click: {| send ({action: \"items\", arguments: []})},\n      button: \"Movimenti\", enabled: idle, on click: {| send ({action: \"movements\", arguments: []})}\n    ],\n    title: (if (model ~ screen == \"items\") then \"Codice · Nome · Giacenza\" else \"Movimento · Articolo · Nome · Variazione\"),\n    column: (each: (model ~ rows), identified by: (_ ~ key), view: (display row: _)),\n    title: \"Nuovo articolo\",\n    text input: \"Codice articolo\", value: (model ~ item), update: {old, entered | update: old, with: {item: entered}},\n    text input: \"Nome articolo\", value: (model ~ name), update: {old, entered | update: old, with: {name: entered}},\n    button: \"Registra articolo\", enabled: editable, on click: {| send ({action: \"register\", arguments: [(model ~ item), (model ~ name)]})},\n    title: \"Carico e scarico\",\n    text: \"Quantità positiva per il carico, negativa per lo scarico.\",\n    text input: \"Codice movimento\", value: (model ~ movement), update: {old, entered | update: old, with: {movement: entered}},\n    text input: \"Variazione\", value: (model ~ delta), update: {old, entered | update: old, with: {delta: entered}},\n    button: \"Registra movimento\", enabled: editable, on click: {| send ({action: \"move\", arguments: [(model ~ movement), (model ~ item), (model ~ delta)]})}\n  ]\n};\n","relational-lessons":"display row: item (Display Row) -> View (Model) =\n  styled: (row: (collect: (item ~ cells), with: {cell | text: cell})), with: [{gap: 12, padding: 8, wrap: \"wrap\", background: \"#eef4ff\", color: \"#172744\", radius: 8}];\n\nview: model (Model) -> View (Model) = () >> {|\n  idle = if (model ~ busy) then false else true;\n  editable = idle AND (model ~ ready);\n  column: [\n    title: \"Registro relazionale\",\n    text: (model ~ status),\n    text: (model ~ notice),\n    row: [\n      button: \"Allievi\", enabled: idle, on click: {| send ({action: \"students\", arguments: []})},\n      button: \"Lezioni\", enabled: idle, on click: {| send ({action: \"lessons\", arguments: []})},\n      button: \"Riepilogo\", enabled: idle, on click: {| send ({action: \"totals\", arguments: []})}\n    ],\n    title: (if (model ~ screen == \"students\") then \"Codice · Nome\" else (\n      if (model ~ screen == \"lessons\") then \"Lezione · Allievo · Minuti · Pagato (1/0)\" else \"Codice · Nome · Lezioni · Minuti · Non saldati\")),\n    column: (each: (model ~ rows), identified by: (_ ~ key), view: (display row: _)),\n    title: \"Gestione\",\n    text input: \"Codice allievo\", value: (model ~ student), update: {old, entered | update: old, with: {student: entered}},\n    text input: \"Nome allievo\", value: (model ~ name), update: {old, entered | update: old, with: {name: entered}},\n    text input: \"Codice lezione\", value: (model ~ lesson), update: {old, entered | update: old, with: {lesson: entered}},\n    text input: \"Minuti\", value: (model ~ minutes), update: {old, entered | update: old, with: {minutes: entered}},\n    button: \"Iscrivi con prima lezione\", enabled: editable, on click: {| send ({action: \"enroll\", arguments: [(model ~ student), (model ~ name), (model ~ lesson), (model ~ minutes)]})},\n    button: \"Aggiungi allievo\", enabled: editable, on click: {| send ({action: \"student\", arguments: [(model ~ student), (model ~ name)]})},\n    button: \"Aggiungi lezione\", enabled: editable, on click: {| send ({action: \"lesson\", arguments: [(model ~ lesson), (model ~ student), (model ~ minutes)]})},\n    button: \"Segna saldata\", enabled: editable, on click: {| send ({action: \"pay\", arguments: [(model ~ lesson)]})},\n    button: \"Rimuovi lezione\", enabled: editable, on click: {| send ({action: \"remove-lesson\", arguments: [(model ~ lesson)]})},\n    button: \"Rimuovi allievo\", enabled: editable, on click: {| send ({action: \"remove-student\", arguments: [(model ~ student)]})}\n  ]\n};\n"};
+      assert.ok(start>=0&&end>start&&initial>end);
       const historicalRead=app==='inventory'?'is read: action = (action == "items" OR action == "movements");\n':'is read: action = (action == "students" OR action == "lessons" OR action == "totals");\n';
-      project.source=(project.source.slice(0,start)+historicalRead+baseline.replace('service: "stock"','service: "'+service+'"')+project.source.slice(end))
+      project.source=(project.source.slice(0,start)+historicalRead+baseline.replace('service: "stock"','service: "'+service+'"')+historicalViews[app]+project.source.slice(initial))
         .replace('import "sdk/rpc-table-transition.mira";\n','')
+        .replace('import "sdk/rpc-table-commands.mira";\n','')
         .replace('import "sdk/rpc-table-protocol.mira";\n','')
         .replace('screen: rpc table initial','screen: "'+(app==='inventory'?'items':'totals')+'"');
       const invalid=loadProjectConfig(root,readApplicationProject(compiler,descriptor).client.project);
       invalid.modules['sdk/rpc-table-transition.mira']=readFileSync('sdk/rpc-table-transition.mira','utf8');
       const protocol=JSON.parse(readFileSync(join(bundle,'public','rpc-table-config.js'),'utf8').replace('globalThis.MiraRpcTableConfig = ','').trim().replace(/;$/,''));
       invalid.modules['sdk/rpc-table-protocol.mira']=tableClientSource(protocol);
+      invalid.modules['sdk/rpc-table-commands.mira']=tableCommandSource(protocol);
       invalid.source=invalid.source.replace('read with: (rpc table is read: _)','read with: {value | "not a Boolean"}');
       assert.ok(invalid.source.includes('not a Boolean'));
       assert.throws(()=>buildProject(compiler,invalid),/js:/i);
@@ -1346,6 +1350,7 @@ test('parameterized reads are valid in the table profile but cannot import the p
     edit('App.mira','movements: {| query rows: "movements", with: []}','movements: {item | query rows: "movements", with: [item]}');
     edit('Statements.mira','name: "movements", mode: "query", arity: 0','name: "movements", mode: "query", arity: 1');
     edit('Statements.mira','JOIN items i ON i.code=m.item_code ORDER BY m.code','JOIN items i ON i.code=m.item_code WHERE m.item_code=? ORDER BY m.code');
+    edit('Client.mira','send (rpc command movements)','send (rpc command movements: (model ~ item))');
     const manifest=join(app,'Project.mira');
     const server=buildProject(compiler,loadProjectConfig(app,readApplicationProject(compiler,manifest).project));
     const contract=compileTableProtocol(compiler,read('Protocol.mira'),{stock:'stock.command'},server);
@@ -1367,4 +1372,37 @@ test('parameterized reads are valid in the table profile but cannot import the p
     const config={};runInNewContext(readFileSync(join(allowed,'public','rpc-table-config.js'),'utf8'),config);
     assert.equal(config.MiraRpcTableConfig.arities.movements,1);
   }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('generated table commands have checked names, arities and Text parameters',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  // Include zero-argument reads, one/two/four-argument commands and
+  // distinct valid action names that could collide under naive normalization.
+  const protocol={arities:{items:0,register:2,enroll:4,'remove-lesson':1,'remove_lesson':1,'a-1':1,'a_h1':1}};
+  const generated=tableCommandSource(protocol);
+  assert.equal(tableCommandSource(protocol),generated);
+  assert.equal(tableCommandSource({reads:[{action:'legacy'}]}),null);
+  const modules=JSON.stringify({'sdk/rpc-table-commands.mira':generated});
+  const pre='import "sdk/rpc-table-commands.mira"; result = ';
+  const valid='[rpc command items, (rpc command register: "c", with: "name"), (rpc command enroll: "s", with: "n", argument3: "l", argument4: "60"), (rpc command remove lesson: "l"), (rpc command remove_ulesson: "l"), (rpc command a_h1: "x"), (rpc command a_uh1: "y")];';
+  const out=compiler.compile(pre+valid,'js',null,false,modules,true);
+  assert.equal(out.ok,true,out.message);
+  assert.deepEqual(JSON.parse(JSON.stringify(runInNewContext(out.output+'\nresult',{}))),[
+    {action:'items',arguments:[]},{action:'register',arguments:['c','name']},
+    {action:'enroll',arguments:['s','n','l','60']},{action:'remove-lesson',arguments:['l']},
+    {action:'remove_lesson',arguments:['l']},{action:'a-1',arguments:['x']},{action:'a_h1',arguments:['y']}
+  ]);
+  for(const bad of [
+    'rpc command missing;',
+    'rpc command register: "c";',
+    'rpc command register: "c", with: 7;',
+    'rpc command register: "c", with: "n", argument3: "extra";',
+    'rpc command items: "extra";'
+  ]){
+    const checked=compiler.compile(pre+bad,'js',null,false,modules,true);
+    assert.equal(checked.ok,false,bad);
+  }
+  const changed=tableCommandSource({arities:{renamed:2}});
+  assert.equal(compiler.compile(pre+'rpc command register: "c", with: "n";','js',null,false,JSON.stringify({'sdk/rpc-table-commands.mira':changed}),true).ok,false);
 });
