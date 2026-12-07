@@ -64,6 +64,15 @@ export function compileTableProtocol(compiler,source,bindings,server){
   return {client:{...client,arities},server:{version:1,commands,errors:p.errors}};
 }
 
+// Input is the validated public projection, never untrusted source text.
+// Emit ordinary Mira literals and comparisons; no runtime metadata lookup.
+export function tableClientSource(protocol){
+  const literal=value=>JSON.stringify(value);
+  return 'rpc table capability = '+literal(protocol.capability)+';\n'+
+    'rpc table initial = '+literal(protocol.initial)+';\n'+
+    'rpc table is read: action = ('+protocol.reads.map(r=>'action == '+literal(r.action)).join(' OR ')+');\n';
+}
+
 export function verifyTableHandlers(compiler,server,commands){
   const checked=compiler.check(server.source,server.host,server.modules,server.phpBindings);
   if(!checked.ok)fail('server check: '+checked.message);

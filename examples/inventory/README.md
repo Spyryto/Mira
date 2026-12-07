@@ -1,6 +1,6 @@
 # Inventario — seconda applicazione Mira-first
 
-Sette file sorgente (sei Mira, uno SQL), nessun PHP, JavaScript, JSON o HTML applicativo. Usa il profilo sqlite-rpc-table. Il client importa sdk/rpc-table-transition.mira, fornito dall'assembler del profilo: transizione pura comune al registro, con servizio e predicato di lettura espliciti. Model e View restano specifici. Nessuna modifica a compilatore, ABI, wire o runtime.
+Sette file sorgente (sei Mira, uno SQL), nessun PHP, JavaScript, JSON o HTML applicativo. Usa il profilo sqlite-rpc-table. Il client importa sdk/rpc-table-transition.mira, fornito dall'assembler del profilo: transizione pura comune al registro, con servizio e predicato di lettura espliciti, ricavati dal modulo Mira generato sdk/rpc-table-protocol.mira insieme alla schermata iniziale. Protocol.mira è l'unica dichiarazione di questi metadati; la GUI continua a specificare le proprie azioni. Model e View restano specifici. Nessuna modifica a compilatore, ABI, wire o runtime.
 
 ## Avvio dal root del repository
 
