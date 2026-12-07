@@ -63,6 +63,44 @@ test('checked database contract runs registered relational statements in actual 
   assert.deepEqual(JSON.parse(run.stdout),[ok([]),ok(1),ok([[attack]]),ok([]),err('database_failure'),err('invalid_statement'),err('invalid_statement'),err('invalid_parameters'),err('invalid_result'),ok(1),ok([[attack]])]);
 });
 
+
+test('relational lessons application persists joins, aggregates and atomic enrollment across PHP processes',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const built=buildProject(context.MiraStudioCompiler,loadProject(resolve('examples/relational-lessons/mira.project.json')));
+  const dir=mkdtempSync(join(tmpdir(),'mira-relational-'));
+  try{
+    const program=join(dir,'program.php'),db=join(dir,'lessons.sqlite');
+    writeFileSync(program,built.php);
+    function call(status,...args){
+      const p=spawnSync('php',[resolve('examples/relational-lessons/run.php'),program,db,...args],{encoding:'utf8',timeout:15000});
+      assert.equal(p.status,status,p.stderr+' '+p.stdout);
+      return JSON.parse(p.stdout);
+    }
+    const ok=value=>({tag:'Ok',value}),err={tag:'Err',code:'database_failure'};
+    assert.deepEqual(call(0,'students'),ok([]));
+    assert.deepEqual(call(0,'enroll','ada','Ada 🎸','l1','60'),ok(1));
+    assert.deepEqual(call(0,'lesson','l2','ada','45'),ok(1));
+    assert.deepEqual(call(0,'student','bea','Bea'),ok(1));
+    assert.deepEqual(call(0,'pay','l1'),ok(1));
+    assert.deepEqual(call(0,'lessons'),ok([['l1','Ada 🎸','60','1'],['l2','Ada 🎸','45','0']]));
+    assert.deepEqual(call(0,'totals'),ok([['ada','Ada 🎸','2','105','45'],['bea','Bea','0','0','0']]));
+    assert.deepEqual(call(1,'lesson','orphan','missing','30'),err);
+    assert.deepEqual(call(1,'lesson','invalid','ada','0'),err);
+    assert.deepEqual(call(1,'lesson','invalid','ada','1.5'),err);
+    assert.deepEqual(call(1,'remove-student','ada'),err);
+    // Duplicate lesson ID makes the second insert fail, after student insert succeeded.
+    assert.deepEqual(call(1,'enroll','rollback','Rollback','l1','30'),err);
+    assert.deepEqual(call(1,'enroll','badtime','Bad time','l3','601'),err);
+    assert.deepEqual(call(0,'students'),ok([['ada','Ada 🎸'],['bea','Bea']]));
+    assert.deepEqual(call(0,'remove-lesson','l2'),ok(1));
+    assert.deepEqual(call(0,'remove-lesson','l1'),ok(1));
+    assert.deepEqual(call(0,'remove-student','ada'),ok(1));
+    assert.deepEqual(call(0,'remove-student','missing'),ok(0));
+    assert.deepEqual(call(0,'totals'),ok([['bea','Bea','0','0','0']]));
+    assert.ok(existsSync(db));
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn, label) {
   let last;

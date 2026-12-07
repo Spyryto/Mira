@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS students (
+    code TEXT PRIMARY KEY NOT NULL CHECK(length(code) BETWEEN 1 AND 64),
+    name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 120)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS lessons (
+    code TEXT PRIMARY KEY NOT NULL CHECK(length(code) BETWEEN 1 AND 64),
+    student_code TEXT NOT NULL REFERENCES students(code) ON DELETE RESTRICT,
+    minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 600),
+    paid INTEGER NOT NULL DEFAULT 0 CHECK(paid IN (0,1))
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS lessons_student ON lessons(student_code);
