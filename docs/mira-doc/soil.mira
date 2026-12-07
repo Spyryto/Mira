@@ -46,7 +46,7 @@ document ([Doc Block]) = [
     Paragraph: "PR #342 verificata, cinque workflow verdi. Il secondo consumer usa due tabelle SQLite STRICT: students e lessons, chiave esterna e indice. JOIN e LEFT JOIN aggregano lezioni e minuti anche per allievi senza lezioni. Nessuno snapshot JSON, nessuna nuova API.",
     Code: "enroll: student, named: name, lesson: lesson, minutes: minutes =\n  match: (add student: student, named: name) {\n    ok: {count | add lesson: lesson, for: student, minutes: minutes},\n    err: {issue | Err: issue}\n  };",
     Paragraph: "Il programma checked decide la composizione di Result; l'host delimita una transazione e fa rollback anche su Err, non soltanto su eccezioni. Il test candidato invoca PHP in processi distinti sullo stesso file, prova JOIN, aggregazioni, vincoli e rollback dopo la prima INSERT. Per ora CLI: nessun endpoint pubblico o GUI aggiuntiva. Le colonne numeriche restano INTEGER nel database e diventano Text solo con CAST esplicito.",
-    Code: "npm run build:studio\nnode scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-lessons\nphp examples/relational-lessons/run.php dist/relational-lessons/private/program.php dist/relational-lessons/private/demo.sqlite totals",
+    Code: "npm run build:studio\nnode scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-lessons\nphp dist/relational-lessons/private/run.php dist/relational-lessons/private/demo.sqlite totals",
     Paragraph: "Vedi examples/relational-lessons/README.md per le istruzioni complete. La candidata non è ancora verificata in CI. Il prossimo passo è riusare il percorso checked per remoting e assemblaggio applicativo, senza ORM."
   ]},
   Section: {id: "relational-rpc", heading: "Remoting — progetto checked riusabile", blocks: [
@@ -75,6 +75,11 @@ document ([Doc Block]) = [
     Code: "project = {format: 1, profile: \"sqlite-rpc-table\", client: \"Client.mira\", server: \"App.mira\", protocol: \"Protocol.mira\", services: \"services.mira\", schema: \"schema.sql\", application: \"application.php\", endpoint: \"rpc.php\"};",
     Code: "node scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-rpc",
     Paragraph: "Test candidato: parità byte per byte del bundle rispetto ai tre JSON originali e rifiuto di profili, campi, percorsi ed espressioni non validi. Il profilo non è una configurazione universale. PHP e SQL applicativi restano espliciti; prossimo passo bootstrap server."
+  ]},
+  Section: {id: "sqlite-table-server", heading: "Mira-first — server SQLite generato", blocks: [
+    Paragraph: "PR #348 verificata, cinque workflow verdi. Il profilo sqlite-rpc-table può usare statements e database al posto di application ed endpoint. Statements.mira dichiara il catalogo SQL fidato. L'assembler genera la configurazione privata e copia endpoint, CLI e lifecycle condivisi dal SDK. Nessun PHP, JS, JSON o HTML applicativo scritto a mano per il registro.",
+    Code: "statements = [{name: \"students\", mode: \"query\", arity: 0, sql: \"SELECT code,name FROM students ORDER BY code\"}];",
+    Paragraph: "App e Client restano checked. PDO mantiene binding, foreign_keys, BEGIN IMMEDIATE e rollback su Err o eccezioni; query_only protegge le letture dopo lo schema. SQL fidato, nessuna inferenza degli effetti, schema wire generale o deploy produttivo. CLI ora in private/run.php; schema SQL resta esplicito. Legacy native e JSON conservati. Candidata da verificare in CI. Prossimo passo una seconda app indipendente e guida."
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."

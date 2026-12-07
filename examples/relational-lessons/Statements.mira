@@ -1,0 +1,18 @@
+statements = [
+  {name: "add_student", mode: "execute", arity: 2,
+    sql: "INSERT INTO students(code,name) VALUES (?,?)"},
+  {name: "add_lesson", mode: "execute", arity: 3,
+    sql: "INSERT INTO lessons(code,student_code,minutes) VALUES (?,?,?)"},
+  {name: "pay_lesson", mode: "execute", arity: 1,
+    sql: "UPDATE lessons SET paid=1 WHERE code=?"},
+  {name: "remove_lesson", mode: "execute", arity: 1,
+    sql: "DELETE FROM lessons WHERE code=?"},
+  {name: "remove_student", mode: "execute", arity: 1,
+    sql: "DELETE FROM students WHERE code=?"},
+  {name: "students", mode: "query", arity: 0,
+    sql: "SELECT code,name FROM students ORDER BY code"},
+  {name: "lessons", mode: "query", arity: 0,
+    sql: "SELECT l.code,s.name,CAST(l.minutes AS TEXT),CAST(l.paid AS TEXT) FROM lessons l JOIN students s ON s.code=l.student_code ORDER BY l.code"},
+  {name: "totals", mode: "query", arity: 0,
+    sql: "SELECT s.code,s.name,CAST(COUNT(l.code) AS TEXT),CAST(COALESCE(SUM(l.minutes),0) AS TEXT),CAST(COALESCE(SUM(CASE WHEN l.paid=0 THEN l.minutes ELSE 0 END),0) AS TEXT) FROM students s LEFT JOIN lessons l ON l.student_code=s.code GROUP BY s.code,s.name ORDER BY s.code"}
+];

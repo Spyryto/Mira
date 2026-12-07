@@ -11,6 +11,7 @@ import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
 import {loadProject,loadProjectConfig,buildProject} from '../scripts/project.mjs';
 import {readApplicationProject} from '../scripts/application-project.mjs';
+import {compileSQLiteTable} from '../scripts/sqlite-table-profile.mjs';
 import {assembleRpcProject} from '../scripts/build-rpc-project.mjs';
 import {readTableProtocol,compileTableProtocol,tablePage} from '../scripts/rpc-table-profile.mjs';
 
@@ -77,11 +78,16 @@ test('relational lessons application persists joins, aggregates and atomic enrol
     const program=join(bundle,'private','program.php'),db=join(dir,'lessons.sqlite');
     assert.equal(readFileSync(program,'utf8'),built.php);
     function call(status,...args){
-      const p=spawnSync('php',[resolve('examples/relational-lessons/run.php'),program,db,...args],{encoding:'utf8',timeout:15000});
+      const p=spawnSync('php',[join(bundle,'private','run.php'),db,...args],{encoding:'utf8',timeout:15000});
       assert.equal(p.status,status,p.stderr+' '+p.stdout);
       return JSON.parse(p.stdout);
     }
     const ok=value=>({tag:'Ok',value}),err={tag:'Err',code:'database_failure'};
+    assert.deepEqual(call(0,'students'),ok([]));
+    // Exercise the runtime read-only guard even with a misdeclared read handler.
+    const guarded=spawnSync('php',['-r',"require $argv[1].'/SQLiteTable.php';\nrequire $argv[1].'/program.php';\n$app=$__miraModule_v_417070202F20726573756C74;\n$__miraModule_v_417070202F20726573756C74['students']=static fn()=>$app['addStudent']('forbidden','Forbidden');\n$c=Mira\\SQLiteTable\\config();\n$t=Mira\\RpcTable\\contract($argv[1].'/rpc-table-contract.json');\necho json_encode(Mira\\SQLiteTable\\execute($c,$t,$argv[2],'students',[]),JSON_THROW_ON_ERROR);\n",join(bundle,'private'),db],{encoding:'utf8'});
+    assert.equal(guarded.status,0,guarded.stderr);
+    assert.deepEqual(JSON.parse(guarded.stdout),err);
     assert.deepEqual(call(0,'students'),ok([]));
     assert.deepEqual(call(0,'enroll','ada','Ada 🎸','l1','60'),ok(1));
     assert.deepEqual(call(0,'lesson','l2','ada','45'),ok(1));
@@ -150,12 +156,12 @@ test('checked relational application is packaged as a reusable RPC project and c
     await assert.rejects(remote({action:'students',arguments:[],extra:true},new AbortController().signal),/HTTP 400: invalid_parameters/);
     const unknown=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'phpinfo',params:[]})});
     assert.equal(unknown.status,404);
-    for(const path of ['/program.php','/schema.sql','/lessons.sqlite','/private/lessons.sqlite','/../private/program.php','/rpc-table-contract.json','/RpcTable.php'])
+    for(const path of ['/program.php','/schema.sql','/lessons.sqlite','/private/lessons.sqlite','/../private/program.php','/rpc-table-contract.json','/RpcTable.php','/sqlite-table.json','/SQLiteTable.php','/run.php'])
       assert.equal((await fetch(origin+path)).status,404);
     await stop(php);php=null;await start();
     assert.deepEqual(await call('lessons'),ok([['l1','Ada 🎸','60','1'],['l2','Ada 🎸','45','0']]));
     // CLI and RPC operate on the exact same application and database.
-    const cli=spawnSync('php',[resolve('examples/relational-lessons/run.php'),join(bundle,'private','program.php'),join(bundle,'private','lessons.sqlite'),'totals'],{encoding:'utf8'});
+    const cli=spawnSync('php',[join(bundle,'private','run.php'),join(bundle,'private','lessons.sqlite'),'totals'],{encoding:'utf8'});
     assert.equal(cli.status,0,cli.stderr);
     assert.deepEqual(JSON.parse(cli.stdout),await call('totals'));
     assert.deepEqual(await call('remove-lesson','l2'),ok(1));
@@ -220,7 +226,7 @@ test('shared table contract derives public and private projections and checks ex
 });
 
 
-test('Project.mira replaces three JSON descriptors without changing assembled bytes',()=>{
+test('Project.mira legacy native path and generated profile preserve checked assembly',()=>{
   const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
   const compiler=context.MiraStudioCompiler,app=resolve('examples/relational-lessons');
   const dir=mkdtempSync(join(tmpdir(),'mira-project-parity-'));
@@ -236,17 +242,43 @@ test('Project.mira replaces three JSON descriptors without changing assembled by
       for(const options of Object.values(p.targets))if(options.bindings)options.bindings=options.bindings.map(x=>resolve(app,x));
       writeFileSync(join(dir,name),JSON.stringify(p));
     }
+    // Retain the former native path as an independent compatibility fixture.
+    const legacyApp="<?php\ndeclare(strict_types=1);\n\n// Shared application boundary, independent of CLI or HTTP.\nfunction lessonCommand(array $contract, string $path, string $command, array $arguments): array {\n    if (!Mira\\RpcTable\\accepts($contract,$command,$arguments)) throw new InvalidArgumentException('invalid command');\n    $write = $contract['commands'][$command]['columns'] === 0;\n    $db = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);\n    $db->exec('PRAGMA foreign_keys = ON');\n    $db->exec('PRAGMA busy_timeout = 3000');\n    $db->exec(file_get_contents(__DIR__ . '/schema.sql'));\n    $GLOBALS['__miraHost'] = Mira\\Database\\statements($db, [\n        'add_student'=>['mode'=>'execute','arity'=>2,'sql'=>'INSERT INTO students(code,name) VALUES (?,?)'],\n        'add_lesson'=>['mode'=>'execute','arity'=>3,'sql'=>'INSERT INTO lessons(code,student_code,minutes) VALUES (?,?,?)'],\n        'pay_lesson'=>['mode'=>'execute','arity'=>1,'sql'=>'UPDATE lessons SET paid=1 WHERE code=?'],\n        'remove_lesson'=>['mode'=>'execute','arity'=>1,'sql'=>'DELETE FROM lessons WHERE code=?'],\n        'remove_student'=>['mode'=>'execute','arity'=>1,'sql'=>'DELETE FROM students WHERE code=?'],\n        'students'=>['mode'=>'query','arity'=>0,'sql'=>'SELECT code,name FROM students ORDER BY code'],\n        'lessons'=>['mode'=>'query','arity'=>0,'sql'=>'SELECT l.code,s.name,CAST(l.minutes AS TEXT),CAST(l.paid AS TEXT) FROM lessons l JOIN students s ON s.code=l.student_code ORDER BY l.code'],\n        'totals'=>['mode'=>'query','arity'=>0,'sql'=>'SELECT s.code,s.name,CAST(COUNT(l.code) AS TEXT),CAST(COALESCE(SUM(l.minutes),0) AS TEXT),CAST(COALESCE(SUM(CASE WHEN l.paid=0 THEN l.minutes ELSE 0 END),0) AS TEXT) FROM students s LEFT JOIN lessons l ON l.student_code=s.code GROUP BY s.code,s.name ORDER BY s.code']\n    ]);\n    global $__miraModule_v_417070202F20726573756C74;\n    $app = $__miraModule_v_417070202F20726573756C74;\n    if ($write) $db->exec('BEGIN IMMEDIATE');\n    try {\n        $result = Mira\\RpcTable\\invoke($contract,$app,$command,$arguments);\n        $ok = $result['tag'] === 'Ok';\n        // Result errors are data, not exceptions: they too cause rollback.\n        if ($write) $db->exec($ok ? 'COMMIT' : 'ROLLBACK');\n    } catch (Throwable $e) {\n        if ($write) $db->exec('ROLLBACK');\n        throw $e;\n    }\n    return $result;\n}\n";
+    const legacyRpc="<?php\ndeclare(strict_types=1);\n// Local demo only. Never serve the private directory.\nrequire __DIR__ . '/../private/Rpc.php';\nrequire __DIR__ . '/../private/RpcTable.php';\nrequire __DIR__ . '/../private/database-host.php';\nrequire __DIR__ . '/../private/application.php';\nrequire __DIR__ . '/../private/program.php';\n\nfunction lessonsRpc(mixed $params): array {\n    $contract = Mira\\RpcTable\\contract(__DIR__ . '/../private/rpc-table-contract.json');\n    if (!is_array($params) || count($params) !== 2 ||\n        !array_key_exists('action',$params) || !array_key_exists('arguments',$params) ||\n        !Mira\\RpcTable\\accepts($contract,$params['action'],$params['arguments']))\n        throw new Mira\\Rpc\\Fault(400,'invalid_parameters');\n    return lessonCommand($contract,__DIR__ . '/../private/lessons.sqlite',$params['action'],$params['arguments']);\n}\nMira\\Rpc\\serve(require __DIR__ . '/../private/rpc-methods.php');\n";
+    const legacyServices="services = [\n  {capability: \"lessons\", method: \"lessons.command\", kind: \"host\", handler: \"lessonsRpc\"}\n];\n";
+    writeFileSync(join(dir,'application.php'),legacyApp);
+    writeFileSync(join(dir,'rpc.php'),legacyRpc);
+    writeFileSync(join(dir,'services.mira'),legacyServices);
+    const legacyProject="project = {\n  format: 1,\n  profile: \"sqlite-rpc-table\",\n  client: \"Client.mira\",\n  server: \"App.mira\",\n  protocol: \"Protocol.mira\",\n  services: \"services.mira\",\n  schema: \"schema.sql\",\n  application: \"application.php\",\n  endpoint: \"rpc.php\"\n};\n".replace('"Client.mira"',JSON.stringify(join(app,'Client.mira'))).replace('"App.mira"',JSON.stringify(join(app,'App.mira'))).replace('"Protocol.mira"',JSON.stringify(join(app,'Protocol.mira'))).replace('"schema.sql"',JSON.stringify(join(app,'schema.sql')));
+    writeFileSync(join(dir,'Legacy.mira'),legacyProject);
     const rpc=old['rpc.project.json'];
-    rpc.services=resolve(app,rpc.services);rpc.endpoint=resolve(app,rpc.endpoint);
+    rpc.services=join(dir,'services.mira');rpc.endpoint=join(dir,'rpc.php');
     rpc.client.protocol=resolve(app,rpc.client.protocol);
-    for(const name of Object.keys(rpc.privateFiles))rpc.privateFiles[name]=resolve(app,rpc.privateFiles[name]);
+    for(const name of Object.keys(rpc.privateFiles))rpc.privateFiles[name]=name==='application.php'?join(dir,name):resolve(app,rpc.privateFiles[name]);
     const oldPath=join(dir,'rpc.project.json');writeFileSync(oldPath,JSON.stringify(rpc));
     const a=join(dir,'mira'),b=join(dir,'json');
-    const first=assembleRpcProject(compiler,join(app,'Project.mira'),a);
+    const first=assembleRpcProject(compiler,join(dir,'Legacy.mira'),a);
     const second=assembleRpcProject(compiler,oldPath,b);
     assert.deepEqual(first,second);
     for(const folder of ['public','private'])for(const name of first[folder])
       assert.deepEqual(readFileSync(join(a,folder,name)),readFileSync(join(b,folder,name)),folder+'/'+name);
+    const generated=join(dir,'generated');
+    const current=assembleRpcProject(compiler,join(app,'Project.mira'),generated);
+    for(const name of ['program.php','rpc-table-contract.json','schema.sql','database-host.php'])
+      assert.deepEqual(readFileSync(join(a,'private',name)),readFileSync(join(generated,'private',name)),name);
+    for(const name of first.public.filter(name=>name!=='rpc.php'))
+      assert.deepEqual(readFileSync(join(a,'public',name)),readFileSync(join(generated,'public',name)),name);
+    assert.ok(current.private.includes('SQLiteTable.php')&&current.private.includes('run.php'));
+    assert.ok(!current.private.includes('application.php'));
+    const config=JSON.parse(readFileSync(join(generated,'private','sqlite-table.json'),'utf8'));
+    assert.equal(config.database,'lessons.sqlite');
+    assert.equal(Object.keys(config.statements).length,8);
+    const statements=readFileSync(join(app,'Statements.mira'),'utf8');
+    const dbSpec={database:'inventory.sqlite',statements:'Statements.mira'};
+    assert.equal(compileSQLiteTable(compiler,dbSpec,statements).statements.add_student.arity,2);
+    assert.throws(()=>compileSQLiteTable(compiler,{...dbSpec,database:'../outside.sqlite'},statements),/invalid database/);
+    assert.throws(()=>compileSQLiteTable(compiler,dbSpec,statements.replace('name: "add_lesson"','name: "add_student"')),/duplicate statement/);
+    assert.throws(()=>compileSQLiteTable(compiler,dbSpec,statements.replace('arity: 2','arity: 65')),/invalid or duplicate/);
     const source=readFileSync(join(app,'Project.mira'),'utf8');
     const bad=join(dir,'Bad.mira');
     for(const [value,pattern] of [
