@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {loadProject,loadProjectConfig,buildProject} from './project.mjs';
 import {readApplicationProject} from './application-project.mjs';
 import {generateRpcContract,readLiteralDeclaration} from './rpc-contract.mjs';
-import {compileTableProtocol,tableClientSource,tablePage} from './rpc-table-profile.mjs';
+import {compileTableProtocol,parameterizedTableReads,tableClientSource,tablePage} from './rpc-table-profile.mjs';
 import {compileSQLiteTable} from './sqlite-table-profile.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -62,7 +62,8 @@ export function assembleRpcProject(compiler,filename,destination){
       throw Error('Invalid RPC client descriptor');
     const project=load(client.project);
     if(Object.keys(project.targets).join(',')!=='js')throw Error('RPC client project requires only JS target');
-    let table=null;
+    let table=null,parameterizedReads=[];
+    const transitionModule='sdk/rpc-table-transition.mira';
     if(profile){
       const declarations=readLiteralDeclaration(compiler,servicesSource,'services');
       const bindings=Object.fromEntries(declarations.map(s=>[s.capability,s.method]));
@@ -74,15 +75,23 @@ export function assembleRpcProject(compiler,filename,destination){
         throw Error('SQLite table profile requires one shared table contract and miraTableRpc');
       // Both file imports are explicitly selected by the client. Generate only
       // from the same validated projection used for the browser bootstrap.
-      for(const [name,source] of [
-        ['sdk/rpc-table-transition.mira',readFileSync(join(root,'sdk/rpc-table-transition.mira'),'utf8')],
-        ['sdk/rpc-table-protocol.mira',tableClientSource(protocol)]
-      ]){
+      parameterizedReads=parameterizedTableReads(protocol);
+      for(const name of [transitionModule,'sdk/rpc-table-protocol.mira'])
         if(Object.hasOwn(project.modules,name))throw Error('Reserved RPC table module '+name);
-        project.modules[name]=source;
-      }
+      // Let the compiler resolve imports, including unused/transitive imports.
+      // Custom clients with parameterized reads keep the metadata module and
+      // their own transition; the zero-argument refresh helper is unavailable.
+      if(!parameterizedReads.length)
+        project.modules[transitionModule]=readFileSync(join(root,transitionModule),'utf8');
+      project.modules['sdk/rpc-table-protocol.mira']=tableClientSource(protocol);
     }
-    const compiled=buildProject(compiler,project);
+    let compiled;
+    try{compiled=buildProject(compiler,project);}
+    catch(error){
+      if(parameterizedReads.length&&String(error.message).includes('Module not found: '+transitionModule))
+        throw Error('RPC table profile: '+transitionModule+' requires parameterless reads; incompatible: '+parameterizedReads.join(', '));
+      throw error;
+    }
     pub.set('client-program.js','globalThis.MiraRpcClientProgram = function(__miraHost){\n'+compiled.js+'\n};\n');
     if(profile){
       const protocol=table.client;
