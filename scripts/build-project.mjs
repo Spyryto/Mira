@@ -28,6 +28,7 @@ try{
     if(data.validator)writeFileSync(join(destination,target==='js'?'validator.mjs':'validator.php'),target==='js'?data.validator.jsBundle:data.validator.phpBundle);
     writeFileSync(join(destination,'program.'+target),data[target]);
     writeFileSync(join(destination,'bindings-'+target+'.json'),data[target+'Bindings']+'\n');
+    if(data[target+'HostRequirements'])writeFileSync(join(destination,'host-requirements-'+target+'.json'),JSON.stringify(data[target+'HostRequirements'],null,2)+'\n');
   }
   console.log('Mira project built: '+destination);
 }catch(error){console.error(error.message);process.exitCode=1;}

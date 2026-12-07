@@ -251,6 +251,13 @@ document ([Doc Block]) = [
     Paragraph: "Il benchmark packedCaptured usa esattamente il sorgente applicativo di packedFused con la variante sperimentale di Data / Effects. Compila JS/PHP con lo stesso compilatore e verifica anche i risultati del preventivo reale, errori Unicode e requirements. I tempi riguardano il microbenchmark, non la GUI reale; per il preventivo si registrano solo byte e parità.",
     Paragraph: "La proiezione anticipata è equivalente per record Mira checked immutabili, non promette equivalenza per oggetti host mutati o malformati. La libreria di produzione non cambia fino a misure favorevoli. Nessun nuovo builtin o runtime; non misuriamo direttamente la memoria trattenuta."
   ]},
+  Section: {id: "host-requirements", heading: "Capacità host dopo il tree shaking", blocks: [
+    Paragraph: "PR #336, CI 5/5 verde, run 47809618286, Intel Xeon Platinum 8370C. Fused/Captured: callback JS 51/27 ns, PHP 3870/2795 ns; costruzione e callback JS 154/153 ns, PHP 8499/8610 ns; roundtrip JS 12885/12934 ns. Il preventivo ha parità semantica ma cresce di 82 byte JS e 74 PHP. Manteniamo il mapper attuale: nessun vantaggio convincente nel ciclo completo.",
+    Paragraph: "Il report optimization.hostRequirements usa la visita già svolta da Dependencies dopo il forwarding. Raccoglie HostRef, HostCall e HostSection, seleziona le definizioni conservate e deduplica i nomi. I riferimenti dentro closure e rami sono inclusi; i nomi lessicali non diventano capability. Le inizializzazioni osservabili restano.",
+    Code: "{version: 1, scope: \"retained-resolved-host-references\", required: [\"soil raw read\"], opaqueExterns: []}",
+    Paragraph: "buildProject restituisce il report per target; build-project scrive host-requirements-js.json e host-requirements-php.json. Il progetto Soil Storage verifica provider browser contro filesystem, mentre il manifest autorizzato host.json resta intatto. Il report è complementare ai Cmd, non li sostituisce.",
+    Paragraph: "È evidenza conservativa dei riferimenti host risolti e conservati, non inferenza generale di effetti o prova di esecuzione. Gli extern nativi conservati sono segnalati come opachi; non analizziamo il loro codice o i builtin inlined. Nessuna autorizzazione aggiunta o rimossa, nessuna modifica al codice emesso o allo scheduler. Costo dell’analisi da misurare."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

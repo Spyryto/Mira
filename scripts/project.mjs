@@ -139,6 +139,7 @@ export function buildProject(compiler,project){
     const result=compiler.compile(source,target,host,false,modules,true,project.treeShake,selected);
     if(!result.ok)fail(target+': '+result.message);
     data[target]=result.output;data[target+'Bindings']=selected;
+    if(result.optimization?.hostRequirements)data[target+'HostRequirements']=JSON.parse(JSON.stringify(result.optimization.hostRequirements));
   }
   return data;
 }

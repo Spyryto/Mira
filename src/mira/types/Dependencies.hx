@@ -14,15 +14,18 @@ class Dependencies {
     final groups:Array<Array<String>> = [];
     var next = 0;
     final nativeCalls:Null<haxe.ds.ObjectMap<Dynamic,String>>;
+    final hostByDefinition:Null<haxe.ds.ObjectMap<Definition,Array<String>>>;
+    var currentHosts:Null<Map<String,Bool>>;
 
-    public function new(program:Array<Definition>,orderComponents:Bool = true, ?nativeCalls:haxe.ds.ObjectMap<Dynamic,String>) {
+    public function new(program:Array<Definition>,orderComponents:Bool = true, ?nativeCalls:haxe.ds.ObjectMap<Dynamic,String>, captureHost:Bool = false) {
         this.nativeCalls = nativeCalls;
+        hostByDefinition = captureHost ? new haxe.ds.ObjectMap<Definition,Array<String>>() : null;
         for (d in program) if (!d.isStatement)
             edges.set(d.isFunction() ? d.selector() : d.name, []);
         for (d in program) if (!d.isStatement) {
             final name = d.isFunction() ? d.selector() : d.name;
             final found = new Map<String,Bool>();
-            if (!d.isAbstractContract) walk(d.body,d.parameters.copy(),found);
+            scan(d,d.parameters.copy(),found);
             final deps = [for (key in found.keys()) if (edges.exists(key)) key];
             deps.sort(Reflect.compare);
             edges.set(name,deps);
@@ -39,7 +42,7 @@ class Dependencies {
     public function reachable(roots:Array<String>,statements:Array<Definition>):Map<String,Bool> {
         final pending = roots.copy();
         final found = new Map<String,Bool>();
-        for (d in statements) walk(d.body,[],found);
+        for (d in statements) scan(d,[],found);
         for (name in found.keys()) pending.push(name);
         final live = new Map<String,Bool>();
         while (pending.length > 0) {
@@ -49,6 +52,31 @@ class Dependencies {
             for (dep in edges.get(name)) pending.push(dep);
         }
         return live;
+    }
+
+    // Reuse the dependency traversal; only report definitions that survived pruning.
+    function scan(d:Definition,locals:Array<String>,found:Map<String,Bool>):Void {
+        if (d.isAbstractContract || d.body == null) return;
+        if (hostByDefinition != null) currentHosts = new Map<String,Bool>();
+        walk(d.body,locals,found);
+        if (hostByDefinition != null) {
+            hostByDefinition.set(d,[for (name in currentHosts.keys()) name]);
+            currentHosts = null;
+        }
+    }
+
+    public function hostRequirements(kept:Array<Definition>):Dynamic {
+        final required = new Map<String,Bool>();
+        final opaqueExterns:Array<String> = [];
+        for (d in kept) {
+            final names = hostByDefinition.get(d);
+            if (names != null) for (name in names) required.set(name,true);
+            if (d.isExtern()) opaqueExterns.push(d.selector());
+        }
+        final names = [for (name in required.keys()) name];
+        names.sort(Reflect.compare);
+        opaqueExterns.sort(Reflect.compare);
+        return {version:1,scope:"retained-resolved-host-references",required:names,opaqueExterns:opaqueExterns};
     }
 
     public function ordered():Array<Array<String>> return groups;
@@ -89,7 +117,10 @@ class Dependencies {
             case Section(selector,args):
                 found.set(selector,true);
                 for (arg in args) walk(arg,locals,found);
-            case HostCall(_,args) | HostSection(_,args) | Sequence(args) | Record(_,args):
+            case HostCall(selector,args) | HostSection(selector,args):
+                if (currentHosts != null) currentHosts.set(selector,true);
+                for (arg in args) walk(arg,locals,found);
+            case Sequence(args) | Record(_,args):
                 for (arg in args) walk(arg,locals,found);
             case FieldGet(receiver,_) | OptionalFieldGet(receiver,_,_): walk(receiver,locals,found);
             case Match(input,_,handlers):
@@ -116,7 +147,8 @@ class Dependencies {
             case Apply(callee,arg):
                 walk(callee,locals,found);
                 if (arg != null) walk(arg,locals,found);
-            case HostRef(_) | Numeric(_) | Text(_) | BooleanLiteral(_) | FieldAccessor(_) | FieldSection(_) | Placeholder:
+            case HostRef(name): if (currentHosts != null) currentHosts.set(name,true);
+            case Numeric(_) | Text(_) | BooleanLiteral(_) | FieldAccessor(_) | FieldSection(_) | Placeholder:
         }
     }
 }
