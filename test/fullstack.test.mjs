@@ -64,6 +64,10 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   assert.match(d.typesSource,/rpc quote request: with: :: \(Number, Quote Parameters\) -> Effect \(Quote Parameters\);/);
   assert.equal(JSON.parse(d.modules)['Services / Quote Types'],d.typesSource);
   assert.deepEqual(p.defaultRequest(),expected[0]);
+  const gui=p.guiCommand();
+  assert.deepEqual(gui.effect,expected[0]);
+  assert.deepEqual(gui.succeeded({hours:2,total:60}),{type:'quote completed',status:'Preventivo pronto',total:60});
+  assert.deepEqual(gui.failed('offline'),{type:'quote completed',status:'offline',total:0});
   const completed={status:'Preventivo pronto',total:60},failed={status:'offline',total:0};
   assert.deepEqual(p.success({hours:2,total:60}),completed);
   assert.deepEqual(p.failure('offline'),failed);
@@ -163,7 +167,7 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
   const plain=value=>JSON.parse(JSON.stringify(value));
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const success=value=>({ok:true,status:200,text:async()=>JSON.stringify({ok:true,value})});
-  function mount(){
+  function mount(commands=[program.commands.quote,program.commands.estimate],optIn=true){
     let model,active=true;
     const calls=[],errors=[];
     const renderer={renderState(view,initial){
@@ -180,28 +184,15 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
       const method=contract.bindings[capability];
       return [capability,runtime.MiraEffects.rpcService('/rpc',method,fetcher,schemas[method])];
     }));
-    const app=runtime.MiraEffects.createApp(renderer,{
+    const create=optIn?runtime.MiraEffects.createCommandApp:runtime.MiraEffects.createApp;
+    const app=create(renderer,{
       initial:{started:false,events:program.initial},view:()=>null,
       update(state,message){
         if(message.type==='start'){
           assert.equal(state.started,false);
-          return {model:{...state,started:true},effects:[program.requests.quote,program.requests.estimate]};
+          return {model:{...state,started:true},effects:commands};
         }
-        // This fixture has two fixed routes. A generic pending registry is
-        // deliberately not introduced; all application messages are made by Mira.
-        let event;
-        if(message.type==='quote reply'&&message.id===7){
-          if(message.ok===true&&runtime.MiraEffects.matchesType(message.value,schemas['ledger.quote'].result))
-            event=program.quoteSuccess(message.value);
-          else if(message.ok===false&&typeof message.error==='string')event=program.quoteFailure(message.error);
-          else throw Error('Invalid quote completion');
-        }else if(message.type==='estimate reply'&&message.id===8){
-          if(message.ok===true&&runtime.MiraEffects.matchesType(message.value,schemas['ledger.estimate'].result))
-            event=program.estimateSuccess(message.value);
-          else if(message.ok===false&&typeof message.error==='string')event=program.estimateFailure(message.error);
-          else throw Error('Invalid estimate completion');
-        }else throw Error('Unexpected batch completion');
-        return {model:{...state,events:program.record(state.events,event)},effects:[]};
+        return {model:{...state,events:program.record(state.events,message)},effects:[]};
       }
     },adapters,error=>errors.push(String(error)));
     return {app,calls,errors,unmount:()=>{active=false;}};
@@ -254,6 +245,51 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
     assert.equal(third.app.dispatch({type:'start'}),false);
     assert.deepEqual(third.errors,[]);
   }finally{third.app.stop();}
+
+  // Same service, same id, different callbacks: routing belongs to the
+  // launch, not to an application-wide map keyed by strings or IDs.
+  const fourth=mount([
+    {...program.commands.quote,succeeded:reply=>({tag:'QuoteEvent',value:{tag:'QuoteValue',value:reply.total+100}})},
+    {...program.commands.quote,succeeded:reply=>({tag:'QuoteEvent',value:{tag:'QuoteValue',value:reply.total+200}})}
+  ]);
+  try{
+    fourth.app.dispatch({type:'start'});await flush();
+    assert.equal(fourth.calls.length,2);
+    fourth.calls[1].resolve(success({hours:2,total:60}));await flush();
+    fourth.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.deepEqual(plain(fourth.app.getState().events),[
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:260}},
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:160}}
+    ]);
+    assert.deepEqual(fourth.errors,[]);
+  }finally{fourth.app.stop();}
+
+  const malformed=mount([{...program.commands.quote,failed:null}]);
+  try{
+    assert.throws(()=>malformed.app.dispatch({type:'start'}),/Invalid reply command/);
+    await flush();
+    assert.equal(malformed.app.getState().started,false);
+    assert.equal(malformed.calls.length,0);
+  }finally{malformed.app.stop();}
+
+  let failureInvocations=0;
+  const throwing=mount([{...program.commands.quote,
+    succeeded(){throw Error('callback failed');},
+    failed(){failureInvocations++;return program.quoteFailure('unexpected');}
+  }]);
+  try{
+    throwing.app.dispatch({type:'start'});await flush();
+    throwing.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.deepEqual(throwing.errors,['Error: callback failed']);
+    assert.equal(failureInvocations,0);
+    assert.deepEqual(plain(throwing.app.getState().events),[]);
+  }finally{throwing.app.stop();}
+
+  const legacy=mount([program.commands.quote],false);
+  try{
+    assert.throws(()=>legacy.app.dispatch({type:'start'}),/Expected acyclic JSON data/);
+    await flush();assert.equal(legacy.calls.length,0);
+  }finally{legacy.app.stop();}
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));

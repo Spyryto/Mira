@@ -15,7 +15,7 @@ runInNewContext(read('dist/studio/compiler.js'),ctx);
 const compiler=ctx.MiraStudioCompiler;
 const client=read('examples/fullstack/ledger-client.mira');
 const server=read('examples/fullstack/ledger-server.mira');
-const manifest=JSON.stringify({callables:['start','send','quoteRequest','quoteComplete']});
+const manifest=JSON.stringify({callables:['start','send','quoteCommand']});
 function compile(source,target,host){
   const result=compiler.compile(source,target,host);
   if(!result.ok)throw Error(result.message);

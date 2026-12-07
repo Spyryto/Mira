@@ -36,14 +36,11 @@ ledger transition: model, message: msg = if (msg ~ type == "reply") then (
 transition: model, message: msg = if (msg ~ type == "quote") then (
   if (model ~ quote pending) then (unchanged: model) else (
     {model: (update: model, with: {quote pending: true, quote status: "Calcolo preventivo…"}),
-     effects: [() >> quoteRequest]}
+     effects: [() >> quoteCommand]}
   )
-) else (if (msg ~ type == "quote reply") then (
-  () >> {|
-    completion = quoteComplete msg;
-    unchanged: (update: model, with: {quote pending: false,
-      quote status: (completion ~ status), quote total: (completion ~ total)})
-  }
+) else (if (msg ~ type == "quote completed") then (
+  unchanged: (update: model, with: {quote pending: false,
+    quote status: (msg ~ status), quote total: (msg ~ total)})
 ) else (ledger transition: model, message: msg));
 
 lesson row: item, editable: enabled = styled: (column: [

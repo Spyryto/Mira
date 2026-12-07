@@ -20,7 +20,7 @@
     } finally { ancestors.delete(value); }
   }
 
-  function createApp(renderer, spec, services, onError = () => {}) {
+  function createApp(renderer, spec, services, onError = () => {}, allowCommands = false) {
     if (typeof spec?.view !== 'function' || typeof spec.update !== 'function')
       throw Error('An effect app requires view and update functions');
     const handlers = new Map(Object.entries(services));
@@ -33,6 +33,16 @@
           result.effects.length > 32 || pending.size + result.effects.length > 64)
         throw Error('Expected {model, effects} with at most 32 effects and 64 pending');
       return result.effects.map(raw => {
+        // Opt-in: retain only the two trusted application functions locally.
+        // Never put them in the JSON descriptor or pass them to a service.
+        let completion = null;
+        if (allowCommands && raw && Object.hasOwn(raw, 'effect')) {
+          if (Object.keys(raw).length !== 3 || !Object.hasOwn(raw, 'succeeded') ||
+              !Object.hasOwn(raw, 'failed') || typeof raw.succeeded !== 'function' ||
+              typeof raw.failed !== 'function') throw Error('Invalid reply command');
+          completion = {succeeded: raw.succeeded, failed: raw.failed};
+          raw = raw.effect;
+        }
         const effect = snapshot(raw);
         if (!effect || typeof effect.service !== 'string' ||
             typeof handlers.get(effect.service) !== 'function' ||
@@ -40,7 +50,7 @@
             !(typeof effect.id === 'string' || Number.isSafeInteger(effect.id)) ||
             !Object.hasOwn(effect, 'payload'))
           throw Error('Invalid or unregistered effect');
-        return effect;
+        return allowCommands ? {effect, completion} : effect;
       });
     }
 
@@ -59,18 +69,27 @@
         });
       } finally { busy = false; }
       if (!committed || !active()) return false;
-      for (const effect of effects) launch(effect);
+      for (const entry of effects) {
+        if (allowCommands) launch(entry.effect, entry.completion);
+        else launch(entry);
+      }
       return true;
     }
 
-    function launch(effect) {
+    function launch(effect, completion = null) {
       const controller = new AbortController();
       pending.add(controller);
       const finish = message => {
         pending.delete(controller);
         if (!active() || controller.signal.aborted) return;
-        try { dispatch(message); }
-        catch (error) { onError(error); }
+        try {
+          // Transport failure and application callback failure are distinct.
+          // The validated service output is passed to the captured callback.
+          if (completion) {
+            const callback = message.ok ? completion.succeeded : completion.failed;
+            dispatch(callback(message.ok ? message.value : message.error));
+          } else dispatch(message);
+        } catch (error) { onError(error); }
       };
       Promise.resolve().then(async () => {
         if (!active() || controller.signal.aborted) return;
@@ -92,6 +111,11 @@
       pending.clear();
     }
     return Object.freeze({dispatch, stop, getState: owner.getState});
+  }
+
+  // Mixed legacy descriptors and reply commands, explicitly opted in by host.
+  function createCommandApp(renderer, spec, services, onError) {
+    return createApp(renderer, spec, services, onError, true);
   }
 
   // A capability is bound to a URL by the host, never chosen by Mira code.
@@ -177,5 +201,5 @@
     })));
   }
 
-  global.MiraEffects = Object.freeze({createApp, jsonService, rpcService, rpcServices, matchesType});
+  global.MiraEffects = Object.freeze({createApp, createCommandApp, jsonService, rpcService, rpcServices, matchesType});
 })(globalThis);
