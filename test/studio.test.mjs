@@ -1434,6 +1434,113 @@ test('0.70.1 Studio compiles optimized virtual modules and reports actual remove
 });
 
 
+
+test('checked pruning reports retained host references including forwarding and sections',()=>{
+  const numberFunction={parameters:['Number'],result:'Number'};
+  const host=JSON.stringify({
+    values:['native base','shadowed'],
+    callables:['native tick','native dead','native init'],
+    selectors:['native add:to:'],
+    types:{'native base':'Number',shadowed:'Number','native tick':numberFunction,
+      'native dead':numberFunction,'native init':numberFunction,
+      'native add:to:':{parameters:['Number','Number'],result:'Number'}},
+    scopes:{'native tick':['Helpers']}
+  });
+  const modules=JSON.stringify({Helpers:'module Helpers; interface pass: ; unused: ; implementation pass: n = native tick n; unused: n = native dead n; initialized = native init 1;'});
+  const src='module App; interface result; import Helpers {pass: ; unused: ;}; implementation '+
+    'shadow: shadowed (Number) = shadowed; '+
+    'add = (native add: _, to: 2); '+
+    'result = [(pass: 3), (shadow: 4), native base, (5 >> add)];';
+  for(const target of ['js','php']){
+    const plain=bridge.compile(src,target,host,false,modules,true,false);
+    const checked=bridge.compile(src,target,host,false,modules,true,true);
+    assert.equal(plain.ok,true,plain.message);
+    assert.equal(checked.ok,true,checked.message);
+    const {definitions,...aggregate}=JSON.parse(JSON.stringify(checked.optimization.hostRequirements));
+    assert.deepEqual(aggregate,{
+      version:1,scope:'retained-resolved-host-references',
+      required:['native add:to:','native base','native init','native tick'],opaqueExterns:[]
+    });
+    const rows=Object.fromEntries(definitions.map(row=>[row.name,row]));
+    assert.deepEqual(rows['App / shadow:'].required,[]);
+    assert.deepEqual(rows['App / add'].direct,['native add:to:']);
+    assert.deepEqual(rows['App / result'].required,['native add:to:','native base','native tick']);
+    assert.deepEqual(rows['Helpers / initialized'].required,['native init']);
+    assert.ok(!Object.hasOwn(rows,'Helpers / unused:'));
+    assert.ok(Array.from(checked.optimization.removed).includes('Helpers / unused:'));
+    assert.equal(plain.optimization,undefined);
+    const pure=bridge.compile('result = 42;',target,host,false,null,true,true);
+    assert.equal(pure.ok,true,pure.message);
+    assert.deepEqual(Array.from(pure.optimization.hostRequirements.required),[]);
+    const denied=bridge.compile('module App; result = native tick 3;',target,host,false,modules,true,true);
+    assert.equal(denied.ok,false,'Report must not grant scoped host access');
+  }
+});
+
+
+test('host requirements propagate through retained recursive definitions, sections and opaque externs',()=>{
+  const host=JSON.stringify({allowExterns:true,callables:['native tick','native dead'],
+    types:{'native tick':{parameters:['Number'],result:'Number'},'native dead':{parameters:['Number'],result:'Number'}}});
+  const modules=JSON.stringify({Helpers:'module Helpers; interface unused: ; implementation unused: n = native dead n;'});
+  const src='module App; interface result; import Helpers {unused: ;}; implementation '+
+    'left: n (Number) -> Number = if (n <= 0) then 0 else (right: (n - 1)); '+
+    'right: n (Number) -> Number = if (n <= 0) then (native tick n) else (left: (n - 1)); '+
+    'native double: n (Number) -> Number = extern {JS expression: "n * 2", PHP expression: "$n * 2"}; '+
+    'use native: n (Number) -> Number = (native double: n) + 1; '+
+    'apply: f, to: n = n >> f; callback = (left: _); '+
+    'result = {run: {n | apply: callback, to: n}, external: (use native: _), pure: {n | n + 1}};';
+  for(const target of ['js','php']){
+    const checked=bridge.compile(src,target,host,false,modules,true,true);
+    assert.equal(checked.ok,true,checked.message);
+    const report=JSON.parse(JSON.stringify(checked.optimization.hostRequirements));
+    const rows=Object.fromEntries(report.definitions.map(row=>[row.name,row]));
+    assert.deepEqual(report.required,['native tick']);
+    assert.deepEqual(report.opaqueExterns,['App / native double:']);
+    assert.deepEqual(rows['App / left:'].direct,[]);
+    assert.deepEqual(rows['App / left:'].required,['native tick']);
+    assert.deepEqual(rows['App / right:'].direct,['native tick']);
+    assert.deepEqual(rows['App / right:'].required,['native tick']);
+    assert.deepEqual(rows['App / callback'].required,['native tick']);
+    assert.deepEqual(rows['App / callback'].direct,[]);
+    assert.deepEqual(rows['App / apply:to:'].required,[]);
+    assert.deepEqual(rows['App / native double:'].opaqueExterns,['App / native double:']);
+    assert.deepEqual(rows['App / use native:'].opaqueExterns,['App / native double:']);
+    assert.deepEqual(rows['App / result'].required,['native tick']);
+    assert.deepEqual(rows['App / result'].opaqueExterns,['App / native double:']);
+    assert.equal(rows['App / result'].kind,'value');
+    assert.equal(rows['App / left:'].kind,'function');
+    assert.equal(rows['App / left:'].module,'App');
+    assert.ok(!Object.hasOwn(rows,'Helpers / unused:'));
+    assert.deepEqual(report.definitions.map(row=>row.name),Object.keys(rows).sort());
+    const again=bridge.compile(src,target,host,false,modules,true,true);
+    assert.deepEqual(JSON.parse(JSON.stringify(again.optimization.hostRequirements)),report);
+    assert.equal(again.output,checked.output);
+  }
+});
+
+test('Soil Storage reports target-specific host requirements without narrowing authorization',async()=>{
+  const {loadProject,buildProject}=await import('../scripts/project.mjs');
+  const project=loadProject(resolve(root,'examples/soil-storage/mira.project.json'));
+  const built=buildProject(bridge,project);
+  for(const [target,own,other] of [['js','soil raw','soil files'],['php','soil files','soil raw']]){
+    const report=built[target+'HostRequirements'];
+    assert.equal(report.scope,'retained-resolved-host-references');
+    assert.deepEqual(report.required.filter(n=>n.startsWith('soil ')),
+      [own+' read',own+' remove',own+' save:for:']);
+    assert.ok(!report.required.some(n=>n.startsWith(other)));
+    const entry=report.definitions.find(row=>row.name==='App / result');
+    assert.deepEqual(entry.direct,[]);
+    assert.deepEqual(entry.required.filter(n=>n.startsWith('soil ')),
+      [own+' read',own+' remove',own+' save:for:']);
+    assert.ok(!entry.required.some(n=>n.startsWith(other)));
+    const full=JSON.parse(built.host);
+    assert.ok(full.callables.includes(other+' read'));
+    const direct=bridge.compile(project.source,target,built.host,false,built.modules,true,true,built[target+'Bindings']);
+    assert.equal(direct.ok,true,direct.message);
+    assert.equal(built[target],direct.output);
+  }
+});
+
 test('0.71 Module Explorer exposes real logical dependencies, typed contracts and forwarded identity',()=>{
   const modules=JSON.stringify({
     'Core':'module Core; interface Box (T); box (T): :: (T) -> Box (T); item (T): :: (Box (T)) -> T; implementation Box (T) :: {item: T}; box: x = {item: x}; item: b = b ~ item; secret = 42;',
@@ -2043,8 +2150,12 @@ test('0.86 native Date adapters agree independent of local timezone',()=>{
 });
 
 test('0.87 Storage static providers and compiled browser program persist across instances',()=>{
-  const ctx={TextEncoder};for(const asset of ['storage-host.js','storage-module-data.js','storage-module-program.js'])runInNewContext(read(asset),ctx);
-  const d=ctx.MiraStorageModuleData;
+  const ctx={TextEncoder};runInNewContext(read('storage-host.js'),ctx);
+  const local=path=>readFileSync(resolve(root,'lib/storage',path),'utf8');
+  const d={source:local('App.mira'),modules:JSON.stringify({'Services / Storage':local('Services/Storage.mira'),'Providers / Storage Browser':local('Providers/Storage Browser.mira'),'Providers / Storage Files':local('Providers/Storage Files.mira')}),host:local('host.json'),browser:local('bindings-browser.json'),files:local('bindings-files.json')};
+  const compiled=bridge.compile(d.source,'js',d.host,false,d.modules,true,true,d.browser);
+  assert.equal(compiled.ok,true,compiled.message);
+  ctx.MiraStorageProgram=new Function('__miraHost',compiled.output+'\nreturn __miraModule_v_417070202F20726573756C74;');
   const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
   const a=ctx.MiraStorageProgram(ctx.MiraStorageHost.browser(storage,'test'));
   assert.deepEqual(Array.from(a.read('note')),[]);
@@ -2069,13 +2180,42 @@ test('0.87 Storage static providers and compiled browser program persist across 
   const surface=r=>JSON.parse(r.output).interfaces.find(m=>m.module==='Services / Storage').fingerprint;
   assert.equal(surface(reportA),surface(reportB));
   assert.equal(bridge.check(d.source+'\nleak = browser read text "note";',d.host,d.modules,d.browser).ok,false);
-  for(const asset of ['storage-host.js','storage-module-data.js','storage-module-program.js','storage-module-lab.js'])assert.ok(read('sw.js').includes('./'+asset));
+});
+
+test('Soil Storage Lab uses checked Safe providers and preserves old browser data',()=>{
+  const ctx={TextEncoder};for(const asset of ['text-host.js','storage-host.js','soil-storage-host.js','storage-module-data.js','storage-module-program.js'])runInNewContext(read(asset),ctx);
+  const d=ctx.MiraStorageModuleData,plain=x=>JSON.parse(JSON.stringify(x));
+  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+  const legacy=ctx.MiraStorageHost.browser(storage,'studio-lab-v1');
+  legacy['browser save text:for:']('legacy 🎸','note');
+  const p=ctx.MiraStorageProgram({...ctx.MiraTextHost,...ctx.MiraSoilStorageHost.browser(storage,'studio-lab-v1')});
+  const ok=value=>({tag:'Ok',value}),some=value=>({tag:'Some',value}),none={tag:'None'};
+  assert.deepEqual(plain(p.read('note')),ok(some('legacy 🎸')));
+  assert.deepEqual(plain(p.save('','note')),ok(true));assert.deepEqual(plain(p.read('note')),ok(some('')));
+  assert.deepEqual(Array.from(legacy['browser read text']('note')),['']);
+  assert.deepEqual(plain(p.remove('note')),ok(true));assert.deepEqual(plain(p.read('note')),ok(none));
+  assert.equal(p.errorCode(p.read('../x').value),'invalid_key');
+  assert.equal(p.errorCode(p.save('\uD800','note').value),'invalid_text');
+  assert.equal(p.errorCode(p.save('x'.repeat(65537),'note').value),'value_too_large');
+  for(const [target,binding,expected,absent] of [['js',d.jsBindings,'soil raw read','soil files read'],['php',d.phpBindings,'soil files read','soil raw read']]){
+    const out=bridge.compile(d.source,target,d.host,false,d.modules,true,true,binding);assert.equal(out.ok,true,out.message);
+    assert.equal(out.output,d[target]);assert.ok(out.output.includes(expected));assert.ok(!out.output.includes(absent));
+  }
+  for(const asset of ['text-host.js','soil-storage-host.js','storage-module-data.js','storage-module-program.js','storage-module-lab.js'])assert.ok(read('sw.js').includes('./'+asset));
+  const html=read('host-module-lab.html');assert.match(html,/src="(?:\.\/)?soil-storage-host\.js"/);assert.match(html,/src="(?:\.\/)?text-host\.js"/);
+  assert.doesNotMatch(html,/src="(?:\.\/)?storage-host\.js"/);
   const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',className:'',listeners:{},addEventListener(event,fn){this.listeners[event]=fn;}});return nodes.get(id);};
   ctx.document={getElementById:node};ctx.window={localStorage:storage};
   runInNewContext(read('storage-module-lab.js'),ctx);
   node('storage-key').value='note';node('storage-value').value='prova';node('storage-save').listeners.click();
   node('storage-value').value='';node('storage-read').listeners.click();
-  assert.equal(node('storage-value').value,'prova');node('storage-remove').listeners.click();node('storage-read').listeners.click();
+  assert.equal(node('storage-value').value,'prova');
+  node('storage-key').value='../x';node('storage-read').listeners.click();
+  assert.match(node('storage-status').textContent,/invalid_key/);assert.equal(node('storage-value').value,'prova');
+  node('storage-key').value='note';const save=storage.setItem;storage.setItem=()=>{throw Error('quota');};
+  node('storage-value').value='draft';node('storage-save').listeners.click();
+  assert.match(node('storage-status').textContent,/storage_failure/);assert.equal(node('storage-value').value,'draft');
+  storage.setItem=save;node('storage-remove').listeners.click();node('storage-read').listeners.click();
   assert.match(node('storage-status').textContent,/assente/);
 });
 
@@ -2110,6 +2250,10 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   assert.deepEqual(plain(p.inspect(raw)),expected);
   assert.deepEqual(plain(p.accept({status:200,body:raw})),expected);
   assert.equal(p.accept({status:404,body:raw}).error,'http_status');
+  for(const code of ['http_transport','http_timeout','http_cancelled','http_redirect','http_too_large','http_invalid_text','invalid_http_payload']){
+    const rejected=p.rejectHttp(code);assert.equal(rejected.accepted,false);assert.equal(rejected.error,code);
+  }
+  assert.equal(p.rejectHttp('unexpected private detail').error,'http_unknown');
   // A value persisted by the old provider must restore without migration.
   const legacy=ctx.MiraStorageHost.browser(storage,'test');
   legacy['browser save text:for:'](raw,'lesson');
@@ -2121,12 +2265,12 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   assert.deepEqual(plain(p.request(3)),{service:'http text',id:3,reply:'http loaded',payload:true});
   const dir=mkdtempSync(resolve(tmpdir(),'mira-import-'));
   try{
-    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];require $argv[2];$GLOBALS["__miraHost"]=array_merge(require $argv[3],require $argv[4],\\Mira\\Json\\host(json_decode($argv[5],true)),\\Mira\\Storage\\soilFiles($argv[6]));')+'\n$p=$__miraModule_v_417070202F20726573756C74;$raw=$argv[7];echo json_encode([$p["inspect"]($raw),$p["save"]($raw),$p["save"]("bad"),$p["restore"](),$p["accept"](["status"=>404,"body"=>$raw])],JSON_THROW_ON_ERROR);';
+    const code=d.php.replace(/^<\?php/,'').replace('declare(strict_types=1);','declare(strict_types=1);require $argv[1];require $argv[2];$GLOBALS["__miraHost"]=array_merge(require $argv[3],require $argv[4],\\Mira\\Json\\host(json_decode($argv[5],true)),\\Mira\\Storage\\soilFiles($argv[6]));')+'\n$p=$__miraModule_v_417070202F20726573756C74;$raw=$argv[7];echo json_encode([$p["inspect"]($raw),$p["save"]($raw),$p["save"]("bad"),$p["restore"](), $p["accept"](["status"=>404,"body"=>$raw]),$p["rejectHttp"]("http_timeout"),$p["rejectHttp"]("unexpected private detail")],JSON_THROW_ON_ERROR);';
     const args=['-r',code,resolve(root,'lib/json/json-host.php'),resolve(root,'lib/storage/storage-host.php'),resolve(root,'lib/text/text-host.php'),resolve(root,'lib/date/date-host.php'),JSON.stringify(d.decoder),dir,raw];
     const php=spawnSync('php',args,{encoding:'utf8'});
     assert.equal(php.status,0,php.stderr);
     const actual=JSON.parse(php.stdout);
-    assert.deepEqual(actual,[expected,expected,plain(p.inspect('bad')),{tag:'Ok',value:{tag:'Some',value:raw}},plain(p.accept({status:404,body:raw}))]);
+    assert.deepEqual(actual,[expected,expected,plain(p.inspect('bad')),{tag:'Ok',value:{tag:'Some',value:raw}},plain(p.accept({status:404,body:raw})),plain(p.rejectHttp('http_timeout')),plain(p.rejectHttp('unexpected private detail'))]);
   }finally{rmSync(dir,{recursive:true,force:true});}
   assert.deepEqual(plain(p.remove()),{tag:'Ok',value:true});assert.deepEqual(plain(p.restore()),{tag:'Ok',value:{tag:'None'}});
   assert.ok(d.js.includes('soil raw save:for:'));assert.ok(!d.js.includes('soil files save:for:'));
@@ -2134,7 +2278,8 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',hidden:false,disabled:false,listeners:{},addEventListener(event,fn){this.listeners[event]=fn;}});return nodes.get(id);};
   ctx.document={getElementById:node};ctx.window={localStorage:storage,location:{href:'https://example.test/studio/lesson-import.html'},confirm:()=>true,addEventListener(){}};
   let response={body:raw,status:200};
-  ctx.fetch=async()=>new Response(response.body,{status:response.status});
+  let rejectFetch=false;
+  ctx.fetch=async()=>{if(rejectFetch)throw Error('private network detail');return new Response(response.body,{status:response.status});};
   runInNewContext(read('lesson-import.js'),ctx);
   await node('load').listeners.click();assert.equal(node('student').textContent,'Ada');assert.equal(node('save').disabled,false);
   const setItem=storage.setItem;
@@ -2156,6 +2301,10 @@ test('0.89 integrated lesson import composes checked modules and preserves the v
   await node('load').listeners.click();assert.equal(node('raw').value,raw);assert.match(node('status').textContent,/http_status/);
   response={body:'bad',status:200};
   await node('load').listeners.click();assert.equal(node('raw').value,raw);assert.match(node('status').textContent,/invalid_json_data/);
+  rejectFetch=true;
+  await node('load').listeners.click();assert.equal(node('raw').value,raw);assert.equal(node('status').textContent,'Errore: http_transport');
+  assert.equal(node('save').disabled,true);assert.equal(node('summary').hidden,true);
+  rejectFetch=false;
   node('raw').value='bad';node('raw').listeners.input();assert.equal(node('save').disabled,true);
   node('restore').listeners.click();assert.equal(node('raw').value,raw);assert.match(node('status').textContent,/Recuperata/);
   node('remove').listeners.click();node('restore').listeners.click();assert.match(node('status').textContent,/Nessuna/);
@@ -2303,6 +2452,7 @@ test('0.90 standalone project and Studio build the same checked application',asy
     for(const target of ['js','php']){
       assert.equal(readFileSync(resolve(dir,'program.'+target),'utf8'),built[target]);
       assert.deepEqual(JSON.parse(readFileSync(resolve(dir,'bindings-'+target+'.json'),'utf8')),JSON.parse(built[target+'Bindings']));
+      assert.deepEqual(JSON.parse(readFileSync(resolve(dir,'host-requirements-'+target+'.json'),'utf8')),built[target+'HostRequirements']);
     }
     assert.deepEqual(JSON.parse(readFileSync(resolve(dir,'host.json'),'utf8')),JSON.parse(built.host));
     assert.deepEqual(JSON.parse(readFileSync(resolve(dir,'decoder.json'),'utf8')),built.decoder);
@@ -3556,4 +3706,22 @@ test('Soil consumer comparison measures exactly the emitted programs under both 
     assert.deepEqual(report.targets[target],{legacyBytes:Buffer.byteLength(baseline.output,'utf8'),soilBytes:Buffer.byteLength(d[target],'utf8')});
   }
   assert.match(read('docs/soil/index.html'),/Byte di codice emesso/);
+});
+
+
+test('application guide publishes exact inventory sources and measured line counts',()=>{
+  const data=JSON.parse(read('docs/applications/data.json'));
+  assert.equal(data.profile,'sqlite-rpc-table');
+  assert.equal(data.files.length,7);
+  const html=read('docs/applications/index.html');
+  assert.match(read('docs/index.html'),/applications\//);
+  for(const f of data.files){
+    const original=readFileSync(resolve('examples/inventory',f.name),'utf8');
+    assert.equal(read('docs/applications/'+f.url),original);
+    assert.equal(f.lines,original.trimEnd().split('\n').length);
+    assert.ok(html.includes('href="'+f.url+'"'),f.name);
+  }
+  assert.match(html,/Laboratorio inventario/);
+  assert.match(html,/mira-doc-exercise/);
+  assert.match(html,/ROLLBACK/);
 });

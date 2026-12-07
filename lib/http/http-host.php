@@ -61,3 +61,12 @@ function textService(string $url, int $maxBytes = 65536, int $timeoutMs = 10000)
         } finally { fclose($stream); }
     };
 }
+
+// Same opt-in Result ABI as the browser; this remains a synchronous callable.
+function textOutcomeService(string $url, int $maxBytes = 65536, int $timeoutMs = 10000): callable {
+    $request = textService($url, $maxBytes, $timeoutMs);
+    return static function ($payload) use ($request): array {
+        try { return ['tag'=>'Ok','value'=>$request($payload)]; }
+        catch (\RuntimeException|\InvalidArgumentException $error) { return ['tag'=>'Err','value'=>$error->getMessage()]; }
+    };
+}

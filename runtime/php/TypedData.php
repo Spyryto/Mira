@@ -64,19 +64,19 @@ function matchesType(mixed $value, array $type, int $depth = 0): bool {
     }
 }
 
-function decodeJson(mixed $source, array $schema): mixed {
+function decodeJson(mixed $source, array $schema, ?callable $validate = null): mixed {
     if (!is_string($source) || strlen($source) > 16384) throw new DataFault('invalid_json_data');
     try {
         $value = fromWire(json_decode($source, false, 32, JSON_THROW_ON_ERROR));
     } catch (\JsonException | WireFault $error) {
         throw new DataFault('invalid_json_data');
     }
-    if (!matchesType($value, $schema)) throw new DataFault('invalid_json_data');
+    if (($validate === null ? matchesType($value, $schema) : $validate($value)) !== true) throw new DataFault('invalid_json_data');
     return $value;
 }
 
-function encodeJson(mixed $value, array $schema): string {
-    if (!matchesType($value, $schema)) throw new DataFault('invalid_json_data');
+function encodeJson(mixed $value, array $schema, ?callable $validate = null): string {
+    if (($validate === null ? matchesType($value, $schema) : $validate($value)) !== true) throw new DataFault('invalid_json_data');
     try {
         $source = json_encode(toWire($value), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     } catch (\JsonException $error) {

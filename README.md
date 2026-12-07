@@ -4,7 +4,7 @@
 
 Mira is an evolving, standalone **discursive programming language** with a compiler written in Haxe, JavaScript/PHP targets, an opt-in static type checker, modules and contracts, and a browser GUI library. Its goal is a rich language with a small runtime. It is pre-1.0 and not a replacement for NailLang; implemented capabilities and remaining limitations are distinguished below.
 
-[Mira Studio](https://spyryto.github.io/Mira/) · [Module Explorer](https://spyryto.github.io/Mira/module-explorer.html) · [Type checker](docs/type-checker.md) · [Roadmap](docs/design-notes.md#direzione-dopo-la-0893).
+[Mira Studio](https://spyryto.github.io/Mira/) · [Module Explorer](https://spyryto.github.io/Mira/module-explorer.html) · [Type checker](docs/type-checker.md) · [Roadmap e utilizzabilità di main](docs/design-notes.md#equilibrio-e-utilizzabilita-continua-7-dicembre-2026).
 
 ## Quaderno di progettazione
 

@@ -5,6 +5,10 @@ Baseline: PR #236 (2026-12-01), IDE-only change. The compiler workflow took abou
 171 s, Windows packaging 61 s, SDK Linux 43 s and Windows 69 s, full-stack 13 s.
 These are one run's wall-clock job durations, not a statistical baseline.
 
+## Continuous application readiness — agreed 2026-12-07
+
+The [application-readiness principle](design-notes.md#equilibrio-e-utilizzabilita-continua-7-dicembre-2026) adds a review gate, not a new workflow or a claim of existing coverage. For significant merges, report revision-specific CI and verified sentinel paths (local GUI persistence; full-stack browser/DB/RPC; network effects; Studio/Doc), affected documented APIs, supported target/build path, performance evidence when relevant, and remaining gaps. Keep user preview review. Existing green checks are necessary, not sufficient for a scenario they do not exercise. Audit the baseline and automate missing assertions incrementally; do not silently waive a broken established application path or require a complete effect system before shipping other capabilities.
+
 ## Required correctness and publication
 - Core compiler, positive/negative tests, JS/PHP checks, documentation and
   full-stack integration still run on every PR and on main. Manual runs remain available.

@@ -340,3 +340,17 @@ Nuove voci correnti (separate dal registro storico nell'evidence JSON):
 ## Aggiornamento 1 dicembre 2026
 
 - MOD-SAFE-01 [A, discussione 27 novembre] — Checked predefinito e `unsafe module Mia Nonna;` come eccezione locale. Formalizzare il confine pubblico (dimostrato vs promesso), non-contagiosità, import/riesportazioni, errori e parità JS/PHP; scegliere esplicitamente fra validazione a runtime e fiducia dichiarata. Migrare gli esempi legacy prima di ritirare le modalità globali. Decisione di direzione, sintassi proposta, implementazione assente. Vedi [decisioni](decisions.md#checked-predefinito-e-unsafe-module) e [progetto](module-design.md#checked-predefinito-e-moduli-unsafe). Voce successiva alla fotografia storica: non modifica il registro originale né le sue 71 questioni.
+
+## Aggiornamento 7 dicembre 2026 — equilibrio permanente
+
+La [roadmap multidimensionale concordata](design-notes.md#equilibrio-e-utilizzabilita-continua-7-dicembre-2026) governa la priorità delle voci storiche: utilizzabilità applicativa di main prima degli approfondimenti opzionali, con sentinelle GUI locale, full-stack/DB/RPC, network-aware, Studio/Doc. Le priorità precedenti restano fotografie storiche, non una sequenza obbligatoria. La baseline di accettazione va ancora verificata sul main effettivo.
+
+APP-05 [A, decisione 7 dicembre 2026] — Audit e mantenimento dei percorsi applicativi completi e documentati a ogni merge. Mappare sentinelle e scenari ai test reali, distinguere copertura automatica, manuale e mancante; rendere verificabili build, dipendenze native, GUI, CRUD/DB, remoting, errori e docs. Bloccare regressioni dei percorsi consolidati, non presentare una demo come deployment produttivo. Priorità permanente.
+
+HOST-10 [A, decisione 7 dicembre 2026] — Sistema di effetti completo come obiettivo strategico, estensione di HOST-02. Esplorare contratti dichiarati, propagazione, inferenza higher-order/polimorfica e vincoli con diagnostica; distinguere capacità autorizzate, dipendenze conservative, effetti latenti ed eseguiti. Semantica e sintassi da progettare, con verifica su esempi reali; non un prerequisito per GUI, DB o librerie. Il filone Soil fino a #338 è verificato in CI ma non ancora integrato al momento della decisione.
+
+COMP-07 [R, esperimenti #334–#336] — Cattura selettiva delle closure e code motion. Misure sintetiche #336: sole callback pre-costruite JS 51→27 ns e PHP 3870→2795 ns per coppia di invocazioni; nessun vantaggio convincente nel ciclo completo. Conservare come opportunità trasversale per collezioni, grafi e pipeline a invocazione ripetuta; riaprire con un carico rappresentativo e prove di immutabilità, effetti, eccezioni e ordine di valutazione. Non dimostrato un beneficio di memoria. [Report](https://github.com/Spyryto/Mira/actions/runs/47809618286/artifacts/16056020100).
+
+### APP-05 — primo audit candidato
+
+Il [rapporto di audit](design-notes.md#audit-iniziale-di-utilizzabilità-7-dicembre-2026) distingue evidenze CI della #339, copertura mancante e priorità applicative. Prima azione: test Chromium del registro locale. Successive: HTTP reale con lifecycle, percorso checked full-stack riusabile con DB e remoting, guida verificata da progetto nuovo. HOST-10 e COMP-07 restano in roadmap, non bloccanti.

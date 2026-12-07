@@ -9,23 +9,23 @@ soil remove: using: :: (Text, (Text) -> {values: [Boolean], error: Text}) -> Res
 import Data / Outcome { Option; Result; };
 import Data / Storage Outcome { Storage Error; };
 implementation
-import Services / Text { valid scalar text: ; utf8 bytes: ; characters of: ; contains: in: ; };
+import Services / Text { valid scalar text: ; utf8 bytes: ; ascii span: in: ; };
 import Data / Outcome { Some: ; None; Ok: ; Err: ; };
 import Data / Storage Outcome { InvalidKey; InvalidText; ValueTooLarge; read outcome: ; write outcome: ; };
 
 initial alphabet = "abcdefghijklmnopqrstuvwxyz";
 key alphabet = "abcdefghijklmnopqrstuvwxyz0123456789_-";
-valid key characters: chars =
-  if ((length of: chars) >= 1 AND (length of: chars) <= 64) then
-    ((fold: chars, with: {state, ch |
-      {first: false, valid: ((state ~ valid) AND
-        (contains: ch, in: (if (state ~ first) then initial alphabet else key alphabet)))}
-    }, from: {first: true, valid: true}) ~ valid)
-  else false;
-
+# The complete key policy stays here; the native operation only counts a run
+# in an explicitly supplied ASCII alphabet. ASCII code points equal UTF-8 bytes.
 valid storage key: key =
   if (valid scalar text: key) then
-    (if ((utf8 bytes: key) <= 64) then (valid key characters: (characters of: key)) else false)
+    (() >> {|
+      bytes = utf8 bytes: key;
+      if ((bytes >= 1) AND (bytes <= 64)) then
+        (((ascii span: key, in: initial alphabet) > 0) AND
+         ((ascii span: key, in: key alphabet) == bytes))
+      else false
+    })
   else false;
 
 storage text issue: value =

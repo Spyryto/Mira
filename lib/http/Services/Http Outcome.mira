@@ -1,0 +1,45 @@
+module Services / Http Outcome;
+interface
+Http Failure :: HttpStatus (Number) | HttpTransport | HttpRedirect | HttpTimeout | HttpTooLarge | HttpInvalidText | HttpCancelled | InvalidHttpPayload | UnknownHttpFailure;
+body from response: :: ({status: Number, body: Text}) -> Result (Text, Http Failure);
+http outcome from: :: (Result ({status: Number, body: Text}, Text)) -> Result (Text, Http Failure);
+http failure from: :: (Text) -> Http Failure;
+http failure code: :: (Http Failure) -> Text;
+import Data / Outcome { Result; };
+implementation
+import Data / Outcome { Ok: ; Err: ; };
+import Services / Http { successful: ; };
+
+# Responses here have crossed the trusted native transport boundary.
+body from response: response =
+  if (successful: response) then (Ok: (response ~ body))
+  else (Err: (HttpStatus: (response ~ status)));
+
+http failure from: code =
+  if (code == "http_transport") then HttpTransport
+  else (if (code == "http_redirect") then HttpRedirect
+  else (if (code == "http_timeout") then HttpTimeout
+  else (if (code == "http_too_large") then HttpTooLarge
+  else (if (code == "http_invalid_text") then HttpInvalidText
+  else (if (code == "http_cancelled") then HttpCancelled
+  else (if (code == "invalid_http_payload") then InvalidHttpPayload
+  else UnknownHttpFailure))))));
+
+http outcome from: outcome =
+  match: outcome {
+    ok: {response | body from response: response},
+    err: {code | Err: (http failure from: code)}
+  };
+
+http failure code: error =
+  match: error {
+    httpStatus: {status | "http_status"},
+    httpTransport: {| "http_transport"},
+    httpRedirect: {| "http_redirect"},
+    httpTimeout: {| "http_timeout"},
+    httpTooLarge: {| "http_too_large"},
+    httpInvalidText: {| "http_invalid_text"},
+    httpCancelled: {| "http_cancelled"},
+    invalidHttpPayload: {| "invalid_http_payload"},
+    unknownHttpFailure: {| "http_unknown"}
+  };

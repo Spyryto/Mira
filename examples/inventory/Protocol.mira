@@ -1,0 +1,13 @@
+protocol = {
+  title: "Inventario",
+  capability: "stock",
+  initial: "items",
+  commands: [
+    {action: "items", handler: "items", arity: 0, columns: 3},
+    {action: "movements", handler: "movements", arity: 0, columns: 4},
+    {action: "register", handler: "registerItem", arity: 2, columns: 0},
+    {action: "move", handler: "moveStock", arity: 3, columns: 0}
+  ],
+  errors: ["invalid_statement", "invalid_parameters", "invalid_result", "database_failure"],
+  maxRows: 100
+};

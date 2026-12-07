@@ -66,6 +66,18 @@ class Lexer {
                 continue;
             }
 
+            if (character == '"' && peek(1) == '"' && peek(2) == '"') {
+                advance(); advance(); advance();
+                final start = offset;
+                while (offset < source.length && !(current() == '"' && peek(1) == '"' && peek(2) == '"')) advance();
+                if (offset >= source.length)
+                    throw new MiraError("Unterminated raw text",new Token(Text,"",tokenLine,tokenColumn,file,line,column));
+                final raw = source.substring(start,offset);
+                advance(); advance(); advance();
+                tokens.push(new Token(Text,raw,tokenLine,tokenColumn,file,line,column));
+                continue;
+            }
+
             if (character == '"') {
                 final start = offset;
                 advance();

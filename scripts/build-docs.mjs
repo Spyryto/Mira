@@ -1,3 +1,7 @@
+import {benchmarkSoilStorage} from './benchmark-soil-storage.mjs';
+import {storageCompilerBaselines} from './storage-compiler-baselines.mjs';
+import {benchmarkSoilJson} from './benchmark-soil-json.mjs';
+import {compareSoilText} from './benchmark-soil-text.mjs';
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
 import {createDocStaticEnvironment,validateDocIslands} from './doc-static-host.mjs';
@@ -181,7 +185,45 @@ const soilSource=readFileSync(resolve(root,'docs/mira-doc/soil.mira'),'utf8');
 const lessonComparison=JSON.parse(readFileSync(resolve(root,'dist/lesson-storage-comparison.json'),'utf8'));
 const measureLines=[['lesson legacy js',lessonComparison.targets.js.legacyBytes],['lesson soil js',lessonComparison.targets.js.soilBytes],['lesson legacy php',lessonComparison.targets.php.legacyBytes],['lesson soil php',lessonComparison.targets.php.soilBytes]];
 if(measureLines.some(([,n])=>!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error('Invalid Soil source measure');
-const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\n';
+const compilerBaselines=storageCompilerBaselines();
+const storageBenchmark=benchmarkSoilStorage(usageContext.MiraStudioCompiler,compilerBaselines);
+const benchmarkRows=[];
+for(const [target,data] of Object.entries(storageBenchmark.targets)){
+ for(const scenario of storageBenchmark.workload.scenarios){
+  const row=data.scenarios?.[scenario.id];
+  benchmarkRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,
+   row?(row.legacy.medianNs/1000).toFixed(3):'non misurato',
+   row?(row.soil.medianNs/1000).toFixed(3):'non misurato',
+   row&&row.legacy.medianNs>0?(row.soil.medianNs/row.legacy.medianNs).toFixed(2)+'x':'n.d.']);
+ }
+}
+const comparisonRows=[],emittedRows=[],representationRows=[],providerRows=[];
+for(const [target,data] of Object.entries(storageBenchmark.targets)){
+ for(const scenario of storageBenchmark.workload.scenarios){
+  const row=data.scenarios?.[scenario.id];
+  const fmt=k=>row?.[k]?(row[k].medianNs/1000).toFixed(3):'n.d.';
+  comparisonRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,fmt('soilBeforeFields'),fmt('soilBeforeMatch'),fmt('soilBeforeBlocks'),fmt('soilBeforeForwarding'),fmt('soil')]);
+  representationRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,fmt('soil'),fmt('soilScalarExperimental')]);
+  providerRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,fmt('soil'),fmt('soilExtern')]);
+ }
+ for(const kind of ['soilBeforeFields','soilBeforeMatch','soilBeforeBlocks','soilBeforeForwarding','soil','soilScalarExperimental','soilExtern']){
+  const row=storageBenchmark.compilerComparison.emitted[target][kind];
+  emittedRows.push([target.toUpperCase(),kind==='soil'?'Option / Text Host':kind==='soilScalarExperimental'?'Scalare sperimentale':kind==='soilExtern'?'Option / Text Extern':kind==='soilBeforeFields'?'Prima delle proiezioni':kind==='soilBeforeMatch'?'Prima del match':kind==='soilBeforeBlocks'?'Prima dei blocchi':'Prima degli inoltri',row?String(row.bytes):'n.d.',row?String(row.handlerReferences):'n.d.',row?String(row.fieldGuardSites):'n.d.']);
+ }
+}
+const jsonValidation=benchmarkSoilJson(usageContext.MiraStudioCompiler);
+const jsonRows=[];
+for(const [target,scenarios] of Object.entries(jsonValidation.report.targets))for(const s of jsonValidation.report.workloads){
+ const row=scenarios[s.id];
+ jsonRows.push([target.toUpperCase(),s.label,(row.interpreted.medianNs/1000).toFixed(3),(row.specialized.medianNs/1000).toFixed(3),(row.interpreted.medianNs/row.specialized.medianNs).toFixed(2)+'x']);
+}
+const jsonCodecRows=[];
+for(const [target,scenarios] of Object.entries(jsonValidation.report.codecComparison.targets))for(const s of jsonValidation.report.codecComparison.workloads){
+ const row=scenarios[s.id];
+ jsonCodecRows.push([target.toUpperCase(),s.label,(row.interpreted.medianNs/1000).toFixed(3),(row.specialized.medianNs/1000).toFixed(3),(row.interpreted.medianNs/row.specialized.medianNs).toFixed(2)+'x']);
+}
+const jsonSizes=[['JS',String(jsonValidation.report.generated.jsBytes)],['PHP',String(jsonValidation.report.generated.phpBytes)]];
+const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\nstorage compiler rows = '+JSON.stringify(comparisonRows)+';\nstorage emitted rows = '+JSON.stringify(emittedRows)+';\nstorage representation rows = '+JSON.stringify(representationRows)+';\nstorage provider rows = '+JSON.stringify(providerRows)+';\njson validation rows = '+JSON.stringify(jsonRows)+';\njson validator sizes = '+JSON.stringify(jsonSizes)+';\njson codec rows = '+JSON.stringify(jsonCodecRows)+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
 const soilModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/soil-measures.mira':measureSource});
 const soilJs=usageContext.MiraStudioCompiler.compile(soilSource,'js',docStaticManifest,false,soilModules,true);
 const soilPhp=usageContext.MiraStudioCompiler.compile(soilSource,'php',docStaticManifest,false,soilModules,true);
@@ -189,14 +231,86 @@ if(!soilJs.ok||!soilPhp.ok)throw Error('Mira Soil document: '+(soilJs.message||s
 const soilReport=runInNewContext(soilJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
 if(typeof soilReport.html!=='string'||soilReport.errors.length||soilReport.islands.length)throw Error('Invalid Soil document');
 const soilFiles=['lib/common/Data/Soil Storage Policy.mira','lib/storage/Providers/Soil Storage Browser.mira','lib/storage/Providers/Soil Storage Files.mira','lib/storage/soil-storage-host.js','lib/storage/storage-host.php'];
-const soilData={schemaVersion:1,scope:'Selected handwritten sources, including legacy PHP implementation; not whole-library totals',files:soilFiles.map(path=>({path,lines:readFileSync(resolve(root,path),'utf8').trimEnd().split('\n').length})),performance:'not-measured',lessonImport:lessonComparison};
+const soilData={schemaVersion:1,scope:'Selected handwritten sources, including legacy PHP implementation; not whole-library totals',files:soilFiles.map(path=>({path,lines:readFileSync(resolve(root,path),'utf8').trimEnd().split('\n').length})),performance:storageBenchmark.status,lessonImport:lessonComparison};
 writeFileSync(resolve(soilDir,'data.json'),JSON.stringify(soilData,null,2)+'\n');
+writeFileSync(resolve(soilDir,'storage-benchmark.json'),JSON.stringify(storageBenchmark,null,2)+'\n');
+writeFileSync(resolve(soilDir,'json-validation.json'),JSON.stringify(jsonValidation.report,null,2)+'\n');
+writeFileSync(resolve(soilDir,'json-validator.mjs'),jsonValidation.generated.js);
+writeFileSync(resolve(soilDir,'json-validator.php'),jsonValidation.generated.php);
 writeFileSync(resolve(soilDir,'soil.mira'),soilSource);
 writeFileSync(resolve(soilDir,'soil-measures.mira'),measureSource);
-writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('soil-measures.mira','Dati Mira della build')+' · '+link('data.json','Misure JSON')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('soil-measures.mira','Dati Mira della build')+' · '+link('data.json','Misure JSON')+' · '+link('storage-benchmark.json','Benchmark Storage JSON')+' · '+link('json-validation.json','Benchmark JSON')+' · '+link('json-validator.mjs','Validatore JS generato')+' · '+link('json-validator.php','Validatore PHP generato')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
 writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 
-const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
+// Native extern documentation is static: no untrusted native code is run.
+const externDir=resolve(dest,'externs');
+mkdirSync(externDir,{recursive:true});
+const externSource=readFileSync(resolve(root,'docs/mira-doc/externs.mira'),'utf8');
+const textComparison=compareSoilText(usageContext.MiraStudioCompiler,compilerBaselines.textCompiler,compilerBaselines.textRef,compilerBaselines.nativeCompiler,compilerBaselines.nativeRef,compilerBaselines.builtinCompiler,compilerBaselines.builtinRef);
+const compositionRows=['js','php'].map(target=>{
+  const rows=textComparison.targets[target],before=rows.externBeforeComposition,after=rows.extern;
+  return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.compositionWrappers.length):'n.d.',after.compositionWrappers?String(after.compositionWrappers.length):'n.d.'];
+});
+const nativeInlineRows=['js','php'].map(target=>{
+ const rows=textComparison.targets[target],before=rows.externBeforeNative,after=rows.extern;
+ return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.rawBytesWrapper):'n.d.',after.rawBytesWrapper===undefined?'n.d.':String(after.rawBytesWrapper)];
+});
+const builtinRows=['js','php'].map(target=>{
+ const rows=textComparison.targets[target],before=rows.externBeforeBuiltins,after=rows.extern;
+ return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.builtinWrappers.length):'n.d.',after.builtinWrappers?String(after.builtinWrappers.length):'n.d.'];
+});
+const textMeasureSource=['js','php'].flatMap(target=>['legacy','extern','native'].flatMap(kind=>{
+  const row=textComparison.targets[target][kind];
+  return [['text '+target+' '+kind+' bytes',row.bytes],['text '+target+' '+kind+' total bytes',row.totalBytes],['text '+target+' '+kind+' ns',row.medianNs],['text '+target+' '+kind+' throughput',row.callsPerSecond],['text '+target+' '+kind+' relative',Math.round(row.relativeToNative*100)]];
+})).map(([name,value])=>name+' = '+value+';').join('\n')+'\ntext composition rows = '+JSON.stringify(compositionRows)+';\ntext native inline rows = '+JSON.stringify(nativeInlineRows)+';\ntext builtin rows = '+JSON.stringify(builtinRows)+';\n';
+const externModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/extern-text-measures.mira':textMeasureSource});
+writeFileSync(resolve(externDir,'extern-text-measures.mira'),textMeasureSource);
+writeFileSync(resolve(externDir,'text-comparison.json'),JSON.stringify(textComparison,null,2)+'\n');
+for(const target of ['js','php']){
+ const compiled=usageContext.MiraStudioCompiler.compile(externSource,target,docStaticManifest,false,externModules,true);
+ if(!compiled.ok)throw Error('Mira extern document: '+compiled.message);
+ if(target==='js'){
+  const report=runInNewContext(compiled.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+  if(typeof report.html!=='string'||report.errors.length||report.islands.length)throw Error('Invalid extern document');
+  writeFileSync(resolve(externDir,'index.html'),html('Mira · Native extern','<p class="eyebrow">MIRA / DOCUMENTAZIONE / COMPILATORE</p><h1>Native extern</h1><h2>Interoperabilità statica</h2>'+report.html+'<p>'+link('externs.mira','Sorgente Mira Doc')+' · '+link('text-comparison.json','Confronto Text: dati misurati')+' · '+link('extern-text-measures.mira','Misure in Mira')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+ }
+}
+writeFileSync(resolve(externDir,'externs.mira'),externSource);
+writeFileSync(resolve(externDir,'data.json'),JSON.stringify({schemaVersion:1,status:'experimental',forms:['expression','body'],checked:true,permission:'allowExterns',inline:'php-exact-text-builtins'},null,2)+'\n');
+
+// Full-stack guide: exact source data from the verified application, not
+// duplicated snippets. No PHP execution in the browser or additional runtime.
+const applicationDir=resolve(dest,'applications');
+const applicationFiles=[
+ ['schema.sql','inventory schema'],['Statements.mira','inventory statements'],
+ ['App.mira','inventory server'],['Protocol.mira','inventory protocol'],
+ ['services.mira','inventory services'],['Client.mira','inventory client'],
+ ['Project.mira','inventory project']
+];
+mkdirSync(resolve(applicationDir,'source'),{recursive:true});
+const applicationSources=applicationFiles.map(([name,selector])=>({
+ name,selector,source:readFileSync(resolve(root,'examples/inventory',name),'utf8')
+}));
+const applicationData={schemaVersion:1,profile:'sqlite-rpc-table',source:'examples/inventory',
+ files:applicationSources.map(({name,source})=>({name,lines:source.trimEnd().split('\n').length,url:'source/'+name}))};
+const applicationModule=applicationSources.map(({selector,source})=>selector+' = '+JSON.stringify(source)+';').join('\n')+
+ '\ninventory lines = ['+applicationData.files.map(f=>'{label: '+JSON.stringify(f.name)+', value: '+f.lines+'}').join(', ')+'];\n';
+const applicationSource=readFileSync(resolve(root,'docs/mira-doc/application-guide.mira'),'utf8');
+const applicationModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/application-sources.mira':applicationModule});
+const applicationJs=usageContext.MiraStudioCompiler.compile(applicationSource,'js',docStaticManifest,false,applicationModules,true);
+const applicationPhp=usageContext.MiraStudioCompiler.compile(applicationSource,'php',docStaticManifest,false,applicationModules,true);
+if(!applicationJs.ok||!applicationPhp.ok)throw Error('Mira application guide: '+(applicationJs.message||applicationPhp.message));
+const applicationReport=runInNewContext(applicationJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+if(typeof applicationReport.html!=='string'||applicationReport.errors.length||applicationReport.islands.length)throw Error('Invalid application guide');
+for(const f of applicationSources)writeFileSync(resolve(applicationDir,'source',f.name),f.source);
+writeFileSync(resolve(applicationDir,'data.json'),JSON.stringify(applicationData,null,2)+'\n');
+writeFileSync(resolve(applicationDir,'application-guide.mira'),applicationSource);
+writeFileSync(resolve(applicationDir,'application-sources.mira'),applicationModule);
+writeFileSync(resolve(applicationDir,'index.html'),html('Costruire una applicazione full-stack','<p class="eyebrow">MIRA / DOCUMENTAZIONE / APPLICAZIONI</p><h1>Costruire una applicazione full-stack</h1><h2>Laboratorio inventario</h2>'+applicationReport.html+'<h2>Sorgenti completi da salvare</h2><ul>'+applicationData.files.map(f=>'<li>'+link(f.url,f.name)+' · '+f.lines+' righe</li>').join('')+'</ul><p>'+link('application-guide.mira','Sorgente Mira Doc')+' · '+link('application-sources.mira','Dati Mira della build')+' · '+link('data.json','Indice JSON')+'</p>','../style.css',link('../','Documentazione')+' '+link('../soil/','Mira Soil')+' '+link('../../','Mira Studio')));
+writeFileSync(resolve(root,'dist/doc-applications.php'),applicationPhp.output);
+
+
+const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'applications',titolo:'Costruire una applicazione full-stack',url:'applications/',dati:'applications/data.json',descrizione:'Guida progressiva con sette sorgenti reali, GUI checked, RPC, SQLite, transazioni e laboratorio locale.'},{id:'externs',titolo:'Native extern — interoperabilità statica',url:'externs/',dati:'externs/data.json',descrizione:'Firme Mira, espressioni e corpi nativi; confine di fiducia esplicito.'},{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
 writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
 console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.length,0)+' versioni, '+data.roadmap.length+' roadmap; dist/studio/docs');
@@ -205,7 +319,7 @@ console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.leng
  // placeholder before packaging, and both forms are valid offline assets.
 writeFileSync(resolve(docSpecimen,'island-benchmark.json'),JSON.stringify({schemaVersion:1,status:'not-measured',reason:'Run scripts/benchmark-doc-islands.mjs after building Studio.'},null,2)+'\n');
 export const docOfflineAssets=[
- 'index.html','index.json','style.css','offline.js','soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira',
+ 'index.html','index.json','style.css','offline.js','externs/index.html','externs/data.json','externs/externs.mira','externs/text-comparison.json','externs/extern-text-measures.mira','applications/index.html','applications/data.json','applications/application-guide.mira','applications/application-sources.mira',...applicationFiles.map(([name])=>'applications/source/'+name),'soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira','soil/storage-benchmark.json','soil/json-validation.json','soil/json-validator.mjs','soil/json-validator.php',
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',

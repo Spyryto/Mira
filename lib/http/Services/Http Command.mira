@@ -1,0 +1,14 @@
+module Services / Http Command;
+interface
+Http Parameters := Boolean;
+Http Reply := {status: Number, body: Text};
+http text command (Message): on success: on failure: ::
+  (Number, (Http Reply) -> Message, (Text) -> Message) -> Reply Command (Http Parameters, Http Reply, Message);
+import Data / Effects { Reply Command; };
+implementation
+# Host chooses the URL; only a fixed GET capability crosses the boundary.
+http text command: id, on success: success, on failure: failure = {
+  effect: {service: "http_text", id: id, reply: "http text reply", payload: true},
+  succeeded: success,
+  failed: failure
+};

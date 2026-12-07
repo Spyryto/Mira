@@ -1,0 +1,19 @@
+module App;
+interface
+result;
+import Services / Number { finite number: ; safe integer: ; absolute value: ; floor of: ; ceiling of: ; minimum: and: ; maximum: and: ; try clamp: between: and: ; };
+implementation
+# Candidate shared check for the civil-date day-count policy.
+valid day count: count =
+  (safe integer: count) AND ((absolute value: count) <= 3652058);
+result = {
+  finite: {value | finite number: value},
+  safe: {value | safe integer: value},
+  abs: {value | absolute value: value},
+  floor: {value | floor of: value},
+  ceiling: {value | ceiling of: value},
+  min: {a,b | minimum: a, and: b},
+  max: {a,b | maximum: a, and: b},
+  clamp: {value,lo,hi | try clamp: value, between: lo, and: hi},
+  dayCount: {count | valid day count: count}
+};

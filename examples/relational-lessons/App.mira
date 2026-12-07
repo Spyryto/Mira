@@ -1,0 +1,35 @@
+module App;
+interface
+result;
+import Services / Database { query rows: with: ; execute statement: with: ; };
+import Data / Outcome { Result; };
+import Data / Database Outcome { Database Error; database error code: ; };
+implementation
+import Data / Outcome { Err: ; };
+
+add student: code, named: name =
+  execute statement: "add_student", with: [code, name];
+
+add lesson: code, for: student, minutes: minutes =
+  execute statement: "add_lesson", with: [code, student, minutes];
+
+# The host opens one transaction around this domain operation.
+# A failed second statement must roll back the first.
+enroll: student, named: name, lesson: lesson, minutes: minutes =
+  match: (add student: student, named: name) {
+    ok: {count | add lesson: lesson, for: student, minutes: minutes},
+    err: {issue | Err: issue}
+  };
+
+result = {
+  addStudent: {code, name | add student: code, named: name},
+  addLesson: {code, student, minutes | add lesson: code, for: student, minutes: minutes},
+  enroll: {student, name, lesson, minutes | enroll: student, named: name, lesson: lesson, minutes: minutes},
+  pay: {code | execute statement: "pay_lesson", with: [code]},
+  removeLesson: {code | execute statement: "remove_lesson", with: [code]},
+  removeStudent: {code | execute statement: "remove_student", with: [code]},
+  students: {| query rows: "students", with: []},
+  lessons: {| query rows: "lessons", with: []},
+  totals: {| query rows: "totals", with: []},
+  errorCode: (database error code: _)
+};

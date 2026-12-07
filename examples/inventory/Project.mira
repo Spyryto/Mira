@@ -1,0 +1,11 @@
+project = {
+  format: 1,
+  profile: "sqlite-rpc-table",
+  client: "Client.mira",
+  server: "App.mira",
+  protocol: "Protocol.mira",
+  services: "services.mira",
+  schema: "schema.sql",
+  statements: "Statements.mira",
+  database: "inventory.sqlite"
+};

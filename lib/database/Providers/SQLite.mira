@@ -1,0 +1,6 @@
+module Providers / SQLite;
+implements Services / Database;
+implementation
+import Data / Database Outcome { rows outcome: ; affected outcome: ; };
+query rows: name, with: params = rows outcome: (sqlite query: name, with: params);
+execute statement: name, with: params = affected outcome: (sqlite execute: name, with: params);

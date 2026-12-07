@@ -39,3 +39,44 @@ Il progetto examples/soil-storage/mira.project.json compone Text e Storage. JS u
 ## Soil — Files e policy condivisa
 
 I provider Soil Browser e Soil Files sono ora selezionati dal progetto di esempio. Le operazioni soil read:using:, soil save:for:using: e soil remove:using: condividono le decisioni in Mira. PHP espone soilFiles(directory), che riusa le operazioni native del provider storico ma rimanda validazione dei valori a Soil; per il percorso storico files(directory) i controlli restano immutati. Le letture raw sono limitate a 65537 byte, le chiavi sempre verificate al confine e le scritture usano la stessa sostituzione atomica. Il limite di lettura può troncare un carattere UTF-8 in un file oltre misura, come nel percorso storico; la classificazione può quindi essere InvalidText invece di ValueTooLarge. Le capability raw sono private e fidate, non API pubbliche unchecked. I consumer Studio restano invariati. Nessun nuovo compilatore o promessa di miglioramento prestazionale. Vedi la sezione Mira Soil in Mira Docs.
+
+## Benchmark
+
+Dopo build:studio, eseguire `node scripts/benchmark-soil-storage.mjs` per ripetere il confronto e generare dist/soil-storage-benchmark.json. La build Docs lo esegue sui sorgenti correnti e pubblica il proprio report in docs/soil/storage-benchmark.json. Stesso contratto checked e tree shaking, binding diverso. Node Map (non localStorage), PHP filesystem temporaneo; chiave invalida senza I/O e cicli save/read/remove su 11 e 65536 byte. Mediane di sette campioni dopo due warm-up, senza soglie di velocità. Nessuna conclusione mobile o browser da questi dati.
+
+## Consumer Studio consolidati
+
+Il laboratorio usa lib/storage/Safe.mira, i binding Soil Browser/Files e gli stessi manifest del progetto examples/soil-storage. Il namespace studio-lab-v1 è invariato. La UI interpreta Result/Option, preserva il valore editato in caso di errore e riusa storage error code: per la diagnostica. Lesson Import usa già Soil. I due consumer non caricano più l'adapter JS storico; questo rimane disponibile per compatibilità e benchmark. I test compilano separatamente l'API legacy e verificano la lettura reciproca dei dati. Non si rimuovono i contratti storici in questo incremento.
+
+
+### Confronto controllato del compilatore su Soil Storage
+
+La build confronta Storage Safe legacy e Soil corrente e, se le revisioni Git sono disponibili, Soil compilato con due varianti dei file TypeChecker.hx e SourceEmitter.hx: #300 (prima delle proiezioni) e #302 (prima del match diretto). Tutti usano librerie, progetto, adapter, Haxe, checked e tree shaking della stessa build. Le due revisioni differiscono nel compilatore solo per TypeChecker; da #302 alla prima versione match differisce solo SourceEmitter. Le varianti si compilano in directory temporanea, non modificano il sorgente di lavoro e non scaricano revisioni. Git shallow/archivio: confronto storico esplicitamente indisponibile; la CI statica richiede le revisioni. Node stesso realm, Map senza I/O; PHP filesystem reale, processi separati; ordine ruotato, sette campioni dopo due warm-up. Il JSON schema 2 conserva byte, riferimenti agli handler e siti di guardia, oltre alle misure. Sono indicatori statici, non conteggi di allocazioni runtime. Nessun gate temporale, nessuna attribuzione di speedup prima della nuova CI. Il confronto non altera i provider dei consumer.
+
+
+### Prima specializzazione della rappresentazione in Soil Storage
+
+La policy privata usa ora StorageTextCheck (tre alternative scalari nominali 0/1/2) per il controllo del testo, con il supporto scalar variants già disponibile. Evita la costruzione del Some intermedio e il dispatch su tag di Option nel percorso interno di read/save; None era già una costante, non un'allocazione per invocazione. L'API storage text issue mantiene Option (Storage Error), il contratto pubblico mantiene Result (Option (Text), Storage Error) e Result (Boolean, Storage Error). Nessuna modifica agli adapter, ai limiti, alla precedenza degli errori o al compilatore. Le alternative restano esaustive; il tipo non è esportato. Il benchmark confronta la policy storica dalla revisione 359da52 con quella scalare usando lo stesso compilatore e gli stessi adapter; le vecchie varianti compiler usano tutte la policy storica. Aggiunto il caso di testo malformato senza I/O e test su rappresentazione pubblica e privacy. Non si presume un guadagno: CI e misurazioni da verificare. Righe della policy Mira 66 → 80, adapter JS/PHP invariati; solo sorgenti della policy, non libreria intera.
+
+
+### Decisione sulla policy scalare e confronto Text Extern in Storage
+
+Run 47573023047, CI 5/5 verde: policy Option/scalare, byte JS 10973/11676, PHP 17468/21446. Mediane ns JS invalid 1658/1648, invalidText 556/566, small 4016/3936, large 71304/82114; PHP 8994/9290, 10924/10948, 108067/110576, 181967/193928. L'aumento di codice e l'assenza di un vantaggio consistente non giustificano l'adozione. Ripristinata la policy Option (identica alla revisione 359da52); la policy scalare resta riproducibile dalla revisione d8de910 nel benchmark. Nuova variante soilExtern usa il provider Text Extern con autorizzazione esplicita solo nel progetto di benchmark, stesso compilatore e policy Option; il runner non registra l'adapter Text. Test parità JS/PHP su assenza, testo vuoto, Unicode, errori, precedenza della chiave e limite. I binding dei consumer restano invariati. Nessun cambiamento del compilatore o degli adapter, nessuna nuova cifra prima della CI.
+
+[Misure storiche verificate](https://spyryto.github.io/Mira-Preview/revisions/pr-305/d8de9100fd3701d47ccc5a7fcfb2a66b7936a95d-47573023047/docs/soil/).
+
+
+## Consolidamento Text e Storage — run 47573655766
+
+CI 5/5 verde. Stessa policy Option e compilatore, Text Host / Extern:
+JS mediane ns invalid 1570/1535, invalidText 574/523, small 4192/3971,
+large 136157/116486; PHP 9894/6961, 11884/8956, 333194/321123, 400532/393117.
+Byte JS 10973/12585, PHP 17468/18692 (esclusi adapter); Extern non carica
+l'adapter Text, non cambia i binding dei consumer. Risultato promettente,
+non garanzia di vantaggio universale. La policy scalare resta un esperimento
+non predefinito. [Preview verificata](https://spyryto.github.io/Mira-Preview/revisions/pr-305/619f26922dc97a2bbfd30d054e9f02881e9b67d7-47573655766/docs/soil/).
+
+
+## Storage commands
+
+Services / Storage Command adds checked read/save descriptors with typed callbacks. The optional MiraStorageHost.commandServices adapter delegates to the existing validated browser operations. Read uses the existing zero/one list ABI; no change to Storage Safe or Soil providers. A mixed RPC/HTTP/Storage integration fixture uses a Map-backed storage double. The batch is not a transaction and does not guarantee completion ordering; stop suppresses late replies, not completed writes. Pure command types compile for JS/PHP; only the browser command adapter is supplied in this increment.

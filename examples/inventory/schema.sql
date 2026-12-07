@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS items (
+    code TEXT PRIMARY KEY NOT NULL CHECK(length(trim(code)) BETWEEN 1 AND 64),
+    name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 120),
+    stock INTEGER NOT NULL DEFAULT 0 CHECK(stock BETWEEN 0 AND 1000000)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS movements (
+    code TEXT PRIMARY KEY NOT NULL CHECK(length(trim(code)) BETWEEN 1 AND 64),
+    item_code TEXT NOT NULL REFERENCES items(code) ON DELETE RESTRICT,
+    delta INTEGER NOT NULL CHECK(delta BETWEEN -1000000 AND 1000000 AND delta <> 0)
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS movement_item ON movements(item_code);

@@ -19,7 +19,7 @@ class SourceEmitter {
         ?guards:ObjectMap<Dynamic,NumericGuard>,
         ?comparisons:ObjectMap<Dynamic,ScalarComparison>,
         ?scalarMatches:ObjectMap<Dynamic,Array<NativeCase>>,
-        ?provenPresence:ObjectMap<Dynamic,Bool>
+        ?provenPresence:ObjectMap<Dynamic,Bool>, ?nativeCalls:ObjectMap<Dynamic,String>
     ):String {
         final emitted = switch (expr) {
             case Name(name):
@@ -46,10 +46,10 @@ class SourceEmitter {
                 // Evaluate the receiver once and preserve the same missing-key
                 // error semantics as the first-class field accessor.
                 if (provenPresence != null && provenPresence.exists(expr))
-                    "(" + expression(record,target,scope,reservedHostNames,guards,comparisons,scalarMatches,provenPresence) + ")["
+                    "(" + expression(record,target,scope,reservedHostNames,guards,comparisons,scalarMatches,provenPresence,nativeCalls) + ")["
                     + (target == Php ? phpString(key) : haxe.Json.stringify(key)) + "]";
-                else "(" + expression(FieldAccessor(key), target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)
-                    + ")(" + expression(record, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence) + ")";
+                else "(" + expression(FieldAccessor(key), target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)
+                    + ")(" + expression(record, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls) + ")";
 
             case OptionalFieldGet(record,key,_):
                 final value = target == Php ? "$__miraOptionalRecord" : "__miraOptionalRecord";
@@ -61,10 +61,10 @@ class SourceEmitter {
                 final body = provenPresence != null && provenPresence.exists(expr) ? some : present + " ? " + some + " : " + none;
                 final wrapper = target == Php ? "(static fn(" + value + ") => " + body + ")"
                     : "((" + value + ") => " + body + ")";
-                wrapper + "(" + expression(record,target,scope,reservedHostNames,guards,comparisons,scalarMatches,provenPresence) + ")";
+                wrapper + "(" + expression(record,target,scope,reservedHostNames,guards,comparisons,scalarMatches,provenPresence,nativeCalls) + ")";
 
             case FieldSection(key):
-                expression(FieldAccessor(key), target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence);
+                expression(FieldAccessor(key), target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls);
 
             case FieldAccessor(key):
                 final accessor = switch (target) {
@@ -87,6 +87,11 @@ class SourceEmitter {
                 final prefix = target == Php ? "$" : "";
                 final v = prefix + "__miraMatchValue";
                 final formals = [v];
+                // Checked expression handlers need no allocated closures.
+                // PHP snapshots captures as arguments AFTER the scrutinee, just
+                // as the former handler closures were created after it.
+                final captures = guards == null ? null : directMatchCaptures(handlers,scope);
+                final direct = captures != null;
                 // A directly matched optional projection need not allocate an Option.
                 final fused = switch (input) {
                     case OptionalFieldGet(receiver,key,_) if (tags.length == 2 && tags.indexOf("Some") >= 0 && tags.indexOf("None") >= 0
@@ -97,7 +102,12 @@ class SourceEmitter {
                         {receiver:receiver,key:key};
                     default: null;
                 };
-                final args = [expression(fused == null ? input : fused.receiver,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence)];
+                final args = [expression(fused == null ? input : fused.receiver,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls)];
+                if (direct && target == Php) for (name in captures) {
+                    final symbol = "$" + Mangle.name(name);
+                    formals.push(symbol);
+                    args.push(symbol);
+                }
                 final knownSome = fused != null && provenPresence != null && provenPresence.exists(input);
                 final codes = scalarMatches == null ? null : scalarMatches.get(expr);
                 final tag = codes != null ? v : target == Php ? v + "['tag']" : v + ".tag";
@@ -105,8 +115,10 @@ class SourceEmitter {
                 final branches:Array<String> = [];
                 for (i in 0...tags.length) {
                     final handler = prefix + "__miraMatchHandler" + i;
-                    formals.push(handler);
-                    args.push(expression(handlers[i],target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence));
+                    if (!direct) {
+                        formals.push(handler);
+                        args.push(expression(handlers[i],target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls));
+                    }
                     final arity = switch (handlers[i]) { case Block(parameters,_): parameters.length; default: 0; };
                     final predicate = fused != null
                         ? (tags[i] == "Some" ? "" : "!") + optionalPresence(target,v,target == Php ? phpString(fused.key) : haxe.Json.stringify(fused.key))
@@ -120,9 +132,18 @@ class SourceEmitter {
                     final argument = arity == 0 ? "" : fused != null
                         ? v + "[" + (target == Php ? phpString(fused.key) : haxe.Json.stringify(fused.key)) + "]"
                         : codes == null ? payload : v;
+                    final action = if (direct) switch (handlers[i]) {
+                        case Block(parameters,branch):
+                            final binding = parameters.length == 0 ? "" :
+                                (target == Php ? "$" : "const ") + Mangle.name(parameters[0]) + " = " + argument + "; ";
+                            // A block scope isolates JS names; PHP returns immediately.
+                            "{ " + binding + "return " + expression(branch,target,parameters.concat(scope),
+                                reservedHostNames,guards,comparisons,scalarMatches,provenPresence,nativeCalls) + "; }";
+                        default: throw new MiraError("Expected direct match handler");
+                    } else "return " + handler + "(" + argument + ");";
                     if (knownSome) {
-                        if (tags[i] == "Some") branches.push("return " + handler + "(" + argument + ");");
-                    } else branches.push((fused != null && i == 1 ? "" : "if (" + predicate + ") ") + "return " + handler + "(" + argument + ");");
+                        if (tags[i] == "Some") branches.push(action);
+                    } else branches.push((fused != null && i == 1 ? "" : "if (" + predicate + ") ") + action);
                 }
                 branches.push("throw new " + (target == Php ? "\\RuntimeException" : "Error") + "('Mira unmatched sum alternative');");
                 final body = branches.join(" ");
@@ -133,7 +154,7 @@ class SourceEmitter {
             case Variant(_,tag,payload):
                 final fields = payload == null ? ["tag"] : ["tag","value"];
                 final values:Array<Expr> = payload == null ? [Text(tag)] : [Text(tag),payload];
-                expression(Record(fields,values),target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence);
+                expression(Record(fields,values),target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls);
             case ValidateResult(input,required,_):
                 final constraint = new NumericGuard();
                 constraint.integer = mira.types.NumericRange.integerType(required);
@@ -154,7 +175,7 @@ class SourceEmitter {
                 final body = "(" + predicate + " ? " + yes + " : " + no + ")";
                 final wrapper = target == Php ? "(static fn(" + v + ") => " + body + ")"
                     : "((" + v + ") => " + body + ")";
-                wrapper + "(" + expression(input,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence) + ")";
+                wrapper + "(" + expression(input,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls) + ")";
             case Validate(input,required,success,failure):
                 final constraint = new NumericGuard();
                 constraint.integer = mira.types.NumericRange.integerType(required);
@@ -175,18 +196,18 @@ class SourceEmitter {
                 final params = v + ", " + yes + ", " + no;
                 final wrapper = target == Php ? "(static fn(" + params + ") => " + body + ")"
                     : "((" + params + ") => " + body + ")";
-                wrapper + "(" + expression(input,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence) + ", "
-                    + expression(success,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence) + ", "
-                    + expression(failure,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence) + ")";
+                wrapper + "(" + expression(input,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls) + ", "
+                    + expression(success,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls) + ", "
+                    + expression(failure,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls) + ")";
 
             case Conditional(predicate, whenTrue, whenFalse):
-                "(" + expression(predicate, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)
-                    + " ? " + expression(whenTrue, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)
-                    + " : " + expression(whenFalse, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence) + ")";
+                "(" + expression(predicate, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)
+                    + " ? " + expression(whenTrue, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)
+                    + " : " + expression(whenFalse, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls) + ")";
 
             case Sequence(items):
                 "[" + [for (item in items)
-                    expression(item, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)].join(", ") + "]";
+                    expression(item, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)].join(", ") + "]";
 
             case Block(parameters, body):
                 final names = [for (parameter in parameters) Mangle.name(parameter)];
@@ -200,18 +221,18 @@ class SourceEmitter {
                             switch (items[index]) {
                                 case Local(name, value):
                                     final rhs = expression(value, target,
-                                        innerScope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence);
+                                        innerScope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls);
                                     final symbol = Mangle.name(name);
                                     statements.push((target == Php ? "$" : "const ")
                                         + symbol + " = " + rhs + ";");
                                     innerScope.unshift(name);
                                 default:
                                     statements.push(expression(items[index], target,
-                                        innerScope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence) + ";");
+                                        innerScope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls) + ";");
                             }
                         }
                         final last = expression(items[items.length - 1], target,
-                            innerScope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence);
+                            innerScope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls);
                         final contents = statements.join(" ") + " return " + last + ";";
                         switch (target) {
                             case JavaScript:
@@ -240,7 +261,7 @@ class SourceEmitter {
                     default:
                         // Preserve compact native arrows for single-expression blocks.
                         final value = expression(body, target, innerScope,
-                            reservedHostNames, guards, comparisons, scalarMatches, provenPresence);
+                            reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls);
                         switch (target) {
                             case JavaScript: "((" + formals.join(", ") + ") => " + value + ")";
                             case Php: "(fn(" + formals.join(", ") + ") => " + value + ")";
@@ -259,7 +280,7 @@ class SourceEmitter {
                         case JavaScript: haxe.Json.stringify(keys[index]);
                         case Php: phpString(keys[index]);
                     };
-                    final value = expression(values[index], target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence);
+                    final value = expression(values[index], target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls);
                     entries.push(switch (target) {
                         case JavaScript: (keys[index] == "__proto__" ? "[" + key + "]" : key) + ": " + value;
                         case Php: key + " => " + value;
@@ -274,37 +295,127 @@ class SourceEmitter {
                 if (["+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "AND", "OR"].indexOf(symbol) < 0) {
                     throw new MiraError("Unsupported operator " + symbol);
                 }
-                binarySource(symbol,expression(left,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence),
-                    expression(right,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence),target,
+                binarySource(symbol,expression(left,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls),
+                    expression(right,target,scope,reservedHostNames,guards, comparisons, scalarMatches, provenPresence,nativeCalls),target,
                     comparisons == null ? null : comparisons.get(expr));
 
             case OperatorSection(symbol, left, right):
-                operatorSection(symbol, left, right, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence, comparisons == null ? null : comparisons.get(expr));
+                operatorSection(symbol, left, right, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls, comparisons == null ? null : comparisons.get(expr));
 
             case Call(selector, arguments):
-                selectorCall(selector, [
-                    for (arg in arguments) expression(arg, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)
-                ], target, false);
+                final emittedArgs = [
+                    for (arg in arguments) expression(arg, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)
+                ];
+                final builtin = target == Php && nativeCalls != null ? nativeCalls.get(expr) : null;
+                switch (builtin) {
+                    case "strlen": "\\strlen(" + emittedArgs[0] + ")";
+                    case "unicode_split": "\\preg_split('//u', " + emittedArgs[0] + ", -1, \\PREG_SPLIT_NO_EMPTY)";
+                    case "str_contains" | "str_starts_with" | "str_ends_with":
+                        // PHP evaluates named arguments in written order.
+                        // Preserve the original needle-then-haystack calls,
+                        // even when both arguments perform validation.
+                        "\\" + builtin + "(needle: " + emittedArgs[0] + ", haystack: " + emittedArgs[1] + ")";
+                    default: selectorCall(selector,emittedArgs,target,false);
+                }
 
             case HostCall(selector, arguments):
                 selectorCall(selector, [
-                    for (arg in arguments) expression(arg, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)
+                    for (arg in arguments) expression(arg, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)
                 ], target, true);
 
             case Section(selector, arguments):
-                section(selector, arguments, target, scope, reservedHostNames, false, guards, comparisons, scalarMatches, provenPresence);
+                section(selector, arguments, target, scope, reservedHostNames, false, guards, comparisons, scalarMatches, provenPresence,nativeCalls);
 
             case HostSection(selector, arguments):
-                section(selector, arguments, target, scope, reservedHostNames, true, guards, comparisons, scalarMatches, provenPresence);
+                section(selector, arguments, target, scope, reservedHostNames, true, guards, comparisons, scalarMatches, provenPresence,nativeCalls);
 
             case Apply(callee, arg):
-                "(" + expression(callee, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)
-                    + ")(" + (arg == null ? "" : expression(arg, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence)) + ")";
+                "(" + expression(callee, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)
+                    + ")(" + (arg == null ? "" : expression(arg, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls)) + ")";
 
             case Placeholder:
                 throw new MiraError("A placeholder cannot be emitted outside a selector section");
         };
         return guards != null && guards.exists(expr) ? numericGuard(emitted,target,guards.get(expr)) : emitted;
+    }
+
+    // Statement lowering is deliberately confined to a named function's tail.
+    // No hoisting across sibling operands, no change to lexical block values.
+    // Null means that the normal expression emitter must be used.
+    public static function tailStatements(expr:Expr,target:Target,scope:Array<String>,
+        parameters:Array<String>,reservedHostNames:Array<String>,
+        ?guards:ObjectMap<Dynamic,NumericGuard>,?comparisons:ObjectMap<Dynamic,ScalarComparison>,
+        ?scalarMatches:ObjectMap<Dynamic,Array<NativeCase>>,?provenPresence:ObjectMap<Dynamic,Bool>, ?nativeCalls:ObjectMap<Dynamic,String>):Null<String> {
+        if (guards == null || guards.exists(expr)) return null;
+        final emit = (value:Expr,visible:Array<String>) -> expression(value,target,visible,reservedHostNames,guards,comparisons,scalarMatches,provenPresence,nativeCalls);
+        return switch (expr) {
+            case Conditional(predicate,yes,no):
+                final a = tailStatements(yes,target,scope,parameters,reservedHostNames,guards,comparisons,scalarMatches,provenPresence,nativeCalls);
+                final b = tailStatements(no,target,scope,parameters,reservedHostNames,guards,comparisons,scalarMatches,provenPresence,nativeCalls);
+                if (a == null && b == null) null;
+                else "if (" + emit(predicate,scope) + ") { " + (a == null ? "return " + emit(yes,scope) + ";" : a)
+                    + " } else { " + (b == null ? "return " + emit(no,scope) + ";" : b) + " }";
+            case Apply(callee,null):
+                switch (callee) {
+                    case Block(formals,body) if (formals.length == 0 && !guards.exists(callee) && !guards.exists(body)):
+                        switch (body) {
+                            case Steps(items) if (items.length > 0):
+                                final free:Array<String> = [];
+                                referencedNames(body,[],free);
+                                // A PHP named function imports globals by reference;
+                                // the old block captured them by value. Snapshot in
+                                // the original scope order, then detach the local
+                                // aliases. This is safe only on a returning path.
+                                final snapshots:Array<String> = [];
+                                var safeCaptures = true;
+                                if (target == Php) for (outer in scope) {
+                                    if (free.indexOf(outer) < 0 || parameters.indexOf(outer) >= 0) continue;
+                                    final symbol = Mangle.name(outer);
+                                    if (symbol == "__miraHost" || Lambda.exists(scope,n -> n != outer && Mangle.name(n) == symbol)) {
+                                        safeCaptures = false;
+                                        break;
+                                    }
+                                    if (snapshots.indexOf(symbol) < 0) snapshots.push(symbol);
+                                }
+                                if (!safeCaptures) null;
+                                else {
+                                    final visible = scope.copy();
+                                    final nativeNames = [for (name in visible) Mangle.name(name)];
+                                    final statements:Array<String> = [];
+                                    for (i in 0...snapshots.length)
+                                        statements.push("$__miraTailCapture" + i + " = $" + snapshots[i] + ";");
+                                    for (i in 0...snapshots.length) {
+                                        final name = "$" + snapshots[i];
+                                        statements.push("unset(" + name + "); " + name + " = $__miraTailCapture" + i + ";");
+                                        statements.push("unset($__miraTailCapture" + i + ");");
+                                    }
+                                    var safe = true;
+                                    for (index in 0...(items.length-1)) {
+                                        switch (items[index]) {
+                                            case Local(name,value):
+                                                final symbol = Mangle.name(name);
+                                                if (symbol == "__miraHost" || nativeNames.indexOf(symbol) >= 0 || guards.exists(items[index])) {
+                                                    safe = false;
+                                                } else if (safe) {
+                                                    statements.push((target == Php ? "$" : "const ") + symbol + " = " + emit(value,visible) + ";");
+                                                    visible.unshift(name);
+                                                    nativeNames.push(symbol);
+                                                }
+                                            default: if (safe) statements.push(emit(items[index],visible) + ";");
+                                        }
+                                    }
+                                    if (!safe) null;
+                                    else {
+                                        statements.push("return " + emit(items[items.length-1],visible) + ";");
+                                        statements.join(" ");
+                                    }
+                                }
+                            default: null;
+                        }
+                    default: null;
+                }
+            default: null;
+        };
     }
 
     // The generated parameter has its own scope; the operand is evaluated once.
@@ -383,6 +494,32 @@ class SourceEmitter {
     // Collect only lexical names actually referenced by a block body.
     // Nested blocks introduce their own parameters, but references to
     // enclosing parameters remain captures for their ancestors.
+    static function directMatchCaptures(handlers:Array<Expr>,scope:Array<String>):Null<Array<String>> {
+        final captures:Array<String> = [];
+        final parametersSeen:Array<String> = [];
+        for (handler in handlers) switch (handler) {
+            case Block(parameters,body) if (parameters.length <= 1):
+                switch (body) { case Steps(_): return null; default: }
+                final free:Array<String> = [];
+                referencedNames(body,parameters,free);
+                for (name in free) {
+                    if (scope.indexOf(name) < 0) return null;
+                    if (captures.indexOf(name) < 0) captures.push(name);
+                }
+                for (name in parameters) if (parametersSeen.indexOf(name) < 0) parametersSeen.push(name);
+            default: return null;
+        }
+        // Never introduce new native-name collisions into the dispatcher.
+        // Ordinary lexical shadowing of the same Mira name is safe.
+        for (name in captures) {
+            final symbol = Mangle.name(name);
+            if (symbol == "__miraHost") return null;
+            for (other in captures.concat(parametersSeen))
+                if (other != name && Mangle.name(other) == symbol) return null;
+        }
+        return captures;
+    }
+
     static function referencedNames(value:Expr, bound:Array<String>,
         names:Array<String>):Void {
         switch (value) {
@@ -475,7 +612,7 @@ class SourceEmitter {
         ?guards:ObjectMap<Dynamic,NumericGuard>,
         ?comparisons:ObjectMap<Dynamic,ScalarComparison>,
         ?scalarMatches:ObjectMap<Dynamic,Array<NativeCase>>,
-        ?provenPresence:ObjectMap<Dynamic,Bool>,
+        ?provenPresence:ObjectMap<Dynamic,Bool>, ?nativeCalls:ObjectMap<Dynamic,String>,
         ?comparison:ScalarComparison
     ):String {
         if (["+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "AND", "OR"].indexOf(symbol) < 0) {
@@ -490,7 +627,7 @@ class SourceEmitter {
                     parameters.push(parameter);
                     operands.push(target == Php ? "$" + parameter : parameter);
                 default:
-                    operands.push(expression(operand, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence));
+                    operands.push(expression(operand, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls));
             }
         }
         if (parameters.length == 0) throw new MiraError("Operator section needs a placeholder");
@@ -513,7 +650,7 @@ class SourceEmitter {
         ?guards:ObjectMap<Dynamic,NumericGuard>,
         ?comparisons:ObjectMap<Dynamic,ScalarComparison>,
         ?scalarMatches:ObjectMap<Dynamic,Array<NativeCase>>,
-        ?provenPresence:ObjectMap<Dynamic,Bool>
+        ?provenPresence:ObjectMap<Dynamic,Bool>, ?nativeCalls:ObjectMap<Dynamic,String>
     ):String {
         final params:Array<String> = [];
         final emittedArgs:Array<String> = [];
@@ -524,7 +661,7 @@ class SourceEmitter {
                     params.push(param);
                     emittedArgs.push(target == Php ? "$" + param : param);
                 default:
-                    emittedArgs.push(expression(argument, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence));
+                    emittedArgs.push(expression(argument, target, scope, reservedHostNames, guards, comparisons, scalarMatches, provenPresence,nativeCalls));
             }
         }
         if (params.length == 0) throw new MiraError("A section needs a placeholder");

@@ -8,6 +8,70 @@ Un linguaggio ricco con un runtime povero. Spostare a compile time le decisioni 
 
 Preferire primitive componibili, rappresentazioni canoniche, API piccole, disaccoppiamento e rappresentazioni native dei target JS/PHP. Eleganza non significa minimalismo assoluto: introdurre complessità quando utile e motivarla. Verificare correttezza e costo con CI e benchmark (compilazione, throughput, esecuzione, dimensioni del codice e del runtime, memoria e DOM). Non promettere costo zero senza misure. Prima della 1.0 documentare eventuali incompatibilità senza sacrificare buone scelte architetturali.
 
+## Equilibrio e utilizzabilita continua (7 dicembre 2026)
+
+**Mira deve essere utilizzabile oggi, migliore domani e più potente dopodomani.** Linguaggio, libreria e tooling crescono insieme: l'obiettivo è scrivere applicazioni complete a ogni revisione integrata di `main`, non aspettare il completamento di una roadmap teorica. Questo principio affianca, senza sostituirli, compile time first, runtime povero, semplicità, verifiche empiriche e riutilizzo pragmatico. Un'applicazione completa può usare librerie native e adapter sottili; non è necessario reimplementare in Mira ogni capacità o imporre la portabilità di tutte le API.
+
+### Requisito permanente per main
+
+Per i target dichiarati supportati deve esistere un percorso concreto, documentato e verificato che permetta di scrivere, compilare, eseguire e distribuire un'applicazione. Le funzionalità consolidate devono rimanere utilizzabili anche durante lo sviluppo di un nuovo sottosistema.
+
+| Area | Minimo da preservare e consolidare |
+|---|---|
+| Linguaggio e tipi | Sintassi coerente, funzioni, dati, moduli, inferenza/checking e diagnostica; nessuna garanzia non dimostrata |
+| Libreria Core / Soil | API fondamentali documentate, esempi verificabili, tipi e semantica degli errori |
+| GUI | Widget, layout, componenti, form, stato, eventi, aggiornamenti e lifecycle |
+| Persistenza | Storage locale e almeno un percorso DB reale, CRUD, errori e conservazione dei dati |
+| Networking | HTTP, RPC/remoting, validazione dei confini, esiti di errore e cancellazione dove supportata |
+| Toolchain | Compilazione checked, configurazione dei provider, build riproducibile, esecuzione e distribuzione spiegate |
+| Studio e Mira Docs | Ambiente consultabile e utilizzabile, riferimento API, esempi, diagnostica e distinzione tra supportato e sperimentale |
+| Interoperabilità e performance | Accesso esplicito alle capacità native, limiti per target, nessuna regressione significativa non spiegata |
+
+Il requisito riguarda percorsi applicativi funzionanti, non la maturità universale di ogni singola feature. Per esempio GUI browser JS + server PHP/SQLite è un percorso valido senza imporre una GUI PHP nativa o un database nel browser. Un demo locale non certifica un servizio Internet pronto per la produzione: autenticazione, segreti, autorizzazioni e deployment produttivo vanno verificati separatamente.
+
+### Applicazioni sentinella
+
+Le sentinelle sono programmi d'uso reale o realistico, contemporaneamente test d'integrazione, esempi riproducibili, materiale didattico e carichi per benchmark quando opportuno. Partire da ciò che esiste; non creare quattro nuovi framework o duplicare gli esempi per adempiere alla regola.
+
+| Sentinella | Base nel repository | Percorso di accettazione da verificare |
+|---|---|---|
+| GUI locale | studio/persistent-ledger.mira, studio/persistent-ledger.html | Aprire, inserire/modificare/rimuovere dati, validare, conservare stato e ritrovarlo dopo riapertura |
+| Full-stack | examples/fullstack/, test/fullstack.test.mjs | Compilare client JS e server PHP, usare GUI con CRUD persistente SQLite, RPC reale, dati invalidi/errori e riavvio del server |
+| Network-aware | studio/effects-demo.mira, lib/http/, test/effects.test.mjs | Richiesta a servizio reale controllato, successo/errore, concorrenza, cancellazione e assenza di risposte dopo smontaggio |
+| Studio e Doc | Studio PWA, test/studio.test.mjs, test/ui-host.test.mjs | Aprire un esempio, editarlo, compilare/eseguire, osservare diagnostica e output, consultare API e usare anteprima GUI |
+
+Questa è una matrice di accettazione, non un audit già concluso. Le basi esistono; la copertura di ogni scenario va verificata sulla revisione effettiva. Se un percorso manca, è parziale o non è documentato, diventa lavoro prioritario di consolidamento; non dichiararlo disponibile sulla sola base di una feature nel catalogo. Mantenere i test automatizzati e le verifiche di anteprima; esplicitare eventuali controlli manuali non ancora automatizzati.
+
+### Roadmap multidimensionale
+
+Le roadmap storiche rimangono nel [registro delle questioni aperte](open-questions.md) e nei relativi documenti di progetto. Non costituiscono una sequenza obbligatoria di feature o una promessa di release. Si seleziona il prossimo incremento dal bisogno applicativo e dalla maturità del percorso complessivo.
+
+| Filone | Priorità | Criterio di avanzamento |
+|---|---|---|
+| Utilizzabilità di main | Permanente, massima | Ripristinare e preservare le sentinelle; chiudere ogni lacuna bloccante |
+| Libreria, GUI, DB, networking e interoperabilità | Alta, in parallelo | Ampliare API e casi d'uso con esempi veri, riuso pragmatico e documentazione |
+| Toolchain, Studio e Mira Docs | Alta, in parallelo | Ridurre attrito dalla prima riga al deploy; dogfooding e API consultabili |
+| Type system avanzato, grammatica e metaprogrammazione | Progressiva | Aumentare espressività e garanzie quando emerge un bisogno concreto; preservare sintassi e semantica coerenti |
+| Effect system completo | Obiettivo strategico, progressivo | Contratti e propagazione; effetti dichiarati, inferenza higher-order/polimorfica, vincoli e diagnostica; modello completo da progettare e verificare |
+| Ottimizzazioni trasversali | Guidata dalle evidenze | Misurare su carichi rappresentativi; includere cattura selettiva delle closure, code motion, fusione e specializzazione quando motivate |
+| Nuovi target, ricerca e self-hosting | Esplorativa | Casi d'uso espliciti, esperimenti isolati, costo/beneficio verificabile |
+
+Il filone effetti ha dignità di obiettivo a lungo termine: non è escluso né il suo completamento è una precondizione per lavorare su GUI, DB, librerie o tooling. I report di riferimenti host e i contratti Cmd sviluppati su branch Soil sono evidenze utili ma non equivalgono a un effect system completo; la pila #313–#338 non è assunta integrata in main. Non dichiarare una funzione pura perché un report è vuoto.
+
+### Profondità, larghezza e criterio di arresto
+
+1. Partire da una sentinella o applicazione concreta, identificare un ostacolo.
+2. Preferire il minimo incremento coerente di linguaggio, libreria o tooling; riusare prima di astrarre.
+3. Per un'esplorazione in profondità, esplicitare domanda, beneficio atteso, criteri di verifica e punto di arresto prima di continuare.
+4. Registrare risultati e scoperte inattese nella roadmap del filone appropriato, con stato, evidenza e condizioni per riprenderli. Un'opportunità scoperta non è automaticamente il prossimo compito.
+5. Tornare alla larghezza quando il bisogno iniziale è risolto o i dati non giustificano ulteriori incrementi. Rivalutare le priorità sulle sentinelle e sulla capacità di sviluppare un'app completa.
+
+### Definition of Done per main
+
+Prima di ogni merge significativo: CI applicabile verde sulla revisione proposta, percorsi sentinella preservati, nuove API e cambiamenti documentati con esempi verificati, target dichiarati e build riproducibile, Studio/Doc e anteprima funzionanti, regressioni valutate con misure pertinenti, limiti e migrazioni espliciti. Nessuna funzionalità consolidata può rimanere inutilizzabile senza un equivalente documentato e verificato. La compatibilità pre-1.0 può evolvere, non al prezzo di interrompere il percorso applicativo. Rispettare la revisione dell'autore e il gate di anteprima esistente.
+
+Nel riepilogo di PR indicare revisione, CI, sentinelle realmente provate (con comandi/report), documentazione, limiti o mancanze, priorità motivata e prossimo passo. Distinguere il requisito di revisione dall'automazione già disponibile: questa decisione non cambia i workflow e non attesta che tutti i criteri siano già coperti. Prima di dichiarare la baseline soddisfatta, eseguire un audit delle quattro sentinelle sul main effettivo e colmare le lacune.
+
 ## Operatori logici e valori funzione — implementato in 0.51
 
 AND, OR, NOT sono parole riservate case-sensitive. La proposta precedente di & è stata superata prima dell'integrazione. AND e OR infissi sono short-circuit; NOT si abbassa alla condizionale canonica. Nel codice controllato gli operandi devono essere Boolean, non Number convertiti implicitamente.
@@ -813,3 +877,91 @@ conversione runtime nuova. È un incremento circoscritto, non una
 generalizzazione del subtyping o del sistema dei vincoli. I dettagli,
 gli esempi positivi/negativi, i limiti e le prove CI sono nel
 [manuale del type checker](type-checker.md#compatibilita-numerica-pr258).
+
+
+## Native extern (sperimentale)
+
+Una firma tipizzata, implementazioni JS/PHP delimitate come testo nativo, espressioni o corpi multilinea. Checked e permesso esplicito allowExterns; il corpo è fidato, non analizzato. Funzione diretta senza dispatch host, non ancora inline. Vedi [Native extern](externs.md) e la sezione dedicata in Mira Docs.
+
+
+La sintassi concordata è `selettore: arg (Tipo) -> Tipo = extern { JS expression: "...", PHP body: "..." };`. Il costrutto appartiene al corpo della funzione; la forma prefissa iniziale è stata rimossa. Le etichette sono target e forma seguiti dai due punti. Nessuna modifica alla semantica o al modello di autorizzazione.
+
+## Audit iniziale di utilizzabilità (7 dicembre 2026)
+
+Baseline sorgente main: `145aaf9719adf94d846e70ef63a17893d040a36b`, package 0.108. La PR documentale #339 (head `04f7a38a9e02a0d0172e7bd26e55f91fa878fd14`) ha quattro workflow verdi: [full-stack](https://github.com/Spyryto/Mira/actions/runs/47821942501), [compiler](https://github.com/Spyryto/Mira/actions/runs/47821942535), [Studio](https://github.com/Spyryto/Mira/actions/runs/47821942764), [SDK](https://github.com/Spyryto/Mira/actions/runs/47821942858). È evidenza del codice invariato della PR documentale, non una nuova esecuzione indipendente sullo SHA main. La pila Soil #313–#338 resta esclusa. Audit del sorgente, dei test e delle istruzioni; non certificazione di un nuovo progetto costruito da zero o di un servizio produttivo.
+
+| Area | Evidenza disponibile | Lacuna / priorità |
+|---|---|---|
+| GUI locale | Registro 0.34 compilato JS/PHP; adapter e controlli GUI testati separatamente; istruzioni in studio.md; Lesson Import provato in browser con localStorage | Mancava nella suite fullstack il ciclo browser del registro locale; questa candidata lo aggiunge (CI ancora necessaria). Il registro usa manifest render non checked e persistenza specifica dell'app; backup/sync non supportati |
+| Full-stack | test/fullstack.test.mjs: Chromium reale, PHP, SQLite, quote RPC, aggiunta, lettura, ore, pagamento, rimozione, riavvio, errore rete, conflitto 409 e input invalidi | Snapshot JSON in una riga SQLite, non libreria DB relazionale; build dedicata al registro, compilazione client/server ordinaria non checked; autenticazione e deployment pubblico assenti |
+| Network-aware | effects.test.mjs: commit prima del lancio, staleness, stop/remount, RPC e HTTP loopback, limiti e abort; ui-host.test.mjs monta demo compilata | Demo GUI usa timer simulato; import lezione usa HTTP reale ma non prova da solo il ciclo completo concorrenza/cancellazione. Unire in una sentinella reale senza duplicare scheduler; HTTP testuale GET a URL fidato, PHP sincrono |
+| Studio / Doc | test/studio.test.mjs, UI host e workflow Studio con browser, editor, diagnostica, Doc offline, Windows | Percorso unico da progetto nuovo a build/deploy non ancora provato; riferimento API generato da contratti e costruttori, non guida completa di assemblaggio |
+| Libreria e tooling | build:project checked con provider target e decoder opzionale; API Soil Text, Date, Storage, JSON, HTTP, GUI; README dei provider | build:project emette programmi/manifest, non assembla tutti gli adapter o una app full-stack; DB e remoting non hanno ancora un percorso riusabile equivalente al pilota completo |
+
+### Riproduzione
+
+Dal root, Haxe 4.3.7, Node >=22, PHP 8.3 con PDO SQLite, Chromium per il test browser (CHROME_BIN opzionale).
+
+- `npm run test:fullstack`: test browser e backend reali. `npm run build:fullstack` e `php -S 127.0.0.1:8080 -t dist/fullstack/public`: percorso locale del registro; servire solo public. Non usare dati personali.
+- `npm run build:studio` e `php -S 127.0.0.1:8081 -t dist/studio`: aprire persistent-ledger.html, effects-demo.html, lesson-import.html e la home Studio. I test statici si eseguono con `node --test test/studio.test.mjs test/ui-host.test.mjs` dopo la build.
+- `npm run build` e `node --test test/effects.test.mjs`: confini HTTP/RPC e lifecycle; `npm run build:project -- examples/soil-storage/mira.project.json dist/soil-storage`: progetto checked con provider, non un bundle eseguibile autonomo senza host.
+- [Studio e registro](studio.md), [interop](browser-interop.md), [moduli e build](module-design.md), [Core Library](core-library.md), [riferimento](reference/README.md).
+
+### Priorità risultanti
+
+1. Consolidare le sentinelle già presenti: test reale del registro locale, poi percorso network-aware con HTTP reale e lifecycle.
+2. Rendere riproducibile la creazione di una piccola app checked full-stack partendo da un progetto nuovo; estrarre il minimo contratto DB riusabile (SQLite nativo, query parametrizzate, errori, transazioni dove necessarie), documentare remoting e adapter. Verificare prima i limiti del pilota, non introdurre ORM o package manager per principio.
+3. Un percorso di avvio in Mira Docs con manifest, codice, host necessari, build, esecuzione e limiti dei target; verificare il percorso come test di accettazione. Separare sviluppo locale e distribuzione produttiva.
+4. Rivalutare gli approfondimenti del linguaggio (effect system compreso) a partire dai problemi incontrati. Non subordinare le sentinelle al completamento di Soil.
+
+Il nuovo test locale deve verificare CRUD di esempio, persistenza dopo reload, input vuoto e conservazione dell'archivio corrotto in Chromium reale. Non modifica il runtime, non prova multi-tab, backup o guasti del dispositivo; non sostituisce le verifiche di accessibilità, browser mobile o offline. Lo stato della candidata è in CI, non ancora una nuova baseline integrata.
+
+### Sentinelle — consolidamento candidato dopo #340
+
+La #340 ha quattro workflow verdi, incluso [full-stack con Chromium](https://github.com/Spyryto/Mira/actions/runs/47822951185). Il registro locale ora ha evidenza CI del ciclo aggiunta/ore/pagamento/rimozione, reload, input vuoto e protezione dell'archivio corrotto. Non è ancora integrato in main.
+
+La candidata successiva estende lo stesso test browser con test/fixtures/network-sentinel.html e network-sentinel.js. Riutilizza il programma Mira del laboratorio effetti, il renderer e MiraHttpHost.textService senza riscrivere il reducer. Un server HTTP Node su loopback serve gli asset reali e trattiene le risposte fino al rilascio del test: seconda risposta prima della prima, incremento durante attesa, HTTP 503 e stop con richiesta pendente. Verifica stato e DOM, chiusura prematura della risposta lato server e segnale di abort lato browser, assenza di mutazioni dopo stop. Gli URL sono scelti dal fixture host e il payload del trasporto è true; la classificazione 503 in errore applicativo avviene nel bridge specifico della sentinella. Il laboratorio pubblico offline conserva il servizio simulato. Non è un nuovo servizio di produzione, né dimostra l'annullamento del lavoro remoto già iniziato. Nessuna modifica al compilatore, scheduler o adapter HTTP. Test candidato da verificare in CI. Dopo questo consolidamento la priorità passa al percorso DB riusabile e checked full-stack, non ad altra profondità sugli effetti.
+
+### Database: primo percorso riusabile candidato
+
+Dopo #341 (5/5 workflow verdi, incluso HTTP reale), la priorità passa al DB. Il contratto Services / Database è checked e riusa Result. Primo target PHP/PDO SQLite, query registrate, parametri testuali, righe testuali in ordine e conteggio di scrittura. Il registro migra il proprio accesso allo snapshot attraverso examples/fullstack/Database.mira compilato con buildProject; stesso schema, transazione e logica di revisione. Il test indipendente usa una tabella relazionale SQLite, testo con SQL e Unicode, errori, restrizione delle capability e rollback. Il provider non promette SQL arbitrario, tipi SQL completi o transazioni generiche. Limiti e istruzioni in [Database](../lib/database/README.md); API e Soil Docs aggiornate. Validazione candidata in CI, nessuna misura prestazionale. La prossima esigenza è un consumer relazionale applicativo più ricco, senza sviluppare un ORM.
+
+### Database — secondo consumer relazionale candidato
+
+La #342 ha cinque workflow verdi ([full-stack](https://github.com/Spyryto/Mira/actions/runs/47866394841)). Il nuovo examples/relational-lessons usa il contratto Database senza modificarlo: due tabelle STRICT, FK attiva, JOIN, LEFT JOIN e aggregazioni, dati persistiti tra processi PHP. La composizione enroll è Mira checked con Result; il CLI fidato gestisce SQL, transazione e rollback su Err. Le colonne INTEGER vengono proiettate esplicitamente a Text. Il test usa un DB temporaneo e prova anche fallimento della seconda INSERT, durata non valida, allievo assente, cancellazione vincolata e conteggio zero. Istruzioni riproducibili nel README dell'esempio e Mira Docs. Questa è una sentinella DB/CLI aggiuntiva, non un nuovo full-stack o prova di deploy. CI candidata necessaria. Non ampliare subito tipi SQL: il prossimo bisogno è rendere riusabile remoting/build per una nuova app checked.
+
+### Remoting — secondo consumer candidato
+
+La #343 ha superato full-stack, SDK e Haxe al momento dell'avvio; gli altri workflow erano ancora in corso. Il nuovo assembler build-rpc-project.mjs usa buildProject su un progetto PHP checked e generateRpcContract per registrazioni host, con descriptor fidato e lista esplicita di file. Output nuovo, public/private separati, nessuna compilazione unchecked del server. CLI e RPC condividono catalogo SQL e transazioni in application.php. Il test usa il runtime JS esistente su HTTP loopback e verifica errori, rollback, riavvio, parità CLI e accesso ai file privati negato. I contratti wire di kind host restano validati esplicitamente, non inferiti; niente GUI o deploy produttivo. CI candidata necessaria. Prossima priorità: GUI checked e guida da progetto nuovo.
+
+### GUI checked — applicazione relazionale candidata
+
+La #344 ha cinque workflow verdi. Il nuovo assembler supporta opzionalmente un progetto JS checked con lista esplicita di asset pubblici. Client.mira dichiara stato, messaggi, effetti, transizioni e View (Model) e riusa i costruttori GUI, il renderer e lo scheduler. Bridge JS specifico del consumer valida righe, chiavi, conteggi e normalizza il wire eterogeneo; non è inferenza RPC. Il test aggiunge Chromium con form, scrittura/lettura SQLite via RPC, JOIN, rollback, stop/restart server, recupero e reload. Limite 100 righe visualizzabili, nessuna autenticazione o deploy produttivo; CI necessaria. Non cambia compilatore, database o scheduler. Prossimo passo: guida e verifica da progetto nuovo.
+
+### Mira-first — ridurre il codice infrastrutturale per applicazione
+
+La #345 ha cinque workflow verdi. L'autore ha chiesto di evitare JS/JSON a ogni applicazione: priorità all'eliminazione del bootstrap duplicato, poi contratti RPC condivisi/manifest derivati, configurazione Mira ed entry point server. Il primo profilo rpc-table riusa il bridge e il manifest checked del registro, ma li rende SDK comuni: configurazione letterale Client Protocol.mira, HTML generato, nessuna modifica Client/App.mira. Tre file applicativi rimossi (client.js, index.html, client-host.json); tre descriptor JSON e codice PHP restano. Non generalizzare il profilo oltre il protocollo dichiarato; preservare validazione, percorso custom e sentinelle. Test candidato in CI; non dichiarare zero native code o zero JSON.
+
+### Mira-first — contratto table condiviso candidato
+
+#346 cinque workflow verdi. Il protocollo condiviso Protocol.mira sostituisce la mappa PHP e le dichiarazioni client duplicate; proiezioni pubblica/privata distinte, check delle firme esportate usando compiler.check e Result nominale, validazione runtime prima del commit via RpcTable.php. Scope: azioni Text, Result di righe Text o conteggi, modalità read/write dichiarata e non inferita. Nessun cambiamento a Client.mira, App.mira, scheduler o DB. CLI usa ora il bundle assemblato con contratto privato accanto a program.php; il compilatore standalone resta disponibile, percorso CLI migrato nella guida. Profilo legacy conservato. Test candidato con errori di firma, parità CLI/RPC e Chromium. Prossima priorità: Project.mira e riduzione bootstrap server.
+
+### Mira-first — Project.mira candidato
+
+Dopo #347 (full-stack, Haxe, SDK e performance verdi all'avvio, Studio ancora in corso), il registro sostituisce i tre descriptor JSON con Project.mira. Profilo esplicito sqlite-rpc-table, format 1, lettura letterale AST, espansione in memoria in descriptor esistenti, loadProjectConfig riusa la validazione del loader. Dipendenze SDK risolte dal repository, sorgenti relativi al progetto. Il test confronta tutti i byte del bundle con i tre JSON precedenti e conserva la sentinella Chromium. Nessuna nuova sintassi, compilatore o runtime; niente configurazione universale. I tre JSON non sono più necessari per questa app, mentre schema SQL, catalogo/transazioni e bootstrap PHP restano. Prossima priorità: bootstrap server generato, poi guida e nuova applicazione. CI candidata necessaria.
+
+### Mira-first — server SQLite generato candidato
+
+#348 cinque workflow verdi. Il profilo sqlite-rpc-table aggiunge la variante statements/database: catalogo SQL letterale Mira, metadata privati generati, endpoint e CLI SDK, lifecycle SQLite condiviso. Rimossi application.php, rpc.php, run.php del registro; services.mira punta al callable fisso miraTableRpc. Nessun cambiamento a Client/App/Protocol, schema o ABI Database. Validazione parametri e risultati RpcTable prima del commit; query_only sulle letture dopo inizializzazione. Non è un parser SQL né un sandbox; SQL fidato e modalità dichiarata. Compatibilità con precedente profilo native e JSON; test candidato verifica parità degli asset/programmi e le sentinelle reali sul bundle generato. Nessun PHP/JS/JSON/HTML specifico del registro, ma SQL esplicito e limiti del profilo restano. Prossimo passo una nuova applicazione indipendente senza infrastruttura nativa, poi guida. CI necessaria.
+
+### Mira-first — secondo dominio candidato: inventario
+
+#349 cinque workflow verdi. examples/inventory nasce usando solo il profilo sqlite-rpc-table: sei Mira e schema SQL, nessuna modifica a compiler, runtime, SDK o assembler. Articoli e movimenti, strict integer, FK e giacenza non negativa; Mira compone due Result e il runtime condiviso garantisce rollback su Err. Test candidato Chromium reale con carico/scarico, rollback e riuso del codice, input non valido, reload e parità CLI; asset SDK identici al registro. Il sorgente client ripete il pattern di stato/transizione e i nomi delle azioni: osservazione da registrare, non nuova astrazione obbligatoria. La prova copre il profilo esistente, non qualsiasi applicazione full-stack. Prossimo passo guida applicativa in Mira Docs con istruzioni riproducibili, dopo CI verde.
+
+### Mira-first — guida applicativa candidata
+
+#350 cinque workflow verdi. La sezione Applicazioni di Mira Docs è un documento checked (JS/PHP) con architettura, dieci capitoli, diagrammi, codice completo e laboratorio locale; la build legge i sette sorgenti dell'inventario direttamente, genera le misure e li pubblica nella cache offline. La sentinella Chromium ricrea l'applicazione da una directory nuova con i sorgenti pubblicati, anziché usare direttamente examples/inventory. Il test Studio controlla parità sorgenti e navigazione, quello offline controlla pagina e download senza rete. Nessun nuovo runtime o compilatore. La guida non esegue PHP nel browser; il laboratorio richiede server locale. La candidata deve superare CI e preview prima del consolidamento.
+
+## Consolidamento dei due filoni (7 dicembre 2026)
+
+Le candidate #338 (Soil/extern/ottimizzazioni/contratti/requirements) e #351 (utilizzabilità applicativa, database, profili full-stack, inventario e guida) discendono entrambe da main 145aaf9719adf94d846e70ef63a17893d040a36b. Tutti e cinque i workflow di ciascuna candidata sono verdi. Il merge di consolidamento conserva entrambi i genitori e combina le dieci modifiche concorrenti a documenti, build, loader e test. Non è una validazione del risultato congiunto: richiede nuova CI, inclusi compiler, SDK, performance, Studio offline e sentinelle applicative reali. Nessun aggiornamento a main prima di preview e revisione. Limiti invariati: profilo SQLite/RPC table locale, nessuna autenticazione o migrazione automatica; contratti di effetti e host requirements non provano purezza. La guida da sorgenti pubblicati e la catena Soil precedente devono sopravvivere insieme. Non chiudere automaticamente le PR alternative prima della revisione.

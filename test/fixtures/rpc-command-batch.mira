@@ -1,0 +1,90 @@
+module App;
+interface
+result;
+execution;
+Quote Part :: QuoteValue (Number) | QuoteError (Text);
+Estimate Part :: EstimateValue (Number) | EstimateError (Text);
+Batch Message :: QuoteEvent (Quote Part) | EstimateEvent (Estimate Part) | HttpReady (Http Reply) | HttpFailed (Text) | StorageRead (Storage Read Reply) | StorageSaved (Storage Save Reply) | StorageFailed (Text);
+Batch Command :: QuoteWork (Reply Command (Quote Parameters, Quote Reply, Batch Message)) | EstimateWork (Reply Command (Estimate Parameters, Estimate Reply, Batch Message));
+import Data / Effects { Reply Command; map reply command: using: ; };
+import Services / Quote Types { Quote Parameters; Quote Reply; rpc quote command: with: on success: on failure: ; };
+import Services / Estimate Types { Estimate Parameters; Estimate Reply; rpc estimate command: with: on success: on failure: ; };
+import Services / Http Command { Http Parameters; Http Reply; http text command: on success: on failure: ; };
+import Services / Storage Command { Storage Read Reply; Storage Save Reply; storage read command: key: on success: on failure: ; storage save command: with: on success: on failure: ; };
+import Services / Rpc Commands { Cmd; pack quote command: ; pack estimate command: ; pack http_text command: ; pack storage_read command: ; pack storage_save command: ; };
+implementation
+quote part (Reply Command (Quote Parameters, Quote Reply, Quote Part)) =
+  rpc quote command: 7, with: {hours: 2},
+    on success: {reply | QuoteValue: (reply ~ total)},
+    on failure: {error | QuoteError: error};
+
+estimate part (Reply Command (Estimate Parameters, Estimate Reply, Estimate Part)) =
+  rpc estimate command: 8, with: {students: 3},
+    on success: {reply | EstimateValue: (reply ~ fee)},
+    on failure: {error | EstimateError: error};
+
+quote mapped = map reply command: quote part, using: {event | QuoteEvent: event};
+estimate mapped = map reply command: estimate part, using: {event | EstimateEvent: event};
+batch ([Batch Command]) = [(QuoteWork: quote mapped), (EstimateWork: estimate mapped)];
+packed ([Cmd (Batch Message)]) = [(pack quote command: quote mapped), (pack estimate command: estimate mapped)];
+http command (Reply Command (Http Parameters, Http Reply, Batch Message)) =
+  http text command: 9, on success: {reply | HttpReady: reply},
+    on failure: {error | HttpFailed: error};
+mixed ([Cmd (Batch Message)]) = [(pack quote command: quote mapped), (pack http_text command: http command)];
+save command = storage save command: 10, with: {key: "note", value: "Caffè 🎸"},
+  on success: {reply | StorageSaved: reply}, on failure: {error | StorageFailed: error};
+read command = storage read command: 11, key: "note",
+  on success: {reply | StorageRead: reply}, on failure: {error | StorageFailed: error};
+invalid save = storage save command: 12, with: {key: "../note", value: "x"},
+  on success: {reply | StorageSaved: reply}, on failure: {error | StorageFailed: error};
+all commands ([Cmd (Batch Message)]) = [
+  (pack quote command: quote mapped),
+  (pack http_text command: http command),
+  (pack storage_save command: save command)
+];
+
+simulate success: command (Batch Command) -> Batch Message =
+  match: command {
+    quoteWork: {q | {hours: 2, total: 60} >> (q ~ succeeded)},
+    estimateWork: {e | {students: 3, fee: 60} >> (e ~ succeeded)}
+  };
+
+simulate failure: command (Batch Command) -> Batch Message =
+  match: command {
+    quoteWork: {q | "offline" >> (q ~ failed)},
+    estimateWork: {e | "timeout" >> (e ~ failed)}
+  };
+
+result = {
+  quote: (quote mapped ~ effect),
+  estimate: (estimate mapped ~ effect),
+  successes: (collect: batch, with: (simulate success: _)),
+  failures: (collect: batch, with: (simulate failure: _))
+};
+
+# The heterogeneous sum remains checked. Export only the two serializable
+# descriptors, checked commands and typed reply entry points for the scheduler fixture.
+initial events ([Batch Message]) = [];
+record event: events ([Batch Message]), message: event (Batch Message) -> [Batch Message] =
+  append: event, to: events;
+
+quote success: reply (Quote Reply) -> Batch Message =
+  reply >> (quote mapped ~ succeeded);
+estimate success: reply (Estimate Reply) -> Batch Message =
+  reply >> (estimate mapped ~ succeeded);
+
+execution = {
+  commands: {quote: quote mapped, estimate: estimate mapped},
+  packed: packed,
+  mixed: mixed,
+  all: all commands,
+  read: (pack storage_read command: read command),
+  invalidSave: (pack storage_save command: invalid save),
+  requests: {quote: (quote mapped ~ effect), estimate: (estimate mapped ~ effect)},
+  initial: initial events,
+  quoteSuccess: {reply | quote success: reply},
+  estimateSuccess: {reply | estimate success: reply},
+  quoteFailure: {error | error >> (quote mapped ~ failed)},
+  estimateFailure: {error | error >> (estimate mapped ~ failed)},
+  record: {events, event | record event: events, message: event}
+};

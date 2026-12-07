@@ -1,0 +1,9 @@
+module Providers / Lesson Codec Native;
+implements Services / Lesson Codec;
+implementation
+import Data / Decoder Outcome { decoded result: ; };
+
+decode lesson: source = native decode lesson codec source;
+try decode lesson: source = decoded result: (native try decode lesson codec source);
+encode lesson: value = native encode lesson codec value;
+try encode lesson: value = decoded result: (native try encode lesson codec value);

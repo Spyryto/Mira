@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "entry": "Database.mira",
+  "moduleRoots": [
+    {
+      "root": "../../lib/common",
+      "include": [
+        "Data/Outcome.mira"
+      ]
+    },
+    {
+      "root": "../../lib/database",
+      "include": [
+        "Data",
+        "Services",
+        "Providers"
+      ]
+    }
+  ],
+  "hosts": [
+    "../../lib/database/host.json"
+  ],
+  "targets": {
+    "php": {
+      "bindings": [
+        "../../lib/database/bindings-sqlite.json"
+      ]
+    }
+  },
+  "treeShake": true
+}
