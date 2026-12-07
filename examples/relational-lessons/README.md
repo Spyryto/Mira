@@ -9,10 +9,10 @@ Requisiti: Haxe 4.3.7, Node >=22, PHP 8.3 con PDO SQLite (SQLite >=3.37 per STRI
 ```sh
 npm run build:studio
 node scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-lessons
-php examples/relational-lessons/run.php dist/relational-lessons/private/program.php dist/relational-lessons/private/demo.sqlite enroll ada Ada l1 60
-php examples/relational-lessons/run.php dist/relational-lessons/private/program.php dist/relational-lessons/private/demo.sqlite lesson l2 ada 45
-php examples/relational-lessons/run.php dist/relational-lessons/private/program.php dist/relational-lessons/private/demo.sqlite pay l1
-php examples/relational-lessons/run.php dist/relational-lessons/private/program.php dist/relational-lessons/private/demo.sqlite totals
+php dist/relational-lessons/private/run.php dist/relational-lessons/private/demo.sqlite enroll ada Ada l1 60
+php dist/relational-lessons/private/run.php dist/relational-lessons/private/demo.sqlite lesson l2 ada 45
+php dist/relational-lessons/private/run.php dist/relational-lessons/private/demo.sqlite pay l1
+php dist/relational-lessons/private/run.php dist/relational-lessons/private/demo.sqlite totals
 ```
 
 Atteso: {"tag":"Ok","value":[["ada","Ada","2","105","45"]]} (codice, nome, numero lezioni, minuti totali, minuti non saldati).
@@ -60,3 +60,9 @@ Migrazione CLI: il solo build:project continua a compilare App.mira, ma il runne
 ## Project.mira — configurazione unica (candidata)
 
 La configurazione del registro è ora [Project.mira](Project.mira): format 1, profile sqlite-rpc-table, sorgenti client/server, Protocol.mira, services.mira, schema, application.php ed endpoint. La build legge una sola dichiarazione letterale con l'AST Mira; non esegue il sorgente. Il profilo seleziona le librerie, manifest host e binding SQLite già esistenti, genera in memoria i due descriptor checked e li passa allo stesso loader/assembler. I tre JSON applicativi sono rimossi, senza modifiche a Client.mira o App.mira. I percorsi di sorgente sono relativi a Project.mira; le dipendenze SDK si risolvono dal repository. I JSON legacy e il client custom restano supportati: nessuna nuova sintassi o package manager. Test candidato confronta ogni file del bundle byte per byte con i precedenti tre descriptor JSON, oltre a rifiutare profili, campi, estensioni ed espressioni non supportati prima di scrivere output. L'applicazione richiede ancora schema SQL, catalogo/transazioni PHP, endpoint e CLI nativi: prossimo passo è il bootstrap server. Non è un sistema di configurazione universale e non è un deployment produttivo.
+
+## Server generato (candidata)
+
+Dopo #348 (5/5 workflow verdi), Project.mira usa statements: "Statements.mira" e database: "lessons.sqlite" al posto di application ed endpoint. Statements.mira contiene il catalogo SQL originale: nome, mode query/execute, arity e SQL testuale con placeholder ?. La build verifica i metadati letterali e genera sqlite-table.json privato; SQL non viene eseguito o analizzato durante la build. services.mira registra ora il callable condiviso miraTableRpc. Il bundle include SQLiteTable.php, l'endpoint pubblico rpc.php e il runner privato run.php dal SDK. Nessun PHP scritto a mano in questo esempio; App.mira, Client.mira, Protocol.mira, schema.sql e dati preesistenti invariati. Il nome del database è una basename .sqlite privata, non un parametro RPC. La CLI fidata può scegliere un percorso locale esplicito: php dist/relational-lessons/private/run.php dist/relational-lessons/private/demo.sqlite totals. I percorsi di build precedenti rimangono disponibili con application/endpoint espliciti o JSON legacy.
+
+Il server conserva PDO, foreign_keys, busy_timeout, schema idempotente, BEGIN IMMEDIATE e rollback su Err/eccezioni; attiva query_only sulle letture dopo l'inizializzazione dello schema. Questo è un controllo SQLite, non una prova statica di purezza né un sandbox per SQL fidato. Gli statement sono verificati da PDO durante l'esecuzione, non dal type checker. Nessuna autenticazione, migrazione automatica di schema, backup o deploy produttivo. Test candidato confronta il precedente percorso native/JSON, i programmi compilati e gli asset invariati, rifiuta metadati invalidi e usa runner/endpoint generati per le sentinelle CLI/RPC/Chromium. Non cancellare database esistenti per ricompilare.

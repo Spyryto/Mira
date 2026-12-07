@@ -6,6 +6,6 @@ project = {
   protocol: "Protocol.mira",
   services: "services.mira",
   schema: "schema.sql",
-  application: "application.php",
-  endpoint: "rpc.php"
+  statements: "Statements.mira",
+  database: "lessons.sqlite"
 };

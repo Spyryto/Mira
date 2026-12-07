@@ -6,6 +6,7 @@ import {loadProject,loadProjectConfig,buildProject} from './project.mjs';
 import {readApplicationProject} from './application-project.mjs';
 import {generateRpcContract,readLiteralDeclaration} from './rpc-contract.mjs';
 import {compileTableProtocol,tablePage} from './rpc-table-profile.mjs';
+import {compileSQLiteTable} from './sqlite-table-profile.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -16,7 +17,7 @@ export function assembleRpcProject(compiler,filename,destination){
   const base=dirname(resolve(filename));
   const spec=readApplicationProject(compiler,filename);
   const load=value=>typeof value==='string'?loadProject(resolve(base,value)):loadProjectConfig(base,value);
-  if(!object(spec)||!['endpoint,privateFiles,project,services','client,endpoint,privateFiles,project,services'].includes(Object.keys(spec).sort().join(','))||
+  if(!object(spec)||!['endpoint,privateFiles,project,services','client,endpoint,privateFiles,project,services','client,endpoint,privateFiles,project,services,sqlite'].includes(Object.keys(spec).sort().join(','))||
      !object(spec.privateFiles))throw Error('Invalid RPC project descriptor');
   const read=path=>{
     if(typeof path!=='string'||!path.trim())throw Error('Expected source path');
@@ -29,7 +30,8 @@ export function assembleRpcProject(compiler,filename,destination){
   const serverCompiled=compiled;
   // Host-registered methods use the existing registry generator. No fake
   // unary server function or unchecked recompilation of the checked project.
-  const contract=generateRpcContract(compiler,read(spec.services).toString('utf8'));
+  const servicesSource=read(spec.services).toString('utf8');
+  const contract=generateRpcContract(compiler,servicesSource);
   const priv=new Map([
     ['program.php',compiled.php],['rpc-methods.php',contract.server],['rpc-types.json',contract.schemas],
     ['Rpc.php',readFileSync(join(root,'runtime/php/Rpc.php'))],
@@ -45,6 +47,13 @@ export function assembleRpcProject(compiler,filename,destination){
     ['typed-data.js',readFileSync(join(root,'runtime/js/typed-data.js'))],
     ['effects.js',readFileSync(join(root,'studio/effects.js'))]
   ]);
+  if(Object.hasOwn(spec,'sqlite')){
+    if(spec.client?.profile!=='rpc-table')throw Error('SQLite table profile requires rpc-table client');
+    if(!object(spec.sqlite)||typeof spec.sqlite.statements!=='string')throw Error('Invalid SQLite table descriptor');
+    const config=compileSQLiteTable(compiler,spec.sqlite,read(spec.sqlite.statements).toString('utf8'));
+    if(priv.has('sqlite-table.json'))throw Error('Reserved SQLite table output name');
+    priv.set('sqlite-table.json',JSON.stringify(config,null,2)+'\n');
+  }
   if(Object.hasOwn(spec,'client')){
     const client=spec.client;
     const profile=client?.profile==='rpc-table';
@@ -56,10 +65,14 @@ export function assembleRpcProject(compiler,filename,destination){
     const compiled=buildProject(compiler,project);
     pub.set('client-program.js','globalThis.MiraRpcClientProgram = function(__miraHost){\n'+compiled.js+'\n};\n');
     if(profile){
-      const declarations=readLiteralDeclaration(compiler,read(spec.services).toString('utf8'),'services');
+      const declarations=readLiteralDeclaration(compiler,servicesSource,'services');
       const bindings=Object.fromEntries(declarations.map(s=>[s.capability,s.method]));
       const table=compileTableProtocol(compiler,read(client.protocol).toString('utf8'),bindings,serverCompiled);
       const protocol=table.client;
+      if(Object.hasOwn(spec,'sqlite')&&(!table.server||declarations.length!==1||
+        declarations[0].kind!=='host'||declarations[0].handler!=='miraTableRpc'||
+        declarations[0].capability!==protocol.capability))
+        throw Error('SQLite table profile requires one shared table contract and miraTableRpc');
       if(table.server){
         if(priv.has('rpc-table-contract.json')||priv.has('RpcTable.php'))throw Error('Reserved table contract output name');
         priv.set('rpc-table-contract.json',JSON.stringify(table.server,null,2)+'\n');
