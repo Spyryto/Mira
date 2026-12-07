@@ -2,7 +2,7 @@
 declare(strict_types=1);
 $program=require $argv[1];
 $kind=$argv[2];$mode=$argv[3];$iterations=(int)$argv[4];
-$unwrap=static fn($raw)=>$kind==='packed'?$raw['value']:$raw;
+$unwrap=static fn($raw)=>str_starts_with($kind,'packed')?$raw['value']:$raw;
 $build=$program['build'];
 $reply=['hours'=>2,'total'=>60];
 $command=$unwrap($build(2));

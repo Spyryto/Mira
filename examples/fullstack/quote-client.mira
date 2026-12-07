@@ -23,7 +23,9 @@ quote completed: message (Quote Message) -> {status: Text, total: Number} =
 
 completion command = map reply command: default command, using: (quote completed: _);
 
-gui command = map reply command: completion command, using: {event |
+# Fuse the two pure message projections, without wrapping the command twice.
+gui command = map reply command: default command, using: {message |
+  event = quote completed: message;
   {type: "quote completed", status: (event ~ status), total: (event ~ total)}
 };
 

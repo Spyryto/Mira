@@ -73,6 +73,28 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   assert.deepEqual(gui.effect,expected[0]);
   assert.deepEqual(gui.succeeded({hours:2,total:60}),{type:'quote completed',status:'Preventivo pronto',total:60});
   assert.deepEqual(gui.failed('offline'),{type:'quote completed',status:'offline',total:0});
+  // Reconstruct the previous two-map consumer to check equivalence with
+  // the fused source. The same contract and compiler drive both programs.
+  const fusedGui='gui command = map reply command: default command, using: {message |\n  event = quote completed: message;\n  {type: "quote completed", status: (event ~ status), total: (event ~ total)}\n};';
+  const previousGui='gui command = map reply command: completion command, using: {event |\n  {type: "quote completed", status: (event ~ status), total: (event ~ total)}\n};';
+  assert.ok(source.includes(fusedGui));
+  const previous=buildQuoteClient(compiler,source.replace(fusedGui,previousGui),effects,contract);
+  const oldProgram=new Function(previous.js+'\nreturn '+name+';')();
+  for(const reply of [{hours:2,total:60},{hours:0,total:0},{hours:1,total:30.5}]){
+    assert.deepEqual(gui.succeeded(reply),oldProgram.guiCommand().value.succeeded(reply));
+  }
+  for(const error of ['offline','','Caffè 🎸']){
+    assert.deepEqual(gui.failed(error),oldProgram.guiCommand().value.failed(error));
+  }
+  assert.deepEqual(gui.effect,oldProgram.guiCommand().value.effect);
+  assert.deepEqual(d.requirements,previous.requirements);
+  function phpGui(code){
+    const run=spawnSync('php',['-r',code.replace(/^<\?php/,'')+'\n$p=$'+name+';$g=$p["guiCommand"]()["value"];echo json_encode([$g["effect"],$g["succeeded"](["hours"=>2,"total"=>60]),$g["succeeded"](["hours"=>1,"total"=>30.5]),$g["failed"]("offline"),$g["failed"]("")],JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    return JSON.parse(run.stdout);
+  }
+  assert.deepEqual(phpGui(d.php),phpGui(previous.php));
+  assert.deepEqual(phpGui(d.php),[gui.effect,gui.succeeded({hours:2,total:60}),gui.succeeded({hours:1,total:30.5}),gui.failed('offline'),gui.failed('')]);
   const completed={status:'Preventivo pronto',total:60},failed={status:'offline',total:0};
   assert.deepEqual(p.success({hours:2,total:60}),completed);
   assert.deepEqual(p.failure('offline'),failed);
