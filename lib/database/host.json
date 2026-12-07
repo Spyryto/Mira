@@ -1,0 +1,50 @@
+{
+  "selectors": [
+    "sqlite query:with:",
+    "sqlite execute:with:"
+  ],
+  "types": {
+    "sqlite query:with:": {
+      "parameters": [
+        "Text",
+        {
+          "list": "Text"
+        }
+      ],
+      "result": {
+        "record": {
+          "values": {
+            "list": {
+              "list": "Text"
+            }
+          },
+          "error": "Text"
+        }
+      }
+    },
+    "sqlite execute:with:": {
+      "parameters": [
+        "Text",
+        {
+          "list": "Text"
+        }
+      ],
+      "result": {
+        "record": {
+          "values": {
+            "list": "Number"
+          },
+          "error": "Text"
+        }
+      }
+    }
+  },
+  "scopes": {
+    "sqlite query:with:": [
+      "Providers / SQLite"
+    ],
+    "sqlite execute:with:": [
+      "Providers / SQLite"
+    ]
+  }
+}

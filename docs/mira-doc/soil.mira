@@ -37,6 +37,11 @@ document ([Doc Block]) = [
     ], note: "Stesso App.mira, compilatore, manifest e tree shaking; cambia solo il binding Storage Safe. Misura del codice emesso UTF-8, esclusi adapter e asset. Non è un benchmark temporale.", source: "Build corrente, data.json: lessonImport."},
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
   ]},
+  Section: {id: "database", heading: "Database — statement registrati", blocks: [
+    Paragraph: "Primo contratto checked PHP/SQLite: query rows:with: restituisce Result di righe testuali, execute statement:with: restituisce Result del conteggio PDO. Il catalogo SQL è fidato e scelto dall’host; il programma passa nome e parametri Text, associati con PDO. Nessun ORM, SQL dinamico o provider JS fittizio.",
+    Code: "query rows: \"load\", with: []\nexecute statement: \"save\", with: [snapshot]",
+    Paragraph: "Il registro full-stack compila ora il modulo Database.mira checked con buildProject. Le tre operazioni usano il provider; il controllo revisioni e BEGIN IMMEDIATE/COMMIT/ROLLBACK rimangono in PHP. Il formato SQLite non cambia. Righe vuote sono un successo; NULL e numeri non sono automaticamente convertiti. Errori nominali e limiti espliciti. Test candidato: SQLite relazionale, parametri con caratteri SQL e Unicode, errori, rollback e sentinella GUI. Nessuna prova prestazionale ancora."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

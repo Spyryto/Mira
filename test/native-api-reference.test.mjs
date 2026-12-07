@@ -6,6 +6,9 @@ test('native API indexes actual contracts and legacy libraries',()=>{
  const groups=reference.nativeApi;
  assert.ok(groups.length>=14);
  assert.equal(new Set(groups.map(x=>x.name)).size,groups.length);
+ const database=groups.find(x=>x.name==='Services / Database');
+ assert.equal(database.kind,'interface');
+ assert.deepEqual(database.symbols.map(s=>s.name).sort(),['execute statement:with:','query rows:with:']);
  const text=groups.find(x=>x.name==='Services / Text');
  assert.equal(text.kind,'interface');
  assert.ok(text.symbols.some(s=>s.name==='contains:in:'&&s.schema.kind==='Function'));

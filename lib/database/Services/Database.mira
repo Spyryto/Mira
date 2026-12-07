@@ -1,0 +1,6 @@
+module Services / Database;
+interface
+query rows: with: :: (Text, [Text]) -> Result (Database Rows, Database Error);
+execute statement: with: :: (Text, [Text]) -> Result (Number, Database Error);
+import Data / Outcome { Result; };
+import Data / Database Outcome { Database Rows; Database Error; };

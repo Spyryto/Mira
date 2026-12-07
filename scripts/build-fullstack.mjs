@@ -3,6 +3,7 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from './rpc-contract.mjs';
+import {loadProject,buildProject} from './project.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const target=resolve(root,process.argv[2] ?? 'dist/fullstack');
@@ -25,6 +26,9 @@ compile(client,'php',manifest);
 compile(server,'js');
 writeFileSync(resolve(pub,'ledger-client-program.js'),'globalThis.MiraFullstackLedgerProgram = function(__miraHost) {\n'+output+'\n};\n');
 writeFileSync(resolve(priv,'ledger-program.php'),compile(server,'php'));
+const database=buildProject(compiler,loadProject(resolve(root,'examples/fullstack/database.project.json')));
+writeFileSync(resolve(priv,'database-program.php'),database.php);
+copyFileSync(resolve(root,'lib/database/database-host.php'),resolve(priv,'database-host.php'));
 const contract=generateRpcContract(compiler,read('examples/fullstack/services.mira'),server);
 writeFileSync(resolve(pub,'rpc-bindings.js'),contract.client);
 writeFileSync(resolve(priv,'rpc-methods.php'),contract.server);

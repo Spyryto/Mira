@@ -9,6 +9,7 @@ import {createServer as createHttpServer} from 'node:http';
 import {performance} from 'node:perf_hooks';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
+import {loadProject,buildProject} from '../scripts/project.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -41,6 +42,25 @@ test('Mira RPC declaration generates both registries without evaluating source',
   assert.throws(()=>generateRpcContract(compiler,'services = 1 + 2;',server),/only literal data/);
   const multi=generateRpcContract(compiler,source.replace('handler: "quote"','handler: "quote request"'),server.replace('quote: params','quote request: params'));
   assert.match(multi.server, /'quote_request'/);
+});
+
+
+test('checked database contract runs registered relational statements in actual SQLite',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const project=loadProject(resolve('examples/fullstack/database.project.json'));
+  const source='module App; interface result; import Services / Database { query rows: with: ; execute statement: with: ; }; import Data / Database Outcome { database error code: ; }; implementation result = {query: {name,params | query rows: name, with: params}, write: {name,params | execute statement: name, with: params}, code: (database error code: _)};';
+  const built=buildProject(compiler,{...project,source});
+  const bad=compiler.compile(source.replace('query rows: name, with: params','query rows: name, with: [1]'),'php',built.host,false,built.modules,true,true,built.phpBindings);
+  assert.equal(bad.ok,false,'Number is not a Text parameter');
+  const denied=compiler.compile('module App; result = sqlite query: "list", with: [];','php',built.host,false,built.modules,true,true,built.phpBindings);
+  assert.equal(denied.ok,false,'Provider-only host capability');
+  const php=built.php.replace(/^<\?php/,'')+'\n'+"require $argv[1];\n$db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);\n$db->exec('CREATE TABLE notes (body TEXT UNIQUE NOT NULL)');\n$GLOBALS['__miraHost']=Mira\\Database\\statements($db,[\n  'add'=>['sql'=>'INSERT INTO notes VALUES (?)','mode'=>'execute','arity'=>1],\n  'list'=>['sql'=>'SELECT body FROM notes ORDER BY rowid','mode'=>'query','arity'=>0],\n  'find'=>['sql'=>'SELECT body FROM notes WHERE body = ?','mode'=>'query','arity'=>1],\n  'badrow'=>['sql'=>'SELECT NULL','mode'=>'query','arity'=>0]\n]);\n$p=$__miraModule_v_417070202F20726573756C74;\n$q=$p['query'];$w=$p['write'];$code=$p['code'];\n$describe=static fn($r)=>$r['tag']==='Ok'?$r:['tag'=>'Err','code'=>$code($r['value'])];\n$attack=\"x'); DROP TABLE notes; -- 🎸\";\n$results=[$describe($q('list',[])),$describe($w('add',[$attack])),$describe($q('find',[$attack])),$describe($q('find',['missing'])),$describe($w('add',[$attack])),$describe($q('add',[])),$describe($q('missing',[])),$describe($w('add',[])),$describe($q('badrow',[]))];\n$db->exec('BEGIN IMMEDIATE');\n$results[]=$describe($w('add',['rollback']));\n$db->exec('ROLLBACK');\n$results[]=$describe($q('list',[]));\necho json_encode($results,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);";
+  const run=spawnSync('php',['-r',php,resolve('lib/database/database-host.php')],{encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);
+  const ok=value=>({tag:'Ok',value}),err=code=>({tag:'Err',code});
+  const attack="x'); DROP TABLE notes; -- 🎸";
+  assert.deepEqual(JSON.parse(run.stdout),[ok([]),ok(1),ok([[attack]]),ok([]),err('database_failure'),err('invalid_statement'),err('invalid_statement'),err('invalid_parameters'),err('invalid_result'),ok(1),ok([[attack]])]);
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
