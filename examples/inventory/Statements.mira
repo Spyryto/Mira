@@ -1,0 +1,12 @@
+statements = [
+  {name: "register_item", mode: "execute", arity: 2,
+    sql: "INSERT INTO items(code,name) VALUES (?,?)"},
+  {name: "record_movement", mode: "execute", arity: 3,
+    sql: "INSERT INTO movements(code,item_code,delta) VALUES (?,?,?)"},
+  {name: "apply_movement", mode: "execute", arity: 1,
+    sql: "UPDATE items SET stock=stock+(SELECT delta FROM movements WHERE code=?1) WHERE code=(SELECT item_code FROM movements WHERE code=?1)"},
+  {name: "items", mode: "query", arity: 0,
+    sql: "SELECT code,name,CAST(stock AS TEXT) FROM items ORDER BY code"},
+  {name: "movements", mode: "query", arity: 0,
+    sql: "SELECT m.code,m.item_code,i.name,CAST(m.delta AS TEXT) FROM movements m JOIN items i ON i.code=m.item_code ORDER BY m.code"}
+];

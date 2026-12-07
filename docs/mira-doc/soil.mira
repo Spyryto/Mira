@@ -81,6 +81,11 @@ document ([Doc Block]) = [
     Code: "statements = [{name: \"students\", mode: \"query\", arity: 0, sql: \"SELECT code,name FROM students ORDER BY code\"}];",
     Paragraph: "App e Client restano checked. PDO mantiene binding, foreign_keys, BEGIN IMMEDIATE e rollback su Err o eccezioni; query_only protegge le letture dopo lo schema. SQL fidato, nessuna inferenza degli effetti, schema wire generale o deploy produttivo. CLI ora in private/run.php; schema SQL resta esplicito. Legacy native e JSON conservati. Candidata da verificare in CI. Prossimo passo una seconda app indipendente e guida."
   ]},
+  Section: {id: "inventory-dogfood", heading: "Mira-first — inventario indipendente", blocks: [
+    Paragraph: "PR #349 verificata, cinque workflow verdi. Inventario: secondo dominio con sette file sorgente, sei Mira e uno SQL, nessun codice nativo applicativo. Stessi assembler, runtime, provider e SDK. Articoli, giacenze, movimenti con delta intero e transazione atomica. Uno scarico oltre la giacenza annulla anche la registrazione del movimento.",
+    Code: "node scripts/build-rpc-project.mjs examples/inventory/Project.mira dist/inventory\nphp -S 127.0.0.1:8080 -t dist/inventory/public",
+    Paragraph: "Dopo npm run build:studio, aprire la root locale. Test candidato Chromium/PHP/SQLite e CLI: carico 10, scarico 3, scarico 8 respinto, riuso del codice con scarico 2, giacenza finale 5, errori e persistenza. Asset SDK confrontati byte per byte con il registro relazionale. Nessuna modifica all'infrastruttura. Il pattern MVU è ancora ripetuto in Mira; non è una libreria condivisa. Limite 100 righe, SQL esplicito, niente produzione o autenticazione. Vedi examples/inventory/README.md."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

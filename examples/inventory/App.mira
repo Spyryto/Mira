@@ -1,0 +1,23 @@
+module App;
+interface
+result;
+import Services / Database { query rows: with: ; execute statement: with: ; };
+import Data / Database Outcome { database error code: ; };
+implementation
+import Data / Outcome { Err: ; };
+
+# Both statements run inside one SDK-owned transaction.
+# The strict movement row validates the integer before applying it.
+move stock: movement, item: item, delta: delta =
+  match: (execute statement: "record_movement", with: [movement, item, delta]) {
+    ok: {count | execute statement: "apply_movement", with: [movement]},
+    err: {issue | Err: issue}
+  };
+
+result = {
+  registerItem: {code, name | execute statement: "register_item", with: [code, name]},
+  moveStock: {movement, item, delta | move stock: movement, item: item, delta: delta},
+  items: {| query rows: "items", with: []},
+  movements: {| query rows: "movements", with: []},
+  errorCode: (database error code: _)
+};

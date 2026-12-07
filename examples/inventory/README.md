@@ -1,0 +1,26 @@
+# Inventario — seconda applicazione Mira-first
+
+Sette file sorgente (sei Mira, uno SQL), nessun PHP, JavaScript, JSON o HTML applicativo. Usa il profilo sqlite-rpc-table già esistente, senza modifiche a compilatore, SDK, runtime o assembler. Il client riusa lo schema di stato/transizione del registro relazionale adattandolo alle proprie azioni: questa parte è ancora codice Mira scritto per l'app, non una libreria MVU condivisa.
+
+## Avvio dal root del repository
+
+Requisiti: Haxe 4.3.7, Node >=22, PHP 8.3 con PDO SQLite (SQLite >=3.37 per STRICT). Solo demo locale, usare dati di prova.
+
+```sh
+npm run build:studio
+node scripts/build-rpc-project.mjs examples/inventory/Project.mira dist/inventory
+php -S 127.0.0.1:8080 -t dist/inventory/public
+```
+
+Aprire http://127.0.0.1:8080/. L'output deve essere una directory nuova. Il database inventory.sqlite è privato; non cancellare l'archivio per aggiornare il programma. La CLI generata usa lo stesso codice e può operare sullo stesso file:
+
+```sh
+php dist/inventory/private/run.php dist/inventory/private/inventory.sqlite register guitar "Chitarra"
+php dist/inventory/private/run.php dist/inventory/private/inventory.sqlite move m1 guitar 10
+php dist/inventory/private/run.php dist/inventory/private/inventory.sqlite move m2 guitar -3
+php dist/inventory/private/run.php dist/inventory/private/inventory.sqlite items
+```
+
+Atteso: {"tag":"Ok","value":[["guitar","Chitarra","7"]]}. La vista movimenti mostra codice, articolo, nome e delta. Il codice articolo del form è usato anche per il movimento. Identificativi unici; delta intero con segno e diverso da zero, giacenza 0–1000000. Il movimento viene inserito prima dell'aggiornamento della giacenza, dentro la stessa transazione SDK. Se lo scarico renderebbe negativa la giacenza, il CHECK fallisce e l'inserimento viene annullato; un tentativo fallito può riutilizzare il codice movimento. La tabella STRICT valida i numeri prima di sommarli; parametri testuali al confine, proiezioni numeriche esplicite a Text. Non è un sistema gestionale produttivo: nessuna autenticazione, rettifica/cancellazione dei movimenti, gestione prezzi, paginazione o migrazione automatica; limite UI 100 righe, errori generici database_failure. SQL e schema sono sorgenti fidate.
+
+Test candidato: stesso assembler per entrambe le applicazioni; confronto degli asset SDK riusati, Chromium reale, RPC, SQLite, CLI, carico/scarico, rollback per giacenza negativa, delta non intero, ID duplicato, articolo mancante e persistenza dopo reload. Screenshot inventory.png nel report full-stack. Nessuna nuova API di libreria. La duplicazione del pattern di transizione Mira, delle dichiarazioni di azione e dei tipi testuali è un'osservazione per il backlog, non un requisito per completare questa prova.
