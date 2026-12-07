@@ -208,6 +208,12 @@ document ([Doc Block]) = [
     Paragraph: "Il preventivo reale usa il packer generato. Il fixture esegue una lista di Cmd eterogenei attraverso lo scheduler esistente e conserva i test di errore, ordine inverso e stop. Test statici: packer incompatibile, messaggi distinti, accesso alla rappresentazione opaca; test host: tag sconosciuto o servizio incoerente rifiutati prima del commit.",
     Paragraph: "Il tipo è chiuso rispetto al registro al momento della build, non un esistenziale aperto del linguaggio. I servizi host senza schema e gli altri effetti non sono inclusi. Il runtime continua a validare i dati RPC; il package aggiunge un wrapper nominale e il suo costo non è ancora misurato. Nessuna modifica al compilatore."
   ]},
+  Section: {id: "mixed-command-contracts", heading: "Comandi RPC e HTTP nello stesso batch", blocks: [
+    Paragraph: "generateCommandModule separa il packaging opaco dalla generazione RPC. Riceve riferimenti a moduli Mira checked con alias di richiesta e risposta; il compilatore verifica i packer. Il modulo generato mantiene per compatibilità il nome Services / Rpc Commands. La build RPC può aggiungere contratti espliciti, senza inventare endpoint o schemi RPC per i servizi nativi.",
+    Code: "mixed ([Cmd (Batch Message)]) = [(pack quote command: quote mapped), (pack http_text command: http command)];",
+    Paragraph: "Services / Http Command dichiara Http Parameters, Http Reply e un costruttore checked per il GET fisso. Il servizio registrato è http_text, URL deciso dal host; una risposta HTTP conserva status e body, mentre gli errori di trasporto usano la callback di fallimento. La policy di status resta separata in Http Outcome.",
+    Paragraph: "Il fixture usa MiraEffects e gli adapter RPC e HTTP reali, con fetch e renderer di prova. Test di ordine inverso, errore HTTP di trasporto, rifiuto di packaging incrociato e collisioni di capability. Le applicazioni pubbliche mantengono il proprio registro RPC invariato; nessuna modifica allo scheduler o compilatore. Storage resta il prossimo consumer, nessun effect system generale o misura di costo."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

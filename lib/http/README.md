@@ -97,3 +97,7 @@ Il test monta il renderer effettivo con DOM di prova. I controlli Chromium
 verificano inoltre GET reale, 404, timeout, cancellazione e sostituzione di
 richiesta senza service worker, e GET dalla cache PWA offline. PHP compila
 la policy, non esegue la GUI browser.
+
+## Checked HTTP commands
+
+Services / Http Command describes a fixed host GET capability http_text as Reply Command (Boolean, Http Reply, Message). The host supplies the endpoint and existing textService. HTTP status remains data; transport errors are Text. The generic build-time command packer combines it with typed RPC commands in the mixed integration fixture. No new transport or runtime endpoint; production HTTP Lab remains unchanged.

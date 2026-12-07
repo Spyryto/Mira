@@ -104,11 +104,15 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
   const services=read('examples/fullstack/services.mira').replace('\n];',',\n  {capability: "estimate", method: "ledger.estimate", kind: "mira", handler: "estimate", parameters: [{name: "students", type: "integer", min: 1, max: 100}]}\n];');
   const server=read('examples/fullstack/ledger-server.mira')+'\nestimate: params = {students: (params ~ students), fee: (params ~ students * 20)};\n';
   const contract=generateRpcContract(compiler,services,server);
-  const data=generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira'));
+  const effects=read('lib/common/Data/Effects.mira');
+  const additional=[{capability:'http_text',module:'Services / Http Command',
+    parameters:'Http Parameters',reply:'Http Reply',source:read('lib/http/Services/Http Command.mira')}];
+  const data=generateRpcClientModules(compiler,contract,effects,additional);
+  assert.throws(()=>generateRpcClientModules(compiler,contract,effects,[{...additional[0],capability:'quote'}]),/duplicate command capability/);
   assert.deepEqual(Object.keys(data.generated),['estimate','quote']);
-  assert.deepEqual(data.commandTags,{PackedEstimate:'estimate',PackedQuote:'quote'});
+  assert.deepEqual(data.commandTags,{PackedEstimate:'estimate',PackedHttp_text:'http_text',PackedQuote:'quote'});
   assert.match(data.commandSource,/Cmd \(Message\);/);
-  assert.deepEqual(data,generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira')));
+  assert.deepEqual(data,generateRpcClientModules(compiler,contract,effects,additional));
   const source='module App; interface result; implementation\n'+
     'import Services / Quote Types { rpc quote request: with: ; rpc quote command: with: on success: on failure: ; Quote Reply; };\n'+
     'import Services / Estimate Types { rpc estimate request: with: ; Estimate Reply; };\n'+
@@ -159,7 +163,9 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
       'bad ([Batch Command]) = [quote mapped, estimate mapped];',
       'bad (Cmd (Batch Message)) = pack quote command: estimate mapped;',
       'bad ([Cmd (Batch Message)]) = [(pack quote command: quote part), (pack estimate command: estimate mapped)];',
-      'bad = (pack quote command: quote mapped) ~ value;'
+      'bad = (pack quote command: quote mapped) ~ value;',
+      'bad = pack http_text command: quote mapped;',
+      'bad = pack quote command: http command;'
     ])assert.equal(compiler.compile(batchSource+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
   }
 
@@ -170,8 +176,8 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
   const program=new Function(executable.output+'\nreturn __miraModule_v_417070202F20657865637574696F6E;')();
   assert.deepEqual(program.packed.map(c=>c.tag),['PackedQuote','PackedEstimate']);
   assert.deepEqual(program.packed.map(c=>c.value.effect),[program.requests.quote,program.requests.estimate]);
-  const runtime={AbortController,TextEncoder};
-  for(const path of ['runtime/js/typed-data.js','studio/effects.js'])runInNewContext(read(path),runtime);
+  const runtime={AbortController,TextEncoder,TextDecoder,URL,setTimeout,clearTimeout};
+  for(const path of ['runtime/js/typed-data.js','studio/effects.js','lib/http/http-host.js'])runInNewContext(read(path),runtime);
   const schemas=JSON.parse(contract.schemas).methods;
   const plain=value=>JSON.parse(JSON.stringify(value));
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -185,14 +191,15 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
       return {isActive:()=>active,getState:()=>model,dispatch(fn){model=fn(model);view(model);return true;}};
     }};
     const fetcher=(url,options)=>new Promise((resolve,reject)=>{
-      assert.equal(url,'/rpc');
+      assert.ok(url==='/rpc'||url==='https://example.test/lesson');
       assert.equal(model.started,true,'effects must start after commit');
-      calls.push({request:JSON.parse(options.body),signal:options.signal,resolve,reject});
+      calls.push({request:options.method==='GET'?{method:'GET',url}:JSON.parse(options.body),signal:options.signal,resolve,reject});
     });
     const adapters=Object.fromEntries(['quote','estimate'].map(capability=>{
       const method=contract.bindings[capability];
       return [capability,runtime.MiraEffects.rpcService('/rpc',method,fetcher,schemas[method])];
     }));
+    adapters.http_text=runtime.MiraHttpHost.textService('https://example.test/lesson',{fetcher});
     const create=optIn?(renderer,spec,adapters,onError)=>runtime.MiraEffects.createCommandApp(renderer,spec,adapters,onError,data.commandTags):runtime.MiraEffects.createApp;
     const app=create(renderer,{
       initial:{started:false,events:program.initial},view:()=>null,
@@ -308,6 +315,32 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
     }finally{bad.app.stop();}
   }
 
+  // RPC and HTTP share one checked Cmd list but retain distinct transports.
+  const mixed=mount(program.mixed);
+  try{
+    mixed.app.dispatch({type:'start'});await flush();
+    assert.deepEqual(mixed.calls.map(c=>c.request),[
+      {method:'ledger.quote',params:{hours:2}},
+      {method:'GET',url:'https://example.test/lesson'}
+    ]);
+    mixed.calls[1].resolve(new Response('lesson text',{status:200}));await flush();
+    assert.deepEqual(plain(mixed.app.getState().events),[{tag:'HttpReady',value:{status:200,body:'lesson text'}}]);
+    mixed.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.deepEqual(plain(mixed.app.getState().events),[
+      {tag:'HttpReady',value:{status:200,body:'lesson text'}},
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:60}}
+    ]);
+    assert.deepEqual(mixed.errors,[]);
+  }finally{mixed.app.stop();}
+  const mixedFailure=mount(program.mixed);
+  try{
+    mixedFailure.app.dispatch({type:'start'});await flush();
+    mixedFailure.calls[1].reject(Error('network'));await flush();
+    assert.deepEqual(plain(mixedFailure.app.getState().events),[{tag:'HttpFailed',value:'http_transport'}]);
+    mixedFailure.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.equal(mixedFailure.app.getState().events.length,2);
+    assert.deepEqual(mixedFailure.errors,[]);
+  }finally{mixedFailure.app.stop();}
   const legacy=mount([program.commands.quote],false);
   try{
     assert.throws(()=>legacy.app.dispatch({type:'start'}),/Expected acyclic JSON data/);
