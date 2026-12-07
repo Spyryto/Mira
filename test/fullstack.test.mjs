@@ -12,6 +12,7 @@ import {buildQuoteClient} from '../scripts/quote-client.mjs';
 import {miraDataType} from '../scripts/data-schema.mjs';
 import {generateRpcClientModules} from '../scripts/rpc-client-modules.mjs';
 import {commandRequirements} from '../scripts/command-requirements.mjs';
+import {selectCommandAdapters} from '../scripts/command-adapters.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -155,6 +156,61 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
     assert.equal(noPruning.ok,true,noPruning.message);
     assert.throws(()=>commandRequirements(noPruning,data.commandTags),/need checked tree-shaken compilation with locations/);
   }
+
+
+  // An actual restricted build: load only the two selected native adapters.
+  const selectedBuild=compiler.compile(selectedSource,'js',null,true,data.modules,true,true);
+  assert.equal(selectedBuild.ok,true,selectedBuild.message);
+  const selectedRequirements=commandRequirements(selectedBuild,data.commandTags);
+  const catalog={
+    estimate:['runtime/js/typed-data.js'],
+    quote:['runtime/js/typed-data.js'],
+    http_text:['lib/http/http-host.js'],
+    storage_read:['lib/storage/storage-host.js'],
+    storage_save:['lib/storage/storage-host.js']
+  };
+  const plan=selectCommandAdapters(selectedRequirements,catalog);
+  assert.deepEqual(plan,{version:1,capabilities:['http_text','storage_save'],
+    files:['lib/http/http-host.js','lib/storage/storage-host.js']});
+  assert.deepEqual(selectCommandAdapters(selectedRequirements,catalog,['quote','estimate']).files,
+    ['lib/http/http-host.js','lib/storage/storage-host.js','runtime/js/typed-data.js']);
+  assert.throws(()=>selectCommandAdapters(selectedRequirements,{http_text:catalog.http_text}),/No authorized adapter for storage_save/);
+  assert.throws(()=>selectCommandAdapters(selectedRequirements,catalog,['unknown']),/No authorized adapter for unknown/);
+  assert.throws(()=>selectCommandAdapters({...selectedRequirements,required:['constructor']},catalog),/No authorized adapter for constructor/);
+  assert.deepEqual(selectCommandAdapters({...selectedRequirements,required:[]},catalog),
+    {version:1,capabilities:[],files:[]});
+  const restricted={AbortController,TextEncoder,TextDecoder,URL,setTimeout,clearTimeout};
+  for(const file of ['studio/effects.js',...plan.files])runInNewContext(read(file),restricted);
+  assert.equal(restricted.MiraTypedData,undefined);
+  const commands=new Function(selectedBuild.output+'\nreturn __miraModule_v_417070202F20726573756C74;')();
+  const storage=new Map();
+  const factories={
+    http_text:()=>restricted.MiraHttpHost.textService('https://example.test/lesson',{
+      fetcher:async()=>new Response('text',{status:200})}),
+    storage_save:()=>restricted.MiraStorageHost.commandServices({
+      getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)
+    },'selected').storage_save
+  };
+  const handlers=Object.fromEntries(plan.capabilities.map(name=>[name,factories[name]()]));
+  assert.deepEqual(Object.keys(handlers),['http_text','storage_save']);
+  let selectedModel=[];
+  const selectedErrors=[];
+  const selectedApp=restricted.MiraEffects.createCommandApp({
+    renderState(view,initial){
+      selectedModel=initial;
+      return {isActive:()=>true,getState:()=>selectedModel,dispatch(fn){selectedModel=fn(selectedModel);return true;}};
+    }
+  },{
+    initial:[],view:()=>null,
+    update:(model,message)=>message==='start'?{model,effects:commands}:{model:[...model,message],effects:[]}
+  },handlers,error=>selectedErrors.push(String(error)),selectedRequirements.tags);
+  try{
+    selectedApp.dispatch('start');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual([...selectedApp.getState()].sort((a,b)=>a-b),[1,200]);
+    assert.equal(storage.get('mira:kv:selected:note'),'x');
+    assert.deepEqual(selectedErrors,[]);
+  }finally{selectedApp.stop();}
 
   const source='module App; interface result; implementation\n'+
     'import Services / Quote Types { rpc quote request: with: ; rpc quote command: with: on success: on failure: ; Quote Reply; };\n'+
@@ -510,6 +566,8 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
     const bindings={};runInNewContext(readFileSync(join(dir,'public','rpc-bindings.js'),'utf8'),bindings);
     assert.deepEqual(JSON.parse(JSON.stringify(bindings.MiraRpcCommandTags)),{PackedQuote:'quote'});
     assert.deepEqual(JSON.parse(JSON.stringify(bindings.MiraRpcBindings)),{ledger:'ledger.command',quote:'ledger.quote'});
+    assert.deepEqual(JSON.parse(JSON.stringify(bindings.MiraRpcClientBindings)),{ledger:'ledger.command',quote:'ledger.quote'});
+    assert.deepEqual(JSON.parse(readFileSync(join(dir,'private','command-adapters.json'),'utf8')),{version:1,capabilities:['ledger','quote'],files:['runtime/js/typed-data.js']});
     const serverPort=await port();
     const origin='http://127.0.0.1:'+serverPort;
     const endpoint=origin+'/ledger.php';

@@ -3,7 +3,7 @@
   const report = error => { document.getElementById('error').textContent = String(error?.message ?? error); };
   const renderer = MiraUiHost.createUiHost(document, document.getElementById('mount'), report);
   let app;
-  const services = MiraEffects.rpcServices('./ledger.php', MiraRpcBindings, 10000, MiraRpcTypes);
+  const services = MiraEffects.rpcServices('./ledger.php', MiraRpcClientBindings, 10000, MiraRpcTypes);
   const quote = MiraQuoteClientProgram();
   const host = Object.freeze({
     quoteCommand: quote.guiCommand,
