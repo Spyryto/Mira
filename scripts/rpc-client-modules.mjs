@@ -24,6 +24,23 @@ export function generateRpcClientModules(compiler,contract,effectSource){
   }
   if(Object.keys(generated).length!==Object.keys(schemas).length)
     throw Error('RPC schema/registry mismatch');
+  // A closed existential-like package specialized to the build's RPC registry.
+  // Its variants are private; only the common application message type escapes.
+  const commandTags={}, imports=[], declarations=[], variants=[], implementations=[];
+  for(const [capability,entry] of Object.entries(generated)){
+    const title=capability[0].toUpperCase()+capability.slice(1);
+    const tag='Packed'+title, typed='Reply Command ('+title+' Parameters, '+title+' Reply, Message)';
+    commandTags[tag]=capability;
+    imports.push('import '+entry.module+' { '+title+' Parameters; '+title+' Reply; };');
+    declarations.push('pack '+capability+' command (Message): :: ('+typed+') -> Cmd (Message);');
+    variants.push(tag+' ('+typed+')');
+    implementations.push('pack '+capability+' command: command = '+tag+': command;');
+  }
+  const commandSource=variants.length?
+    ['module Services / Rpc Commands;','interface','Cmd (Message);',...declarations,
+      'import Data / Effects { Reply Command; };',...imports,'implementation',
+      'Cmd (Message) :: '+variants.join(' | ')+';',...implementations,''].join('\n'):null;
+  if(commandSource)modules['Services / Rpc Commands']=commandSource;
   const modulesJson=JSON.stringify(modules);
   // Check even modules that the current application does not import yet.
   for(const [capability,entry] of Object.entries(generated)){
@@ -48,5 +65,16 @@ export function generateRpcClientModules(compiler,contract,effectSource){
     assert.deepEqual(paired.parameters[3].parameters,[{kind:'Text'}]);
     assert.deepEqual(paired.parameters[2].result,paired.parameters[3].result);
   }
-  return {modules:modulesJson,generated};
+  if(commandSource){
+    const checked=compiler.interfaces(commandSource,null,modulesJson);
+    if(!checked.ok)throw Error('RPC Cmd: '+checked.message);
+    const surface=JSON.parse(checked.output).interfaces.find(x=>x.module==='Services / Rpc Commands')?.surface;
+    assert.ok(surface?.types.some(t=>t.name==='Cmd'&&t.arity===1),'Missing opaque Cmd');
+    for(const capability of Object.values(commandTags)){
+      const signature=surface.symbols.find(s=>s.name==='pack '+capability+' command:')?.schema;
+      assert.equal(signature?.result.kind,'Opaque');
+      assert.equal(signature.result.name,'Services / Rpc Commands / Cmd');
+    }
+  }
+  return {modules:modulesJson,generated,commandSource,commandTags};
 }

@@ -20,7 +20,7 @@
     } finally { ancestors.delete(value); }
   }
 
-  function createApp(renderer, spec, services, onError = () => {}, allowCommands = false) {
+  function createApp(renderer, spec, services, onError = () => {}, allowCommands = false, commandTags = null) {
     if (typeof spec?.view !== 'function' || typeof spec.update !== 'function')
       throw Error('An effect app requires view and update functions');
     const handlers = new Map(Object.entries(services));
@@ -36,6 +36,14 @@
         // Opt-in: retain only the two trusted application functions locally.
         // Never put them in the JSON descriptor or pass them to a service.
         let completion = null;
+        let packedService = null;
+        if (allowCommands && commandTags?.size && raw && Object.hasOwn(raw, 'tag')) {
+          if (Object.keys(raw).length !== 2 || !Object.hasOwn(raw, 'value') ||
+              !commandTags.has(raw.tag)) throw Error('Invalid packed command');
+          packedService = commandTags.get(raw.tag);
+          raw = raw.value;
+          if (!raw || !Object.hasOwn(raw, 'effect')) throw Error('Invalid packed command');
+        }
         if (allowCommands && raw && Object.hasOwn(raw, 'effect')) {
           if (Object.keys(raw).length !== 3 || !Object.hasOwn(raw, 'succeeded') ||
               !Object.hasOwn(raw, 'failed') || typeof raw.succeeded !== 'function' ||
@@ -44,6 +52,8 @@
           raw = raw.effect;
         }
         const effect = snapshot(raw);
+        if (packedService !== null && effect?.service !== packedService)
+          throw Error('Invalid packed command service');
         if (!effect || typeof effect.service !== 'string' ||
             typeof handlers.get(effect.service) !== 'function' ||
             typeof effect.reply !== 'string' || !effect.reply ||
@@ -114,8 +124,8 @@
   }
 
   // Mixed legacy descriptors and reply commands, explicitly opted in by host.
-  function createCommandApp(renderer, spec, services, onError) {
-    return createApp(renderer, spec, services, onError, true);
+  function createCommandApp(renderer, spec, services, onError, tags = {}) {
+    return createApp(renderer, spec, services, onError, true, new Map(Object.entries(tags)));
   }
 
   // A capability is bound to a URL by the host, never chosen by Mira code.

@@ -64,7 +64,9 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   assert.match(d.typesSource,/rpc quote request: with: :: \(Number, Quote Parameters\) -> Effect \(Quote Parameters\);/);
   assert.equal(JSON.parse(d.modules)['Services / Quote Types'],d.typesSource);
   assert.deepEqual(p.defaultRequest(),expected[0]);
-  const gui=p.guiCommand();
+  const packedGui=p.guiCommand();
+  assert.equal(d.commandTags[packedGui.tag],'quote');
+  const gui=packedGui.value;
   assert.deepEqual(gui.effect,expected[0]);
   assert.deepEqual(gui.succeeded({hours:2,total:60}),{type:'quote completed',status:'Preventivo pronto',total:60});
   assert.deepEqual(gui.failed('offline'),{type:'quote completed',status:'offline',total:0});
@@ -104,6 +106,8 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
   const contract=generateRpcContract(compiler,services,server);
   const data=generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira'));
   assert.deepEqual(Object.keys(data.generated),['estimate','quote']);
+  assert.deepEqual(data.commandTags,{PackedEstimate:'estimate',PackedQuote:'quote'});
+  assert.match(data.commandSource,/Cmd \(Message\);/);
   assert.deepEqual(data,generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira')));
   const source='module App; interface result; implementation\n'+
     'import Services / Quote Types { rpc quote request: with: ; rpc quote command: with: on success: on failure: ; Quote Reply; };\n'+
@@ -152,7 +156,10 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
     for(const invalid of [
       'bad (Batch Command) = QuoteWork: estimate mapped;',
       'bad = map reply command: quote part, using: {n (Number) | n};',
-      'bad ([Batch Command]) = [quote mapped, estimate mapped];'
+      'bad ([Batch Command]) = [quote mapped, estimate mapped];',
+      'bad (Cmd (Batch Message)) = pack quote command: estimate mapped;',
+      'bad ([Cmd (Batch Message)]) = [(pack quote command: quote part), (pack estimate command: estimate mapped)];',
+      'bad = (pack quote command: quote mapped) ~ value;'
     ])assert.equal(compiler.compile(batchSource+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
   }
 
@@ -161,13 +168,15 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
   const executable=compiler.compile(batchSource,'js',null,false,data.modules,true,true);
   assert.equal(executable.ok,true,executable.message);
   const program=new Function(executable.output+'\nreturn __miraModule_v_417070202F20657865637574696F6E;')();
+  assert.deepEqual(program.packed.map(c=>c.tag),['PackedQuote','PackedEstimate']);
+  assert.deepEqual(program.packed.map(c=>c.value.effect),[program.requests.quote,program.requests.estimate]);
   const runtime={AbortController,TextEncoder};
   for(const path of ['runtime/js/typed-data.js','studio/effects.js'])runInNewContext(read(path),runtime);
   const schemas=JSON.parse(contract.schemas).methods;
   const plain=value=>JSON.parse(JSON.stringify(value));
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const success=value=>({ok:true,status:200,text:async()=>JSON.stringify({ok:true,value})});
-  function mount(commands=[program.commands.quote,program.commands.estimate],optIn=true){
+  function mount(commands=program.packed,optIn=true){
     let model,active=true;
     const calls=[],errors=[];
     const renderer={renderState(view,initial){
@@ -184,7 +193,7 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
       const method=contract.bindings[capability];
       return [capability,runtime.MiraEffects.rpcService('/rpc',method,fetcher,schemas[method])];
     }));
-    const create=optIn?runtime.MiraEffects.createCommandApp:runtime.MiraEffects.createApp;
+    const create=optIn?(renderer,spec,adapters,onError)=>runtime.MiraEffects.createCommandApp(renderer,spec,adapters,onError,data.commandTags):runtime.MiraEffects.createApp;
     const app=create(renderer,{
       initial:{started:false,events:program.initial},view:()=>null,
       update(state,message){
@@ -284,6 +293,20 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
     assert.equal(failureInvocations,0);
     assert.deepEqual(plain(throwing.app.getState().events),[]);
   }finally{throwing.app.stop();}
+
+  for(const invalid of [
+    {tag:'UnknownCommand',value:program.commands.quote},
+    {tag:program.packed[0].tag,value:program.commands.estimate},
+    {tag:program.packed[0].tag,value:{...program.commands.quote,failed:null}}
+  ]){
+    const bad=mount([invalid]);
+    try{
+      assert.throws(()=>bad.app.dispatch({type:'start'}),/Invalid packed command|Invalid reply command/);
+      await flush();
+      assert.equal(bad.app.getState().started,false);
+      assert.equal(bad.calls.length,0);
+    }finally{bad.app.stop();}
+  }
 
   const legacy=mount([program.commands.quote],false);
   try{

@@ -9,6 +9,7 @@ Batch Command :: QuoteWork (Reply Command (Quote Parameters, Quote Reply, Batch 
 import Data / Effects { Reply Command; map reply command: using: ; };
 import Services / Quote Types { Quote Parameters; Quote Reply; rpc quote command: with: on success: on failure: ; };
 import Services / Estimate Types { Estimate Parameters; Estimate Reply; rpc estimate command: with: on success: on failure: ; };
+import Services / Rpc Commands { Cmd; pack quote command: ; pack estimate command: ; };
 implementation
 quote part (Reply Command (Quote Parameters, Quote Reply, Quote Part)) =
   rpc quote command: 7, with: {hours: 2},
@@ -23,6 +24,7 @@ estimate part (Reply Command (Estimate Parameters, Estimate Reply, Estimate Part
 quote mapped = map reply command: quote part, using: {event | QuoteEvent: event};
 estimate mapped = map reply command: estimate part, using: {event | EstimateEvent: event};
 batch ([Batch Command]) = [(QuoteWork: quote mapped), (EstimateWork: estimate mapped)];
+packed ([Cmd (Batch Message)]) = [(pack quote command: quote mapped), (pack estimate command: estimate mapped)];
 
 simulate success: command (Batch Command) -> Batch Message =
   match: command {
@@ -56,6 +58,7 @@ estimate success: reply (Estimate Reply) -> Batch Message =
 
 execution = {
   commands: {quote: quote mapped, estimate: estimate mapped},
+  packed: packed,
   requests: {quote: (quote mapped ~ effect), estimate: (estimate mapped ~ effect)},
   initial: initial events,
   quoteSuccess: {reply | quote success: reply},
