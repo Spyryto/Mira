@@ -7,14 +7,22 @@ import {spawnSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from './rpc-contract.mjs';
 import {generateRpcClientModules} from './rpc-client-modules.mjs';
+import {buildQuoteClient} from './quote-client.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const ctx={};runInNewContext(read('dist/studio/compiler.js'),ctx);
 const compiler=ctx.MiraStudioCompiler;
 const contract=generateRpcContract(compiler,read('examples/fullstack/services.mira'),read('examples/fullstack/ledger-server.mira'));
-const data=generateRpcClientModules(compiler,contract,read('lib/common/Data/Effects.mira'));
-const variants=['direct','mapped','packed','packedTwice','packedFused'],warmups=2,samples=7,iterations=100000,dispatchIterations=1500;
+const effects=read('lib/common/Data/Effects.mira');
+const data=generateRpcClientModules(compiler,contract,effects);
+// Experimental implementation, same public interface, no production substitution.
+const implementation='\nimplementation\n';
+assert.equal(effects.split(implementation).length,2);
+const capturedEffects=effects.split(implementation)[0]+implementation+read('test/fixtures/command-capture-implementation.mira');
+const captured=generateRpcClientModules(compiler,contract,capturedEffects);
+assert.deepEqual(captured.commandTags,data.commandTags);
+const variants=['direct','mapped','packed','packedTwice','packedFused','packedCaptured'],warmups=2,samples=7,iterations=100000,dispatchIterations=1500;
 const binding='__miraModule_v_417070202F20726573756C74';
 const header='module App; interface result; import Data / Effects {map reply command: using: ;}; import Services / Quote Types {rpc quote command: with: on success: on failure: ;}; import Services / Rpc Commands {pack quote command: ;}; implementation\n';
 const direct='make: hours = rpc quote command: 1, with: {hours: hours}, on success: {reply | reply ~ total + 1}, on failure: {error | 1};';
@@ -29,7 +37,8 @@ const sources={
   mapped:header+mapped+'\nresult = {build: (make: _)};',
   packed:header+packed+'\nresult = {build: (pack: _)};',
   packedTwice:header+twice+packResult,
-  packedFused:header+fused+packResult
+  packedFused:header+fused+packResult,
+  packedCaptured:header+fused+packResult
 };
 const temp=mkdtempSync(resolve(tmpdir(),'soil-command-'));
 const summary=values=>({medianNs:Math.round([...values].sort((a,b)=>a-b)[Math.floor(values.length/2)]),samplesNs:values});
@@ -43,7 +52,7 @@ try{
   for(const kind of variants){
     report.generatedBytes[kind]={};
     for(const target of ['js','php']){
-      const compiled=compiler.compile(sources[kind],target,null,false,data.modules,true,true);
+      const compiled=compiler.compile(sources[kind],target,null,false,kind==='packedCaptured'?captured.modules:data.modules,true,true);
       assert.equal(compiled.ok,true,compiled.message);
       report.generatedBytes[kind][target]=Buffer.byteLength(compiled.output);
       if(target==='js')programs[kind]=new Function(compiled.output+'\nreturn '+binding+';')();
@@ -56,6 +65,28 @@ try{
     assert.deepEqual(command.effect,{service:'quote',id:1,reply:'quote reply',payload:{hours:2}});
     assert.equal(command.succeeded(reply),61);assert.equal(command.failed('offline'),1);
   }
+  // Validate the experimental implementation against the real quote consumer
+  // on both targets, not just the arithmetic microbenchmark.
+  const quoteSource=read('examples/fullstack/quote-client.mira');
+  const quoteBuilds={current:buildQuoteClient(compiler,quoteSource,effects,contract),
+    captured:buildQuoteClient(compiler,quoteSource,capturedEffects,contract)};
+  const quoteResults={};
+  report.quoteConsumer={generatedBytes:{}};
+  for(const [kind,built] of Object.entries(quoteBuilds)){
+    report.quoteConsumer.generatedBytes[kind]={js:Buffer.byteLength(built.js),php:Buffer.byteLength(built.php)};
+    const quote=new Function(built.js+'\nreturn '+binding+';')();
+    const gui=quote.guiCommand().value;
+    const values=[gui.effect,gui.succeeded({hours:2,total:60}),gui.succeeded({hours:1,total:30.5}),
+      gui.failed('offline'),gui.failed(''),gui.failed('Caffè 🎸')];
+    const php=spawnSync('php',['-r',built.php.replace(/^<\?php/,'')+'\n$p=$'+binding+';$g=$p["guiCommand"]()["value"];echo json_encode([$g["effect"],$g["succeeded"](["hours"=>2,"total"=>60]),$g["succeeded"](["hours"=>1,"total"=>30.5]),$g["failed"]("offline"),$g["failed"](""),$g["failed"]("Caffè 🎸")],JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+    assert.equal(php.status,0,php.stderr);
+    assert.deepEqual(JSON.parse(php.stdout),values);
+    quoteResults[kind]=values;
+  }
+  assert.deepEqual(quoteResults.captured,quoteResults.current);
+  assert.deepEqual(quoteBuilds.captured.requirements,quoteBuilds.current.requirements);
+  report.quoteConsumer.semanticParity=true;
+  report.quoteConsumer.scope='Actual quote client: generated bytes and output parity only; timing uses synthetic packedFused/packedCaptured';
   for(const mode of ['constructionAndCallbacks','callbacksOnly']){
     const timings=Object.fromEntries(variants.map(k=>[k,[]]));
     for(let i=0;i<warmups+samples;i++)for(const kind of order(i)){

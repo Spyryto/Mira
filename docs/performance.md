@@ -158,3 +158,17 @@ La condivisione del validatore elimina dipendenze architetturali, non il lavoro 
 | Packed | 108 | 9043 | 54 | 4271 | 12567 | 2664 | 2973 |
 
 Decisione: mantenere Cmd opaco, fondere esplicitamente le due proiezioni pure del consumer quote. Il benchmark aggiunge packedTwice e packedFused, con due operazioni aritmetiche identiche e stesso wrapper. Nessuna riscrittura automatica del compilatore. Misure nuove da verificare; i risultati storici non sono soglie o garanzie di prestazioni.
+
+### Fusione verificata (#335)
+
+[Report CI](https://github.com/Spyryto/Mira/actions/runs/47798330172/artifacts/16050815304), run 47798330172, revisione di merge CI `0439a0df042fccf589593b614b9c593c74174e2d`, Node 22.23.5 / PHP 8.3.37, Intel Xeon Platinum 8573C. Mediane di sette campioni; confrontare le varianti nello stesso run, non con #334 su CPU diversa.
+
+| Variante | JS costruzione + callback (ns) | PHP costruzione + callback (ns) | JS callback (ns) | PHP callback (ns) | JS roundtrip (ns) | Byte JS | Byte PHP |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Direct | 42 | 3475 | 20 | 1298 | 9318 | 1262 | 1383 |
+| Mapped | 93 | 7122 | 45 | 3697 | 9425 | 2269 | 2519 |
+| Packed | 97 | 7643 | 51 | 3698 | 10019 | 2664 | 2973 |
+| PackedTwice | 202 | 11306 | 103 | 6125 | 10529 | 2814 | 3123 |
+| PackedFused | 100 | 7704 | 48 | 3708 | 10037 | 2670 | 2979 |
+
+Decisione: mantenere la fusione esplicita e non aggiungere una riscrittura generale del compilatore. Esperimento successivo: `packedCaptured` compila lo stesso sorgente di `packedFused` con una variante di Data / Effects che cattura separatamente le callback. La libreria effettiva non cambia. Si verificano anche byte e parità JS/PHP del preventivo reale. Non è una misura della memoria trattenuta o della latenza GUI; tempi nuovi da verificare in CI. L'equivalenza presuppone record checked Mira immutabili, non oggetti host mutabili.
