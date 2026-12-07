@@ -3557,3 +3557,21 @@ test('Soil consumer comparison measures exactly the emitted programs under both 
   }
   assert.match(read('docs/soil/index.html'),/Byte di codice emesso/);
 });
+
+
+test('application guide publishes exact inventory sources and measured line counts',()=>{
+  const data=JSON.parse(read('docs/applications/data.json'));
+  assert.equal(data.profile,'sqlite-rpc-table');
+  assert.equal(data.files.length,7);
+  const html=read('docs/applications/index.html');
+  assert.match(read('docs/index.html'),/applications\//);
+  for(const f of data.files){
+    const original=readFileSync(resolve('examples/inventory',f.name),'utf8');
+    assert.equal(read('docs/applications/'+f.url),original);
+    assert.equal(f.lines,original.trimEnd().split('\n').length);
+    assert.ok(html.includes('href="'+f.url+'"'),f.name);
+  }
+  assert.match(html,/Laboratorio inventario/);
+  assert.match(html,/mira-doc-exercise/);
+  assert.match(html,/ROLLBACK/);
+});

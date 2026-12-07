@@ -669,7 +669,15 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
       await stop(php);php=null;
       const inventory=join(dir,'inventory'),context={};
       runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
-      const built=assembleRpcProject(context.MiraStudioCompiler,resolve('examples/inventory/Project.mira'),inventory);
+      // Use the sources published by Mira Docs, copied to a fresh directory.
+      const published=resolve('dist/studio/docs/applications/source'),fresh=join(dir,'inventory-sources');
+      mkdirSync(fresh);
+      for(const name of ['Project.mira','Client.mira','App.mira','Protocol.mira','services.mira','Statements.mira','schema.sql']){
+        const source=readFileSync(join(published,name));
+        assert.deepEqual(source,readFileSync(resolve('examples/inventory',name)),name);
+        writeFileSync(join(fresh,name),source);
+      }
+      const built=assembleRpcProject(context.MiraStudioCompiler,join(fresh,'Project.mira'),inventory);
       for(const name of ['rpc.php','rpc-table-bootstrap.js','ui-host.js','effects.js','typed-data.js'])
         assert.deepEqual(readFileSync(join(inventory,'public',name)),readFileSync(join(dir,'relational','public',name)),name);
       for(const name of ['SQLiteTable.php','RpcTable.php','database-host.php','run.php'])
