@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {miraDataType} from './data-schema.mjs';
+import {generateCommandModule} from './command-modules.mjs';
 
 // The same validated registry and compiler-derived schema drive both the
 // existing wire adapters and ordinary checked Mira client modules.
-export function generateRpcClientModules(compiler,contract,effectSource){
+export function generateRpcClientModules(compiler,contract,effectSource,additional=[]){
   const schemas=JSON.parse(contract.schemas).methods;
   const modules={'Data / Effects':effectSource}, generated={};
   for(const [capability,method] of Object.entries(contract.bindings).sort(([a],[b])=>a.localeCompare(b))){
@@ -24,25 +25,16 @@ export function generateRpcClientModules(compiler,contract,effectSource){
   }
   if(Object.keys(generated).length!==Object.keys(schemas).length)
     throw Error('RPC schema/registry mismatch');
-  // A closed existential-like package specialized to the build's RPC registry.
-  // Its variants are private; only the common application message type escapes.
-  const commandTags={}, imports=[], declarations=[], variants=[], implementations=[];
-  const single=Object.keys(generated).length===1;
-  for(const [capability,entry] of Object.entries(generated)){
+  const entries=Object.entries(generated).map(([capability,entry])=>{
     const title=capability[0].toUpperCase()+capability.slice(1);
-    const tag='Packed'+title, typed='Reply Command ('+title+' Parameters, '+title+' Reply, Message)';
-    commandTags[tag]=capability;
-    imports.push('import '+entry.module+' { '+title+' Parameters; '+title+' Reply; };');
-    declarations.push('pack '+capability+' command (Message): :: ('+typed+') -> Cmd (Message);');
-    // Mira's sum grammar requires at least two alternatives. A one-service
-    // registry uses the same opaque tagged representation as a named record.
-    variants.push(single?'{tag: Text, value: '+typed+'}':tag+' ('+typed+')');
-    implementations.push('pack '+capability+' command: command = '+(single?'{tag: "'+tag+'", value: command}':tag+': command')+';');
+    return {capability,module:entry.module,parameters:title+' Parameters',reply:title+' Reply'};
+  });
+  for(const entry of additional){
+    if(Object.hasOwn(modules,entry.module))throw Error('Duplicate command module '+entry.module);
+    modules[entry.module]=entry.source;
+    entries.push(entry);
   }
-  const commandSource=variants.length?
-    ['module Services / Rpc Commands;','interface','Cmd (Message);',...declarations,
-      'import Data / Effects { Reply Command; };',...imports,'implementation',
-      'Cmd (Message) :: '+variants.join(' | ')+';',...implementations,''].join('\n'):null;
+  const {commandSource,commandTags}=generateCommandModule(compiler,modules,entries);
   if(commandSource)modules['Services / Rpc Commands']=commandSource;
   const modulesJson=JSON.stringify(modules);
   // Check even modules that the current application does not import yet.
@@ -67,18 +59,6 @@ export function generateRpcClientModules(compiler,contract,effectSource){
     assert.deepEqual(paired.parameters[2].parameters,[schema.result]);
     assert.deepEqual(paired.parameters[3].parameters,[{kind:'Text'}]);
     assert.deepEqual(paired.parameters[2].result,paired.parameters[3].result);
-  }
-  if(commandSource){
-    const checked=compiler.interfaces(commandSource,null,modulesJson);
-    if(!checked.ok)throw Error('RPC Cmd: '+checked.message);
-    const surface=JSON.parse(checked.output).interfaces.find(x=>x.module==='Services / Rpc Commands')?.surface;
-    assert.ok(surface?.types.some(t=>t.name==='Cmd'),'Missing opaque Cmd');
-    for(const capability of Object.values(commandTags)){
-      const signature=surface.symbols.find(s=>s.name==='pack '+capability+' command:')?.schema;
-      assert.equal(signature?.result.kind,'Opaque');
-      assert.equal(signature.result.name,'Services / Rpc Commands / Cmd');
-      assert.equal(signature.result.arguments?.length,1);
-    }
   }
   return {modules:modulesJson,generated,commandSource,commandTags};
 }

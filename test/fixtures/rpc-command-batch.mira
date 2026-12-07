@@ -4,12 +4,13 @@ result;
 execution;
 Quote Part :: QuoteValue (Number) | QuoteError (Text);
 Estimate Part :: EstimateValue (Number) | EstimateError (Text);
-Batch Message :: QuoteEvent (Quote Part) | EstimateEvent (Estimate Part);
+Batch Message :: QuoteEvent (Quote Part) | EstimateEvent (Estimate Part) | HttpReady (Http Reply) | HttpFailed (Text);
 Batch Command :: QuoteWork (Reply Command (Quote Parameters, Quote Reply, Batch Message)) | EstimateWork (Reply Command (Estimate Parameters, Estimate Reply, Batch Message));
 import Data / Effects { Reply Command; map reply command: using: ; };
 import Services / Quote Types { Quote Parameters; Quote Reply; rpc quote command: with: on success: on failure: ; };
 import Services / Estimate Types { Estimate Parameters; Estimate Reply; rpc estimate command: with: on success: on failure: ; };
-import Services / Rpc Commands { Cmd; pack quote command: ; pack estimate command: ; };
+import Services / Http Command { Http Parameters; Http Reply; http text command: on success: on failure: ; };
+import Services / Rpc Commands { Cmd; pack quote command: ; pack estimate command: ; pack http_text command: ; };
 implementation
 quote part (Reply Command (Quote Parameters, Quote Reply, Quote Part)) =
   rpc quote command: 7, with: {hours: 2},
@@ -25,6 +26,10 @@ quote mapped = map reply command: quote part, using: {event | QuoteEvent: event}
 estimate mapped = map reply command: estimate part, using: {event | EstimateEvent: event};
 batch ([Batch Command]) = [(QuoteWork: quote mapped), (EstimateWork: estimate mapped)];
 packed ([Cmd (Batch Message)]) = [(pack quote command: quote mapped), (pack estimate command: estimate mapped)];
+http command (Reply Command (Http Parameters, Http Reply, Batch Message)) =
+  http text command: 9, on success: {reply | HttpReady: reply},
+    on failure: {error | HttpFailed: error};
+mixed ([Cmd (Batch Message)]) = [(pack quote command: quote mapped), (pack http_text command: http command)];
 
 simulate success: command (Batch Command) -> Batch Message =
   match: command {
@@ -59,6 +64,7 @@ estimate success: reply (Estimate Reply) -> Batch Message =
 execution = {
   commands: {quote: quote mapped, estimate: estimate mapped},
   packed: packed,
+  mixed: mixed,
   requests: {quote: (quote mapped ~ effect), estimate: (estimate mapped ~ effect)},
   initial: initial events,
   quoteSuccess: {reply | quote success: reply},
