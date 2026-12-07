@@ -84,6 +84,11 @@ test('relational lessons application persists joins, aggregates and atomic enrol
     }
     const ok=value=>({tag:'Ok',value}),err={tag:'Err',code:'database_failure'};
     assert.deepEqual(call(0,'students'),ok([]));
+    // Exercise the runtime read-only guard even with a misdeclared read handler.
+    const guarded=spawnSync('php',['-r',"require $argv[1].'/SQLiteTable.php';\nrequire $argv[1].'/program.php';\n$app=$__miraModule_v_417070202F20726573756C74;\n$__miraModule_v_417070202F20726573756C74['students']=static fn()=>$app['addStudent']('forbidden','Forbidden');\n$c=Mira\\SQLiteTable\\config();\n$t=Mira\\RpcTable\\contract($argv[1].'/rpc-table-contract.json');\necho json_encode(Mira\\SQLiteTable\\execute($c,$t,$argv[2],'students',[]),JSON_THROW_ON_ERROR);\n",join(bundle,'private'),db],{encoding:'utf8'});
+    assert.equal(guarded.status,0,guarded.stderr);
+    assert.deepEqual(JSON.parse(guarded.stdout),err);
+    assert.deepEqual(call(0,'students'),ok([]));
     assert.deepEqual(call(0,'enroll','ada','Ada 🎸','l1','60'),ok(1));
     assert.deepEqual(call(0,'lesson','l2','ada','45'),ok(1));
     assert.deepEqual(call(0,'student','bea','Bea'),ok(1));
