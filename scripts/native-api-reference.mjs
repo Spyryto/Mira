@@ -22,6 +22,7 @@ const notes={
  'Services / Date Safe':['Date','Operazioni fallibili su date civili; richiede un provider.','./host-module-lab.html'],
  'Services / Json':['JSON','Decoder tipizzato del record lezione, non un parser JSON generico. Richiede un provider.','./lesson-import.html'],
  'Services / Storage':['Storage','Persistenza testuale; provider browser o file.','./host-module-lab.html'],
+ 'Services / Storage Command':['Storage','Comandi tipizzati di lettura e scrittura; namespace e operazioni native forniti dall’host.','./docs/soil/#storage-commands'],
  'Services / Storage Safe':['Storage','Persistenza fallibile con errori espliciti; richiede un provider.','./host-module-lab.html'],
  'Services / Storage Optional':['Storage','Adattatore Option sopra il contratto Storage.','./host-module-lab.html'],
  'Services / Http':['HTTP','Costruzione di richieste e verifica dello status; l’effetto è interpretato dall’host.','./lesson-import.html']

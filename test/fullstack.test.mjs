@@ -106,12 +106,17 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
   const contract=generateRpcContract(compiler,services,server);
   const effects=read('lib/common/Data/Effects.mira');
   const additional=[{capability:'http_text',module:'Services / Http Command',
-    parameters:'Http Parameters',reply:'Http Reply',source:read('lib/http/Services/Http Command.mira')}];
+    parameters:'Http Parameters',reply:'Http Reply',source:read('lib/http/Services/Http Command.mira')},
+    ...['read','save'].map(action=>({capability:'storage_'+action,module:'Services / Storage Command',
+      parameters:'Storage '+action[0].toUpperCase()+action.slice(1)+' Parameters',
+      reply:'Storage '+action[0].toUpperCase()+action.slice(1)+' Reply',
+      source:read('lib/storage/Services/Storage Command.mira')}))];
   const data=generateRpcClientModules(compiler,contract,effects,additional);
   assert.throws(()=>generateRpcClientModules(compiler,contract,effects,[{...additional[0],capability:'quote'}]),/duplicate command capability/);
   assert.deepEqual(Object.keys(data.generated),['estimate','quote']);
-  assert.deepEqual(data.commandTags,{PackedEstimate:'estimate',PackedHttp_text:'http_text',PackedQuote:'quote'});
+  assert.deepEqual(data.commandTags,{PackedEstimate:'estimate',PackedHttp_text:'http_text',PackedQuote:'quote',PackedStorage_read:'storage_read',PackedStorage_save:'storage_save'});
   assert.match(data.commandSource,/Cmd \(Message\);/);
+  assert.throws(()=>generateRpcClientModules(compiler,contract,effects,[...additional,{...additional[1],capability:'other',source:additional[1].source+'\n# conflicting source'}]),/Conflicting command module/);
   assert.deepEqual(data,generateRpcClientModules(compiler,contract,effects,additional));
   const source='module App; interface result; implementation\n'+
     'import Services / Quote Types { rpc quote request: with: ; rpc quote command: with: on success: on failure: ; Quote Reply; };\n'+
@@ -165,7 +170,9 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
       'bad ([Cmd (Batch Message)]) = [(pack quote command: quote part), (pack estimate command: estimate mapped)];',
       'bad = (pack quote command: quote mapped) ~ value;',
       'bad = pack http_text command: quote mapped;',
-      'bad = pack quote command: http command;'
+      'bad = pack quote command: http command;',
+      'bad = pack storage_save command: read command;',
+      'bad = storage save command: 1, with: {key: "note", value: 42}, on success: {reply | StorageSaved: reply}, on failure: {error | StorageFailed: error};'
     ])assert.equal(compiler.compile(batchSource+'\n'+invalid,target,null,false,data.modules,true,true).ok,false,invalid);
   }
 
@@ -177,12 +184,12 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
   assert.deepEqual(program.packed.map(c=>c.tag),['PackedQuote','PackedEstimate']);
   assert.deepEqual(program.packed.map(c=>c.value.effect),[program.requests.quote,program.requests.estimate]);
   const runtime={AbortController,TextEncoder,TextDecoder,URL,setTimeout,clearTimeout};
-  for(const path of ['runtime/js/typed-data.js','studio/effects.js','lib/http/http-host.js'])runInNewContext(read(path),runtime);
+  for(const path of ['runtime/js/typed-data.js','studio/effects.js','lib/http/http-host.js','lib/storage/storage-host.js'])runInNewContext(read(path),runtime);
   const schemas=JSON.parse(contract.schemas).methods;
   const plain=value=>JSON.parse(JSON.stringify(value));
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const success=value=>({ok:true,status:200,text:async()=>JSON.stringify({ok:true,value})});
-  function mount(commands=program.packed,optIn=true){
+  function mount(commands=program.packed,optIn=true,store=new Map(),failStorage=false){
     let model,active=true;
     const calls=[],errors=[];
     const renderer={renderState(view,initial){
@@ -200,6 +207,10 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
       return [capability,runtime.MiraEffects.rpcService('/rpc',method,fetcher,schemas[method])];
     }));
     adapters.http_text=runtime.MiraHttpHost.textService('https://example.test/lesson',{fetcher});
+    Object.assign(adapters,runtime.MiraStorageHost.commandServices({
+      getItem:key=>store.get(key)??null,
+      setItem:(key,value)=>{if(failStorage)throw Error('quota');store.set(key,value);}
+    },'batch'));
     const create=optIn?(renderer,spec,adapters,onError)=>runtime.MiraEffects.createCommandApp(renderer,spec,adapters,onError,data.commandTags):runtime.MiraEffects.createApp;
     const app=create(renderer,{
       initial:{started:false,events:program.initial},view:()=>null,
@@ -211,7 +222,7 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
         return {model:{...state,events:program.record(state.events,message)},effects:[]};
       }
     },adapters,error=>errors.push(String(error)));
-    return {app,calls,errors,unmount:()=>{active=false;}};
+    return {app,calls,errors,store,unmount:()=>{active=false;}};
   }
   const first=mount();
   try{
@@ -341,6 +352,63 @@ test('RPC emits checked client modules and executes heterogeneous typed commands
     assert.equal(mixedFailure.app.getState().events.length,2);
     assert.deepEqual(mixedFailure.errors,[]);
   }finally{mixedFailure.app.stop();}
+
+  // A local write can finish while both remote requests are still pending.
+  const all=mount(program.all);
+  try{
+    all.app.dispatch({type:'start'});await flush();
+    assert.equal(all.calls.length,2);
+    assert.deepEqual(plain(all.app.getState().events),[{tag:'StorageSaved',value:true}]);
+    assert.equal(all.store.get('mira:kv:batch:note'),'Caffè 🎸');
+    all.calls[1].resolve(new Response('lesson text',{status:200}));await flush();
+    all.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.deepEqual(plain(all.app.getState().events),[
+      {tag:'StorageSaved',value:true},
+      {tag:'HttpReady',value:{status:200,body:'lesson text'}},
+      {tag:'QuoteEvent',value:{tag:'QuoteValue',value:60}}
+    ]);
+    assert.deepEqual(all.errors,[]);
+  }finally{all.app.stop();}
+
+  // Reads are subsequent operations, not dependent on batch launch order.
+  for(const [seed,expected] of [
+    [[],[]],
+    [[''],['']],
+    [['Caffè 🎸'],['Caffè 🎸']]
+  ]){
+    const reader=mount([program.read],true,new Map(seed.map(value=>['mira:kv:batch:note',value])));
+    try{
+      reader.app.dispatch({type:'start'});await flush();
+      assert.deepEqual(plain(reader.app.getState().events),[{tag:'StorageRead',value:expected}]);
+      assert.equal(reader.calls.length,0);assert.deepEqual(reader.errors,[]);
+    }finally{reader.app.stop();}
+  }
+
+  const localFailure=mount(program.all,true,new Map(),true);
+  try{
+    localFailure.app.dispatch({type:'start'});await flush();
+    assert.deepEqual(plain(localFailure.app.getState().events),[{tag:'StorageFailed',value:'storage_failure'}]);
+    assert.equal(localFailure.store.size,0);
+    localFailure.calls[1].resolve(new Response('lesson text',{status:200}));await flush();
+    localFailure.calls[0].resolve(success({hours:2,total:60}));await flush();
+    assert.equal(localFailure.app.getState().events.length,3);
+    assert.deepEqual(localFailure.errors,[]);
+  }finally{localFailure.app.stop();}
+
+  const badKey=mount([program.invalidSave]);
+  try{
+    badKey.app.dispatch({type:'start'});await flush();
+    assert.deepEqual(plain(badKey.app.getState().events),[{tag:'StorageFailed',value:'invalid_key'}]);
+    assert.equal(badKey.store.size,0);
+    assert.deepEqual(badKey.errors,[]);
+  }finally{badKey.app.stop();}
+  const rawStorage=runtime.MiraStorageHost.commandServices({
+    getItem:()=>null,setItem:()=>{throw Error('must not write');}
+  },'test');
+  assert.throws(()=>rawStorage.storage_save({key:'note',value:'valid',extra:true}),/invalid_storage_payload/);
+  assert.throws(()=>rawStorage.storage_save({key:'note',value:'x'.repeat(65537)}),/value_too_large/);
+  assert.throws(()=>rawStorage.storage_save({key:'note',value:'\uD800'}),/invalid_text/);
+
   const legacy=mount([program.commands.quote],false);
   try{
     assert.throws(()=>legacy.app.dispatch({type:'start'}),/Expected acyclic JSON data/);
