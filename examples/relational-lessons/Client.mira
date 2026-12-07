@@ -1,6 +1,7 @@
 import "lib/gui.mira";
 import "sdk/rpc-table-transition.mira";
 import "sdk/rpc-table-protocol.mira";
+import "sdk/rpc-table-commands.mira";
 
 Display Row := {key: Text, cells: [Text]};
 Model := {student: Text, name: Text, lesson: Text, minutes: Text, screen: Text, pending: Text, rows: [Display Row], serial: Number, busy: Boolean, ready: Boolean, status: Text, notice: Text};
@@ -22,9 +23,9 @@ view: model (Model) -> View (Model) = () >> {|
     text: (model ~ status),
     text: (model ~ notice),
     row: [
-      button: "Allievi", enabled: idle, on click: {| send ({action: "students", arguments: []})},
-      button: "Lezioni", enabled: idle, on click: {| send ({action: "lessons", arguments: []})},
-      button: "Riepilogo", enabled: idle, on click: {| send ({action: "totals", arguments: []})}
+      button: "Allievi", enabled: idle, on click: {| send (rpc command students)},
+      button: "Lezioni", enabled: idle, on click: {| send (rpc command lessons)},
+      button: "Riepilogo", enabled: idle, on click: {| send (rpc command totals)}
     ],
     title: (if (model ~ screen == "students") then "Codice · Nome" else (
       if (model ~ screen == "lessons") then "Lezione · Allievo · Minuti · Pagato (1/0)" else "Codice · Nome · Lezioni · Minuti · Non saldati")),
@@ -34,12 +35,12 @@ view: model (Model) -> View (Model) = () >> {|
     text input: "Nome allievo", value: (model ~ name), update: {old, entered | update: old, with: {name: entered}},
     text input: "Codice lezione", value: (model ~ lesson), update: {old, entered | update: old, with: {lesson: entered}},
     text input: "Minuti", value: (model ~ minutes), update: {old, entered | update: old, with: {minutes: entered}},
-    button: "Iscrivi con prima lezione", enabled: editable, on click: {| send ({action: "enroll", arguments: [(model ~ student), (model ~ name), (model ~ lesson), (model ~ minutes)]})},
-    button: "Aggiungi allievo", enabled: editable, on click: {| send ({action: "student", arguments: [(model ~ student), (model ~ name)]})},
-    button: "Aggiungi lezione", enabled: editable, on click: {| send ({action: "lesson", arguments: [(model ~ lesson), (model ~ student), (model ~ minutes)]})},
-    button: "Segna saldata", enabled: editable, on click: {| send ({action: "pay", arguments: [(model ~ lesson)]})},
-    button: "Rimuovi lezione", enabled: editable, on click: {| send ({action: "remove-lesson", arguments: [(model ~ lesson)]})},
-    button: "Rimuovi allievo", enabled: editable, on click: {| send ({action: "remove-student", arguments: [(model ~ student)]})}
+    button: "Iscrivi con prima lezione", enabled: editable, on click: {| send (rpc command enroll: (model ~ student), with: (model ~ name), argument3: (model ~ lesson), argument4: (model ~ minutes))},
+    button: "Aggiungi allievo", enabled: editable, on click: {| send (rpc command student: (model ~ student), with: (model ~ name))},
+    button: "Aggiungi lezione", enabled: editable, on click: {| send (rpc command lesson: (model ~ lesson), with: (model ~ student), argument3: (model ~ minutes))},
+    button: "Segna saldata", enabled: editable, on click: {| send (rpc command pay: (model ~ lesson))},
+    button: "Rimuovi lezione", enabled: editable, on click: {| send (rpc command remove lesson: (model ~ lesson))},
+    button: "Rimuovi allievo", enabled: editable, on click: {| send (rpc command remove student: (model ~ student))}
   ]
 };
 initial (Model) = {student: "", name: "", lesson: "", minutes: "60", screen: rpc table initial, pending: "", rows: [], serial: 0, busy: false, ready: false, status: "Pronto", notice: ""};

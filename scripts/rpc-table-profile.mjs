@@ -78,6 +78,30 @@ export function tableClientSource(protocol){
     'rpc table is read: action = ('+protocol.reads.map(r=>'action == '+literal(r.action)).join(' OR ')+');\n';
 }
 
+// The protocol declares positional Text arguments, not semantic parameter names.
+// Escape underscores and non-word-separating hyphens injectively. Ordinary
+// hyphenated words remain readable Mira selectors, e.g. remove lesson.
+export function tableCommandName(action){
+  return 'rpc command '+action.replaceAll('_','_u').replace(/-(?=[a-z])/g,' ').replaceAll('-','_h');
+}
+export function tableCommandLabel(index){
+  return index===1?'with':'argument'+(index+1);
+}
+
+// Shared contracts only: arities were verified against actual server signatures.
+// Ordinary Mira values/functions, checked by the existing compiler.
+export function tableCommandSource(protocol){
+  if(!protocol.arities)return null;
+  const lines=['RPC Table Request := {action: Text, arguments: [Text]};'];
+  for(const [action,arity] of Object.entries(protocol.arities)){
+    const name=tableCommandName(action),params=Array.from({length:arity},(_,i)=>'p'+(i+1));
+    const body='{action: '+JSON.stringify(action)+', arguments: ['+params.join(', ')+']}';
+    if(!arity)lines.push(name+' (RPC Table Request) = '+body+';');
+    else lines.push(name+': '+params[0]+' (Text)'+params.slice(1).map((p,i)=>', '+tableCommandLabel(i+1)+': '+p+' (Text)').join('')+' -> RPC Table Request = '+body+';');
+  }
+  return lines.join('\n')+'\n';
+}
+
 export function verifyTableHandlers(compiler,server,commands){
   const checked=compiler.check(server.source,server.host,server.modules,server.phpBindings);
   if(!checked.ok)fail('server check: '+checked.message);
