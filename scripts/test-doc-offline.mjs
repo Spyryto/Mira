@@ -47,7 +47,7 @@ try{
   const entries=await (await caches.open(keys[0])).keys();
   return {key:keys[0],assets:entries.map(r=>new URL(r.url).pathname)};
  });
- for(const path of ['docs/index.html','docs/mira-doc/index.html','docs/mira-doc/island-checkpoint.js','docs/mira-doc/island-note.js','docs/mira-doc/island-benchmark.json','docs/evolution/data.json','ui-host.js','persistent-state.js','typed-data.js'])assert.ok(cacheInfo.assets.includes(prefix+path),path);
+ for(const path of ['docs/index.html','docs/applications/index.html','docs/applications/source/Project.mira','docs/mira-doc/index.html','docs/mira-doc/island-checkpoint.js','docs/mira-doc/island-note.js','docs/mira-doc/island-benchmark.json','docs/evolution/data.json','ui-host.js','persistent-state.js','typed-data.js'])assert.ok(cacheInfo.assets.includes(prefix+path),path);
  await context.setOffline(true);
  offlinePhase=true;
  await page.goto(origin+'docs/mira-doc/examples.html');
@@ -73,12 +73,21 @@ try{
  assert.ok(report.status==='not-measured'||report.metrics.mountedNodes>0);
  const stale=await page.evaluate(async()=>await (await fetch('island-note.js?doc-build=wrong-revision')).status);
  assert.equal(stale,409);
- for(const [path,heading] of [['docs/evolution/','Atlante'],['docs/journeys/','Percorsi'],['docs/usage/','Utilizzi reali del codice'],['docs/knowledge/','Knowledge'],['docs/index.html','Documentazione'],['docs/mira-doc/index.html','Mira Doc']]){
+ for(const [path,heading] of [['docs/evolution/','Atlante'],['docs/journeys/','Percorsi'],['docs/usage/','Utilizzi reali del codice'],['docs/knowledge/','Knowledge'],['docs/index.html','Documentazione'],['docs/applications/','Costruire una applicazione'],['docs/mira-doc/index.html','Mira Doc']]){
   const response=await page.goto(origin+path);
   assert.equal(response.status(),200,path);
   const actual=await page.locator('h1').textContent();
   assert.ok(actual.toLowerCase().includes(heading.toLowerCase()),path+': '+actual);
  }
+ await page.goto(origin+'docs/applications/');
+ const tutorial=await page.evaluate(async()=>{
+  const data=await (await fetch('data.json')).json();
+  const sources=await Promise.all(data.files.map(async f=>({name:f.name,text:await (await fetch(f.url)).text()})));
+  return {data,sources};
+ });
+ assert.equal(tutorial.sources.length,7);
+ assert.ok(tutorial.sources.find(f=>f.name==='Project.mira').text.includes('sqlite-rpc-table'));
+ assert.ok(tutorial.sources.find(f=>f.name==='schema.sql').text.includes('CREATE TABLE IF NOT EXISTS items'));
  for(const path of ['docs','docs/mira-doc']){
   const response=await page.goto(origin+path);
   assert.equal(response.status(),200);

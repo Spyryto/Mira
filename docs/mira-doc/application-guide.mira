@@ -1,0 +1,97 @@
+import "lib/doc-static.mira";
+import "docs/mira-doc/application-sources.mira";
+
+document ([Doc Block]) = [
+  Section: {id: "goal", heading: "1. Obiettivo e prerequisiti", blocks: [
+    Paragraph: "Costruire un inventario locale: registrare articoli, caricare e scaricare quantità, consultare giacenze e movimenti. Il registro relazionale e l'inventario hanno superato la CI delle PR #349 e #350, rispettivamente. Questo percorso usa il profilo sqlite-rpc-table: non è un framework universale.",
+    Paragraph: "Occorrono il repository Mira alla revisione di questa guida, Haxe 4.3.7, Node 22 o successivo, PHP 8.3 con PDO SQLite e SQLite 3.37 o successivo per STRICT. Il comando php -m deve elencare pdo_sqlite. Eseguire i comandi dalla root del repository; usare dati di prova e soltanto loopback.",
+    Code: "haxe --version\nnode --version\nphp --version\nphp -m\nnpm run build:studio",
+    Paragraph: "Creare una directory vuota, ad esempio examples/my-inventory. Creare al suo interno i sette file dei capitoli successivi, con i nomi indicati. Tutti gli esempi completi sono ricavati dai sorgenti reali di examples/inventory durante la build; i link in fondo alla pagina consentono di salvarli senza ricopiare il testo. Non occorrono file PHP, JS, JSON o HTML specifici."
+  ]},
+  Section: {id: "architecture", heading: "2. Come si collegano i pezzi", blocks: [
+    FlowBlock: {caption: "Dal click alla persistenza", steps: [
+      {label: "Client.mira (JavaScript)", detail: "View e Model; callback, Message e transizione producono un Effect."},
+      {label: "SDK browser", detail: "Renderer, scheduler, bootstrap e validazione RPC condivisi."},
+      {label: "HTTP / RPC", detail: "stock.command con action e arguments; contratto pubblico derivato."},
+      {label: "SDK server (PHP)", detail: "Allowlist privata, validazione, PDO e transazione."},
+      {label: "App.mira (PHP)", detail: "Funzioni applicative checked, Result e Services / Database."},
+      {label: "SQLite", detail: "Statement parametrizzati, tabelle STRICT, chiavi esterne e CHECK."}
+    ], note: "La risposta percorre il cammino inverso; il client aggiorna la vista. Il database non è accessibile direttamente dal browser.", source: "examples/inventory; SDK e runtime esistenti, PR #350."},
+    TableBlock: {caption: "I sette sorgenti", headers: ["File", "Responsabilità"], rows: [
+      ["schema.sql", "Struttura e vincoli dei dati"],
+      ["Statements.mira", "Catalogo SQL fidato"],
+      ["App.mira", "Operazioni applicative server"],
+      ["Protocol.mira", "Contratto condiviso delle azioni"],
+      ["services.mira", "Nome del servizio RPC"],
+      ["Client.mira", "Stato, eventi, GUI ed effetti"],
+      ["Project.mira", "Configurazione di assemblaggio"]
+    ]},
+    ChartBlock: {caption: "Sorgenti dell'inventario", unit: "righe", points: inventory lines, note: "Righe fisiche dei sette file, calcolate durante la build; esclusi test, SDK, runtime e output generato. Non è una misura prestazionale.", source: "examples/inventory alla revisione della build."}
+  ]},
+  Section: {id: "schema", heading: "3. schema.sql — il modello persistente", blocks: [
+    Paragraph: "items contiene codice, nome e stock. movements contiene un identificativo unico, una chiave esterna e un delta intero con segno. La giacenza è limitata a 0–1000000. Il CHECK è l'ultima difesa contro uno scarico eccessivo; il vincolo STRICT impedisce di salvare un valore frazionario in una colonna INTEGER. Lo schema è idempotente, non un sistema di migrazioni.",
+    Code: inventory schema,
+    Paragraph: "Esercizio: prevedere cosa succede se un movimento usa un articolo inesistente oppure un delta uguale a zero. La chiave esterna e il CHECK devono rifiutare l'operazione."
+  ]},
+  Section: {id: "statements", heading: "4. Statements.mira — il confine SQL", blocks: [
+    Paragraph: "Registrare un nome per ogni operazione, dichiarare mode e arity e scrivere SQL con placeholder. L'host prepara lo statement e associa ciascun Text mediante PDO. Le proiezioni numeriche diventano Text soltanto in uscita; SQLite conserva gli interi. ?1 riusa il primo parametro in apply_movement. SQL è sorgente fidata, non arriva dal browser.",
+    Code: inventory statements,
+    Paragraph: "Il compilatore verifica la forma del catalogo, non la correttezza semantica delle query SQL. Non concatenare input utente alle query. I nomi registrati sono capability limitate, non autorizzazioni per utenti."
+  ]},
+  Section: {id: "server", heading: "5. App.mira — comporre operazioni checked", blocks: [
+    Paragraph: "Il modulo App esporta result, un record di funzioni. Services / Database offre Result di righe testuali o conteggi. move stock: item: delta: inserisce il movimento e soltanto dopo il successo aggiorna la giacenza. L'Err del primo passo viene propagato. La transazione non deve essere gestita da ciascuna funzione.",
+    Code: inventory server,
+    FlowBlock: {caption: "Una mutazione, due statement, una transazione", steps: [
+      {label: "BEGIN IMMEDIATE", detail: "Il runtime apre la transazione per una mutazione dichiarata."},
+      {label: "record_movement", detail: "Verifica identificativi, riferimento all'articolo e delta."},
+      {label: "apply_movement", detail: "Aggiorna stock: il CHECK vieta una giacenza negativa."},
+      {label: "Result", detail: "Ok validato: COMMIT. Err o eccezione: ROLLBACK anche del primo inserimento."}
+    ], note: "La lettura dichiarata usa query_only dopo l'inizializzazione dello schema. Non è una prova statica di purezza.", source: "App.mira; runtime/php/SQLiteTable.php; RpcTable.php."}
+  ]},
+  Section: {id: "protocol", heading: "6. Protocol.mira e services.mira — il contratto", blocks: [
+    Paragraph: "Il contratto indica azioni pubbliche, campi handler del record result, arità, numero di colonne, errori ammessi e lettura iniziale. columns: 0 indica una scrittura che restituisce il conteggio Number; da 1 a 6 indica righe [[Text]]. Il checker confronta le firme reali: parametri Text, arità, Result nominale e tipo di esito. Larghezza delle righe, chiavi uniche e conteggi interi non negativi vengono verificati a runtime.",
+    Code: inventory protocol,
+    Paragraph: "services.mira associa la capability stock al metodo stock.command e al callable del SDK miraTableRpc. Il profilo generato supporta un solo servizio table. Il nome PHP è una dichiarazione di collegamento, non codice PHP scritto dall'applicazione.",
+    Code: inventory services,
+    TableBlock: {caption: "Esiti al confine HTTP", headers: ["Esito", "Comportamento"], rows: [
+      ["Ok", "HTTP 200, operazione riuscita"],
+      ["Err", "HTTP 200, errore applicativo dopo rollback per le scritture"],
+      ["Richiesta o arità errata", "HTTP 400"],
+      ["Metodo sconosciuto", "HTTP 404"],
+      ["Guasto inatteso", "HTTP 500; niente dettagli SQL al client"]
+    ]}
+  ]},
+  Section: {id: "client", heading: "7. Client.mira — GUI, stato e rete", blocks: [
+    Paragraph: "Model contiene campi del form, vista corrente, righe e stato della richiesta. View (Model) è il contratto checked della GUI. I callback degli input aggiornano lo stato; i pulsanti inviano un comando con action e arguments. transition produce un Change con il prossimo modello e una lista di Effect.",
+    Paragraph: "La transizione accetta una sola richiesta in corso e riconosce le risposte tramite serial. Dopo una mutazione riuscita ricarica la vista attiva; dopo un errore di trasporto blocca le mutazioni finché una lettura riesce. Un errore applicativo non richiede una nuova lettura. Non si ripetono automaticamente le scritture: una disconnessione non dimostra che il server abbia annullato il commit.",
+    Code: inventory client,
+    Paragraph: "each:identified by:view: conserva l'identità delle righe. Le colonne sono definite nell'ordine della query e la prima è una chiave unica. Il limite visibile è 100 righe, non paginazione. Il pattern MVU è ancora ripetuto nel sorgente Mira delle due applicazioni, non una libreria consolidata."
+  ]},
+  Section: {id: "project", heading: "8. Project.mira — assemblare e avviare", blocks: [
+    Paragraph: "La configurazione letterale seleziona il profilo, le sorgenti, lo schema, il catalogo e il nome del database privato. La build legge l'AST senza eseguirlo, seleziona provider e manifest host, compila il client checked in JS e il server checked in PHP, verifica i contratti e prepara il bundle.",
+    Code: inventory project,
+    Code: "node scripts/build-rpc-project.mjs examples/my-inventory/Project.mira dist/my-inventory\nphp -S 127.0.0.1:8080 -t dist/my-inventory/public",
+    Paragraph: "Aprire http://127.0.0.1:8080/. La directory di output non deve esistere. In caso di porta occupata, scegliere una porta libera. public contiene il client e il solo ingresso RPC; private contiene il programma server, lo schema, i contratti, gli statement, il runner CLI e il database creato durante l'uso. Non servire private e non cancellare l'archivio per ricompilare. Un percorso aggiornato deve mantenere esplicitamente il database privato."
+  ]},
+  Section: {id: "exercise", heading: "9. Laboratorio locale — verificare il comportamento", blocks: [
+    Paragraph: "Dal form registrare guitar con nome Chitarra. Registrare m1 con delta 10, m2 con delta -3. Tentare m3 con delta -8: database_failure e giacenza invariata. Riutilizzare m3 con delta -2. Passare alla vista Movimenti e ricaricare il browser: i dati persistono. Eseguire in alternativa i comandi CLI su un archivio appena creato, non duplicare gli stessi ID sul DB già popolato via GUI.",
+    Code: "php dist/my-inventory/private/run.php dist/my-inventory/private/inventory.sqlite register guitar Chitarra\nphp dist/my-inventory/private/run.php dist/my-inventory/private/inventory.sqlite move m1 guitar 10\nphp dist/my-inventory/private/run.php dist/my-inventory/private/inventory.sqlite move m2 guitar -3\nphp dist/my-inventory/private/run.php dist/my-inventory/private/inventory.sqlite move m3 guitar -8\nphp dist/my-inventory/private/run.php dist/my-inventory/private/inventory.sqlite move m3 guitar -2\nphp dist/my-inventory/private/run.php dist/my-inventory/private/inventory.sqlite items",
+    TableBlock: {caption: "Risultati attesi della sequenza", headers: ["Passo", "Esito", "Giacenza"], rows: [
+      ["Registrazione", "Ok", "0"], ["m1 +10", "Ok", "10"], ["m2 -3", "Ok", "7"], ["m3 -8", "Err; movimento non salvato", "7"], ["m3 -2", "Ok", "5"]
+    ]},
+    Code: "{\"tag\":\"Ok\",\"value\":[[\"guitar\",\"Chitarra\",\"5\"]]}",
+    Paragraph: "Provare anche delta 1.5, 0, un articolo mancante e un codice movimento duplicato. Nessuno deve alterare la giacenza. Il test full-stack esegue questi scenari con Chromium, PHP e SQLite e confronta la lettura CLI con RPC. Questa pagina è consultabile offline: non ospita PHP né un database live; gli esercizi si eseguono sul proprio computer."
+  ]},
+  Section: {id: "limits", heading: "10. Diagnostica e limiti", blocks: [
+    TableBlock: {caption: "Dove cercare un errore", headers: ["Sintomo", "Controllo"], rows: [
+      ["Errore checked alla build", "Firma handler, arità e tipi; leggere il messaggio del compilatore"],
+      ["Output già esistente", "Scegliere una nuova directory, preservare il DB"],
+      ["could not find driver", "Verificare PDO SQLite in php -m"],
+      ["database_failure", "Controllare vincoli, ID, quantità e statement; non è una diagnosi SQL specifica"],
+      ["Errore di rete", "Avviare il server locale e ripetere una lettura; non ritentare alla cieca una scrittura"]
+    ]},
+    Paragraph: "Il percorso è verificato per questo profilo, non per qualsiasi app. Mancano autenticazione, autorizzazioni multiutente, deployment produttivo, backup, migrazioni automatiche e paginazione. Il wire table usa Text e conteggi, non tipi SQL generali. Non pubblicare il server di esempio su Internet.",
+    RichParagraph: [ExternalLink: {label: "Test e sorgenti dell'inventario verificato (#350)", url: "https://github.com/Spyryto/Mira/pull/350"}, Plain: " · ", ExternalLink: {label: "CI della #350", url: "https://github.com/Spyryto/Mira/actions/runs/47879640577"}]
+  ]}
+];
+result = render checked document: document;

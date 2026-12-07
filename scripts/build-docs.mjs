@@ -196,7 +196,39 @@ writeFileSync(resolve(soilDir,'soil-measures.mira'),measureSource);
 writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('soil-measures.mira','Dati Mira della build')+' · '+link('data.json','Misure JSON')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
 writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 
-const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
+// Full-stack guide: exact source data from the verified application, not
+// duplicated snippets. No PHP execution in the browser or additional runtime.
+const applicationDir=resolve(dest,'applications');
+const applicationFiles=[
+ ['schema.sql','inventory schema'],['Statements.mira','inventory statements'],
+ ['App.mira','inventory server'],['Protocol.mira','inventory protocol'],
+ ['services.mira','inventory services'],['Client.mira','inventory client'],
+ ['Project.mira','inventory project']
+];
+mkdirSync(resolve(applicationDir,'source'),{recursive:true});
+const applicationSources=applicationFiles.map(([name,selector])=>({
+ name,selector,source:readFileSync(resolve(root,'examples/inventory',name),'utf8')
+}));
+const applicationData={schemaVersion:1,profile:'sqlite-rpc-table',source:'examples/inventory',
+ files:applicationSources.map(({name,source})=>({name,lines:source.trimEnd().split('\n').length,url:'source/'+name}))};
+const applicationModule=applicationSources.map(({selector,source})=>selector+' = '+JSON.stringify(source)+';').join('\n')+
+ '\ninventory lines = ['+applicationData.files.map(f=>'{label: '+JSON.stringify(f.name)+', value: '+f.lines+'}').join(', ')+'];\n';
+const applicationSource=readFileSync(resolve(root,'docs/mira-doc/application-guide.mira'),'utf8');
+const applicationModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/application-sources.mira':applicationModule});
+const applicationJs=usageContext.MiraStudioCompiler.compile(applicationSource,'js',docStaticManifest,false,applicationModules,true);
+const applicationPhp=usageContext.MiraStudioCompiler.compile(applicationSource,'php',docStaticManifest,false,applicationModules,true);
+if(!applicationJs.ok||!applicationPhp.ok)throw Error('Mira application guide: '+(applicationJs.message||applicationPhp.message));
+const applicationReport=runInNewContext(applicationJs.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+if(typeof applicationReport.html!=='string'||applicationReport.errors.length||applicationReport.islands.length)throw Error('Invalid application guide');
+for(const f of applicationSources)writeFileSync(resolve(applicationDir,'source',f.name),f.source);
+writeFileSync(resolve(applicationDir,'data.json'),JSON.stringify(applicationData,null,2)+'\n');
+writeFileSync(resolve(applicationDir,'application-guide.mira'),applicationSource);
+writeFileSync(resolve(applicationDir,'application-sources.mira'),applicationModule);
+writeFileSync(resolve(applicationDir,'index.html'),html('Costruire una applicazione full-stack','<p class="eyebrow">MIRA / DOCUMENTAZIONE / APPLICAZIONI</p><h1>Costruire una applicazione full-stack</h1><h2>Laboratorio inventario</h2>'+applicationReport.html+'<h2>Sorgenti completi da salvare</h2><ul>'+applicationData.files.map(f=>'<li>'+link(f.url,f.name)+' · '+f.lines+' righe</li>').join('')+'</ul><p>'+link('application-guide.mira','Sorgente Mira Doc')+' · '+link('application-sources.mira','Dati Mira della build')+' · '+link('data.json','Indice JSON')+'</p>','../style.css',link('../','Documentazione')+' '+link('../soil/','Mira Soil')+' '+link('../../','Mira Studio')));
+writeFileSync(resolve(root,'dist/doc-applications.php'),applicationPhp.output);
+
+
+const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'applications',titolo:'Costruire una applicazione full-stack',url:'applications/',dati:'applications/data.json',descrizione:'Guida progressiva con sette sorgenti reali, GUI checked, RPC, SQLite, transazioni e laboratorio locale.'},{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
 writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
 console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.length,0)+' versioni, '+data.roadmap.length+' roadmap; dist/studio/docs');
@@ -205,7 +237,7 @@ console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.leng
  // placeholder before packaging, and both forms are valid offline assets.
 writeFileSync(resolve(docSpecimen,'island-benchmark.json'),JSON.stringify({schemaVersion:1,status:'not-measured',reason:'Run scripts/benchmark-doc-islands.mjs after building Studio.'},null,2)+'\n');
 export const docOfflineAssets=[
- 'index.html','index.json','style.css','offline.js','soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira',
+ 'index.html','index.json','style.css','offline.js','applications/index.html','applications/data.json','applications/application-guide.mira','applications/application-sources.mira',...applicationFiles.map(([name])=>'applications/source/'+name),'soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira',
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',

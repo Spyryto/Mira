@@ -40,17 +40,17 @@ document ([Doc Block]) = [
   Section: {id: "database", heading: "Database — statement registrati", blocks: [
     Paragraph: "Primo contratto checked PHP/SQLite: query rows:with: restituisce Result di righe testuali, execute statement:with: restituisce Result del conteggio PDO. Il catalogo SQL è fidato e scelto dall’host; il programma passa nome e parametri Text, associati con PDO. Nessun ORM, SQL dinamico o provider JS fittizio.",
     Code: "query rows: \"load\", with: []\nexecute statement: \"save\", with: [snapshot]",
-    Paragraph: "Il registro full-stack compila ora il modulo Database.mira checked con buildProject. Le tre operazioni usano il provider; il controllo revisioni e BEGIN IMMEDIATE/COMMIT/ROLLBACK rimangono in PHP. Il formato SQLite non cambia. Righe vuote sono un successo; NULL e numeri non sono automaticamente convertiti. Errori nominali e limiti espliciti. Test candidato: SQLite relazionale, parametri con caratteri SQL e Unicode, errori, rollback e sentinella GUI. Nessuna prova prestazionale ancora."
+    Paragraph: "Il registro full-stack compila ora il modulo Database.mira checked con buildProject. Le tre operazioni usano il provider; il controllo revisioni e BEGIN IMMEDIATE/COMMIT/ROLLBACK rimangono in PHP. Il formato SQLite non cambia. Righe vuote sono un successo; NULL e numeri non sono automaticamente convertiti. Errori nominali e limiti espliciti. Verifiche introdotte: SQLite relazionale, parametri con caratteri SQL e Unicode, errori, rollback e sentinella GUI. Nessuna prova prestazionale ancora."
   ]},
   Section: {id: "relational-lessons", heading: "Database — registro relazionale", blocks: [
     Paragraph: "PR #342 verificata, cinque workflow verdi. Il secondo consumer usa due tabelle SQLite STRICT: students e lessons, chiave esterna e indice. JOIN e LEFT JOIN aggregano lezioni e minuti anche per allievi senza lezioni. Nessuno snapshot JSON, nessuna nuova API.",
     Code: "enroll: student, named: name, lesson: lesson, minutes: minutes =\n  match: (add student: student, named: name) {\n    ok: {count | add lesson: lesson, for: student, minutes: minutes},\n    err: {issue | Err: issue}\n  };",
     Paragraph: "Il programma checked decide la composizione di Result; l'host delimita una transazione e fa rollback anche su Err, non soltanto su eccezioni. Il test candidato invoca PHP in processi distinti sullo stesso file, prova JOIN, aggregazioni, vincoli e rollback dopo la prima INSERT. Per ora CLI: nessun endpoint pubblico o GUI aggiuntiva. Le colonne numeriche restano INTEGER nel database e diventano Text solo con CAST esplicito.",
     Code: "npm run build:studio\nnode scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-lessons\nphp dist/relational-lessons/private/run.php dist/relational-lessons/private/demo.sqlite totals",
-    Paragraph: "Vedi examples/relational-lessons/README.md per le istruzioni complete. La candidata non è ancora verificata in CI. Il prossimo passo è riusare il percorso checked per remoting e assemblaggio applicativo, senza ORM."
+    Paragraph: "Vedi examples/relational-lessons/README.md per le istruzioni complete. Fotografia storica del primo consumer; la CI #343 è verde e i capitoli successivi documentano RPC e GUI."
   ]},
   Section: {id: "relational-rpc", heading: "Remoting — progetto checked riusabile", blocks: [
-    Paragraph: "Il registro relazionale riusa application.php per CLI e HTTP. Il descriptor rpc.project.json seleziona progetto PHP checked, servizi, endpoint e file privati. build-rpc-project.mjs usa buildProject e il generatore RPC esistente; nessun nuovo protocollo o scheduler. Programma, schema e DB restano fuori dalla root web.",
+    Paragraph: "Nella PR #344 il registro riusava application.php per CLI e HTTP; il descriptor rpc.project.json selezionava progetto PHP checked, servizi, endpoint e file privati. Il percorso corrente usa Project.mira e il server condiviso. build-rpc-project.mjs usa buildProject e il generatore RPC esistente; nessun nuovo protocollo o scheduler. Programma, schema e DB restano fuori dalla root web.",
     Code: "node scripts/build-rpc-project.mjs examples/relational-lessons/Project.mira dist/relational-rpc",
     Paragraph: "Il metodo lessons.command riceve action e arguments. Result Err resta esito applicativo HTTP 200 dopo rollback; parametri non validi HTTP 400, metodo sconosciuto 404. La registrazione è kind host: validazione esplicita, non schema wire inferito. Test candidato con client JS reale, fetch Node, PHP e SQLite: persistenza, rollback, accesso privato, riavvio e confronto CLI. Nessuna GUI nuova o deploy produttivo. Prossimo passo: GUI checked sullo stesso endpoint."
   ]},
@@ -87,7 +87,7 @@ document ([Doc Block]) = [
     Paragraph: "Dopo npm run build:studio, aprire la root locale. Test candidato Chromium/PHP/SQLite e CLI: carico 10, scarico 3, scarico 8 respinto, riuso del codice con scarico 2, giacenza finale 5, errori e persistenza. Asset SDK confrontati byte per byte con il registro relazionale. Nessuna modifica all'infrastruttura. Il pattern MVU è ancora ripetuto in Mira; non è una libreria condivisa. Limite 100 righe, SQL esplicito, niente produzione o autenticazione. Vedi examples/inventory/README.md."
   ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
-    Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
+    Paragraph: "Le PR #349 e #350 hanno cinque workflow verdi ciascuna. La guida applicativa completa si trova nella sezione Applicazioni della documentazione centrale. Consolidare il percorso verificato prima di introdurre ulteriori astrazioni; mantenere i limiti del profilo e distinguere i capitoli storici dalla configurazione corrente."
   ]}
 ];
 result = render checked document: document;
