@@ -2,7 +2,8 @@ import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
-import {loadProject,buildProject} from './project.mjs';
+import {loadProject,loadProjectConfig,buildProject} from './project.mjs';
+import {readApplicationProject} from './application-project.mjs';
 import {generateRpcContract,readLiteralDeclaration} from './rpc-contract.mjs';
 import {compileTableProtocol,tablePage} from './rpc-table-profile.mjs';
 
@@ -13,15 +14,16 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 // Only explicit files are copied; all application data belongs outside public.
 export function assembleRpcProject(compiler,filename,destination){
   const base=dirname(resolve(filename));
-  const spec=JSON.parse(readFileSync(filename,'utf8'));
+  const spec=readApplicationProject(compiler,filename);
+  const load=value=>typeof value==='string'?loadProject(resolve(base,value)):loadProjectConfig(base,value);
   if(!object(spec)||!['endpoint,privateFiles,project,services','client,endpoint,privateFiles,project,services'].includes(Object.keys(spec).sort().join(','))||
      !object(spec.privateFiles))throw Error('Invalid RPC project descriptor');
   const read=path=>{
     if(typeof path!=='string'||!path.trim())throw Error('Expected source path');
     return readFileSync(resolve(base,path));
   };
-  if(typeof spec.project!=='string'||!spec.project.trim())throw Error('Expected project path');
-  const project=loadProject(resolve(base,spec.project));
+  if(!(typeof spec.project==='string'&&spec.project.trim())&&!object(spec.project))throw Error('Expected project descriptor');
+  const project=load(spec.project);
   if(Object.keys(project.targets).join(',')!=='php')throw Error('RPC server project requires only PHP target');
   const compiled=buildProject(compiler,project);
   const serverCompiled=compiled;
@@ -47,9 +49,9 @@ export function assembleRpcProject(compiler,filename,destination){
     const client=spec.client;
     const profile=client?.profile==='rpc-table';
     if(!object(client)||Object.keys(client).sort().join(',')!==(profile?'profile,project,protocol':'files,project')||
-       typeof client.project!=='string'||!client.project.trim()||(!profile&&!object(client.files)))
+       (!(typeof client.project==='string'&&client.project.trim())&&!object(client.project))||(!profile&&!object(client.files)))
       throw Error('Invalid RPC client descriptor');
-    const project=loadProject(resolve(base,client.project));
+    const project=load(client.project);
     if(Object.keys(project.targets).join(',')!=='js')throw Error('RPC client project requires only JS target');
     const compiled=buildProject(compiler,project);
     pub.set('client-program.js','globalThis.MiraRpcClientProgram = function(__miraHost){\n'+compiled.js+'\n};\n');
@@ -95,7 +97,7 @@ export function assembleRpcProject(compiler,filename,destination){
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const [filename,destination,...extra]=process.argv.slice(2);
-  if(!filename||!destination||extra.length)throw Error('Usage: node scripts/build-rpc-project.mjs <rpc.project.json> <new-output-dir>');
+  if(!filename||!destination||extra.length)throw Error('Usage: node scripts/build-rpc-project.mjs <Project.mira|rpc.project.json> <new-output-dir>');
   const ctx={};runInNewContext(readFileSync(join(root,'dist/studio/compiler.js'),'utf8'),ctx);
   assembleRpcProject(ctx.MiraStudioCompiler,filename,destination);
   console.log('RPC project built: '+resolve(destination)+' (serve public only)');

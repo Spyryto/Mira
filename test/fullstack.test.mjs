@@ -9,7 +9,8 @@ import {createServer as createHttpServer} from 'node:http';
 import {performance} from 'node:perf_hooks';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
-import {loadProject,buildProject} from '../scripts/project.mjs';
+import {loadProject,loadProjectConfig,buildProject} from '../scripts/project.mjs';
+import {readApplicationProject} from '../scripts/application-project.mjs';
 import {assembleRpcProject} from '../scripts/build-rpc-project.mjs';
 import {readTableProtocol,compileTableProtocol,tablePage} from '../scripts/rpc-table-profile.mjs';
 
@@ -68,11 +69,11 @@ test('checked database contract runs registered relational statements in actual 
 
 test('relational lessons application persists joins, aggregates and atomic enrollment across PHP processes',()=>{
   const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
-  const built=buildProject(context.MiraStudioCompiler,loadProject(resolve('examples/relational-lessons/mira.project.json')));
+  const built=buildProject(context.MiraStudioCompiler,loadProjectConfig(resolve('examples/relational-lessons'),readApplicationProject(context.MiraStudioCompiler,resolve('examples/relational-lessons/Project.mira')).project));
   const dir=mkdtempSync(join(tmpdir(),'mira-relational-'));
   try{
     const bundle=join(dir,'bundle');
-    assembleRpcProject(context.MiraStudioCompiler,resolve('examples/relational-lessons/rpc.project.json'),bundle);
+    assembleRpcProject(context.MiraStudioCompiler,resolve('examples/relational-lessons/Project.mira'),bundle);
     const program=join(bundle,'private','program.php'),db=join(dir,'lessons.sqlite');
     assert.equal(readFileSync(program,'utf8'),built.php);
     function call(status,...args){
@@ -111,7 +112,7 @@ test('checked relational application is packaged as a reusable RPC project and c
   const root=mkdtempSync(join(tmpdir(),'mira-relational-rpc-')),bundle=join(root,'bundle');
   let php;
   try{
-    const manifest=resolve('examples/relational-lessons/rpc.project.json');
+    const manifest=resolve('examples/relational-lessons/Project.mira');
     const files=assembleRpcProject(context.MiraStudioCompiler,manifest,bundle);
     assert.deepEqual(files.public.sort(),['client-program.js','effects.js','index.html','persistent-ledger.css','rpc-bindings.js','rpc-table-bootstrap.js','rpc-table-config.js','rpc.php','styles.css','typed-data.js','ui-host.js']);
     assert.throws(()=>assembleRpcProject(context.MiraStudioCompiler,manifest,bundle),/must not exist/);
@@ -205,7 +206,7 @@ test('RPC table profile is declarative, reusable and rejects invalid metadata',(
 test('shared table contract derives public and private projections and checks exported Mira signatures',()=>{
   const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
   const compiler=context.MiraStudioCompiler;
-  const server=buildProject(compiler,loadProject(resolve('examples/relational-lessons/mira.project.json')));
+  const server=buildProject(compiler,loadProjectConfig(resolve('examples/relational-lessons'),readApplicationProject(compiler,resolve('examples/relational-lessons/Project.mira')).project));
   const source=readFileSync('examples/relational-lessons/Protocol.mira','utf8');
   const bindings={lessons:'lessons.command'};
   const contract=compileTableProtocol(compiler,source,bindings,server);
@@ -216,6 +217,50 @@ test('shared table contract derives public and private projections and checks ex
   assert.throws(()=>compileTableProtocol(compiler,source.replace('handler: "enroll", arity: 4','handler: "enroll", arity: 3'),bindings,server),/handler signature mismatch/);
   assert.throws(()=>compileTableProtocol(compiler,source.replace('handler: "pay", arity: 1, columns: 0','handler: "pay", arity: 1, columns: 2'),bindings,server),/handler signature mismatch/);
   assert.throws(()=>compileTableProtocol(compiler,source.replace('handler: "students", arity: 0','handler: "students", arity: 1').replace('initial: "totals"','initial: "students"'),bindings,server),/initial action/);
+});
+
+
+test('Project.mira replaces three JSON descriptors without changing assembled bytes',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler,app=resolve('examples/relational-lessons');
+  const dir=mkdtempSync(join(tmpdir(),'mira-project-parity-'));
+  try{
+    // Independent copy of the previous explicit JSON descriptors, relocated
+    // using absolute paths so their meaning is unchanged in the temp directory.
+    const old={"mira.project.json":{"format":1,"entry":"App.mira","moduleRoots":[{"root":"../../lib/common","include":["Data/Outcome.mira"]},{"root":"../../lib/database","include":["Data","Services","Providers"]}],"hosts":["../../lib/database/host.json"],"targets":{"php":{"bindings":["../../lib/database/bindings-sqlite.json"]}},"treeShake":true},"client.project.json":{"format":1,"entry":"Client.mira","hosts":["../../sdk/rpc-table-host.json"],"targets":{"js":{}},"treeShake":true},"rpc.project.json":{"project":"mira.project.json","services":"services.mira","endpoint":"rpc.php","privateFiles":{"application.php":"application.php","schema.sql":"schema.sql","database-host.php":"../../lib/database/database-host.php"},"client":{"project":"client.project.json","profile":"rpc-table","protocol":"Protocol.mira"}}};
+    for(const name of ['mira.project.json','client.project.json']){
+      const p=old[name];
+      p.entry=resolve(app,p.entry);
+      if(p.moduleRoots)for(const m of p.moduleRoots)m.root=resolve(app,m.root);
+      p.hosts=p.hosts.map(x=>resolve(app,x));
+      for(const options of Object.values(p.targets))if(options.bindings)options.bindings=options.bindings.map(x=>resolve(app,x));
+      writeFileSync(join(dir,name),JSON.stringify(p));
+    }
+    const rpc=old['rpc.project.json'];
+    rpc.services=resolve(app,rpc.services);rpc.endpoint=resolve(app,rpc.endpoint);
+    rpc.client.protocol=resolve(app,rpc.client.protocol);
+    for(const name of Object.keys(rpc.privateFiles))rpc.privateFiles[name]=resolve(app,rpc.privateFiles[name]);
+    const oldPath=join(dir,'rpc.project.json');writeFileSync(oldPath,JSON.stringify(rpc));
+    const a=join(dir,'mira'),b=join(dir,'json');
+    const first=assembleRpcProject(compiler,join(app,'Project.mira'),a);
+    const second=assembleRpcProject(compiler,oldPath,b);
+    assert.deepEqual(first,second);
+    for(const folder of ['public','private'])for(const name of first[folder])
+      assert.deepEqual(readFileSync(join(a,folder,name)),readFileSync(join(b,folder,name)),folder+'/'+name);
+    const source=readFileSync(join(app,'Project.mira'),'utf8');
+    const bad=join(dir,'Bad.mira');
+    for(const [value,pattern] of [
+      [source.replace('format: 1','format: 2'),/expected format/],
+      [source.replace('sqlite-rpc-table','unknown-profile'),/expected format/],
+      [source.replace('schema.sql','schema.php'),/invalid schema path/],
+      [source.replace('format: 1','format: 0 + 1'),/only literal data/],
+      [source.replace('format: 1','extra: true, format: 1'),/expected format/]
+    ]){
+      writeFileSync(bad,value);
+      assert.throws(()=>assembleRpcProject(compiler,bad,join(dir,'bad-output')),pattern);
+      assert.equal(existsSync(join(dir,'bad-output')),false);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -538,7 +583,7 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
       await stop(php);php=null;
       const relational=join(dir,'relational');
       const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
-      assembleRpcProject(context.MiraStudioCompiler,resolve('examples/relational-lessons/rpc.project.json'),relational);
+      assembleRpcProject(context.MiraStudioCompiler,resolve('examples/relational-lessons/Project.mira'),relational);
       const relPort=await port(),relOrigin='http://127.0.0.1:'+relPort;
       async function relationalServer(){
         php=startProcess('php',['-S','127.0.0.1:'+relPort,'-t',join(relational,'public')]);
