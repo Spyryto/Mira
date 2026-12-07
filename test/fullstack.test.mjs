@@ -10,6 +10,7 @@ import {performance} from 'node:perf_hooks';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
 import {loadProject,buildProject} from '../scripts/project.mjs';
+import {assembleRpcProject} from '../scripts/build-rpc-project.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -99,6 +100,58 @@ test('relational lessons application persists joins, aggregates and atomic enrol
     assert.deepEqual(call(0,'totals'),ok([['bea','Bea','0','0','0']]));
     assert.ok(existsSync(db));
   }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('checked relational application is packaged as a reusable RPC project and called over HTTP', {timeout:30000},async()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const root=mkdtempSync(join(tmpdir(),'mira-relational-rpc-')),bundle=join(root,'bundle');
+  let php;
+  try{
+    const manifest=resolve('examples/relational-lessons/rpc.project.json');
+    const files=assembleRpcProject(context.MiraStudioCompiler,manifest,bundle);
+    assert.deepEqual(files.public.sort(),['effects.js','rpc-bindings.js','rpc.php','typed-data.js']);
+    assert.throws(()=>assembleRpcProject(context.MiraStudioCompiler,manifest,bundle),/must not exist/);
+    const p=await port(),origin='http://127.0.0.1:'+p;
+    const url=origin+'/rpc.php';
+    async function start(){
+      php=startProcess('php',['-S','127.0.0.1:'+p,'-t',join(bundle,'public')]);
+      await until(async()=> (await fetch(url,{signal:AbortSignal.timeout(500)})).status===405,'relational RPC ready');
+    }
+    await start();
+    const browser={AbortController,AbortSignal,TextEncoder,fetch};
+    for(const asset of ['typed-data.js','effects.js','rpc-bindings.js']){
+      const response=await fetch(origin+'/'+asset);assert.equal(response.status,200);
+      runInNewContext(await response.text(),browser);
+    }
+    assert.equal(browser.MiraRpcBindings.lessons,'lessons.command');
+    assert.deepEqual(Object.keys(browser.MiraRpcTypes),[]);
+    const remote=browser.MiraEffects.rpcServices(url,browser.MiraRpcBindings,5000,browser.MiraRpcTypes).lessons;
+    const call=async(action,...args)=>JSON.parse(JSON.stringify(await remote({action,arguments:args},new AbortController().signal)));
+    const ok=value=>({tag:'Ok',value}),err={tag:'Err',code:'database_failure'};
+    assert.deepEqual(await call('enroll','ada','Ada 🎸','l1','60'),ok(1));
+    assert.deepEqual(await call('lesson','l2','ada','45'),ok(1));
+    assert.deepEqual(await call('pay','l1'),ok(1));
+    assert.deepEqual(await call('enroll','rollback','Rollback','l1','30'),err);
+    assert.deepEqual(await call('students'),ok([['ada','Ada 🎸']]));
+    assert.deepEqual(await call('totals'),ok([['ada','Ada 🎸','2','105','45']]));
+    await assert.rejects(call('phpinfo'),/HTTP 400: invalid_parameters/);
+    await assert.rejects(call('lesson','x','ada',60),/HTTP 400: invalid_parameters/);
+    await assert.rejects(call('students','extra'),/HTTP 400: invalid_parameters/);
+    await assert.rejects(remote({action:'students',arguments:[],extra:true},new AbortController().signal),/HTTP 400: invalid_parameters/);
+    const unknown=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'phpinfo',params:[]})});
+    assert.equal(unknown.status,404);
+    for(const path of ['/program.php','/schema.sql','/lessons.sqlite','/private/lessons.sqlite','/../private/program.php'])
+      assert.equal((await fetch(origin+path)).status,404);
+    await stop(php);php=null;await start();
+    assert.deepEqual(await call('lessons'),ok([['l1','Ada 🎸','60','1'],['l2','Ada 🎸','45','0']]));
+    // CLI and RPC operate on the exact same application and database.
+    const cli=spawnSync('php',[resolve('examples/relational-lessons/run.php'),join(bundle,'private','program.php'),join(bundle,'private','lessons.sqlite'),'totals'],{encoding:'utf8'});
+    assert.equal(cli.status,0,cli.stderr);
+    assert.deepEqual(JSON.parse(cli.stdout),await call('totals'));
+    assert.deepEqual(await call('remove-lesson','l2'),ok(1));
+    assert.deepEqual(await call('totals'),ok([['ada','Ada 🎸','1','60','0']]));
+  }finally{await stop(php);rmSync(root,{recursive:true,force:true});}
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));

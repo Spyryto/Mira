@@ -49,6 +49,11 @@ document ([Doc Block]) = [
     Code: "npm run build:project -- examples/relational-lessons/mira.project.json dist/relational-lessons\nphp examples/relational-lessons/run.php dist/relational-lessons/program.php dist/relational-lessons/demo.sqlite totals",
     Paragraph: "Vedi examples/relational-lessons/README.md per le istruzioni complete. La candidata non è ancora verificata in CI. Il prossimo passo è riusare il percorso checked per remoting e assemblaggio applicativo, senza ORM."
   ]},
+  Section: {id: "relational-rpc", heading: "Remoting — progetto checked riusabile", blocks: [
+    Paragraph: "Il registro relazionale riusa application.php per CLI e HTTP. Il descriptor rpc.project.json seleziona progetto PHP checked, servizi, endpoint e file privati. build-rpc-project.mjs usa buildProject e il generatore RPC esistente; nessun nuovo protocollo o scheduler. Programma, schema e DB restano fuori dalla root web.",
+    Code: "node scripts/build-rpc-project.mjs examples/relational-lessons/rpc.project.json dist/relational-rpc",
+    Paragraph: "Il metodo lessons.command riceve action e arguments. Result Err resta esito applicativo HTTP 200 dopo rollback; parametri non validi HTTP 400, metodo sconosciuto 404. La registrazione è kind host: validazione esplicita, non schema wire inferito. Test candidato con client JS reale, fetch Node, PHP e SQLite: persistenza, rollback, accesso privato, riavvio e confronto CLI. Nessuna GUI nuova o deploy produttivo. Prossimo passo: GUI checked sullo stesso endpoint."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

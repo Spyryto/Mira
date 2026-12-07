@@ -1,0 +1,3 @@
+services = [
+  {capability: "lessons", method: "lessons.command", kind: "host", handler: "lessonsRpc"}
+];
