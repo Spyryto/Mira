@@ -1234,3 +1234,68 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
     rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:150});
   }
 });
+
+
+test('shared RPC table transition preserves both application models and baseline behavior',t=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const dir=mkdtempSync(join(tmpdir(),'mira-table-transition-'));
+  // Independent historical transition, before extracting the shared helper.
+  const baseline="unchanged: model (Model) -> Change = {model: model, effects: []};\nrequest: model (Model), action: action (Text), arguments: args ([Text]) -> Change = {\n  model: (update: model, with: {busy: true, serial: (model ~ serial + 1), pending: action, status: \"Attesa server…\"}),\n  effects: [{service: \"stock\", id: (model ~ serial + 1), reply: \"reply\", payload: {action: action, arguments: args}}]\n};\n\ntransition: model (Model), message: msg (Message) -> Change =\n  if (msg ~ type == \"reply\") then (\n    if ((model ~ busy) AND (msg ~ id == model ~ serial)) then (\n      if (msg ~ ok) then (\n        if (is read: (model ~ pending)) then (\n          unchanged: (update: model, with: {busy: false, ready: true, screen: (model ~ pending), rows: (msg ~ rows), status: \"Sincronizzato\"})\n        ) else (\n          request: (update: model, with: {notice: (msg ~ status)}), action: (model ~ screen), arguments: []\n        )\n      ) else (\n        unchanged: (update: model, with: {busy: false, ready: (if (msg ~ transport) then false else (model ~ ready)), status: (msg ~ status), notice: \"\"})\n      )\n    ) else (unchanged: model)\n  ) else (\n    if (model ~ busy) then (unchanged: model) else (\n      if ((model ~ ready) OR (is read: (msg ~ action))) then (\n        request: (update: model, with: {notice: \"\"}), action: (msg ~ action), arguments: (msg ~ arguments)\n      ) else (unchanged: model)\n    )\n  );\n\n";
+  try{
+    for(const [app,service,read,write] of [['inventory','stock','items','register'],['relational-lessons','lessons','students','student']]){
+      const root=resolve('examples',app),bundle=join(dir,app);
+      const descriptor=join(root,'Project.mira');
+      assembleRpcProject(compiler,descriptor,bundle);
+      const js=readFileSync(join(bundle,'public','client-program.js'),'utf8');
+      let candidate;
+      const vm={};runInNewContext(js,vm);
+      vm.MiraRpcClientProgram({start(spec){candidate=spec;return true;},send(){return true;}});
+      assert.ok(candidate);
+      const project=loadProjectConfig(root,readApplicationProject(compiler,descriptor).client.project);
+      const start=project.source.indexOf('transition: model (Model)');
+      const end=project.source.indexOf('display row:');
+      assert.ok(start>=0&&end>start);
+      project.source=(project.source.slice(0,start)+baseline.replace('service: "stock"','service: "'+service+'"')+project.source.slice(end)).replace('import "sdk/rpc-table-transition.mira";\n','');
+      const original=buildProject(compiler,project).js;
+      let reference;
+      new Function('__miraHost',original)({start(spec){reference=spec;return true;},send(){return true;}});
+      assert.ok(reference);
+      const plain=x=>JSON.parse(JSON.stringify(x));
+      assert.deepEqual(plain(candidate.initial),plain(reference.initial));
+      const message=(type,extra={})=>({type,action:'',arguments:[],id:0,ok:false,transport:false,rows:[],status:'',...extra});
+      const req=(action,args=[])=>message('request',{action,arguments:args});
+      const reply=(id,extra={})=>message('reply',{id,ok:true,...extra});
+      let model=candidate.initial,oldModel=reference.initial;
+      function step(msg){
+        const actual=candidate.update(model,msg),expected=reference.update(oldModel,msg);
+        assert.deepEqual(plain(actual),plain(expected),app+' '+JSON.stringify(msg));
+        model=actual.model;oldModel=expected.model;return actual;
+      }
+      assert.equal(step(req(write,['a','b'])).effects.length,0);
+      assert.equal(step(req(read)).effects[0].service,service);
+      assert.equal(step(req(read)).effects.length,0);
+      assert.equal(step(reply(0)).model.busy,true);
+      assert.equal(step(reply(1,{rows:[{key:'a',cells:['a','b']}]})).model.ready,true);
+      const ready=model,oldReady=oldModel;
+      assert.equal(step(req(write,['a','b'])).effects.length,1);
+      const refresh=step(reply(2,{status:'OK'}));
+      assert.equal(refresh.effects[0].payload.action,read);
+      assert.equal(refresh.model.notice,'OK');
+      step(reply(3));
+      step(req(write,['a','b']));
+      assert.equal(step(reply(4,{ok:false,status:'application error'})).model.ready,true);
+      step(req(write,['a','b']));
+      const failed=step(reply(5,{ok:false,transport:true,status:'network error'}));
+      assert.equal(failed.model.ready,false);assert.equal(failed.effects.length,0);
+      assert.equal(step(req(write,['a','b'])).effects.length,0);
+      step(req(read));assert.equal(step(reply(6)).model.ready,true);
+      assert.equal(step(reply(6)).effects.length,0);
+      for(const field of app==='inventory'?['item','name','movement','delta']:['student','name','lesson','minutes'])
+        assert.equal(model[field],candidate.initial[field]);
+      const event=req(write,['a','b']);
+      const measure=(spec,state)=>{for(let i=0;i<1000;i++)spec.update(state,event);const began=performance.now();for(let i=0;i<10000;i++)spec.update(state,event);return performance.now()-began;};
+      t.diagnostic(JSON.stringify({app,baselineBytes:Buffer.byteLength(original),candidateBytes:Buffer.byteLength(js),sample:'10000 pure request transitions; diagnostic only',baselineMs:measure(reference,oldReady),candidateMs:measure(candidate,ready)}));
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

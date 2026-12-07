@@ -62,6 +62,8 @@ export function assembleRpcProject(compiler,filename,destination){
       throw Error('Invalid RPC client descriptor');
     const project=load(client.project);
     if(Object.keys(project.targets).join(',')!=='js')throw Error('RPC client project requires only JS target');
+    // Explicit, profile-owned file import. Custom clients keep their existing module map.
+    if(profile)project.modules['sdk/rpc-table-transition.mira']=readFileSync(join(root,'sdk/rpc-table-transition.mira'),'utf8');
     const compiled=buildProject(compiler,project);
     pub.set('client-program.js','globalThis.MiraRpcClientProgram = function(__miraHost){\n'+compiled.js+'\n};\n');
     if(profile){

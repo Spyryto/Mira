@@ -1,0 +1,28 @@
+# Shared checked RPC-table transition; no host calls or new runtime.
+# Open record inference preserves application-specific fields.
+rpc table unchanged: model = {model: model, effects: []};
+rpc table request: model, action: action, arguments: args, service: service = {
+  model: (update: model, with: {busy: true, serial: (model ~ serial + 1), pending: action, status: "Attesa server…"}),
+  effects: [{service: service, id: (model ~ serial + 1), reply: "reply", payload: {action: action, arguments: args}}]
+};
+
+rpc table transition: model, message: msg, service: service, read with: predicate =
+  if (msg ~ type == "reply") then (
+    if ((model ~ busy) AND (msg ~ id == model ~ serial)) then (
+      if (msg ~ ok) then (
+        if ((model ~ pending) >> predicate) then (
+          rpc table unchanged: (update: model, with: {busy: false, ready: true, screen: (model ~ pending), rows: (msg ~ rows), status: "Sincronizzato"})
+        ) else (
+          rpc table request: (update: model, with: {notice: (msg ~ status)}), action: (model ~ screen), arguments: [], service: service
+        )
+      ) else (
+        rpc table unchanged: (update: model, with: {busy: false, ready: (if (msg ~ transport) then false else (model ~ ready)), status: (msg ~ status), notice: ""})
+      )
+    ) else (rpc table unchanged: model)
+  ) else (
+    if (model ~ busy) then (rpc table unchanged: model) else (
+      if ((model ~ ready) OR ((msg ~ action) >> predicate)) then (
+        rpc table request: (update: model, with: {notice: ""}), action: (msg ~ action), arguments: (msg ~ arguments), service: service
+      ) else (rpc table unchanged: model)
+    )
+  );

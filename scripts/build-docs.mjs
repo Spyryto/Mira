@@ -294,6 +294,7 @@ const applicationSources=applicationFiles.map(([name,selector])=>({
 const applicationData={schemaVersion:1,profile:'sqlite-rpc-table',source:'examples/inventory',
  files:applicationSources.map(({name,source})=>({name,lines:source.trimEnd().split('\n').length,url:'source/'+name}))};
 const applicationModule=applicationSources.map(({selector,source})=>selector+' = '+JSON.stringify(source)+';').join('\n')+
+ '\nrpc table transition source = '+JSON.stringify(readFileSync(resolve(root,'sdk/rpc-table-transition.mira'),'utf8'))+';'+
  '\ninventory lines = ['+applicationData.files.map(f=>'{label: '+JSON.stringify(f.name)+', value: '+f.lines+'}').join(', ')+'];\n';
 const applicationSource=readFileSync(resolve(root,'docs/mira-doc/application-guide.mira'),'utf8');
 const applicationModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/application-sources.mira':applicationModule});
