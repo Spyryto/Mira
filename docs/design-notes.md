@@ -8,6 +8,70 @@ Un linguaggio ricco con un runtime povero. Spostare a compile time le decisioni 
 
 Preferire primitive componibili, rappresentazioni canoniche, API piccole, disaccoppiamento e rappresentazioni native dei target JS/PHP. Eleganza non significa minimalismo assoluto: introdurre complessità quando utile e motivarla. Verificare correttezza e costo con CI e benchmark (compilazione, throughput, esecuzione, dimensioni del codice e del runtime, memoria e DOM). Non promettere costo zero senza misure. Prima della 1.0 documentare eventuali incompatibilità senza sacrificare buone scelte architetturali.
 
+## Equilibrio e utilizzabilita continua (7 dicembre 2026)
+
+**Mira deve essere utilizzabile oggi, migliore domani e più potente dopodomani.** Linguaggio, libreria e tooling crescono insieme: l'obiettivo è scrivere applicazioni complete a ogni revisione integrata di `main`, non aspettare il completamento di una roadmap teorica. Questo principio affianca, senza sostituirli, compile time first, runtime povero, semplicità, verifiche empiriche e riutilizzo pragmatico. Un'applicazione completa può usare librerie native e adapter sottili; non è necessario reimplementare in Mira ogni capacità o imporre la portabilità di tutte le API.
+
+### Requisito permanente per main
+
+Per i target dichiarati supportati deve esistere un percorso concreto, documentato e verificato che permetta di scrivere, compilare, eseguire e distribuire un'applicazione. Le funzionalità consolidate devono rimanere utilizzabili anche durante lo sviluppo di un nuovo sottosistema.
+
+| Area | Minimo da preservare e consolidare |
+|---|---|
+| Linguaggio e tipi | Sintassi coerente, funzioni, dati, moduli, inferenza/checking e diagnostica; nessuna garanzia non dimostrata |
+| Libreria Core / Soil | API fondamentali documentate, esempi verificabili, tipi e semantica degli errori |
+| GUI | Widget, layout, componenti, form, stato, eventi, aggiornamenti e lifecycle |
+| Persistenza | Storage locale e almeno un percorso DB reale, CRUD, errori e conservazione dei dati |
+| Networking | HTTP, RPC/remoting, validazione dei confini, esiti di errore e cancellazione dove supportata |
+| Toolchain | Compilazione checked, configurazione dei provider, build riproducibile, esecuzione e distribuzione spiegate |
+| Studio e Mira Docs | Ambiente consultabile e utilizzabile, riferimento API, esempi, diagnostica e distinzione tra supportato e sperimentale |
+| Interoperabilità e performance | Accesso esplicito alle capacità native, limiti per target, nessuna regressione significativa non spiegata |
+
+Il requisito riguarda percorsi applicativi funzionanti, non la maturità universale di ogni singola feature. Per esempio GUI browser JS + server PHP/SQLite è un percorso valido senza imporre una GUI PHP nativa o un database nel browser. Un demo locale non certifica un servizio Internet pronto per la produzione: autenticazione, segreti, autorizzazioni e deployment produttivo vanno verificati separatamente.
+
+### Applicazioni sentinella
+
+Le sentinelle sono programmi d'uso reale o realistico, contemporaneamente test d'integrazione, esempi riproducibili, materiale didattico e carichi per benchmark quando opportuno. Partire da ciò che esiste; non creare quattro nuovi framework o duplicare gli esempi per adempiere alla regola.
+
+| Sentinella | Base nel repository | Percorso di accettazione da verificare |
+|---|---|---|
+| GUI locale | studio/persistent-ledger.mira, studio/persistent-ledger.html | Aprire, inserire/modificare/rimuovere dati, validare, conservare stato e ritrovarlo dopo riapertura |
+| Full-stack | examples/fullstack/, test/fullstack.test.mjs | Compilare client JS e server PHP, usare GUI con CRUD persistente SQLite, RPC reale, dati invalidi/errori e riavvio del server |
+| Network-aware | studio/effects-demo.mira, lib/http/, test/effects.test.mjs | Richiesta a servizio reale controllato, successo/errore, concorrenza, cancellazione e assenza di risposte dopo smontaggio |
+| Studio e Doc | Studio PWA, test/studio.test.mjs, test/ui-host.test.mjs | Aprire un esempio, editarlo, compilare/eseguire, osservare diagnostica e output, consultare API e usare anteprima GUI |
+
+Questa è una matrice di accettazione, non un audit già concluso. Le basi esistono; la copertura di ogni scenario va verificata sulla revisione effettiva. Se un percorso manca, è parziale o non è documentato, diventa lavoro prioritario di consolidamento; non dichiararlo disponibile sulla sola base di una feature nel catalogo. Mantenere i test automatizzati e le verifiche di anteprima; esplicitare eventuali controlli manuali non ancora automatizzati.
+
+### Roadmap multidimensionale
+
+Le roadmap storiche rimangono nel [registro delle questioni aperte](open-questions.md) e nei relativi documenti di progetto. Non costituiscono una sequenza obbligatoria di feature o una promessa di release. Si seleziona il prossimo incremento dal bisogno applicativo e dalla maturità del percorso complessivo.
+
+| Filone | Priorità | Criterio di avanzamento |
+|---|---|---|
+| Utilizzabilità di main | Permanente, massima | Ripristinare e preservare le sentinelle; chiudere ogni lacuna bloccante |
+| Libreria, GUI, DB, networking e interoperabilità | Alta, in parallelo | Ampliare API e casi d'uso con esempi veri, riuso pragmatico e documentazione |
+| Toolchain, Studio e Mira Docs | Alta, in parallelo | Ridurre attrito dalla prima riga al deploy; dogfooding e API consultabili |
+| Type system avanzato, grammatica e metaprogrammazione | Progressiva | Aumentare espressività e garanzie quando emerge un bisogno concreto; preservare sintassi e semantica coerenti |
+| Effect system completo | Obiettivo strategico, progressivo | Contratti e propagazione; effetti dichiarati, inferenza higher-order/polimorfica, vincoli e diagnostica; modello completo da progettare e verificare |
+| Ottimizzazioni trasversali | Guidata dalle evidenze | Misurare su carichi rappresentativi; includere cattura selettiva delle closure, code motion, fusione e specializzazione quando motivate |
+| Nuovi target, ricerca e self-hosting | Esplorativa | Casi d'uso espliciti, esperimenti isolati, costo/beneficio verificabile |
+
+Il filone effetti ha dignità di obiettivo a lungo termine: non è escluso né il suo completamento è una precondizione per lavorare su GUI, DB, librerie o tooling. I report di riferimenti host e i contratti Cmd sviluppati su branch Soil sono evidenze utili ma non equivalgono a un effect system completo; la pila #313–#338 non è assunta integrata in main. Non dichiarare una funzione pura perché un report è vuoto.
+
+### Profondità, larghezza e criterio di arresto
+
+1. Partire da una sentinella o applicazione concreta, identificare un ostacolo.
+2. Preferire il minimo incremento coerente di linguaggio, libreria o tooling; riusare prima di astrarre.
+3. Per un'esplorazione in profondità, esplicitare domanda, beneficio atteso, criteri di verifica e punto di arresto prima di continuare.
+4. Registrare risultati e scoperte inattese nella roadmap del filone appropriato, con stato, evidenza e condizioni per riprenderli. Un'opportunità scoperta non è automaticamente il prossimo compito.
+5. Tornare alla larghezza quando il bisogno iniziale è risolto o i dati non giustificano ulteriori incrementi. Rivalutare le priorità sulle sentinelle e sulla capacità di sviluppare un'app completa.
+
+### Definition of Done per main
+
+Prima di ogni merge significativo: CI applicabile verde sulla revisione proposta, percorsi sentinella preservati, nuove API e cambiamenti documentati con esempi verificati, target dichiarati e build riproducibile, Studio/Doc e anteprima funzionanti, regressioni valutate con misure pertinenti, limiti e migrazioni espliciti. Nessuna funzionalità consolidata può rimanere inutilizzabile senza un equivalente documentato e verificato. La compatibilità pre-1.0 può evolvere, non al prezzo di interrompere il percorso applicativo. Rispettare la revisione dell'autore e il gate di anteprima esistente.
+
+Nel riepilogo di PR indicare revisione, CI, sentinelle realmente provate (con comandi/report), documentazione, limiti o mancanze, priorità motivata e prossimo passo. Distinguere il requisito di revisione dall'automazione già disponibile: questa decisione non cambia i workflow e non attesta che tutti i criteri siano già coperti. Prima di dichiarare la baseline soddisfatta, eseguire un audit delle quattro sentinelle sul main effettivo e colmare le lacune.
+
 ## Operatori logici e valori funzione — implementato in 0.51
 
 AND, OR, NOT sono parole riservate case-sensitive. La proposta precedente di & è stata superata prima dell'integrazione. AND e OR infissi sono short-circuit; NOT si abbassa alla condizionale canonica. Nel codice controllato gli operandi devono essere Boolean, non Number convertiti implicitamente.
