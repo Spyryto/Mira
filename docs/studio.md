@@ -389,6 +389,10 @@ solo JS monta la pagina. Sorgente Mira consultabile dalla pagina, asset
 offline. Il servizio è simulato e non utilizza la rete. L'editor non
 riceve nuove capability. Vedi [semantica](browser-interop.md#mira-035-effetti-asincroni-pilota).
 
+### Sentinella network-aware con HTTP reale (candidata)
+
+Il test full-stack riusa il programma compilato del laboratorio con un fixture browser e il vero adapter HTTP. Il server loopback del test controlla l'ordine delle risposte e verifica HTTP 503, stato interattivo durante attesa, risposte obsolete e abort dopo stop. Il laboratorio offline rimane simulato; nessun nuovo endpoint pubblico. Eseguire npm run test:fullstack, report network-sentinel.png in dist/fullstack-report. Verifica CI della candidata necessaria.
+
 ## Registro full-stack (0.36)
 
 Il pilota separato in [examples/fullstack](../examples/fullstack) usa il
