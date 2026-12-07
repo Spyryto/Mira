@@ -66,6 +66,11 @@ export function compileTableProtocol(compiler,source,bindings,server){
 
 // Input is the validated public projection, never untrusted source text.
 // Emit ordinary Mira literals and comparisons; no runtime metadata lookup.
+export function parameterizedTableReads(protocol){
+  // Legacy projections lack arities; preserve that compatibility path.
+  return protocol.arities ? protocol.reads.filter(r=>protocol.arities[r.action]!==0).map(r=>r.action) : [];
+}
+
 export function tableClientSource(protocol){
   const literal=value=>JSON.stringify(value);
   return 'rpc table capability = '+literal(protocol.capability)+';\n'+

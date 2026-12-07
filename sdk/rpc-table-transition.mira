@@ -1,5 +1,8 @@
 # Shared checked RPC-table transition; no host calls or new runtime.
 # Open record inference preserves application-specific fields.
+# Refresh after a write sends []; all reads must be parameterless.
+# The assembler exposes this module only when known arities satisfy that contract.
+# Legacy protocols omit arities: the caller remains responsible for this invariant.
 rpc table unchanged: model = {model: model, effects: []};
 rpc table request: model, action: action, arguments: args, service: service = {
   model: (update: model, with: {busy: true, serial: (model ~ serial + 1), pending: action, status: "Attesa server…"}),

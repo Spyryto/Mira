@@ -18,7 +18,7 @@ import {loadProject,loadProjectConfig,buildProject} from '../scripts/project.mjs
 import {readApplicationProject} from '../scripts/application-project.mjs';
 import {compileSQLiteTable} from '../scripts/sqlite-table-profile.mjs';
 import {assembleRpcProject} from '../scripts/build-rpc-project.mjs';
-import {readTableProtocol,compileTableProtocol,tableClientSource,tablePage} from '../scripts/rpc-table-profile.mjs';
+import {readTableProtocol,compileTableProtocol,parameterizedTableReads,tableClientSource,tablePage} from '../scripts/rpc-table-profile.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -1330,4 +1330,41 @@ test('RPC table client metadata is generated from validated literal protocol',()
   assert.match(tableClientSource(changed),/action == "new-read"/);
   assert.doesNotMatch(tableClientSource(changed),/read-one/);
   assert.throws(()=>readTableProtocol(compiler,source.replace('initial: "read-one"','initial: "write"'),binding),/initial action/);
+});
+
+test('parameterized reads are valid in the table profile but cannot import the parameterless refresh helper',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const dir=mkdtempSync(join(tmpdir(),'mira-table-refresh-'));
+  try{
+    const app=join(dir,'app');mkdirSync(app);
+    for(const name of ['Project.mira','Client.mira','App.mira','Protocol.mira','services.mira','Statements.mira','schema.sql'])
+      writeFileSync(join(app,name),readFileSync(resolve('examples/inventory',name)));
+    const read=name=>readFileSync(join(app,name),'utf8');
+    const edit=(name,old,value)=>{const source=read(name);assert.ok(source.includes(old),name);writeFileSync(join(app,name),source.replace(old,value));};
+    edit('Protocol.mira','handler: "movements", arity: 0','handler: "movements", arity: 1');
+    edit('App.mira','movements: {| query rows: "movements", with: []}','movements: {item | query rows: "movements", with: [item]}');
+    edit('Statements.mira','name: "movements", mode: "query", arity: 0','name: "movements", mode: "query", arity: 1');
+    edit('Statements.mira','JOIN items i ON i.code=m.item_code ORDER BY m.code','JOIN items i ON i.code=m.item_code WHERE m.item_code=? ORDER BY m.code');
+    const manifest=join(app,'Project.mira');
+    const server=buildProject(compiler,loadProjectConfig(app,readApplicationProject(compiler,manifest).project));
+    const contract=compileTableProtocol(compiler,read('Protocol.mira'),{stock:'stock.command'},server);
+    assert.deepEqual(parameterizedTableReads(contract.client),['movements']);
+    assert.equal(contract.client.arities.movements,1);
+    assert.deepEqual(parameterizedTableReads({reads:[{action:'legacy'}]}),[]);
+    assert.deepEqual(parameterizedTableReads({...contract.client,arities:{...contract.client.arities,movements:0}}),[]);
+    const denied=join(dir,'denied');
+    assert.throws(()=>assembleRpcProject(compiler,manifest,denied),/rpc-table-transition\.mira requires parameterless reads; incompatible: movements/);
+    assert.equal(existsSync(denied),false);
+    // A custom transition is not subject to the helper's restriction.
+    // Keep the generated protocol import and all existing view/model types.
+    edit('Client.mira','import "sdk/rpc-table-transition.mira";\n','');
+    edit('Client.mira','rpc table transition: model, message: msg, service: rpc table capability, read with: (rpc table is read: _);','{model: model, effects: []};');
+    const allowed=join(dir,'allowed');
+    assembleRpcProject(compiler,manifest,allowed);
+    const privateContract=JSON.parse(readFileSync(join(allowed,'private','rpc-table-contract.json'),'utf8'));
+    assert.equal(privateContract.commands.movements.arity,1);
+    const config={};runInNewContext(readFileSync(join(allowed,'public','rpc-table-config.js'),'utf8'),config);
+    assert.equal(config.MiraRpcTableConfig.arities.movements,1);
+  }finally{rmSync(dir,{recursive:true,force:true});}
 });
