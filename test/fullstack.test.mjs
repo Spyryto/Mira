@@ -1257,9 +1257,16 @@ test('shared RPC table transition preserves both application models and baseline
       const end=project.source.indexOf('display row:');
       assert.ok(start>=0&&end>start);
       project.source=(project.source.slice(0,start)+baseline.replace('service: "stock"','service: "'+service+'"')+project.source.slice(end)).replace('import "sdk/rpc-table-transition.mira";\n','');
+      const invalid=loadProjectConfig(root,readApplicationProject(compiler,descriptor).client.project);
+      invalid.modules['sdk/rpc-table-transition.mira']=readFileSync('sdk/rpc-table-transition.mira','utf8');
+      invalid.source=invalid.source.replace('read with: (is read: _)','read with: {value | "not a Boolean"}');
+      assert.ok(invalid.source.includes('not a Boolean'));
+      assert.throws(()=>buildProject(compiler,invalid),/js:/i);
       const original=buildProject(compiler,project).js;
+      const baselineJs='globalThis.MiraRpcClientProgram = function(__miraHost){\n'+original+'\n};\n';
       let reference;
-      new Function('__miraHost',original)({start(spec){reference=spec;return true;},send(){return true;}});
+      const baselineVm={};runInNewContext(baselineJs,baselineVm);
+      baselineVm.MiraRpcClientProgram({start(spec){reference=spec;return true;},send(){return true;}});
       assert.ok(reference);
       const plain=x=>JSON.parse(JSON.stringify(x));
       assert.deepEqual(plain(candidate.initial),plain(reference.initial));
@@ -1295,7 +1302,7 @@ test('shared RPC table transition preserves both application models and baseline
         assert.equal(model[field],candidate.initial[field]);
       const event=req(write,['a','b']);
       const measure=(spec,state)=>{for(let i=0;i<1000;i++)spec.update(state,event);const began=performance.now();for(let i=0;i<10000;i++)spec.update(state,event);return performance.now()-began;};
-      t.diagnostic(JSON.stringify({app,baselineBytes:Buffer.byteLength(original),candidateBytes:Buffer.byteLength(js),sample:'10000 pure request transitions; diagnostic only',baselineMs:measure(reference,oldReady),candidateMs:measure(candidate,ready)}));
+      t.diagnostic(JSON.stringify({app,baselineBytes:Buffer.byteLength(baselineJs),candidateBytes:Buffer.byteLength(js),sample:'10000 pure request transitions; diagnostic only',baselineMs:measure(reference,oldReady),candidateMs:measure(candidate,ready)}));
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
