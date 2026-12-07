@@ -76,7 +76,57 @@ class Dependencies {
         final names = [for (name in required.keys()) name];
         names.sort(Reflect.compare);
         opaqueExterns.sort(Reflect.compare);
-        return {version:1,scope:"retained-resolved-host-references",required:names,opaqueExterns:opaqueExterns};
+        return {version:1,scope:"retained-resolved-host-references",required:names,opaqueExterns:opaqueExterns,
+            definitions:definitionRequirements(kept)};
+    }
+
+    // Tarjan already gives dependency-first strongly connected components.
+    // Compute each component's requirements once, including recursive peers.
+    // A reference to a function/value is not proof that it is invoked.
+    function definitionRequirements(kept:Array<Definition>):Array<Dynamic> {
+        final definitions = new Map<String,Definition>();
+        final direct = new Map<String,Array<String>>();
+        for (d in kept) if (!d.isStatement) {
+            final name = d.isFunction() ? d.selector() : d.name;
+            definitions.set(name,d);
+            final refs = hostByDefinition.get(d);
+            final names = refs == null ? [] : refs.copy();
+            names.sort(Reflect.compare);
+            direct.set(name,names);
+            if (!indices.exists(name)) visit(name);
+        }
+        final summaries = new Map<String,{required:Array<String>,opaqueExterns:Array<String>}>();
+        for (group in groups) {
+            final required = new Map<String,Bool>();
+            final opaque = new Map<String,Bool>();
+            for (name in group) {
+                for (ref in direct.get(name)) required.set(ref,true);
+                if (definitions.get(name).isExtern()) opaque.set(name,true);
+                for (dep in edges.get(name)) {
+                    final previous = summaries.get(dep);
+                    if (previous != null) {
+                        for (ref in previous.required) required.set(ref,true);
+                        for (ref in previous.opaqueExterns) opaque.set(ref,true);
+                    }
+                }
+            }
+            final names = [for (name in required.keys()) name];
+            final externs = [for (name in opaque.keys()) name];
+            names.sort(Reflect.compare);
+            externs.sort(Reflect.compare);
+            final summary = {required:names,opaqueExterns:externs};
+            for (name in group) summaries.set(name,summary);
+        }
+        final names = [for (name in definitions.keys()) name];
+        names.sort(Reflect.compare);
+        return [for (name in names) {
+            name:name,
+            module:definitions.get(name).modulePath,
+            kind:definitions.get(name).isFunction() ? "function" : "value",
+            direct:direct.get(name),
+            required:summaries.get(name).required,
+            opaqueExterns:summaries.get(name).opaqueExterns
+        }];
     }
 
     public function ordered():Array<Array<String>> return groups;

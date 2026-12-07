@@ -1456,10 +1456,17 @@ test('checked pruning reports retained host references including forwarding and 
     const checked=bridge.compile(src,target,host,false,modules,true,true);
     assert.equal(plain.ok,true,plain.message);
     assert.equal(checked.ok,true,checked.message);
-    assert.deepEqual(JSON.parse(JSON.stringify(checked.optimization.hostRequirements)),{
+    const {definitions,...aggregate}=JSON.parse(JSON.stringify(checked.optimization.hostRequirements));
+    assert.deepEqual(aggregate,{
       version:1,scope:'retained-resolved-host-references',
       required:['native add:to:','native base','native init','native tick'],opaqueExterns:[]
     });
+    const rows=Object.fromEntries(definitions.map(row=>[row.name,row]));
+    assert.deepEqual(rows['App / shadow:'].required,[]);
+    assert.deepEqual(rows['App / add'].direct,['native add:to:']);
+    assert.deepEqual(rows['App / result'].required,['native add:to:','native base','native tick']);
+    assert.deepEqual(rows['Helpers / initialized'].required,['native init']);
+    assert.ok(!Object.hasOwn(rows,'Helpers / unused:'));
     assert.ok(Array.from(checked.optimization.removed).includes('Helpers / unused:'));
     assert.equal(plain.optimization,undefined);
     const pure=bridge.compile('result = 42;',target,host,false,null,true,true);
@@ -1467,6 +1474,47 @@ test('checked pruning reports retained host references including forwarding and 
     assert.deepEqual(Array.from(pure.optimization.hostRequirements.required),[]);
     const denied=bridge.compile('module App; result = native tick 3;',target,host,false,modules,true,true);
     assert.equal(denied.ok,false,'Report must not grant scoped host access');
+  }
+});
+
+
+test('host requirements propagate through retained recursive definitions, sections and opaque externs',()=>{
+  const host=JSON.stringify({allowExterns:true,callables:['native tick','native dead'],
+    types:{'native tick':{parameters:['Number'],result:'Number'},'native dead':{parameters:['Number'],result:'Number'}}});
+  const modules=JSON.stringify({Helpers:'module Helpers; interface unused: ; implementation unused: n = native dead n;'});
+  const src='module App; interface result; import Helpers {unused: ;}; implementation '+
+    'left: n (Number) -> Number = if (n <= 0) then 0 else (right: (n - 1)); '+
+    'right: n (Number) -> Number = if (n <= 0) then (native tick n) else (left: (n - 1)); '+
+    'native double: n (Number) -> Number = extern {JS expression: "n * 2", PHP expression: "$n * 2"}; '+
+    'use native: n (Number) -> Number = (native double: n) + 1; '+
+    'apply: f, to: n = n >> f; callback = (left: _); '+
+    'result = {run: {n | apply: callback, to: n}, external: (use native: _), pure: {n | n + 1}};';
+  for(const target of ['js','php']){
+    const checked=bridge.compile(src,target,host,false,modules,true,true);
+    assert.equal(checked.ok,true,checked.message);
+    const report=JSON.parse(JSON.stringify(checked.optimization.hostRequirements));
+    const rows=Object.fromEntries(report.definitions.map(row=>[row.name,row]));
+    assert.deepEqual(report.required,['native tick']);
+    assert.deepEqual(report.opaqueExterns,['App / native double:']);
+    assert.deepEqual(rows['App / left:'].direct,[]);
+    assert.deepEqual(rows['App / left:'].required,['native tick']);
+    assert.deepEqual(rows['App / right:'].direct,['native tick']);
+    assert.deepEqual(rows['App / right:'].required,['native tick']);
+    assert.deepEqual(rows['App / callback'].required,['native tick']);
+    assert.deepEqual(rows['App / callback'].direct,[]);
+    assert.deepEqual(rows['App / apply:to:'].required,[]);
+    assert.deepEqual(rows['App / native double:'].opaqueExterns,['App / native double:']);
+    assert.deepEqual(rows['App / use native:'].opaqueExterns,['App / native double:']);
+    assert.deepEqual(rows['App / result'].required,['native tick']);
+    assert.deepEqual(rows['App / result'].opaqueExterns,['App / native double:']);
+    assert.equal(rows['App / result'].kind,'value');
+    assert.equal(rows['App / left:'].kind,'function');
+    assert.equal(rows['App / left:'].module,'App');
+    assert.ok(!Object.hasOwn(rows,'Helpers / unused:'));
+    assert.deepEqual(report.definitions.map(row=>row.name),Object.keys(rows).sort());
+    const again=bridge.compile(src,target,host,false,modules,true,true);
+    assert.deepEqual(JSON.parse(JSON.stringify(again.optimization.hostRequirements)),report);
+    assert.equal(again.output,checked.output);
   }
 });
 
@@ -1480,6 +1528,11 @@ test('Soil Storage reports target-specific host requirements without narrowing a
     assert.deepEqual(report.required.filter(n=>n.startsWith('soil ')),
       [own+' read',own+' remove',own+' save:for:']);
     assert.ok(!report.required.some(n=>n.startsWith(other)));
+    const entry=report.definitions.find(row=>row.name==='App / result');
+    assert.deepEqual(entry.direct,[]);
+    assert.deepEqual(entry.required.filter(n=>n.startsWith('soil ')),
+      [own+' read',own+' remove',own+' save:for:']);
+    assert.ok(!entry.required.some(n=>n.startsWith(other)));
     const full=JSON.parse(built.host);
     assert.ok(full.callables.includes(other+' read'));
     const direct=bridge.compile(project.source,target,built.host,false,built.modules,true,true,built[target+'Bindings']);
