@@ -7,7 +7,7 @@
   const quote = MiraQuoteClientProgram();
   const host = Object.freeze({
     quoteCommand: quote.guiCommand,
-    start(spec) { app = MiraEffects.createCommandApp(renderer, spec, services, report); },
+    start(spec) { app = MiraEffects.createCommandApp(renderer, spec, services, report, MiraRpcCommandTags); },
     send(message) { return app.dispatch(message); }
   });
   try { MiraFullstackLedgerProgram(host); app.dispatch({type:'load'}); }

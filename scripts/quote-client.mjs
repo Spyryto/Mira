@@ -6,7 +6,7 @@ import {generateRpcClientModules} from './rpc-client-modules.mjs';
 export function buildQuoteClient(compiler,source,effectSource,contract){
   const schema=JSON.parse(contract.schemas).methods['ledger.quote'];
   if(!schema)throw Error('Missing typed quote contract');
-  const {modules,generated}=generateRpcClientModules(compiler,contract,effectSource);
+  const {modules,generated,commandSource,commandTags}=generateRpcClientModules(compiler,contract,effectSource);
   const typesSource=generated.quote?.source;
   if(!typesSource)throw Error('Missing quote capability');
   const report=compiler.interfaces(source,null,modules);
@@ -25,5 +25,5 @@ export function buildQuoteClient(compiler,source,effectSource,contract){
     if(!compiled.ok)throw Error('Quote client '+target+': '+compiled.message);
     output[target]=compiled.output;
   }
-  return {...output,modules,typesSource,generated};
+  return {...output,modules,typesSource,generated,commandSource,commandTags};
 }
