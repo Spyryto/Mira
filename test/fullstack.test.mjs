@@ -663,6 +663,63 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
       assert.equal(await js('document.getElementById("error").textContent'),'');
     }
 
+
+    // Independent domain: assemble from seven Mira/SQL sources only.
+    {
+      await stop(php);php=null;
+      const inventory=join(dir,'inventory'),context={};
+      runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+      const built=assembleRpcProject(context.MiraStudioCompiler,resolve('examples/inventory/Project.mira'),inventory);
+      for(const name of ['rpc.php','rpc-table-bootstrap.js','ui-host.js','effects.js','typed-data.js'])
+        assert.deepEqual(readFileSync(join(inventory,'public',name)),readFileSync(join(dir,'relational','public',name)),name);
+      for(const name of ['SQLiteTable.php','RpcTable.php','database-host.php','run.php'])
+        assert.deepEqual(readFileSync(join(inventory,'private',name)),readFileSync(join(dir,'relational','private',name)),name);
+      assert.ok(!built.private.includes('application.php'));
+      const invPort=await port(),origin='http://127.0.0.1:'+invPort;
+      php=startProcess('php',['-S','127.0.0.1:'+invPort,'-t',join(inventory,'public')]);
+      await until(async()=> (await fetch(origin+'/rpc.php',{signal:AbortSignal.timeout(500)})).status===405,'inventory server ready');
+      await cdp.call('Page.navigate',{url:origin+'/'});
+      await waitText('Sincronizzato');
+      const fill=async(label,value)=>assert.equal(await js('(()=>{const el=[...document.querySelectorAll("input")].find(e=>e.getAttribute("aria-label")==='+JSON.stringify(label)+');if(!el)return false;el.value='+JSON.stringify(value)+';el.dispatchEvent(new Event("input",{bubbles:true}));return el.value})()'),value);
+      const command=async label=>{await click(label);await waitText('Sincronizzato');};
+      const rpc=async(action,...args)=>{
+        const r=await fetch(origin+'/rpc.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'stock.command',params:{action,arguments:args}})});
+        assert.equal(r.status,200);return (await r.json()).value;
+      };
+      const ok=value=>({tag:'Ok',value}),err={tag:'Err',code:'database_failure'};
+      await fill('Codice articolo','guitar');await fill('Nome articolo','Chitarra 🎸');
+      await command('Registra articolo');
+      await waitText('Chitarra 🎸');
+      await fill('Codice movimento','m1');await fill('Variazione','10');
+      await command('Registra movimento');
+      assert.deepEqual(await rpc('items'),ok([['guitar','Chitarra 🎸','10']]));
+      await fill('Codice movimento','m2');await fill('Variazione','-3');
+      await command('Registra movimento');
+      assert.deepEqual(await rpc('items'),ok([['guitar','Chitarra 🎸','7']]));
+      await fill('Codice movimento','m3');await fill('Variazione','-8');
+      await click('Registra movimento');await waitText('database_failure');
+      assert.deepEqual(await rpc('items'),ok([['guitar','Chitarra 🎸','7']]));
+      assert.deepEqual(await rpc('movements'),ok([['m1','guitar','Chitarra 🎸','10'],['m2','guitar','Chitarra 🎸','-3']]));
+      // Retry the rolled-back ID with a valid quantity.
+      await fill('Variazione','-2');await command('Registra movimento');
+      assert.deepEqual(await rpc('items'),ok([['guitar','Chitarra 🎸','5']]));
+      assert.deepEqual(await rpc('move','m4','guitar','1.5'),err);
+      assert.deepEqual(await rpc('move','m4','missing','1'),err);
+      assert.deepEqual(await rpc('move','m4','guitar','0'),err);
+      assert.deepEqual(await rpc('move','m1','guitar','2'),err);
+      assert.deepEqual(await rpc('items'),ok([['guitar','Chitarra 🎸','5']]));
+      await command('Movimenti');await waitText('m3');
+      assert.ok(!(await text()).includes('m4'));
+      const screenshot=await cdp.call('Page.captureScreenshot',{format:'png'});
+      writeFileSync(join(report,'inventory.png'),Buffer.from(screenshot.data,'base64'));
+      await cdp.call('Page.reload');await waitText('Sincronizzato');await waitText('Chitarra 🎸');
+      const cli=spawnSync('php',[join(inventory,'private','run.php'),join(inventory,'private','inventory.sqlite'),'items'],{encoding:'utf8'});
+      assert.equal(cli.status,0,cli.stderr);
+      assert.deepEqual(JSON.parse(cli.stdout),await rpc('items'));
+      assert.deepEqual(await rpc('movements'),ok([['m1','guitar','Chitarra 🎸','10'],['m2','guitar','Chitarra 🎸','-3'],['m3','guitar','Chitarra 🎸','-2']]));
+      assert.equal(await js('document.getElementById("error").textContent'),'');
+    }
+
   } finally {
     if(cdp){try{await cdp.call('Browser.close');}catch{} cdp.close();}
     await stop(chrome);await stop(php);

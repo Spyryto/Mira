@@ -1,0 +1,65 @@
+import "lib/gui.mira";
+
+Display Row := {key: Text, cells: [Text]};
+Model := {item: Text, name: Text, movement: Text, delta: Text, screen: Text, pending: Text, rows: [Display Row], serial: Number, busy: Boolean, ready: Boolean, status: Text, notice: Text};
+Message := {type: Text, action: Text, arguments: [Text], id: Number, ok: Boolean, transport: Boolean, rows: [Display Row], status: Text};
+Effect := {service: Text, id: Number, reply: Text, payload: {action: Text, arguments: [Text]}};
+Change := {model: Model, effects: [Effect]};
+
+is read: action = (action == "items" OR action == "movements");
+unchanged: model (Model) -> Change = {model: model, effects: []};
+request: model (Model), action: action (Text), arguments: args ([Text]) -> Change = {
+  model: (update: model, with: {busy: true, serial: (model ~ serial + 1), pending: action, status: "Attesa server…"}),
+  effects: [{service: "stock", id: (model ~ serial + 1), reply: "reply", payload: {action: action, arguments: args}}]
+};
+
+transition: model (Model), message: msg (Message) -> Change =
+  if (msg ~ type == "reply") then (
+    if ((model ~ busy) AND (msg ~ id == model ~ serial)) then (
+      if (msg ~ ok) then (
+        if (is read: (model ~ pending)) then (
+          unchanged: (update: model, with: {busy: false, ready: true, screen: (model ~ pending), rows: (msg ~ rows), status: "Sincronizzato"})
+        ) else (
+          request: (update: model, with: {notice: (msg ~ status)}), action: (model ~ screen), arguments: []
+        )
+      ) else (
+        unchanged: (update: model, with: {busy: false, ready: (if (msg ~ transport) then false else (model ~ ready)), status: (msg ~ status), notice: ""})
+      )
+    ) else (unchanged: model)
+  ) else (
+    if (model ~ busy) then (unchanged: model) else (
+      if ((model ~ ready) OR (is read: (msg ~ action))) then (
+        request: (update: model, with: {notice: ""}), action: (msg ~ action), arguments: (msg ~ arguments)
+      ) else (unchanged: model)
+    )
+  );
+
+display row: item (Display Row) -> View (Model) =
+  row: (collect: (item ~ cells), with: {cell | text: cell});
+
+view: model (Model) -> View (Model) = () >> {|
+  idle = if (model ~ busy) then false else true;
+  editable = idle AND (model ~ ready);
+  column: [
+    title: "Inventario",
+    text: (model ~ status),
+    text: (model ~ notice),
+    row: [
+      button: "Articoli", enabled: idle, on click: {| send ({action: "items", arguments: []})},
+      button: "Movimenti", enabled: idle, on click: {| send ({action: "movements", arguments: []})}
+    ],
+    title: (if (model ~ screen == "items") then "Codice · Nome · Giacenza" else "Movimento · Articolo · Nome · Variazione"),
+    column: (each: (model ~ rows), identified by: (_ ~ key), view: (display row: _)),
+    title: "Nuovo articolo",
+    text input: "Codice articolo", value: (model ~ item), update: {old, entered | update: old, with: {item: entered}},
+    text input: "Nome articolo", value: (model ~ name), update: {old, entered | update: old, with: {name: entered}},
+    button: "Registra articolo", enabled: editable, on click: {| send ({action: "register", arguments: [(model ~ item), (model ~ name)]})},
+    title: "Carico e scarico",
+    text: "Quantità positiva per il carico, negativa per lo scarico.",
+    text input: "Codice movimento", value: (model ~ movement), update: {old, entered | update: old, with: {movement: entered}},
+    text input: "Variazione", value: (model ~ delta), update: {old, entered | update: old, with: {delta: entered}},
+    button: "Registra movimento", enabled: editable, on click: {| send ({action: "move", arguments: [(model ~ movement), (model ~ item), (model ~ delta)]})}
+  ]
+};
+initial (Model) = {item: "", name: "", movement: "", delta: "1", screen: "items", pending: "", rows: [], serial: 0, busy: false, ready: false, status: "Pronto", notice: ""};
+start ({initial: initial, view: (view: _), update: (transition: _, message: _)});

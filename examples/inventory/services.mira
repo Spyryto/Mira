@@ -1,0 +1,3 @@
+services = [
+  {capability: "stock", method: "stock.command", kind: "host", handler: "miraTableRpc"}
+];
