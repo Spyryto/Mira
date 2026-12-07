@@ -244,6 +244,13 @@ document ([Doc Block]) = [
     Code: "gui command = map reply command: default command, using: {message | event = quote completed: message; {type: \"quote completed\", status: (event ~ status), total: (event ~ total)}};",
     Paragraph: "Il benchmark conserva le tre varianti originali e aggiunge packedTwice e packedFused: stesso calcolo in due mapper o in un unico mapper. Non si introduce una riscrittura generale del compilatore; la fusione è esplicita e valida per queste trasformazioni pure. I nuovi tempi devono ancora essere misurati."
   ]},
+  Section: {id: "command-callback-capture", heading: "Misura verificata della fusione e cattura delle callback", blocks: [
+    Paragraph: "PR #335, CI 5/5 verde, run full-stack 47798330172; Node 22.23.5, PHP 8.3.37, Intel Xeon Platinum 8573C. Mediane ns PackedTwice/PackedFused: costruzione e callback JS 202/100, PHP 11306/7704; sole callback JS 103/48, PHP 6125/3708; roundtrip JS 10529/10037. Byte JS 2814/2670, PHP 3123/2979. Il vantaggio maggiore è nel percorso puro, non nel ciclo asincrono.",
+    Paragraph: "La fusione esplicita resta nel consumer reale. Non introduciamo un passaggio del compilatore per ora. Il nuovo esperimento cambia soltanto la cattura delle callback: legge succeeded e failed una volta durante la costruzione invece che ad ogni invocazione. Conserva l’interfaccia Reply Command, il descriptor e il mapper.",
+    Code: "success callback = command ~ succeeded;\nfailure callback = command ~ failed;\nsucceeded: {reply | (reply >> success callback) >> mapper}",
+    Paragraph: "Il benchmark packedCaptured usa esattamente il sorgente applicativo di packedFused con la variante sperimentale di Data / Effects. Compila JS/PHP con lo stesso compilatore e verifica anche i risultati del preventivo reale, errori Unicode e requirements. I tempi riguardano il microbenchmark, non la GUI reale; per il preventivo si registrano solo byte e parità.",
+    Paragraph: "La proiezione anticipata è equivalente per record Mira checked immutabili, non promette equivalenza per oggetti host mutati o malformati. La libreria di produzione non cambia fino a misure favorevoli. Nessun nuovo builtin o runtime; non misuriamo direttamente la memoria trattenuta."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Storage: due consumer Studio migrati, benchmark e compatibilità storica conservati. Proseguire con Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}
