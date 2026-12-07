@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "entry": "Client.mira",
+  "hosts": [
+    "client-host.json"
+  ],
+  "targets": {
+    "js": {}
+  },
+  "treeShake": true
+}
