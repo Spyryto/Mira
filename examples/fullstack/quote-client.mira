@@ -22,9 +22,14 @@ quote completed: message (Quote Message) -> {status: Text, total: Number} =
 
 completion command = map reply command: default command, using: (quote completed: _);
 
+gui command = map reply command: completion command, using: {event |
+  {type: "quote completed", status: (event ~ status), total: (event ~ total)}
+};
+
 result = {
   request: {params | quote request: params},
   defaultRequest: {| default command ~ effect},
+  guiCommand: {| gui command},
   total: {reply | quote total: reply},
   success: {reply | reply >> (completion command ~ succeeded)},
   failure: {error | error >> (completion command ~ failed)}

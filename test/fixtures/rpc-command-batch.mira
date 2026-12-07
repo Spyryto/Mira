@@ -44,7 +44,7 @@ result = {
 };
 
 # The heterogeneous sum remains checked. Export only the two serializable
-# descriptors and typed reply entry points for the fixed scheduler fixture.
+# descriptors, checked commands and typed reply entry points for the scheduler fixture.
 initial events ([Batch Message]) = [];
 record event: events ([Batch Message]), message: event (Batch Message) -> [Batch Message] =
   append: event, to: events;
@@ -55,6 +55,7 @@ estimate success: reply (Estimate Reply) -> Batch Message =
   reply >> (estimate mapped ~ succeeded);
 
 execution = {
+  commands: {quote: quote mapped, estimate: estimate mapped},
   requests: {quote: (quote mapped ~ effect), estimate: (estimate mapped ~ effect)},
   initial: initial events,
   quoteSuccess: {reply | quote success: reply},
