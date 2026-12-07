@@ -60,6 +60,11 @@ document ([Doc Block]) = [
     Code: "npm run build:studio\nnode scripts/build-rpc-project.mjs examples/relational-lessons/rpc.project.json dist/relational-rpc\nphp -S 127.0.0.1:8080 -t dist/relational-rpc/public",
     Paragraph: "Il prossimo passo è verificare la guida da progetto nuovo e consolidare il percorso, non aggiungere tipi SQL o effetti generali senza un bisogno applicativo."
   ]},
+  Section: {id: "rpc-table-profile", heading: "Mira-first — bootstrap GUI riusabile", blocks: [
+    Paragraph: "PR #345 verificata: cinque workflow verdi. Il profilo rpc-table elimina dal registro client.js, index.html e client-host.json scritti a mano. Client Protocol.mira descrive titolo, capability, azioni e forma delle righe; la build legge solo dati letterali dall’AST, genera HTML/configurazione e copia il bootstrap e il manifest condivisi. Client.mira e App.mira invariati.",
+    Code: "protocol = {title: \"Registro\", capability: \"lessons\", initial: \"totals\", reads: [{action: \"totals\", columns: 5}], writes: [\"pay\"], errors: [\"database_failure\"], maxRows: 100};",
+    Paragraph: "Profilo circoscritto al protocollo action/arguments con Result di righe Text o conteggio, prima colonna chiave univoca, massimo 100 righe e 6 colonne. Non è un sistema RPC generale né uno schema wire inferito. Il percorso custom rimane disponibile; i tre JSON di progetto e il codice PHP server restano. Test candidato di riuso con inventario simulato, metadati negativi e Chromium reale."
+  ]},
   Section: {id: "next", heading: "Roadmap", blocks: [
     Paragraph: "Consolidare i consumer Storage, misurare la compatibilità e i costi del codice emesso. Poi Number, Date, Collections, JSON e HTTP, secondo esigenze reali. Nessun nuovo builtin per operazioni esprimibili con funzioni Mira."
   ]}

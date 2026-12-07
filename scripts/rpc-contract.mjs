@@ -24,6 +24,12 @@ function ast(compiler,source){
   if(!result.ok)fail(result.message);
   return JSON.parse(result.output).definitions;
 }
+export function readLiteralDeclaration(compiler,source,name){
+  const defs=ast(compiler,source);
+  if(defs.length!==1||defs[0].kind!=='Value'||defs[0].name!==name)
+    fail('expected only '+name+' = literal');
+  return literal(defs[0].body);
+}
 function shape(value,keys){
   return value && typeof value==='object'&&!Array.isArray(value)&&
     Object.keys(value).length===keys.length&&keys.every(k=>has(value,k));

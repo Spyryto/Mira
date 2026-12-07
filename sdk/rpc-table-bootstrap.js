@@ -2,16 +2,19 @@
   'use strict';
   const report=e=>{document.getElementById('error').textContent=String(e?.message??e);};
   const renderer=MiraUiHost.createUiHost(document,document.getElementById('mount'),report);
-  const remote=MiraEffects.rpcServices('./rpc.php',MiraRpcBindings,10000,MiraRpcTypes).lessons;
-  const widths={students:2,lessons:4,totals:5};
-  const codes=new Set(['invalid_statement','invalid_parameters','invalid_result','database_failure']);
-  async function lessons(payload,signal){
+  const config=MiraRpcTableConfig;
+  const remote=MiraEffects.rpcServices('./rpc.php',MiraRpcBindings,10000,MiraRpcTypes)[config.capability];
+  const widths=Object.fromEntries(config.reads.map(r=>[r.action,r.columns]));
+  const writes=new Set(config.writes);
+  const codes=new Set(config.errors);
+  async function execute(payload,signal){
+    if(!Object.hasOwn(widths,payload.action)&&!writes.has(payload.action))throw Error('Azione RPC non registrata');
     const value=await remote(payload,signal);
     if(value?.tag==='Err'&&codes.has(value.code))return {ok:false,rows:[],status:value.code};
     if(value?.tag!=='Ok')throw Error('Risposta RPC non valida');
     if(Object.hasOwn(widths,payload.action)){
       const rows=value.value;
-      if(!Array.isArray(rows)||rows.length>100)throw Error('Risultati non validi o oltre 100 righe');
+      if(!Array.isArray(rows)||rows.length>config.maxRows)throw Error('Risultati non validi o oltre '+config.maxRows+' righe');
       const keys=new Set();
       const normalized=rows.map(cells=>{
         if(!Array.isArray(cells)||cells.length!==widths[payload.action]||
@@ -33,12 +36,12 @@
   try{
     MiraRpcClientProgram(Object.freeze({
       start(spec){
-        app=MiraEffects.createApp(renderer,{...spec,update:(model,msg)=>spec.update(model,message(msg))},{lessons},report);
+        app=MiraEffects.createApp(renderer,{...spec,update:(model,msg)=>spec.update(model,message(msg))},{[config.capability]:execute},report);
         return true;
       },
       send
     }));
-    send({action:'totals',arguments:[]});
+    send({action:config.initial,arguments:[]});
   }catch(e){report(e);}
   window.addEventListener('pagehide',e=>{if(!e.persisted)app?.stop();});
 })();

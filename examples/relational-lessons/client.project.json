@@ -2,7 +2,7 @@
   "format": 1,
   "entry": "Client.mira",
   "hosts": [
-    "client-host.json"
+    "../../sdk/rpc-table-host.json"
   ],
   "targets": {
     "js": {}

@@ -1,0 +1,13 @@
+protocol = {
+  title: "Registro relazionale",
+  capability: "lessons",
+  initial: "totals",
+  reads: [
+    {action: "students", columns: 2},
+    {action: "lessons", columns: 4},
+    {action: "totals", columns: 5}
+  ],
+  writes: ["student", "lesson", "enroll", "pay", "remove-lesson", "remove-student"],
+  errors: ["invalid_statement", "invalid_parameters", "invalid_result", "database_failure"],
+  maxRows: 100
+};
