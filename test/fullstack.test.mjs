@@ -1350,6 +1350,7 @@ test('parameterized reads are valid in the table profile but cannot import the p
     edit('App.mira','movements: {| query rows: "movements", with: []}','movements: {item | query rows: "movements", with: [item]}');
     edit('Statements.mira','name: "movements", mode: "query", arity: 0','name: "movements", mode: "query", arity: 1');
     edit('Statements.mira','JOIN items i ON i.code=m.item_code ORDER BY m.code','JOIN items i ON i.code=m.item_code WHERE m.item_code=? ORDER BY m.code');
+    edit('Client.mira','send (rpc command movements)','send (rpc command movements: (model ~ item))');
     const manifest=join(app,'Project.mira');
     const server=buildProject(compiler,loadProjectConfig(app,readApplicationProject(compiler,manifest).project));
     const contract=compileTableProtocol(compiler,read('Protocol.mira'),{stock:'stock.command'},server);
