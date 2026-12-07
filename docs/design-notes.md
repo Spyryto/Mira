@@ -877,3 +877,33 @@ conversione runtime nuova. È un incremento circoscritto, non una
 generalizzazione del subtyping o del sistema dei vincoli. I dettagli,
 gli esempi positivi/negativi, i limiti e le prove CI sono nel
 [manuale del type checker](type-checker.md#compatibilita-numerica-pr258).
+
+## Audit iniziale di utilizzabilità (7 dicembre 2026)
+
+Baseline sorgente main: `145aaf9719adf94d846e70ef63a17893d040a36b`, package 0.108. La PR documentale #339 (head `04f7a38a9e02a0d0172e7bd26e55f91fa878fd14`) ha quattro workflow verdi: [full-stack](https://github.com/Spyryto/Mira/actions/runs/47821942501), [compiler](https://github.com/Spyryto/Mira/actions/runs/47821942535), [Studio](https://github.com/Spyryto/Mira/actions/runs/47821942764), [SDK](https://github.com/Spyryto/Mira/actions/runs/47821942858). È evidenza del codice invariato della PR documentale, non una nuova esecuzione indipendente sullo SHA main. La pila Soil #313–#338 resta esclusa. Audit del sorgente, dei test e delle istruzioni; non certificazione di un nuovo progetto costruito da zero o di un servizio produttivo.
+
+| Area | Evidenza disponibile | Lacuna / priorità |
+|---|---|---|
+| GUI locale | Registro 0.34 compilato JS/PHP; adapter e controlli GUI testati separatamente; istruzioni in studio.md; Lesson Import provato in browser con localStorage | Mancava nella suite fullstack il ciclo browser del registro locale; questa candidata lo aggiunge (CI ancora necessaria). Il registro usa manifest render non checked e persistenza specifica dell'app; backup/sync non supportati |
+| Full-stack | test/fullstack.test.mjs: Chromium reale, PHP, SQLite, quote RPC, aggiunta, lettura, ore, pagamento, rimozione, riavvio, errore rete, conflitto 409 e input invalidi | Snapshot JSON in una riga SQLite, non libreria DB relazionale; build dedicata al registro, compilazione client/server ordinaria non checked; autenticazione e deployment pubblico assenti |
+| Network-aware | effects.test.mjs: commit prima del lancio, staleness, stop/remount, RPC e HTTP loopback, limiti e abort; ui-host.test.mjs monta demo compilata | Demo GUI usa timer simulato; import lezione usa HTTP reale ma non prova da solo il ciclo completo concorrenza/cancellazione. Unire in una sentinella reale senza duplicare scheduler; HTTP testuale GET a URL fidato, PHP sincrono |
+| Studio / Doc | test/studio.test.mjs, UI host e workflow Studio con browser, editor, diagnostica, Doc offline, Windows | Percorso unico da progetto nuovo a build/deploy non ancora provato; riferimento API generato da contratti e costruttori, non guida completa di assemblaggio |
+| Libreria e tooling | build:project checked con provider target e decoder opzionale; API Soil Text, Date, Storage, JSON, HTTP, GUI; README dei provider | build:project emette programmi/manifest, non assembla tutti gli adapter o una app full-stack; DB e remoting non hanno ancora un percorso riusabile equivalente al pilota completo |
+
+### Riproduzione
+
+Dal root, Haxe 4.3.7, Node >=22, PHP 8.3 con PDO SQLite, Chromium per il test browser (CHROME_BIN opzionale).
+
+- `npm run test:fullstack`: test browser e backend reali. `npm run build:fullstack` e `php -S 127.0.0.1:8080 -t dist/fullstack/public`: percorso locale del registro; servire solo public. Non usare dati personali.
+- `npm run build:studio` e `php -S 127.0.0.1:8081 -t dist/studio`: aprire persistent-ledger.html, effects-demo.html, lesson-import.html e la home Studio. I test statici si eseguono con `node --test test/studio.test.mjs test/ui-host.test.mjs` dopo la build.
+- `npm run build` e `node --test test/effects.test.mjs`: confini HTTP/RPC e lifecycle; `npm run build:project -- examples/soil-storage/mira.project.json dist/soil-storage`: progetto checked con provider, non un bundle eseguibile autonomo senza host.
+- [Studio e registro](studio.md), [interop](browser-interop.md), [moduli e build](module-design.md), [Core Library](core-library.md), [riferimento](reference/README.md).
+
+### Priorità risultanti
+
+1. Consolidare le sentinelle già presenti: test reale del registro locale, poi percorso network-aware con HTTP reale e lifecycle.
+2. Rendere riproducibile la creazione di una piccola app checked full-stack partendo da un progetto nuovo; estrarre il minimo contratto DB riusabile (SQLite nativo, query parametrizzate, errori, transazioni dove necessarie), documentare remoting e adapter. Verificare prima i limiti del pilota, non introdurre ORM o package manager per principio.
+3. Un percorso di avvio in Mira Docs con manifest, codice, host necessari, build, esecuzione e limiti dei target; verificare il percorso come test di accettazione. Separare sviluppo locale e distribuzione produttiva.
+4. Rivalutare gli approfondimenti del linguaggio (effect system compreso) a partire dai problemi incontrati. Non subordinare le sentinelle al completamento di Soil.
+
+Il nuovo test locale deve verificare CRUD di esempio, persistenza dopo reload, input vuoto e conservazione dell'archivio corrotto in Chromium reale. Non modifica il runtime, non prova multi-tab, backup o guasti del dispositivo; non sostituisce le verifiche di accessibilità, browser mobile o offline. Lo stato della candidata è in CI, non ancora una nuova baseline integrata.
