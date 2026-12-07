@@ -1,6 +1,6 @@
 # Inventario — seconda applicazione Mira-first
 
-Sette file sorgente (sei Mira, uno SQL), nessun PHP, JavaScript, JSON o HTML applicativo. Usa il profilo sqlite-rpc-table già esistente, senza modifiche a compilatore, SDK, runtime o assembler. Il client riusa lo schema di stato/transizione del registro relazionale adattandolo alle proprie azioni: questa parte è ancora codice Mira scritto per l'app, non una libreria MVU condivisa.
+Sette file sorgente (sei Mira, uno SQL), nessun PHP, JavaScript, JSON o HTML applicativo. Usa il profilo sqlite-rpc-table. Il client importa sdk/rpc-table-transition.mira, fornito dall'assembler del profilo: transizione pura comune al registro, con servizio e predicato di lettura espliciti. Model e View restano specifici. Nessuna modifica a compilatore, ABI, wire o runtime.
 
 ## Avvio dal root del repository
 
@@ -23,6 +23,6 @@ php dist/inventory/private/run.php dist/inventory/private/inventory.sqlite items
 
 Atteso: {"tag":"Ok","value":[["guitar","Chitarra","7"]]}. La vista movimenti mostra codice, articolo, nome e delta. Il codice articolo del form è usato anche per il movimento. Identificativi unici; delta intero con segno e diverso da zero, giacenza 0–1000000. Il movimento viene inserito prima dell'aggiornamento della giacenza, dentro la stessa transazione SDK. Se lo scarico renderebbe negativa la giacenza, il CHECK fallisce e l'inserimento viene annullato; un tentativo fallito può riutilizzare il codice movimento. La tabella STRICT valida i numeri prima di sommarli; parametri testuali al confine, proiezioni numeriche esplicite a Text. Non è un sistema gestionale produttivo: nessuna autenticazione, rettifica/cancellazione dei movimenti, gestione prezzi, paginazione o migrazione automatica; limite UI 100 righe, errori generici database_failure. SQL e schema sono sorgenti fidate.
 
-Verificato nella PR #350 (5/5 workflow verdi): stesso assembler per entrambe le applicazioni; confronto degli asset SDK riusati, Chromium reale, RPC, SQLite, CLI, carico/scarico, rollback per giacenza negativa, delta non intero, ID duplicato, articolo mancante e persistenza dopo reload. Screenshot inventory.png nel report full-stack. Nessuna nuova API di libreria. La duplicazione del pattern di transizione Mira, delle dichiarazioni di azione e dei tipi testuali è un'osservazione per il backlog, non un requisito per completare questa prova.
+Verificato nella PR #350 (5/5 workflow verdi): stesso assembler per entrambe le applicazioni; confronto degli asset SDK riusati, Chromium reale, RPC, SQLite, CLI, carico/scarico, rollback per giacenza negativa, delta non intero, ID duplicato, articolo mancante e persistenza dopo reload. Screenshot inventory.png nel report full-stack. Nessuna nuova API di libreria. La PR #350 precede l'estrazione della transizione comune; le dichiarazioni di azione e i tipi testuali rimangono un'osservazione per il backlog.
 
 La guida progressiva è in Mira Docs, sezione Applicazioni, generata da docs/mira-doc/application-guide.mira. La pagina pubblica i sette sorgenti esatti e si consulta offline; la prova full-stack assembla a partire da quella copia.
