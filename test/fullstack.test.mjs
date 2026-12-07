@@ -227,6 +227,40 @@ test('full-stack ledger: actual Chromium, compiled Mira JS/PHP and SQLite', {tim
     const lessonScreenshot=await cdp.call('Page.captureScreenshot',{format:'png'});
     writeFileSync(join(report,'lesson-import.png'),Buffer.from(lessonScreenshot.data,'base64'));
 
+    // Local GUI sentinel: compiled Mira, actual browser storage, reload,
+    // rejection of invalid input and preservation of unreadable archives.
+    await cdp.call('Page.navigate',{url:studioOrigin+'/persistent-ledger.html'});
+    const localStatus=()=>js('document.getElementById("storage-status")?.textContent ?? ""');
+    const waitLocal=value=>until(async()=> (await localStatus()).includes(value),value);
+    const localKey='mira:apps:lesson-ledger';
+    const archive=()=>js('localStorage.getItem('+JSON.stringify(localKey)+')');
+    const savedLocal=async()=>JSON.parse(await archive()).data;
+    await waitLocal('Nessun dato salvato');
+    await click('Aggiungi lezione');
+    assert.ok(!(await text()).includes('Saldato / non saldato'));
+    await fill('Ada');
+    await click('Aggiungi lezione');
+    await waitText('Ada');await waitLocal('Salvato su questo dispositivo');
+    await click('+1 ora');
+    await click('Saldato / non saldato');
+    assert.deepEqual(await savedLocal(),{draft:'','next id':2,lessons:[{id:1,student:'Ada',hours:2,paid:true}]});
+    await cdp.call('Page.reload');await waitLocal('Dati ripristinati');await waitText('Ada');
+    assert.match(await text(),/Compenso totale \(€\)\s+60/);
+    await click('Rimuovi');
+    assert.deepEqual(await savedLocal(),{draft:'','next id':2,lessons:[]});
+    await cdp.call('Page.reload');await waitLocal('Dati ripristinati');
+    assert.ok(!(await text()).includes('Ada'));
+    const broken='broken JSON sentinel';
+    await js('localStorage.setItem('+JSON.stringify(localKey)+','+JSON.stringify(broken)+')');
+    await cdp.call('Page.reload');await waitLocal('Archivio non leggibile');
+    await fill('Non sovrascrivere');
+    await click('Aggiungi lezione');
+    assert.equal(await archive(),broken);
+    await js('localStorage.removeItem('+JSON.stringify(localKey)+')');
+    await cdp.call('Page.reload');await waitLocal('Nessun dato salvato');
+    const localScreenshot=await cdp.call('Page.captureScreenshot',{format:'png'});
+    writeFileSync(join(report,'local-ledger.png'),Buffer.from(localScreenshot.data,'base64'));
+
     // Actual Chromium layout at a narrow viewport. Reducing its height
     // simulates the lost visual space, not an actual iOS software keyboard.
     await cdp.call('Emulation.setDeviceMetricsOverride',{width:390,height:780,deviceScaleFactor:1,mobile:true});
