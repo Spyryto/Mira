@@ -9,12 +9,7 @@
   },
   "client": {
     "project": "client.project.json",
-    "files": {
-      "index.html": "index.html",
-      "client.js": "client.js",
-      "ui-host.js": "../../studio/ui-host.js",
-      "styles.css": "../../studio/styles.css",
-      "persistent-ledger.css": "../../studio/persistent-ledger.css"
-    }
+    "profile": "rpc-table",
+    "protocol": "Client Protocol.mira"
   }
 }

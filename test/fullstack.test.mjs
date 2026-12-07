@@ -11,6 +11,7 @@ import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
 import {loadProject,buildProject} from '../scripts/project.mjs';
 import {assembleRpcProject} from '../scripts/build-rpc-project.mjs';
+import {readTableProtocol,tablePage} from '../scripts/rpc-table-profile.mjs';
 
 
 test('Mira RPC declaration generates both registries without evaluating source',()=>{
@@ -110,7 +111,7 @@ test('checked relational application is packaged as a reusable RPC project and c
   try{
     const manifest=resolve('examples/relational-lessons/rpc.project.json');
     const files=assembleRpcProject(context.MiraStudioCompiler,manifest,bundle);
-    assert.deepEqual(files.public.sort(),['client-program.js','client.js','effects.js','index.html','persistent-ledger.css','rpc-bindings.js','rpc.php','styles.css','typed-data.js','ui-host.js']);
+    assert.deepEqual(files.public.sort(),['client-program.js','effects.js','index.html','persistent-ledger.css','rpc-bindings.js','rpc-table-bootstrap.js','rpc-table-config.js','rpc.php','styles.css','typed-data.js','ui-host.js']);
     assert.throws(()=>assembleRpcProject(context.MiraStudioCompiler,manifest,bundle),/must not exist/);
     const p=await port(),origin='http://127.0.0.1:'+p;
     const url=origin+'/rpc.php';
@@ -152,6 +153,45 @@ test('checked relational application is packaged as a reusable RPC project and c
     assert.deepEqual(await call('remove-lesson','l2'),ok(1));
     assert.deepEqual(await call('totals'),ok([['ada','Ada 🎸','1','60','0']]));
   }finally{await stop(php);rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('RPC table profile is declarative, reusable and rejects invalid metadata',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const source='protocol = {title: "Inventario", capability: "stock", initial: "items", reads: [{action: "items", columns: 3}], writes: ["add"], errors: ["invalid_item"], maxRows: 20};';
+  const binding={stock:'stock.command'};
+  const p=readTableProtocol(compiler,source,binding);
+  assert.equal(p.title,'Inventario');assert.equal(p.initial,'items');assert.equal(p.reads[0].columns,3);
+  assert.throws(()=>readTableProtocol(compiler,source,{}),/invalid protocol/);
+  assert.throws(()=>readTableProtocol(compiler,source.replace('initial: "items"','initial: "add"'),binding),/initial action/);
+  assert.throws(()=>readTableProtocol(compiler,source.replace('writes: ["add"]','writes: ["items"]'),binding),/invalid write/);
+  assert.throws(()=>readTableProtocol(compiler,source.replace('columns: 3','columns: 7'),binding),/invalid read/);
+  assert.throws(()=>readTableProtocol(compiler,source.replace('maxRows: 20','maxRows: 101'),binding),/invalid protocol/);
+  assert.throws(()=>readTableProtocol(compiler,source.replace('maxRows: 20','maxRows: 10 + 10'),binding),/only literal data/);
+  assert.ok(tablePage('<script>bad</script>').includes('&lt;script&gt;bad&lt;/script&gt;'));
+  const calls=[], messages=[], errors=[];
+  let stopped=false,service,listener;
+  const fake={
+    MiraRpcTableConfig:JSON.parse(JSON.stringify(p)),MiraRpcBindings:binding,MiraRpcTypes:{},
+    document:{getElementById:()=>({set textContent(v){errors.push(v)}})},
+    MiraUiHost:{createUiHost:()=>({})},
+    MiraEffects:{
+      rpcServices:()=>({stock:async payload=>{calls.push(payload);return payload.action==='items'?{tag:'Ok',value:[['a','Chitarra','2']]}:{tag:'Ok',value:1}}}),
+      createApp(_renderer,spec,services){service=services.stock;return {dispatch(msg){spec.update({},msg);return true},stop(){stopped=true}}}
+    },
+    MiraRpcClientProgram(host){host.start({initial:{},view:()=>{},update:(_model,msg)=>messages.push(msg)});},
+    window:{addEventListener(_name,fn){listener=fn}}
+  };
+  runInNewContext(readFileSync('sdk/rpc-table-bootstrap.js','utf8'),fake);
+  assert.equal(messages[0].action,'items');assert.deepEqual(errors,[]);
+  listener({persisted:false});assert.equal(stopped,true);
+  return (async()=>{
+    assert.deepEqual(JSON.parse(JSON.stringify(await service({action:'items',arguments:[]},null))),{ok:true,rows:[{key:'items:a',cells:['a','Chitarra','2']}],status:''});
+    assert.equal((await service({action:'add',arguments:['a']},null)).status,'Operazione riuscita');
+    await assert.rejects(service({action:'unknown',arguments:[]},null),/non registrata/);
+    assert.equal(calls.length,2);
+  })();
 });
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));

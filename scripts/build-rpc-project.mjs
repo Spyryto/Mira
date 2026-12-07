@@ -3,7 +3,8 @@ import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {loadProject,buildProject} from './project.mjs';
-import {generateRpcContract} from './rpc-contract.mjs';
+import {generateRpcContract,readLiteralDeclaration} from './rpc-contract.mjs';
+import {readTableProtocol,tablePage} from './rpc-table-profile.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -43,14 +44,32 @@ export function assembleRpcProject(compiler,filename,destination){
   ]);
   if(Object.hasOwn(spec,'client')){
     const client=spec.client;
-    if(!object(client)||Object.keys(client).sort().join(',')!=='files,project'||
-       typeof client.project!=='string'||!client.project.trim()||!object(client.files))
+    const profile=client?.profile==='rpc-table';
+    if(!object(client)||Object.keys(client).sort().join(',')!==(profile?'profile,project,protocol':'files,project')||
+       typeof client.project!=='string'||!client.project.trim()||(!profile&&!object(client.files)))
       throw Error('Invalid RPC client descriptor');
     const project=loadProject(resolve(base,client.project));
     if(Object.keys(project.targets).join(',')!=='js')throw Error('RPC client project requires only JS target');
     const compiled=buildProject(compiler,project);
     pub.set('client-program.js','globalThis.MiraRpcClientProgram = function(__miraHost){\n'+compiled.js+'\n};\n');
-    for(const [name,path] of Object.entries(client.files)){
+    if(profile){
+      const declarations=readLiteralDeclaration(compiler,read(spec.services).toString('utf8'),'services');
+      const bindings=Object.fromEntries(declarations.map(s=>[s.capability,s.method]));
+      const protocol=readTableProtocol(compiler,read(client.protocol).toString('utf8'),bindings);
+      // Verify that the checked source uses the exact shared profile ABI.
+      const expected=JSON.parse(readFileSync(join(root,'sdk/rpc-table-host.json'),'utf8'));
+      const actual=JSON.parse(compiled.host);
+      const canonical=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+      for(const name of expected.callables)
+        if(!actual.callables.includes(name)||canonical(actual.types[name])!==canonical(expected.types[name]))
+          throw Error('RPC table profile host mismatch: '+name);
+      pub.set('index.html',tablePage(protocol.title));
+      pub.set('rpc-table-config.js','globalThis.MiraRpcTableConfig = '+JSON.stringify(protocol)+';\n');
+      pub.set('rpc-table-bootstrap.js',readFileSync(join(root,'sdk/rpc-table-bootstrap.js')));
+      for(const name of ['ui-host.js','styles.css','persistent-ledger.css'])
+        pub.set(name,readFileSync(join(root,'studio',name)));
+    }
+    for(const [name,path] of Object.entries(client.files??{})){
       if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]*\.(html|js|css)$/.test(name)||pub.has(name))
         throw Error('Invalid or reserved public output name '+name);
       pub.set(name,read(path));
