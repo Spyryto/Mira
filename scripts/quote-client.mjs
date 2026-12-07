@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {generateRpcClientModules} from './rpc-client-modules.mjs';
+import {commandRequirements} from './command-requirements.mjs';
 
 // Reuse compiler reports on both sides; no independently parsed type syntax.
 // The server's existing portable schema and integer policy remain authoritative.
@@ -20,10 +21,14 @@ export function buildQuoteClient(compiler,source,effectSource,contract){
   assert.deepEqual(request.parameters,[schema.parameters],'Quote request schema drift');
   assert.deepEqual(reply.parameters,[schema.result],'Quote reply schema drift');
   const output={};
+  let requirements;
   for(const target of ['js','php']){
-    const compiled=compiler.compile(source,target,null,false,modules,true,true);
+    const compiled=compiler.compile(source,target,null,true,modules,true,true);
     if(!compiled.ok)throw Error('Quote client '+target+': '+compiled.message);
+    const current=commandRequirements(compiled,commandTags);
+    if(requirements)assert.deepEqual(current,requirements,'Command requirements JS/PHP drift');
+    else requirements=current;
     output[target]=compiled.output;
   }
-  return {...output,modules,typesSource,generated,commandSource,commandTags};
+  return {...output,modules,typesSource,generated,commandSource,commandTags,requirements};
 }
