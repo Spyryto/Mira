@@ -1,5 +1,5 @@
 import {requirePortable} from './data-schema.mjs';
-import {readFileSync} from 'node:fs';
+import {textEmitter} from './text-emitter.mjs';
 
 // The native build boundary validates, escapes and interns the schema DAG.
 // The checked Mira emitter turns integer node identities into the source plan.
@@ -25,27 +25,9 @@ export function createJsonValidatorGraph(schema){
   return {root,nodes,'schema js':source,'schema php':phpKey(source)};
 }
 
-const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-export const emitterResultName='__miraModule_v_'+Buffer.from('Validator Emitter / result').toString('hex').toUpperCase();
-export function compileJsonValidatorEmitter(compiler,target='js'){
-  const source=read('scripts/json-validator-emitter.mira');
-  const modules=JSON.stringify({
-    'Services / Text':read('lib/text/Services/Text.mira'),
-    'Providers / Text Extern':read('lib/text/Providers/Text Extern.mira')
-  });
-  const result=compiler.compile(source,target,JSON.stringify({allowExterns:true}),false,modules,true,true,
-    JSON.stringify({'Services / Text':{provider:'Providers / Text Extern'}}));
-  if(!result.ok)throw Error('JSON validator emitter: '+result.message);
-  return result.output;
-}
-const emitters=new WeakMap();
+const emitter=textEmitter({path:'scripts/json-validator-emitter.mira',module:'Validator Emitter',label:'JSON validator emitter'});
+export const emitterResultName=emitter.resultName;
+export const compileJsonValidatorEmitter=emitter.compile;
 export function generateJsonValidator(schema,compiler){
-  const graph=createJsonValidatorGraph(schema);
-  let emit=emitters.get(compiler);
-  if(!emit){
-    const output=compileJsonValidatorEmitter(compiler);
-    emit=new Function(output+'\nreturn '+emitterResultName+'.render;')();
-    emitters.set(compiler,emit);
-  }
-  return emit(graph);
+  return emitter.render(compiler,createJsonValidatorGraph(schema));
 }
