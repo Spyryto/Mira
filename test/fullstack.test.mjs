@@ -10,7 +10,7 @@ import {performance} from 'node:perf_hooks';
 import {runInNewContext} from 'node:vm';
 import {generateRpcContract} from '../scripts/rpc-contract.mjs';
 import {buildQuoteClient} from '../scripts/quote-client.mjs';
-import {miraDataType} from '../scripts/data-schema.mjs';
+import {miraDataType,createDataTypeGraph,compileDataTypeEmitter,dataTypeEmitterResultName} from '../scripts/data-schema.mjs';
 import {generateRpcClientModules} from '../scripts/rpc-client-modules.mjs';
 import {commandRequirements} from '../scripts/command-requirements.mjs';
 import {selectCommandAdapters} from '../scripts/command-adapters.mjs';
@@ -107,9 +107,9 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   assert.equal(miraDataType({kind:'Record',tail:null,fields:[
     {name:'next id',type:{kind:'Number'}},
     {name:'items',type:{kind:'List',item:{kind:'Record',tail:null,fields:[{name:'paid',type:{kind:'Boolean'}},{name:'student',type:{kind:'Text'}}]}}}
-  ]}),'{next id: Number, items: [{paid: Boolean, student: Text}]}');
-  assert.throws(()=>miraDataType({kind:'Record',tail:null,fields:[{name:'x}; injected = 1; #',type:{kind:'Number'}}]}),/Unsupported Mira field name/);
-  assert.throws(()=>miraDataType({kind:'Function'}),/concrete data types/);
+  ]},compiler),'{next id: Number, items: [{paid: Boolean, student: Text}]}');
+  assert.throws(()=>miraDataType({kind:'Record',tail:null,fields:[{name:'x}; injected = 1; #',type:{kind:'Number'}}]},compiler),/Unsupported Mira field name/);
+  assert.throws(()=>miraDataType({kind:'Function'},compiler),/concrete data types/);
 
   const php=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+'\n$p=$'+name+';echo json_encode([$p["request"](["hours"=>2]),$p["total"](["hours"=>2,"total"=>60]),$p["defaultRequest"](),$p["success"](["hours"=>2,"total"=>60]),$p["failure"]("offline")],JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
   assert.equal(php.status,0,php.stderr);assert.deepEqual(JSON.parse(php.stdout),[...expected,expected[0],completed,failed]);
@@ -1405,4 +1405,32 @@ test('generated table commands have checked names, arities and Text parameters',
   }
   const changed=tableCommandSource({arities:{renamed:2}});
   assert.equal(compiler.compile(pre+'rpc command register: "c", with: "n";','js',null,false,JSON.stringify({'sdk/rpc-table-commands.mira':changed}),true).ok,false);
+});
+
+test('checked Mira type emitter preserves source formatting and rejects invalid wire schemas',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const number={kind:'Number'},text={kind:'Text'},bool={kind:'Boolean'};
+  const list=item=>({kind:'List',item});
+  const record=fields=>({kind:'Record',tail:null,fields});
+  const nested=record([{name:'next id',type:number},{name:'items',type:list(record([{name:'paid',type:bool},{name:'student',type:text}]))}]);
+  let deep=number;for(let i=0;i<30;i++)deep=list(deep);
+  const cases=[[number,'Number'],[text,'Text'],[bool,'Boolean'],[list(list(text)),'[[Text]]'],[nested,'{next id: Number, items: [{paid: Boolean, student: Text}]}'],[deep,'['.repeat(30)+'Number'+']'.repeat(30)]];
+  const php=compileDataTypeEmitter(compiler,'php');
+  for(const [schema,expected] of cases){
+    assert.equal(miraDataType(schema,compiler),expected);
+    const graph=createDataTypeGraph(schema);
+    const encoded=Buffer.from(JSON.stringify(graph)).toString('base64');
+    const run=spawnSync('php',['-r',php.replace(/^<\?php/,'')+'\n$g=json_decode(base64_decode("'+encoded+'"),true,512,JSON_THROW_ON_ERROR);echo $'+dataTypeEmitterResultName+'["render"]($g);'],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    assert.equal(run.stdout,expected);
+  }
+  for(const [schema,error] of [
+    [list(deep),/wire depth/],[record([]),/nonempty closed records/],
+    [{...nested,tail:{}},/nonempty closed records/],
+    [record([{name:'value',type:number,optional:true}]),/Optional record fields/],
+    [record([{name:'123',type:text}]),/nonportable record key/],
+    [record([{name:'x}; injected = 1; #',type:text}]),/Unsupported Mira field name/],
+    [{kind:'Function'},/concrete data types/]
+  ])assert.throws(()=>miraDataType(schema,compiler),error);
 });

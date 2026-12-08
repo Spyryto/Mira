@@ -14,8 +14,8 @@ export function generateRpcClientModules(compiler,contract,effectSource,addition
     const module='Services / '+title+' Types', params=title+' Parameters', reply=title+' Reply';
     const selector='rpc '+capability+' request:', command='rpc '+capability+' command';
     const source='module '+module+';\ninterface\n'+
-      params+' := '+miraDataType(schema.parameters)+';\n'+
-      reply+' := '+miraDataType(schema.result)+';\n'+
+      params+' := '+miraDataType(schema.parameters,compiler)+';\n'+
+      reply+' := '+miraDataType(schema.result,compiler)+';\n'+
       selector+' with: :: (Number, '+params+') -> Effect ('+params+');\n'+
       command+' (Message): with: on success: on failure: :: (Number, '+params+', ('+reply+') -> Message, (Text) -> Message) -> Reply Command ('+params+', '+reply+', Message);\n'+
       'import Data / Effects { Effect; Reply Command; };\nimplementation\n'+

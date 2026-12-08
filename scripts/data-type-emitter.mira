@@ -1,0 +1,31 @@
+module Data Type Emitter;
+interface
+result;
+import Services / Text { join text: with: ; };
+implementation
+# Closed build-only input. The adapter checks names, wire types and depth.
+Type Field := {name: Text, child: Integer};
+Type Node := {kind: Text, fields: [Type Field], child: Integer};
+Type Graph := {root: Integer, nodes: [Type Node]};
+
+# Validated postorder indices only. Native access, not a dynamic type registry.
+node at: nodes ([Type Node]), index: index (Integer) -> Type Node = extern {
+  JS expression: """nodes[index]""",
+  PHP expression: """$nodes[$index]"""
+};
+
+cat: parts ([Text]) -> Text = join text: parts, with: "";
+
+render node: node (Type Node), in: nodes ([Type Node]) -> Text =
+  if ((node ~ kind) == "List") then
+    (cat: ["[", (render node: (node at: nodes, index: (node ~ child)), in: nodes), "]"])
+  else (if ((node ~ kind) == "Record") then
+    (cat: ["{", (join text: (collect: (node ~ fields), with: {field |
+      cat: [field ~ name, ": ", (render node: (node at: nodes, index: (field ~ child)), in: nodes)]
+    }), with: ", "), "}"])
+  else (node ~ kind));
+
+render graph: graph (Type Graph) -> Text =
+  render node: (node at: (graph ~ nodes), index: (graph ~ root)), in: (graph ~ nodes);
+
+result = {render: {graph | render graph: graph}};
