@@ -21,12 +21,12 @@ variant: entry (Command Entry), single: single (Boolean) -> Text =
   if single then (cat: ["{tag: Text, value: ", (reply type: entry), "}"])
   else (cat: [entry ~ tag, " (", (reply type: entry), ")"]);
 
-implementation line: entry (Command Entry), single: single (Boolean) -> Text =
+render packer: entry (Command Entry), single: single (Boolean) -> Text =
   cat: ["pack ", entry ~ capability, " command: command = ",
     (if single then (cat: ["{tag: \"", entry ~ tag, "\", value: command}"])
       else (cat: [entry ~ tag, ": command"])), ";"];
 
-import line: item (Command Import) -> Text =
+render import: item (Command Import) -> Text =
   cat: ["import ", item ~ module name, " { ",
     (join text: (collect: (item ~ names), with: {name | cat: [name, ";"]}), with: " "), " };"];
 
@@ -37,10 +37,10 @@ render plan: plan (Command Plan) -> Text = () >> {|
     (lines: ["module Services / Rpc Commands;", "interface", "Cmd (Message);",
       (lines: (collect: entries, with: (declaration: _))),
       "import Data / Effects { Reply Command; };",
-      (lines: (collect: (plan ~ imports), with: (import line: _))),
+      (lines: (collect: (plan ~ imports), with: (render import: _))),
       "implementation",
       (cat: ["Cmd (Message) :: ", (join text: (collect: entries, with: {entry | variant: entry, single: single}), with: " | "), ";"]),
-      (lines: (collect: entries, with: {entry | implementation line: entry, single: single})),
+      (lines: (collect: entries, with: {entry | render packer: entry, single: single})),
       ""])
 };
 
