@@ -13,7 +13,7 @@ document ([Doc Block]) = [
     ], note: "Fonte Mira obbligatoria, portabilità progressiva. Il flusso non impone una gerarchia di import.", source: "AGENTS.md; docs/core-library.md."}
   ]},
   Section: {id: "compiler-api", heading: "Mira Compiler API — C1.1", blocks: [
-    Paragraph: "Primo incremento candidato: contratto lessicale Mira, provider bootstrap Haxe via un extern diretto, risultato nominale condiviso Result. Il lexer reale restituisce token e diagnostica a record senza serializzazione JSON.",
+    Paragraph: "Primo incremento verificato con CI 5/5: contratto lessicale Mira, provider bootstrap Haxe via un extern diretto, risultato nominale condiviso Result. Il lexer reale restituisce token e diagnostica a record senza serializzazione JSON.",
     Code: "tokenize: :: (Text) -> Result ([Compiler Token], Lexer Diagnostic);",
     FlowBlock: {caption: "Primo consumer Mira", steps: [
       {label: "App.mira", detail: "Match su Result e proiezione dei kind con collect."},
@@ -21,7 +21,18 @@ document ([Doc Block]) = [
       {label: "Providers / Haxe Lexer", detail: "Una chiamata nativa; conversione del risultato in Mira."},
       {label: "Lexer Haxe reale", detail: "Confine temporaneo, nessun parser duplicato."}
     ], note: "JS fidato con bridge caricato. PHP non supportato dal provider; nessuna API AST bidirezionale ancora.", source: "lib/compiler/README.md; examples/compiler-api/App.mira."},
-    Paragraph: "Coordinate UTF-16 a base uno, token End incluso, primo errore lessicale strutturato. Test differenziali e fixture Mira indipendenti; misure end-to-end da verificare in CI. Il bridge Haxe residuo è debito della fase bootstrap, non fonte definitiva."
+    Paragraph: "Coordinate UTF-16 a base uno, token End incluso, primo errore lessicale strutturato. Test differenziali e fixture Mira indipendenti; campione CI run 48167137360: 0,165 ms legacy JSON contro 0,068 ms Mira record per chiamata, 2704 byte JS emessi. Non è una misura isolata del confine. Il bridge Haxe residuo è debito della fase bootstrap, non fonte definitiva."
+  ]},
+  Section: {id: "compiler-ast", heading: "Mira AST Toolkit — C2.1", blocks: [
+    Paragraph: "Modello costruttivo candidato: 12 alternative ricorsive in Compiler / Expression, senza nuovo codice host. Numero rappresentato dal lessico Text originale, applicazione nullaria distinta da quella unaria.",
+    Code: "Compiler Expression :: AstName (Text) | AstNumeric (Text) | AstBinary ({symbol: Text, left: Compiler Expression, right: Compiler Expression}) | ...;",
+    TableBlock: {caption: "Operazioni scritte in Mira", headers: ["Operazione", "Contratto"], rows: [
+      ["expression children:", "Figli immediati in ordine strutturale"],
+      ["map expression children:with:", "Ricostruzione di un solo livello"],
+      ["fold expression:with:from:", "Accumulo generico preorder"],
+      ["rewrite expression:with:", "Riscrittura postorder, una visita per occorrenza"]
+    ]},
+    Paragraph: "La firma illustrativa sopra mostra solo tre alternative. Fixture Mira su JS/PHP, CI da verificare. Mancano ancora accesso al parser reale, alternative rimanenti, origini, tipi e simboli: non è un AST pronto per la pipeline. Nessuna riscrittura di produzione."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

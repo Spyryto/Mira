@@ -274,3 +274,43 @@ test('Compiler API C1: checked Mira consumer uses the real lexer without a JSON 
   };
   t.diagnostic(JSON.stringify({scope:'100 lines, ms/call, exploratory; legacy JSON versus typed record result', legacy:measure(s=>ctx.MiraStudioCompiler.tokens(s)), mira:measure(program.scan), emittedBytes:Buffer.byteLength(d.js)}));
 });
+
+test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder rewrite on JS/PHP', () => {
+  // Host code only loads/compiles/runs and checks independent golden values.
+  const source = readFileSync(resolve(root, 'test/fixtures/compiler-ast.mira'), 'utf8');
+  const model = readFileSync(resolve(root, 'lib/compiler/Compiler/Expression.mira'), 'utf8');
+  const modules = JSON.stringify({'Compiler / Expression': model});
+  const name = '__miraModule_v_417070202F20726573756C74';
+  const js = bridge.compile(source, 'js', '{}', false, modules, true, true);
+  assert.equal(js.ok, true, js.message);
+  const php = bridge.compile(source, 'php', '{}', false, modules, true, true);
+  assert.equal(php.ok, true, php.message);
+  for (const out of [js,php]) assert.doesNotMatch(out.output, /__miraHost|MiraStudioCompiler|JSON\.parse/);
+  const actual = JSON.parse(JSON.stringify(runInNewContext(js.output + '\n' + name, {})));
+  const native = spawnSync('php', ['-r', php.output.replace(/^<\?php/, '') + '\necho json_encode($' + name + ', JSON_THROW_ON_ERROR);'], {encoding:'utf8'});
+  assert.equal(native.status, 0, native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout), actual);
+  assert.deepEqual(actual.checks, [true,true,true,true]);
+  assert.deepEqual(actual.identity, actual.original);
+  assert.deepEqual(actual.originalTrace, [2,3,0,2,1,2,2,1,0,0,0,0,1,0,0]);
+  assert.equal(actual.originalCount, 15);
+  assert.equal(actual.rewrittenCount, 30);
+  // Golden shape on a specific one-layer rewrite: non-child data stays exact.
+  assert.deepEqual(actual.immediate, {
+    tag:'AstBinary', value:{symbol:'*',
+      left:{tag:'AstSequence',value:[{tag:'AstFieldGet',value:{record:{tag:'AstName',value:'lesson'},key:'hours'}}]},
+      right:{tag:'AstSequence',value:[{tag:'AstNumeric',value:'2.50'}]}
+    }
+  });
+  assert.equal(actual.rewritten.tag, 'AstSequence');
+  assert.equal(actual.rewritten.value[0].tag, 'AstSequence');
+  // Recursive nominal types and callback result types must not be bypassed.
+  for (const extra of [
+    'bad = AstBinary: {symbol:"+",left:1,right:number node};',
+    'bad = rewrite expression: tree, with: {node | 1};',
+    'bad = match: tree {astName: {x | x}};'
+  ]) {
+    const invalid = bridge.compile(source + '\n' + extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok, false, extra);
+  }
+});
