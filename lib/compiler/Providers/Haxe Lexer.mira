@@ -1,0 +1,17 @@
+module Providers / Haxe Lexer;
+implements Compiler / Lexer;
+
+implementation
+import Compiler / Lexical Data { Compiler Token; Lexer Diagnostic; };
+import Data / Outcome { Result; Ok: ; Err: ; };
+
+# Private bootstrap boundary: exactly one lexical diagnostic or a token list.
+# This is a trusted JS-only binding, not a second implementation of the lexer.
+native lex records: source (Text) -> {tokens: [Compiler Token], errors: [Lexer Diagnostic]} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.lexRecords(source)"""
+};
+
+tokenize: source = () >> {|
+  batch = native lex records: source;
+  fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ tokens))
+};

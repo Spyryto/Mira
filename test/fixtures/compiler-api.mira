@@ -1,0 +1,31 @@
+module App;
+interface
+result;
+import Compiler / Lexer { tokenize: ; };
+implementation
+
+# Independent fixture expectations, expressed in Mira rather than the host.
+expected first word: source = match: (tokenize: source) {
+  ok: {tokens | any: tokens, satisfies: {token |
+    (token ~ kind == "Word") AND (token ~ value == "x") AND
+    (token ~ line == 2) AND (token ~ column == 1) AND
+    (token ~ endLine == 2) AND (token ~ endColumn == 2)}},
+  err: {issue | false}
+};
+expected empty: source = match: (tokenize: source) {
+  ok: {tokens | ((length of: tokens) == 1) AND
+    (all: tokens, satisfy: {token | (token ~ kind == "End") AND
+      (token ~ line == 1) AND (token ~ column == 1)})},
+  err: {issue | false}
+};
+expected bad: source = match: (tokenize: source) {
+  ok: {tokens | false},
+  err: {issue | (issue ~ code == "source_error") AND
+    (issue ~ line == 2) AND (issue ~ column == 1)}
+};
+
+result = [
+  (expected first word: "# comment\nx = 42;"),
+  (expected empty: ""),
+  (expected bad: "# comment\n@")
+];
