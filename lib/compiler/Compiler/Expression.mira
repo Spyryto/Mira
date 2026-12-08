@@ -61,7 +61,7 @@ map expression children: root (Compiler Expression), with: transform ((Compiler 
 # Preorder fold. A unary record callback is explicit: >> is unary.
 fold expression (T): root (Compiler Expression), with: visit (({state: T, node: Compiler Expression}) -> T), from: seed (T) -> T =
   fold: (expression children: root),
-    with: {state (T), child (Compiler Expression) | fold expression: child, with: visit, from: state},
+    with: {state, child | fold expression: child, with: visit, from: state},
     from: ({state: seed, node: root} >> visit);
 
 # Postorder rewrite. The callback sees rewritten children, once per original
