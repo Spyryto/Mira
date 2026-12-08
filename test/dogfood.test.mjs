@@ -218,3 +218,59 @@ test('both host manifests and inspector remain offline-cacheable', () => {
     assert.ok(readFileSync(resolve(studio, name)).length > 0, name);
   }
 });
+
+test('Compiler API C1: checked Mira consumer uses the real lexer without a JSON round trip', async t => {
+  // Existing JS test runner is the temporary executable/ABI comparison harness.
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const project = loadProject(resolve(root, 'examples/compiler-api/mira.project.json'));
+  const d = buildProject(bridge, project);
+  assert.equal(d.php, undefined);
+  assert.match(d.js, /MiraStudioCompiler\.lexRecords/);
+  assert.doesNotMatch(d.js, /__miraHost|JSON\.parse/);
+  const name = '__miraModule_v_417070202F20726573756C74';
+  // A fresh realm contains the actual Haxe-built compiler and Mira-built program.
+  const ctx = {};
+  runInNewContext(readFileSync(resolve(studio, 'compiler.js'), 'utf8'), ctx);
+  const program = runInNewContext(d.js + '\n' + name, ctx);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(program.example), ['Word', 'Symbol', 'Number', 'Symbol', 'End']);
+  for (const source of ['', '# comment\nx = 42;', 'x = "Caffè 🎸";', 'a = """one\ntwo""";', 'x >= 2 AND y != 3;']) {
+    const reference = bridge.tokens(source);
+    assert.equal(reference.ok, true, reference.message);
+    const actual = plain(program.scan(source));
+    assert.equal(actual.tag, 'Ok');
+    assert.deepEqual(actual.value.map(({kind,value,line,column}) => ({kind,value,line,column})), JSON.parse(reference.output));
+    assert.deepEqual(plain(program.kinds(source)), actual.value.map(token => token.kind));
+    for (const token of actual.value) {
+      assert.ok(Number.isInteger(token.endLine) && Number.isInteger(token.endColumn));
+      assert.ok(token.endLine > token.line || (token.endLine === token.line && token.endColumn >= token.column));
+    }
+  }
+  for (const source of ['# comment\n@', 'x = "unterminated', 'x = """unterminated', 'x = "\\q";']) {
+    const reference = bridge.tokens(source);
+    const actual = plain(program.scan(source));
+    assert.equal(reference.ok, false);
+    assert.equal(actual.tag, 'Err');
+    const {code,message,line,column,endLine,endColumn} = reference.diagnostic;
+    assert.deepEqual(actual.value, {code,message,line,column,endLine,endColumn});
+  }
+  const fixture = readFileSync(resolve(root, 'test/fixtures/compiler-api.mira'), 'utf8');
+  const checked = bridge.compile(fixture, 'js', d.host, false, d.modules, true, true, d.jsBindings);
+  assert.equal(checked.ok, true, checked.message);
+  const fixtureCtx = {};
+  runInNewContext(readFileSync(resolve(studio, 'compiler.js'), 'utf8'), fixtureCtx);
+  assert.deepEqual(plain(runInNewContext(checked.output + '\n' + name, fixtureCtx)), [true,true,true]);
+  assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
+  assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  const invalid = project.source + '\nbad = tokenize: 12;';
+  assert.equal(bridge.compile(invalid,'js',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  // Exploratory end-to-end timings, not a regression gate or isolated boundary cost.
+  const sample = 'x = 42;\n'.repeat(100);
+  const measure = fn => {
+    for(let i=0;i<20;i++)fn(sample);
+    const start=process.hrtime.bigint();
+    for(let i=0;i<100;i++)fn(sample);
+    return Number(process.hrtime.bigint()-start)/100/1e6;
+  };
+  t.diagnostic(JSON.stringify({scope:'100 lines, ms/call, exploratory; legacy JSON versus typed record result', legacy:measure(s=>ctx.MiraStudioCompiler.tokens(s)), mira:measure(program.scan), emittedBytes:Buffer.byteLength(d.js)}));
+});

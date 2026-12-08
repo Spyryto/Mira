@@ -38,7 +38,7 @@ COMP-04 [R, discussioni Go] — Eventuale backend Go con casi concreti, definire
 
 COMP-05 [R, discussioni PHX-VM] — Possibile backend sperimentale Mira → IR/bytecode PHX-VM, non frontend ufficiale. Funzioni statiche/interi prima, closure/sezioni/pipeline dinamiche e CALL_INDIRECT o specializzazione dopo; parità semantica con JS/PHP. Decisione non presa.
 
-COMP-06 [R, 0.1/Atlas] — Dogfooding più profondo del compilatore in Mira, eventuale self-hosting. Nessuna esigenza di riscrivere lexer/parser oggi; riusare Haxe e trasformazioni Mira dove concretamente utili.
+COMP-06 [A, decisione 8 dicembre 2026; già R in 0.1/Atlas] — Self-hosting completo e fonte Mira obbligatoria per il codice di progetto. Prima tappa C1: candidato C1.1 con contratto tokenize:, provider Haxe bootstrap e consumer Mira in examples/compiler-api (JS fidato; CI da verificare); poi AST Toolkit, pass bidirezionali, migrazione delle trasformazioni, metaprogrammazione e resto del compilatore. Test semantici indipendenti, parità target e bootstrap verificato; congelare Haxe dopo la transizione. Le esigenze emerse guidano Mira Static, senza bloccare main. [Direzione e criteri C1–C6](design-notes.md#mira-come-unica-fonte-implementativa-8-dicembre-2026).
 
 ## Tipi, prove e diagnostica — TYPE
 
