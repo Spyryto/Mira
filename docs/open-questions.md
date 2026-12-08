@@ -58,7 +58,7 @@ TYPE-07 [A, 0.57/0.62] — Validazione ricorsiva di record/liste, messaggi strut
 
 TYPE-08 [P, 0.58–0.64] — Tipi somma: match contestuale con scrutinee già noto, inferenza bidirezionale dei callback, pattern più ricchi/annidati quando utili; tipi somma ricorsivi diretti regolari implementati, mutua ricorsione tra dichiarazioni, ricorsione non regolare e tipi nominali non somma ricorsivi restano aperti. Non promettere terminazione.
 
-TYPE-09 [P, 0.60–0.64] — Generici espliciti: ricorsione, vincoli sui parametri, alias arbitrari (Box (T) :: T), refinement parametrici e proiezione strutturale parametrica. Record/liste nominali parametrici e somme regolari esistono. Valutare astrazioni sulle operazioni solo da casi concreti; niente typeclass generale implicita.
+TYPE-09 [P, 0.60–0.64 + C2.1 candidato] — Generici espliciti: ricorsione diretta monomorfa candidata nel bootstrap per il fold AST; ricorsione polimorfica e mutua, visibilità dei parametri di tipo nei blocchi annidati, vincoli sui parametri, alias arbitrari (Box (T) :: T), refinement parametrici e proiezione strutturale parametrica. Record/liste nominali parametrici e somme regolari esistono. Valutare astrazioni sulle operazioni solo da casi concreti; niente typeclass generale implicita.
 
 TYPE-10 [A, 0.85–0.89] — Option e Result comuni, identità nominale condivisa, import/re-export nei contratti indipendenti; distinguere assenza, errori prevedibili e violazioni invarianti. Migrazione compatibile di JSON, Date e Storage e dell'envelope ABI. Vedi consolidation-089.md. Non dichiarare già disponibile un prelude comune.
 

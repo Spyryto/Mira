@@ -30,3 +30,7 @@ Il consumer espone scan (Result) e kinds (proiezione Mira). Il test confronta il
 Fixture `test/fixtures/compiler-ast.mira` costruisce tutte le alternative, controlla conteggi e riscritture; harness esistente confronta JS/PHP e aspettative indipendenti, rifiuto di payload/callback errati e match non esaustivo. Nessun nuovo Haxe, extern o runtime. Ricorsione e ricostruzione possono allocare e consumare stack; non promettere ottimizzazione, fusione o supporto a profondità arbitraria. CI candidata da verificare.
 
 Prossimo passo: acquisire una proiezione dell'AST del parser reale su questo modello, rifiutare esplicitamente le alternative non ancora rappresentate, preservare origini e identità prima di abilitarne l'ingresso nella pipeline. Nessun reparse, parser parallelo o trasformazione di produzione in questa tappa.
+
+### Limite emerso dal fold e correzione candidata
+
+Il fold generico ricorsivo ha evidenziato TYPE-09: T non visibile nelle annotazioni del blocco annidato (usiamo inferenza contestuale), poi rifiuto esplicito della ricorsione generica. Il candidato estende solo la ricorsione diretta a istanza invariata, riusando la firma rigida attiva del checker Haxe. Nessun workaround con liste intermedie o perdita di genericità. Il gate del bootstrap è debito fino alla migrazione del checker C6. Test positivi e negativi in `test/types.test.mjs`, fixture Mira `test/fixtures/generic-recursion.mira`, CI da verificare.

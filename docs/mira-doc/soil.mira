@@ -32,6 +32,7 @@ document ([Doc Block]) = [
       ["fold expression:with:from:", "Accumulo generico preorder"],
       ["rewrite expression:with:", "Riscrittura postorder, una visita per occorrenza"]
     ]},
+    Paragraph: "Dogfooding TYPE-09: il fold richiede ricorsione generica diretta monomorfa. Il candidato riusa la firma rigida del checker bootstrap; le chiamate esterne restano indipendenti. Ricorsione polimorfica e mutua generica non ammesse, nessuna prova di terminazione. CI da verificare.",
     Paragraph: "La firma illustrativa sopra mostra solo tre alternative. Fixture Mira su JS/PHP, CI da verificare. Mancano ancora accesso al parser reale, alternative rimanenti, origini, tipi e simboli: non è un AST pronto per la pipeline. Nessuna riscrittura di produzione."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
