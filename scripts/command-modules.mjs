@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
+import {textEmitter} from './text-emitter.mjs';
+
+const emitter=textEmitter({path:'scripts/command-module-emitter.mira',module:'Command Module Emitter',label:'Command module emitter'});
+export const compileCommandModuleEmitter=emitter.compile;
+export const commandModuleEmitterResultName=emitter.resultName;
+export const renderCommandModule=emitter.render;
 
 // Each entry names a checked Mira contract, not a transport or a URL.
 // The caller supplies the corresponding module sources and host registration.
 export function generateCommandModule(compiler,modules,entries){
-  const commandTags={}, imports=new Map(), declarations=[], variants=[], implementations=[];
-  const single=entries.length===1, seen=new Set();
+  const commandTags={}, imports=new Map(), planEntries=[];
+  const seen=new Set();
   for(const entry of [...entries].sort((a,b)=>a.capability.localeCompare(b.capability))){
     const {capability,module,parameters,reply}=entry;
     if(!/^[a-z][a-z0-9_]{0,47}$/.test(capability)||seen.has(capability))
@@ -14,23 +20,19 @@ export function generateCommandModule(compiler,modules,entries){
        !Object.hasOwn(modules,module))throw Error('Invalid command contract '+capability);
     seen.add(capability);
     const title=capability[0].toUpperCase()+capability.slice(1);
-    const tag='Packed'+title, typed='Reply Command ('+parameters+', '+reply+', Message)';
+    const tag='Packed'+title;
     commandTags[tag]=capability;
     const names=imports.get(module)??new Set();
     names.add(parameters);names.add(reply);imports.set(module,names);
-    declarations.push('pack '+capability+' command (Message): :: ('+typed+') -> Cmd (Message);');
-    variants.push(single?'{tag: Text, value: '+typed+'}':tag+' ('+typed+')');
-    implementations.push('pack '+capability+' command: command = '+(single?'{tag: "'+tag+'", value: command}':tag+': command')+';');
+    planEntries.push({capability,tag,parameters,reply});
   }
   // Preserve the established RPC module identity for existing clients.
   // This module now contains any explicitly supplied service contracts.
   const name='Services / Rpc Commands';
   if(Object.hasOwn(modules,name))throw Error('Duplicate generated command module');
-  const commandSource=variants.length?
-    ['module '+name+';','interface','Cmd (Message);',...declarations,
-      'import Data / Effects { Reply Command; };',
-      ...[...imports].map(([module,names])=>'import '+module+' { '+[...names].map(n=>n+';').join(' ')+' };'),
-      'implementation','Cmd (Message) :: '+variants.join(' | ')+';',...implementations,''].join('\n'):null;
+  const commandSource=planEntries.length?renderCommandModule(compiler,{
+    entries:planEntries,imports:[...imports].map(([module,names])=>({'module name':module,names:[...names]}))
+  }):null;
   if(commandSource){
     const checked=compiler.interfaces(commandSource,null,JSON.stringify({...modules,[name]:commandSource}));
     if(!checked.ok)throw Error('Command module: '+checked.message);
