@@ -2,8 +2,8 @@ module Providers / Haxe Lexer;
 implements Compiler / Lexer;
 
 implementation
-import Compiler / Lexical Data { Compiler Token; Lexer Diagnostic; };
-import Data / Outcome { Result; Ok: ; Err: ; };
+# Type imports are inherited from Compiler / Lexer; import constructors only.
+import Data / Outcome { Ok: ; Err: ; };
 
 # Private bootstrap boundary: exactly one lexical diagnostic or a token list.
 # This is a trusted JS-only binding, not a second implementation of the lexer.
