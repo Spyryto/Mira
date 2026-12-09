@@ -14,15 +14,36 @@ import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Type Header { read type header: known names: ; };
 import Compiler / Contract Classification { classify contract sections: ; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; read named annotation: from: fallback: types: aliases: ; };
-import Compiler / Type { Compiler Type; Compiler Interval; };
+import Compiler / Type { Compiler Type; Compiler Interval; Compiler Grammar Machine; };
 import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply type template: arguments: ; instantiate type alias: arguments: ; };
 import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
 import Compiler / Numeric Interval { any numeric interval; integer numeric interval; list cardinality interval; interval comparison: value: ; intersect intervals: and: ; empty interval: ; interval contains: value: ; interval implies: required: ; interval proof: required: ; equal intervals: and: ; integer hull: ; integer representation: ; numeric interval of: ; };
 import Compiler / Numeric Refinement { read decimal magnitude: ; read numeric predicate: from: cardinality: ; read numeric refinement: base: from: ; };
 import Compiler / Text Choices { canonical text choices: ; intersect text choices: and: ; union text choices: and: ; text choices imply: required: ; equal text choices: and: ; text choices proof: required: ; text representation: ; text choices of: ; grammar representation: ; };
 import Compiler / Text Refinement { read text predicate: from: ; read text refinement: base: from: ; };
+import Compiler / Grammar Refinement { Grammar Resolver; read grammar refinement: base: from: resolver: ; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Grammar Fixture Binding := {name: Text, resolution: Result (Compiler Grammar Machine, Parser Diagnostic)};
+
+resolve fixture grammar: name (Text), in: entries ([Grammar Fixture Binding]) -> Result (Compiler Grammar Machine, Parser Diagnostic) =
+  () >> {|
+    missing (Parser Diagnostic) = {code: "source_error", message: (join text: ["Expected preceding constant ", name, " of type Grammar"], with: ""), locations: []};
+    initial (Result (Compiler Grammar Machine, Parser Diagnostic)) = Err: missing;
+    fold: entries, with: {acc (Result (Compiler Grammar Machine, Parser Diagnostic)), entry (Grammar Fixture Binding) |
+      if ((entry ~ name) == name) then (entry ~ resolution) else acc}, from: initial
+  };
+
+fixture grammar resolver: entries (Option ([Grammar Fixture Binding])) -> Option (Grammar Resolver) =
+  match: entries {
+    none: {| None},
+    some: {bindings | Some: {name (Text) | resolve fixture grammar: name, in: bindings}}
+  };
 
 result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start},
   header: {tokens ([Compiler Token]) | read module header: tokens},
@@ -55,4 +76,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   choiceFacts: {left ([Text]), right ([Text]) | {intersection: (intersect text choices: left, and: right), union: (union text choices: left, and: right), implies: (text choices imply: left, required: right), equal: (equal text choices: left, and: right), proof: (text choices proof: left, required: right)}},
   textType: {root (Compiler Type) | {text: (text representation: root), grammar: (grammar representation: root), choices: (text choices of: root)}},
   textPredicate: {env (Type Read Environment), start (Integer) | read text predicate: env, from: start},
-  textRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type}) | read text refinement: env, base: (options ~ base), from: (options ~ start)}};
+  textRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type}) | read text refinement: env, base: (options ~ base), from: (options ~ start)},
+  grammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, bindings: Option ([Grammar Fixture Binding])}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (fixture grammar resolver: (options ~ bindings))}};
