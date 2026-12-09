@@ -9,10 +9,11 @@ import Compiler / Expression {
   AstRecord: ; AstSteps: ; AstLocal: ; AstFieldAccessor: ; AstFieldSection: ;
   AstOperatorSection: ; AstSection: ; AstPlaceholder;
   AstHostRef: ; AstHostCall: ; AstHostSection: ; AstMatch: ; AstValidate: ;
+  AstOptionalFieldGet: ; AstValidateResult: ; AstVariant: ; AstVariantNullary: ;
   expression children: ; map expression children: with: ;
   fold expression: with: from: ; rewrite expression: with: ;
 };
-import Compiler / Type { Compiler Type; CtNumber; CtRefined: ; FiniteBound: ; AboveAll; };
+import Compiler / Type { Compiler Type; CtNumber; CtSum: ; CtRefined: ; FiniteBound: ; AboveAll; };
 implementation
 
 # A constructed fixture covering every variant in the initial algebra.
@@ -71,7 +72,23 @@ validation tree (Compiler Expression) = AstValidate: {input: number node, requir
 validation mapped = map expression children: validation tree, with: (wrap node: _);
 validation identity = rewrite expression: validation tree, with: (identity node: _);
 
+option type (Compiler Type) = CtSum: {name: "Option", declaration: "option", arguments: [CtNumber], nullary: ["None"], payloads: [{tag: "Some", type: CtNumber}]};
+sum tree (Compiler Expression) = AstSequence: [
+  (AstOptionalFieldGet: {record: name node, key: "hours", option: option type}),
+  (AstValidateResult: {input: number node, required: validation type, result: option type}),
+  (AstVariant: {sum: option type, tag: "Some", payload: number node}),
+  (AstVariantNullary: {sum: option type, tag: "None"})
+];
+sum identity = rewrite expression: sum tree, with: (identity node: _);
+sum rewrite = rewrite expression: sum tree, with: (wrap node: _);
+
 result = {
+  sumOriginal: sum tree,
+  sumIdentity: sum identity,
+  sumRewrite: sum rewrite,
+  sumTrace: (arity trace: sum tree),
+  sumCount: (node count: sum tree),
+  sumRewrittenCount: (node count: sum rewrite),
   validationOriginal: validation tree,
   validationMapped: validation mapped,
   validationIdentity: validation identity,

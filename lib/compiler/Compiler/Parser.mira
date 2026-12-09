@@ -3,5 +3,7 @@ module Compiler / Parser;
 interface
 parse bodies: :: (Text) -> Result ([Parsed Body], Parser Diagnostic);
 parse bodies: with host: :: (Text, Parser Host Names) -> Result ([Parsed Body], Parser Diagnostic);
-import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; };
+parse projection: :: (Text) -> Result (Parsed Projection, Parser Diagnostic);
+parse projection: with host: :: (Text, Parser Host Names) -> Result (Parsed Projection, Parser Diagnostic);
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; Parsed Projection; };
 import Data / Outcome { Result; };

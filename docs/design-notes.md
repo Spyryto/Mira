@@ -69,9 +69,15 @@ C2.3b verificato 5/5 su 8aa4577 (Studio 48275822495).
 
 C2.3c.1 verificato 5/5 su d7811bc (Studio 48280011353).
 
-### C2.3c.2 — proiezione Type per Validate (candidato)
+### C2.3c.2 — proiezione Type per Validate (verificato)
 
 AstValidate conserva input, tipo richiesto e due handler. Traversal e rewrite Mira preservano il tipo; TypeProjection.hx converte i Type non-somma/non-grammaticali al confine ABI temporaneo, senza JSON. Fixture Mira JS/PHP e test del parser JS per Number, refinement numerico nominale, scelte testuali e cardinalità lista; copertura del converter non esaustiva. CI da verificare. 24/27 forme Expr Haxe rappresentate, 25 costruttori Mira. Somme e grammatiche restano esplicitamente rifiutate: TypeTemplates.apply può copiare mappe mentre SumReference conserva il template condiviso, quindi separare identità nominale e template/istanza in un registro contestuale prima delle tre forme Expr residue. Origini per nodo e pass bidirezionali ancora mancanti. Nessuna nuova logica del checker.
+
+C2.3c.2 verificato 5/5 su 0267203 (Studio 48281428944).
+
+### C2.3c.3 — somme contestuali e forme Expr residue (candidato)
+
+Parsed Projection conserva corpi e registro Compiler Sum Map; parse bodies: rifiuta in Mira una proiezione che perderebbe il registro. TypeProjection riserva una chiave per identità di mappa Haxe prima dei payload, locale alla proiezione; CtSumReference non espande il template. Nome canonico e chiave mappa restano distinti, anche per istanze dello stesso nominale. AstOptionalFieldGet, AstValidateResult, AstVariant e AstVariantNullary portano il modello a 29 costruttori per 27 forme Expr; grammatica e metadati delle dichiarazioni non ancora completi. Traversal e rewrite in Mira, adattamento ABI Haxe temporaneo, test costruttivi JS/PHP e parser JS, CI da verificare. Nessun checker o pass bidirezionale.
 
 ### Mira Static guidata dal self-hosting
 

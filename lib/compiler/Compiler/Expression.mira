@@ -28,7 +28,11 @@ Compiler Expression ::
   AstHostCall ({selector: Text, arguments: [Compiler Expression]}) |
   AstHostSection ({selector: Text, arguments: [Compiler Expression]}) |
   AstMatch ({input: Compiler Expression, alternatives: [{tag: Text, handler: Compiler Expression}]}) |
-  AstValidate ({input: Compiler Expression, required: Compiler Type, success: Compiler Expression, failure: Compiler Expression});
+  AstValidate ({input: Compiler Expression, required: Compiler Type, success: Compiler Expression, failure: Compiler Expression}) |
+  AstOptionalFieldGet ({record: Compiler Expression, key: Text, option: Compiler Type}) |
+  AstValidateResult ({input: Compiler Expression, required: Compiler Type, result: Compiler Type}) |
+  AstVariant ({sum: Compiler Type, tag: Text, payload: Compiler Expression}) |
+  AstVariantNullary ({sum: Compiler Type, tag: Text});
 
 expression children: ;
 map expression children: with: ;
@@ -67,7 +71,11 @@ expression children: root (Compiler Expression) -> [Compiler Expression] =
     astMatch: {node |
       fold: (node ~ alternatives), with: {children ([Compiler Expression]), arm ({tag: Text, handler: Compiler Expression}) |
         append: (arm ~ handler), to: children}, from: [node ~ input]},
-    astValidate: {node | [node ~ input, node ~ success, node ~ failure]}
+    astValidate: {node | [node ~ input, node ~ success, node ~ failure]},
+    astOptionalFieldGet: {node | [node ~ record]},
+    astValidateResult: {node | [node ~ input]},
+    astVariant: {node | [node ~ payload]},
+    astVariantNullary: {node | []}
   };
 
 # Rebuild only one layer. Keep non-child metadata exactly as received.
@@ -100,7 +108,11 @@ map expression children: root (Compiler Expression), with: transform ((Compiler 
       alternatives: (collect: (node ~ alternatives), with: {arm ({tag: Text, handler: Compiler Expression}) |
         {tag: arm ~ tag, handler: ((arm ~ handler) >> transform)}})}},
     astValidate: {node | AstValidate: {input: ((node ~ input) >> transform), required: node ~ required,
-      success: ((node ~ success) >> transform), failure: ((node ~ failure) >> transform)}}
+      success: ((node ~ success) >> transform), failure: ((node ~ failure) >> transform)}},
+    astOptionalFieldGet: {node | AstOptionalFieldGet: {record: ((node ~ record) >> transform), key: node ~ key, option: node ~ option}},
+    astValidateResult: {node | AstValidateResult: {input: ((node ~ input) >> transform), required: node ~ required, result: node ~ result}},
+    astVariant: {node | AstVariant: {sum: node ~ sum, tag: node ~ tag, payload: ((node ~ payload) >> transform)}},
+    astVariantNullary: {node | root}
   };
 
 # Preorder fold. A unary record callback is explicit: >> is unary.

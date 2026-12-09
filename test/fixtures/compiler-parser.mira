@@ -1,7 +1,7 @@
 module App;
 interface
 result;
-import Compiler / Parser { parse bodies: ; parse bodies: with host: ; };
+import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
 import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; };
 import Compiler / Expression { Compiler Expression; fold expression: with: from: ; };
 implementation
@@ -27,7 +27,14 @@ host resolves: source (Text) -> Boolean =
     err: {issue | false}
   };
 
+projection resolves: source (Text) -> Boolean =
+  match: (parse projection: source) {
+    ok: {projection | any: (projection ~ sumMaps), satisfies: {entry | entry ~ name == "Tree"}},
+    err: {issue | false}
+  };
+
 result = [
+  (projection resolves: "Tree (T) :: Leaf (T) | Branch ([Tree (T)]); result = Leaf: 1;"),
   (host resolves: "result = external value;"),
   (expected: "result = 2.50 + 3 * 4;"),
   (unsupported: "Option (T) :: Some (T) | None; result = Some: 1;")

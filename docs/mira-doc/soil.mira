@@ -75,10 +75,21 @@ document ([Doc Block]) = [
     Paragraph: "Type children e fold type attraversano in Mira, senza espandere ricorsivamente le dichiarazioni nominali. La chiave richiede un futuro registro che conservi l'identità reale; nessuna proiezione Type, validazione o unificazione ancora. Fixture costruttive JS/PHP verificate. Nessun nuovo codice Haxe in C2.3c.1."
   ]},
   Section: {id: "compiler-type-projection", heading: "Compiler Type API — C2.3c.2", blocks: [
-    Paragraph: "Primo collegamento candidato tra AST e Type reali: AstValidate conserva input, required, success e failure. Il tipo resta invariato durante la riscrittura delle espressioni.",
+    Paragraph: "Primo collegamento verificato 5/5 su 0267203 tra AST e Type reali: AstValidate conserva input, required, success e failure. Il tipo resta invariato durante la riscrittura delle espressioni.",
     Code: "AstValidate ({input: Compiler Expression, required: Compiler Type, success: Compiler Expression, failure: Compiler Expression});",
-    Paragraph: "Conversione ABI Haxe temporanea dei tipi non-somma e non-grammaticali. Fixture Mira JS/PHP e test parser JS per Number e refinement numerici, testuali e di lista. CI da verificare; copertura reale del converter ancora parziale.",
+    Paragraph: "Conversione ABI Haxe temporanea dei tipi non-somma e non-grammaticali. Fixture Mira JS/PHP e test parser JS per Number e refinement numerici, testuali e di lista. Test verificati; copertura reale del converter ancora parziale.",
     Paragraph: "Restano OptionalFieldGet, ValidateResult e Variant. Le somme richiedono un registro che distingua identità nominale da condivisione delle mappe dei template e delle istanze; GrammarMachine e origini restano da modellare. Nessun checker o pass bidirezionale in Mira ancora."
+  ]},
+  Section: {id: "compiler-sum-context", heading: "Compiler Type API — C2.3c.3", blocks: [
+    Paragraph: "Registro candidato per le mappe dei tipi somma: chiavi locali alla proiezione e nome nominale canonico distinti. Una reference ricorsiva contiene la chiave e gli argomenti, non una nuova espansione del template.",
+    Code: "parse projection: :: (Text) -> Result (Parsed Projection, Parser Diagnostic);",
+    FlowBlock: {caption: "Contesto delle somme", steps: [
+      {label: "Compiler.parse", detail: "Mappe originali di template e istanze."},
+      {label: "TypeProjection", detail: "Chiave per identità di mappa, riservata prima dei payload."},
+      {label: "Parsed Projection", detail: "Corpi e sumMaps insieme."},
+      {label: "Mira rewrite", detail: "Riscrittura dei corpi mantenendo il registro."}
+    ], note: "La vista parse bodies rifiuta la perdita del contesto.", source: "lib/compiler/README.md."},
+    Paragraph: "29 costruttori Mira per tutte le 27 forme Expr Haxe, candidato. GrammarRefinedType e metadati delle dichiarazioni non ancora completi. Fixture JS/PHP, parser JS; CI da verificare. Nessun pass bidirezionale."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

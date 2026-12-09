@@ -7,7 +7,6 @@ import mira.MiraError;
 import mira.syntax.Expr;
 import mira.syntax.Definition;
 import mira.types.Type;
-import Type as HaxeType;
 import mira.resolve.Symbols;
 import mira.emit.SourceLocations.GeneratedLocation;
 
@@ -203,6 +202,7 @@ class Bridge {
             final host = names == null ? HostEnvironment.empty() : new HostEnvironment(names.values,names.callables,names.selectors);
             final definitions = Compiler.parse(source,host,null,null,origins);
             final bodies:Array<Dynamic> = [];
+            final types = new TypeProjection();
             for (d in definitions) {
                 if (d.body == null || d.isExtern() || d.scalarValue != null)
                     throw new MiraError("Unsupported declaration in AST projection",d.origin,"unsupported_ast");
@@ -211,23 +211,23 @@ class Bridge {
                     kind: d.isStatement ? "ExpressionStatement" : d.isFunction() ? "Function" : "Value",
                     labels: d.labels, parameters: d.parameters,
                     origin: {line:d.origin.line,column:d.origin.column,endLine:d.origin.endLine,endColumn:d.origin.endColumn},
-                    body: projectExpression(d.body,origins,d.origin)
+                    body: projectExpression(d.body,origins,d.origin,types)
                 });
             }
-            return {bodies:bodies,errors:[]};
+            return {projection:{bodies:bodies,sumMaps:types.sumMaps},errors:[]};
         } catch (error:MiraError) {
             final d = error.diagnostic;
-            return {bodies:[],errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
+            return {projection:{bodies:[],sumMaps:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
                 [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
         }
     }
 
     static function astValue(tag:String,value:Dynamic):Dynamic return {tag:tag,value:value};
 
-    static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token):Dynamic {
+    static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token,types:TypeProjection):Dynamic {
         final anchor = origins.get(e);
         final at = anchor == null ? fallback : anchor;
-        final child = (node:Expr) -> projectExpression(node,origins,at);
+        final child = (node:Expr) -> projectExpression(node,origins,at,types);
         return switch (e) {
             case Name(name): astValue("AstName",name);
             case Numeric(number): astValue("AstNumeric",number);
@@ -259,8 +259,16 @@ class Bridge {
             case Match(input,tags,handlers):
                 astValue("AstMatch",{input:child(input),alternatives:[for (i in 0...tags.length) {tag:tags[i],handler:child(handlers[i])}]});
             case Validate(input,required,success,failure):
-                astValue("AstValidate",{input:child(input),required:TypeProjection.project(required,at),success:child(success),failure:child(failure)});
-            default: throw new MiraError("Unsupported expression in AST projection: " + HaxeType.enumConstructor(e),at,"unsupported_ast");
+                astValue("AstValidate",{input:child(input),required:types.project(required,at),success:child(success),failure:child(failure)});
+            case OptionalFieldGet(record,key,option):
+                astValue("AstOptionalFieldGet",{record:child(record),key:key,option:types.project(option,at)});
+            case ValidateResult(input,required,result):
+                astValue("AstValidateResult",{input:child(input),required:types.project(required,at),result:types.project(result,at)});
+            case Variant(sum,tag,payload):
+                final projected = types.project(sum,at);
+                if (payload == null) astValue("AstVariantNullary",{sum:projected,tag:tag})
+                else astValue("AstVariant",{sum:projected,tag:tag,payload:child(payload)});
+
         };
     }
 

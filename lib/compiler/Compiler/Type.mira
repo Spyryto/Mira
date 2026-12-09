@@ -6,7 +6,7 @@ Compiler Bound :: BelowAll | FiniteBound (Number) | AboveAll;
 Compiler Interval := {low: Compiler Bound, high: Compiler Bound, lowClosed: Boolean, highClosed: Boolean};
 
 # Constructible structural projection of Type.hx. A reference is finite:
-# declaration is a context-local key, not an inline copy of its template.
+# declaration is a context-local map key, not a nominal name or persistent ID.
 Compiler Type ::
   CtNumber | CtInteger | CtText | CtBoolean |
   CtVariable (Integer) |
@@ -24,6 +24,8 @@ Compiler Type ::
   CtClosedRecord ([{key: Text, type: Compiler Type}]) |
   CtOpenRecord ({fields: [{key: Text, type: Compiler Type}], tail: Compiler Type}) |
   CtOptionalRecord ({required: [{key: Text, type: Compiler Type}], optional: [{key: Text, type: Compiler Type}]});
+
+Compiler Sum Map := {key: Text, name: Text, nullary: [Text], payloads: [{tag: Text, type: Compiler Type}]};
 
 type children: ;
 fold type: with: from: ;

@@ -292,6 +292,11 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
   assert.equal(native.status, 0, native.stderr);
   assert.deepEqual(JSON.parse(native.stdout), actual);
   assert.deepEqual(actual.checks, [true,true,true,true,true,true,true,true]);
+  assert.deepEqual(actual.sumIdentity,actual.sumOriginal);
+  assert.deepEqual(actual.sumTrace,[4,1,0,1,0,1,0,0]);
+  assert.equal(actual.sumCount,8);
+  assert.equal(actual.sumRewrittenCount,16);
+  assert.deepEqual(actual.sumOriginal.value[3].value,{sum:actual.sumOriginal.value[2].value.sum,tag:'None'});
   assert.deepEqual(actual.validationIdentity,actual.validationOriginal);
   assert.deepEqual(actual.validationTrace,[3,0,1,2,2,1,0,0,0,0]);
   assert.deepEqual(actual.validationMapped.value.required,actual.validationOriginal.value.required);
@@ -433,15 +438,60 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.deepEqual(listRefined.value.at(-1).body.value.required,{tag:'CtNamed',value:{name:'Small',base:{tag:'CtListRefined',value:{
     base:{tag:'CtList',value:{tag:'CtNumber'}},length:{low:{tag:'FiniteBound',value:1},high:{tag:'FiniteBound',value:3},lowClosed:true,highClosed:true}
   }}}});
-  // Sum-bearing expressions remain explicitly unsupported; no partial result.
-  for(const input of ['Option (T) :: Some (T) | None; result = Some: 1;','a = 1; Option (T) :: Some (T) | None; result = Some: 1;']) {
-    const actual=plain(app.parse(input));
-    assert.equal(actual.tag,'Err',JSON.stringify(actual));
-    assert.equal(actual.value.code,'unsupported_ast');
-    assert.match(actual.value.message,/Variant/);
-    assert.ok(actual.value.locations.length===1);
-    assert.equal(plain(app.rewrite(input)).tag,'Err');
+  // A body-only view must not discard the registry.
+  const treeSource='Tree (T) :: Leaf (T) | Branch ([Tree (T)]) | Empty; result = Leaf: 1;';
+  const treeProjection=plain(app.projection(treeSource));
+  assert.equal(treeProjection.tag,'Ok',JSON.stringify(treeProjection));
+  const unit=treeProjection.value;
+  assert.equal(unit.sumMaps.length,1);
+  const registry=unit.sumMaps[0];
+  assert.equal(registry.name,'Tree');
+  assert.deepEqual(registry.nullary,['Empty']);
+  assert.deepEqual(registry.payloads,[
+    {tag:'Branch',type:{tag:'CtList',value:{tag:'CtSumReference',value:{name:'Tree',declaration:registry.key,arguments:[{tag:'CtVariable',value:-1}]}}}},
+    {tag:'Leaf',type:{tag:'CtVariable',value:-1}}
+  ]);
+  const constructors=unit.bodies.filter(b=>b.body.tag==='AstVariant'||b.body.tag==='AstVariantNullary');
+  assert.equal(constructors.length,3);
+  assert.ok(constructors.every(b=>b.body.value.sum.value.declaration===registry.key));
+  assert.ok(constructors.some(b=>b.body.tag==='AstVariantNullary'&&b.body.value.tag==='Empty'));
+  assert.deepEqual(plain(app.projection(treeSource)),treeProjection);
+  assert.deepEqual(plain(app.projection('result = 1;')).value.sumMaps,[]);
+  assert.equal(plain(app.parse(treeSource)).tag,'Err');
+  assert.equal(plain(app.parse(treeSource)).value.code,'unsupported_ast');
+  assert.equal(plain(app.rewrite(treeSource)).tag,'Err');
+  const shortSource='Result (T, E) :: Ok (T) | Err (E); a = validate: (2.50), as: (Number); b = validate: (3), as: (Integer);';
+  const short=plain(app.projection(shortSource));
+  assert.equal(short.tag,'Ok',JSON.stringify(short));
+  const a=short.value.bodies.find(b=>b.name==='a').body;
+  const b=short.value.bodies.find(b=>b.name==='b').body;
+  assert.equal(a.tag,'AstValidateResult');
+  assert.equal(b.tag,'AstValidateResult');
+  assert.deepEqual(a.value.required,{tag:'CtNumber'});
+  assert.deepEqual(a.value.result.value.arguments,[{tag:'CtNumber'},{tag:'CtText'}]);
+  assert.deepEqual(b.value.result.value.arguments,[{tag:'CtInteger'},{tag:'CtText'}]);
+  assert.equal(a.value.result.value.name,b.value.result.value.name);
+  assert.notEqual(a.value.result.value.declaration,b.value.result.value.declaration);
+  assert.equal(short.value.sumMaps.length,3);
+  for(const node of [a,b]) {
+    const map=short.value.sumMaps.find(m=>m.key===node.value.result.value.declaration);
+    assert.equal(map.name,'Result');
+    assert.deepEqual(map.payloads,node.value.result.value.payloads);
   }
+  const shortRewrite=plain(app.rewriteProjection(shortSource));
+  assert.equal(shortRewrite.tag,'Ok');
+  assert.deepEqual(shortRewrite.value.sumMaps,short.value.sumMaps);
+  assert.deepEqual(shortRewrite.value.bodies.find(b=>b.name==='a').body.value.input,num('2.75'));
+  assert.deepEqual(shortRewrite.value.bodies.find(b=>b.name==='a').body.value.result,a.value.result);
+  const optionSource='Option (T) :: Some (T) | None; Style :: {padding?: Number}; s (Style) = {}; result = s ~? padding;';
+  const optional=plain(app.projection(optionSource));
+  assert.equal(optional.tag,'Ok',JSON.stringify(optional));
+  const access=optional.value.bodies.at(-1).body;
+  assert.equal(access.tag,'AstOptionalFieldGet');
+  assert.equal(access.value.key,'padding');
+  assert.equal(access.value.option.value.declaration,optional.value.sumMaps[0].key);
+  assert.deepEqual(access.value.option.value.arguments,[{tag:'CtVariable',value:-1}]);
+  assert.equal(plain(app.projection('native: x (Number) -> Number = extern { JS expression: """x""" };')).tag,'Err');
   for(const input of ['result = @;','result = missing;','import "missing.mira"; result = 1;']) {
     const actual=plain(app.parse(input));
     assert.equal(actual.tag,'Err',input);
@@ -453,7 +503,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.equal(checked.ok,true,checked.message);
   const fixtureCtx={};
   runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),fixtureCtx);
-  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true]);
+  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true,true]);
   assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
   assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
   const measure=fn=>{

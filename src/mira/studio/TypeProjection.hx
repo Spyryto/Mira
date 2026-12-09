@@ -6,9 +6,28 @@ import mira.types.Type;
 import mira.types.NumericRange;
 
 // Temporary one-way ABI conversion, not type checking or type normalization.
-// Nominal names are the canonical names supplied by Haxe. Sum templates and
-// grammar machines require a context; reject them rather than losing identity.
+// Nominal names and map identity are distinct. One instance per parse.
 class TypeProjection {
+    final mapKeys = new haxe.ds.ObjectMap<Dynamic,Dynamic>();
+    public final sumMaps:Array<Dynamic> = [];
+    public function new() {}
+
+    // Reserve the entry before traversing payloads: back-references terminate.
+    function sumMap(name:String,map:Map<String,Null<Type>>,at:Token):Dynamic {
+        if (mapKeys.exists(map)) return mapKeys.get(map);
+        final entry:Dynamic = {key:"sum:" + sumMaps.length,name:name,nullary:[],payloads:[]};
+        mapKeys.set(map,entry);
+        sumMaps.push(entry);
+        final tags = [for (tag in map.keys()) tag];
+        tags.sort(Reflect.compare);
+        for (tag in tags) {
+            final payload = map.get(tag);
+            if (payload == null) (cast entry.nullary:Array<String>).push(tag);
+            else (cast entry.payloads:Array<Dynamic>).push({tag:tag,type:project(payload,at)});
+        }
+        return entry;
+    }
+
     static function value(tag:String,payload:Dynamic):Dynamic return {tag:tag,value:payload};
 
     static function bound(n:Float,at:Token):Dynamic {
@@ -22,13 +41,13 @@ class TypeProjection {
         low:bound(r.low,at),high:bound(r.high,at),lowClosed:r.lowClosed,highClosed:r.highClosed
     };
 
-    static function fields(map:Map<String,Type>,at:Token):Array<Dynamic> {
+    function fields(map:Map<String,Type>,at:Token):Array<Dynamic> {
         final keys = [for (key in map.keys()) key];
         keys.sort(Reflect.compare);
         return [for (key in keys) {key:key,type:project(map.get(key),at)}];
     }
 
-    public static function project(t:Type,at:Token):Dynamic {
+    public function project(t:Type,at:Token):Dynamic {
         final child = (item:Type) -> project(item,at);
         return switch (t) {
             case NumberType: {tag:"CtNumber"};
@@ -52,8 +71,13 @@ class TypeProjection {
                 else value("CtOpenRecord",{fields:fields(items,at),tail:child(tail)});
             case OptionalRecordType(required,optional):
                 value("CtOptionalRecord",{required:fields(required,at),optional:fields(optional,at)});
-            case SumType(_,_,_) | SumReference(_,_,_):
-                throw new MiraError("Unsupported type in AST projection: sum declaration context required",at,"unsupported_ast");
+            case SumType(name,alternatives,args):
+                final entry = sumMap(name,alternatives,at);
+                value("CtSum",{name:name,declaration:entry.key,arguments:[for (arg in args) child(arg)],
+                    nullary:entry.nullary,payloads:entry.payloads});
+            case SumReference(name,template,args):
+                final entry = sumMap(name,template,at);
+                value("CtSumReference",{name:name,declaration:entry.key,arguments:[for (arg in args) child(arg)]});
             case GrammarRefinedType(_,_):
                 throw new MiraError("Unsupported type in AST projection: GrammarMachine",at,"unsupported_ast");
         };
