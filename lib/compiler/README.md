@@ -1,4 +1,4 @@
-# Mira Compiler API — fino a C2.3b verificato, C2.3c.1 candidato
+# Mira Compiler API — fino a C2.3c.1 verificato, C2.3c.2 candidato
 
 Contratti sorgente Mira, provider sostituibile, un consumer reale in `examples/compiler-api/App.mira`. Si riusa il lexer Haxe effettivo, non una seconda implementazione. Nessuna nuova sintassi.
 
@@ -59,7 +59,7 @@ Il contratto aggiunge `parse bodies:with host:`, con Parser Host Names (record v
 
 Fixture Mira per tutti i nuovi costruttori su JS/PHP, ordine, identità e conteggio; fixture parser e harness verificano match reale, riscrittura del ramo, HostRef e applicazione di callable, HostCall, HostSection, nomi assenti/invalidi, rifiuto di extern e forme non rappresentabili. Nuova CI da verificare. Restano OptionalFieldGet, Validate, ValidateResult e Variant, che contengono valori Type Haxe: non sostituirli con stringhe o descrizioni perdendo informazione. Prossimo incremento: modello tipizzato di Type, con riferimenti nominali finiti, poi completamento di Expr e origini. Non ancora pass bidirezionali o AST semanticamente completo.
 
-## C2.3c.1 — Compiler Type, algebra costruttiva (candidato)
+## C2.3c.1 — Compiler Type, algebra costruttiva (verificato)
 
 C2.3b verificato 5/5 su 8aa4577 (Studio 48275822495). Il nuovo modulo `Compiler / Type` è un modello costruttivo Mira, non ancora una proiezione dei valori Type reali. 19 costruttori rappresentano le 18 forme non grammaticali di Type.hx; RecordType distingue coda chiusa e aperta. GrammarRefinedType resta escluso: occorre rappresentare GrammarMachine senza perdita. Il modello non introduce un secondo checker.
 
@@ -69,3 +69,11 @@ C2.3b verificato 5/5 su 8aa4577 (Studio 48275822495). Il nuovo modulo `Compiler 
 - `type children:` espone figli strutturali in ordine definito: base prima degli argomenti, parametri prima del risultato, campi prima della coda, obbligatori prima degli opzionali. Per la somma argomenti prima dei payload; nessuna espansione implicita dei riferimenti. `fold type:with:from:` è un fold generico preorder in Mira. Non è un algoritmo di inferenza/unificazione.
 
 Fixture `test/fixtures/compiler-type.mira` costruisce tutti i 19 costruttori e i tre estremi, verifica conteggi e attraversamento finito; runner confronta JS/PHP, struttura indipendente e rifiuto di payload errati/match incompleti. Nessun nuovo Haxe, extern o runtime. CI da verificare. Prossimo incremento: proiettare i Type reali con contesto/registro nominale, completare i quattro Expr rimasti per il sottoinsieme supportato, poi GrammarMachine, origini e identità. Nessun pass di produzione.
+
+## C2.3c.2 — primo collegamento Expr/Type reale (candidato)
+
+C2.3c.1 verificato 5/5 su d7811bc (Studio 48280011353), inclusa fixture con ID negativo ottenuto con aritmetica Integer (0 - 1). Nessuna nuova sintassi.
+
+AstValidate contiene input, required (Compiler Type), success e failure. Il Toolkit visita le tre espressioni in ordine strutturale e preserva required durante map/rewrite. Il provider invoca il parser reale come prima, senza eseguire il programma o verificarne i tipi. TypeProjection.hx è conversione ABI temporanea (C6 o generazione precedente): copre le 16 alternative non-somma e non-grammaticali di Type.hx, preservando nomi canonici, ID, argomenti, campi ordinati per chiave, limiti e chiusure, scelte testuali; i record aperti/chiusi sono distinti. Non normalizza o valida. La proiezione è raggiunta in questo incremento dai payload Validate, quindi non tutte le forme implementate nel converter hanno ancora un test di integrazione reale. Nessuna serializzazione JSON.
+
+Il consumer Mira riscrive un letterale nella validazione conservando il tipo richiesto. Fixture Mira su JS/PHP e test del parser reale JS per Number, refinement numerico nominale, scelte testuali e cardinalità lista; rifiuto atomico delle forme non supportate. CI da verificare. 25 costruttori Mira per 24/27 alternative Expr Haxe; restano OptionalFieldGet, ValidateResult e Variant. TypeProjection rifiuta esplicitamente SumType/SumReference e GrammarRefinedType. I template ricorsivi Haxe conservano una mappa condivisa, mentre l'istanziazione può creare mappe nuove: occorre rappresentare separatamente identità nominale canonica e identità del template/istanza, non inventare chiavi dal nome. Prossimo incremento: registro contestuale delle somme, con test di istanze e ricorsione, quindi proiezione delle tre forme residue. Restano anche grammatica, origini per nodo e binding. Non ancora pass bidirezionali o checker Mira.

@@ -258,6 +258,8 @@ class Bridge {
             case HostSection(selector,args): astValue("AstHostSection",{selector:selector,arguments:[for (arg in args) child(arg)]});
             case Match(input,tags,handlers):
                 astValue("AstMatch",{input:child(input),alternatives:[for (i in 0...tags.length) {tag:tags[i],handler:child(handlers[i])}]});
+            case Validate(input,required,success,failure):
+                astValue("AstValidate",{input:child(input),required:TypeProjection.project(required,at),success:child(success),failure:child(failure)});
             default: throw new MiraError("Unsupported expression in AST projection: " + HaxeType.enumConstructor(e),at,"unsupported_ast");
         };
     }

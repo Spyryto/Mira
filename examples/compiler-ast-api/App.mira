@@ -41,7 +41,8 @@ change literal: root (Compiler Expression) -> Compiler Expression =
     astHostRef: {value | root},
     astHostCall: {value | root},
     astHostSection: {value | root},
-    astMatch: {value | root}
+    astMatch: {value | root},
+    astValidate: {value | root}
   };
 
 rewrite body: entry (Parsed Body) -> Compiler Expression =

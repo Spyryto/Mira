@@ -8,10 +8,11 @@ import Compiler / Expression {
   AstBinary: ; AstCall: ; AstApply: ; AstApplyNullary: ;
   AstRecord: ; AstSteps: ; AstLocal: ; AstFieldAccessor: ; AstFieldSection: ;
   AstOperatorSection: ; AstSection: ; AstPlaceholder;
-  AstHostRef: ; AstHostCall: ; AstHostSection: ; AstMatch: ;
+  AstHostRef: ; AstHostCall: ; AstHostSection: ; AstMatch: ; AstValidate: ;
   expression children: ; map expression children: with: ;
   fold expression: with: from: ; rewrite expression: with: ;
 };
+import Compiler / Type { Compiler Type; CtNumber; CtRefined: ; FiniteBound: ; AboveAll; };
 implementation
 
 # A constructed fixture covering every variant in the initial algebra.
@@ -65,7 +66,16 @@ host match tree (Compiler Expression) = AstMatch: {
 host match identity = rewrite expression: host match tree, with: (identity node: _);
 host match rewrite = rewrite expression: host match tree, with: (wrap node: _);
 
+validation type (Compiler Type) = CtRefined: {base: CtNumber, range: {low: (FiniteBound: 0), high: AboveAll, lowClosed: true, highClosed: false}};
+validation tree (Compiler Expression) = AstValidate: {input: number node, required: validation type, success: block node, failure: text node};
+validation mapped = map expression children: validation tree, with: (wrap node: _);
+validation identity = rewrite expression: validation tree, with: (identity node: _);
+
 result = {
+  validationOriginal: validation tree,
+  validationMapped: validation mapped,
+  validationIdentity: validation identity,
+  validationTrace: (arity trace: validation tree),
   hostMatchOriginal: host match tree,
   hostMatchIdentity: host match identity,
   hostMatchRewrite: host match rewrite,

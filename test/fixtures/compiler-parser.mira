@@ -30,5 +30,5 @@ host resolves: source (Text) -> Boolean =
 result = [
   (host resolves: "result = external value;"),
   (expected: "result = 2.50 + 3 * 4;"),
-  (unsupported: "result = validate: (42), as: (Number), then: {n | n}, else: {e | 0};")
+  (unsupported: "Option (T) :: Some (T) | None; result = Some: 1;")
 ];

@@ -63,9 +63,15 @@ Quattro nuove forme senza payload Type Haxe: AstMatch, AstHostRef, AstHostCall, 
 
 C2.3b verificato 5/5 su 8aa4577 (Studio 48275822495).
 
-### C2.3c.1 — algebra costruttiva Compiler Type (candidato)
+### C2.3c.1 — algebra costruttiva Compiler Type (verificato)
 
 19 costruttori Mira per 18/19 alternative Type Haxe (RecordType diviso aperto/chiuso). Riferimenti a somme finite con chiave dichiarativa esplicita e argomenti; futuro registro deve preservare identità e condivisione delle dichiarazioni Haxe, non inferirle dal nome. Intervalli con estremi espliciti, scelte testuali, strutture e firme. GrammarMachine non ancora rappresentata; nessuna validazione semantica, proiezione reale o inferenza. Children e fold preorder Mira, fixture JS/PHP e negativi, nessun nuovo Haxe. CI da verificare. Prossimo passo: proiezione Type con registro e completamento Expr per i tipi supportati, poi grammatiche e origini.
+
+C2.3c.1 verificato 5/5 su d7811bc (Studio 48280011353).
+
+### C2.3c.2 — proiezione Type per Validate (candidato)
+
+AstValidate conserva input, tipo richiesto e due handler. Traversal e rewrite Mira preservano il tipo; TypeProjection.hx converte i Type non-somma/non-grammaticali al confine ABI temporaneo, senza JSON. Fixture Mira JS/PHP e test del parser JS per Number, refinement numerico nominale, scelte testuali e cardinalità lista; copertura del converter non esaustiva. CI da verificare. 24/27 forme Expr Haxe rappresentate, 25 costruttori Mira. Somme e grammatiche restano esplicitamente rifiutate: TypeTemplates.apply può copiare mappe mentre SumReference conserva il template condiviso, quindi separare identità nominale e template/istanza in un registro contestuale prima delle tre forme Expr residue. Origini per nodo e pass bidirezionali ancora mancanti. Nessuna nuova logica del checker.
 
 ### Mira Static guidata dal self-hosting
 

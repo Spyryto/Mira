@@ -279,7 +279,8 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
   // Host code only loads/compiles/runs and checks independent golden values.
   const source = readFileSync(resolve(root, 'test/fixtures/compiler-ast.mira'), 'utf8');
   const model = readFileSync(resolve(root, 'lib/compiler/Compiler/Expression.mira'), 'utf8');
-  const modules = JSON.stringify({'Compiler / Expression': model});
+  const typeModel = readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');
+  const modules = JSON.stringify({'Compiler / Expression': model,'Compiler / Type':typeModel});
   const name = '__miraModule_v_417070202F20726573756C74';
   const js = bridge.compile(source, 'js', '{}', false, modules, true, true);
   assert.equal(js.ok, true, js.message);
@@ -291,6 +292,12 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
   assert.equal(native.status, 0, native.stderr);
   assert.deepEqual(JSON.parse(native.stdout), actual);
   assert.deepEqual(actual.checks, [true,true,true,true,true,true,true,true]);
+  assert.deepEqual(actual.validationIdentity,actual.validationOriginal);
+  assert.deepEqual(actual.validationTrace,[3,0,1,2,2,1,0,0,0,0]);
+  assert.deepEqual(actual.validationMapped.value.required,actual.validationOriginal.value.required);
+  assert.equal(actual.validationMapped.value.input.tag,'AstSequence');
+  assert.equal(actual.validationMapped.value.success.tag,'AstSequence');
+  assert.equal(actual.validationMapped.value.failure.tag,'AstSequence');
   assert.deepEqual(actual.hostMatchIdentity,actual.hostMatchOriginal);
   assert.deepEqual(actual.hostMatchTrace,[3,0,1,1,0,1,2,0,0]);
   assert.equal(actual.hostMatchCount,9);
@@ -401,12 +408,37 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.equal(plain(app.parse('result = external value;')).tag,'Err');
   assert.equal(plain(app.parseWithHost('result = 1;',{values:['invalid!'],callables:[],selectors:[]})).tag,'Err');
   assert.equal(plain(app.parseWithHost('native: x (Number) -> Number = extern { JS expression: """x""" };',names)).tag,'Err');
-  const unsupported='validate: (42), as: (Number), then: {n | n}, else: {e | 0}';
-  for(const input of ['result = '+unsupported+';','result = [1, ('+unsupported+')];','a = 1; b = '+unsupported+';']) {
+  const validation='result = validate: (2.50), as: (Number), then: {n | n}, else: {e | 0};';
+  const validated=plain(app.parse(validation));
+  assert.equal(validated.tag,'Ok');
+  const val=validated.value[0].body;
+  assert.deepEqual(val,{tag:'AstValidate',value:{input:num('2.50'),required:{tag:'CtNumber'},
+    success:{tag:'AstBlock',value:{parameters:['n'],body:{tag:'AstName',value:'n'}}},
+    failure:{tag:'AstBlock',value:{parameters:['e'],body:num('0')}}
+  }});
+  assert.deepEqual(plain(app.rewrite(validation)).value[0].value.required,val.value.required);
+  assert.deepEqual(plain(app.rewrite(validation)).value[0].value.input,num('2.75'));
+  const refined='Percentage :: Number where _ >= 0 AND _ < 100; result = validate: (42), as: (Percentage), then: {n | n}, else: {e | 0};';
+  const bounded=plain(app.parse(refined));
+  assert.equal(bounded.tag,'Ok',JSON.stringify(bounded));
+  const required=bounded.value.at(-1).body.value.required;
+  assert.deepEqual(required,{tag:'CtNamed',value:{name:'Percentage',base:{tag:'CtRefined',value:{
+    base:{tag:'CtNumber'},range:{low:{tag:'FiniteBound',value:0},high:{tag:'FiniteBound',value:100},lowClosed:true,highClosed:false}
+  }}}});
+  const textRefined=plain(app.parse('Alignment :: Text where _ == "start" OR _ == "end"; result = validate: ("start"), as: (Alignment), then: {n | n}, else: {e | ""};'));
+  assert.equal(textRefined.tag,'Ok',JSON.stringify(textRefined));
+  assert.deepEqual(textRefined.value.at(-1).body.value.required,{tag:'CtNamed',value:{name:'Alignment',base:{tag:'CtTextRefined',value:{base:{tag:'CtText'},choices:['end','start']}}}});
+  const listRefined=plain(app.parse('Small :: [Number] where (length of: _) >= 1 AND (length of: _) <= 3; result = validate: ([1]), as: (Small), then: {n | n}, else: {e | []};'));
+  assert.equal(listRefined.tag,'Ok',JSON.stringify(listRefined));
+  assert.deepEqual(listRefined.value.at(-1).body.value.required,{tag:'CtNamed',value:{name:'Small',base:{tag:'CtListRefined',value:{
+    base:{tag:'CtList',value:{tag:'CtNumber'}},length:{low:{tag:'FiniteBound',value:1},high:{tag:'FiniteBound',value:3},lowClosed:true,highClosed:true}
+  }}}});
+  // Sum-bearing expressions remain explicitly unsupported; no partial result.
+  for(const input of ['Option (T) :: Some (T) | None; result = Some: 1;','a = 1; Option (T) :: Some (T) | None; result = Some: 1;']) {
     const actual=plain(app.parse(input));
-    assert.equal(actual.tag,'Err');
+    assert.equal(actual.tag,'Err',JSON.stringify(actual));
     assert.equal(actual.value.code,'unsupported_ast');
-    assert.match(actual.value.message,/Validate/);
+    assert.match(actual.value.message,/Variant/);
     assert.ok(actual.value.locations.length===1);
     assert.equal(plain(app.rewrite(input)).tag,'Err');
   }

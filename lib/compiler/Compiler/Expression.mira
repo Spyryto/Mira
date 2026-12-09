@@ -27,12 +27,14 @@ Compiler Expression ::
   AstHostRef (Text) |
   AstHostCall ({selector: Text, arguments: [Compiler Expression]}) |
   AstHostSection ({selector: Text, arguments: [Compiler Expression]}) |
-  AstMatch ({input: Compiler Expression, alternatives: [{tag: Text, handler: Compiler Expression}]});
+  AstMatch ({input: Compiler Expression, alternatives: [{tag: Text, handler: Compiler Expression}]}) |
+  AstValidate ({input: Compiler Expression, required: Compiler Type, success: Compiler Expression, failure: Compiler Expression});
 
 expression children: ;
 map expression children: with: ;
 fold expression: with: from: ;
 rewrite expression: with: ;
+import Compiler / Type { Compiler Type; };
 
 implementation
 
@@ -64,7 +66,8 @@ expression children: root (Compiler Expression) -> [Compiler Expression] =
     astHostSection: {node | node ~ arguments},
     astMatch: {node |
       fold: (node ~ alternatives), with: {children ([Compiler Expression]), arm ({tag: Text, handler: Compiler Expression}) |
-        append: (arm ~ handler), to: children}, from: [node ~ input]}
+        append: (arm ~ handler), to: children}, from: [node ~ input]},
+    astValidate: {node | [node ~ input, node ~ success, node ~ failure]}
   };
 
 # Rebuild only one layer. Keep non-child metadata exactly as received.
@@ -95,7 +98,9 @@ map expression children: root (Compiler Expression), with: transform ((Compiler 
     astHostSection: {node | AstHostSection: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
     astMatch: {node | AstMatch: {input: ((node ~ input) >> transform),
       alternatives: (collect: (node ~ alternatives), with: {arm ({tag: Text, handler: Compiler Expression}) |
-        {tag: arm ~ tag, handler: ((arm ~ handler) >> transform)}})}}
+        {tag: arm ~ tag, handler: ((arm ~ handler) >> transform)}})}},
+    astValidate: {node | AstValidate: {input: ((node ~ input) >> transform), required: node ~ required,
+      success: ((node ~ success) >> transform), failure: ((node ~ failure) >> transform)}}
   };
 
 # Preorder fold. A unary record callback is explicit: >> is unary.

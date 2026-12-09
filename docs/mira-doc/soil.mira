@@ -64,7 +64,7 @@ document ([Doc Block]) = [
     Paragraph: "Fold e rewrite Mira su JS/PHP, proiezione del parser su JS fidato, test positivi e negativi verificati. Restano quattro forme Expr contenenti Type Haxe, quindi il prossimo obiettivo è modellare i tipi semantici, preservando identità nominali e riferimenti ricorsivi finiti."
   ]},
   Section: {id: "compiler-type", heading: "Compiler Type API — C2.3c.1", blocks: [
-    Paragraph: "Algebra costruttiva candidata in Compiler / Type: 19 costruttori per 18 delle 19 forme Type Haxe; RecordType distingue record aperti e chiusi. GrammarMachine resta da modellare.",
+    Paragraph: "Algebra costruttiva verificata 5/5 su d7811bc in Compiler / Type: 19 costruttori per 18 delle 19 forme Type Haxe; RecordType distingue record aperti e chiusi. GrammarMachine resta da modellare.",
     Code: "Compiler Bound :: BelowAll | FiniteBound (Number) | AboveAll;",
     TableBlock: {caption: "Informazioni strutturali", headers: ["Forma", "Rappresentazione"], rows: [
       ["Nominali e parametrici", "Nome, base, argomenti"],
@@ -72,7 +72,13 @@ document ([Doc Block]) = [
       ["Refinement", "Estremi espliciti, apertura/chiusura, scelte testuali"],
       ["Record e funzioni", "Campi, coda aperta, opzionali, parametri e risultato"]
     ]},
-    Paragraph: "Type children e fold type attraversano in Mira, senza espandere ricorsivamente le dichiarazioni nominali. La chiave richiede un futuro registro che conservi l'identità reale; nessuna proiezione Type, validazione o unificazione ancora. Fixture costruttive JS/PHP, CI da verificare. Nessun nuovo codice Haxe."
+    Paragraph: "Type children e fold type attraversano in Mira, senza espandere ricorsivamente le dichiarazioni nominali. La chiave richiede un futuro registro che conservi l'identità reale; nessuna proiezione Type, validazione o unificazione ancora. Fixture costruttive JS/PHP verificate. Nessun nuovo codice Haxe in C2.3c.1."
+  ]},
+  Section: {id: "compiler-type-projection", heading: "Compiler Type API — C2.3c.2", blocks: [
+    Paragraph: "Primo collegamento candidato tra AST e Type reali: AstValidate conserva input, required, success e failure. Il tipo resta invariato durante la riscrittura delle espressioni.",
+    Code: "AstValidate ({input: Compiler Expression, required: Compiler Type, success: Compiler Expression, failure: Compiler Expression});",
+    Paragraph: "Conversione ABI Haxe temporanea dei tipi non-somma e non-grammaticali. Fixture Mira JS/PHP e test parser JS per Number e refinement numerici, testuali e di lista. CI da verificare; copertura reale del converter ancora parziale.",
+    Paragraph: "Restano OptionalFieldGet, ValidateResult e Variant. Le somme richiedono un registro che distingua identità nominale da condivisione delle mappe dei template e delle istanze; GrammarMachine e origini restano da modellare. Nessun checker o pass bidirezionale in Mira ancora."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
