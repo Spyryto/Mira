@@ -402,6 +402,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
     {bindingId:0,declaration:false,tokens:[span(1,8,1,9)]}
   ]);
   assert.deepEqual(simpleBindings.globalReferences,[]);
+  assert.deepEqual(simpleBindings.bindingSites,[{bindingId:0,bodyIndex:0,path:[],kind:'FunctionParameter',slot:0}]);
   assert.deepEqual(simpleBindings.origins.map(o=>[o.path,o.bindingId]),[[[],[0]]]);
   assert.ok(projectedOrigins.every(o=>o.bindingId.length===0));
   assert.ok(holes.every(o=>o.bindingId.length===0));
@@ -420,6 +421,13 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
     {id:2,name:'x',references:1},{id:3,name:'a',references:1}
   ]});
   assert.deepEqual(plain(app.projection(shadowSource)),shadow);
+  assert.deepEqual(scope.bindingSites,[
+    {bindingId:0,bodyIndex:0,path:[],kind:'FunctionParameter',slot:0},
+    {bindingId:1,bodyIndex:0,path:[0,0,0],kind:'Local',slot:0},
+    {bindingId:3,bodyIndex:0,path:[0,0,1],kind:'Local',slot:0},
+    {bindingId:2,bodyIndex:0,path:[0,0,1,0,0],kind:'BlockParameter',slot:0}
+  ]);
+  assert.deepEqual(scope.bindingSites.map(s=>s.bindingId).sort((a,b)=>a-b),scope.bindings.map(b=>b.id));
   const resolvedNodes=scope.origins.filter(o=>o.bindingId.length);
   assert.deepEqual(resolvedNodes.map(o=>[o.path,o.bindingId]),[
     [[0,0,0,0],[0]],
@@ -434,6 +442,17 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.deepEqual(explicitHole.origins.filter(o=>o.bindingId.length).map(o=>[o.path,o.bindingId]),[[[0],[0]]]);
   const multipleBodies=plain(app.projection('f: x = x; g: x = x;')).value;
   assert.deepEqual(multipleBodies.origins.filter(o=>o.bindingId.length).map(o=>[o.bodyIndex,o.path,o.bindingId]),[[0,[],[0]],[1,[],[1]]]);
+  // A function header and a root block may share [] but are different owners.
+  const siteSlots=plain(app.projection('f: x, with: y = {x, z | local (Number) = 2; [x, y, z, local]};')).value;
+  assert.deepEqual(siteSlots.bindingSites,[
+    {bindingId:0,bodyIndex:0,path:[],kind:'FunctionParameter',slot:0},
+    {bindingId:1,bodyIndex:0,path:[],kind:'FunctionParameter',slot:1},
+    {bindingId:2,bodyIndex:0,path:[],kind:'BlockParameter',slot:0},
+    {bindingId:3,bodyIndex:0,path:[],kind:'BlockParameter',slot:1},
+    {bindingId:4,bodyIndex:0,path:[0,0],kind:'Local',slot:0}
+  ]);
+  assert.deepEqual(multipleBodies.bindingSites.map(s=>[s.bindingId,s.bodyIndex,s.path]),[[0,0,[]],[1,1,[]]]);
+  assert.deepEqual(explicitHole.bindingSites,[{bindingId:0,bodyIndex:0,path:[],kind:'BlockParameter',slot:0}]);
   const globalSource='global value = 2; f: x = x + global value; result = f: 1;';
   const globals=plain(app.projection(globalSource)).value;
   assert.equal(globals.globalReferences.length,1);
@@ -447,7 +466,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   const unused=plain(app.bindingSummaries('f: x = 1;'));
   assert.deepEqual(unused,{tag:'Ok',value:[{id:0,name:'x',references:0}]});
   const rewrittenScope=plain(app.rewriteProjection(shadowSource)).value;
-  for(const key of ['bindings','bindingOccurrences','globalReferences','origins'])
+  for(const key of ['bindings','bindingOccurrences','globalReferences','origins','bindingSites'])
     assert.deepEqual(rewrittenScope[key],scope[key]);
   // Preserve partial annotations without claiming inference or checking.
   const annotationsSource='value (Integer) = 2; f: x (Text), with: y -> Number = y; identity (T): x (T) -> T = x; result = {hours (Number), other | rate (Number) = 30; hours * rate};';
@@ -488,7 +507,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.ok(sumAnnotation.value.sumMaps.some(m=>m.key===annotatedSumType.value.declaration));
   assert.equal(plain(app.projection('f: x (Missing) = x;')).tag,'Err');
   const noBindings=plain(app.projection('result = 1;')).value;
-  for(const key of ['bindings','bindingOccurrences','globalReferences'])
+  for(const key of ['bindings','bindingOccurrences','globalReferences','bindingSites'])
     assert.deepEqual(noBindings[key],[]);
   assert.equal(plain(app.projection('result = () >> {| x = missing; x};')).tag,'Err');
   const examples=[
@@ -566,6 +585,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   const unit=treeProjection.value;
   assert.equal(unit.sumMaps.length,1);
   assert.ok(unit.origins.every(o=>o.bindingId.length===0)); // synthesized constructor payloads are not source references
+  assert.deepEqual(unit.bindingSites,[]);
   const registry=unit.sumMaps[0];
   assert.equal(registry.name,'Tree');
   assert.deepEqual(registry.nullary,['Empty']);

@@ -13,6 +13,9 @@ Expression Origin := {bodyIndex: Integer, path: [Integer], anchor: [Source Ancho
 # IDs are local to one parse, assigned by actual resolver binding identity.
 Lexical Binding := {id: Integer, name: Text, kind: Text, anchor: Source Anchor};
 Binding Occurrence := {bindingId: Integer, declaration: Boolean, tokens: [Source Anchor]};
+# FunctionParameter addresses the declaration header; BlockParameter and
+# Local address expression nodes. Slot is zero-based (0 for a Local).
+Binding Site := {bindingId: Integer, bodyIndex: Integer, path: [Integer], kind: Text, slot: Integer};
 Global Reference := {name: Text, tokens: [Source Anchor]};
 # Resolved annotations, before inference. Empty slots are not inferred types.
 Declaration Annotation := {bodyIndex: Integer, typeParameters: [Text], parameterTypes: [[Compiler Type]],
@@ -22,10 +25,12 @@ Expression Annotation := {bodyIndex: Integer, path: [Integer], types: [[Compiler
 # Registries and source provenance travel with the bodies.
 Parsed Projection := {bodies: [Parsed Body], sumMaps: [Compiler Sum Map], origins: [Expression Origin],
   bindings: [Lexical Binding], bindingOccurrences: [Binding Occurrence], globalReferences: [Global Reference],
+  bindingSites: [Binding Site],
   declarationAnnotations: [Declaration Annotation], expressionAnnotations: [Expression Annotation]};
 Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor]};
 references to binding: in: ;
 expression references to binding: in: ;
+declaration sites of binding: in: ;
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Type { Compiler Sum Map; Compiler Type; };
 
@@ -39,3 +44,7 @@ references to binding: id (Integer), in: projection (Parsed Projection) -> [Bind
 expression references to binding: id (Integer), in: projection (Parsed Projection) -> [Expression Origin] =
   select: (projection ~ origins), with: {entry |
     any: (entry ~ bindingId), satisfies: {binding | binding == id}};
+
+# A recorded source binding has one site; unknown IDs return an empty list.
+declaration sites of binding: id (Integer), in: projection (Parsed Projection) -> [Binding Site] =
+  select: (projection ~ bindingSites), with: {entry | (entry ~ bindingId) == id};

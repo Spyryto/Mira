@@ -105,9 +105,15 @@ Declaration Annotation ed Expression Annotation in Parsed Projection, indirizzi 
 
 C2.4c verificato 5/5 su 1a0acee (Studio 48299747855).
 
-### C2.4d — riferimenti lessicali nell'AST (candidato)
+### C2.4d — riferimenti lessicali nell'AST (verificato)
 
 Expression Origin.bindingId contiene zero o un ID del registro lessicale. ExpressionOrigins associa il nodo Name all'identità già risolta durante il parsing, il bridge trasferisce la relazione senza join per nome o posizione. Query expression references to binding:in: in Mira; fixture Mira e golden JS per shadowing, cattura, underscore esplicito, nomi composti, piu corpi, globali e sintetici. CI da verificare. Siti dichiarativi ancora in tabella sorgente, non direttamente indirizzati nell'AST; nessuna nuova risoluzione o inferenza, nessun pass di produzione.
+
+C2.4d verificato 5/5 su 8a9a609 (Studio 48312247522).
+
+### C2.4e — siti dichiarativi strutturali (candidato)
+
+Binding Site collega l'identità lessicale all'header della funzione, al parametro di Block o al nodo Local, con bodyIndex/path/kind/slot. Registrazione per identità oggetto nel frontend esistente, solo trackBindings; conversione ABI e query Mira declaration sites of binding:in:. Il path vuoto dell'header non si confonde con quello del blocco radice. Test Mira e golden JS, CI da verificare. Nessuna identità inventata per sintetici; ID e path rimangono locali e non sopravvivono arbitrariamente a trasformazioni. Restano metadati completi delle definizioni, validazione e percorso inverso per un sottoinsieme esplicito.
 
 ### Mira Static guidata dal self-hosting
 
