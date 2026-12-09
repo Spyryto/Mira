@@ -1977,6 +1977,88 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(compiled.ok,true,compiled.message);
     }
   }
+  // C4/C6.8f1: a grammar annotation resolves against an explicitly
+  // available preceding constant environment, not a global registry.
+  {
+    const grammarDefinition='digit = character in: "0123456789"; digits = one or more of: digit; digit pair = exactly: 2, of: digit;';
+    const grammarPrefix=bridge.grammarSource()+'\n'+grammarDefinition+' ';
+    const grammarSource=grammarPrefix+'Digits :: Text where matches: _, grammar: digits; result = validate: ("123"), as: (Digits), then: {n | n}, else: {e | ""};';
+    const legacy=bridge.ast(grammarSource);
+    assert.equal(legacy.ok,true,legacy.message);
+    const schema=JSON.parse(legacy.output).definitions.find(b=>b.name==='result').body.grammar;
+    const report=bridge.grammarAnalyze(grammarDefinition,'digits','123');
+    assert.equal(report.ok,true,report.message);
+    const machine={...schema,nfaStates:JSON.parse(report.output).nfaStates};
+    const pairSource=grammarPrefix+'Pair Digits :: Text where matches: _, grammar: digit pair; result = validate: ("12"), as: (Pair Digits), then: {n | n}, else: {e | ""};';
+    const pairAst=bridge.ast(pairSource);
+    assert.equal(pairAst.ok,true,pairAst.message);
+    const pairReport=bridge.grammarAnalyze(grammarDefinition,'digit pair','12');
+    assert.equal(pairReport.ok,true,pairReport.message);
+    const pairMachine={...JSON.parse(pairAst.output).definitions.find(b=>b.name==='result').body.grammar,nfaStates:JSON.parse(pairReport.output).nfaStates};
+    const unavailable={tag:'None'};
+    const resolverIssue={code:'source_error',message:'Constant data evaluation limit',locations:[]};
+    const bindings={tag:'Some',value:[
+      {name:'digits',resolution:{tag:'Ok',value:machine}},
+      {name:'digit pair',resolution:{tag:'Ok',value:pairMachine}},
+      {name:'broken',resolution:{tag:'Err',value:resolverIssue}}
+    ]};
+    const types=[{name:'Named Text',type:{tag:'CtNamed',value:{name:'Named Text',base:ct}}}];
+    const aliases=[{name:'Text Alias',arity:0,body:ct}];
+    const context=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0]??tokensOf('result')[0],types,aliases};
+    };
+    const parseGrammar=(env,bindings)=>{
+      const base=read(env,0,'typeExpression');
+      assert.equal(base.tag,'Ok');
+      assert.equal(env.tokens[base.value.next].value,'where');
+      return read(env,{start:base.value.next+1,base:base.value.type,bindings},'grammarRefinement');
+    };
+    for(const [annotation,name,expected] of [
+      ['Text where matches: _, grammar: digits','digits',machine],
+      ['Text where matches: _, grammar: digit   pair','digit pair',pairMachine],
+      ['Text Alias where matches: _, grammar: digits','digits',machine]
+    ]){
+      const env=context(annotation);
+      assert.deepEqual(parseGrammar(env,bindings),{tag:'Ok',value:{type:{tag:'CtGrammarRefined',value:{name,machine:expected}},next:env.tokens.length}},annotation);
+    }
+    assert.deepEqual(parseGrammar(context('Text where matches: _, grammar: broken'),bindings),{tag:'Err',value:resolverIssue});
+    assert.deepEqual(parseGrammar(context('Text where matches: _, grammar: missing'),bindings),{tag:'Err',value:{code:'source_error',message:'Expected preceding constant missing of type Grammar',locations:[]}});
+    const empty={tag:'Some',value:[]};
+    assert.equal(parseGrammar(context('Text where matches: _, grammar: digits'),empty).value.message,'Expected preceding constant digits of type Grammar');
+    assert.equal(parseGrammar(context('Number where matches: _, grammar: broken'),unavailable).value.message,'Grammar refinement requires a flat nominal declaration');
+    assert.equal(parseGrammar(context('Named Text where matches: _, grammar: digits'),bindings).value.message,'Grammar refinement currently requires Text as its direct base');
+    assert.equal(read(context('Text'),{start:99,base:ct,bindings},'grammarRefinement').value.code,'invalid_token_stream');
+    for(const annotation of [
+      'Number where matches: _, grammar: digits',
+      'Text where matches _, grammar: digits',
+      'Text where matches: x, grammar: digits',
+      'Text where matches: _ grammar: digits',
+      'Text where matches: _, pattern: digits',
+      'Text where matches: _, grammar digits',
+      'Text where matches: _, grammar:',
+      'Text where matches: _, grammar: 42',
+      'Text where matches: _, grammar: digits + 1'
+    ]){
+      const source=grammarPrefix+'Bad :: '+annotation+'; result = 1;';
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,annotation);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      const begin=tokensOf(grammarPrefix).length-1+2;
+      const end=begin+tokensOf(annotation).length-1;
+      const tokens=tokensOf(source).slice(begin,end);
+      assert.deepEqual(parseGrammar({tokens,fallback:tokens[0],types,aliases},bindings),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},annotation);
+    }
+    {
+      const annotation='Text where matches: _, grammar: digits';
+      const source='result ('+annotation+') = "123";';
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      const tokens=tokensOf(source).slice(2,2+tokensOf(annotation).length-1);
+      assert.deepEqual(parseGrammar({tokens,fallback:tokens[0],types,aliases},unavailable),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
