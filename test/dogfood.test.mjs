@@ -967,7 +967,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -1876,6 +1876,101 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       'result (Integer where _ > 0.1 AND _ < 2.9) = 1;',
       'result ([Number] where (length of: _) >= 1 AND (length of: _) <= 3) = [1,2];',
       'Small :: Number where _ >= 0 AND _ <= 5; result (Small where _ >= 3 AND _ <= 8) = 4;'
+    ]){
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+    }
+  }
+  // C4/C6.8e: canonical finite Text choices, shared proof protocol,
+  // and parsing of the bootstrap's equality disjunction subset.
+  {
+    const named=(name,base)=>({tag:'CtNamed',value:{name,base}});
+    const refined=(base,choices)=>({tag:'CtTextRefined',value:{base,choices}});
+    const grammar={tag:'CtGrammarRefined',value:{name:'Empty',machine:{rows:[Array(128).fill(-1)],accepting:[true],nfaStates:1}}};
+    const alignment=named('Alignment',refined(ct,['center','end','start']));
+    const middle=named('Middle',refined(alignment,['center']));
+    const types=[{name:'Alignment',type:alignment},{name:'Middle',type:middle},{name:'Grammar Text',type:named('Grammar Text',grammar)}];
+    const aliases=[];
+    const context=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0]??tokensOf('result')[0],types,aliases};
+    };
+    const parseChoices=env=>{
+      const base=read(env,0,'typeExpression');
+      assert.equal(base.tag,'Ok');
+      assert.equal(env.tokens[base.value.next].value,'where');
+      return read(env,{start:base.value.next+1,base:base.value.type},'textRefinement');
+    };
+    for(const input of [
+      [],['end','center','start','center'],['1','01','0','','1'],
+      ['abc','ab','a',''],['é','e','e\u0301','è'],
+      ['\uE000','😀','\uFFFF','𐀀','a','\uD7FF','😀','😀x','😀a'],
+      ['\n','\t','a','a\n','a\t']
+    ]){
+      assert.deepEqual(read(input,0,'canonicalChoices'),[...new Set(input)].sort());
+    }
+    for(const [left,right,intersection,union,implies,equal,proof] of [
+      [[],[],[],[],true,true,'RangeProven'],
+      [[],['a'],[],['a'],true,false,'RangeProven'],
+      [['b','a','a'],['a','b'],['a','b'],['a','b'],true,true,'RangeProven'],
+      [['a'],['a','b'],['a'],['a','b'],true,false,'RangeProven'],
+      [['a','b'],['a'],['a'],['a','b'],false,false,'RangeUnknown'],
+      [['a'],['b'],[],['a','b'],false,false,'RangeViolated'],
+      [['01','1'],['1'],['1'],['01','1'],false,false,'RangeUnknown'],
+      [['a'],[],[],['a'],false,false,'RangeViolated']
+    ]){
+      assert.deepEqual(read(left,right,'choiceFacts'),{intersection,union,implies,equal,proof:{tag:proof}});
+    }
+    for(const [root,textual,grammatical,choices] of [
+      [ct,true,false,null],[cn,false,false,null],[grammar,true,true,null],
+      [named('G',grammar),true,true,null],[alignment,true,false,['center','end','start']],
+      [middle,true,false,['center']],
+      [refined(alignment,['center','outside']),true,false,['center']],
+      [refined(middle,['outside']),true,false,[]],
+      [refined(ct,['b','a','b']),true,false,['a','b']],
+      [co('Opaque',[]),false,false,null]
+    ]){
+      assert.deepEqual(read(root,0,'textType'),{text:textual,grammar:grammatical,choices:choices===null?{tag:'None'}:{tag:'Some',value:choices}});
+    }
+    for(const [source,expected] of [
+      ['Text where _ == "end" OR _ == "center" OR _ == "end"',refined(ct,['center','end'])],
+      ['Text where _ == "" OR _ == "01" OR _ == "1"',refined(ct,['','01','1'])],
+      ['Text where _ == "è" OR _ == "a"',refined(ct,['a','è'])],
+      ['Alignment where _ == "center" OR _ == "outside"',refined(alignment,['center','outside'])],
+      ['Middle where _ == "center"',refined(middle,['center'])]
+    ]){
+      const env=context(source);
+      assert.deepEqual(parseChoices(env),{tag:'Ok',value:{type:expected,next:env.tokens.length}},source);
+    }
+    const raw=context('_ == "a" OR _ == "b" AND _ == "c"');
+    assert.deepEqual(read(raw,0,'textPredicate'),{tag:'Ok',value:{choices:['a','b'],next:7}});
+    assert.equal(read(raw,99,'textPredicate').value.code,'invalid_token_stream');
+    const g=context('Grammar Text where _ == ""');
+    const gResult=parseChoices(g);
+    assert.equal(gResult.tag,'Err');
+    assert.equal(gResult.value.message,'Composed grammar refinements are not yet supported');
+    const prefix='Alignment :: Text where _ == "start" OR _ == "center" OR _ == "end"; Middle :: Alignment where _ == "center"; ';
+    for(const [pre,annotation] of [
+      ['', 'Text where x == "a"'],
+      ['', 'Text where _ != "a"'],
+      ['', 'Text where _ == 1'],
+      ['', 'Text where _ =='],
+      ['', 'Text where _ == "a" OR'],
+      [prefix,'Middle where _ == "end"']
+    ]){
+      const source=pre+'result ('+annotation+') = "center";';
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,annotation);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      const begin=tokensOf(pre).length-1+2;
+      const end=begin+tokensOf(annotation).length-1;
+      const tokens=tokensOf(source).slice(begin,end);
+      assert.deepEqual(parseChoices({tokens,fallback:tokens[0],types,aliases}),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},annotation);
+    }
+    for(const source of [
+      'result (Text where _ == "end" OR _ == "center") = "center";',
+      prefix+'result (Alignment where _ == "center" OR _ == "outside") = "center";',
+      prefix+'result (Middle where _ == "center") = "center";'
     ]){
       const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
       assert.equal(compiled.ok,true,compiled.message);
