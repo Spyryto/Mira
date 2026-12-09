@@ -30,6 +30,10 @@ PR #299 verificata con cinque workflow verdi; PR #300 verifica il provider Text 
 
 La pagina Mira Docs → Native extern usa il renderer statico; nessun esempio di codice nativo è eseguibile nel browser da quella pagina.
 
+## Regola di utilizzo — 8 dicembre 2026
+
+Gli extern tipizzati sono binding verso API native, non un mezzo per nascondere implementazioni applicative scritte in JS/PHP. Il precedente esempio sum below documenta la sintassi sperimentale, non una strategia ammessa per nuovi algoritmi. Il codice generato da logica Mira è distinto da raw body nativo scritto a mano. Le conversioni ABI e le protezioni di confine indispensabili possono restare temporaneamente, con ostacolo documentato, test e tappa di rimozione; mai eliminare controlli necessari soltanto per ridurre LOC. Migrare gli extern esistenti secondo la [direttiva Mira come unica fonte](design-notes.md#mira-come-unica-fonte-implementativa-8-dicembre-2026).
+
 ## Primo provider reale: Soil Text
 
 Il progetto examples/soil-text-extern usa `allowExterns: true` nel proprio manifest fidato (non nella lista dei manifest capability). Providers / Text Extern implementa il contratto Text con chiamate native e composizione Mira; il provider host precedente resta per confronto e applicazioni non fidate. La build pubblica text-comparison.json, con byte di codice emesso e mediane su un carico misto. I due programmi Mira usano la stessa entry e tree shaking. Non viene abilitato il codice nativo negli editor.
