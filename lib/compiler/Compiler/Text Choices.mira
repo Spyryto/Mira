@@ -18,6 +18,7 @@ import Data / Outcome { Option; };
 
 implementation
 import Compiler / Numeric Interval { RangeProven; RangeViolated; RangeUnknown; };
+import Compiler / Grammar Machine { grammar machine of: ; };
 import Data / Outcome { Some: ; None; };
 import Services / Text { characters of: ; utf8 bytes: ; };
 
@@ -145,15 +146,9 @@ text choices of: root (Compiler Type) -> Option ([Text]) =
     ctClosedRecord: {node | None}, ctOpenRecord: {node | None}, ctOptionalRecord: {node | None}
   };
 
-# Match GrammarMachine.ofType: only nominal wrappers are transparent.
+# Reuse the canonical extraction from nominal wrappers.
 grammar representation: root (Compiler Type) -> Boolean =
-  match: root {
-    ctGrammarRefined: {node | true},
-    ctNamed: {node | grammar representation: (node ~ base)},
-    ctNumber: {| false}, ctInteger: {| false}, ctText: {| false}, ctBoolean: {| false},
-    ctVariable: {id | false}, ctOpaque: {node | false}, ctParametricNamed: {node | false},
-    ctSum: {node | false}, ctSumReference: {node | false}, ctRefined: {node | false},
-    ctTextRefined: {node | false}, ctStructural: {node | false},
-    ctList: {node | false}, ctListRefined: {node | false}, ctFunction: {node | false},
-    ctClosedRecord: {node | false}, ctOpenRecord: {node | false}, ctOptionalRecord: {node | false}
+  match: (grammar machine of: root) {
+    none: {| false},
+    some: {machine | true}
   };
