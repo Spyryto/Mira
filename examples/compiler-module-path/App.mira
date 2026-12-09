@@ -7,6 +7,7 @@ import Compiler / Export Reference { read export reference: ; };
 import Compiler / Interface Declaration { read interface declaration: from: ; };
 import Compiler / Interface Item { read interface item: from: after import: ; };
 import Compiler / Module Sections { read module sections: from: standalone: allow missing implementation: ; };
+import Compiler / Import Name { read import name: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -16,4 +17,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   reference: {tokens ([Compiler Token]) | read export reference: tokens},
   declaration: {tokens ([Compiler Token]), start (Integer) | read interface declaration: tokens, from: start},
   item: {tokens ([Compiler Token]), start (Integer), importing (Boolean) | read interface item: tokens, from: start, after import: importing},
-  sections: {tokens ([Compiler Token]), start (Integer), standalone (Boolean), missing (Boolean) | read module sections: tokens, from: start, standalone: standalone, allow missing implementation: missing}};
+  sections: {tokens ([Compiler Token]), start (Integer), standalone (Boolean), missing (Boolean) | read module sections: tokens, from: start, standalone: standalone, allow missing implementation: missing},
+  importName: {tokens ([Compiler Token]) | read import name: tokens}};
