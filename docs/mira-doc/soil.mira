@@ -165,7 +165,8 @@ document ([Doc Block]) = [
     Paragraph: "Dopo il bootstrap confronto con riferimento Haxe congelato: stessi target, runtime, corpus e opzioni; tempo, memoria, dimensioni, complessita e correttezza.",
     Paragraph: "C4/C6.1 candidato: Compiler / Module Path legge token esistenti e restituisce percorso e indice successivo o diagnostica. Algoritmo Mira e join Text nativo tramite provider esistente, senza nuovo bridge.",
     Paragraph: "Candidato verificato 5/5 su c5e5f91 (Studio 48363630277, dogfood 19/19): test differenziali JS/PHP con il compilatore Haxe, cinque header validi e dieci malformati, indici e stream incompleti. Il confronto negativo passa per ContractModule.read quando il frontend ordinario non riconosce un header.",
-    Paragraph: "Il cursore conserva Integer attraverso una funzione con risultato annotato e un valore iniziale tipizzato. ModulePath.hx resta il riferimento bootstrap: nessuna sostituzione di produzione ancora. Prossimo incremento: composizione dei parser di header nel frontend autonomo Mira."
+    Paragraph: "Il cursore conserva Integer attraverso una funzione con risultato annotato e un valore iniziale tipizzato. ModulePath.hx resta il riferimento bootstrap: nessuna sostituzione di produzione ancora. Prossimo incremento: composizione dei parser di header nel frontend autonomo Mira.",
+    Paragraph: "C4/C6.2 candidato: Compiler / Module Header riconosce le intestazioni ordinarie, conserva le dichiarazioni discorsive legacy e delega la lettura del percorso al parser Mira esistente. Restituisce Result di Option: Some per un header valido, None per sorgente flat, Err per diagnostica. Nessun nuovo bridge Haxe. CI da verificare."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
