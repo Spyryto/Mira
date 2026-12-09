@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -1995,6 +1995,66 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const pairReport=bridge.grammarAnalyze(grammarDefinition,'digit pair','12');
     assert.equal(pairReport.ok,true,pairReport.message);
     const pairMachine={...JSON.parse(pairAst.output).definitions.find(b=>b.name==='result').body.grammar,nfaStates:JSON.parse(pairReport.output).nfaStates};
+    // C4/C6.8f2: real DFAs from the Haxe bootstrap, differential traces
+    // and structural equality (not language equivalence).
+    for(const [name,dfa] of [['digits',machine],['digit pair',pairMachine]]){
+      assert.equal(read(dfa,0,'grammarValid'),true);
+      for(const input of ['', '0','12','123','12a','a12','é','😀','1😀2','\n','\u0000']){
+        const legacyTrace=bridge.grammarAnalyze(grammarDefinition,name,input);
+        assert.equal(legacyTrace.ok,true,legacyTrace.message);
+        const expected=JSON.parse(legacyTrace.output);
+        assert.deepEqual(read(dfa,input,'grammarTrace'),{tag:'Ok',value:expected},name+' '+JSON.stringify(input));
+        assert.equal(read(dfa,input,'grammarMatches'),expected.accepted);
+      }
+    }
+    const rejectingRow=Array(128).fill(-1);
+    const acceptEmpty={rows:[rejectingRow],accepting:[true],nfaStates:1};
+    const rejectAll={...acceptEmpty,accepting:[false]};
+    const asciiAll={rows:[Array(128).fill(0)],accepting:[true],nfaStates:1};
+    const unreachable={rows:[rejectingRow,rejectingRow],accepting:[true,false],nfaStates:2};
+    for(const [dfa,input,accepted,path] of [
+      [acceptEmpty,'',true,[0]],[acceptEmpty,'a',false,[0,-1]],
+      [rejectAll,'',false,[0]],[rejectAll,'abc',false,[0,-1]],
+      [asciiAll,'\u0000\u007f',true,[0,0,0]],
+      [asciiAll,'aéz',false,[0,0,-1]],[asciiAll,'😀x',false,[0,-1]]
+    ]){
+      assert.equal(read(dfa,0,'grammarValid'),true);
+      assert.equal(read(dfa,input,'grammarMatches'),accepted);
+      assert.deepEqual(read(dfa,input,'grammarTrace'),{tag:'Ok',value:{accepted,path,nfaStates:dfa.nfaStates,dfaStates:dfa.rows.length}});
+    }
+    for(const invalid of [
+      {rows:[],accepting:[],nfaStates:1},
+      {...acceptEmpty,accepting:[]},
+      {...acceptEmpty,rows:[Array(127).fill(-1)]},
+      {...acceptEmpty,rows:[Array(129).fill(-1)]},
+      {...acceptEmpty,rows:[Array(128).fill(-2)]},
+      {...acceptEmpty,rows:[Array(128).fill(1)]},
+      {...acceptEmpty,nfaStates:0},
+      {...acceptEmpty,nfaStates:257},
+      {rows:Array(257).fill(rejectingRow),accepting:Array(257).fill(false),nfaStates:1}
+    ]) assert.equal(read(invalid,0,'grammarValid'),false);
+    for(const [left,right,expected] of [
+      [machine,machine,true],[machine,{...machine,nfaStates:machine.nfaStates+1},true],
+      [machine,pairMachine,false],[acceptEmpty,rejectAll,false],
+      [acceptEmpty,unreachable,false],[asciiAll,acceptEmpty,false],
+      [acceptEmpty,{...acceptEmpty,rows:[Array(127).fill(-1)]},false],
+      [acceptEmpty,{...acceptEmpty,accepting:[]},false]
+    ]) assert.equal(read(left,right,'grammarEqual'),expected);
+    const grammarType={tag:'CtGrammarRefined',value:{name:'digits',machine}};
+    const named=(name,base)=>({tag:'CtNamed',value:{name,base}});
+    for(const [type,expected] of [
+      [grammarType,{tag:'Some',value:machine}],
+      [named('Nested',named('Digits',grammarType)),{tag:'Some',value:machine}],
+      [ct,{tag:'None'}],[named('Text Name',ct),{tag:'None'}],
+      [{tag:'CtTextRefined',value:{base:grammarType,choices:['1']}},{tag:'None'}]
+    ]) assert.deepEqual(read(type,0,'grammarType'),expected);
+    for(const input of ['x'.repeat(4096),'😀'.repeat(2048)]){
+      assert.deepEqual(read(rejectAll,input,'grammarTrace'),{tag:'Ok',value:{accepted:false,path:[0,-1],nfaStates:1,dfaStates:1}});
+    }
+    for(const input of ['x'.repeat(4097),'😀'.repeat(2049)]){
+      assert.deepEqual(read(rejectAll,input,'grammarTrace'),{tag:'Err',value:{code:'source_error',message:'Grammar Lab input limit (4096)',locations:[]}});
+      assert.equal(read(rejectAll,input,'grammarMatches'),false);
+    }
     const unavailable={tag:'None'};
     const resolverIssue={code:'source_error',message:'Constant data evaluation limit',locations:[]};
     const bindings={tag:'Some',value:[
