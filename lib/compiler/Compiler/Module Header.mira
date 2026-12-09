@@ -2,6 +2,8 @@ module Compiler / Module Header;
 
 interface
 read module header: ;
+Implements Read := {contract: Text, next: Integer};
+read implements header: from: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Module Path { Module Path Read; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
@@ -43,3 +45,47 @@ read module header: tokens ([Compiler Token]) -> Result (Option (Module Path Rea
     })
     else no header
   });
+
+# Implements is contextual: only a complete clause followed by the
+# implementation keyword commits to the path parser. The caller handles
+# contract permissions, resolution, identities and cycles.
+Implements Scan := {next: Integer, phase: Text};
+
+advance header index: index (Integer) -> Integer = index + 1;
+
+implements phase: phase (Text), token: token (Compiler Token) -> Text =
+  if (phase == "first")
+  then (if (((token ~ kind) == "Word") AND ((token ~ value) == "implements")) then "second" else "absent")
+  else (if (phase == "second")
+    then (if ((token ~ kind) == "Word") then "path" else "absent")
+    else (if (phase == "path")
+      then (if ((token ~ kind) == "End")
+        then "absent"
+        else (if (((token ~ kind) == "Symbol") AND ((token ~ value) == ";")) then "after" else "path"))
+      else (if (phase == "after")
+        then (if (((token ~ kind) == "Word") AND ((token ~ value) == "implementation")) then "found" else "absent")
+        else phase)));
+
+scan implements: state (Implements Scan), token: token (Compiler Token), from: start (Integer) -> Implements Scan =
+  if (((state ~ phase) == "found") OR ((state ~ phase) == "absent"))
+  then state
+  else (if ((state ~ next) < start)
+    then (update: state, with: {next: (advance header index: (state ~ next))})
+    else (update: state, with: {next: (advance header index: (state ~ next)), phase: (implements phase: (state ~ phase), token: token)}));
+
+no implements header (Result (Option (Implements Read), Parser Diagnostic)) = Ok: None;
+
+read implements header: tokens ([Compiler Token]), from: start (Integer) -> Result (Option (Implements Read), Parser Diagnostic) =
+  if ((start >= 0) AND (start < (length of: tokens)))
+  then (() >> {|
+    zero (Integer) = 0;
+    initial (Implements Scan) = {next: zero, phase: "first"};
+    state = fold: tokens, with: {acc (Implements Scan), token (Compiler Token) | scan implements: acc, token: token, from: start}, from: initial;
+    if ((state ~ phase) == "found")
+    then (match: (read module path: tokens, from: (advance header index: start)) {
+      ok: {path info | Ok: (Some: {contract: path info ~ path, next: state ~ next})},
+      err: {issue | Err: issue}
+    })
+    else no implements header
+  })
+  else (Err: {code: "invalid_token_stream", message: "Implements header requires a valid token stream and start index", locations: []});
