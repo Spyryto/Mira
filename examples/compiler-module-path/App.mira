@@ -2,7 +2,9 @@ module App;
 interface
 result;
 import Compiler / Module Path { read module path: from: ; };
+import Compiler / Module Header { read module header: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
-result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start}};
+result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start},
+  header: {tokens ([Compiler Token]) | read module header: tokens}};
