@@ -13,7 +13,8 @@ import Compiler / Type {
 implementation
 
 # A recursive type is a finite tree plus a declaration key, never an unfolding.
-variable (Compiler Type) = CtVariable: -1;
+template id (Integer) = 0 - 1;
+variable (Compiler Type) = CtVariable: template id;
 reference (Compiler Type) = CtSumReference: {name: "Tree", declaration: "tree", arguments: [variable]};
 recursive sum (Compiler Type) = CtSum: {
   name: "Tree", declaration: "tree", arguments: [variable],
