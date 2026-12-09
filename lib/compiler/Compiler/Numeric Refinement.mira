@@ -1,0 +1,208 @@
+module Compiler / Numeric Refinement;
+
+interface
+# Read the numeric/cardinality subset only. The caller owns the outer
+# where dispatch (text choices, grammar, projection and final consumption).
+Numeric Predicate Read := {range: Compiler Interval, next: Integer};
+Decimal Magnitude ::
+  DecimalMalformed |
+  DecimalOutsideRange |
+  DecimalValue (Number);
+read decimal magnitude: ;
+read numeric predicate: from: cardinality: ;
+read numeric refinement: base: from: ;
+import Compiler / Type { Compiler Type; Compiler Interval; };
+import Compiler / Type Expression { Type Read Environment; Type Expression Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type { CtRefined: ; CtListRefined: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; expect type symbol: at: in: ; };
+import Compiler / Numeric Interval { any numeric interval; list cardinality interval; interval comparison: value: ; intersect intervals: and: ; integer hull: ; empty interval: ; integer representation: ; numeric interval of: ; };
+import Data / Outcome { Ok: ; Err: ; };
+import Services / Text { characters of: ; };
+import Services / Number { finite number: ; };
+
+Decimal Scan := {integerDigits: Number, fractionalDigits: Number, leadingZero: Boolean, point: Boolean, valid: Boolean};
+Constant Read := {value: Number, next: Integer};
+
+# Match the bootstrap's decimal grammar exactly: 0 or a nonzero leading
+# digit, followed optionally by a point and at least one decimal digit.
+decimal character: value (Text) -> Boolean =
+  any: ["0","1","2","3","4","5","6","7","8","9"], satisfies: {digit | digit == value};
+
+scan decimal digit: state (Decimal Scan), character: character (Text) -> Decimal Scan =
+  if (state ~ point)
+  then (update: state, with: {fractionalDigits: (state ~ fractionalDigits) + 1})
+  else (if ((state ~ leadingZero) AND ((state ~ integerDigits) > 0))
+    then (update: state, with: {valid: false})
+    else (update: state, with: {integerDigits: (state ~ integerDigits) + 1,
+      leadingZero: (((state ~ integerDigits) == 0) AND (character == "0"))}));
+
+scan decimal character: state (Decimal Scan), character: character (Text) -> Decimal Scan =
+  if ((state ~ valid) == false)
+  then state
+  else (if (character == ".")
+    then (if (((state ~ point) == false) AND ((state ~ integerDigits) > 0))
+      then (update: state, with: {point: true})
+      else (update: state, with: {valid: false}))
+    else (if (decimal character: character)
+      then (scan decimal digit: state, character: character)
+      else (update: state, with: {valid: false})));
+
+valid decimal magnitude: value (Text) -> Boolean =
+  () >> {|
+    initial (Decimal Scan) = {integerDigits: 0, fractionalDigits: 0, leadingZero: false, point: false, valid: true};
+    state = fold: (characters of: value), with: {acc (Decimal Scan), character (Text) | scan decimal character: acc, character: character}, from: initial;
+    (state ~ valid) AND ((state ~ integerDigits) > 0) AND (((state ~ point) == false) OR ((state ~ fractionalDigits) > 0))
+  };
+
+# Only native conversion, after Mira validation. Decimal-to-binary
+# rounding is a platform primitive, not a second handwritten algorithm.
+native decimal magnitude: value (Text) -> Number = extern {
+  JS expression: """Number(value)""",
+  PHP expression: """(float)$value"""
+};
+
+read decimal magnitude: value (Text) -> Decimal Magnitude =
+  if (valid decimal magnitude: value)
+  then (() >> {|
+    number = native decimal magnitude: value;
+    if ((finite number: number) AND (number <= 9007199254740991))
+    then (DecimalValue: number)
+    else DecimalOutsideRange
+  })
+  else DecimalMalformed;
+
+expect predicate word: word (Text), at: start (Integer), in: env (Type Read Environment), message: message (Text) -> Result (Integer, Parser Diagnostic) =
+  match: (type token at: start, in: env) {
+    none: {| Err: (type expression issue: message, at: start, in: env)},
+    some: {token | if (((token ~ kind) == "Word") AND ((token ~ value) == word))
+      then (Ok: (type index: start))
+      else (Err: (type expression issue: message, at: start, in: env))}
+  };
+
+expect numeric subject: env (Type Read Environment), from: start (Integer) -> Result (Integer, Parser Diagnostic) =
+  expect predicate word: "_", at: start, in: env, message: "Expected _ in numeric refinement";
+
+read length subject: env (Type Read Environment), from: start (Integer) -> Result (Integer, Parser Diagnostic) =
+  match: (expect type symbol: "(", at: start, in: env) {
+    err: {issue | Err: issue},
+    ok: {begin | match: (expect predicate word: "length", at: begin, in: env, message: "Expected length of: _ in cardinality refinement") {
+      err: {issue | Err: issue},
+      ok: {label | match: (expect predicate word: "of", at: label, in: env, message: "Expected length of: _ in cardinality refinement") {
+        err: {issue | Err: issue},
+        ok: {colon | match: (expect type symbol: ":", at: colon, in: env) {
+          err: {issue | Err: issue},
+          ok: {subject | match: (expect numeric subject: env, from: subject) {
+            err: {issue | Err: issue},
+            ok: {close | expect type symbol: ")", at: close, in: env}
+          }}
+        }}
+      }}
+    }}
+  };
+
+read decimal constant: env (Type Read Environment), from: start (Integer) -> Result (Constant Read, Parser Diagnostic) =
+  () >> {|
+    negative = type symbol at: start, value: "-", in: env;
+    position = if (negative) then (type index: start) else start;
+    invalid = type expression issue: "Expected decimal constant in numeric refinement", at: position, in: env;
+    match: (type token at: position, in: env) {
+      none: {| Err: invalid},
+      some: {token | if ((token ~ kind) == "Number")
+        then (match: (read decimal magnitude: (token ~ value)) {
+          decimalMalformed: {| Err: invalid},
+          decimalOutsideRange: {| Err: (type expression issue: "Numeric refinement constant exceeds portable range", at: (type index: position), in: env)},
+          decimalValue: {value | Ok: {value: (if (negative) then (0 - value) else value), next: (type index: position)}}
+        })
+        else (Err: invalid)}
+    }
+  };
+
+read comparison interval: env (Type Read Environment), from: start (Integer) -> Result (Numeric Predicate Read, Parser Diagnostic) =
+  () >> {|
+    invalid = type expression issue: "Expected numeric refinement comparison", at: start, in: env;
+    match: (type token at: start, in: env) {
+      none: {| Err: invalid},
+      some: {token | if (((token ~ kind) == "Symbol") AND (any: [">",">=","<","<=","=="], satisfies: {symbol | symbol == (token ~ value)}))
+        then (match: (read decimal constant: env, from: (type index: start)) {
+          err: {issue | Err: issue},
+          ok: {constant | match: (interval comparison: (token ~ value), value: (constant ~ value)) {
+            err: {issue | Err: issue},
+            ok: {range | Ok: {range: range, next: constant ~ next}}
+          }}
+        })
+        else (Err: invalid)}
+    }
+  };
+
+read one numeric comparison: env (Type Read Environment), from: start (Integer), cardinality: cardinality (Boolean) -> Result (Numeric Predicate Read, Parser Diagnostic) =
+  match: (if (cardinality) then (read length subject: env, from: start) else (expect numeric subject: env, from: start)) {
+    err: {issue | Err: issue},
+    ok: {next | read comparison interval: env, from: next}
+  };
+
+read numeric conjunction: env (Type Read Environment), from: start (Integer), cardinality: cardinality (Boolean), range: range (Compiler Interval) -> Result (Numeric Predicate Read, Parser Diagnostic) =
+  match: (read one numeric comparison: env, from: start, cardinality: cardinality) {
+    err: {issue | Err: issue},
+    ok: {comparison | (() >> {|
+      combined = intersect intervals: range, and: (comparison ~ range);
+      next = comparison ~ next;
+      if (type symbol at: next, value: "AND", in: env)
+      then (read numeric conjunction: env, from: (type index: next), cardinality: cardinality, range: combined)
+      else (Ok: {range: combined, next: next})
+    })}
+  };
+
+read numeric predicate: env (Type Read Environment), from: start (Integer), cardinality: cardinality (Boolean) -> Result (Numeric Predicate Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start <= (length of: (env ~ tokens))))
+  then (read numeric conjunction: env, from: start, cardinality: cardinality, range: any numeric interval)
+  else (Err: {code: "invalid_token_stream", message: "Numeric predicate requires a valid start index", locations: []});
+
+# Store the written numeric predicate, not its intersection with the
+# inherited type. Cardinality instead stores the normalized integer hull.
+read numeric restriction: env (Type Read Environment), base: base (Compiler Type), from: start (Integer) -> Result (Type Expression Read, Parser Diagnostic) =
+  match: (numeric interval of: base) {
+    none: {| Err: (type expression issue: "Refinement requires a Number or Text representation", at: start, in: env)},
+    some: {inherited | match: (read numeric predicate: env, from: start, cardinality: false) {
+      err: {issue | Err: issue},
+      ok: {predicate | (() >> {|
+        combined = intersect intervals: inherited, and: (predicate ~ range);
+        effective = if (integer representation: base) then (integer hull: combined) else combined;
+        if (empty interval: effective)
+        then (Err: (type expression issue: "Empty numeric refinement", at: (predicate ~ next), in: env))
+        else (Ok: {type: (CtRefined: {base: base, range: predicate ~ range}), next: predicate ~ next})
+      })}
+    }}
+  };
+
+direct list base: root (Compiler Type) -> Boolean =
+  match: root {
+    ctList: {item | true},
+    ctNumber: {| false}, ctInteger: {| false}, ctText: {| false}, ctBoolean: {| false},
+    ctVariable: {id | false}, ctNamed: {node | false}, ctOpaque: {node | false},
+    ctParametricNamed: {node | false}, ctSum: {node | false}, ctSumReference: {node | false},
+    ctRefined: {node | false}, ctTextRefined: {node | false}, ctGrammarRefined: {node | false},
+    ctStructural: {node | false}, ctListRefined: {node | false}, ctFunction: {node | false},
+    ctClosedRecord: {node | false}, ctOpenRecord: {node | false}, ctOptionalRecord: {node | false}
+  };
+
+read cardinality restriction: env (Type Read Environment), base: base (Compiler Type), from: start (Integer) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (direct list base: base)
+  then (match: (read numeric predicate: env, from: start, cardinality: true) {
+    err: {issue | Err: issue},
+    ok: {predicate | (() >> {|
+      range = integer hull: (intersect intervals: (predicate ~ range), and: list cardinality interval);
+      if (empty interval: range)
+      then (Err: (type expression issue: "Empty list cardinality refinement", at: (predicate ~ next), in: env))
+      else (Ok: {type: (CtListRefined: {base: base, length: range}), next: predicate ~ next})
+    })}
+  })
+  else (Err: (type expression issue: "Cardinality refinement currently requires a direct list base", at: start, in: env));
+
+read numeric refinement: env (Type Read Environment), base: base (Compiler Type), from: start (Integer) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (type symbol at: start, value: "(", in: env)
+  then (read cardinality restriction: env, base: base, from: start)
+  else (read numeric restriction: env, base: base, from: start);
