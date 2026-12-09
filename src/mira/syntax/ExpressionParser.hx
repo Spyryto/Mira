@@ -49,10 +49,10 @@ class ExpressionParser {
         return origins == null ? expr : origins.rememberRange(expr,token,tokens[first],tokens[position-1]);
     }
 
-    function recordReference(name:String,first:Int):Void {
+    function recordReference(name:String,first:Int,reference:Expr):Void {
         if (bindingScope == null || origins == null) return;
         final binding = bindingScope.get(name);
-        if (binding != null) origins.recordBinding(binding,tokens.slice(first,position),false);
+        if (binding != null) origins.recordBinding(binding,tokens.slice(first,position),false,reference);
     }
 
     public function parse():Expr {
@@ -285,8 +285,9 @@ class ExpressionParser {
             // lexical variable, not a new implicit section parameter.
             if (localNames.indexOf("_") >= 0) {
                 consume();
-                recordReference("_",first);
-                return at(Name("_"),token);
+                final reference = at(Name("_"),token);
+                recordReference("_",first,reference);
+                return reference;
             }
             if (operatorDepth > 0 || allowOperatorArgument) {
                 consume();
@@ -327,9 +328,10 @@ class ExpressionParser {
             }
             final local = localNames.indexOf(name) >= 0;
             final resolved = local ? name : symbols.resolvedName(name);
-            if (local) recordReference(name,first);
+            final reference = atRange(Name(resolved),token,first);
+            if (local) recordReference(name,first,reference);
             else if (origins != null && origins.trackBindings) origins.recordGlobal(resolved,tokens.slice(first,position));
-            return atRange(Name(resolved),token,first);
+            return reference;
         }
         for (future in pendingLocals) {
             if (Symbols.matchesWords(tokens, position, future)) {
@@ -563,6 +565,7 @@ class ExpressionParser {
         consume(); // {
         final outerScope = bindingScope;
         if (bindingScope != null) bindingScope = bindingScope.copy();
+        final parameterSites:Array<LexicalBinding> = bindingScope == null ? null : [];
         final parameters:Array<String> = [];
         final annotations:Array<Null<Type>> = [];
         final emitted:Array<String> = [];
@@ -596,6 +599,7 @@ class ExpressionParser {
                 final identity:LexicalBinding = {name:parameter,kind:"parameter",anchor:parameterToken};
                 bindingScope.set(parameter,identity);
                 origins.recordBinding(identity,tokens.slice(first,first+parameter.split(" ").length),true);
+                parameterSites.push(identity);
             }
             parameters.push(parameter);
             emitted.push(symbol);
@@ -646,6 +650,7 @@ class ExpressionParser {
                     final identity:LexicalBinding = {name:name,kind:"local",anchor:nameToken};
                     bindingScope.set(name,identity);
                     origins.recordBinding(identity,tokens.slice(first,first+name.split(" ").length),true);
+                    origins.recordSite(local,identity,"Local",0);
                 }
                 bindings.push(name);
                 if (current().isSymbol("}")) {
@@ -673,7 +678,11 @@ class ExpressionParser {
         requireSymbol("}");
         final body:Expr = expressions.length == 1 ? expressions[0] : Expr.Steps(expressions);
         final block:Expr = Expr.Block(parameters,body);
-        if (origins != null) origins.annotate(block,annotations);
+        if (origins != null) {
+            origins.annotate(block,annotations);
+            if (parameterSites != null) for (i in 0...parameterSites.length)
+                origins.recordSite(block,parameterSites[i],"BlockParameter",i);
+        }
         return block;
     }
 
