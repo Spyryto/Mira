@@ -1,0 +1,101 @@
+module App;
+interface
+result;
+import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; Parsed Projection; Lexical Binding; references to binding: in: ; };
+import Compiler / Expression {
+  Compiler Expression; AstNumeric: ; fold expression: with: from: ; rewrite expression: with: ;
+};
+import Data / Outcome { Result; Ok: ; Err: ; };
+implementation
+
+node count: root (Compiler Expression) -> Number =
+  fold expression: root, with: {step ({state: Number, node: Compiler Expression}) | (step ~ state) + 1}, from: 0;
+
+body count: entry (Parsed Body) -> Number = node count: (entry ~ body);
+
+# Demonstration only: change exactly one numeric lexeme everywhere.
+# No evaluation or write-back to the compiler pipeline.
+change literal: root (Compiler Expression) -> Compiler Expression =
+  match: root {
+    astName: {value | root},
+    astNumeric: {value | if (value == "2.50") then (AstNumeric: "2.75") else root},
+    astText: {value | root},
+    astBoolean: {value | root},
+    astFieldGet: {value | root},
+    astConditional: {value | root},
+    astSequence: {value | root},
+    astBlock: {value | root},
+    astBinary: {value | root},
+    astCall: {value | root},
+    astApply: {value | root},
+    astApplyNullary: {value | root},
+    astRecord: {value | root},
+    astSteps: {value | root},
+    astLocal: {value | root},
+    astFieldAccessor: {value | root},
+    astFieldSection: {value | root},
+    astOperatorSection: {value | root},
+    astSection: {value | root},
+    astPlaceholder: {| root},
+    astHostRef: {value | root},
+    astHostCall: {value | root},
+    astHostSection: {value | root},
+    astMatch: {value | root},
+    astValidate: {value | root},
+    astOptionalFieldGet: {value | root},
+    astValidateResult: {value | root},
+    astVariant: {value | root},
+    astVariantNullary: {value | root}
+  };
+
+rewrite body: entry (Parsed Body) -> Compiler Expression =
+  rewrite expression: (entry ~ body), with: (change literal: _);
+
+inspect bodies: source (Text) -> Result ([Number], Parser Diagnostic) =
+  match: (parse bodies: source) {
+    ok: {bodies | Ok: (collect: bodies, with: (body count: _))},
+    err: {issue | Err: issue}
+  };
+
+rewrite bodies: source (Text) -> Result ([Compiler Expression], Parser Diagnostic) =
+  match: (parse bodies: source) {
+    ok: {bodies | Ok: (collect: bodies, with: (rewrite body: _))},
+    err: {issue | Err: issue}
+  };
+
+rewrite entry: entry (Parsed Body) -> Parsed Body =
+  {name: entry ~ name, kind: entry ~ kind, labels: entry ~ labels,
+    parameters: entry ~ parameters, origin: entry ~ origin, body: (rewrite body: entry)};
+
+rewrite projection: source (Text) -> Result (Parsed Projection, Parser Diagnostic) =
+  match: (parse projection: source) {
+    # This particular rewrite changes only numeric lexemes, not tree shape.
+    # Paths still refer to the original source, not to generated code.
+    ok: {projection | Ok: {bodies: (collect: (projection ~ bodies), with: (rewrite entry: _)),
+      sumMaps: projection ~ sumMaps, origins: projection ~ origins,
+      bindings: projection ~ bindings, bindingOccurrences: projection ~ bindingOccurrences, globalReferences: projection ~ globalReferences,
+      bindingSites: projection ~ bindingSites,
+      declarationAnnotations: projection ~ declarationAnnotations, expressionAnnotations: projection ~ expressionAnnotations}},
+    err: {issue | Err: issue}
+  };
+
+binding summary: entry (Lexical Binding), in: projection (Parsed Projection) ->
+  {id: Integer, name: Text, references: Integer} =
+  {id: entry ~ id, name: entry ~ name, references: (length of: (references to binding: (entry ~ id), in: projection))};
+
+binding summaries: source (Text) -> Result ([{id: Integer, name: Text, references: Integer}], Parser Diagnostic) =
+  match: (parse projection: source) {
+    ok: {projection | Ok: (collect: (projection ~ bindings), with: {entry | binding summary: entry, in: projection})},
+    err: {issue | Err: issue}
+  };
+
+result = {
+  bindingSummaries: {source | binding summaries: source},
+  projection: {source | parse projection: source},
+  rewriteProjection: {source | rewrite projection: source},
+  parse: {source | parse bodies: source},
+  parseWithHost: {source (Text), names (Parser Host Names) | parse bodies: source, with host: names},
+  counts: {source | inspect bodies: source},
+  rewrite: {source | rewrite bodies: source}
+};
