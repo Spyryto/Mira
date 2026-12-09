@@ -960,8 +960,8 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   const name='__miraModule_v_417070202F20726573756C74';
   const app=runInNewContext(d.js+'\n'+name,{});
   const plain=value=>JSON.parse(JSON.stringify(value));
-  const read=(tokens,start,member='read')=>{
-    const args=['header','reference'].includes(member)?[tokens]:[tokens,start];
+  const read=(tokens,start,member='read',importing=false)=>{
+    const args=['header','reference'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+
       '\n$input = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
@@ -1110,6 +1110,44 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   assert.equal(read([],0,'declaration').value.code,'invalid_token_stream');
   assert.equal(read(scanTokens,-1,'declaration').value.code,'invalid_token_stream');
   assert.equal(read(scanTokens,999,'declaration').value.code,'invalid_token_stream');
+  // C4/C6.4c: classify without reparsing or changing original tokens.
+  for(const [item,tag,canonical] of [
+    ['result','InterfaceReference','result'],
+    ['add: and:','InterfaceReference','add:and:'],
+    ['result (Number)','InterfaceSignature'],
+    ['add: x (Number) :: Number','InterfaceSignature'],
+    ['Pair := {left: Number, right: [Number]}','InterfaceType'],
+    ['Kind :: First | Second','InterfaceType'],
+    ['import A { value; other; }','InterfaceImport'],
+    ['export A { value; }','InterfaceForward']
+  ]){
+    const tokens=tokensOf('module Scan;\ninterface\n'+item+';\nimplementation\nresult = 7;');
+    const count=tokensOf(item).length-1;
+    const value=canonical===undefined?tokens.slice(4,4+count):{name:canonical,origin:tokens[4]};
+    assert.deepEqual(read(tokens,4,'item'),{tag:'Ok',value:{entry:{tag,value},next:5+count}},item);
+  }
+  // Existing bootstrap accepts imports after imports and resolves typed signatures.
+  const firstItem=read(scanTokens,4,'item');
+  assert.equal(firstItem.value.entry.tag,'InterfaceSignature');
+  assert.equal(read(scanTokens,firstItem.value.next,'item').value.entry.tag,'InterfaceImport');
+  const repeatedImport=tokensOf('import A { value; };');
+  assert.equal(read(repeatedImport,0,'item',true).value.entry.tag,'InterfaceImport');
+  for(const [prefix,item] of [
+    ['', 'add: tail;'],
+    ['import A { value; };\n','result;'],
+    ['import A { value; };\n','export A { value; };'],
+    ['import A { value; };\n','Pair := Number;'],
+    ['import A { value; };\n','result (Number);'],
+    ['import A { value; };\n','result (Number;']
+  ]){
+    const source='module Scan;\ninterface\n'+prefix+item+'\nimplementation\nresult = 7;';
+    const expected=bridge.compile(source,'js','{}',false,scanModules,true,false);
+    assert.equal(expected.ok,false,item);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    const start=4+tokensOf(prefix).length-1;
+    assert.deepEqual(read(tokensOf(source),start,'item',prefix!==''),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
+  }
+  assert.equal(read([],0,'item').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
