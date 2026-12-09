@@ -1,0 +1,99 @@
+module App;
+interface
+result;
+import Compiler / Expression {
+  Compiler Expression;
+  AstName: ; AstNumeric: ; AstText: ; AstBoolean: ;
+  AstFieldGet: ; AstConditional: ; AstSequence: ; AstBlock: ;
+  AstBinary: ; AstCall: ; AstApply: ; AstApplyNullary: ;
+  AstRecord: ; AstSteps: ; AstLocal: ; AstFieldAccessor: ; AstFieldSection: ;
+  AstOperatorSection: ; AstSection: ; AstPlaceholder;
+  AstHostRef: ; AstHostCall: ; AstHostSection: ; AstMatch: ;
+  expression children: ; map expression children: with: ;
+  fold expression: with: from: ; rewrite expression: with: ;
+};
+implementation
+
+# A constructed fixture covering every variant in the initial algebra.
+name node (Compiler Expression) = AstName: "lesson";
+number node (Compiler Expression) = AstNumeric: "2.50";
+text node (Compiler Expression) = AstText: "Caffè 🎸";
+boolean node (Compiler Expression) = AstBoolean: true;
+field node (Compiler Expression) = AstFieldGet: {record: name node, key: "hours"};
+binary node (Compiler Expression) = AstBinary: {symbol: "*", left: field node, right: number node};
+call node (Compiler Expression) = AstCall: {selector: "add:and:", arguments: [binary node, number node]};
+block node (Compiler Expression) = AstBlock: {parameters: ["x"], body: call node};
+apply node (Compiler Expression) = AstApply: {callee: block node, argument: text node};
+nullary node (Compiler Expression) = AstApplyNullary: name node;
+conditional node (Compiler Expression) = AstConditional: {condition: boolean node, whenTrue: apply node, whenFalse: nullary node};
+tree (Compiler Expression) = AstSequence: [conditional node, (AstSequence: [])];
+
+# The algorithms and the expected structural invariants are Mira code.
+node count: root (Compiler Expression) -> Number =
+  fold expression: root, with: {step ({state: Number, node: Compiler Expression}) | (step ~ state) + 1}, from: 0;
+arity trace: root (Compiler Expression) -> [Integer] =
+  fold expression: root,
+    with: {step ({state: [Integer], node: Compiler Expression}) |
+      append: (length of: (expression children: (step ~ node))), to: (step ~ state)},
+    from: [];
+
+wrap node: node (Compiler Expression) -> Compiler Expression = AstSequence: [node];
+identity node: node (Compiler Expression) -> Compiler Expression = node;
+rewritten = rewrite expression: tree, with: (wrap node: _);
+immediate = map expression children: binary node, with: (wrap node: _);
+same = rewrite expression: tree, with: (identity node: _);
+
+record node (Compiler Expression) = AstRecord: [
+  {key: "z", value: number node}, {key: "a", value: text node}
+];
+local node (Compiler Expression) = AstLocal: {name: "binding", value: record node};
+accessor node (Compiler Expression) = AstFieldAccessor: "hours";
+field section node (Compiler Expression) = AstFieldSection: "rate";
+operator node (Compiler Expression) = AstOperatorSection: {symbol: "+", left: AstPlaceholder, right: number node};
+section node (Compiler Expression) = AstSection: {selector: "add:and:", arguments: [AstPlaceholder, number node]};
+extended tree (Compiler Expression) = AstSteps: [local node, accessor node, field section node, operator node, section node];
+extended identity = rewrite expression: extended tree, with: (identity node: _);
+extended rewrite = rewrite expression: extended tree, with: (wrap node: _);
+
+host match tree (Compiler Expression) = AstMatch: {
+  input: (AstHostRef: "external value"),
+  alternatives: [
+    {tag: "Some", handler: (AstBlock: {parameters: ["x"], body: (AstHostCall: {selector: "probe:", arguments: [number node]})})},
+    {tag: "None", handler: (AstBlock: {parameters: [], body: (AstHostSection: {selector: "add:and:", arguments: [AstPlaceholder, number node]})})}
+  ]
+};
+host match identity = rewrite expression: host match tree, with: (identity node: _);
+host match rewrite = rewrite expression: host match tree, with: (wrap node: _);
+
+result = {
+  hostMatchOriginal: host match tree,
+  hostMatchIdentity: host match identity,
+  hostMatchRewrite: host match rewrite,
+  hostMatchTrace: (arity trace: host match tree),
+  hostMatchCount: (node count: host match tree),
+  hostMatchRewrittenCount: (node count: host match rewrite),
+  extendedOriginal: extended tree,
+  extendedIdentity: extended identity,
+  extendedRewrite: extended rewrite,
+  extendedTrace: (arity trace: extended tree),
+  extendedCount: (node count: extended tree),
+  extendedRewrittenCount: (node count: extended rewrite),
+  original: tree,
+  identity: same,
+  rewritten: rewritten,
+  immediate: immediate,
+  originalCount: (node count: tree),
+  rewrittenCount: (node count: rewritten),
+  immediateCount: (node count: immediate),
+  originalTrace: (arity trace: tree),
+  checks: [
+    ((node count: tree) == 15),
+    ((node count: rewritten) == 30),
+    ((node count: immediate) == 6),
+    ((node count: (AstSequence: [])) == 1),
+    ((node count: extended tree) == 13),
+    ((node count: extended rewrite) == 26),
+    ((node count: host match tree) == 9),
+    ((node count: host match rewrite) == 18)
+  ]
+};
