@@ -10,6 +10,7 @@ import Compiler / Module Sections { read module sections: from: standalone: allo
 import Compiler / Import Name { read import name: ; };
 import Compiler / Module Import { read module import: from: ; };
 import Compiler / Module Syntax { read module syntax: ; };
+import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -22,4 +23,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   sections: {tokens ([Compiler Token]), start (Integer), standalone (Boolean), missing (Boolean) | read module sections: tokens, from: start, standalone: standalone, allow missing implementation: missing},
   importName: {tokens ([Compiler Token]) | read import name: tokens},
   moduleImport: {tokens ([Compiler Token]), start (Integer) | read module import: tokens, from: start},
-  syntax: {tokens ([Compiler Token]) | read module syntax: tokens}};
+  syntax: {tokens ([Compiler Token]) | read module syntax: tokens},
+  contract: {tokens ([Compiler Token]), path (Text) | read contract module: tokens, expected path: path}};
