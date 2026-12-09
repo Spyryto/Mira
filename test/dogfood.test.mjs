@@ -1458,6 +1458,61 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const sections=read(tokensOf(invalidNominal),'A / B','contract').value;
     assert.deepEqual(read(sections,0,'classifyContract'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
   }
+  // C4/C6.8a: read a discursive type name and select its lexical binding.
+  const typeEntries=[
+    {name:'Long Box',type:{tag:'CtOpaque',value:{name:'Example / Long Box',arguments:[{tag:'CtVariable',value:-1}]}}},
+    {name:'T',type:{tag:'CtVariable',value:-1}}
+  ];
+  const aliasEntries=[{name:'Items',arity:1,body:{tag:'CtList',value:{tag:'CtVariable',value:-1}}}];
+  for(const [text,name,next,binding] of [
+    ['Number where _ >= 0','Number',1,{tag:'AnnotationDeclared',value:{tag:'CtNumber'}}],
+    ['Integer','Integer',1,{tag:'AnnotationDeclared',value:{tag:'CtInteger'}}],
+    ['Text','Text',1,{tag:'AnnotationDeclared',value:{tag:'CtText'}}],
+    ['Boolean','Boolean',1,{tag:'AnnotationDeclared',value:{tag:'CtBoolean'}}],
+    ['Long   Box (Number)','Long Box',2,{tag:'AnnotationDeclared',value:typeEntries[0].type}],
+    ['T','T',1,{tag:'AnnotationDeclared',value:typeEntries[1].type}],
+    ['Items (Text)','Items',1,{tag:'AnnotationAlias',value:{arity:1,body:aliasEntries[0].body}}],
+    ['View (No State)','View',1,{tag:'AnnotationDeclared',value:{tag:'CtOpaque',value:{name:'#GUI.View',arguments:[{tag:'CtVariable',value:-1}]}}}],
+    ['No State','No State',2,{tag:'AnnotationDeclared',value:{tag:'CtOpaque',value:{name:'#GUI.NoState',arguments:[]}}}]
+  ]){
+    const tokens=tokensOf('result ( '+text+' );');
+    const start=2;
+    const options={start,fallback:tokens[1],types:typeEntries,aliases:aliasEntries};
+    assert.deepEqual(read(tokens,options,'namedAnnotation'),{tag:'Ok',value:{name,origin:tokens[start],next:start+next,binding}},text);
+  }
+  // Primitives precede aliases; lexical declarations/aliases precede GUI fallback.
+  const shadowTypes=[{name:'View',type:{tag:'CtText'}},{name:'Items',type:{tag:'CtBoolean'}}];
+  for(const [name,binding] of [
+    ['View',{tag:'AnnotationDeclared',value:{tag:'CtText'}}],
+    ['Items',{tag:'AnnotationAlias',value:{arity:1,body:aliasEntries[0].body}}],
+    ['Number',{tag:'AnnotationDeclared',value:{tag:'CtNumber'}}]
+  ]){
+    const tokens=tokensOf(name).slice(0,-1);
+    const options={start:0,fallback:tokens[0],types:shadowTypes,aliases:[...aliasEntries,{name:'Number',arity:0,body:{tag:'CtText'}}]};
+    assert.deepEqual(read(tokens,options,'namedAnnotation'),{tag:'Ok',value:{name,origin:tokens[0],next:1,binding}});
+  }
+  for(const annotation of ['Unknown','Missing Type','42']){
+    const source='result ('+annotation+') = 1;';
+    const expected=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(expected.ok,false,annotation);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    const tokens=tokensOf(source);
+    assert.deepEqual(read(tokens,{start:2,fallback:tokens[1],types:[],aliases:[]},'namedAnnotation'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},annotation);
+  }
+  {
+    const fallback=tokensOf('result')[0];
+    const options={start:0,fallback,types:[],aliases:[]};
+    assert.deepEqual(read([],options,'namedAnnotation'),{tag:'Err',value:{code:'source_error',message:'Expected a type annotation',locations:[{line:fallback.line,column:fallback.column,endLine:fallback.endLine,endColumn:fallback.endColumn}]}});
+    assert.equal(read([],{...options,start:1},'namedAnnotation').value.code,'invalid_token_stream');
+  }
+  for(const source of [
+    'result (Number where _ >= 0) = 1;',
+    'Long Box (T) :: {item: T}; result (Long Box (Number)) = {item: 1};',
+    'Items (T) := [T]; result (Items (Number)) = [1];'
+  ]){
+    const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(compiled.ok,true,compiled.message);
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
