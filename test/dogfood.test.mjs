@@ -967,7 +967,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -1782,6 +1782,103 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       [refined(ct,finite(0,10)),false,null]
     ]){
       assert.deepEqual(read(root,0,'numericType'),{integer:isInteger,range:range===null?{tag:'None'}:{tag:'Some',value:range}});
+    }
+  }
+  // C4/C6.8d2: decimal lexical policy and numeric/cardinality predicates.
+  {
+    const bottom={tag:'BelowAll'}, top={tag:'AboveAll'}, f=value=>({tag:'FiniteBound',value});
+    const interval=(low,high,lowClosed=true,highClosed=true)=>({low,high,lowClosed,highClosed});
+    const finite=(lo,hi,lc=true,hc=true)=>interval(f(lo),f(hi),lc,hc);
+    const above=(lo,lc=true)=>interval(f(lo),top,lc,false);
+    const below=(hi,hc=true)=>interval(bottom,f(hi),false,hc);
+    const refined=(base,range)=>({tag:'CtRefined',value:{base,range}});
+    const listRefined=(base,length)=>({tag:'CtListRefined',value:{base,length}});
+    const integer={tag:'CtInteger'};
+    const small={tag:'CtNamed',value:{name:'Small',base:refined(cn,finite(0,5))}};
+    const types=[{name:'Small',type:small}];
+    const aliases=[];
+    const context=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0]??tokensOf('result')[0],types,aliases};
+    };
+    const parseRefinement=env=>{
+      const base=read(env,0,'typeExpression');
+      assert.equal(base.tag,'Ok');
+      assert.equal(env.tokens[base.value.next].value,'where');
+      return read(env,{start:base.value.next+1,base:base.value.type},'numericRefinement');
+    };
+    for(const [literal,value] of [
+      ['0',0],['0.0',0],['0.01',0.01],['12.375',12.375],
+      ['1.234567890123456789',1.2345678901234567],
+      ['9007199254740991',9007199254740991],
+      ['0.'+'0'.repeat(323)+'5',5e-324]
+    ]){
+      assert.deepEqual(read(literal,0,'decimalMagnitude'),{tag:'DecimalValue',value},literal);
+    }
+    for(const malformed of ['', '01','00.1','.1','1.','1.2.3','1e2','-1','+1','0x10',' 1','1 ','١','NaN','Infinity']){
+      assert.deepEqual(read(malformed,0,'decimalMagnitude'),{tag:'DecimalMalformed'},malformed);
+    }
+    for(const overflow of ['9007199254740992','9'.repeat(400)]){
+      assert.deepEqual(read(overflow,0,'decimalMagnitude'),{tag:'DecimalOutsideRange'});
+    }
+    for(const [source,expected] of [
+      ['Number where _ >= -2.5 AND _ < 4',refined(cn,finite(-2.5,4,true,false))],
+      ['Number where _ == 0',refined(cn,finite(0,0))],
+      ['Number where _ > -1',refined(cn,above(-1,false))],
+      ['Number where _ <= 0.1',refined(cn,below(0.1))],
+      ['Integer where _ > 0.1 AND _ < 2.9',refined(integer,finite(0.1,2.9,false,false))],
+      ['Small where _ >= 3 AND _ <= 8',refined(small,finite(3,8))],
+      ['[Text] where (length of: _) > 0.1 AND (length of: _) < 4.9',listRefined(cl(ct),finite(1,4))],
+      ['[Number] where (length of: _) <= 2',listRefined(cl(cn),finite(0,2))],
+      ['[Number] where (length of: _) >= -1',listRefined(cl(cn),finite(0,4294967295))]
+    ]){
+      const env=context(source);
+      assert.deepEqual(parseRefinement(env),{tag:'Ok',value:{type:expected,next:env.tokens.length}},source);
+    }
+    // A predicate reader stops at the next token; final annotation
+    // consumption and non-numeric refinements belong to the outer parser.
+    const raw=context('_ >= 1 AND _ < 3 OR _ == 8');
+    assert.deepEqual(read(raw,{start:0,cardinality:false},'numericPredicate'),{tag:'Ok',value:{range:finite(1,3,true,false),next:7}});
+    assert.equal(read(raw,{start:99,cardinality:false},'numericPredicate').value.code,'invalid_token_stream');
+    for(const [prefix,annotation] of [
+      ['', 'Number where x >= 1'],
+      ['', 'Number where _ != 1'],
+      ['', 'Number where _ >= "bad"'],
+      ['', 'Number where _ >= 01'],
+      ['', 'Number where _ >= 9007199254740992'],
+      ['', 'Number where _ >= 9007199254740992 AND _ < 0'],
+      ['', 'Number where _ >='],
+      ['', 'Number where _ > 0 AND'],
+      ['', 'Number where _ > 0 AND _ <= 0'],
+      ['', 'Integer where _ > 0 AND _ < 1'],
+      ['', 'Integer where _ == 2.5'],
+      ['', 'Boolean where _ > 0'],
+      ['', 'Number where (length of: _) <= 3'],
+      ['', '[Number] where (size of: _) <= 3'],
+      ['', '[Number] where (length by: _) <= 3'],
+      ['', '[Number] where (length of: x) <= 3'],
+      ['', '[Number] where (length of: _) < 0'],
+      ['', '[Number] where (length of: _) == 1.5'],
+      ['', '[Number] where (length of: _) > 4294967295'],
+      ['Small :: Number where _ >= 0 AND _ <= 5; ', 'Small where _ > 5']
+    ]){
+      const source=prefix+'result ('+annotation+') = 1;';
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,annotation);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      const begin=tokensOf(prefix).length-1+2;
+      const end=begin+tokensOf(annotation).length-1;
+      const tokens=tokensOf(source).slice(begin,end);
+      assert.deepEqual(parseRefinement({tokens,fallback:tokens[0],types,aliases}),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},annotation);
+    }
+    for(const source of [
+      'result (Number where _ >= -2.5 AND _ < 4) = 1;',
+      'result (Integer where _ > 0.1 AND _ < 2.9) = 1;',
+      'result ([Number] where (length of: _) >= 1 AND (length of: _) <= 3) = [1,2];',
+      'Small :: Number where _ >= 0 AND _ <= 5; result (Small where _ >= 3 AND _ <= 8) = 4;'
+    ]){
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
     }
   }
   // The token start is explicit; the shared grammar also serves implements.
