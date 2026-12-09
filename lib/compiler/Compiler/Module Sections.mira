@@ -12,6 +12,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Interface Item { Interface Item; Interface Item Read; read interface item: from: after import: ; };
 import Data / Outcome { Ok: ; Err: ; };
+import Services / Text { join text: with: ; };
 
 Section Scan := {position: Integer, next: Integer, pending: Text, importing: Boolean,
   done: Boolean, ended: Boolean, sections: Module Sections Read, issues: [Parser Diagnostic]};
@@ -53,7 +54,7 @@ record section item: state (Section Scan), item: item (Interface Item Read) -> S
         sections: (update: sections, with: {signatures: (append: tokens, to: (sections ~ signatures))})}},
       interfaceReference: {reference |
         if (any: (sections ~ references), satisfies: {entry | (entry ~ name) == (reference ~ name)})
-        then (reject section: advanced, issue: (section issue: ("Duplicate interface export " + (reference ~ name)), at: (reference ~ origin)))
+        then (reject section: advanced, issue: (section issue: (join text: ["Duplicate interface export ", reference ~ name], with: ""), at: (reference ~ origin)))
         else (update: advanced, with: {
           sections: (update: sections, with: {references: (append: reference, to: (sections ~ references))})})}
     }
