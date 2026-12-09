@@ -967,7 +967,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=['header','reference','importName'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=['header','reference','importName','syntax'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -1281,6 +1281,58 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   assert.equal(read(tokensOf('result = 7;'),0,'moduleImport').value.code,'invalid_token_stream');
   assert.equal(read(tokensOf('import A { value; };'),99,'moduleImport').value.code,'invalid_token_stream');
   assert.equal(read(tokensOf('import A { value; };').slice(0,3),0,'moduleImport').value.code,'invalid_token_stream');
+  // C4/C6.6: compose the module-level syntax without resolving dependencies.
+  const syntaxSource='module Syntax Consumer;\ninterface\nresult;\nexport A { value => renamed; };\nimport A { add: and:; };\nimplementation\nimport B { * };\nresult = add: renamed, and: 2;';
+  const syntaxTokens=tokensOf(syntaxSource);
+  const syntaxSections=read(syntaxTokens,4,'sections',false,true).value;
+  const syntaxBody=syntaxTokens.findIndex((t,i)=>i>=syntaxSections.bodyOffset&&t.value==='result');
+  const syntaxExport=syntaxTokens.findIndex(t=>t.value==='export');
+  const syntaxPublic=syntaxTokens.findIndex(t=>t.value==='import');
+  const syntaxPrivate=syntaxTokens.findIndex((t,i)=>i>=syntaxSections.bodyOffset&&t.value==='import');
+  const syntaxExpected={tag:'Ok',value:{
+    form:{tag:'ExplicitInterface',value:{path:'Syntax Consumer',sections:syntaxSections}},
+    publicDirectives:[
+      {directive:{tag:'LogicalExport',value:{path:'A',names:[{name:'value',alias:'renamed',origin:syntaxTokens[syntaxExport+3]}],wildcard:false}},origin:syntaxTokens[syntaxExport]},
+      {directive:{tag:'LogicalImport',value:{path:'A',names:[{name:'add:and:',alias:'add:and:',origin:syntaxTokens[syntaxPublic+3]}],wildcard:false}},origin:syntaxTokens[syntaxPublic]}
+    ],
+    privateDirectives:[{directive:{tag:'LogicalImport',value:{path:'B',names:[],wildcard:true}},origin:syntaxTokens[syntaxPrivate]}],
+    bodyOffset:syntaxBody
+  }};
+  assert.deepEqual(read(syntaxTokens,0,'syntax'),syntaxExpected);
+  const syntaxCompiled=bridge.compile(syntaxSource,'js','{}',false,JSON.stringify({...JSON.parse(aliasModules),B:'module B;\ninterface\nother;\nimplementation\nother = 3;'}),true,false);
+  assert.equal(syntaxCompiled.ok,true,syntaxCompiled.message);
+  assert.equal(runInNewContext(syntaxCompiled.output+'\n__miraModule_v_'+Buffer.from('Syntax Consumer / result').toString('hex').toUpperCase(),{}),9);
+  for(const [source,tag,value,bodyOffset] of [
+    ['result = 7;','FlatSource',undefined,0],
+    ['module name = 7;','FlatSource',undefined,0],
+    ['module A; result = 7;','NamedSource','A',3],
+    ['module C; implements A / B; implementation result = 7;','InheritedInterface',{path:'C',contract:'A / B'},9]
+  ]){
+    const form=value===undefined?{tag}:{tag,value};
+    assert.deepEqual(read(tokensOf(source),0,'syntax'),{tag:'Ok',value:{form,publicDirectives:[],privateDirectives:[],bodyOffset}},source);
+  }
+  const abstractSyntax=tokensOf('module A; interface result (Number);');
+  const abstractResult=read(abstractSyntax,0,'syntax');
+  assert.equal(abstractResult.value.form.tag,'ExplicitInterface');
+  assert.equal(abstractResult.value.form.value.sections.isAbstract,true);
+  assert.equal(abstractResult.value.bodyOffset,abstractSyntax.length-1);
+  const legacySyntax=tokensOf('import "legacy.mira"; result = 7;');
+  assert.deepEqual(read(legacySyntax,0,'syntax'),{tag:'Ok',value:{form:{tag:'FlatSource'},publicDirectives:[],privateDirectives:[{directive:{tag:'LegacyImport',value:'legacy.mira'},origin:legacySyntax[0]}],bodyOffset:3}});
+  for(const source of [
+    'module A / ;', 'module C; implements A / / B; implementation result = 7;',
+    'module C; interface result; result; implementation result = 7;',
+    'module C; interface result; import A { value }; implementation result = 7;',
+    'module C; interface result; implementation import A / ; result = 7;',
+    'module C; interface result; export "legacy.mira"; implementation result = 7;',
+    'import "legacy.mira"'
+  ]){
+    const expected=bridge.compile(source,'js','{}',false,aliasModules,true,false);
+    assert.equal(expected.ok,false,source);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    assert.deepEqual(read(tokensOf(source),0,'syntax'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+  }
+  assert.equal(read([],0,'syntax').value.code,'invalid_token_stream');
+  assert.equal(read(syntaxTokens.slice(0,-1),0,'syntax').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
