@@ -160,7 +160,7 @@ Misure esplorative nei log dogfood: stesso compilatore JS bootstrap, due target 
 
 ### Prima misura C3.2 — 9 dicembre 2026
 
-Run Studio 48341690682, commit a696178, job verify-static 148437595939: il test di integrazione C3.2 è passato e ha prodotto le misure sotto; la suite dogfood complessiva resta non verde (17/18) a causa della fixture pura che usava il nome `false node`, ambiguo con il letterale riservato. La fixture viene rinominata `off node`, senza modificare algoritmo o aspettative dei test.
+Run Studio 48341690682, commit a696178, job verify-static 148437595939: il test di integrazione C3.2 è passato e ha prodotto le misure sotto; la suite dogfood complessiva resta non verde (17/18) a causa del difetto di riconoscimento del nome composto `false node`. La fixture viene rinominata `off node` come workaround temporaneo, senza modificare algoritmo o aspettative dei test. La decisione del 9 dicembre è che un nome composto dichiarato non deve essere vietato soltanto perché contiene una parola riservata: difetto aperto SYN-10 in docs/open-questions.md.
 
 | Target | Nodi prima/dopo | Ordinario ms | Identità ms | Folding ms | Byte ordinario | Byte folding |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
