@@ -961,7 +961,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   const app=runInNewContext(d.js+'\n'+name,{});
   const plain=value=>JSON.parse(JSON.stringify(value));
   const read=(tokens,start,member='read')=>{
-    const args=member==='header'?[tokens]:[tokens,start];
+    const args=['header','reference'].includes(member)?[tokens]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+
       '\n$input = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
@@ -1051,6 +1051,29 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   assert.equal(read([],0,'inherited').value.code,'invalid_token_stream');
   assert.equal(read(tokensOf(consumer),-1,'inherited').value.code,'invalid_token_stream');
   assert.equal(read(tokensOf(consumer),99,'inherited').value.code,'invalid_token_stream');
+  // C4/C6.4a: the shared reference grammar of ModuleSections and ModuleImport.
+  for(const [item,body,name] of [
+    ['result','result = 7;','result'],
+    ['long  name','long name = 7;','long name'],
+    ['add: and:','add: x, and: y = x + y;','add:and:'],
+    ['add value: to item:','add value: x, to item: y = x + y;','add value:to item:']
+  ]){
+    const source='module Ref;\ninterface\n'+item+';\nimplementation\n'+body;
+    const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(compiled.ok,true,compiled.message);
+    const itemTokens=tokensOf(source).slice(4,tokensOf(source).findIndex((t,i)=>i>=4&&t.kind==='Symbol'&&t.value===';'));
+    assert.deepEqual(read(itemTokens,0,'reference'),{tag:'Ok',value:name},item);
+  }
+  for(const item of ['_','name 42','name / other','add: tail','add: _','add: :']){
+    const source='module Ref;\ninterface\n'+item+';\nimplementation\nresult = 7;';
+    const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(compiled.ok,false,item);
+    const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+    const tokens=tokensOf(source);
+    const itemTokens=tokens.slice(4,tokens.findIndex((t,i)=>i>=4&&t.kind==='Symbol'&&t.value===';'));
+    assert.deepEqual(read(itemTokens,0,'reference'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
+  }
+  assert.equal(read([],0,'reference').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
