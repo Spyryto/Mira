@@ -1,0 +1,186 @@
+module Compiler / Numeric Interval;
+
+interface
+# Finite numeric bounds are portable values; infinity is a tag.
+# Callers supply valid bounds (finite endpoints and canonical infinities).
+Numeric Proof :: RangeProven | RangeViolated | RangeUnknown;
+any numeric interval;
+integer numeric interval;
+list cardinality interval;
+compare bounds: and: ;
+interval comparison: value: ;
+intersect intervals: and: ;
+empty interval: ;
+interval contains: value: ;
+interval implies: required: ;
+interval proof: required: ;
+equal intervals: and: ;
+integer hull: ;
+integer representation: ;
+numeric interval of: ;
+import Compiler / Type { Compiler Type; Compiler Bound; Compiler Interval; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Type { BelowAll; AboveAll; FiniteBound: ; };
+import Services / Number { floor of: ; ceiling of: ; finite number: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+any numeric interval (Compiler Interval) =
+  {low: BelowAll, high: AboveAll, lowClosed: false, highClosed: false};
+
+integer numeric interval (Compiler Interval) =
+  {low: (FiniteBound: (0 - 9007199254740991)), high: (FiniteBound: 9007199254740991), lowClosed: true, highClosed: true};
+
+list cardinality interval (Compiler Interval) =
+  {low: (FiniteBound: 0), high: (FiniteBound: 4294967295), lowClosed: true, highClosed: true};
+
+compare bounds: left (Compiler Bound), and: right (Compiler Bound) -> Number =
+  match: left {
+    belowAll: {| match: right {
+      belowAll: {| 0}, finiteBound: {n | 0 - 1}, aboveAll: {| 0 - 1}
+    }},
+    aboveAll: {| match: right {
+      belowAll: {| 1}, finiteBound: {n | 1}, aboveAll: {| 0}
+    }},
+    finiteBound: {a | match: right {
+      belowAll: {| 1}, aboveAll: {| 0 - 1},
+      finiteBound: {b | if (a < b) then (0 - 1) else (if (a > b) then 1 else 0)}
+    }}
+  };
+
+interval comparison: op (Text), value: n (Number) -> Result (Compiler Interval, Parser Diagnostic) =
+  () >> {|
+    bound = FiniteBound: n;
+    if (op == ">")
+    then (Ok: {low: bound, high: AboveAll, lowClosed: false, highClosed: false})
+    else (if (op == ">=")
+      then (Ok: {low: bound, high: AboveAll, lowClosed: true, highClosed: false})
+      else (if (op == "<")
+        then (Ok: {low: BelowAll, high: bound, lowClosed: false, highClosed: false})
+        else (if (op == "<=")
+          then (Ok: {low: BelowAll, high: bound, lowClosed: false, highClosed: true})
+          else (if (op == "==")
+            then (Ok: {low: bound, high: bound, lowClosed: true, highClosed: true})
+            else (Err: {code: "source_error", message: (join text: ["Unsupported refinement comparison ", op], with: ""), locations: []})))))
+  };
+
+intersect intervals: left (Compiler Interval), and: right (Compiler Interval) -> Compiler Interval =
+  () >> {|
+    low order = compare bounds: (left ~ low), and: (right ~ low);
+    high order = compare bounds: (left ~ high), and: (right ~ high);
+    {low: (if (low order >= 0) then (left ~ low) else (right ~ low)),
+      high: (if (high order <= 0) then (left ~ high) else (right ~ high)),
+      lowClosed: (if (low order > 0) then (left ~ lowClosed)
+        else (if (low order < 0) then (right ~ lowClosed) else ((left ~ lowClosed) AND (right ~ lowClosed)))),
+      highClosed: (if (high order < 0) then (left ~ highClosed)
+        else (if (high order > 0) then (right ~ highClosed) else ((left ~ highClosed) AND (right ~ highClosed))))}
+  };
+
+empty interval: range (Compiler Interval) -> Boolean =
+  () >> {|
+    order = compare bounds: (range ~ low), and: (range ~ high);
+    (order > 0) OR ((order == 0) AND (((range ~ lowClosed) AND (range ~ highClosed)) == false))
+  };
+
+interval contains: range (Compiler Interval), value: value (Number) -> Boolean =
+  () >> {|
+    bound = FiniteBound: value;
+    lo = compare bounds: bound, and: (range ~ low);
+    hi = compare bounds: bound, and: (range ~ high);
+    (finite number: value) AND ((lo > 0) OR ((lo == 0) AND (range ~ lowClosed))) AND ((hi < 0) OR ((hi == 0) AND (range ~ highClosed)))
+  };
+
+interval implies: range (Compiler Interval), required: required (Compiler Interval) -> Boolean =
+  () >> {|
+    lo = compare bounds: (range ~ low), and: (required ~ low);
+    hi = compare bounds: (range ~ high), and: (required ~ high);
+    ((lo > 0) OR ((lo == 0) AND (((range ~ lowClosed) == false) OR (required ~ lowClosed)))) AND
+    ((hi < 0) OR ((hi == 0) AND (((range ~ highClosed) == false) OR (required ~ highClosed))))
+  };
+
+interval proof: range (Compiler Interval), required: required (Compiler Interval) -> Numeric Proof =
+  if (interval implies: range, required: required)
+  then RangeProven
+  else (if (empty interval: (intersect intervals: range, and: required)) then RangeViolated else RangeUnknown);
+
+equal intervals: left (Compiler Interval), and: right (Compiler Interval) -> Boolean =
+  (interval implies: left, required: right) AND (interval implies: right, required: left);
+
+round lower bound: bound (Compiler Bound), closed: closed (Boolean) -> Compiler Bound =
+  match: bound {
+    belowAll: {| BelowAll},
+    aboveAll: {| AboveAll},
+    finiteBound: {n | FiniteBound: (if (closed) then (ceiling of: n) else ((floor of: n) + 1))}
+  };
+
+round upper bound: bound (Compiler Bound), closed: closed (Boolean) -> Compiler Bound =
+  match: bound {
+    belowAll: {| BelowAll},
+    aboveAll: {| AboveAll},
+    finiteBound: {n | FiniteBound: (if (closed) then (floor of: n) else ((ceiling of: n) - 1))}
+  };
+
+integer hull: range (Compiler Interval) -> Compiler Interval =
+  () >> {|
+    bounded = intersect intervals: range, and: integer numeric interval;
+    {low: (round lower bound: (bounded ~ low), closed: (bounded ~ lowClosed)),
+      high: (round upper bound: (bounded ~ high), closed: (bounded ~ highClosed)),
+      lowClosed: true, highClosed: true}
+  };
+
+integer representation: root (Compiler Type) -> Boolean =
+  match: root {
+    ctInteger: {| true},
+    ctNamed: {node | integer representation: (node ~ base)},
+    ctRefined: {node | integer representation: (node ~ base)},
+    ctNumber: {| false},
+    ctText: {| false},
+    ctBoolean: {| false},
+    ctVariable: {id | false},
+    ctOpaque: {node | false},
+    ctParametricNamed: {node | false},
+    ctSum: {node | false},
+    ctSumReference: {node | false},
+    ctTextRefined: {node | false},
+    ctGrammarRefined: {node | false},
+    ctStructural: {node | false},
+    ctList: {node | false},
+    ctListRefined: {node | false},
+    ctFunction: {node | false},
+    ctClosedRecord: {node | false},
+    ctOpenRecord: {node | false},
+    ctOptionalRecord: {node | false}
+  };
+
+numeric interval of: root (Compiler Type) -> Option (Compiler Interval) =
+  match: root {
+    ctNumber: {| Some: any numeric interval},
+    ctInteger: {| Some: integer numeric interval},
+    ctNamed: {node | numeric interval of: (node ~ base)},
+    ctRefined: {node | match: (numeric interval of: (node ~ base)) {
+      none: {| None},
+      some: {previous | (() >> {|
+        combined = intersect intervals: previous, and: (node ~ range);
+        Some: (if (integer representation: (node ~ base)) then (integer hull: combined) else combined)
+      })}
+    }},
+    ctText: {| None},
+    ctBoolean: {| None},
+    ctVariable: {id | None},
+    ctOpaque: {node | None},
+    ctParametricNamed: {node | None},
+    ctSum: {node | None},
+    ctSumReference: {node | None},
+    ctTextRefined: {node | None},
+    ctGrammarRefined: {node | None},
+    ctStructural: {node | None},
+    ctList: {node | None},
+    ctListRefined: {node | None},
+    ctFunction: {node | None},
+    ctClosedRecord: {node | None},
+    ctOpenRecord: {node | None},
+    ctOptionalRecord: {node | None}
+  };
