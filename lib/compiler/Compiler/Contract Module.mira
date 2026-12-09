@@ -93,9 +93,12 @@ validate contract sections: sections (Module Sections Read), at: anchor (Compile
     imports = contract import issues: (sections ~ imports);
     issues = fold: (sections ~ references), with: {acc ([Parser Diagnostic]), reference (Section Reference) |
       check contract reference: acc, reference: reference}, from: imports;
+    no references = (length of: (sections ~ references)) == 0;
+    no signatures = (length of: (sections ~ signatures)) == 0;
+    no types = (length of: (sections ~ typeTokens)) == 1;
     if ((length of: issues) > 0)
     then (fold: issues, with: {acc, issue | Err: issue}, from: (Err: invalid contract stream))
-    else (if (((length of: (sections ~ references)) == 0) AND ((length of: (sections ~ signatures)) == 0)) AND ((length of: (sections ~ typeTokens)) == 1))
+    else (if (no references AND no signatures AND no types)
       then (Err: (contract issue: "Empty independent contract", at: anchor))
       else (Ok: sections))
   };
