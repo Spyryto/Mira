@@ -5,6 +5,7 @@ import Compiler / Module Path { read module path: from: ; };
 import Compiler / Module Header { read module header: ; read implements header: from: ; };
 import Compiler / Export Reference { read export reference: ; };
 import Compiler / Interface Declaration { read interface declaration: from: ; };
+import Compiler / Interface Item { read interface item: from: after import: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -12,4 +13,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   header: {tokens ([Compiler Token]) | read module header: tokens},
   inherited: {tokens ([Compiler Token]), start (Integer) | read implements header: tokens, from: start},
   reference: {tokens ([Compiler Token]) | read export reference: tokens},
-  declaration: {tokens ([Compiler Token]), start (Integer) | read interface declaration: tokens, from: start}};
+  declaration: {tokens ([Compiler Token]), start (Integer) | read interface declaration: tokens, from: start},
+  item: {tokens ([Compiler Token]), start (Integer), importing (Boolean) | read interface item: tokens, from: start, after import: importing}};
