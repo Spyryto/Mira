@@ -960,11 +960,12 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   const name='__miraModule_v_417070202F20726573756C74';
   const app=runInNewContext(d.js+'\n'+name,{});
   const plain=value=>JSON.parse(JSON.stringify(value));
-  const read=(tokens,start)=>{
-    const actual=plain(app.read(tokens,start));
+  const read=(tokens,start,member='read')=>{
+    const args=member==='read'?[tokens,start]:[tokens];
+    const actual=plain(app[member](...args));
     const native=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+
       '\n$input = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
-      '["read"]($input["tokens"], $input["start"]), JSON_THROW_ON_ERROR);','--',JSON.stringify({tokens,start})],{encoding:'utf8'});
+      '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);','--',JSON.stringify({member,args})],{encoding:'utf8'});
     assert.equal(native.status,0,native.stderr);
     assert.deepEqual(JSON.parse(native.stdout),actual);
     return actual;
@@ -987,6 +988,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const binding='__miraModule_v_'+Buffer.from(path+' / result').toString('hex').toUpperCase();
     assert.equal(runInNewContext(expected.output+'\n'+binding,{}),1);
     assert.deepEqual(read(tokensOf(source),1),{tag:'Ok',value:{path,next}});
+    assert.deepEqual(read(tokensOf(source),0,'header'),{tag:'Ok',value:{tag:'Some',value:{path,next}}});
   }
   for(const source of [
     'module ;','module A / ;','module / A;','module _;','module A / / B;',
@@ -1009,8 +1011,24 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(ordinary.ok,false,source);
       const {code,message,line,column,endLine,endColumn}=ordinary.diagnostic;
       assert.deepEqual(actual,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+      assert.deepEqual(read(tokens,0,'header'),actual,source);
+    } else {
+      assert.deepEqual(read(tokens,0,'header'),{tag:'Ok',value:{tag:'None'}},source);
     }
   }
+  // Legacy discursive declarations are not module headers, even if they start with module.
+  for(const source of [
+    'result = 1;', 'module name = 7; result = module name;',
+    'module name: x = x;', 'module name (Number) = 7;',
+    'module name :: Number;', 'module name := Number;', 'module'
+  ]){
+    assert.deepEqual(read(tokensOf(source),0,'header'),{tag:'Ok',value:{tag:'None'}},source);
+  }
+  const legacy=bridge.compile('module name = 7; result = module name;','js','{}',false,undefined,true,false);
+  assert.equal(legacy.ok,true,legacy.message);
+  assert.equal(runInNewContext(legacy.output+'\nresult',{}),7);
+  assert.equal(read([],0,'header').value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('module A;').slice(0,2),0,'header').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
