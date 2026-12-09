@@ -14,6 +14,7 @@ import Compiler / Expression {
   fold expression: with: from: ; rewrite expression: with: ; closed expression subset: ;
 };
 import Compiler / Type { Compiler Type; CtNumber; CtSum: ; CtRefined: ; FiniteBound: ; AboveAll; };
+import Compiler / Boolean Folding { fold boolean constants: ; };
 implementation
 
 # A constructed fixture covering every variant in the initial algebra.
@@ -87,7 +88,33 @@ closed tree (Compiler Expression) = AstConditional: {
   whenTrue: (AstSequence: [number node, text node]),
   whenFalse: (AstFieldGet: {record: (AstRecord: [{key: "x", value: number node}]), key: "x"})
 };
+boolean binary: op (Text), left: left (Compiler Expression), right: right (Compiler Expression) -> Compiler Expression =
+  AstBinary: {symbol: op, left: left, right: right};
+false node (Compiler Expression) = AstBoolean: false;
+boolean cases ([Compiler Expression]) = [
+  (boolean binary: "AND", left: boolean node, right: boolean node),
+  (boolean binary: "AND", left: boolean node, right: false node),
+  (boolean binary: "AND", left: false node, right: boolean node),
+  (boolean binary: "AND", left: false node, right: false node),
+  (boolean binary: "OR", left: boolean node, right: boolean node),
+  (boolean binary: "OR", left: boolean node, right: false node),
+  (boolean binary: "OR", left: false node, right: boolean node),
+  (boolean binary: "OR", left: false node, right: false node)
+];
+nested boolean (Compiler Expression) = boolean binary: "OR",
+  left: (boolean binary: "AND", left: boolean node, right: false node),
+  right: (boolean binary: "OR", left: false node, right: boolean node);
+mixed boolean (Compiler Expression) = boolean binary: "AND", left: false node, right: number node;
+unknown boolean (Compiler Expression) = boolean binary: "OR", left: boolean node, right: name node;
 result = {
+  booleanTruthTable: (collect: boolean cases, with: (fold boolean constants: _)),
+  booleanNested: (fold boolean constants: nested boolean),
+  booleanMixed: (fold boolean constants: mixed boolean),
+  booleanUnknown: (fold boolean constants: unknown boolean),
+  booleanOther: (fold boolean constants: binary node),
+  booleanConditional: (fold boolean constants: closed tree),
+  booleanOriginalConditional: closed tree,
+  booleanIdempotent: (fold boolean constants: (fold boolean constants: nested boolean)),
   closedChecks: [
     (closed expression subset: closed tree),
     (closed expression subset: (AstSequence: [])),

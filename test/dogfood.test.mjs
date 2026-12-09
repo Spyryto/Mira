@@ -280,7 +280,9 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
   const source = readFileSync(resolve(root, 'test/fixtures/compiler-ast.mira'), 'utf8');
   const model = readFileSync(resolve(root, 'lib/compiler/Compiler/Expression.mira'), 'utf8');
   const typeModel = readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');
-  const modules = JSON.stringify({'Compiler / Expression': model,'Compiler / Type':typeModel});
+  const modules = JSON.stringify({'Compiler / Expression': model,'Compiler / Type':typeModel,
+    'Compiler / Boolean Folding':readFileSync(resolve(root,'lib/compiler/Compiler/Boolean Folding.mira'),'utf8'),
+    'Data / Outcome':readFileSync(resolve(root,'lib/common/Data/Outcome.mira'),'utf8')});
   const name = '__miraModule_v_417070202F20726573756C74';
   const js = bridge.compile(source, 'js', '{}', false, modules, true, true);
   assert.equal(js.ok, true, js.message);
@@ -293,6 +295,14 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
   assert.deepEqual(JSON.parse(native.stdout), actual);
   assert.deepEqual(actual.checks, [true,true,true,true,true,true,true,true]);
   assert.deepEqual(actual.closedChecks,[true,true,false,false,false]);
+  const bool=value=>({tag:'AstBoolean',value});
+  assert.deepEqual(actual.booleanTruthTable,[true,false,false,false,true,true,true,false].map(bool));
+  assert.deepEqual(actual.booleanNested,bool(true));
+  assert.deepEqual(actual.booleanIdempotent,bool(true));
+  assert.deepEqual(actual.booleanMixed,{tag:'AstBinary',value:{symbol:'AND',left:bool(false),right:{tag:'AstNumeric',value:'2.50'}}});
+  assert.deepEqual(actual.booleanUnknown,{tag:'AstBinary',value:{symbol:'OR',left:bool(true),right:{tag:'AstName',value:'lesson'}}});
+  assert.deepEqual(actual.booleanOther,{tag:'AstBinary',value:{symbol:'*',left:{tag:'AstFieldGet',value:{record:{tag:'AstName',value:'lesson'},key:'hours'}},right:{tag:'AstNumeric',value:'2.50'}}});
+  assert.deepEqual(actual.booleanConditional,actual.booleanOriginalConditional);
   assert.deepEqual(actual.sumIdentity,actual.sumOriginal);
   assert.deepEqual(actual.sumTrace,[4,1,0,1,0,1,0,0]);
   assert.equal(actual.sumCount,8);
@@ -854,6 +864,93 @@ test('Compiler API C3.1: trusted Mira callback between resolution and checking',
     }
     assert.equal(plain(app.compilePass(source,'invalid',()=>num('1'))).value.code,'unsupported_target');
     assert.equal(bridge.compile(source,target,'{}',false,undefined,true,false).output,ordinary.output);
+  }
+});
+
+test('Compiler API C3.2: Mira boolean constant folding, parity and exploratory compile cost', async t => {
+  const {loadProject, buildProject}=await import('../scripts/project.mjs');
+  const d=buildProject(bridge,loadProject(resolve(root,'examples/compiler-ast-api/mira.project.json')));
+  const ctx={};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app=runInNewContext(d.js+'\n__miraModule_v_417070202F20726573756C74',ctx);
+  const compiler=ctx.MiraStudioCompiler;
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  const ordinary=(source,target)=>{
+    const emitted=compiler.compile(source,target,'{}',false,undefined,true,false);
+    assert.equal(emitted.ok,true,emitted.message);
+    return emitted.output;
+  };
+  const pass=(source,target,fold=true)=>{
+    const emitted=plain((fold?app.compileBooleanPass:app.compileIdentityPass)(source,target));
+    assert.equal(emitted.tag,'Ok',JSON.stringify(emitted));
+    return emitted.value;
+  };
+  const evaluate=(output,target)=>{
+    if(target==='js')return plain(runInNewContext(output+'\nresult',{}));
+    const native=spawnSync('php',['-r',output.replace(/^<\?php/,'')+'\necho json_encode($result, JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+    assert.equal(native.status,0,native.stderr);
+    return JSON.parse(native.stdout);
+  };
+  const cases=[
+    ['result (Boolean) = (true AND false) OR (false OR true);','result (Boolean) = true;',true],
+    ['result = [true AND false, false OR true];','result = [false, true];',[false,true]],
+    ['result = {a: true AND true, b: false OR false};','result = {a: true, b: false};',{a:true,b:false}],
+    ['result = if (true AND false) then 1 else 2;','result = if (false) then 1 else 2;',2],
+    ['result = 2 + 3;','result = 2 + 3;',5]
+  ];
+  for(const [source,expectedSource,expected] of cases){
+    for(const target of ['js','php']){
+      const original=ordinary(source,target);
+      const folded=pass(source,target);
+      assert.equal(pass(source,target,false),original);
+      assert.equal(folded,ordinary(expectedSource,target));
+      assert.deepEqual(evaluate(original,target),expected);
+      assert.deepEqual(evaluate(folded,target),expected);
+    }
+    const parsed=plain(app.parse(source));
+    assert.equal(parsed.tag,'Ok',JSON.stringify(parsed));
+    const folded=plain(app.foldBooleans(parsed.value[0].body));
+    assert.deepEqual(plain(app.foldBooleans(folded)),folded);
+  }
+  for(const target of ['js','php']){
+    // No false AND x / true OR x shortcut: both operands must be literal.
+    // No conditional elimination before the checker has checked both branches.
+    for(const source of [
+      'result = false AND 2;',
+      'result = true OR 2;',
+      'result = if (true AND true) then 1 else "invalid";',
+      'result (Text) = true OR false;'
+    ]){
+      assert.equal(compiler.compile(source,target,'{}',false,undefined,true,false).ok,false,source);
+      assert.equal(plain(app.compileBooleanPass(source,target)).tag,'Err',source);
+    }
+  }
+  const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
+  // Same compiler instance and source; no execution timed, no CI speed threshold.
+  // Rotate order to reduce systematic warm-up effects. Timings are descriptive.
+  for(const target of ['js','php'])for(const count of [16,128]){
+    const source='result = ['+Array(count).fill('((true AND false) OR (false OR true))').join(', ')+'];';
+    const methods={ordinary:()=>ordinary(source,target),identity:()=>pass(source,target,false),folded:()=>pass(source,target)};
+    const names=Object.keys(methods);
+    const outputs=Object.fromEntries(names.map(name=>[name,methods[name]()]));
+    assert.equal(outputs.ordinary,outputs.identity);
+    assert.equal(outputs.folded,ordinary('result = ['+Array(count).fill('true').join(', ')+'];',target));
+    const parsed=plain(app.parse(source));
+    assert.equal(parsed.tag,'Ok',JSON.stringify(parsed));
+    const originalCounts=plain(app.counts(source));
+    assert.deepEqual(originalCounts,{tag:'Ok',value:[1+7*count]});
+    for(const name of names)for(let i=0;i<5;i++)methods[name]();
+    const samples=Object.fromEntries(names.map(name=>[name,[]]));
+    for(let round=0;round<5;round++)for(let offset=0;offset<names.length;offset++){
+      const name=names[(round+offset)%names.length];
+      const start=process.hrtime.bigint();
+      for(let i=0;i<5;i++)methods[name]();
+      samples[name].push(Number(process.hrtime.bigint()-start)/5/1e6);
+    }
+    t.diagnostic(JSON.stringify({scope:'C3.2 compile-only, exploratory median ms/call, includes provider and test assertion overhead',
+      target,originalNodes:1+7*count,foldedNodes:1+count,
+      medianMs:Object.fromEntries(names.map(name=>[name,median(samples[name])])),
+      emittedBytes:Object.fromEntries(names.map(name=>[name,Buffer.byteLength(outputs[name])]))}));
   }
 });
 

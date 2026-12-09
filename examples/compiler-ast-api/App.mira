@@ -3,6 +3,7 @@ interface
 result;
 import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
 import Compiler / Round Trip { round trip expression: ; compile closed expression: for: ; compile with pass: for: transform: ; };
+import Compiler / Boolean Folding { fold boolean constants: ; };
 import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; Parsed Projection; Lexical Binding; references to binding: in: ; };
 import Compiler / Expression {
   Compiler Expression; AstNumeric: ; fold expression: with: from: ; rewrite expression: with: ;
@@ -101,7 +102,16 @@ compile pass rewrite: source (Text), for: target (Text) -> Result (Text, Parser 
   compile with pass: source, for: target, transform: {root (Compiler Expression) |
     rewrite expression: root, with: (change literal: _)};
 
+compile boolean pass: source (Text), for: target (Text) -> Result (Text, Parser Diagnostic) =
+  compile with pass: source, for: target, transform: (fold boolean constants: _);
+
+compile identity pass: source (Text), for: target (Text) -> Result (Text, Parser Diagnostic) =
+  compile with pass: source, for: target, transform: {root (Compiler Expression) | root};
+
 result = {
+  foldBooleans: {root (Compiler Expression) | fold boolean constants: root},
+  compileBooleanPass: {source (Text), target (Text) | compile boolean pass: source, for: target},
+  compileIdentityPass: {source (Text), target (Text) | compile identity pass: source, for: target},
   compilePassRewrite: {source (Text), target (Text) | compile pass rewrite: source, for: target},
   compilePass: {source (Text), target (Text), rewrite ((Compiler Expression) -> Compiler Expression) |
     compile with pass: source, for: target, transform: rewrite},

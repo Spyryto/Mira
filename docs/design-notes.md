@@ -129,9 +129,15 @@ compile closed expression:for: accetta lo stesso sottoinsieme chiuso, con guardi
 
 C2.5b verificato 5/5 su 6ec06ee (Studio 48332632724).
 
-### C3.1 — pass Mira post-risoluzione, pre-check (candidato)
+### C3.1 — pass Mira post-risoluzione, pre-check (verificato)
 
 Hook interno beforeCheck opzionale in transpileChecked. Contratto compile with pass:for:transform: in Mira, callback tipizzato, provider JS e bridge ristretto a una dichiarazione flat di valore con espressione chiusa e annotazione di risultato conservata. Nessun parsing ripetuto, nessuna Definition sintetica, nessuna attivazione di default. Policy Mira e guardie ABI temporanee; identità conserva l'Expr, sostituzione non attribuisce origini obsolete. Test di parità JS/PHP e verifica prima/dopo checker, CI da verificare. Non un sistema di macro pubbliche o pass di produzione. Prossimo: provenienza e pass conservativo misurato.
+
+C3.1 verificato 5/5 su de11bec (Studio 48336157324).
+
+### C3.2 — folding booleano conservativo (candidato)
+
+Compiler / Boolean Folding in Mira puro, rewrite postorder AND/OR di due letterali Boolean. Non si nascondono errori pre-check con shortcut su operandi non letterali o eliminazione di rami. Callback opt-in C3.1, nessuna modifica Haxe. Fixture e test runtime JS/PHP, output equivalente e negativi; benchmark esplorativi ordinario/identità/folding, due dimensioni, mediana compile-only e byte emessi, senza soglia. CI da verificare. Rimangono provenienza e costo ABI; nessun pass di produzione migrato.
 
 ### Mira Static guidata dal self-hosting
 
