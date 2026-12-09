@@ -99,9 +99,15 @@ Parsed Projection conserva bindings, bindingOccurrences, globalReferences. Expre
 
 C2.4b verificato 5/5 su 6d23442 (Studio 48292469854).
 
-### C2.4c — annotazioni e firme risolte (candidato)
+### C2.4c — annotazioni e firme risolte (verificato)
 
 Declaration Annotation ed Expression Annotation in Parsed Projection, indirizzi bodyIndex/path, slot di tipo zero/uno, parametri generici e ancore esistenti. Riutilizzano Definition e ExpressionOrigins prima dell'inferenza, incluse firme separate e annotazioni sintetiche; non conservano necessariamente la sintassi originale degli alias o ogni range di annotazione. TypeProjection con registro delle somme condiviso. Test Mira e parser JS, CI da verificare; rewrite demo conserva metadati ma non garantisce validità del nuovo corpo. Rimangono associazioni binding/path, dichiarazioni/moduli completi, percorso inverso e validazione.
+
+C2.4c verificato 5/5 su 1a0acee (Studio 48299747855).
+
+### C2.4d — riferimenti lessicali nell'AST (candidato)
+
+Expression Origin.bindingId contiene zero o un ID del registro lessicale. ExpressionOrigins associa il nodo Name all'identità già risolta durante il parsing, il bridge trasferisce la relazione senza join per nome o posizione. Query expression references to binding:in: in Mira; fixture Mira e golden JS per shadowing, cattura, underscore esplicito, nomi composti, piu corpi, globali e sintetici. CI da verificare. Siti dichiarativi ancora in tabella sorgente, non direttamente indirizzati nell'AST; nessuna nuova risoluzione o inferenza, nessun pass di produzione.
 
 ### Mira Static guidata dal self-hosting
 

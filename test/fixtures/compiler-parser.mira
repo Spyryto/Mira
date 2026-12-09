@@ -2,7 +2,7 @@ module App;
 interface
 result;
 import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
-import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; references to binding: in: ; };
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; references to binding: in: ; expression references to binding: in: ; };
 import Compiler / Expression { Compiler Expression; fold expression: with: from: ; };
 implementation
 
@@ -45,7 +45,8 @@ binding resolves: source (Text) -> Boolean =
   match: (parse projection: source) {
     ok: {projection | any: (projection ~ bindings), satisfies: {entry |
       ((entry ~ name) == "x") AND
-      ((length of: (references to binding: (entry ~ id), in: projection)) == first line)}},
+      ((length of: (references to binding: (entry ~ id), in: projection)) == first line) AND
+      ((length of: (expression references to binding: (entry ~ id), in: projection)) == first line)}},
     err: {issue | false}
   };
 

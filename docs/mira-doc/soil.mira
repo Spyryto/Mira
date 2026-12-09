@@ -111,10 +111,16 @@ document ([Doc Block]) = [
     Paragraph: "ID locali alla proiezione, non identita persistenti. Il collegamento diretto con path AST, annotazioni e conversione inversa resta aperto."
   ]},
   Section: {id: "compiler-annotations", heading: "Compiler API — C2.4c", blocks: [
-    Paragraph: "Annotazioni risolte candidate, prima dell'inferenza: Declaration Annotation per corpo ed Expression Annotation per blocchi e locali annotati. Slot di zero o un Compiler Type, senza inventare tipi mancanti.",
+    Paragraph: "Annotazioni risolte verificate 5/5 su 1a0acee, prima dell'inferenza: Declaration Annotation per corpo ed Expression Annotation per blocchi e locali annotati. Slot di zero o un Compiler Type, senza inventare tipi mancanti.",
     Code: "Expression Annotation := {bodyIndex: Integer, path: [Integer], types: [[Compiler Type]]};",
     Paragraph: "Riutilizza Definition, ExpressionOrigins e TypeProjection con lo stesso registro delle somme. Firme separate applicate e annotazioni sintetiche incluse; gli alias sono risolti, non una copia della sintassi originale.",
-    Paragraph: "Test di annotazioni parziali, generici, firme separate, blocchi e locali, CI da verificare. Il rewrite dimostrativo mantiene il contesto ma non certifica la validita del corpo riscritto. Restano associazioni binding/path, metadati completi delle dichiarazioni e conversione inversa."
+    Paragraph: "Test di annotazioni parziali, generici, firme separate, blocchi e locali verificati. Il rewrite dimostrativo mantiene il contesto ma non certifica la validita del corpo riscritto. Restano associazioni binding/path, metadati completi delle dichiarazioni e conversione inversa."
+  ]},
+  Section: {id: "compiler-reference-paths", heading: "Compiler API — C2.4d", blocks: [
+    Paragraph: "Collegamento candidato fra nodo Name e identita lessicale risolta: Expression Origin aggiunge bindingId, lista di zero o un Integer del registro. Nessun confronto per nome o posizione.",
+    Code: "expression references to binding: id (Integer), in: projection (Parsed Projection) -> [Expression Origin]",
+    Paragraph: "La query Mira restituisce gli indirizzi AST, distinta dalla query dei token sorgente. Placeholder e costruttori sintetici senza evento non ricevono identita inventate. Test Mira e parser JS, CI da verificare.",
+    Paragraph: "Restano i siti strutturali delle dichiarazioni, i metadati completi dei moduli e la conversione inversa. ID e path sono locali alla proiezione, non persistenti."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

@@ -402,6 +402,9 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
     {bindingId:0,declaration:false,tokens:[span(1,8,1,9)]}
   ]);
   assert.deepEqual(simpleBindings.globalReferences,[]);
+  assert.deepEqual(simpleBindings.origins.map(o=>[o.path,o.bindingId]),[[[],[0]]]);
+  assert.ok(projectedOrigins.every(o=>o.bindingId.length===0));
+  assert.ok(holes.every(o=>o.bindingId.length===0));
   const shadowSource='outer: x = () >> {| y = x; a = 1 >> {x | x + y}; a + x};';
   const shadow=plain(app.projection(shadowSource));
   assert.equal(shadow.tag,'Ok',JSON.stringify(shadow));
@@ -417,18 +420,34 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
     {id:2,name:'x',references:1},{id:3,name:'a',references:1}
   ]});
   assert.deepEqual(plain(app.projection(shadowSource)),shadow);
+  const resolvedNodes=scope.origins.filter(o=>o.bindingId.length);
+  assert.deepEqual(resolvedNodes.map(o=>[o.path,o.bindingId]),[
+    [[0,0,0,0],[0]],
+    [[0,0,1,0,0,0,0],[2]],
+    [[0,0,1,0,0,0,1],[1]],
+    [[0,0,2,0],[3]],
+    [[0,0,2,1],[0]]
+  ]);
+  assert.deepEqual(resolvedNodes.map(o=>[o.bindingId[0],o.anchor[0]]),
+    scope.bindingOccurrences.filter(o=>!o.declaration).map(o=>[o.bindingId,o.tokens[0]]));
+  const explicitHole=plain(app.projection('result = {_ | _};')).value;
+  assert.deepEqual(explicitHole.origins.filter(o=>o.bindingId.length).map(o=>[o.path,o.bindingId]),[[[0],[0]]]);
+  const multipleBodies=plain(app.projection('f: x = x; g: x = x;')).value;
+  assert.deepEqual(multipleBodies.origins.filter(o=>o.bindingId.length).map(o=>[o.bodyIndex,o.path,o.bindingId]),[[0,[],[0]],[1,[],[1]]]);
   const globalSource='global value = 2; f: x = x + global value; result = f: 1;';
   const globals=plain(app.projection(globalSource)).value;
   assert.equal(globals.globalReferences.length,1);
   assert.equal(globals.globalReferences[0].name,'global value');
   assert.equal(globals.globalReferences[0].tokens.length,2);
+  assert.deepEqual(globals.origins.filter(o=>o.bindingId.length).map(o=>[o.bodyIndex,o.path,o.bindingId]),[[1,[0],[0]]]);
   const multiword=plain(app.projection('read: total hours = total hours;')).value;
   assert.equal(multiword.bindings[0].name,'total hours');
   assert.ok(multiword.bindingOccurrences.every(o=>o.tokens.length===2));
+  assert.deepEqual(multiword.origins[0].bindingId,[0]);
   const unused=plain(app.bindingSummaries('f: x = 1;'));
   assert.deepEqual(unused,{tag:'Ok',value:[{id:0,name:'x',references:0}]});
   const rewrittenScope=plain(app.rewriteProjection(shadowSource)).value;
-  for(const key of ['bindings','bindingOccurrences','globalReferences'])
+  for(const key of ['bindings','bindingOccurrences','globalReferences','origins'])
     assert.deepEqual(rewrittenScope[key],scope[key]);
   // Preserve partial annotations without claiming inference or checking.
   const annotationsSource='value (Integer) = 2; f: x (Text), with: y -> Number = y; identity (T): x (T) -> T = x; result = {hours (Number), other | rate (Number) = 30; hours * rate};';
@@ -546,6 +565,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.equal(treeProjection.tag,'Ok',JSON.stringify(treeProjection));
   const unit=treeProjection.value;
   assert.equal(unit.sumMaps.length,1);
+  assert.ok(unit.origins.every(o=>o.bindingId.length===0)); // synthesized constructor payloads are not source references
   const registry=unit.sumMaps[0];
   assert.equal(registry.name,'Tree');
   assert.deepEqual(registry.nullary,['Empty']);

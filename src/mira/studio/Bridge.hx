@@ -206,28 +206,6 @@ class Bridge {
             final occurrences:Array<Dynamic> = [];
             final declarationAnnotations:Array<Dynamic> = [];
             final expressionAnnotations:Array<Dynamic> = [];
-            for (d in definitions) {
-                if (d.body == null || d.isExtern() || d.scalarValue != null)
-                    throw new MiraError("Unsupported declaration in AST projection",d.origin,"unsupported_ast");
-                // Keep body projection first, preserving the existing sum-map key order.
-                final bodyIndex = bodies.length;
-                final body = projectExpression(d.body,origins,d.origin,types,occurrences,bodyIndex,[],expressionAnnotations);
-                declarationAnnotations.push({
-                    bodyIndex:bodyIndex,typeParameters:d.typeParameters,
-                    parameterTypes:[for (annotation in d.parameterAnnotations) projectOptionalType(annotation,types,d.origin)],
-                    resultType:projectOptionalType(d.resultAnnotation,types,d.resultAnnotationOrigin == null ? d.origin : d.resultAnnotationOrigin),
-                    resultAnchor:d.resultAnnotationOrigin == null ? [] : [projectAnchor(d.resultAnnotationOrigin)],
-                    parameterAnchors:[for (token in d.parameterOrigins) projectAnchor(token)],
-                    publicSignature:d.hasPublicSignature
-                });
-                bodies.push({
-                    name: d.isStatement ? "<expression>" : d.isFunction() ? d.selector() : d.name,
-                    kind: d.isStatement ? "ExpressionStatement" : d.isFunction() ? "Function" : "Value",
-                    labels: d.labels, parameters: d.parameters,
-                    origin: {line:d.origin.line,column:d.origin.column,endLine:d.origin.endLine,endColumn:d.origin.endColumn},
-                    body: body
-                });
-            }
             // Project the resolver's identities, never infer them from names.
             final bindingIds = new haxe.ds.ObjectMap<Dynamic,Int>();
             final bindings:Array<Dynamic> = [];
@@ -244,6 +222,28 @@ class Bridge {
             }
             final globalReferences = [for (event in origins.globalReferences)
                 {name:event.name,tokens:[for (token in event.tokens) projectAnchor(token)]}];
+            for (d in definitions) {
+                if (d.body == null || d.isExtern() || d.scalarValue != null)
+                    throw new MiraError("Unsupported declaration in AST projection",d.origin,"unsupported_ast");
+                // Keep body projection first, preserving the existing sum-map key order.
+                final bodyIndex = bodies.length;
+                final body = projectExpression(d.body,origins,d.origin,types,occurrences,bodyIndex,[],expressionAnnotations,bindingIds);
+                declarationAnnotations.push({
+                    bodyIndex:bodyIndex,typeParameters:d.typeParameters,
+                    parameterTypes:[for (annotation in d.parameterAnnotations) projectOptionalType(annotation,types,d.origin)],
+                    resultType:projectOptionalType(d.resultAnnotation,types,d.resultAnnotationOrigin == null ? d.origin : d.resultAnnotationOrigin),
+                    resultAnchor:d.resultAnnotationOrigin == null ? [] : [projectAnchor(d.resultAnnotationOrigin)],
+                    parameterAnchors:[for (token in d.parameterOrigins) projectAnchor(token)],
+                    publicSignature:d.hasPublicSignature
+                });
+                bodies.push({
+                    name: d.isStatement ? "<expression>" : d.isFunction() ? d.selector() : d.name,
+                    kind: d.isStatement ? "ExpressionStatement" : d.isFunction() ? "Function" : "Value",
+                    labels: d.labels, parameters: d.parameters,
+                    origin: {line:d.origin.line,column:d.origin.column,endLine:d.origin.endLine,endColumn:d.origin.endColumn},
+                    body: body
+                });
+            }
             return {projection:{bodies:bodies,sumMaps:types.sumMaps,origins:occurrences,
                 bindings:bindings,bindingOccurrences:bindingOccurrences,globalReferences:globalReferences,
                 declarationAnnotations:declarationAnnotations,expressionAnnotations:expressionAnnotations},errors:[]};
@@ -264,24 +264,27 @@ class Bridge {
         return annotation == null ? [] : [types.project(annotation,at)];
 
     static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token,types:TypeProjection,
-        occurrences:Array<Dynamic>,bodyIndex:Int,path:Array<Int>,expressionAnnotations:Array<Dynamic>):Dynamic {
+        occurrences:Array<Dynamic>,bodyIndex:Int,path:Array<Int>,expressionAnnotations:Array<Dynamic>,bindingIds:haxe.ds.ObjectMap<Dynamic,Int>):Dynamic {
         final anchor = origins.get(e);
         final at = anchor == null ? fallback : anchor;
         final labels = origins.labelsOf(e);
         // Fallback anchors are for errors only, never attributed to a source occurrence.
         final extent = anchor == null ? null : anchor.expression;
+        final binding = origins.bindingOf(e);
+        final bindingId = binding == null ? null : bindingIds.get(binding);
         occurrences.push({
             bodyIndex:bodyIndex,path:path,
             anchor:anchor == null ? [] : [projectAnchor(anchor)],
             extent:extent == null ? [] : [{line:extent.line,column:extent.column,endLine:extent.endLine,endColumn:extent.endColumn}],
-            selectorLabels:labels == null ? [] : [for (label in labels) projectAnchor(label)]
+            selectorLabels:labels == null ? [] : [for (label in labels) projectAnchor(label)],
+            bindingId:bindingId == null ? [] : [bindingId]
         });
         final annotations = origins.annotations(e);
         if (annotations != null) expressionAnnotations.push({
             bodyIndex:bodyIndex,path:path,types:[for (annotation in annotations) projectOptionalType(annotation,types,at)]
         });
         var ordinal = 0;
-        final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]),expressionAnnotations);
+        final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]),expressionAnnotations,bindingIds);
         return switch (e) {
             case Name(name): astValue("AstName",name);
             case Numeric(number): astValue("AstNumeric",number);
