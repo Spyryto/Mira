@@ -1,0 +1,50 @@
+module Compiler / Export Reference;
+
+interface
+# One nonempty declaration item, without its terminating semicolon.
+# Shared by interface references and selective imports.
+read export reference: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Data / Outcome { Ok: ; Err: ; };
+import Services / Text { join text: with: ; };
+
+Reference State := {labels: [Text], words: [Text], first: [Compiler Token], issues: [Parser Diagnostic]};
+
+reference issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+advance reference: state (Reference State), token: token (Compiler Token) -> Reference State =
+  if ((length of: (state ~ issues)) > 0)
+  then state
+  else (() >> {|
+    anchored = if ((length of: (state ~ first)) == 0) then (update: state, with: {first: [token]}) else state;
+    if (((token ~ kind) == "Word") AND ((token ~ value) != "_"))
+    then (update: anchored, with: {words: (append: (token ~ value), to: (anchored ~ words))})
+    else (if ((((token ~ kind) == "Symbol") AND ((token ~ value) == ":")) AND ((length of: (anchored ~ words)) > 0))
+      then (update: anchored, with: {labels: (append: (join text: (anchored ~ words), with: " "), to: (anchored ~ labels)), words: []})
+      else (update: anchored, with: {issues: [(reference issue: "Expected an unannotated export name or selector", at: token)]}))
+  });
+
+empty reference (Parser Diagnostic) = {code: "invalid_token_stream", message: "Export reference requires a nonempty token item", locations: []};
+
+finish reference: state (Reference State) -> Result (Text, Parser Diagnostic) =
+  if ((length of: (state ~ issues)) > 0)
+  then (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: empty reference))
+  else (if (((length of: (state ~ labels)) == 0) AND ((length of: (state ~ words)) > 0))
+    then (Ok: (join text: (state ~ words), with: " "))
+    else (if (((length of: (state ~ labels)) > 0) AND ((length of: (state ~ words)) == 0))
+      then (Ok: (join text: (append: "", to: (state ~ labels)), with: ":"))
+      else (fold: (state ~ first), with: {acc, token | Err: (reference issue: "Expected complete export selector", at: token)}, from: (Err: empty reference))));
+
+read export reference: tokens ([Compiler Token]) -> Result (Text, Parser Diagnostic) =
+  () >> {|
+    initial (Reference State) = {labels: [], words: [], first: [], issues: []};
+    state = fold: tokens, with: {acc (Reference State), token (Compiler Token) | advance reference: acc, token: token}, from: initial;
+    finish reference: state
+  };
