@@ -6,12 +6,13 @@ import Compiler / Module Header { read module header: ; read implements header: 
 import Compiler / Export Reference { read export reference: ; };
 import Compiler / Interface Declaration { read interface declaration: from: ; };
 import Compiler / Interface Item { read interface item: from: after import: ; };
-import Compiler / Module Sections { read module sections: from: standalone: allow missing implementation: ; };
+import Compiler / Module Sections { Module Sections Read; read module sections: from: standalone: allow missing implementation: ; };
 import Compiler / Import Name { read import name: ; };
 import Compiler / Module Import { read module import: from: ; };
 import Compiler / Module Syntax { read module syntax: ; };
 import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Type Header { read type header: known names: ; };
+import Compiler / Contract Classification { classify contract sections: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -26,4 +27,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   moduleImport: {tokens ([Compiler Token]), start (Integer) | read module import: tokens, from: start},
   syntax: {tokens ([Compiler Token]) | read module syntax: tokens},
   contract: {tokens ([Compiler Token]), path (Text) | read contract module: tokens, expected path: path},
-  typeHeader: {tokens ([Compiler Token]), known ([Text]) | read type header: tokens, known names: known}};
+  typeHeader: {tokens ([Compiler Token]), known ([Text]) | read type header: tokens, known names: known},
+  classifyContract: {sections (Module Sections Read) | classify contract sections: sections}};
