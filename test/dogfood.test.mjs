@@ -218,3 +218,175 @@ test('both host manifests and inspector remain offline-cacheable', () => {
     assert.ok(readFileSync(resolve(studio, name)).length > 0, name);
   }
 });
+
+test('Compiler API C1: checked Mira consumer uses the real lexer without a JSON round trip', async t => {
+  // Existing JS test runner is the temporary executable/ABI comparison harness.
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const project = loadProject(resolve(root, 'examples/compiler-api/mira.project.json'));
+  const d = buildProject(bridge, project);
+  assert.equal(d.php, undefined);
+  assert.match(d.js, /MiraStudioCompiler\.lexRecords/);
+  assert.doesNotMatch(d.js, /__miraHost|JSON\.parse/);
+  const name = '__miraModule_v_417070202F20726573756C74';
+  // A fresh realm contains the actual Haxe-built compiler and Mira-built program.
+  const ctx = {};
+  runInNewContext(readFileSync(resolve(studio, 'compiler.js'), 'utf8'), ctx);
+  const program = runInNewContext(d.js + '\n' + name, ctx);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(program.example), ['Word', 'Symbol', 'Number', 'Symbol', 'End']);
+  for (const source of ['', '# comment\nx = 42;', 'x = "Caffè 🎸";', 'a = """one\ntwo""";', 'x >= 2 AND y != 3;']) {
+    const reference = bridge.tokens(source);
+    assert.equal(reference.ok, true, reference.message);
+    const actual = plain(program.scan(source));
+    assert.equal(actual.tag, 'Ok');
+    assert.deepEqual(actual.value.map(({kind,value,line,column}) => ({kind,value,line,column})), JSON.parse(reference.output));
+    assert.deepEqual(plain(program.kinds(source)), actual.value.map(token => token.kind));
+    for (const token of actual.value) {
+      assert.ok(Number.isInteger(token.endLine) && Number.isInteger(token.endColumn));
+      assert.ok(token.endLine > token.line || (token.endLine === token.line && token.endColumn >= token.column));
+    }
+  }
+  for (const source of ['# comment\n@', 'x = "unterminated', 'x = """unterminated', 'x = "\\q";']) {
+    const reference = bridge.tokens(source);
+    const actual = plain(program.scan(source));
+    assert.equal(reference.ok, false);
+    assert.equal(actual.tag, 'Err');
+    const {code,message,line,column,endLine,endColumn} = reference.diagnostic;
+    assert.deepEqual(actual.value, {code,message,line,column,endLine,endColumn});
+  }
+  const fixture = readFileSync(resolve(root, 'test/fixtures/compiler-api.mira'), 'utf8');
+  const checked = bridge.compile(fixture, 'js', d.host, false, d.modules, true, true, d.jsBindings);
+  assert.equal(checked.ok, true, checked.message);
+  const fixtureCtx = {};
+  runInNewContext(readFileSync(resolve(studio, 'compiler.js'), 'utf8'), fixtureCtx);
+  assert.deepEqual(plain(runInNewContext(checked.output + '\n' + name, fixtureCtx)), [true,true,true]);
+  assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
+  assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  const invalid = project.source + '\nbad = tokenize: 12;';
+  assert.equal(bridge.compile(invalid,'js',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  // Exploratory end-to-end timings, not a regression gate or isolated boundary cost.
+  const sample = 'x = 42;\n'.repeat(100);
+  const measure = fn => {
+    for(let i=0;i<20;i++)fn(sample);
+    const start=process.hrtime.bigint();
+    for(let i=0;i<100;i++)fn(sample);
+    return Number(process.hrtime.bigint()-start)/100/1e6;
+  };
+  t.diagnostic(JSON.stringify({scope:'100 lines, ms/call, exploratory; legacy JSON versus typed record result', legacy:measure(s=>ctx.MiraStudioCompiler.tokens(s)), mira:measure(program.scan), emittedBytes:Buffer.byteLength(d.js)}));
+});
+
+test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder rewrite on JS/PHP', () => {
+  // Host code only loads/compiles/runs and checks independent golden values.
+  const source = readFileSync(resolve(root, 'test/fixtures/compiler-ast.mira'), 'utf8');
+  const model = readFileSync(resolve(root, 'lib/compiler/Compiler/Expression.mira'), 'utf8');
+  const modules = JSON.stringify({'Compiler / Expression': model});
+  const name = '__miraModule_v_417070202F20726573756C74';
+  const js = bridge.compile(source, 'js', '{}', false, modules, true, true);
+  assert.equal(js.ok, true, js.message);
+  const php = bridge.compile(source, 'php', '{}', false, modules, true, true);
+  assert.equal(php.ok, true, php.message);
+  for (const out of [js,php]) assert.doesNotMatch(out.output, /__miraHost|MiraStudioCompiler|JSON\.parse/);
+  const actual = JSON.parse(JSON.stringify(runInNewContext(js.output + '\n' + name, {})));
+  const native = spawnSync('php', ['-r', php.output.replace(/^<\?php/, '') + '\necho json_encode($' + name + ', JSON_THROW_ON_ERROR);'], {encoding:'utf8'});
+  assert.equal(native.status, 0, native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout), actual);
+  assert.deepEqual(actual.checks, [true,true,true,true]);
+  assert.deepEqual(actual.identity, actual.original);
+  assert.deepEqual(actual.originalTrace, [2,3,0,2,1,2,2,1,0,0,0,0,1,0,0]);
+  assert.equal(actual.originalCount, 15);
+  assert.equal(actual.rewrittenCount, 30);
+  // Golden shape on a specific one-layer rewrite: non-child data stays exact.
+  assert.deepEqual(actual.immediate, {
+    tag:'AstBinary', value:{symbol:'*',
+      left:{tag:'AstSequence',value:[{tag:'AstFieldGet',value:{record:{tag:'AstName',value:'lesson'},key:'hours'}}]},
+      right:{tag:'AstSequence',value:[{tag:'AstNumeric',value:'2.50'}]}
+    }
+  });
+  assert.equal(actual.rewritten.tag, 'AstSequence');
+  assert.equal(actual.rewritten.value[0].tag, 'AstSequence');
+  // Recursive nominal types and callback result types must not be bypassed.
+  for (const extra of [
+    'bad = AstBinary: {symbol:"+",left:1,right:number node};',
+    'bad = rewrite expression: tree, with: {node | 1};',
+    'bad = match: tree {astName: {x | x}};'
+  ]) {
+    const invalid = bridge.compile(source + '\n' + extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok, false, extra);
+  }
+});
+
+test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', async t => {
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const project = loadProject(resolve(root, 'examples/compiler-ast-api/mira.project.json'));
+  const d = buildProject(bridge, project);
+  assert.match(d.js, /MiraStudioCompiler\.parseBodies/);
+  assert.doesNotMatch(d.js, /__miraHost|JSON\.parse/);
+  const name = '__miraModule_v_417070202F20726573756C74';
+  const ctx = {};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app = runInNewContext(d.js+'\n'+name,ctx);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const source = '# heading\nresult = 2.50 + 3 * 4;';
+  const num = value => ({tag:'AstNumeric',value});
+  const binary = (symbol,left,right) => ({tag:'AstBinary',value:{symbol,left,right}});
+  // Mira arithmetic groups left to right, regardless of mathematical precedence.
+  const body = binary('*',binary('+',num('2.50'),num('3')),num('4'));
+  const parsed = plain(app.parse(source));
+  assert.equal(parsed.tag,'Ok');
+  assert.equal(parsed.value.length,1);
+  assert.deepEqual(parsed.value[0],{name:'result',kind:'Value',labels:[],parameters:[],origin:{line:2,column:1,endLine:2,endColumn:7},body});
+  assert.deepEqual(plain(app.counts(source)),{tag:'Ok',value:[5]});
+  assert.deepEqual(plain(app.rewrite(source)),{tag:'Ok',value:[binary('*',binary('+',num('2.75'),num('3')),num('4'))]});
+  assert.deepEqual(plain(app.parse(source)),parsed);
+  // Same real parser, independent legacy projection and constructed goldens.
+  const legacy=JSON.parse(bridge.ast(source).output);
+  assert.equal(legacy.definitions[0].body.symbol,'*');
+  assert.equal(legacy.definitions[0].body.left.symbol,'+');
+  assert.equal(legacy.definitions[0].body.left.left.value,'2.50');
+  // Explicit grouping remains distinct from the default association.
+  assert.equal(plain(app.parse('result = 2.50 + (3 * 4);')).value[0].body.value.symbol,'+');
+  assert.deepEqual(plain(app.parse('')),{tag:'Ok',value:[]});
+  const examples=[
+    ['read: x = x ~ hours;','AstFieldGet'],
+    ['result = if (true) then "yes" else "no";','AstConditional'],
+    ['result = [1,2];','AstSequence'],
+    ['result = {x | x};','AstBlock'],
+    ['double: x = x * 2; result = double: 3;','AstCall'],
+    ['result = 3 >> {x | x};','AstApply'],
+    ['result = () >> {| 7};','AstApplyNullary']
+  ];
+  for (const [input,tag] of examples) {
+    const actual=plain(app.parse(input));
+    assert.equal(actual.tag,'Ok',input+': '+JSON.stringify(actual));
+    assert.equal(actual.value.at(-1).body.tag,tag,input);
+  }
+  for(const input of ['result = {hours: 2};','result = [1, {hours: 2}];','a = 1; b = {hours: 2};']) {
+    const actual=plain(app.parse(input));
+    assert.equal(actual.tag,'Err');
+    assert.equal(actual.value.code,'unsupported_ast');
+    assert.match(actual.value.message,/Record/);
+    assert.ok(actual.value.locations.length===1);
+    assert.equal(plain(app.rewrite(input)).tag,'Err');
+  }
+  for(const input of ['result = @;','result = missing;','import "missing.mira"; result = 1;']) {
+    const actual=plain(app.parse(input));
+    assert.equal(actual.tag,'Err',input);
+    assert.equal(actual.value.code,'source_error');
+    assert.ok(actual.value.locations.length<=1);
+  }
+  const fixture=readFileSync(resolve(root,'test/fixtures/compiler-parser.mira'),'utf8');
+  const checked=bridge.compile(fixture,'js',d.host,false,d.modules,true,true,d.jsBindings);
+  assert.equal(checked.ok,true,checked.message);
+  const fixtureCtx={};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),fixtureCtx);
+  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true]);
+  assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
+  assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  const measure=fn=>{
+    for(let i=0;i<20;i++)fn(source);
+    const start=process.hrtime.bigint();
+    for(let i=0;i<100;i++)fn(source);
+    return Number(process.hrtime.bigint()-start)/100/1e6;
+  };
+  t.diagnostic(JSON.stringify({scope:'one expression; exploratory ms/call, non-identical legacy and typed projections',legacy:measure(s=>ctx.MiraStudioCompiler.ast(s)),typed:measure(app.parse),rewrite:measure(app.rewrite),emittedBytes:Buffer.byteLength(d.js)}));
+});
