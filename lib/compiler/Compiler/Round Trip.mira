@@ -1,0 +1,15 @@
+module Compiler / Round Trip;
+
+interface
+# Trusted typed AST values only; compile returns source, never executes it.
+round trip expression: :: (Compiler Expression) -> Result (Compiler Expression, Parser Diagnostic);
+compile closed expression: for: :: (Compiler Expression, Text) -> Result (Text, Parser Diagnostic);
+# Trusted opt-in post-resolution pass, before checking. One flat value declaration.
+compile with pass: for: transform: :: (Text, Text, (Compiler Expression) -> Compiler Expression) -> Result (Text, Parser Diagnostic);
+# Consecutive compiler intervals in milliseconds, successful compilation only.
+Pass Profile := {totalMs: Number, phases: [{phase: Text, ms: Number}]};
+Profiled Compilation := {output: Text, profile: Pass Profile};
+profile pass: for: transform: :: (Text, Text, (Compiler Expression) -> Compiler Expression) -> Result (Profiled Compilation, Parser Diagnostic);
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };

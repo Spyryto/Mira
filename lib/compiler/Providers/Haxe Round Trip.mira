@@ -1,0 +1,64 @@
+module Providers / Haxe Round Trip;
+implements Compiler / Round Trip;
+
+implementation
+import Compiler / Expression { closed expression subset: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+native round trip: root (Compiler Expression) -> {expression: Compiler Expression, errors: [Parser Diagnostic]} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.roundTripExpression(root)"""
+};
+
+round trip expression: root =
+  if (closed expression subset: root)
+  then (() >> {|
+    batch = native round trip: root;
+    fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ expression))
+  })
+  else (Err: {code: "unsupported_ast", message: "Expression is outside the closed structural round-trip subset", locations: []});
+
+native compile closed: root (Compiler Expression), for: target (Text) -> {output: Text, errors: [Parser Diagnostic]} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.compileClosedExpression(root,target)"""
+};
+
+compile closed expression: root, for: target =
+  if (closed expression subset: root)
+  then (() >> {|
+    batch = native compile closed: root, for: target;
+    fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ output))
+  })
+  else (Err: {code: "unsupported_ast", message: "Expression is outside the closed structural round-trip subset", locations: []});
+
+# Same policy and callback for profiled and normal compilation. The ABI
+# marker returns Boolean because Mira has no Unit; the value is ignored.
+admit pass: root (Compiler Expression), transform: rewrite ((Compiler Expression) -> Compiler Expression), mark: mark ((Text) -> Boolean) -> [Compiler Expression] = () >> {|
+  eligible = closed expression subset: root;
+  "passAdmissionInput" >> mark;
+  if (eligible)
+  then (() >> {|
+    replacement = root >> rewrite;
+    "passTransform" >> mark;
+    accepted = closed expression subset: replacement;
+    "passAdmissionOutput" >> mark;
+    if (accepted) then [replacement] else []
+  })
+  else []
+};
+
+native compile with pass: source (Text), for: target (Text), transform: rewrite ((Compiler Expression, (Text) -> Boolean) -> [Compiler Expression]), profile: enabled (Boolean) -> {output: Text, errors: [Parser Diagnostic], profile: Pass Profile} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.compileWithClosedPass(source,target,rewrite,enabled)"""
+};
+
+pass compilation: source (Text), for: target (Text), transform: rewrite ((Compiler Expression) -> Compiler Expression), profile: enabled (Boolean) -> {output: Text, errors: [Parser Diagnostic], profile: Pass Profile} =
+  native compile with pass: source, for: target, transform: {root (Compiler Expression), marker ((Text) -> Boolean) |
+    admit pass: root, transform: rewrite, mark: marker}, profile: enabled;
+
+compile with pass: source, for: target, transform: rewrite = () >> {|
+  batch = pass compilation: source, for: target, transform: rewrite, profile: false;
+  fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ output))
+};
+
+profile pass: source, for: target, transform: rewrite = () >> {|
+  batch = pass compilation: source, for: target, transform: rewrite, profile: true;
+  fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: {output: batch ~ output, profile: batch ~ profile})
+};

@@ -12,6 +12,12 @@ typedef LexicalBinding = {
     final anchor:Token;
 }
 
+typedef LexicalSite = {
+    final binding:LexicalBinding;
+    final kind:String;
+    final slot:Int;
+}
+
 class ExpressionOrigins {
     public final trackBindings:Bool;
     public final bindingOccurrences:Array<{binding:LexicalBinding,tokens:Array<Token>,declaration:Bool}> = [];
@@ -19,14 +25,35 @@ class ExpressionOrigins {
     final anchors = new ObjectMap<Dynamic,Token>();
     final selectorLabels = new ObjectMap<Dynamic,Array<Token>>();
     final bindingTypes = new ObjectMap<Dynamic,Array<Null<Type>>>();
+    final referenceBindings = new ObjectMap<Dynamic,LexicalBinding>();
+    final declarationSites = new ObjectMap<Dynamic,Array<LexicalSite>>();
 
     public function new(trackBindings:Bool = false) {
         this.trackBindings = trackBindings;
     }
 
-    public function recordBinding(binding:LexicalBinding,tokens:Array<Token>,declaration:Bool):Void {
-        if (trackBindings && tokens.length > 0) bindingOccurrences.push({binding:binding,tokens:tokens,declaration:declaration});
+    public function recordBinding(binding:LexicalBinding,tokens:Array<Token>,declaration:Bool,?reference:Expr):Void {
+        if (trackBindings && tokens.length > 0) {
+            bindingOccurrences.push({binding:binding,tokens:tokens,declaration:declaration});
+            if (!declaration && reference != null) referenceBindings.set(reference,binding);
+        }
     }
+
+    public function bindingOf(reference:Expr):Null<LexicalBinding> return referenceBindings.get(reference);
+
+    // Owner is an actual declaration token or expression object, not a
+    // coordinate or spelling. Definition.canonical preserves origin identity.
+    public function recordSite(owner:Dynamic,binding:LexicalBinding,kind:String,slot:Int):Void {
+        if (!trackBindings) return;
+        var sites = declarationSites.get(owner);
+        if (sites == null) {
+            sites = [];
+            declarationSites.set(owner,sites);
+        }
+        sites.push({binding:binding,kind:kind,slot:slot});
+    }
+
+    public function sitesOf(owner:Dynamic):Null<Array<LexicalSite>> return declarationSites.get(owner);
 
     public function recordGlobal(name:String,tokens:Array<Token>):Void {
         if (trackBindings && tokens.length > 0) globalReferences.push({name:name,tokens:tokens});
