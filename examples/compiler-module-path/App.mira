@@ -19,6 +19,8 @@ import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply ty
 import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
 import Compiler / Numeric Interval { any numeric interval; integer numeric interval; list cardinality interval; interval comparison: value: ; intersect intervals: and: ; empty interval: ; interval contains: value: ; interval implies: required: ; interval proof: required: ; equal intervals: and: ; integer hull: ; integer representation: ; numeric interval of: ; };
 import Compiler / Numeric Refinement { read decimal magnitude: ; read numeric predicate: from: cardinality: ; read numeric refinement: base: from: ; };
+import Compiler / Text Choices { canonical text choices: ; intersect text choices: and: ; union text choices: and: ; text choices imply: required: ; equal text choices: and: ; text choices proof: required: ; text representation: ; text choices of: ; grammar representation: ; };
+import Compiler / Text Refinement { read text predicate: from: ; read text refinement: base: from: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -48,4 +50,9 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   numericType: {root (Compiler Type) | {integer: (integer representation: root), range: (numeric interval of: root)}},
   decimalMagnitude: {value (Text) | read decimal magnitude: value},
   numericPredicate: {env (Type Read Environment), options ({start: Integer, cardinality: Boolean}) | read numeric predicate: env, from: (options ~ start), cardinality: (options ~ cardinality)},
-  numericRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type}) | read numeric refinement: env, base: (options ~ base), from: (options ~ start)}};
+  numericRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type}) | read numeric refinement: env, base: (options ~ base), from: (options ~ start)},
+  canonicalChoices: {items ([Text]) | canonical text choices: items},
+  choiceFacts: {left ([Text]), right ([Text]) | {intersection: (intersect text choices: left, and: right), union: (union text choices: left, and: right), implies: (text choices imply: left, required: right), equal: (equal text choices: left, and: right), proof: (text choices proof: left, required: right)}},
+  textType: {root (Compiler Type) | {text: (text representation: root), grammar: (grammar representation: root), choices: (text choices of: root)}},
+  textPredicate: {env (Type Read Environment), start (Integer) | read text predicate: env, from: start},
+  textRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type}) | read text refinement: env, base: (options ~ base), from: (options ~ start)}};
