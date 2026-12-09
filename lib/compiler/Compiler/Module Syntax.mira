@@ -177,12 +177,17 @@ read public directives: form (Module Form) -> Result ([Module Directive Site], P
       zero (Integer) = 0;
       sections = declaration ~ sections;
       match: (scan syntax directives: (sections ~ imports), from: zero, named: true, public phase: true) {
-        ok: {state | Ok: (state ~ entries)}, err: {issue | Err: issue}
+        ok: {state | if ((state ~ next) == (length of: (sections ~ imports)))
+          then (Ok: (state ~ entries))
+          else (match: (token at syntax index: (state ~ next), in: (sections ~ imports)) {
+            some: {token | Err: (syntax issue: "Expected logical or legacy module directive", at: token)},
+            none: {| Err: invalid syntax stream}
+          })}, err: {issue | Err: issue}
       }
     })}
   };
 
-read module syntax: tokens ([Compiler Token]) -> Result (Module Syntax Read, Parser Diagnostic) =
+read syntax structure: tokens ([Compiler Token]) -> Result (Module Syntax Read, Parser Diagnostic) =
   match: (read syntax prefix: tokens) {
     err: {issue | Err: issue},
     ok: {prefix | match: (read public directives: (prefix ~ form)) {
@@ -192,4 +197,17 @@ read module syntax: tokens ([Compiler Token]) -> Result (Module Syntax Read, Par
         ok: {state | Ok: {form: prefix ~ form, publicDirectives: public entries, privateDirectives: state ~ entries, bodyOffset: state ~ next}}
       }}
     }}
+  };
+
+# Reject incomplete input rather than silently treating it as a body.
+read module syntax: tokens ([Compiler Token]) -> Result (Module Syntax Read, Parser Diagnostic) =
+  () >> {|
+    seed (Option (Compiler Token)) = None;
+    last = fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) | Some: token}, from: seed;
+    match: last {
+      none: {| Err: invalid syntax stream},
+      some: {token | if ((token ~ kind) == "End")
+        then (read syntax structure: tokens)
+        else (Err: invalid syntax stream)}
+    }
   };
