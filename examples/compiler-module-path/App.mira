@@ -4,10 +4,12 @@ result;
 import Compiler / Module Path { read module path: from: ; };
 import Compiler / Module Header { read module header: ; read implements header: from: ; };
 import Compiler / Export Reference { read export reference: ; };
+import Compiler / Interface Declaration { read interface declaration: from: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
 result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start},
   header: {tokens ([Compiler Token]) | read module header: tokens},
   inherited: {tokens ([Compiler Token]), start (Integer) | read implements header: tokens, from: start},
-  reference: {tokens ([Compiler Token]) | read export reference: tokens}};
+  reference: {tokens ([Compiler Token]) | read export reference: tokens},
+  declaration: {tokens ([Compiler Token]), start (Integer) | read interface declaration: tokens, from: start}};
