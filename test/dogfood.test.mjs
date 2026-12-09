@@ -1225,6 +1225,57 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(read(tokens.slice(start,end),0,'importName'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
   }
   assert.equal(read([],0,'importName').value.code,'invalid_token_stream');
+  // C4/C6.5b: complete logical import directives and original token origins.
+  for(const [directive,path,wildcard,entries] of [
+    ['import A / value;','A',false,[[3,'value','value']]],
+    ['import A / value => renamed;','A',false,[[3,'value','renamed']]],
+    ['import A / B / add: and:;','A / B',false,[[5,'add:and:','add:and:']]],
+    ['import A { value; add: and: => sum: with:; };','A',false,[[3,'value','value'],[5,'add:and:','sum:with:']]],
+    ['import A { * };','A',true,[]],
+    ['import A { *; };','A',true,[]],
+    ['export A { value => renamed; };','A',false,[[3,'value','renamed']]]
+  ]){
+    const prefix='module Alias Consumer;\n';
+    const tokens=tokensOf(prefix+directive+'\nresult = 7;');
+    const start=tokensOf(prefix).length-1;
+    const next=start+tokensOf(directive).length-1;
+    const names=entries.map(([offset,name,alias])=>({name,alias,origin:tokens[start+offset]}));
+    assert.deepEqual(read(tokens,start,'moduleImport'),{tag:'Ok',value:{path,names,wildcard,next}},directive);
+    assert.equal(tokens[next].value,'result');
+  }
+  for(const directive of [
+    'import A / value;', 'import A / value => renamed;',
+    'import A { value; add: and: => sum: with:; };',
+    'import A { * };', 'import A { *; };'
+  ]){
+    const source='module Alias Consumer;\ninterface\nresult;\nimplementation\n'+directive+'\nresult = 7;';
+    const expected=bridge.compile(source,'js','{}',false,aliasModules,true,false);
+    assert.equal(expected.ok,true,expected.message);
+  }
+  const exportSource='module Alias Consumer;\ninterface\nexport A { value => renamed; };\nimplementation';
+  const exportCompiled=bridge.compile(exportSource,'js','{}',false,aliasModules,true,false);
+  assert.equal(exportCompiled.ok,true,exportCompiled.message);
+  for(const directive of [
+    'import A / / value;', 'import A / ;','import A;',
+    'import A { };', 'import A { ; };', 'import A { value };',
+    'import A { value;', 'import A { *; value; };',
+    'import A { value; }', 'import A / value',
+    'import A / _;', 'import A / 42 { value; };',
+    'import A / 42 / _;', 'import A { value => other => third; };',
+    'import A { add: and: => sum:; };'
+  ]){
+    const prefix='module Alias Consumer;\ninterface\nresult;\nimplementation\n';
+    const source=prefix+directive;
+    const expected=bridge.compile(source,'js','{}',false,aliasModules,true,false);
+    assert.equal(expected.ok,false,directive);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    const start=tokensOf(prefix).length-1;
+    assert.deepEqual(read(tokensOf(source),start,'moduleImport'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},directive);
+  }
+  assert.equal(read([],0,'moduleImport').value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('result = 7;'),0,'moduleImport').value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('import A { value; };'),99,'moduleImport').value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('import A { value; };').slice(0,3),0,'moduleImport').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
