@@ -1,0 +1,44 @@
+module App;
+interface
+result;
+import Compiler / Lexer { tokenize: ; };
+import Compiler / Lexical Data { Compiler Token; Lexer Diagnostic; };
+implementation
+
+# Independent fixture expectations, expressed in Mira rather than the host.
+# Keep the coordinate type concrete through higher-order predicates.
+one (Integer) = 1;
+two (Integer) = 2;
+
+first word matches: token (Compiler Token) -> Boolean =
+  (token ~ kind == "Word") AND (token ~ value == "x") AND
+  (token ~ line == two) AND (token ~ column == one) AND
+  (token ~ endLine == two) AND (token ~ endColumn == two);
+
+empty token matches: token (Compiler Token) -> Boolean =
+  (token ~ kind == "End") AND
+  (token ~ line == one) AND (token ~ column == one);
+
+diagnostic matches: issue (Lexer Diagnostic) -> Boolean =
+  (issue ~ code == "source_error") AND
+  (issue ~ line == two) AND (issue ~ column == one);
+
+expected first word: source = match: (tokenize: source) {
+  ok: {tokens | any: tokens, satisfies: (first word matches: _)},
+  err: {issue | false}
+};
+expected empty: source = match: (tokenize: source) {
+  ok: {tokens | ((length of: tokens) == one) AND
+    (all: tokens, satisfy: (empty token matches: _))},
+  err: {issue | false}
+};
+expected bad: source = match: (tokenize: source) {
+  ok: {tokens | false},
+  err: {issue | diagnostic matches: issue}
+};
+
+result = [
+  (expected first word: "# comment\nx = 42;"),
+  (expected empty: ""),
+  (expected bad: "# comment\n@")
+];
