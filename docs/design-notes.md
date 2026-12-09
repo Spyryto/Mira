@@ -103,6 +103,10 @@ C2.4b verificato 5/5 su 6d23442 (Studio 48292469854).
 
 Declaration Annotation ed Expression Annotation in Parsed Projection, indirizzi bodyIndex/path, slot di tipo zero/uno, parametri generici e ancore esistenti. Riutilizzano Definition e ExpressionOrigins prima dell'inferenza, incluse firme separate e annotazioni sintetiche; non conservano necessariamente la sintassi originale degli alias o ogni range di annotazione. TypeProjection con registro delle somme condiviso. Test Mira e parser JS, CI da verificare; rewrite demo conserva metadati ma non garantisce validità del nuovo corpo. Rimangono associazioni binding/path, dichiarazioni/moduli completi, percorso inverso e validazione.
 
+### C2.4d — riferimenti lessicali diretti (bozza)
+
+Dipende dalla candidata C2.4c e4602b4, non ancora consolidata. ExpressionOrigins registra l'identità di binding sul Name realmente risolto, senza join sulle coordinate; Expression Origin.lexicalReference espone zero/un ID locale. Query reference origins to binding:in: in Mira; test su shadowing, cattura, underscore esplicito e assenza di falsa identità. Adattatore Haxe temporaneo e tracking opt-in. Non ancora identità diretta delle dichiarazioni, propagazione automatica o pass bidirezionali. CI da verificare.
+
 ### Mira Static guidata dal self-hosting
 
 La roadmap resta la direzione architetturale, non una lista di prerequisiti da completare prima di migrare. Le esigenze reali del compilatore guidano priorità di tipi ricorsivi e parametrici, match, collezioni efficienti, stato locale non osservabile, moduli, interoperabilità, quote, introspezione, trasformazioni e specializzazione. Studio/Doc e applicazioni sentinella guidano GUI, asincronia, persistenza, remoting e lifecycle. Non introdurre una feature perché appare nella lista se il caso concreto è risolvibile con primitive già disponibili.

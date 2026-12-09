@@ -116,6 +116,12 @@ document ([Doc Block]) = [
     Paragraph: "Riutilizza Definition, ExpressionOrigins e TypeProjection con lo stesso registro delle somme. Firme separate applicate e annotazioni sintetiche incluse; gli alias sono risolti, non una copia della sintassi originale.",
     Paragraph: "Test di annotazioni parziali, generici, firme separate, blocchi e locali, CI da verificare. Il rewrite dimostrativo mantiene il contesto ma non certifica la validita del corpo riscritto. Restano associazioni binding/path, metadati completi delle dichiarazioni e conversione inversa."
   ]},
+  Section: {id: "compiler-reference-links", heading: "Compiler API — C2.4d", blocks: [
+    Paragraph: "Bozza dipendente da C2.4c: il parser registra l'identita del binding sul nodo Name realmente risolto. Expression Origin aggiunge lexicalReference, lista di zero o un ID locale.",
+    Code: "reference origins to binding: in: ;",
+    Paragraph: "Query in Mira, senza confrontare nomi o posizioni. Catture mantengono l'identita esterna, shadowing usa identita distinta. Placeholder e globali non ricevono un ID lessicale inventato.",
+    Paragraph: "Test candidati Mira e parser JS. CI da verificare anche per la revisione precedente. Dichiarazioni, propagazione per rewrite strutturali e percorso inverso ancora aperti."
+  ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
       ["valid scalar text:", "Validità Unicode scalare"],

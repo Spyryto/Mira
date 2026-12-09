@@ -402,6 +402,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
     {bindingId:0,declaration:false,tokens:[span(1,8,1,9)]}
   ]);
   assert.deepEqual(simpleBindings.globalReferences,[]);
+  assert.deepEqual(simpleBindings.origins[0].lexicalReference,[0]);
   const shadowSource='outer: x = () >> {| y = x; a = 1 >> {x | x + y}; a + x};';
   const shadow=plain(app.projection(shadowSource));
   assert.equal(shadow.tag,'Ok',JSON.stringify(shadow));
@@ -416,10 +417,25 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
     {id:0,name:'x',references:2},{id:1,name:'y',references:1},
     {id:2,name:'x',references:1},{id:3,name:'a',references:1}
   ]});
+  const lexicalNodes=scope.origins.filter(o=>o.lexicalReference.length);
+  assert.deepEqual(lexicalNodes.map(o=>o.lexicalReference[0]),[0,2,1,3,0]);
+  assert.deepEqual(lexicalNodes.map(o=>o.path),[
+    [0,0,0,0], [0,0,1,0,0,0,0], [0,0,1,0,0,0,1], [0,0,2,0], [0,0,2,1]
+  ]);
+  for(const node of lexicalNodes) {
+    const event=scope.bindingOccurrences.find(o=>!o.declaration&&o.bindingId===node.lexicalReference[0]&&
+      JSON.stringify(o.tokens[0])===JSON.stringify(node.anchor[0]));
+    assert.ok(event,'missing source reference for '+JSON.stringify(node));
+  }
+  assert.deepEqual(plain(app.rewriteProjection(shadowSource)).value.origins,scope.origins);
+  const explicitHole=plain(app.projection('result = {_ | _};')).value;
+  assert.deepEqual(explicitHole.origins.map(o=>o.lexicalReference),[[],[0]]);
+  assert.ok(holes.every(o=>o.lexicalReference.length===0));
   assert.deepEqual(plain(app.projection(shadowSource)),shadow);
   const globalSource='global value = 2; f: x = x + global value; result = f: 1;';
   const globals=plain(app.projection(globalSource)).value;
   assert.equal(globals.globalReferences.length,1);
+  assert.deepEqual(globals.origins.filter(o=>o.lexicalReference.length).map(o=>o.lexicalReference),[[0]]);
   assert.equal(globals.globalReferences[0].name,'global value');
   assert.equal(globals.globalReferences[0].tokens.length,2);
   const multiword=plain(app.projection('read: total hours = total hours;')).value;
@@ -646,7 +662,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.equal(checked.ok,true,checked.message);
   const fixtureCtx={};
   runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),fixtureCtx);
-  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true,true,true,true,true]);
+  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true,true,true,true,true,true]);
   assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
   assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
   const measure=fn=>{
