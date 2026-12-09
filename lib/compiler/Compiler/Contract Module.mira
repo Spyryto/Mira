@@ -1,0 +1,129 @@
+module Compiler / Contract Module;
+
+interface
+# Strict independent contract syntax. Neither operation resolves the
+# imported names as types or elaborates opaque identities/signatures.
+read contract module: expected path: ;
+validate contract sections: at: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Module Sections { Module Sections Read; Section Reference; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Module Path { read module path: from: ; };
+import Compiler / Module Sections { read module sections: from: standalone: allow missing implementation: ; };
+import Compiler / Module Import { read module import: from: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Services / Text { join text: with: ; characters of: ; };
+
+Contract Lookup := {position: Integer, found: Option (Compiler Token)};
+Contract Imports Scan := {position: Integer, next: Integer, issues: [Parser Diagnostic]};
+
+contract index: index (Integer) -> Integer = index + 1;
+
+contract issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+invalid contract stream (Parser Diagnostic) = {code: "invalid_token_stream", message: "Contract module requires a complete token stream", locations: []};
+
+contract keyword: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Word") AND ((token ~ value) == value);
+
+contract token at: index (Integer), in: tokens ([Compiler Token]) -> Option (Compiler Token) =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Contract Lookup) = {position: zero, found: None};
+    state = fold: tokens, with: {acc (Contract Lookup), token (Compiler Token) |
+      if ((acc ~ position) == index)
+      then (update: acc, with: {position: (contract index: (acc ~ position)), found: (Some: token)})
+      else (update: acc, with: {position: (contract index: (acc ~ position))})
+    }, from: initial;
+    state ~ found
+  };
+
+reject contract import: state (Contract Imports Scan), at: token (Compiler Token) -> Contract Imports Scan =
+  update: state, with: {issues: [(contract issue: "Independent contract requires selective logical type imports", at: token)]};
+
+check contract import: state (Contract Imports Scan), origin: origin (Compiler Token), tokens: tokens ([Compiler Token]) -> Contract Imports Scan =
+  if (contract keyword: origin, value: "import")
+  then (match: (contract token at: (contract index: (state ~ position)), in: tokens) {
+    none: {| reject contract import: state, at: origin},
+    some: {token | if ((token ~ kind) == "Word")
+      then (match: (read module import: tokens, from: (state ~ position)) {
+        err: {issue | update: state, with: {issues: [issue]}},
+        ok: {directive | if (directive ~ wildcard)
+          then (update: state, with: {issues: [(contract issue: "Independent contract requires explicit type names", at: origin)]})
+          else (update: state, with: {next: directive ~ next})}
+      })
+      else (reject contract import: state, at: origin)}
+  })
+  else (reject contract import: state, at: origin);
+
+advance contract imports: state (Contract Imports Scan), token: token (Compiler Token), tokens: tokens ([Compiler Token]) -> Contract Imports Scan =
+  if ((length of: (state ~ issues)) > 0)
+  then state
+  else (() >> {|
+    advanced = if ((state ~ position) < (state ~ next))
+      then state
+      else (check contract import: state, origin: token, tokens: tokens);
+    update: advanced, with: {position: (contract index: (state ~ position))}
+  });
+
+contract import issues: tokens ([Compiler Token]) -> [Parser Diagnostic] =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Contract Imports Scan) = {position: zero, next: zero, issues: []};
+    state = fold: tokens, with: {acc (Contract Imports Scan), token (Compiler Token) |
+      advance contract imports: acc, token: token, tokens: tokens}, from: initial;
+    state ~ issues
+  };
+
+check contract reference: issues ([Parser Diagnostic]), reference: reference (Section Reference) -> [Parser Diagnostic] =
+  if ((length of: issues) > 0)
+  then issues
+  else (if (any: (characters of: (reference ~ name)), satisfies: {character | character == ":"})
+    then [(contract issue: (join text: ["Independent contract requires explicit selector signature ", reference ~ name], with: ""), at: (reference ~ origin))]
+    else issues);
+
+validate contract sections: sections (Module Sections Read), at: anchor (Compiler Token) -> Result (Module Sections Read, Parser Diagnostic) =
+  () >> {|
+    imports = contract import issues: (sections ~ imports);
+    issues = fold: (sections ~ references), with: {acc ([Parser Diagnostic]), reference (Section Reference) |
+      check contract reference: acc, reference: reference}, from: imports;
+    if ((length of: issues) > 0)
+    then (fold: issues, with: {acc, issue | Err: issue}, from: (Err: invalid contract stream))
+    else (if (((length of: (sections ~ references)) == 0) AND ((length of: (sections ~ signatures)) == 0)) AND ((length of: (sections ~ typeTokens)) == 1))
+      then (Err: (contract issue: "Empty independent contract", at: anchor))
+      else (Ok: sections))
+  };
+
+read contract interface: tokens ([Compiler Token]), from: start (Integer) -> Result (Module Sections Read, Parser Diagnostic) =
+  match: (contract token at: start, in: tokens) {
+    none: {| Err: invalid contract stream},
+    some: {anchor | if (contract keyword: anchor, value: "interface")
+      then (match: (read module sections: tokens, from: start, standalone: true, allow missing implementation: false) {
+        err: {issue | Err: issue},
+        ok: {sections | validate contract sections: sections, at: anchor}
+      })
+      else (Err: (contract issue: "Expected contract interface", at: anchor))}
+  };
+
+read contract module: tokens ([Compiler Token]), expected path: path (Text) -> Result (Module Sections Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    one (Integer) = 1;
+    match: (contract token at: zero, in: tokens) {
+      none: {| Err: invalid contract stream},
+      some: {anchor | if (contract keyword: anchor, value: "module")
+        then (match: (read module path: tokens, from: one) {
+          err: {issue | Err: issue},
+          ok: {header | if ((header ~ path) == path)
+            then (read contract interface: tokens, from: (header ~ next))
+            else (Err: (contract issue: (join text: ["Contract declaration does not match requested path ", path], with: ""), at: anchor))}
+        })
+        else (Err: (contract issue: "Expected contract module header", at: anchor))}
+    }
+  };
