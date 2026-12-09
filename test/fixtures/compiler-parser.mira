@@ -1,0 +1,27 @@
+module App;
+interface
+result;
+import Compiler / Parser { parse bodies: ; };
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; };
+import Compiler / Expression { Compiler Expression; fold expression: with: from: ; };
+implementation
+
+node count: root (Compiler Expression) -> Number =
+  fold expression: root, with: {step ({state: Number, node: Compiler Expression}) | (step ~ state) + 1}, from: 0;
+body count: entry (Parsed Body) -> Number = node count: (entry ~ body);
+
+expected: source (Text) -> Boolean =
+  match: (parse bodies: source) {
+    ok: {entries | any: entries, satisfies: {entry | (body count: entry) == 5}},
+    err: {issue | false}
+  };
+unsupported: source (Text) -> Boolean =
+  match: (parse bodies: source) {
+    ok: {entries | false},
+    err: {issue | issue ~ code == "unsupported_ast"}
+  };
+
+result = [
+  (expected: "result = 2.50 + 3 * 4;"),
+  (unsupported: "result = validate: (42), as: (Number), then: {n | n}, else: {e | 0};")
+];
