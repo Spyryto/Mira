@@ -2,7 +2,7 @@ module Compiler / Type Expression;
 
 interface
 # Read one core type from a token slice, leaving its delimiters/refinement
-# to the caller. Record shapes and refinement/projection are separate steps.
+# to the caller. Refinement/projection are separate steps.
 Type Read Environment := {tokens: [Compiler Token], fallback: Compiler Token, types: [Type Name Entry], aliases: [Type Alias Entry]};
 Type Expression Read := {type: Compiler Type, next: Integer};
 read type expression: from: ;
@@ -13,7 +13,7 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
-import Compiler / Type { CtList: ; CtFunction: ; };
+import Compiler / Type { CtList: ; CtFunction: ; CtClosedRecord: ; CtOptionalRecord: ; };
 import Compiler / Type Name { Annotation Binding; Named Annotation Read; read named annotation: from: fallback: types: aliases: ; };
 import Compiler / Type Templates { apply type template: arguments: ; instantiate type alias: arguments: ; };
 import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
@@ -260,6 +260,88 @@ read function type: env (Type Read Environment), from: start (Integer), with: re
     }}
   };
 
+# A field label differs from a type name: all consecutive Word tokens
+# are allowed, including where; a quoted Text token is a complete label.
+Record Field := {key: Text, type: Compiler Type};
+Record Key Read := {key: Text, next: Integer};
+Record Key Scan := {next: Integer, words: [Text], done: Boolean};
+Record Fields Read := {required: [Record Field], optional: [Record Field], next: Integer};
+
+scan record key: state (Record Key Scan), token: token (Compiler Token), from: start (Integer) -> Record Key Scan =
+  if (state ~ done)
+  then state
+  else (if ((state ~ next) < start)
+    then (update: state, with: {next: (type index: (state ~ next))})
+    else (if ((token ~ kind) == "Word")
+      then (update: state, with: {next: (type index: (state ~ next)), words: (append: (token ~ value), to: (state ~ words))})
+      else (update: state, with: {done: true})));
+
+read word record key: env (Type Read Environment), from: start (Integer) -> Record Key Read =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Record Key Scan) = {next: zero, words: [], done: false};
+    state = fold: (env ~ tokens), with: {acc (Record Key Scan), token (Compiler Token) | scan record key: acc, token: token, from: start}, from: initial;
+    {key: (join text: (state ~ words), with: " "), next: state ~ next}
+  };
+
+read record key: env (Type Read Environment), from: start (Integer) -> Result (Record Key Read, Parser Diagnostic) =
+  match: (type token at: start, in: env) {
+    none: {| Err: (type expression issue: "Expected record type field", at: start, in: env)},
+    some: {token | if ((token ~ kind) == "Text")
+      then (Ok: {key: token ~ value, next: (type index: start)})
+      else (if ((token ~ kind) == "Word")
+        then (Ok: (read word record key: env, from: start))
+        else (Err: (type expression issue: "Expected record type field", at: start, in: env)))}
+  };
+
+record contains key: fields (Record Fields Read), key: key (Text) -> Boolean =
+  (any: (fields ~ required), satisfies: {field (Record Field) | (field ~ key) == key}) OR
+  (any: (fields ~ optional), satisfies: {field (Record Field) | (field ~ key) == key});
+
+add record field: fields (Record Fields Read), field: field (Record Field), optional: optional (Boolean), next: next (Integer) -> Record Fields Read =
+  if (optional)
+  then (update: fields, with: {optional: (append: field, to: (fields ~ optional)), next: next})
+  else (update: fields, with: {required: (append: field, to: (fields ~ required)), next: next});
+
+finish record type: fields (Record Fields Read) -> Type Expression Read =
+  {type: (if ((length of: (fields ~ optional)) == 0)
+    then (CtClosedRecord: (fields ~ required))
+    else (CtOptionalRecord: {required: fields ~ required, optional: fields ~ optional})), next: fields ~ next};
+
+read record fields: env (Type Read Environment), fields: fields (Record Fields Read), with: reader (Type Reader) -> Result (Type Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = fields ~ next;
+    match: (read record key: env, from: start) {
+      err: {issue | Err: issue},
+      ok: {key | if (record contains key: fields, key: (key ~ key))
+        then (Err: (type expression issue: (join text: ["Duplicate type field ", key ~ key], with: ""), at: start, in: env))
+        else (() >> {|
+          optional = type symbol at: (key ~ next), value: "?", in: env;
+          colon = if (optional) then (type index: (key ~ next)) else (key ~ next);
+          match: (expect type symbol: ":", at: colon, in: env) {
+            err: {issue | Err: issue},
+            ok: {begin | match: (begin >> reader) {
+              err: {issue | Err: issue},
+              ok: {item | (() >> {|
+                updated = add record field: fields, field: {key: key ~ key, type: item ~ type}, optional: optional, next: (item ~ next);
+                if (type symbol at: (item ~ next), value: "}", in: env)
+                then (Ok: (finish record type: (update: updated, with: {next: (type index: (item ~ next))})))
+                else (match: (expect type symbol: ",", at: (item ~ next), in: env) {
+                  err: {issue | Err: issue},
+                  ok: {next | read record fields: env, fields: (update: updated, with: {next: next}), with: reader}
+                })
+              })}
+            }}
+          }
+        })}
+    }
+  };
+
+read record type: env (Type Read Environment), from: start (Integer), with: reader (Type Reader) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (type symbol at: start, value: "}", in: env)
+  then (Ok: {type: (CtClosedRecord: []), next: (type index: start)})
+  else (read record fields: env, fields: {required: [], optional: [], next: start}, with: reader);
+
 # Recursive calls stay on the same core reader, with an explicit depth
 # budget. Tuple recursion is independent of the type nesting budget.
 read core type: env (Type Read Environment), from: start (Integer), depth: depth (Integer) -> Result (Type Expression Read, Parser Diagnostic) =
@@ -273,7 +355,7 @@ read core type: env (Type Read Environment), from: start (Integer), depth: depth
     else (if (type symbol at: start, value: "(", in: env)
       then (read function type: env, from: (type index: start), with: reader)
       else (if (type symbol at: start, value: "{", in: env)
-        then (Err: (type expression issue: "Record type parsing is not implemented in this candidate", at: start, in: env))
+        then (read record type: env, from: (type index: start), with: reader)
         else (match: (read named annotation: (env ~ tokens), from: start, fallback: (env ~ fallback), types: (env ~ types), aliases: (env ~ aliases)) {
           err: {issue | Err: issue},
           ok: {annotation | read annotation binding: annotation, in: env, with: reader}
