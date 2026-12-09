@@ -1513,6 +1513,71 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
     assert.equal(compiled.ok,true,compiled.message);
   }
+  // C4/C6.8b: local template substitution, with finite recursive references.
+  const cv=id=>({tag:'CtVariable',value:id});
+  const cn={tag:'CtNumber'}, ct={tag:'CtText'}, cb={tag:'CtBoolean'};
+  const cl=item=>({tag:'CtList',value:item});
+  const co=(name,args)=>({tag:'CtOpaque',value:{name,arguments:args}});
+  const cr=args=>({tag:'CtSumReference',value:{name:'Tree',declaration:'tree',arguments:args}});
+  const cf=(parameters,result)=>({tag:'CtFunction',value:{parameters,result}});
+  const cc=fields=>({tag:'CtClosedRecord',value:fields});
+  const pair=(key,type)=>({key,type});
+  const range={low:{tag:'BelowAll'},high:{tag:'AboveAll'},lowClosed:false,highClosed:false};
+  const tree=args=>({tag:'CtSum',value:{name:'Tree',declaration:'tree',arguments:args,nullary:['Empty'],payloads:[{tag:'Leaf',type:args[0]},{tag:'Branch',type:cl(cr(args))}]}});
+  const param=(base,args)=>({tag:'CtParametricNamed',value:{name:'Box',base,arguments:args}});
+  const before=cf([cc([pair('left',cv(-1)),pair('right',cl(cv(-2)))]),cv(4)],co('Result',[cv(-2),cv(-1)]));
+  const after=cf([cc([pair('left',cn),pair('right',cl(ct))]),cv(4)],co('Result',[ct,cn]));
+  assert.deepEqual(read(before,[{id:-1,type:cn},{id:-2,type:ct}],'substituteType'),after);
+  assert.deepEqual(read(before,[cn,ct],'instantiateAlias'),after);
+  assert.deepEqual(read(before,[],'instantiateAlias'),before);
+  // A replacement is not recursively substituted (local slots do not leak).
+  assert.deepEqual(read(cv(-1),[{id:-1,type:cv(-2)},{id:-2,type:cn}],'substituteType'),cv(-2));
+  assert.deepEqual(read(cv(-1),[{id:-1,type:cn},{id:-1,type:ct}],'substituteType'),ct);
+  for(const [template,args,expected] of [
+    [co('Box',[cv(-1)]),[cn],co('Box',[cn])],
+    [co('Pair',[cv(-2),cv(-1)]),[ct,cn],co('Pair',[ct,cn])],
+    [param(cl(cv(-1)),[cv(-1)]),[ct],param(cl(ct),[ct])],
+    [tree([cv(-1)]),[cn],tree([cn])],
+    [cr([cv(-1)]),[ct],cr([ct])],
+    [co('Root',[]),[],co('Root',[])]
+  ]){
+    assert.deepEqual(read(template,args,'applyTemplate'),{tag:'Ok',value:expected});
+  }
+  for(const [template,args,message] of [
+    [cn,[],'Expected a parametric type template'],
+    [co('Box',[cv(-1)]),[],'Wrong number of type arguments'],
+    [co('Box',[cv(1)]),[cn],'Expected a parametric type template'],
+    [co('Box',[ct]),[cn],'Expected a parametric type template']
+  ]){
+    assert.deepEqual(read(template,args,'applyTemplate'),{tag:'Err',value:{code:'source_error',message,locations:[]}});
+  }
+  for(const [before,after] of [
+    [{tag:'CtListRefined',value:{base:cl(cv(-1)),length:range}},{tag:'CtListRefined',value:{base:cl(cn),length:range}}],
+    [{tag:'CtOpenRecord',value:{fields:[pair('x',cv(-1))],tail:cv(-2)}},{tag:'CtOpenRecord',value:{fields:[pair('x',cn)],tail:ct}}],
+    [{tag:'CtOptionalRecord',value:{required:[pair('x',cv(-1))],optional:[pair('y',cv(-2))]}},{tag:'CtOptionalRecord',value:{required:[pair('x',cn)],optional:[pair('y',ct)]}}]
+  ]){
+    assert.deepEqual(read(before,[cn,ct],'instantiateAlias'),after);
+  }
+  // Match the exact substitution boundaries of the bootstrap, not a
+  // general rewrite across every structural child of Compiler Type.
+  for(const unchanged of [
+    cn,ct,cb,{tag:'CtInteger'},cv(2),
+    {tag:'CtNamed',value:{name:'Nominal',base:cv(-1)}},
+    {tag:'CtRefined',value:{base:cv(-1),range}},
+    {tag:'CtTextRefined',value:{base:cv(-1),choices:['x']}},
+    {tag:'CtStructural',value:{name:'Shape',fields:[pair('x',cv(-1))]}},
+    {tag:'CtGrammarRefined',value:{name:'Empty',machine:{rows:[Array(128).fill(-1)],accepting:[true],nfaStates:1}}}
+  ]){
+    assert.deepEqual(read(unchanged,[cn,ct],'instantiateAlias'),unchanged);
+  }
+  for(const source of [
+    'Pair (T, U) := {left: T, right: U}; result (Pair (Number, Text)) = {left: 1, right: "x"};',
+    'Box (T) :: {item: T}; result (Box (Number)) = {item: 1};',
+    'Tree (T) :: Empty | Leaf (T) | Branch ([Tree (T)]); result (Tree (Number)) = Leaf: 1;'
+  ]){
+    const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(compiled.ok,true,compiled.message);
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
