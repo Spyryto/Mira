@@ -4,6 +4,10 @@ Mira Soil è il nome della libreria fondamentale, non un nuovo runtime o un nuov
 
 Primo incremento post-0.108. La libreria fondamentale cresce attraverso casi reali (Knowledge Graph, documentazione, GUI), con semantica comune JS/PHP, tipi espliciti, test positivi e negativi e misure riproducibili.
 
+## Regola implementativa — 8 dicembre 2026
+
+La libreria standard Core/Soil deve essere integralmente scritta in Mira o generata da Mira, inclusi i provider e le dichiarazioni dei binding. Riutilizzare le API native senza riscriverne gli internals; portabilità soltanto quando utile. Algoritmi, policy e orchestrazione non devono restare in adapter o raw extern scritti a mano. Il codice host esistente è debito transitorio con motivazione, test e tappa di rimozione; le dipendenze native esterne non sono debito. I generatori devono avere logica in Mira, anche se emettono JS/PHP. Primo nuovo filone: Mira Compiler API, poi AST Toolkit e pass del compilatore. Le descrizioni storiche seguenti restano evidenze, non deroghe alla [nuova direttiva](design-notes.md#mira-come-unica-fonte-implementativa-8-dicembre-2026).
+
 ## Lists — length of:
 
 ```mira

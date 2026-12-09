@@ -8,9 +8,80 @@ Un linguaggio ricco con un runtime povero. Spostare a compile time le decisioni 
 
 Preferire primitive componibili, rappresentazioni canoniche, API piccole, disaccoppiamento e rappresentazioni native dei target JS/PHP. Eleganza non significa minimalismo assoluto: introdurre complessità quando utile e motivarla. Verificare correttezza e costo con CI e benchmark (compilazione, throughput, esecuzione, dimensioni del codice e del runtime, memoria e DOM). Non promettere costo zero senza misure. Prima della 1.0 documentare eventuali incompatibilità senza sacrificare buone scelte architetturali.
 
+## Mira come unica fonte implementativa (8 dicembre 2026)
+
+Decisione dell'autore: **scrivere tutto in Mira oppure generarlo da Mira**, a partire da Mira Compiler API. Non è più una preferenza Mira-first. Vale per compilatore, trasformazioni, libreria standard Core/Soil e binding, Studio, Mira Docs, GUI, SDK, CLI, build, generatori, adapter, test e benchmark. I sorgenti Mira sono autorevoli; gli artefatti JS/PHP/Haxe/HTML/CSS/JSON generati non sono implementazioni parallele da modificare manualmente. Le direttive editoriali e i formati esterni obbligatori restano documenti/configurazioni, non un'eccezione per nascondervi logica.
+
+### Riutilizzo nativo e debito transitorio
+
+Riutilizzare primitive e librerie del target non significa conservare codice applicativo scritto a mano nel target. JSON.parse/json_decode, SQLite/PDO, regex, DOM e librerie terze restano utilizzabili senza riscriverne gli internals. Portabilità progressiva: un modulo Mira può essere specifico del target. La libreria standard deve essere interamente Mira, compresi i binding. Extern tipizzati e provider statici sono strumenti di interoperabilità, non licenza di spostare algoritmi o policy in stringhe JS/PHP. Un generatore scritto in Mira può naturalmente emettere codice nativo; la logica di generazione e le regole devono essere Mira. Distinguere il codice generato da un semplice blocco di codice host scritto a mano dentro un file .mira.
+
+Il codice Haxe/JS/PHP esistente costituisce un debito di migrazione per l'implementazione di progetto, non per le dipendenze native esterne. Mantenere bootstrap, confini ABI e trust boundary indispensabili finché serve, senza indebolire le verifiche di sicurezza. Ogni nuovo residuo richiede ostacolo concreto, perimetro minimo, motivazione, test e tappa di eliminazione; migliorare prima il linguaggio o l'interoperabilità quando ragionevole. Non introdurre una VM o una libreria portabile duplicata per principio. Nessuna riscrittura monolitica: main resta utilizzabile.
+
+### Primo progetto: Mira Compiler API
+
+Baseline ispezionata: Mira 0.108; il compilatore è scritto in Haxe (src/mira), non in JavaScript. Bridge.hx espone a Studio token, AST, check, compilazione, scope, specializzazione, interfacce, moduli, riferimenti, dati costanti e grammatiche. Sono API orientate all'host JS e in parte serializzate; non equivalgono a una API Mira bidirezionale, né a un sistema di plugin o macro già funzionante.
+
+| Tappa | Deliverable | Accettazione |
+|---|---|---|
+| C1 — Compiler API | Contratti Mira checked e modello canonico minimo di token, posizioni, diagnostica e AST; provider bootstrap Haxe con binding dichiarati in Mira | Prima API di tokenizzazione invocata da un vero consumer Mira; parità con il lexer reale, errori e coordinate; nessun lexer parallelo. Esplicitare disponibilità per target e costo del confine |
+| C2 — AST Toolkit | Tipi somma ricorsivi, costruttori, fold/map/visit e riscritture in Mira | Fedeltà dei nodi, identità e origini; fixture per tutti i nodi del perimetro; accesso e costruzione tipizzati |
+| C3 — Compiler Passes | Confine bidirezionale per una fase esplicita della pipeline; validazione dell'AST/IR modificato e compilazione senza reparse del testo | Un pass Mira fidato eseguito dal compilatore Haxe, output verificato JS/PHP, diagnostica e invarianti conservate; misurare conversioni e tempi |
+| C4 — Trasformazioni | Migrare un pass alla volta (alias, forwarders/tree shaking, specializzazione, generatori JSON/RPC/GUI secondo dipendenze) | Test semantici indipendenti e confronto con riferimento, prestazioni e memoria; un solo pass autorevole in produzione dopo migrazione |
+| C5 — Metaprogrammazione | Generalizzare le API utili in macro/DSL/trasformatori Mira a compile time | Fasi, igiene, scope, tipi, diagnostica, determinismo, effetti e accesso alle risorse espliciti; separare pass interni fidati e macro utente |
+| C6 — Self-hosting | Migrare lexer, parser, resolver, checker, emitter e toolchain rimanenti | Compilatore Mira compila se stesso; stage 0 Haxe, stage 1 Mira generato, stage 2 ricompilato; verifica convergenza di artefatti normalizzati se deterministici, equivalenza semantica e test JS/PHP |
+
+Le tappe sono direzione e criteri proposti, non funzionalità implementate o scadenze. C1 parte dalla superficie minima realmente usata, senza inventare ABI universale. Definire in Mira i contratti e le rappresentazioni prima dei provider; verificare compatibilità di enum Haxe, tipi Mira, riferimenti, diagnostica e rappresentazioni native. Il bridge di lettura non basta: per le trasformazioni servono costruttori, accesso ai tipi/simboli, punti di inserimento, validazione e ingresso diretto AST/IR. Evitare serializzazione JSON per ogni pass se non necessaria. Non imporre una seconda IR soltanto per la migrazione. L'API pubblica può essere più stabile della rappresentazione interna.
+
+### C1.1 — primo contratto lessicale candidato
+
+[Compiler API](../lib/compiler/README.md): tipi strutturali Mira Compiler Token e Lexer Diagnostic, contratto tokenize: -> Result, provider Haxe Lexer con extern JS di una sola espressione. Il consumer examples/compiler-api/App.mira usa match e collect per ispezionare i token. Bridge.lexRecords proietta direttamente token e diagnostica del vero Lexer, senza JSON; il piccolo confine Haxe è temporaneo (rimozione C6 o generazione precedente). Perimetro JS fidato, PHP rifiutato; coordinate 1-based UTF-16, End incluso, primo errore. Test/dogfood confronta la proiezione storica e fixture indipendenti in Mira, con misura end-to-end esplorativa e byte emessi. Non è ancora AST Toolkit o self-hosting, CI e misure da verificare. Prossimo incremento dopo verifica: uso del contratto in un consumer reale di Studio o API AST, senza secondo lexer né serializzazione ad ogni pass.
+
+### C2.1 — algebra costruttiva e AST Toolkit (verificato)
+
+C1.1 verificato 5/5 alla revisione 074a534, run Studio 48167137360. La fixture usa predicati con tipo concreto e costanti Integer: l'inferenza originaria del predicato higher-order non bastava; registrare il caso per Mira Static senza indebolire le coordinate. Campione lessicale 0,16464011 ms legacy JSON vs 0,06810299 ms Mira record, 2704 byte JS; confronto end-to-end di un singolo run.
+
+Il primo modello [Compiler / Expression](../lib/compiler/README.md) è una somma ricorsiva Mira con 12 alternative costruttive del sottoinsieme Expr Haxe, senza nuovo codice host. Figli immediati, map a un livello, fold generico preorder e rewrite postorder sono implementati in Mira. Le fixture Mira e il runner esistente verificano JS/PHP, struttura, ordine e tipi; CI da verificare. Il modello non è ancora l'AST del parser reale, non rappresenta tutte le alternative né origini o identità semantica: non può entrare nella pipeline. Il prossimo incremento proietta i nodi reali supportati, estende fedeltà e diagnostica; nessuna duplicazione del parser e nessuna nuova IR obbligatoria.
+
+**Esigenza concreta Mira Static (TYPE-09):** i test C2.1 hanno prima esposto l'annotazione T nel blocco annidato, poi il rifiuto esplicito di funzioni generiche ricorsive. Il candidato abilita solo la ricorsione diretta monomorfa riusando la firma rigida attiva nel checker bootstrap; chiamate esterne indipendenti dopo generalizzazione. Nessun cambio di tipo nella ricorsione, nessuna mutua ricorsione generica, nessuna garanzia di terminazione. Test di linguaggio e consumer AST su JS/PHP, CI da verificare; il gate Haxe residuo segue la migrazione C6.
+
+C2.1 e ricorsione generica diretta monomorfa verificati: revisione 3e08c33, CI 5/5, Studio 48177707023.
+
+### C2.2 — proiezione dei corpi risolti (candidato)
+
+Compiler / Parser e Compiler / Parsed Bodies dichiarano il contratto Mira; provider Haxe Parser con un extern JS diretto. Bridge.parseBodies richiama Compiler.parse una volta e converte le 12 forme supportate senza JSON, scartando l'intero risultato con diagnostica unsupported_ast se una forma non è rappresentabile. Consumer Mira effettua fold e rewrite di letterali su sorgente reale. Perimetro sorgente senza resolver/host forniti, nessun type check, solo corpi e ancore delle dichiarazioni; non ancora origini per nodo, tipi o identità di binding. Nessun pass di produzione e nessun percorso inverso. Il confine Haxe è conversione ABI temporanea (C6 o generazione precedente); tutte le trasformazioni del consumer sono Mira. Fixture Mira, test indipendenti e misure esplorative in dogfood; CI da verificare.
+
+### C2.3a — forme sintattiche aggiuntive (verificato)
+
+C2.2 verificato 5/5 su ea56026, Studio 48267399692. La proiezione conserva l'associatività da sinistra a destra; corretto il golden, non il parser. C2.3a amplia Compiler Expression da 12 a 20 alternative (19/27 forme Haxe, Apply divisa in due), con record ordinati key/value, Steps, Local, FieldAccessor, FieldSection, OperatorSection, Section e Placeholder. Traversal e rewrite e consumer in Mira; proiezione Haxe temporanea al solo confine ABI. Test costruttivi JS/PHP, struttura dei corpi reali e rifiuto atomico di Validate annidata; CI da verificare. Tipi semantici, host, Match, origini per nodo e identità restano fuori; non ancora un AST idoneo a pass bidirezionali.
+
+C2.3a verificato 5/5 su d0d65fe (Studio 48274242484).
+
+### C2.3b — match e riferimenti host (verificato)
+
+Quattro nuove forme senza payload Type Haxe: AstMatch, AstHostRef, AstHostCall, AstHostSection. 24 costruttori Mira per 23/27 forme Haxe. Match conserva input e coppie tag/handler ordinate, non è ancora checked. Nuovo parse bodies:with host: con liste dei nomi per la sola risoluzione; nessuna concessione di extern, accesso a callable runtime o nuova authority. Provider, contratti, fold e rewrite Mira; bridge Haxe limitato ad ABI e costruzione HostEnvironment, da migrare in C6 o generare prima. Fixture JS/PHP e parser JS, controlli negativi, CI da verificare. Restano OptionalFieldGet, Validate, ValidateResult e Variant: richiedono un modello Type fedele, non una stringa sostitutiva. Origini per nodo e identità ancora mancanti, nessun pass di produzione.
+
+C2.3b verificato 5/5 su 8aa4577 (Studio 48275822495).
+
+### C2.3c.1 — algebra costruttiva Compiler Type (verificato)
+
+19 costruttori Mira per 18/19 alternative Type Haxe (RecordType diviso aperto/chiuso). Riferimenti a somme finite con chiave dichiarativa esplicita e argomenti; futuro registro deve preservare identità e condivisione delle dichiarazioni Haxe, non inferirle dal nome. Intervalli con estremi espliciti, scelte testuali, strutture e firme. GrammarMachine non ancora rappresentata; nessuna validazione semantica, proiezione reale o inferenza. Children e fold preorder Mira, fixture JS/PHP e negativi, nessun nuovo Haxe. CI da verificare. Prossimo passo: proiezione Type con registro e completamento Expr per i tipi supportati, poi grammatiche e origini.
+
+C2.3c.1 verificato 5/5 su d7811bc (Studio 48280011353).
+
+### C2.3c.2 — proiezione Type per Validate (candidato)
+
+AstValidate conserva input, tipo richiesto e due handler. Traversal e rewrite Mira preservano il tipo; TypeProjection.hx converte i Type non-somma/non-grammaticali al confine ABI temporaneo, senza JSON. Fixture Mira JS/PHP e test del parser JS per Number, refinement numerico nominale, scelte testuali e cardinalità lista; copertura del converter non esaustiva. CI da verificare. 24/27 forme Expr Haxe rappresentate, 25 costruttori Mira. Somme e grammatiche restano esplicitamente rifiutate: TypeTemplates.apply può copiare mappe mentre SumReference conserva il template condiviso, quindi separare identità nominale e template/istanza in un registro contestuale prima delle tre forme Expr residue. Origini per nodo e pass bidirezionali ancora mancanti. Nessuna nuova logica del checker.
+
+### Mira Static guidata dal self-hosting
+
+La roadmap resta la direzione architetturale, non una lista di prerequisiti da completare prima di migrare. Le esigenze reali del compilatore guidano priorità di tipi ricorsivi e parametrici, match, collezioni efficienti, stato locale non osservabile, moduli, interoperabilità, quote, introspezione, trasformazioni e specializzazione. Studio/Doc e applicazioni sentinella guidano GUI, asincronia, persistenza, remoting e lifecycle. Non introdurre una feature perché appare nella lista se il caso concreto è risolvibile con primitive già disponibili.
+
+La CI conserva test semantici indipendenti dall'implementazione (positivi/negativi, diagnostica, proprietà/fuzzing e confronto differenziale quando applicabili); confronta JS/PHP e preserva sentinelle, anteprima e revisione. Benchmark di compilazione/esecuzione, memoria, dimensioni e overhead dei confini. Registrare sorgenti manuali per linguaggio, extern raw separati, codice generato separato e residui con tappa di rimozione. Il riferimento Haxe rimane attivo soltanto durante la transizione; dopo bootstrap verificato, conservarlo congelato come seme riproducibile, non come seconda implementazione evolutiva. Nessun test finito dimostra correttezza universale.
+
 ## Equilibrio e utilizzabilita continua (7 dicembre 2026)
 
-**Mira deve essere utilizzabile oggi, migliore domani e più potente dopodomani.** Linguaggio, libreria e tooling crescono insieme: l'obiettivo è scrivere applicazioni complete a ogni revisione integrata di `main`, non aspettare il completamento di una roadmap teorica. Questo principio affianca, senza sostituirli, compile time first, runtime povero, semplicità, verifiche empiriche e riutilizzo pragmatico. Un'applicazione completa può usare librerie native e adapter sottili; non è necessario reimplementare in Mira ogni capacità o imporre la portabilità di tutte le API.
+**Mira deve essere utilizzabile oggi, migliore domani e più potente dopodomani.** Linguaggio, libreria e tooling crescono insieme: l'obiettivo è scrivere applicazioni complete a ogni revisione integrata di `main`, non aspettare il completamento di una roadmap teorica. Questo principio affianca, senza sostituirli, compile time first, runtime povero, semplicità, verifiche empiriche e riutilizzo pragmatico. Un'applicazione completa può usare librerie native; gli adapter di progetto seguono la decisione vincolante dell'8 dicembre. Non è necessario reimplementare in Mira ogni capacità o imporre la portabilità di tutte le API.
 
 ### Requisito permanente per main
 
@@ -54,7 +125,8 @@ Le roadmap storiche rimangono nel [registro delle questioni aperte](open-questio
 | Type system avanzato, grammatica e metaprogrammazione | Progressiva | Aumentare espressività e garanzie quando emerge un bisogno concreto; preservare sintassi e semantica coerenti |
 | Effect system completo | Obiettivo strategico, progressivo | Contratti e propagazione; effetti dichiarati, inferenza higher-order/polimorfica, vincoli e diagnostica; modello completo da progettare e verificare |
 | Ottimizzazioni trasversali | Guidata dalle evidenze | Misurare su carichi rappresentativi; includere cattura selettiva delle closure, code motion, fusione e specializzazione quando motivate |
-| Nuovi target, ricerca e self-hosting | Esplorativa | Casi d'uso espliciti, esperimenti isolati, costo/beneficio verificabile |
+| Self-hosting e Compiler API | Strategica, permanente | Iniziare da C1; migrare pass e componenti, facendo emergere le feature di Mira Static necessarie; preservare main |
+| Nuovi target e ricerca | Esplorativa | Casi d'uso espliciti, esperimenti isolati, costo/beneficio verificabile |
 
 Il filone effetti ha dignità di obiettivo a lungo termine: non è escluso né il suo completamento è una precondizione per lavorare su GUI, DB, librerie o tooling. I report di riferimenti host e i contratti Cmd sviluppati su branch Soil sono evidenze utili ma non equivalgono a un effect system completo; la pila #313–#338 non è assunta integrata in main. Non dichiarare una funzione pura perché un report è vuoto.
 
