@@ -1578,6 +1578,84 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
     assert.equal(compiled.ok,true,compiled.message);
   }
+  // C4/C6.8c1: recursive core type expressions. The parser consumes a
+  // token slice; trailing refinement and full-annotation checks are separate.
+  {
+    const types=[{name:'T',type:cv(-1)},{name:'U',type:cv(-2)},{name:'Long Box',type:co('Example / Long Box',[cv(-1)])},{name:'Tree',type:cr([cv(-1)])},{name:'Pair',type:co('Pair',[cv(-1),cv(-2)])}];
+    const aliases=[{name:'Items',arity:1,body:cl(cv(-1))},{name:'Value',arity:0,body:ct},{name:'Many',arity:12,body:cv(-12)}];
+    const parseType=(source,start=0)=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      const fallback=tokens[start]??tokensOf('result')[0];
+      return read({tokens,fallback,types,aliases},start,'typeExpression');
+    };
+    for(const [source,expected] of [
+      ['Number',cn],['Value',ct],['T',cv(-1)],
+      ['[Text]',cl(ct)],['[[Number]]',cl(cl(cn))],
+      ['() -> Number',cf([],cn)],
+      ['(Number, Text) -> Boolean',cf([cn,ct],cb)],
+      ['(Number) -> (Text) -> Boolean',cf([cn],cf([ct],cb))],
+      ['[(Number, [Text]) -> Boolean]',cl(cf([cn,cl(ct)],cb))],
+      ['Long Box (Items (Text))',co('Example / Long Box',[cl(ct)])],
+      ['Pair (Number, [Text])',co('Pair',[cn,cl(ct)])],
+      ['View (No State)',co('#GUI.View',[co('#GUI.NoState',[])])],
+      ['Tree (T)',cr([cv(-1)])],
+      ['Many ('+Array(11).fill('Number').concat('Text').join(', ')+')',ct],
+      ['['.repeat(32)+'Number'+']'.repeat(32),Array.from({length:32}).reduce(x=>cl(x),cn)]
+    ]){
+      assert.deepEqual(parseType(source),{tag:'Ok',value:{type:expected,next:tokensOf(source).length-1}},source);
+    }
+    assert.deepEqual(parseType('prefix : [Number] where _',2),{tag:'Ok',value:{type:cl(cn),next:5}});
+    assert.deepEqual(parseType('Number (Text)'),{tag:'Ok',value:{type:cn,next:1}});
+    for(const [source,message,index] of [
+      ['[]','Expected a type annotation',1],
+      ['[Number','Expected ] in type annotation',0],
+      ['(Number Text)','Unknown annotation type Number Text',1],
+      ['(Number) Text','Expected -> in type annotation',3],
+      ['(Number,) -> Text','Expected a type annotation',3],
+      ['(Number) ->','Expected a type annotation',0],
+      ['Pair','Type Pair requires 2 type arguments',0],
+      ['Pair (Number)','Expected , in type annotation',3],
+      ['Pair (Number, Text, Boolean)','Expected ) in type annotation',5],
+      ['Items','Type alias Items requires 1 type arguments',0],
+      ['Many','Type alias Many requires 12 type arguments',0],
+      ['Tree (Number)','Recursive sum must preserve its type parameters',0],
+      ['['.repeat(33)+'Number'+']'.repeat(33),'Type annotation nesting exceeds 32',33],
+      ['{value: Text}','Record type parsing is not implemented in this candidate',0]
+    ]){
+      const tokens=tokensOf(source).slice(0,-1);
+      const anchor=tokens[index];
+      const {line,column,endLine,endColumn}=anchor;
+      assert.deepEqual(parseType(source),{tag:'Err',value:{code:'source_error',message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+    for(const [prefix,annotation] of [
+      ['','(Number,) -> Text'],
+      ['','(Number) Text'],
+      ['','[]'],
+      ['Pair (T, U) := {left: T, right: U}; ','Pair (Number)'],
+      ['Items (T) := [T]; ','Items'],
+      ['','['.repeat(33)+'Number'+']'.repeat(33)]
+    ]){
+      const source=prefix+'result ('+annotation+') = 1;';
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,annotation);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      const tokens=tokensOf(source);
+      const begin=tokensOf(prefix).length-1+2;
+      const end=begin+tokensOf(annotation).length-1;
+      const slice=tokens.slice(begin,end);
+      // The bootstrap fixture Pair is an alias, not a nominal type.
+      const currentAliases=[...aliases,{name:'Pair',arity:2,body:cc([pair('left',cv(-1)),pair('right',cv(-2))])}];
+      assert.deepEqual(read({tokens:slice,fallback:slice[0],types,aliases:currentAliases},0,'typeExpression'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},annotation);
+    }
+    for(const source of [
+      'result ([[Number]]) = [[1]];',
+      'result ((Number) -> (Text) -> Boolean) = {n | {s | true}};',
+      'Items (T) := [T]; result (Items (Number)) = [1];'
+    ]){
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
