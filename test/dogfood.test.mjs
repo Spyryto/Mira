@@ -1371,6 +1371,48 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   assert.equal(read([],'A / B','contract').value.code,'invalid_token_stream');
   const truncatedContract=tokensOf('module A / B; interface result (Number);').slice(0,-1);
   assert.equal(read(truncatedContract,'A / B','contract').value.code,'invalid_token_stream');
+  // C4/C6.7b1: generic declaration headers, shared with future contract classification.
+  for(const [header,body,name,parameters] of [
+    ['Count','Number','Count',[]],
+    ['Box (T)','{item: T}','Box',['T']],
+    ['Pair (T, U)','{left: T, right: U}','Pair',['T','U']],
+    ['Long Box (item type)','{item: item type}','Long Box',['item type']],
+    ['Pair (left type, right type)','{left: left type, right: right type}','Pair',['left type','right type']]
+  ]){
+    const source=header+' :: '+body+'; result = 1;';
+    const expected=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(expected.ok,true,expected.message);
+    const tokens=tokensOf(source);
+    const end=tokens.findIndex(t=>t.kind==='Symbol'&&t.value==='::');
+    assert.deepEqual(read(tokens.slice(0,end),[],'typeHeader'),{tag:'Ok',value:{name,parameters}},header);
+  }
+  for(const [prefix,header,known] of [
+    ['', 'Box ()',[]],
+    ['', 'Box (, T)',[]],
+    ['', 'Box (T,)',[]],
+    ['', 'Box (T,, U)',[]],
+    ['', 'Box (T, T)',[]],
+    ['', 'Box (Number)',[]],
+    ['', 'Box (Box)',[]],
+    ['', 'Box (_)',[]],
+    ['', 'Box (item where type)',[]],
+    ['', 'Box (42)',[]],
+    ['Known :: Number; ', 'Box (Known)',['Known']],
+    ['Alias := Number; ', 'Box (Alias)',['Alias']]
+  ]){
+    const source=prefix+header+' :: {item: Number}; result = 1;';
+    const expected=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(expected.ok,false,header);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    const tokens=tokensOf(source);
+    const start=tokensOf(prefix).length-1;
+    const end=tokens.findIndex((t,i)=>i>=start&&t.kind==='Symbol'&&t.value==='::');
+    assert.deepEqual(read(tokens.slice(start,end),known,'typeHeader'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},header);
+  }
+  assert.deepEqual(read([],[],'typeHeader'),{tag:'Err',value:{code:'source_error',message:'Expected an identifier',locations:[]}});
+  const unfinishedHeader=tokensOf('Box (T').slice(0,-1);
+  const openingToken=unfinishedHeader[1];
+  assert.deepEqual(read(unfinishedHeader,[],'typeHeader'),{tag:'Err',value:{code:'source_error',message:'Expected closing ) in type declaration',locations:[{line:openingToken.line,column:openingToken.column,endLine:openingToken.endLine,endColumn:openingToken.endColumn}]}});
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
