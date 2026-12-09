@@ -24,6 +24,7 @@ import Compiler / Text Refinement { read text predicate: from: ; read text refin
 import Compiler / Grammar Refinement { Grammar Resolver; read grammar refinement: base: from: resolver: ; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
+import Compiler / Grammar Machine { valid grammar machine: ; grammar matches: input: ; grammar trace: input: ; equal grammar machines: and: ; grammar machine of: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -77,4 +78,9 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   textType: {root (Compiler Type) | {text: (text representation: root), grammar: (grammar representation: root), choices: (text choices of: root)}},
   textPredicate: {env (Type Read Environment), start (Integer) | read text predicate: env, from: start},
   textRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type}) | read text refinement: env, base: (options ~ base), from: (options ~ start)},
-  grammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, bindings: Option ([Grammar Fixture Binding])}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (fixture grammar resolver: (options ~ bindings))}};
+  grammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, bindings: Option ([Grammar Fixture Binding])}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (fixture grammar resolver: (options ~ bindings))},
+  grammarValid: {machine (Compiler Grammar Machine) | valid grammar machine: machine},
+  grammarMatches: {machine (Compiler Grammar Machine), input (Text) | grammar matches: machine, input: input},
+  grammarTrace: {machine (Compiler Grammar Machine), input (Text) | grammar trace: machine, input: input},
+  grammarEqual: {left (Compiler Grammar Machine), right (Compiler Grammar Machine) | equal grammar machines: left, and: right},
+  grammarType: {root (Compiler Type) | grammar machine of: root}};
