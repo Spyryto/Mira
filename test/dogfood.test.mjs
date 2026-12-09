@@ -483,6 +483,47 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.deepEqual(shortRewrite.value.sumMaps,short.value.sumMaps);
   assert.deepEqual(shortRewrite.value.bodies.find(b=>b.name==='a').body.value.input,num('2.75'));
   assert.deepEqual(shortRewrite.value.bodies.find(b=>b.name==='a').body.value.result,a.value.result);
+  // Inline the real grammar library, keeping this parser API resolver-free.
+  const grammarDefinition='digit = character in: "0123456789"; digits = one or more of: digit;';
+  const grammarSource=bridge.grammarSource()+'\n'+grammarDefinition+' Digits :: Text where matches: _, grammar: digits; result = validate: ("123"), as: (Digits), then: {n | n}, else: {e | ""};';
+  const grammarProjection=plain(app.projection(grammarSource));
+  assert.equal(grammarProjection.tag,'Ok',JSON.stringify(grammarProjection));
+  const grammarBody=grammarProjection.value.bodies.find(b=>b.name==='result').body;
+  assert.equal(grammarBody.tag,'AstValidate');
+  assert.equal(grammarBody.value.required.tag,'CtNamed');
+  assert.equal(grammarBody.value.required.value.name,'Digits');
+  const grammarType=grammarBody.value.required.value.base;
+  assert.equal(grammarType.tag,'CtGrammarRefined');
+  assert.equal(grammarType.value.name,'digits');
+  const machine=grammarType.value.machine;
+  assert.equal(machine.rows.length,machine.accepting.length);
+  assert.ok(machine.rows.every(row=>row.length===128&&row.every(state=>Number.isInteger(state)&&state>=-1&&state<machine.rows.length)));
+  // Independent public Haxe projections: compare every transition and NFA count.
+  const legacyGrammar=bridge.ast(grammarSource);
+  assert.equal(legacyGrammar.ok,true,legacyGrammar.message);
+  const oldMachine=JSON.parse(legacyGrammar.output).definitions.find(b=>b.name==='result').body.grammar;
+  assert.deepEqual({rows:machine.rows,accepting:machine.accepting},oldMachine);
+  for(const [input,expected] of [['',false],['123',true],['0',true],['12a',false],['é',false]]) {
+    const report=bridge.grammarAnalyze(grammarDefinition,'digits',input);
+    assert.equal(report.ok,true,report.message);
+    const trace=JSON.parse(report.output);
+    assert.equal(trace.nfaStates,machine.nfaStates);
+    assert.equal(trace.dfaStates,machine.rows.length);
+    assert.equal(trace.accepted,expected);
+    let state=0;
+    const path=[state];
+    for(const char of input) {
+      const code=char.charCodeAt(0);
+      state=code<128?machine.rows[state][code]:-1;
+      path.push(state);
+      if(state<0)break;
+    }
+    assert.deepEqual(path,trace.path);
+    assert.equal(state>=0&&machine.accepting[state],expected);
+  }
+  const grammarRewrite=plain(app.rewriteProjection(grammarSource));
+  assert.equal(grammarRewrite.tag,'Ok');
+  assert.deepEqual(grammarRewrite.value.bodies.find(b=>b.name==='result').body.value.required,grammarBody.value.required);
   const optionSource='Option (T) :: Some (T) | None; Style :: {padding?: Number}; s (Style) = {}; result = s ~? padding;';
   const optional=plain(app.projection(optionSource));
   assert.equal(optional.tag,'Ok',JSON.stringify(optional));
@@ -530,13 +571,17 @@ test('Compiler Type API: constructible algebra and finite recursive references o
   assert.equal(native.status,0,native.stderr);
   assert.deepEqual(JSON.parse(native.stdout),actual);
   assert.deepEqual(actual.checks,[true,true]);
-  assert.deepEqual(actual.counts,[1,1,1,1,1,2,2,4,6,2,2,2,2,2,3,4,2,3,3]);
+  assert.deepEqual(actual.counts,[1,1,1,1,1,2,2,4,6,2,2,2,2,2,3,4,2,3,3,1]);
+  assert.deepEqual(actual.samples[19],{tag:'CtGrammarRefined',value:{name:'empty grammar',machine:{
+    rows:[Array(128).fill(-1)],accepting:[true],nfaStates:1
+  }}});
   assert.deepEqual(actual.recursiveTrace,[3,0,0,1,1,0]);
   assert.deepEqual(actual.referenceTrace,[1,0]);
   assert.deepEqual(actual.samples[9],{tag:'CtSumReference',value:{name:'Tree',declaration:'tree',arguments:[{tag:'CtVariable',value:-1}]}});
   assert.deepEqual(actual.samples[10].value.range,{low:{tag:'FiniteBound',value:0},high:{tag:'AboveAll'},lowClosed:true,highClosed:false});
   assert.deepEqual(actual.unbounded,{low:{tag:'BelowAll'},high:{tag:'AboveAll'},lowClosed:false,highClosed:false});
   for(const extra of [
+    'bad = CtGrammarRefined: {name:"bad",machine:{rows:["bad"],accepting:[true],nfaStates:1}};',
     'bad = CtList: 1;',
     'bad = CtSumReference: {name:"Tree",declaration:"tree",arguments:["Text"]};',
     'bad = CtOpenRecord: {fields:[],tail:1};',

@@ -2,11 +2,11 @@ module App;
 interface
 result;
 import Compiler / Type {
-  Compiler Type; Compiler Bound; Compiler Interval;
+  Compiler Type; Compiler Bound; Compiler Interval; Compiler Grammar Machine;
   BelowAll; FiniteBound: ; AboveAll;
   CtNumber; CtInteger; CtText; CtBoolean; CtVariable: ;
   CtNamed: ; CtOpaque: ; CtParametricNamed: ; CtSum: ; CtSumReference: ;
-  CtRefined: ; CtTextRefined: ; CtStructural: ; CtList: ; CtListRefined: ;
+  CtRefined: ; CtTextRefined: ; CtGrammarRefined: ; CtStructural: ; CtList: ; CtListRefined: ;
   CtFunction: ; CtClosedRecord: ; CtOpenRecord: ; CtOptionalRecord: ;
   type children: ; fold type: with: from: ;
 };
@@ -28,6 +28,16 @@ interval (Compiler Interval) = {low: (FiniteBound: 0), high: AboveAll, lowClosed
 length interval (Compiler Interval) = {low: (FiniteBound: 1), high: (FiniteBound: 8), lowClosed: true, highClosed: true};
 unbounded (Compiler Interval) = {low: BelowAll, high: AboveAll, lowClosed: false, highClosed: false};
 
+# One-state DFA for the empty string, with 128 rejecting transitions.
+# A constructed representation is not a proof of machine validity.
+reject (Integer) = 0 - 1;
+# Use explicit repeated list construction independent of a native recognizer.
+eight rejects ([Integer]) = [reject, reject, reject, reject, reject, reject, reject, reject];
+sixteen rejects ([Integer]) = fold: eight rejects, with: {items ([Integer]), item | append: item, to: items}, from: eight rejects;
+reject row ([Integer]) = fold: [1,2,3,4,5,6,7,8], with: {items ([Integer]), ignored | fold: sixteen rejects, with: {row ([Integer]), item | append: item, to: row}, from: items}, from: [];
+one state (Integer) = 1;
+empty machine (Compiler Grammar Machine) = {rows: [reject row], accepting: [true], nfaStates: one state};
+
 # One fixture per remaining constructor; the metadata is deliberately varied.
 samples ([Compiler Type]) = [
   CtNumber, CtInteger, CtText, CtBoolean, variable,
@@ -43,7 +53,8 @@ samples ([Compiler Type]) = [
   (CtFunction: {parameters: [CtText, CtNumber], result: CtBoolean}),
   (CtClosedRecord: [{key: "name", type: CtText}]),
   (CtOpenRecord: {fields: [{key: "name", type: CtText}], tail: variable}),
-  (CtOptionalRecord: {required: [{key: "name", type: CtText}], optional: [{key: "enabled", type: CtBoolean}]})
+  (CtOptionalRecord: {required: [{key: "name", type: CtText}], optional: [{key: "enabled", type: CtBoolean}]}),
+  (CtGrammarRefined: {name: "empty grammar", machine: empty machine})
 ];
 
 node count: root (Compiler Type) -> Number =

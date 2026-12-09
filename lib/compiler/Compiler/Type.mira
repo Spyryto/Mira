@@ -5,6 +5,10 @@ interface
 Compiler Bound :: BelowAll | FiniteBound (Number) | AboveAll;
 Compiler Interval := {low: Compiler Bound, high: Compiler Bound, lowClosed: Boolean, highClosed: Boolean};
 
+# DFA states and transitions are zero-based, -1 is the rejecting sentinel.
+# Structural representation only: validity is a separate invariant.
+Compiler Grammar Machine := {rows: [[Integer]], accepting: [Boolean], nfaStates: Integer};
+
 # Constructible structural projection of Type.hx. A reference is finite:
 # declaration is a context-local map key, not a nominal name or persistent ID.
 Compiler Type ::
@@ -17,6 +21,7 @@ Compiler Type ::
   CtSumReference ({name: Text, declaration: Text, arguments: [Compiler Type]}) |
   CtRefined ({base: Compiler Type, range: Compiler Interval}) |
   CtTextRefined ({base: Compiler Type, choices: [Text]}) |
+  CtGrammarRefined ({name: Text, machine: Compiler Grammar Machine}) |
   CtStructural ({name: Text, fields: [{key: Text, type: Compiler Type}]}) |
   CtList (Compiler Type) |
   CtListRefined ({base: Compiler Type, length: Compiler Interval}) |
@@ -54,6 +59,7 @@ type children: root (Compiler Type) -> [Compiler Type] =
     ctSumReference: {node | node ~ arguments},
     ctRefined: {node | [node ~ base]},
     ctTextRefined: {node | [node ~ base]},
+    ctGrammarRefined: {node | []},
     ctStructural: {node | field types: (node ~ fields)},
     ctList: {item | [item]},
     ctListRefined: {node | [node ~ base]},

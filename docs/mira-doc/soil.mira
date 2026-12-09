@@ -81,7 +81,7 @@ document ([Doc Block]) = [
     Paragraph: "Restano OptionalFieldGet, ValidateResult e Variant. Le somme richiedono un registro che distingua identità nominale da condivisione delle mappe dei template e delle istanze; GrammarMachine e origini restano da modellare. Nessun checker o pass bidirezionale in Mira ancora."
   ]},
   Section: {id: "compiler-sum-context", heading: "Compiler Type API — C2.3c.3", blocks: [
-    Paragraph: "Registro candidato per le mappe dei tipi somma: chiavi locali alla proiezione e nome nominale canonico distinti. Una reference ricorsiva contiene la chiave e gli argomenti, non una nuova espansione del template.",
+    Paragraph: "Registro verificato 5/5 su 1c81ca5 per le mappe dei tipi somma: chiavi locali alla proiezione e nome nominale canonico distinti. Una reference ricorsiva contiene la chiave e gli argomenti, non una nuova espansione del template.",
     Code: "parse projection: :: (Text) -> Result (Parsed Projection, Parser Diagnostic);",
     FlowBlock: {caption: "Contesto delle somme", steps: [
       {label: "Compiler.parse", detail: "Mappe originali di template e istanze."},
@@ -89,7 +89,13 @@ document ([Doc Block]) = [
       {label: "Parsed Projection", detail: "Corpi e sumMaps insieme."},
       {label: "Mira rewrite", detail: "Riscrittura dei corpi mantenendo il registro."}
     ], note: "La vista parse bodies rifiuta la perdita del contesto.", source: "lib/compiler/README.md."},
-    Paragraph: "29 costruttori Mira per tutte le 27 forme Expr Haxe, candidato. GrammarRefinedType e metadati delle dichiarazioni non ancora completi. Fixture JS/PHP, parser JS; CI da verificare. Nessun pass bidirezionale."
+    Paragraph: "29 costruttori Mira per tutte le 27 forme Expr Haxe, verificati. GrammarRefinedType e metadati delle dichiarazioni non ancora completi. Fixture JS/PHP e parser JS verificati. Nessun pass bidirezionale."
+  ]},
+  Section: {id: "compiler-grammar-machine", heading: "Compiler Type API — C2.3c.4", blocks: [
+    Paragraph: "CtGrammarRefined aggiunge la rappresentazione candidata della macchina grammaticale reale. 20 costruttori Mira per 19 forme Type Haxe.",
+    Code: "Compiler Grammar Machine := {rows: [[Integer]], accepting: [Boolean], nfaStates: Integer};",
+    Paragraph: "Stati zero-based, 128 colonne ASCII e -1 per rifiuto. Copia diretta delle tabelle senza JSON; nessuna ricompilazione o nuovo riconoscitore. Il fold dei tipi considera il nodo foglia. Fixture Mira JS/PHP e confronto del parser JS con AST legacy e Grammar Lab, CI da verificare.",
+    Paragraph: "La rappresentazione non prova validita della macchina o identita di condivisione. Restano origini, binding, annotazioni e conversione inversa."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

@@ -75,9 +75,15 @@ AstValidate conserva input, tipo richiesto e due handler. Traversal e rewrite Mi
 
 C2.3c.2 verificato 5/5 su 0267203 (Studio 48281428944).
 
-### C2.3c.3 — somme contestuali e forme Expr residue (candidato)
+### C2.3c.3 — somme contestuali e forme Expr residue (verificato)
 
 Parsed Projection conserva corpi e registro Compiler Sum Map; parse bodies: rifiuta in Mira una proiezione che perderebbe il registro. TypeProjection riserva una chiave per identità di mappa Haxe prima dei payload, locale alla proiezione; CtSumReference non espande il template. Nome canonico e chiave mappa restano distinti, anche per istanze dello stesso nominale. AstOptionalFieldGet, AstValidateResult, AstVariant e AstVariantNullary portano il modello a 29 costruttori per 27 forme Expr; grammatica e metadati delle dichiarazioni non ancora completi. Traversal e rewrite in Mira, adattamento ABI Haxe temporaneo, test costruttivi JS/PHP e parser JS, CI da verificare. Nessun checker o pass bidirezionale.
+
+C2.3c.3 verificato 5/5 su 1c81ca5 (Studio 48283492950).
+
+### C2.3c.4 — GrammarMachine (candidato)
+
+CtGrammarRefined con Compiler Grammar Machine (rows, accepting, nfaStates) completa le alternative costruttive Type: 20 costruttori per 19 forme Haxe. Proiezione dei dati reali, copie delle tabelle, nessun nuovo compilatore grammaticale o runtime. Type fold considera il nodo foglia. Fixture Mira JS/PHP e test parser JS con sorgente flat della libreria grammar.mira, confronti con legacy AST e Grammar Lab; CI da verificare. La valutazione costante esistente del parser rimane invariata. Validità delle macchine costruite, identità di condivisione, origini e annotazioni non ancora garantite. Nessun pass bidirezionale.
 
 ### Mira Static guidata dal self-hosting
 

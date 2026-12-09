@@ -78,8 +78,11 @@ class TypeProjection {
             case SumReference(name,template,args):
                 final entry = sumMap(name,template,at);
                 value("CtSumReference",{name:name,declaration:entry.key,arguments:[for (arg in args) child(arg)]});
-            case GrammarRefinedType(_,_):
-                throw new MiraError("Unsupported type in AST projection: GrammarMachine",at,"unsupported_ast");
+            case GrammarRefinedType(name,machine):
+                value("CtGrammarRefined",{name:name,machine:{
+                    rows:[for (row in machine.rows) row.copy()],
+                    accepting:machine.accepting.copy(),nfaStates:machine.nfaStates
+                }});
         };
     }
 }
