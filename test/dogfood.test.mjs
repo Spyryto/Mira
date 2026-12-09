@@ -463,10 +463,10 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   const sumAnnotation=plain(app.projection('Option (T) :: Some (T) | None; f: x (Option (Number)) -> Option (Number) = x;'));
   assert.equal(sumAnnotation.tag,'Ok',JSON.stringify(sumAnnotation));
   const fIndex=sumAnnotation.value.bodies.findIndex(b=>b.name==='f:');
-  const required=sumAnnotation.value.declarationAnnotations[fIndex].parameterTypes[0][0];
-  assert.equal(required.tag,'CtSum');
-  assert.deepEqual(required.value.arguments,[ctNumber]);
-  assert.ok(sumAnnotation.value.sumMaps.some(m=>m.key===required.value.declaration));
+  const annotatedSumType=sumAnnotation.value.declarationAnnotations[fIndex].parameterTypes[0][0];
+  assert.equal(annotatedSumType.tag,'CtSum');
+  assert.deepEqual(annotatedSumType.value.arguments,[ctNumber]);
+  assert.ok(sumAnnotation.value.sumMaps.some(m=>m.key===annotatedSumType.value.declaration));
   assert.equal(plain(app.projection('f: x (Missing) = x;')).tag,'Err');
   const noBindings=plain(app.projection('result = 1;')).value;
   for(const key of ['bindings','bindingOccurrences','globalReferences'])
