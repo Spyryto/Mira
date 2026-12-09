@@ -1074,6 +1074,42 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(read(itemTokens,0,'reference'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
   }
   assert.equal(read([],0,'reference').value.code,'invalid_token_stream');
+  // C4/C6.4b: scan original tokens, respecting nested delimiters.
+  for(const [item,flags] of [
+    ['result',{marker:false,selector:false,opening:false}],
+    ['add: and:',{marker:false,selector:true,opening:false}],
+    ['result (Number)',{marker:false,selector:false,opening:true}],
+    ['Pair := {left: Number, right: [Number]}',{marker:true,selector:false,opening:false}],
+    ['import A { value; other; }',{marker:false,selector:false,opening:false}],
+    ['add: x (Number) :: Number',{marker:true,selector:true,opening:true}],
+    ['Kind :: (Number)',{marker:true,selector:false,opening:true}],
+    ['item {":="; [1; 2]; (3; 4)}',{marker:false,selector:false,opening:false}]
+  ]){
+    const tokens=tokensOf('module Scan;\ninterface\n'+item+';\nimplementation\nresult = 7;');
+    const count=tokensOf(item).length-1;
+    assert.deepEqual(read(tokens,4,'declaration'),{tag:'Ok',value:{item:tokens.slice(4,4+count),next:5+count,...flags}},item);
+  }
+  // Real bootstrap source exercises the nested import group and following item.
+  const scanSource='module Scan;\ninterface\nresult (Number);\nimport A { value; other; };\nimplementation\nresult = value;';
+  const scanModules=JSON.stringify({'A':'module A;\ninterface\nvalue; other;\nimplementation\nvalue = 7; other = 8;'});
+  const scanCompiled=bridge.compile(scanSource,'js','{}',false,scanModules,true,false);
+  assert.equal(scanCompiled.ok,true,scanCompiled.message);
+  const scanTokens=tokensOf(scanSource);
+  const firstScan=read(scanTokens,4,'declaration');
+  assert.equal(firstScan.tag,'Ok');
+  const secondScan=read(scanTokens,firstScan.value.next,'declaration');
+  assert.equal(secondScan.tag,'Ok');
+  assert.equal(scanTokens[secondScan.value.next].value,'implementation');
+  for(const item of [';', 'result', 'result (Number;', 'import A { value;']){
+    const source='module Scan;\ninterface\n'+item;
+    const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(compiled.ok,false,item);
+    const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+    assert.deepEqual(read(tokensOf(source),4,'declaration'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
+  }
+  assert.equal(read([],0,'declaration').value.code,'invalid_token_stream');
+  assert.equal(read(scanTokens,-1,'declaration').value.code,'invalid_token_stream');
+  assert.equal(read(scanTokens,999,'declaration').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
