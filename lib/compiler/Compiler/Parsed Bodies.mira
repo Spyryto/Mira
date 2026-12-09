@@ -1,0 +1,19 @@
+module Compiler / Parsed Bodies;
+
+interface
+# Read-only projection, not a complete compilation unit.
+# Names for source resolution only, never permission to execute host code.
+Parser Host Names := {values: [Text], callables: [Text], selectors: [Text]};
+Source Anchor := {line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+Parsed Body := {name: Text, kind: Text, labels: [Text], parameters: [Text], origin: Source Anchor, body: Compiler Expression};
+# One occurrence per AST node, addressed by body index and structural child path.
+# Anchor and extent are independently optional (zero or one item).
+# Extent is the explicit range recorded by the frontend, never a guessed span.
+Expression Origin := {bodyIndex: Integer, path: [Integer], anchor: [Source Anchor], extent: [Source Anchor], selectorLabels: [Source Anchor]};
+# Registries and source provenance travel with the bodies.
+Parsed Projection := {bodies: [Parsed Body], sumMaps: [Compiler Sum Map], origins: [Expression Origin]};
+Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor]};
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Type { Compiler Sum Map; };
+
+implementation

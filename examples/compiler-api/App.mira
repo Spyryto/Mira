@@ -1,0 +1,17 @@
+module App;
+interface
+result;
+import Compiler / Lexer { tokenize: ; };
+implementation
+
+# A real consumer: lexical inspection without a JS traversal or parser.
+inspect kinds: source = match: (tokenize: source) {
+  ok: {tokens | collect: tokens, with: (_ ~ kind)},
+  err: {issue | []}
+};
+
+result = {
+  scan: {source | tokenize: source},
+  kinds: {source | inspect kinds: source},
+  example: (inspect kinds: "x = 42;")
+};
