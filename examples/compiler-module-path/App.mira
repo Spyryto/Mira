@@ -14,6 +14,8 @@ import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Type Header { read type header: known names: ; };
 import Compiler / Contract Classification { classify contract sections: ; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; read named annotation: from: fallback: types: aliases: ; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply type template: arguments: ; instantiate type alias: arguments: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -30,4 +32,7 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   contract: {tokens ([Compiler Token]), path (Text) | read contract module: tokens, expected path: path},
   typeHeader: {tokens ([Compiler Token]), known ([Text]) | read type header: tokens, known names: known},
   classifyContract: {sections (Module Sections Read) | classify contract sections: sections},
-  namedAnnotation: {tokens ([Compiler Token]), options ({start: Integer, fallback: Compiler Token, types: [Type Name Entry], aliases: [Type Alias Entry]}) | read named annotation: tokens, from: (options ~ start), fallback: (options ~ fallback), types: (options ~ types), aliases: (options ~ aliases)}};
+  namedAnnotation: {tokens ([Compiler Token]), options ({start: Integer, fallback: Compiler Token, types: [Type Name Entry], aliases: [Type Alias Entry]}) | read named annotation: tokens, from: (options ~ start), fallback: (options ~ fallback), types: (options ~ types), aliases: (options ~ aliases)},
+  substituteType: {root (Compiler Type), slots ([Type Slot]) | substitute type: root, slots: slots},
+  applyTemplate: {root (Compiler Type), arguments ([Compiler Type]) | apply type template: root, arguments: arguments},
+  instantiateAlias: {root (Compiler Type), arguments ([Compiler Type]) | instantiate type alias: root, arguments: arguments}};
