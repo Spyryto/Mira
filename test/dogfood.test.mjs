@@ -961,7 +961,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   const app=runInNewContext(d.js+'\n'+name,{});
   const plain=value=>JSON.parse(JSON.stringify(value));
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=['header','reference'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=['header','reference','importName'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+
       '\n$input = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
@@ -1199,6 +1199,32 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   assert.equal(read([],0,'sections').value.code,'invalid_token_stream');
   assert.equal(read(fullTokens,0,'sections').value.code,'invalid_token_stream');
   assert.equal(read(fullTokens.slice(0,-1),3,'sections').value.code,'invalid_token_stream');
+  // C4/C6.5a: import name canonicalization and aliases; original first token.
+  for(const [item,name,alias] of [
+    ['value','value','value'],
+    ['long  name => shorter name','long name','shorter name'],
+    ['add: and:','add:and:','add:and:'],
+    ['add: and: => sum: with:','add:and:','sum:with:']
+  ]){
+    const tokens=tokensOf(item).slice(0,-1);
+    assert.deepEqual(read(tokens,0,'importName'),{tag:'Ok',value:{name,alias,origin:tokens[0]}},item);
+  }
+  const aliasModules=JSON.stringify({'A':'module A;\ninterface\nvalue; add: and:;\nimplementation\nvalue = 7; add: x, and: y = x + y;'});
+  const aliasSource='module Alias Consumer;\ninterface\nresult;\nimport A { value => renamed; add: and: => sum: with:; };\nimplementation\nresult = sum: renamed, with: 2;';
+  const aliasCompiled=bridge.compile(aliasSource,'js','{}',false,aliasModules,true,false);
+  assert.equal(aliasCompiled.ok,true,aliasCompiled.message);
+  assert.equal(runInNewContext(aliasCompiled.output+'\n__miraModule_v_'+Buffer.from('Alias Consumer / result').toString('hex').toUpperCase(),{}),9);
+  for(const item of ['=> value','value =>','value => other => third','_ => value','value => _','add: and: => sum:','value => renamed:','add: tail => value']){
+    const source='module Alias Consumer;\ninterface\nresult;\nimport A { '+item+'; };\nimplementation\nresult = 7;';
+    const expected=bridge.compile(source,'js','{}',false,aliasModules,true,false);
+    assert.equal(expected.ok,false,item);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    const tokens=tokensOf(source);
+    const start=tokens.findIndex(t=>t.kind==='Symbol'&&t.value==='{')+1;
+    const end=tokens.findIndex((t,i)=>i>=start&&t.kind==='Symbol'&&t.value===';');
+    assert.deepEqual(read(tokens.slice(start,end),0,'importName'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
+  }
+  assert.equal(read([],0,'importName').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
