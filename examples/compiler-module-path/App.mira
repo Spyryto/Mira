@@ -13,6 +13,7 @@ import Compiler / Module Syntax { read module syntax: ; };
 import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Type Header { read type header: known names: ; };
 import Compiler / Contract Classification { classify contract sections: ; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; read named annotation: from: fallback: types: aliases: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -28,4 +29,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   syntax: {tokens ([Compiler Token]) | read module syntax: tokens},
   contract: {tokens ([Compiler Token]), path (Text) | read contract module: tokens, expected path: path},
   typeHeader: {tokens ([Compiler Token]), known ([Text]) | read type header: tokens, known names: known},
-  classifyContract: {sections (Module Sections Read) | classify contract sections: sections}};
+  classifyContract: {sections (Module Sections Read) | classify contract sections: sections},
+  namedAnnotation: {tokens ([Compiler Token]), options ({start: Integer, fallback: Compiler Token, types: [Type Name Entry], aliases: [Type Alias Entry]}) | read named annotation: tokens, from: (options ~ start), fallback: (options ~ fallback), types: (options ~ types), aliases: (options ~ aliases)}};
