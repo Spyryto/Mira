@@ -967,7 +967,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=['header','reference','importName','syntax','classifyContract'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -1722,6 +1722,66 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     ]){
       const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
       assert.equal(compiled.ok,true,compiled.message);
+    }
+  }
+  // C4/C6.8d1: finite/tagged interval algebra; no host infinities.
+  {
+    const bottom={tag:'BelowAll'}, top={tag:'AboveAll'}, f=value=>({tag:'FiniteBound',value});
+    const interval=(low,high,lowClosed=true,highClosed=true)=>({low,high,lowClosed,highClosed});
+    const finite=(lo,hi,lc=true,hc=true)=>interval(f(lo),f(hi),lc,hc);
+    const any=interval(bottom,top,false,false);
+    const integers=finite(-9007199254740991,9007199254740991);
+    const cardinality=finite(0,4294967295);
+    assert.deepEqual(read(null,0,'intervalDomains'),{any,integers,cardinality});
+    for(const [op,expected] of [
+      ['>',interval(f(2),top,false,false)],
+      ['>=',interval(f(2),top,true,false)],
+      ['<',interval(bottom,f(2),false,false)],
+      ['<=',interval(bottom,f(2),false,true)],
+      ['==',finite(2,2)]
+    ]){
+      assert.deepEqual(read(op,2,'intervalComparison'),{tag:'Ok',value:expected});
+    }
+    assert.deepEqual(read('!=',2,'intervalComparison'),{tag:'Err',value:{code:'source_error',message:'Unsupported refinement comparison !=',locations:[]}});
+    for(const [left,right,intersection,empty,implies,equal,proof] of [
+      [any,any,any,false,true,true,'RangeProven'],
+      [finite(2,4),finite(0,10),finite(2,4),false,true,false,'RangeProven'],
+      [finite(0,10),finite(2,4),finite(2,4),false,false,false,'RangeUnknown'],
+      [finite(0,2),finite(2,4,false,true),finite(2,2,false,true),false,false,false,'RangeViolated'],
+      [finite(0,2),finite(2,4),finite(2,2),false,false,false,'RangeUnknown'],
+      [finite(2,2,false,true),any,finite(2,2,false,true),true,true,false,'RangeProven'],
+      [finite(4,2),any,finite(4,2),true,true,false,'RangeProven'],
+      [interval(bottom,f(0),false,false),interval(f(0),top,true,false),finite(0,0,true,false),false,false,false,'RangeViolated'],
+      [finite(0,2,false,false),finite(0,2),finite(0,2,false,false),false,true,false,'RangeProven'],
+      [finite(0,2),finite(0,2,false,false),finite(0,2,false,false),false,false,false,'RangeUnknown']
+    ]){
+      assert.deepEqual(read(left,right,'intervalFacts'),{intersection,empty,implies,equal,proof:{tag:proof}});
+    }
+    for(const [range,value,expected] of [
+      [any,0,true],[finite(0,2),0,true],[finite(0,2,false,true),0,false],
+      [finite(0,2,true,false),2,false],[finite(0,2),2,true],[finite(4,2),3,false]
+    ]) assert.equal(read(range,value,'intervalContains'),expected);
+    for(const [range,expected] of [
+      [any,integers],[finite(0.1,3.8),finite(1,3)],
+      [finite(-3.8,-0.1),finite(-3,-1)],
+      [finite(0,3,false,false),finite(1,2)],
+      [finite(0.1,0.9),finite(1,0)],
+      [finite(2,2,false,false),finite(3,1)],
+      [interval(f(0),top,true,false),finite(0,9007199254740991)],
+      [finite(4294967295,4294967295),finite(4294967295,4294967295)]
+    ]) assert.deepEqual(read(range,0,'integerHull'),expected);
+    const integer={tag:'CtInteger'};
+    const named=(name,base)=>({tag:'CtNamed',value:{name,base}});
+    const refined=(base,range)=>({tag:'CtRefined',value:{base,range}});
+    for(const [root,isInteger,range] of [
+      [cn,false,any],[integer,true,integers],[ct,false,null],
+      [co('Hidden',[]),false,null],[named('Count',integer),true,integers],
+      [refined(named('Count',integer),finite(0.1,3.8)),true,finite(1,3)],
+      [refined(refined(cn,finite(0,10)),finite(2,20)),false,finite(2,10)],
+      [refined(refined(integer,finite(0,10)),finite(2,4,false,false)),true,finite(3,3)],
+      [refined(ct,finite(0,10)),false,null]
+    ]){
+      assert.deepEqual(read(root,0,'numericType'),{integer:isInteger,range:range===null?{tag:'None'}:{tag:'Some',value:range}});
     }
   }
   // The token start is explicit; the shared grammar also serves implements.
