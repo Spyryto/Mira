@@ -329,17 +329,22 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   const source = '# heading\nresult = 2.50 + 3 * 4;';
   const num = value => ({tag:'AstNumeric',value});
   const binary = (symbol,left,right) => ({tag:'AstBinary',value:{symbol,left,right}});
-  const body = binary('+',num('2.50'),binary('*',num('3'),num('4')));
+  // Mira arithmetic groups left to right, regardless of mathematical precedence.
+  const body = binary('*',binary('+',num('2.50'),num('3')),num('4'));
   const parsed = plain(app.parse(source));
   assert.equal(parsed.tag,'Ok');
   assert.equal(parsed.value.length,1);
   assert.deepEqual(parsed.value[0],{name:'result',kind:'Value',labels:[],parameters:[],origin:{line:2,column:1,endLine:2,endColumn:7},body});
   assert.deepEqual(plain(app.counts(source)),{tag:'Ok',value:[5]});
-  assert.deepEqual(plain(app.rewrite(source)),{tag:'Ok',value:[binary('+',num('2.75'),binary('*',num('3'),num('4')))]});
+  assert.deepEqual(plain(app.rewrite(source)),{tag:'Ok',value:[binary('*',binary('+',num('2.75'),num('3')),num('4'))]});
   assert.deepEqual(plain(app.parse(source)),parsed);
   // Same real parser, independent legacy projection and constructed goldens.
   const legacy=JSON.parse(bridge.ast(source).output);
-  assert.equal(legacy.definitions[0].body.left.value,'2.50');
+  assert.equal(legacy.definitions[0].body.symbol,'*');
+  assert.equal(legacy.definitions[0].body.left.symbol,'+');
+  assert.equal(legacy.definitions[0].body.left.left.value,'2.50');
+  // Explicit grouping remains distinct from the default association.
+  assert.equal(plain(app.parse('result = 2.50 + (3 * 4);')).value[0].body.value.symbol,'+');
   assert.deepEqual(plain(app.parse('')),{tag:'Ok',value:[]});
   const examples=[
     ['read: x = x ~ hours;','AstFieldGet'],
