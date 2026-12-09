@@ -314,3 +314,74 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
     assert.equal(invalid.ok, false, extra);
   }
 });
+
+test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', async t => {
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const project = loadProject(resolve(root, 'examples/compiler-ast-api/mira.project.json'));
+  const d = buildProject(bridge, project);
+  assert.match(d.js, /MiraStudioCompiler\.parseBodies/);
+  assert.doesNotMatch(d.js, /__miraHost|JSON\.parse/);
+  const name = '__miraModule_v_417070202F20726573756C74';
+  const ctx = {};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app = runInNewContext(d.js+'\n'+name,ctx);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const source = '# heading\nresult = 2.50 + 3 * 4;';
+  const num = value => ({tag:'AstNumeric',value});
+  const binary = (symbol,left,right) => ({tag:'AstBinary',value:{symbol,left,right}});
+  const body = binary('+',num('2.50'),binary('*',num('3'),num('4')));
+  const parsed = plain(app.parse(source));
+  assert.equal(parsed.tag,'Ok');
+  assert.equal(parsed.value.length,1);
+  assert.deepEqual(parsed.value[0],{name:'result',kind:'Value',labels:[],parameters:[],origin:{line:2,column:1,endLine:2,endColumn:7},body});
+  assert.deepEqual(plain(app.counts(source)),{tag:'Ok',value:[5]});
+  assert.deepEqual(plain(app.rewrite(source)),{tag:'Ok',value:[binary('+',num('2.75'),binary('*',num('3'),num('4')))]});
+  assert.deepEqual(plain(app.parse(source)),parsed);
+  // Same real parser, independent legacy projection and constructed goldens.
+  const legacy=JSON.parse(bridge.ast(source).output);
+  assert.equal(legacy.definitions[0].body.left.value,'2.50');
+  assert.deepEqual(plain(app.parse('')),{tag:'Ok',value:[]});
+  const examples=[
+    ['read: x = x ~ hours;','AstFieldGet'],
+    ['result = if (true) then "yes" else "no";','AstConditional'],
+    ['result = [1,2];','AstSequence'],
+    ['result = {x | x};','AstBlock'],
+    ['double: x = x * 2; result = double: 3;','AstCall'],
+    ['result = 3 >> {x | x};','AstApply'],
+    ['result = () >> {| 7};','AstApplyNullary']
+  ];
+  for (const [input,tag] of examples) {
+    const actual=plain(app.parse(input));
+    assert.equal(actual.tag,'Ok',input+': '+JSON.stringify(actual));
+    assert.equal(actual.value.at(-1).body.tag,tag,input);
+  }
+  for(const input of ['result = {hours: 2};','result = [1, {hours: 2}];','a = 1; b = {hours: 2};']) {
+    const actual=plain(app.parse(input));
+    assert.equal(actual.tag,'Err');
+    assert.equal(actual.value.code,'unsupported_ast');
+    assert.match(actual.value.message,/Record/);
+    assert.ok(actual.value.locations.length===1);
+    assert.equal(plain(app.rewrite(input)).tag,'Err');
+  }
+  for(const input of ['result = @;','result = missing;','import "missing.mira"; result = 1;']) {
+    const actual=plain(app.parse(input));
+    assert.equal(actual.tag,'Err',input);
+    assert.equal(actual.value.code,'source_error');
+    assert.ok(actual.value.locations.length<=1);
+  }
+  const fixture=readFileSync(resolve(root,'test/fixtures/compiler-parser.mira'),'utf8');
+  const checked=bridge.compile(fixture,'js',d.host,false,d.modules,true,true,d.jsBindings);
+  assert.equal(checked.ok,true,checked.message);
+  const fixtureCtx={};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),fixtureCtx);
+  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true]);
+  assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
+  assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  const measure=fn=>{
+    for(let i=0;i<20;i++)fn(source);
+    const start=process.hrtime.bigint();
+    for(let i=0;i<100;i++)fn(source);
+    return Number(process.hrtime.bigint()-start)/100/1e6;
+  };
+  t.diagnostic(JSON.stringify({scope:'one expression; exploratory ms/call, non-identical legacy and typed projections',legacy:measure(s=>ctx.MiraStudioCompiler.ast(s)),typed:measure(app.parse),rewrite:measure(app.rewrite),emittedBytes:Buffer.byteLength(d.js)}));
+});

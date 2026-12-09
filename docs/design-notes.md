@@ -37,13 +37,19 @@ Le tappe sono direzione e criteri proposti, non funzionalità implementate o sca
 
 [Compiler API](../lib/compiler/README.md): tipi strutturali Mira Compiler Token e Lexer Diagnostic, contratto tokenize: -> Result, provider Haxe Lexer con extern JS di una sola espressione. Il consumer examples/compiler-api/App.mira usa match e collect per ispezionare i token. Bridge.lexRecords proietta direttamente token e diagnostica del vero Lexer, senza JSON; il piccolo confine Haxe è temporaneo (rimozione C6 o generazione precedente). Perimetro JS fidato, PHP rifiutato; coordinate 1-based UTF-16, End incluso, primo errore. Test/dogfood confronta la proiezione storica e fixture indipendenti in Mira, con misura end-to-end esplorativa e byte emessi. Non è ancora AST Toolkit o self-hosting, CI e misure da verificare. Prossimo incremento dopo verifica: uso del contratto in un consumer reale di Studio o API AST, senza secondo lexer né serializzazione ad ogni pass.
 
-### C2.1 — algebra costruttiva e AST Toolkit (candidato)
+### C2.1 — algebra costruttiva e AST Toolkit (verificato)
 
 C1.1 verificato 5/5 alla revisione 074a534, run Studio 48167137360. La fixture usa predicati con tipo concreto e costanti Integer: l'inferenza originaria del predicato higher-order non bastava; registrare il caso per Mira Static senza indebolire le coordinate. Campione lessicale 0,16464011 ms legacy JSON vs 0,06810299 ms Mira record, 2704 byte JS; confronto end-to-end di un singolo run.
 
 Il primo modello [Compiler / Expression](../lib/compiler/README.md) è una somma ricorsiva Mira con 12 alternative costruttive del sottoinsieme Expr Haxe, senza nuovo codice host. Figli immediati, map a un livello, fold generico preorder e rewrite postorder sono implementati in Mira. Le fixture Mira e il runner esistente verificano JS/PHP, struttura, ordine e tipi; CI da verificare. Il modello non è ancora l'AST del parser reale, non rappresenta tutte le alternative né origini o identità semantica: non può entrare nella pipeline. Il prossimo incremento proietta i nodi reali supportati, estende fedeltà e diagnostica; nessuna duplicazione del parser e nessuna nuova IR obbligatoria.
 
 **Esigenza concreta Mira Static (TYPE-09):** i test C2.1 hanno prima esposto l'annotazione T nel blocco annidato, poi il rifiuto esplicito di funzioni generiche ricorsive. Il candidato abilita solo la ricorsione diretta monomorfa riusando la firma rigida attiva nel checker bootstrap; chiamate esterne indipendenti dopo generalizzazione. Nessun cambio di tipo nella ricorsione, nessuna mutua ricorsione generica, nessuna garanzia di terminazione. Test di linguaggio e consumer AST su JS/PHP, CI da verificare; il gate Haxe residuo segue la migrazione C6.
+
+C2.1 e ricorsione generica diretta monomorfa verificati: revisione 3e08c33, CI 5/5, Studio 48177707023.
+
+### C2.2 — proiezione dei corpi risolti (candidato)
+
+Compiler / Parser e Compiler / Parsed Bodies dichiarano il contratto Mira; provider Haxe Parser con un extern JS diretto. Bridge.parseBodies richiama Compiler.parse una volta e converte le 12 forme supportate senza JSON, scartando l'intero risultato con diagnostica unsupported_ast se una forma non è rappresentabile. Consumer Mira effettua fold e rewrite di letterali su sorgente reale. Perimetro sorgente senza resolver/host forniti, nessun type check, solo corpi e ancore delle dichiarazioni; non ancora origini per nodo, tipi o identità di binding. Nessun pass di produzione e nessun percorso inverso. Il confine Haxe è conversione ABI temporanea (C6 o generazione precedente); tutte le trasformazioni del consumer sono Mira. Fixture Mira, test indipendenti e misure esplorative in dogfood; CI da verificare.
 
 ### Mira Static guidata dal self-hosting
 

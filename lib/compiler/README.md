@@ -1,4 +1,4 @@
-# Mira Compiler API — C1.1 verificato, AST Toolkit C2.1 candidato
+# Mira Compiler API — C1.1 e C2.1 verificati, C2.2 candidato
 
 Contratti sorgente Mira, provider sostituibile, un consumer reale in `examples/compiler-api/App.mira`. Si riusa il lexer Haxe effettivo, non una seconda implementazione. Nessuna nuova sintassi.
 
@@ -18,7 +18,7 @@ npm run build:project -- examples/compiler-api/mira.project.json dist/compiler-a
 
 Il consumer espone scan (Result) e kinds (proiezione Mira). Il test confronta il lexer reale precedente (proiezione JSON) con quello a record, verifica fixture Mira indipendenti, input vuoto, commenti, stringhe Unicode/raw, operatori, diagnostica, tipi errati, autorizzazione extern e rifiuto PHP. Include una misura esplorativa end-to-end (100 righe, 100 invocazioni dopo warm-up) e byte generati; non misura il costo isolato del confine o memoria e non pone soglie temporali. CI 5/5 verde sulla revisione 074a534 (run Studio 48167137360). Campione esplorativo: legacy JSON 0,16464011 ms, provider Mira a record 0,06810299 ms per chiamata, 2704 byte JS emessi; circa 2,42x nel singolo campione, non overhead isolato o garanzia generale. C1 non è conclusa: integrazione AST e provider per altri ambienti restano passi successivi.
 
-## C2.1 — algebra costruttiva e attraversamento (candidato)
+## C2.1 — algebra costruttiva e attraversamento (verificato)
 
 `Compiler / Expression` è il primo sottoinsieme tipizzato dell'algebra Expr Haxe: 12 alternative, Name, Numeric (lessico Text non normalizzato), Text, Boolean, FieldGet, Conditional, Sequence, Block, Binary, Call, Apply con argomento e Apply nullario. Le ultime due rappresentano le due forme del campo nullable Haxe. Non è un'altra IR per la pipeline. I costruttori sono Mira, non invocano il parser. Le altre alternative, posizioni, identità di simboli/tipi e validazione delle invarianti sintattiche/semantiche non sono ancora modellate. Non trattare le espressioni costruite come programmi già checked o corretti rispetto alla semantica del linguaggio.
 
@@ -27,10 +27,18 @@ Il consumer espone scan (Result) e kinds (proiezione Mira). Il test confronta il
 - `fold expression:with:from:` visita in preorder e accumula un valore generico con callback unario a record state/node (>> è unario).
 - `rewrite expression:with:` ricostruisce dal basso verso l'alto, una visita per occorrenza originale; non riscrive nuovamente i risultati del callback.
 
-Fixture `test/fixtures/compiler-ast.mira` costruisce tutte le alternative, controlla conteggi e riscritture; harness esistente confronta JS/PHP e aspettative indipendenti, rifiuto di payload/callback errati e match non esaustivo. Nessun nuovo Haxe, extern o runtime. Ricorsione e ricostruzione possono allocare e consumare stack; non promettere ottimizzazione, fusione o supporto a profondità arbitraria. CI candidata da verificare.
-
-Prossimo passo: acquisire una proiezione dell'AST del parser reale su questo modello, rifiutare esplicitamente le alternative non ancora rappresentate, preservare origini e identità prima di abilitarne l'ingresso nella pipeline. Nessun reparse, parser parallelo o trasformazione di produzione in questa tappa.
+Fixture `test/fixtures/compiler-ast.mira` costruisce tutte le alternative, controlla conteggi e riscritture; harness esistente confronta JS/PHP e aspettative indipendenti, rifiuto di payload/callback errati e match non esaustivo. Nessun nuovo Haxe, extern o runtime. Ricorsione e ricostruzione possono allocare e consumare stack; non promettere ottimizzazione, fusione o supporto a profondità arbitraria. CI 5/5 verde su 3e08c33 (Studio 48177707023), anche per la ricorsione generica diretta monomorfa. La proiezione del parser reale è il candidato C2.2 sotto.
 
 ### Limite emerso dal fold e correzione candidata
 
 Il fold generico ricorsivo ha evidenziato TYPE-09: T non visibile nelle annotazioni del blocco annidato (usiamo inferenza contestuale), poi rifiuto esplicito della ricorsione generica. Il candidato estende solo la ricorsione diretta a istanza invariata, riusando la firma rigida attiva del checker Haxe. Nessun workaround con liste intermedie o perdita di genericità. Il gate del bootstrap è debito fino alla migrazione del checker C6. Test positivi e negativi in `test/types.test.mjs`, fixture Mira `test/fixtures/generic-recursion.mira`, CI da verificare.
+
+## C2.2 — corpi risolti del parser reale (candidato)
+
+`Compiler / Parser` espone `parse bodies: (Text) -> Result ([Parsed Body], Parser Diagnostic)`. `Compiler / Parsed Bodies` dichiara record strutturali Mira: nome risolto, kind, labels, parameters, origin (ancora dichiarazione 1-based UTF-16, semiaperta), body tipizzato con Compiler Expression. Parser Diagnostic conserva code/message e zero o una posizione di ancoraggio. Non è una rappresentazione completa del programma: il provider accetta sorgente senza import/host forniti, proietta soltanto i corpi risolti, non conserva firme, dichiarazioni di tipi, metadati di modulo, origini per ogni nodo o identità dei binding. Non esegue il type checker. Nessuna riscrittura può essere reinserita nella pipeline in questa tappa.
+
+Il provider `Providers / Haxe Parser` usa un singolo extern JS. `Bridge.parseBodies` invoca Compiler.parse una volta con ExpressionOrigins; `projectExpression` converte direttamente le alternative Expr già supportate in record tag/value del tipo somma Mira. Non usa JSON, non esegue il programma, non introduce un parser o una IR paralleli. Un nodo non rappresentabile restituisce Err con codice unsupported_ast, senza risultato parziale; errore sorgente MiraError conserva il suo codice e l'ancora se presente. Eccezioni inattese propagano. Conversione ABI Haxe temporanea da generare da Mira oppure rimuovere con il parser Mira (C6). Nessuna nuova API per input non fidato o PHP.
+
+`examples/compiler-ast-api/App.mira` è il consumer checked: conteggio e riscrittura postorder del lessico 2.50 in 2.75 interamente in Mira. Le espressioni riscritte non sono dichiarate checked, non contengono origini fuorvianti e non modificano il parser. Test in dogfood.test.mjs con fixture Mira indipendente, albero atteso, precisione dei letterali, tutte le 12 forme, origini di dichiarazione, rifiuto annidato, errori, permesso extern e target mancante. Misura esplorativa end-to-end con output non identici (legacy JSON / typed / rewrite), non prova di costo isolato. CI e misure da verificare.
+
+Prossimo passo: ampliare le alternative e conservare origini per nodo, identità di binding e tipi prima di progettare l'inverso verificato. Il caso delle annotazioni di parametri generici nei blocchi annidati rimane aperto.
