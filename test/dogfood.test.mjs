@@ -808,6 +808,55 @@ test('Compiler API C2.5b: checked emission from Mira AST on JS/PHP', async () =>
   assert.equal(plain(app.compileClosed(num('1'),'unknown')).value.code,'unsupported_target');
 });
 
+test('Compiler API C3.1: trusted Mira callback between resolution and checking', async () => {
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const d=buildProject(bridge,loadProject(resolve(root,'examples/compiler-ast-api/mira.project.json')));
+  const ctx={};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app=runInNewContext(d.js+'\n__miraModule_v_417070202F20726573756C74',ctx);
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  const num=value=>({tag:'AstNumeric',value});
+  const source='result = 2.50 + 3 * 4;';
+  for(const target of ['js','php']) {
+    const ordinary=bridge.compile(source,target,'{}',false,undefined,true,false);
+    assert.equal(ordinary.ok,true,ordinary.message);
+    let visits=0;
+    const kept=plain(app.compilePass(source,target,root=>{visits++;return root;}));
+    assert.deepEqual(kept,{tag:'Ok',value:ordinary.output});
+    assert.equal(visits,1);
+    const changed=plain(app.compilePassRewrite(source,target));
+    assert.equal(changed.tag,'Ok',JSON.stringify(changed));
+    const expected=bridge.compile('result = 2.75 + 3 * 4;',target,'{}',false,undefined,true,false);
+    assert.equal(expected.ok,true,expected.message);
+    assert.equal(changed.value,expected.output);
+    if(target==='js') assert.equal(runInNewContext(changed.value+'\nresult',{}),23);
+    else {
+      const native=spawnSync('php',['-r',changed.value.replace(/^<\?php/,'')+'\necho json_encode($result, JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+      assert.equal(native.status,0,native.stderr);
+      assert.equal(JSON.parse(native.stdout),23);
+    }
+    // Preserve the actual result annotation; checking must occur AFTER the callback.
+    const fixed=plain(app.compilePass('result (Text) = 2;',target,()=>({tag:'AstText',value:'fixed'})));
+    assert.equal(fixed.tag,'Ok',JSON.stringify(fixed));
+    const fixedExpected=bridge.compile('result (Text) = "fixed";',target,'{}',false,undefined,true,false);
+    assert.equal(fixedExpected.ok,true,fixedExpected.message);
+    assert.equal(fixed.value,fixedExpected.output);
+    const invalid=plain(app.compilePass('result (Text) = "valid";',target,()=>num('2')));
+    assert.equal(invalid.tag,'Err',JSON.stringify(invalid));
+    assert.ok(invalid.value.locations.length<=1);
+    assert.equal(plain(app.compilePass(source,target,()=>num('1; 2'))).value.code,'invalid_ast');
+    assert.equal(plain(app.compilePass(source,target,()=>({tag:'AstName',value:'missing'}))).value.code,'unsupported_ast');
+    for(const bad of ['result = @;','result = missing;','result = {x | x};','a = 1; result = 2;','f: x = x;']) {
+      let called=false;
+      const failure=plain(app.compilePass(bad,target,root=>{called=true;return root;}));
+      assert.equal(failure.tag,'Err',JSON.stringify(failure));
+      assert.equal(called,false,bad);
+    }
+    assert.equal(plain(app.compilePass(source,'invalid',()=>num('1'))).value.code,'unsupported_target');
+    assert.equal(bridge.compile(source,target,'{}',false,undefined,true,false).output,ordinary.output);
+  }
+});
+
 test('Compiler Type API: constructible algebra and finite recursive references on JS/PHP', () => {
   const source=readFileSync(resolve(root,'test/fixtures/compiler-type.mira'),'utf8');
   const model=readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');

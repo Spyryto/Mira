@@ -95,11 +95,14 @@ class Compiler {
     // The same parsed AST reaches checking and emission. Proven numeric
     // guards and scalar representation facts can specialize native output.
     public static function transpileChecked(source:String,target:Target,?host:HostEnvironment,
-        ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile):String {
+        ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile,
+        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void):String {
         if (profile != null) profile.begin();
         final origins = new ExpressionOrigins();
         final visibility = new mira.types.TypeVisibility();
         final definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile);
+        // Trusted compiler extensions only, after resolution and before checking.
+        if (beforeCheck != null) beforeCheck(definitions,origins);
         return transpileCheckedDefinitions(definitions,target,origins,visibility,host,locations,treeShake,optimization,profile);
     }
 

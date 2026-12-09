@@ -28,3 +28,22 @@ compile closed expression: root, for: target =
     fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ output))
   })
   else (Err: {code: "unsupported_ast", message: "Expression is outside the closed structural round-trip subset", locations: []});
+
+# The public callback is a typed Mira function; the private ABI envelope
+# uses one replacement or zero to reject. No source-level macro execution.
+admit pass: root (Compiler Expression), transform: rewrite ((Compiler Expression) -> Compiler Expression) -> [Compiler Expression] =
+  if (closed expression subset: root)
+  then (() >> {|
+    replacement = root >> rewrite;
+    if (closed expression subset: replacement) then [replacement] else []
+  })
+  else [];
+
+native compile with pass: source (Text), for: target (Text), transform: rewrite ((Compiler Expression) -> [Compiler Expression]) -> {output: Text, errors: [Parser Diagnostic]} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.compileWithClosedPass(source,target,rewrite)"""
+};
+
+compile with pass: source, for: target, transform: rewrite = () >> {|
+  batch = native compile with pass: source, for: target, transform: {root (Compiler Expression) | admit pass: root, transform: rewrite};
+  fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ output))
+};

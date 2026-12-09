@@ -123,9 +123,15 @@ Contratto Compiler / Round Trip e predicato closed expression subset: in Mira; o
 
 C2.5a verificato 5/5 su 365ffbc (Studio 48319516661).
 
-### C2.5b — emissione controllata da AST Mira (candidato)
+### C2.5b — emissione controllata da AST Mira (verificato)
 
 compile closed expression:for: accetta lo stesso sottoinsieme chiuso, con guardie ABI temporanee per lessici decimali portabili e chiavi duplicate. Ricostruisce una Definition sintetica result e invoca la pipeline comune Compiler.transpileCheckedDefinitions, estratta dal percorso sorgente, senza sorgente intermedio, parsing o esecuzione. Host vuoto, target JS/PHP, errori senza coordinate sintetiche. Policy e rewrite in Mira. Test di equivalenza esatta emissione e risultati runtime JS/PHP e negativi, CI da verificare. Non un ingresso arbitrario alla pipeline o pass di produzione; dichiarazioni complete, binding e origini restano esclusi.
+
+C2.5b verificato 5/5 su 6ec06ee (Studio 48332632724).
+
+### C3.1 — pass Mira post-risoluzione, pre-check (candidato)
+
+Hook interno beforeCheck opzionale in transpileChecked. Contratto compile with pass:for:transform: in Mira, callback tipizzato, provider JS e bridge ristretto a una dichiarazione flat di valore con espressione chiusa e annotazione di risultato conservata. Nessun parsing ripetuto, nessuna Definition sintetica, nessuna attivazione di default. Policy Mira e guardie ABI temporanee; identità conserva l'Expr, sostituzione non attribuisce origini obsolete. Test di parità JS/PHP e verifica prima/dopo checker, CI da verificare. Non un sistema di macro pubbliche o pass di produzione. Prossimo: provenienza e pass conservativo misurato.
 
 ### Mira Static guidata dal self-hosting
 

@@ -26,6 +26,7 @@ class Bridge {
             roundTripExpression: roundTripExpression,
             #if !mira_historical_baseline
             compileClosedExpression: compileClosedExpression,
+            compileWithClosedPass: compileWithClosedPass,
             #end
             usages: usages,
             trace: trace,
@@ -294,6 +295,45 @@ class Bridge {
             final d = error.diagnostic;
             // Do not publish coordinates of the synthetic declaration.
             return {output:"",errors:[{code:d.code,message:d.message,locations:[]}]};
+        }
+    }
+
+    // Deliberately narrow trusted pass entry: one flat value declaration,
+    // a closed expression, no module resolver or host capabilities.
+    public static function compileWithClosedPass(source:String,targetName:String,transform:Dynamic->Array<Dynamic>):Dynamic {
+        try {
+            final target:Target = switch (targetName) {
+                case "js": JavaScript;
+                case "php": Php;
+                default: throw new MiraError("Unknown target: " + targetName,null,"unsupported_target");
+            };
+            final output = Compiler.transpileChecked(source,target,HostEnvironment.empty(),null,null,null,false,null,null,null,
+                function(definitions,origins) {
+                    if (definitions.length != 1)
+                        throw new MiraError("Closed pass requires exactly one value declaration",null,"unsupported_ast");
+                    final d = definitions[0];
+                    if (d.modulePath != null || d.isStatement || d.isFunction() || d.isExtern() || d.body == null
+                        || d.scalarValue != null || d.isAbstractContract || d.guiPrimitive || d.nameTokens.length == 0)
+                        throw new MiraError("Closed pass requires an ordinary flat value declaration",d.origin,"unsupported_ast");
+                    final projected = projectExpression(d.body,origins,d.origin,new TypeProjection(),
+                        [],0,[],[],new haxe.ds.ObjectMap<Dynamic,Int>(),[]);
+                    // Guard the native entry too: no dropping binding or Type
+                    // metadata even if a trusted callback bypasses Mira policy.
+                    ExpressionImport.restore(projected);
+                    final replacements = transform(projected);
+                    if (replacements == null || replacements.length != 1)
+                        throw new MiraError("Pass rejected expression outside the closed subset",d.origin,"unsupported_ast");
+                    if (replacements[0] != projected) {
+                        // Only the body changes. Its original node-level origins
+                        // are not attributed to newly constructed expressions.
+                        d.body = ExpressionImport.restore(replacements[0],true);
+                    }
+                });
+            return {output:output,errors:[]};
+        } catch (error:MiraError) {
+            final d = error.diagnostic;
+            return {output:"",errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
+                [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
         }
     }
 

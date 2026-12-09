@@ -45,7 +45,7 @@ export function storageCompilerBaselines(){
       const built=spawnSync('haxe',[...args,'-D','mira_historical_baseline'],{cwd:root,encoding:'utf8',timeout:60000});
       if(built.status!==0)throw Error('Historical compiler '+kind+': '+(built.stderr||built.error));
       const ctx={};runInNewContext(readFileSync(output,'utf8'),ctx);
-      if(typeof ctx.MiraStudioCompiler.compile!=='function'||'compileClosedExpression' in ctx.MiraStudioCompiler)
+      if(typeof ctx.MiraStudioCompiler.compile!=='function'||'compileClosedExpression' in ctx.MiraStudioCompiler||'compileWithClosedPass' in ctx.MiraStudioCompiler)
         throw Error('Unexpected historical bridge capabilities: '+kind);
       if(kind==='textBeforeComposition')textCompiler=ctx.MiraStudioCompiler;
       else if(kind==='textBeforeNative')nativeCompiler=ctx.MiraStudioCompiler;
