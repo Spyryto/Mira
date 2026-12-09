@@ -1,0 +1,68 @@
+module App;
+interface
+result;
+import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; references to binding: in: ; expression references to binding: in: ; };
+import Compiler / Expression { Compiler Expression; fold expression: with: from: ; };
+implementation
+
+node count: root (Compiler Expression) -> Number =
+  fold expression: root, with: {step ({state: Number, node: Compiler Expression}) | (step ~ state) + 1}, from: 0;
+body count: entry (Parsed Body) -> Number = node count: (entry ~ body);
+
+expected: source (Text) -> Boolean =
+  match: (parse bodies: source) {
+    ok: {entries | any: entries, satisfies: {entry | (body count: entry) == 5}},
+    err: {issue | false}
+  };
+unsupported: source (Text) -> Boolean =
+  match: (parse bodies: source) {
+    ok: {entries | false},
+    err: {issue | issue ~ code == "unsupported_ast"}
+  };
+
+host resolves: source (Text) -> Boolean =
+  match: (parse bodies: source, with host: {values: ["external value"], callables: [], selectors: []}) {
+    ok: {entries | any: entries, satisfies: {entry | (body count: entry) == 1}},
+    err: {issue | false}
+  };
+
+projection resolves: source (Text) -> Boolean =
+  match: (parse projection: source) {
+    ok: {projection | any: (projection ~ sumMaps), satisfies: {entry | entry ~ name == "Tree"}},
+    err: {issue | false}
+  };
+
+first line (Integer) = 1;
+origin resolves: source (Text) -> Boolean =
+  match: (parse projection: source) {
+    ok: {projection | any: (projection ~ origins), satisfies: {entry |
+      any: (entry ~ anchor), satisfies: {span | span ~ line == first line}}},
+    err: {issue | false}
+  };
+
+binding resolves: source (Text) -> Boolean =
+  match: (parse projection: source) {
+    ok: {projection | any: (projection ~ bindings), satisfies: {entry |
+      ((entry ~ name) == "x") AND
+      ((length of: (references to binding: (entry ~ id), in: projection)) == first line) AND
+      ((length of: (expression references to binding: (entry ~ id), in: projection)) == first line)}},
+    err: {issue | false}
+  };
+
+annotation resolves: source (Text) -> Boolean =
+  match: (parse projection: source) {
+    ok: {projection | any: (projection ~ declarationAnnotations), satisfies: {entry |
+      (length of: (entry ~ resultType)) == first line}},
+    err: {issue | false}
+  };
+
+result = [
+  (annotation resolves: "f: x (Number) -> Number = x;"),
+  (binding resolves: "f: x = x;"),
+  (origin resolves: "result = 7;"),
+  (projection resolves: "Tree (T) :: Leaf (T) | Branch ([Tree (T)]); result = Leaf: 1;"),
+  (host resolves: "result = external value;"),
+  (expected: "result = 2.50 + 3 * 4;"),
+  (unsupported: "Option (T) :: Some (T) | None; result = Some: 1;")
+];
