@@ -1149,13 +1149,13 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   }
   assert.equal(read([],0,'item').value.code,'invalid_token_stream');
   // C4/C6.4d: entire module interface, including real terminators and End.
-  const fullSource='module Full;\ninterface\nresult;\nPair := {left: Number, right: Number};\nadd: x (Number), and: y (Number) :: Number;\nexport A { other; };\nimport A { value; };\nimplementation\nresult = value; add: x, and: y = x + y;';
+  const fullSource='module Full;\ninterface\nresult;\nPair := {left: Number, right: Number};\nadd: and: :: (Number, Number) -> Number;\nexport A { other; };\nimport A { value; };\nimplementation\nresult = value; add: x, and: y = x + y;';
   const fullTokens=tokensOf(fullSource);
   const fullCompiled=bridge.compile(fullSource,'js','{}',false,scanModules,true,false);
   assert.equal(fullCompiled.ok,true,fullCompiled.message);
   const refCount=tokensOf('result;').length-1;
   const typeCount=tokensOf('Pair := {left: Number, right: Number};').length-1;
-  const sigCount=tokensOf('add: x (Number), and: y (Number) :: Number;').length-1;
+  const sigCount=tokensOf('add: and: :: (Number, Number) -> Number;').length-1;
   const exportCount=tokensOf('export A { other; };').length-1;
   const importCount=tokensOf('import A { value; };').length-1;
   const typeStart=4+refCount, sigStart=typeStart+typeCount, directiveStart=sigStart+sigCount;
