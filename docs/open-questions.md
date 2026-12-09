@@ -356,3 +356,7 @@ COMP-07 [R, esperimenti #334–#336] — Cattura selettiva delle closure e code 
 ### APP-05 — primo audit candidato
 
 Il [rapporto di audit](design-notes.md#audit-iniziale-di-utilizzabilità-7-dicembre-2026) distingue evidenze CI della #339, copertura mancante e priorità applicative. Prima azione: test Chromium del registro locale. Successive: HTTP reale con lifecycle, percorso checked full-stack riusabile con DB e remoting, guida verificata da progetto nuovo. HOST-10 e COMP-07 restano in roadmap, non bloccanti.
+
+## Decisione 9 dicembre 2026 — COMP-06
+
+Self-hosting prima del profiling del confine transitorio: C3.3/PR #381 sospeso e non incluso nella linea di migrazione. Conservare benchmark storici e controlli esistenti; confronto sistematico tra compilatore Haxe congelato e Mira self-hosted dopo bootstrap. Migrare componenti reali e affrontare lacune linguistiche solo quando necessarie. C4/C6.1: parser percorsi modulo in Mira, candidato, riferimento Haxe ancora operativo. SYN-10 resta aperto.

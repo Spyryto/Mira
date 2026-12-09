@@ -1,4 +1,4 @@
-# Mira Compiler API — fino a C3.1 verificato, C3.2 candidato
+# Mira Compiler API — fino a C3.2 verificato, C4/C6.1 candidato
 
 Contratti sorgente Mira, provider sostituibile, un consumer reale in `examples/compiler-api/App.mira`. Si riusa il lexer Haxe effettivo, non una seconda implementazione. Nessuna nuova sintassi.
 
@@ -150,7 +150,7 @@ La policy Mira verifica sottoinsieme pre/post; l'ABI Haxe temporanea ricostruisc
 
 Il demo compilePassRewrite esegue il rewrite Mira nella pipeline vera e produce 23 anziché 22. Test candidati: output identico al percorso ordinario per callback identità, parità esatta JS/PHP con sorgente riscritto, annotazione originale preservata, correzione di un tipo prima del checker, rifiuto di un nuovo corpo incompatibile, errori di parsing prima del callback, limiti strutturali, lessici non validi, target ignoti, nessun effetto sulla compilazione ordinaria. CI da verificare. Confine Haxe e runner JS restano debito temporaneo; nessuna trasformazione attiva di default, nessun pass di produzione migrato. Prossimi incrementi: metadati/provenienza espliciti per sostituzioni e primo pass semanticamente conservativo con misura di costo; ampliare il sottoinsieme solo con invarianti e test.
 
-## C3.2 — Boolean Constant Folding in Mira (candidato)
+## C3.2 — Boolean Constant Folding in Mira (verificato)
 
 C3.1 verificato 5/5 su de11bec (Studio 48336157324). Nuovo modulo puro Compiler / Boolean Folding: fold boolean constants: applica il rewrite postorder esistente. Solo AstBinary AND/OR con entrambi gli operandi AstBoolean diventano un AstBoolean; la regola si applica anche a risultati letterali prodotti dai figli. Tutte le altre forme e metadati vengono conservati strutturalmente dal toolkit. Non si valuta codice, non si applicano false AND x o true OR x a operandi non letterali, non si elimina un ramo condizionale non ancora verificato. Il pass pre-check conserva il valore e il tipo Boolean delle sole sottoespressioni ammesse, non pretende di preservare ogni diagnostica o la provenienza delle occorrenze. L'ABI C3.1 rimane limitata a una dichiarazione di valore con corpo chiuso. Non attivo di default.
 
@@ -170,3 +170,13 @@ Run Studio 48341690682, commit a696178, job verify-static 148437595939: il test 
 | PHP | 897 / 129 | 2.097 | 2.676 | 2.729 | 4908 | 812 |
 
 Misure esplorative compile-only di un singolo run, inclusi overhead del runner e provider; il target PHP è emesso dal medesimo compilatore bootstrap JS, non un compilatore in esecuzione PHP. Per 897 nodi il percorso identità costa circa 28% in più dell'ordinario, mentre il folding circa 30–34% in più, con riduzione del codice emesso di circa 83%. Per 113 nodi il risultato temporale inverso segnala variabilità e non dimostra uno speedup generalizzabile. Il prossimo esperimento dovrebbe separare le fasi di proiezione, controllo di ammissibilità, rewrite e ricostruzione e ridurre le allocazioni temporanee; non introdurre un secondo algoritmo. Nuova CI da verificare.
+
+## Decisione 9 dicembre 2026 — self-hosting prima del profiling
+
+C3.2 verificato 5/5 su 8cba4d5 (Studio 48350041438). Il profiling C3.3 della PR #381 resta esperimento non integrato e non è antenato del nuovo lavoro. Le misure precedenti restano storiche. Non investire in ottimizzazioni della conversione transitoria salvo necessità concreta per la migrazione. Dopo bootstrap confrontare Haxe congelato e Mira self-hosted con funzionalità, target/runtime, input, opzioni e ambiente equivalenti: throughput, memoria, artefatti, sorgenti/complessità, qualità dell'emissione; prima parità semantica e convergenza. I test e gate esistenti restano obbligatori. C4 e C6 procedono secondo dipendenze reali, non sono una sequenza che blocca l'avvio del frontend Mira.
+
+## C4/C6.1 — Module Path (candidato)
+
+Primo port autonomo di una componente del frontend: `Compiler / Module Path` riproduce ModulePath.hx su token Compiler Token. Il contratto read module path:from: accetta token e indice Integer, restituisce Result (Module Path Read, Parser Diagnostic); path è il nome canonico, next l'indice zero-based dopo il punto e virgola. Stessa grammatica di module/implements, parole separate da spazio, segmenti da slash; underscore isolato non valido, End/terminatore e primo errore con coordinate reali. Input senza token sufficienti o indice fuori range ha diagnostica invalid_token_stream, nessuna posizione inventata. Il fold conserva stato immutabile e congela il risultato dopo errore/terminatore; attraversa comunque la coda della lista, non è un'ottimizzazione del parser. Riutilizza join text:with: di Services / Text e il provider Text Extern JS/PHP esistente: nessuna nuova implementazione Haxe, JS o PHP dell'algoritmo.
+
+Il consumer examples/compiler-module-path è compilabile su JS e PHP; il runner differenziale usa token reali, nomi canonici verificati contro il risultato del compilatore ordinario e diagnostiche confrontate con il riferimento, più casi di start offset/stream incompleto. Il runner JS e il bridge lexer preesistente sono debito transitorio. Nessun nuovo bridge. Haxe ModulePath.hx (circa 25 righe) rimane autorevole nel compilatore bootstrap; il port Mira è candidato a componente del frontend autonomo, non una sostituzione di produzione già effettuata. CI da verificare. Non avviare un nuovo ciclo di profilazione. SYN-10 resta aperto.

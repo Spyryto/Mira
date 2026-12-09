@@ -954,6 +954,94 @@ test('Compiler API C3.2: Mira boolean constant folding, parity and exploratory c
   }
 });
 
+test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax and diagnostics', async () => {
+  const {loadProject,buildProject}=await import('../scripts/project.mjs');
+  const d=buildProject(bridge,loadProject(resolve(root,'examples/compiler-module-path/mira.project.json')));
+  const name='__miraModule_v_417070202F20726573756C74';
+  const app=runInNewContext(d.js+'\n'+name,{});
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  const read=(tokens,start)=>{
+    const actual=plain(app.read(tokens,start));
+    const native=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+
+      '\n$input = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR); echo json_encode(
+  const source=readFileSync(resolve(root,'test/fixtures/compiler-type.mira'),'utf8');
+  const model=readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');
+  const modules=JSON.stringify({'Compiler / Type':model});
+  const name='__miraModule_v_417070202F20726573756C74';
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  for(const out of [js,php]) assert.doesNotMatch(out.output,/__miraHost|MiraStudioCompiler|JSON\.parse/);
+  const actual=JSON.parse(JSON.stringify(runInNewContext(js.output+'\n'+name,{})));
+  const native=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+  assert.equal(native.status,0,native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout),actual);
+  assert.deepEqual(actual.checks,[true,true]);
+  assert.deepEqual(actual.counts,[1,1,1,1,1,2,2,4,6,2,2,2,2,2,3,4,2,3,3,1]);
+  assert.deepEqual(actual.samples[19],{tag:'CtGrammarRefined',value:{name:'empty grammar',machine:{
+    rows:[Array(128).fill(-1)],accepting:[true],nfaStates:1
+  }}});
+  assert.deepEqual(actual.recursiveTrace,[3,0,0,1,1,0]);
+  assert.deepEqual(actual.referenceTrace,[1,0]);
+  assert.deepEqual(actual.samples[9],{tag:'CtSumReference',value:{name:'Tree',declaration:'tree',arguments:[{tag:'CtVariable',value:-1}]}});
+  assert.deepEqual(actual.samples[10].value.range,{low:{tag:'FiniteBound',value:0},high:{tag:'AboveAll'},lowClosed:true,highClosed:false});
+  assert.deepEqual(actual.unbounded,{low:{tag:'BelowAll'},high:{tag:'AboveAll'},lowClosed:false,highClosed:false});
+  for(const extra of [
+    'bad = CtGrammarRefined: {name:"bad",machine:{rows:["bad"],accepting:[true],nfaStates:1}};',
+    'bad = CtList: 1;',
+    'bad = CtSumReference: {name:"Tree",declaration:"tree",arguments:["Text"]};',
+    'bad = CtOpenRecord: {fields:[],tail:1};',
+    'bad = match: variable {ctVariable: {id | id}};'
+  ]) {
+    const invalid=bridge.compile(source+'\n'+extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok,false,extra);
+  }
+});
++name+
+      '["read"]($input["tokens"], $input["start"]), JSON_THROW_ON_ERROR);','--',JSON.stringify({tokens,start})],{encoding:'utf8'});
+    assert.equal(native.status,0,native.stderr);
+    assert.deepEqual(JSON.parse(native.stdout),actual);
+    return actual;
+  };
+  const tokensOf=source=>{
+    const scan=bridge.lexRecords(source);
+    assert.deepEqual(plain(scan.errors),[]);
+    return plain(scan.tokens);
+  };
+  for(const [header,path,next] of [
+    ['module A;','A',3],
+    ['module Compiler / Module Path;','Compiler / Module Path',6],
+    ['module  Alpha   Beta / Gamma / Delta Two;','Alpha Beta / Gamma / Delta Two',9],
+    ['module A # comment\n / B;','A / B',5],
+    ['module true false;','true false',4]
+  ]){
+    const source=header+'\ninterface\nresult;\nimplementation\nresult = 1;';
+    const expected=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(expected.ok,true,expected.message);
+    const binding='__miraModule_v_'+Buffer.from(path+' / result').toString('hex').toUpperCase();
+    assert.equal(runInNewContext(expected.output+'\n'+binding,{}),1);
+    assert.deepEqual(read(tokensOf(source),1),{tag:'Ok',value:{path,next}});
+  }
+  for(const source of [
+    'module ;','module A / ;','module / A;','module _;','module A / / B;',
+    'module A "B";','module A','module A /','module 42;','module A AND B;'
+  ]){
+    const expected=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(expected.ok,false,source);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    const actual=read(tokensOf(source),1);
+    assert.deepEqual(actual,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+  }
+  // The token start is explicit; the shared grammar also serves implements.
+  assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
+  assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
+  assert.equal(read([],0).value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('module A;'),-1).value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('module A;'),99).value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('module A;').slice(0,2),1).value.code,'invalid_token_stream');
+});
+
 test('Compiler Type API: constructible algebra and finite recursive references on JS/PHP', () => {
   const source=readFileSync(resolve(root,'test/fixtures/compiler-type.mira'),'utf8');
   const model=readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');

@@ -135,9 +135,19 @@ Hook interno beforeCheck opzionale in transpileChecked. Contratto compile with p
 
 C3.1 verificato 5/5 su de11bec (Studio 48336157324).
 
-### C3.2 — folding booleano conservativo (candidato)
+### C3.2 — folding booleano conservativo (verificato)
 
 Compiler / Boolean Folding in Mira puro, rewrite postorder AND/OR di due letterali Boolean. Non si nascondono errori pre-check con shortcut su operandi non letterali o eliminazione di rami. Callback opt-in C3.1, nessuna modifica Haxe. Fixture e test runtime JS/PHP, output equivalente e negativi; benchmark esplorativi ordinario/identità/folding, due dimensioni, mediana compile-only e byte emessi, senza soglia. CI da verificare. Rimangono provenienza e costo ABI; nessun pass di produzione migrato.
+
+C3.2 verificato 5/5 su 8cba4d5 (Studio 48350041438).
+
+### Decisione 9 dicembre 2026 — self-hosting prima del profiling
+
+Non ottimizzare il debito tecnico destinato a scomparire salvo ostacolo concreto alla sua eliminazione. Il profiling dettagliato del confine Haxe–Mira (esperimento PR #381) è sospeso e non entra nella linea di migrazione; ripartire dalla revisione verde di #380. Conservare misure storiche e test/gate esistenti, privilegiare componenti reali in Mira. C4 e C6 possono avanzare per dipendenze in parallelo senza attendere la copertura totale del confine temporaneo. Dopo il bootstrap confrontare il compilatore Mira self-hosted con il riferimento Haxe congelato, a parità di target/runtime, funzionalità, corpus, opzioni e ambiente: tempo di compilazione, memoria, dimensioni, sorgenti e complessità, qualità e correttezza dell'emissione. Prima equivalenza e convergenza di bootstrap, poi profiling mirato.
+
+### C4/C6.1 — parser dei percorsi modulo in Mira (candidato)
+
+Compiler / Module Path implementa il contratto di ModulePath.read su Compiler Token, con indice start/next Integer, Result e diagnostica. Riusa la capability Text join esistente, nessun nuovo bridge Haxe o algoritmo native. Stato immutabile con fold, arresto logico al terminatore/primo errore, senza promettere short-circuit fisico del fold. Test differenziali con compilatore Haxe reale e risultati JS/PHP. Primo port indipendente del frontend, non sostituzione di produzione: ModulePath.hx resta il riferimento bootstrap. CI da verificare. Prossimo: comporre altri parser di header e un frontend Mira autonomo, eliminare dipendenze Haxe per componenti via via che il nuovo compilatore le integra.
 
 ### Mira Static guidata dal self-hosting
 
