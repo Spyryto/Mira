@@ -8,16 +8,17 @@ Module Form ::
   NamedSource (Text) |
   ExplicitInterface ({path: Text, sections: Module Sections Read}) |
   InheritedInterface ({path: Text, contract: Text});
+Logical Directive := {path: Text, names: [Imported Name], wildcard: Boolean};
 Module Directive ::
-  LogicalImport (Module Import Read) |
-  LogicalExport (Module Import Read) |
+  LogicalImport (Logical Directive) |
+  LogicalExport (Logical Directive) |
   LegacyImport (Text);
 Module Directive Site := {directive: Module Directive, origin: Compiler Token};
 Module Syntax Read := {form: Module Form, publicDirectives: [Module Directive Site], privateDirectives: [Module Directive Site], bodyOffset: Integer};
 read module syntax: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Module Sections { Module Sections Read; };
-import Compiler / Module Import { Module Import Read; };
+import Compiler / Import Name { Imported Name; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
@@ -27,7 +28,8 @@ import Compiler / Module Sections { read module sections: from: standalone: allo
 import Compiler / Module Import { read module import: from: ; };
 import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
 
-Syntax Prefix := {form: Module Form, publicStart: Integer, publicLimit: Integer, privateStart: Integer, named: Boolean};
+Syntax Prefix := {form: Module Form, privateStart: Integer, named: Boolean};
+Syntax Lookup := {position: Integer, found: Option (Compiler Token)};
 Directive Read := {entry: Module Directive Site, next: Integer};
 Directive Scan := {position: Integer, next: Integer, done: Boolean, entries: [Module Directive Site], issues: [Parser Diagnostic]};
 
@@ -48,8 +50,8 @@ token at syntax index: index (Integer), in: tokens ([Compiler Token]) -> Option 
   () >> {|
     zero (Integer) = 0;
     seed (Option (Compiler Token)) = None;
-    initial = {position: zero, found: seed};
-    state = fold: tokens, with: {acc, token (Compiler Token) |
+    initial (Syntax Lookup) = {position: zero, found: seed};
+    state = fold: tokens, with: {acc (Syntax Lookup), token (Compiler Token) |
       if ((acc ~ position) == index)
       then (update: acc, with: {position: (syntax index: (acc ~ position)), found: (Some: token)})
       else (update: acc, with: {position: (syntax index: (acc ~ position))})
@@ -58,13 +60,12 @@ token at syntax index: index (Integer), in: tokens ([Compiler Token]) -> Option 
   };
 
 plain prefix: form (Module Form), from: start (Integer), named: named (Boolean) -> Syntax Prefix =
-  {form: form, publicStart: start, publicLimit: start, privateStart: start, named: named};
+  {form: form, privateStart: start, named: named};
 
 # Public directives were separated by Module Sections. Their token stream
 # is contiguous in the projection, not necessarily in the original source.
 explicit prefix: path (Text), sections: sections (Module Sections Read) -> Syntax Prefix =
   {form: (ExplicitInterface: {path: path, sections: sections}),
-    publicStart: sections ~ bodyOffset, publicLimit: sections ~ bodyOffset,
     privateStart: sections ~ bodyOffset, named: true};
 
 read named prefix: path (Text), from: start (Integer), tokens: tokens ([Compiler Token]) -> Result (Syntax Prefix, Parser Diagnostic) =
@@ -112,8 +113,9 @@ read logical directive: origin (Compiler Token), from: start (Integer), tokens: 
   match: (read module import: tokens, from: start) {
     err: {issue | Err: issue},
     ok: {declaration | (() >> {|
+      logical (Logical Directive) = {path: declaration ~ path, names: declaration ~ names, wildcard: declaration ~ wildcard};
       directive (Module Directive) = if (syntax keyword: origin, value: "export")
-        then (LogicalExport: declaration) else (LogicalImport: declaration);
+        then (LogicalExport: logical) else (LogicalImport: logical);
       Ok: {entry: {directive: directive, origin: origin}, next: declaration ~ next}
     })}
   };
