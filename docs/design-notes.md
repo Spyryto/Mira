@@ -57,9 +57,15 @@ C2.2 verificato 5/5 su ea56026, Studio 48267399692. La proiezione conserva l'ass
 
 C2.3a verificato 5/5 su d0d65fe (Studio 48274242484).
 
-### C2.3b — match e riferimenti host (candidato)
+### C2.3b — match e riferimenti host (verificato)
 
 Quattro nuove forme senza payload Type Haxe: AstMatch, AstHostRef, AstHostCall, AstHostSection. 24 costruttori Mira per 23/27 forme Haxe. Match conserva input e coppie tag/handler ordinate, non è ancora checked. Nuovo parse bodies:with host: con liste dei nomi per la sola risoluzione; nessuna concessione di extern, accesso a callable runtime o nuova authority. Provider, contratti, fold e rewrite Mira; bridge Haxe limitato ad ABI e costruzione HostEnvironment, da migrare in C6 o generare prima. Fixture JS/PHP e parser JS, controlli negativi, CI da verificare. Restano OptionalFieldGet, Validate, ValidateResult e Variant: richiedono un modello Type fedele, non una stringa sostitutiva. Origini per nodo e identità ancora mancanti, nessun pass di produzione.
+
+C2.3b verificato 5/5 su 8aa4577 (Studio 48275822495).
+
+### C2.3c.1 — algebra costruttiva Compiler Type (candidato)
+
+19 costruttori Mira per 18/19 alternative Type Haxe (RecordType diviso aperto/chiuso). Riferimenti a somme finite con chiave dichiarativa esplicita e argomenti; futuro registro deve preservare identità e condivisione delle dichiarazioni Haxe, non inferirle dal nome. Intervalli con estremi espliciti, scelte testuali, strutture e firme. GrammarMachine non ancora rappresentata; nessuna validazione semantica, proiezione reale o inferenza. Children e fold preorder Mira, fixture JS/PHP e negativi, nessun nuovo Haxe. CI da verificare. Prossimo passo: proiezione Type con registro e completamento Expr per i tipi supportati, poi grammatiche e origini.
 
 ### Mira Static guidata dal self-hosting
 

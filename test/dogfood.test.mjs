@@ -432,3 +432,35 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   };
   t.diagnostic(JSON.stringify({scope:'one expression; exploratory ms/call, non-identical legacy and typed projections',legacy:measure(s=>ctx.MiraStudioCompiler.ast(s)),typed:measure(app.parse),rewrite:measure(app.rewrite),emittedBytes:Buffer.byteLength(d.js)}));
 });
+
+test('Compiler Type API: constructible algebra and finite recursive references on JS/PHP', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/compiler-type.mira'),'utf8');
+  const model=readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');
+  const modules=JSON.stringify({'Compiler / Type':model});
+  const name='__miraModule_v_417070202F20726573756C74';
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  for(const out of [js,php]) assert.doesNotMatch(out.output,/__miraHost|MiraStudioCompiler|JSON\.parse/);
+  const actual=JSON.parse(JSON.stringify(runInNewContext(js.output+'\n'+name,{})));
+  const native=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+  assert.equal(native.status,0,native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout),actual);
+  assert.deepEqual(actual.checks,[true,true]);
+  assert.deepEqual(actual.counts,[1,1,1,1,1,2,2,4,6,2,2,2,2,2,3,4,2,3,3]);
+  assert.deepEqual(actual.recursiveTrace,[3,0,0,1,1,0]);
+  assert.deepEqual(actual.referenceTrace,[1,0]);
+  assert.deepEqual(actual.samples[9],{tag:'CtSumReference',value:{name:'Tree',declaration:'tree',arguments:[{tag:'CtVariable',value:-1}]}});
+  assert.deepEqual(actual.samples[10].value.range,{low:{tag:'FiniteBound',value:0},high:{tag:'AboveAll'},lowClosed:true,highClosed:false});
+  assert.deepEqual(actual.unbounded,{low:{tag:'BelowAll'},high:{tag:'AboveAll'},lowClosed:false,highClosed:false});
+  for(const extra of [
+    'bad = CtList: 1;',
+    'bad = CtSumReference: {name:"Tree",declaration:"tree",arguments:["Text"]};',
+    'bad = CtOpenRecord: {fields:[],tail:1};',
+    'bad = match: variable {ctVariable: {id | id}};'
+  ]) {
+    const invalid=bridge.compile(source+'\n'+extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok,false,extra);
+  }
+});

@@ -1,4 +1,4 @@
-# Mira Compiler API — C1.1/C2.1/C2.2/C2.3a verificati, C2.3b candidato
+# Mira Compiler API — fino a C2.3b verificato, C2.3c.1 candidato
 
 Contratti sorgente Mira, provider sostituibile, un consumer reale in `examples/compiler-api/App.mira`. Si riusa il lexer Haxe effettivo, non una seconda implementazione. Nessuna nuova sintassi.
 
@@ -51,10 +51,21 @@ Otto alternative aggiuntive, per un totale di 20 costruttori Mira (19 alternativ
 
 Fixture Mira estesa su JS/PHP: costruttori, identità, conteggio, ordine, rewrite; harness verifica corpi prodotti dal parser reale, record, binding, accessor, sezioni e placeholder, e mantiene il rifiuto atomico delle forme non supportate (Validate, incluse forme annidate). Nessuna nuova sintassi o cambiamento del type checker. CI da verificare. Restano 8 alternative Haxe non rappresentate: HostRef, HostCall, HostSection, OptionalFieldGet, Validate, ValidateResult, Variant e Match. Origini per nodo, binding e tipi sono ancora da aggiungere. Nessun write-back nella pipeline e nessuna garanzia che un AST costruito manualmente sia valido.
 
-## C2.3b — match e riferimenti host (candidato)
+## C2.3b — match e riferimenti host (verificato)
 
 C2.3a verificato 5/5 sulla revisione d0d65fe (Studio 48274242484). Il modello candidato aggiunge AstMatch, AstHostRef, AstHostCall e AstHostSection: 24 costruttori Mira per 23/27 alternative Expr Haxe. AstMatch conserva l'input e la lista ordinata delle coppie tag/handler, con tag canonici del parser (Some, None, ecc.). Fold visita input e handler nell'ordine strutturale; map e rewrite mantengono tag e selettori. Non è verifica di esaustività, valutazione dei rami o risoluzione di tipi somma.
 
 Il contratto aggiunge `parse bodies:with host:`, con Parser Host Names (record values, callables, selectors, tutti [Text]). Il provider Mira delega al bridge esistente con i soli nomi dichiarati; `parse bodies:` rimane il caso con liste vuote. HostEnvironment valida i nomi; nessun callable runtime, manifest di tipi, resolver di import, permesso extern o esecuzione viene concesso. Si tratta di una descrizione per la risoluzione del sorgente analizzato, non di una capability di esecuzione. Il confine Haxe continua a essere conversione ABI e adattamento di HostEnvironment temporanei (C6 o generazione precedente), senza JSON. Il consumer e la logica di attraversamento/riscrittura sono Mira.
 
 Fixture Mira per tutti i nuovi costruttori su JS/PHP, ordine, identità e conteggio; fixture parser e harness verificano match reale, riscrittura del ramo, HostRef e applicazione di callable, HostCall, HostSection, nomi assenti/invalidi, rifiuto di extern e forme non rappresentabili. Nuova CI da verificare. Restano OptionalFieldGet, Validate, ValidateResult e Variant, che contengono valori Type Haxe: non sostituirli con stringhe o descrizioni perdendo informazione. Prossimo incremento: modello tipizzato di Type, con riferimenti nominali finiti, poi completamento di Expr e origini. Non ancora pass bidirezionali o AST semanticamente completo.
+
+## C2.3c.1 — Compiler Type, algebra costruttiva (candidato)
+
+C2.3b verificato 5/5 su 8aa4577 (Studio 48275822495). Il nuovo modulo `Compiler / Type` è un modello costruttivo Mira, non ancora una proiezione dei valori Type reali. 19 costruttori rappresentano le 18 forme non grammaticali di Type.hx; RecordType distingue coda chiusa e aperta. GrammarRefinedType resta escluso: occorre rappresentare GrammarMachine senza perdita. Il modello non introduce un secondo checker.
+
+- Tipi scalari, variabili con ID intero, nominali con nome e base, parametrici, opachi, liste, funzioni, record chiusi/aperti/opzionali e requisiti strutturali.
+- Somme con nome, chiave dichiarativa, argomenti, tag nullari e payload separati. Il riferimento nominale conserva nome, chiave e argomenti senza espandere il template. Le chiavi sono relative a un futuro contesto di dichiarazioni; nessun resolver di tali chiavi esiste ancora, e un valore costruito manualmente non prova identità o validità. La futura proiezione deve mantenere la condivisione delle mappe Haxe e un registro esplicito, non derivare l'identità dal solo nome.
+- Refinement numerici e di cardinalità con estremi finiti o infiniti rappresentati da un tipo somma, apertura/chiusura esplicita; scelte testuali come lista. Non si validano ancora finitezza, normalizzazione, unicità dei campi/tag, compatibilità, range o vincoli.
+- `type children:` espone figli strutturali in ordine definito: base prima degli argomenti, parametri prima del risultato, campi prima della coda, obbligatori prima degli opzionali. Per la somma argomenti prima dei payload; nessuna espansione implicita dei riferimenti. `fold type:with:from:` è un fold generico preorder in Mira. Non è un algoritmo di inferenza/unificazione.
+
+Fixture `test/fixtures/compiler-type.mira` costruisce tutti i 19 costruttori e i tre estremi, verifica conteggi e attraversamento finito; runner confronta JS/PHP, struttura indipendente e rifiuto di payload errati/match incompleti. Nessun nuovo Haxe, extern o runtime. CI da verificare. Prossimo incremento: proiettare i Type reali con contesto/registro nominale, completare i quattro Expr rimasti per il sottoinsieme supportato, poi GrammarMachine, origini e identità. Nessun pass di produzione.
