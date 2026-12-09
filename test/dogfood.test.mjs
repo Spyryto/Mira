@@ -377,7 +377,9 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.deepEqual(plain(app.roundTrip(roundTree)),{tag:'Ok',value:snapshot});
   assert.deepEqual(roundTree,snapshot);
   assert.deepEqual(plain(app.roundTrip({tag:'AstSequence',value:[]})),{tag:'Ok',value:{tag:'AstSequence',value:[]}});
-  const realClosed=plain(app.parse('result = if true then [2.50, 3] else [4];')).value[0].body;
+  const closedParsed=plain(app.parse('result = if (true) then [2.50, 3] else [4];'));
+  assert.equal(closedParsed.tag,'Ok',JSON.stringify(closedParsed));
+  const realClosed=closedParsed.value[0].body;
   assert.deepEqual(plain(app.roundTrip(realClosed)),{tag:'Ok',value:realClosed});
   const rawRoundTrip=ctx.MiraStudioCompiler.roundTripExpression;
   let inverseCalls=0;
