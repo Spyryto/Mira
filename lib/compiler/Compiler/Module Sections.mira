@@ -1,0 +1,125 @@
+module Compiler / Module Sections;
+
+interface
+Section Reference := {name: Text, origin: Compiler Token};
+Module Sections Read := {references: [Section Reference], signatures: [[Compiler Token]],
+  typeTokens: [Compiler Token], imports: [Compiler Token], bodyOffset: Integer, isAbstract: Boolean};
+read module sections: from: standalone: allow missing implementation: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Interface Item { Interface Item; Interface Item Read; read interface item: from: after import: ; };
+import Data / Outcome { Ok: ; Err: ; };
+import Services / Text { join text: with: ; };
+
+Section Scan := {position: Integer, next: Integer, pending: Text, importing: Boolean,
+  done: Boolean, ended: Boolean, sections: Module Sections Read, issues: [Parser Diagnostic]};
+
+section index: index (Integer) -> Integer = index + 1;
+
+section keyword: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Word") AND ((token ~ value) == value);
+
+invalid section stream (Parser Diagnostic) = {code: "invalid_token_stream", message: "Module sections require an interface token and a complete token stream", locations: []};
+
+section issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+reject section: state (Section Scan), issue: issue (Parser Diagnostic) -> Section Scan =
+  update: state, with: {issues: [issue]};
+
+append section tokens: items ([Compiler Token]), to: output ([Compiler Token]) -> [Compiler Token] =
+  fold: items, with: {acc ([Compiler Token]), token (Compiler Token) | append: token, to: acc}, from: output;
+
+# A semicolon is copied when the outer scan reaches the original token,
+# not manufactured or inferred from the declaration.
+append directive: state (Section Scan), tokens: tokens ([Compiler Token]), importing: importing (Boolean) -> Section Scan =
+  update: state, with: {pending: "import", importing: importing,
+    sections: (update: (state ~ sections), with: {imports: (append section tokens: tokens, to: (state ~ sections ~ imports))})};
+
+record section item: state (Section Scan), item: item (Interface Item Read) -> Section Scan =
+  () >> {|
+    advanced = update: state, with: {next: item ~ next, pending: ""};
+    sections = advanced ~ sections;
+    match: (item ~ entry) {
+      interfaceImport: {tokens | append directive: advanced, tokens: tokens, importing: true},
+      interfaceForward: {tokens | append directive: advanced, tokens: tokens, importing: (advanced ~ importing)},
+      interfaceType: {tokens | update: advanced, with: {pending: "type",
+        sections: (update: sections, with: {typeTokens: (append section tokens: tokens, to: (sections ~ typeTokens))})}},
+      interfaceSignature: {tokens | update: advanced, with: {
+        sections: (update: sections, with: {signatures: (append: tokens, to: (sections ~ signatures))})}},
+      interfaceReference: {reference |
+        if (any: (sections ~ references), satisfies: {entry | (entry ~ name) == (reference ~ name)})
+        then (reject section: advanced, issue: (section issue: (join text: ["Duplicate interface export ", reference ~ name], with: ""), at: (reference ~ origin)))
+        else (update: advanced, with: {
+          sections: (update: sections, with: {references: (append: reference, to: (sections ~ references))})})}
+    }
+  };
+
+finish section at: state (Section Scan), offset: offset (Integer), abstract: abstract (Boolean) -> Section Scan =
+  update: state, with: {done: true, sections: (update: (state ~ sections), with: {bodyOffset: offset, isAbstract: abstract})};
+
+append section end: state (Section Scan), token: token (Compiler Token) -> Section Scan =
+  update: state, with: {ended: true,
+    sections: (update: (state ~ sections), with: {typeTokens: (append: token, to: (state ~ sections ~ typeTokens))})};
+
+section terminator: state (Section Scan), token: token (Compiler Token) -> Section Scan =
+  if ((state ~ pending) == "type")
+  then (update: state, with: {sections: (update: (state ~ sections), with: {typeTokens: (append: token, to: (state ~ sections ~ typeTokens))})})
+  else (if ((state ~ pending) == "import")
+    then (update: state, with: {sections: (update: (state ~ sections), with: {imports: (append: token, to: (state ~ sections ~ imports))})})
+    else state);
+
+scan section item: state (Section Scan), token: token (Compiler Token), tokens: tokens ([Compiler Token]), standalone: standalone (Boolean), allow missing implementation: missing (Boolean) -> Section Scan =
+  if ((token ~ kind) == "End")
+  then (if (standalone OR missing)
+    then (append section end: (finish section at: state, offset: (state ~ position), abstract: true), token: token)
+    else (reject section: state, issue: (section issue: "Expected implementation section", at: token)))
+  else (if (section keyword: token, value: "implementation")
+    then (if (standalone)
+      then (reject section: state, issue: (section issue: "Independent contract cannot contain implementation", at: token))
+      else (finish section at: state, offset: (section index: (state ~ position)), abstract: false))
+    else (if (section keyword: token, value: "interface")
+      then (reject section: state, issue: (section issue: "Duplicate interface section", at: token))
+      else (match: (read interface item: tokens, from: (state ~ position), after import: (state ~ importing)) {
+        ok: {item | record section item: state, item: item},
+        err: {issue | reject section: state, issue: issue}
+      })));
+
+advance section: state (Section Scan), token: token (Compiler Token), tokens: tokens ([Compiler Token]), from: start (Integer), standalone: standalone (Boolean), allow missing implementation: missing (Boolean) -> Section Scan =
+  if (((length of: (state ~ issues)) > 0) OR (state ~ ended))
+  then state
+  else (() >> {|
+    position = state ~ position;
+    advanced = if (state ~ done)
+      then (if ((token ~ kind) == "End") then (append section end: state, token: token) else state)
+      else (if (position < start)
+        then state
+        else (if (position == start)
+          then (if (section keyword: token, value: "interface") then state else (reject section: state, issue: invalid section stream))
+          else (if (position < (state ~ next))
+            then (if ((section index: position) == (state ~ next)) then (section terminator: state, token: token) else state)
+            else (scan section item: state, token: token, tokens: tokens, standalone: standalone, allow missing implementation: missing))));
+    update: advanced, with: {position: (section index: position)}
+  });
+
+finish section scan: state (Section Scan) -> Result (Module Sections Read, Parser Diagnostic) =
+  if ((state ~ done) AND (state ~ ended))
+  then (Ok: (state ~ sections))
+  else (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: invalid section stream));
+
+read module sections: tokens ([Compiler Token]), from: start (Integer), standalone: standalone (Boolean), allow missing implementation: missing (Boolean) -> Result (Module Sections Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start < (length of: tokens)))
+  then (() >> {|
+    zero (Integer) = 0;
+    sections (Module Sections Read) = {references: [], signatures: [], typeTokens: [], imports: [], bodyOffset: zero, isAbstract: false};
+    initial (Section Scan) = {position: zero, next: (section index: start), pending: "", importing: false, done: false, ended: false, sections: sections, issues: []};
+    state = fold: tokens, with: {acc (Section Scan), token (Compiler Token) |
+      advance section: acc, token: token, tokens: tokens, from: start, standalone: standalone, allow missing implementation: missing}, from: initial;
+    finish section scan: state
+  })
+  else (Err: invalid section stream);
