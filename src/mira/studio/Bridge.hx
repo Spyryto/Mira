@@ -24,7 +24,9 @@ class Bridge {
             ast: ast,
             parseBodies: parseBodies,
             roundTripExpression: roundTripExpression,
+            #if !mira_historical_baseline
             compileClosedExpression: compileClosedExpression,
+            #end
             usages: usages,
             trace: trace,
             exploreModules: exploreModules,
@@ -272,6 +274,7 @@ class Bridge {
         }
     }
 
+    #if !mira_historical_baseline
     // Only the closed subset, under an empty host environment. The synthetic
     // declaration is required by the existing checker, but has no source span.
     public static function compileClosedExpression(root:Dynamic,targetName:String):Dynamic {
@@ -293,6 +296,8 @@ class Bridge {
             return {output:"",errors:[{code:d.code,message:d.message,locations:[]}]};
         }
     }
+
+    #end
 
     static function astValue(tag:String,value:Dynamic):Dynamic return {tag:tag,value:value};
 
