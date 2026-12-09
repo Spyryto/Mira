@@ -967,7 +967,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=['header','reference','importName','syntax'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=['header','reference','importName','syntax','classifyContract'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -1413,6 +1413,51 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   const unfinishedHeader=tokensOf('Box (T').slice(0,-1);
   const openingToken=unfinishedHeader[1];
   assert.deepEqual(read(unfinishedHeader,[],'typeHeader'),{tag:'Err',value:{code:'source_error',message:'Expected closing ) in type declaration',locations:[{line:openingToken.line,column:openingToken.column,endLine:openingToken.endLine,endColumn:openingToken.endColumn}]}});
+  // C4/C6.7b2: contextual classification, with independent expected projections.
+  for(const [items,headers,kept] of [
+    ['Storage; version (Number);',[['Storage',0]],[0]],
+    ['Box (T); result (Box (Number));',[['Box',1]],[1]],
+    ['Long Box (item type); result (Long Box (Number));',[['Long Box',1]],[1]],
+    ['Pair (T, U); result (Pair (Number, Text));',[['Pair',2]],[1]],
+    ['Box (T); Envelope (U) :: {item: Box (U)};',[['Box',1]],[]],
+    ['Box (T); Envelope (U) := [Box (U)];',[['Box',1]],[]],
+    ['Box (T); result (Long Box (Number));',[],[0,1]],
+    ['Box (T); Box (T): :: (T) -> T;',[],[0,1]],
+    ['Box (T);',[],[0]],
+    ['Box (Number); result (Box (Text));',[],[0,1]],
+    ['Known; Box (Known); result (Box (Number));',[['Known',0]],[0,1]],
+    ['Known :: Number; Box (Known); result (Box (Number));',[],[0,1]],
+    ['Box (T, T); result (Box (Number, Text));',[],[0,1]],
+    ['Box (T); wrap (T): :: (T) -> Box (T);',[['Box',1]],[1]],
+    ['Box (T); Box (T); result (Box (Number));',[['Box',1],['Box',1]],[2]]
+  ]){
+    const tokens=tokensOf('module A / B; interface '+items);
+    const parsed=read(tokens,'A / B','contract');
+    assert.equal(parsed.tag,'Ok',items);
+    const sections=parsed.value;
+    const actual=read(sections,0,'classifyContract');
+    assert.equal(actual.tag,'Ok',items);
+    assert.deepEqual(actual.value.headers.map(({name,arity})=>[name,arity]),headers,items);
+    assert.deepEqual(actual.value.signatures,kept.map(i=>sections.signatures[i]),items);
+    const origins=[...sections.references.map(r=>r.origin),...sections.signatures.filter((s,i)=>!kept.includes(i)).map(s=>s[0])];
+    assert.deepEqual(actual.value.headers.map(h=>h.origin),origins,items);
+  }
+  // Real bootstrap elaboration accepts a generic abstract type used in a
+  // public signature, then checks the implementing module's representation.
+  const abstractBox='module A / B; interface Box (T); box (T): :: (T) -> Box (T); item (T): :: (Box (T)) -> T;';
+  const boxImplementation='module Box Provider; implements A / B; implementation Box (U) :: {item: U}; box: x = {item: x}; item: b = b ~ item;';
+  const boxCompiled=bridge.compile(boxImplementation,'js','{}',false,JSON.stringify({'A / B':abstractBox}),true,false);
+  assert.equal(boxCompiled.ok,true,boxCompiled.message);
+  // A malformed explicit nominal header is not a speculative candidate:
+  // its diagnostic propagates during bootstrap typeHeaders collection.
+  const invalidNominal='module A / B; interface Broken (T, T) :: {item: T}; result (Number);';
+  const nominalExpected=bridge.compile(contractConsumer,'js','{}',false,JSON.stringify({'A / B':invalidNominal}),true,false);
+  assert.equal(nominalExpected.ok,false);
+  {
+    const {code,message,line,column,endLine,endColumn}=nominalExpected.diagnostic;
+    const sections=read(tokensOf(invalidNominal),'A / B','contract').value;
+    assert.deepEqual(read(sections,0,'classifyContract'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
