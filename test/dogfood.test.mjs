@@ -954,6 +954,61 @@ test('Compiler API C3.2: Mira boolean constant folding, parity and exploratory c
   }
 });
 
+test('Compiler API C3.3: consecutive pass phase measurements with same policy and output', async t => {
+  const {loadProject, buildProject}=await import('../scripts/project.mjs');
+  const d=buildProject(bridge,loadProject(resolve(root,'examples/compiler-ast-api/mira.project.json')));
+  // Supply Node's monotonic high-resolution clock to the bootstrap VM.
+  const ctx={performance};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app=runInNewContext(d.js+'\n__miraModule_v_417070202F20726573756C74',ctx);
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  const names=['collect','scopes','expressions','passDeclaration','passProjection','passNativeGuard',
+    'passAdmissionInput','passTransform','passAdmissionOutput','passCallbackReturn','passReconstruction','checking','emission'];
+  const checkProfile=report=>{
+    assert.deepEqual(report.phases.map(p=>p.phase),names);
+    assert.ok(Number.isFinite(report.totalMs)&&report.totalMs>=0);
+    for(const p of report.phases)assert.ok(Number.isFinite(p.ms)&&p.ms>=0,p.phase);
+    assert.ok(Math.abs(report.phases.reduce((sum,p)=>sum+p.ms,0)-report.totalMs)<1e-6);
+  };
+  const measure=(source,target,fold)=>{
+    const actual=plain((fold?app.profileBooleanPass:app.profileIdentityPass)(source,target));
+    assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+    checkProfile(actual.value.profile);
+    return actual.value;
+  };
+  const median=values=>values.slice().sort((a,b)=>a-b)[Math.floor(values.length/2)];
+  for(const target of ['js','php']){
+    for(const source of ['result (Boolean) = true AND false;','result = 2 + 3;']){
+      for(const fold of [false,true]){
+        const profiled=measure(source,target,fold);
+        const unprofiled=plain((fold?app.compileBooleanPass:app.compileIdentityPass)(source,target));
+        assert.deepEqual(unprofiled,{tag:'Ok',value:profiled.output});
+      }
+    }
+    assert.equal(plain(app.profileBooleanPass('result = false AND 2;',target)).tag,'Err');
+    assert.equal(plain(app.profileBooleanPass('result = {x | x};',target)).tag,'Err');
+    // Multiple sizes, warm-up, paired order rotation, no timing threshold.
+    for(const count of [16,128,512]){
+      const source='result = ['+Array(count).fill('((true AND false) OR (false OR true))').join(', ')+'];';
+      const modes=['identity','folded'];
+      const samples={identity:[],folded:[]};
+      for(const mode of modes)for(let i=0;i<5;i++)measure(source,target,mode==='folded');
+      for(let round=0;round<11;round++)for(let i=0;i<2;i++){
+        const mode=modes[(round+i)%2];
+        samples[mode].push(measure(source,target,mode==='folded').profile);
+      }
+      for(const mode of modes){
+        const reports=samples[mode];
+        const perPhase=Object.fromEntries(names.map((name,i)=>[name,median(reports.map(r=>r.phases[i].ms))]));
+        const passTotal=median(reports.map(r=>r.phases.filter(p=>p.phase.startsWith('pass')).reduce((a,p)=>a+p.ms,0)));
+        t.diagnostic(JSON.stringify({scope:'C3.3 internal consecutive compile phase medians, 11 samples, compile only',
+          target,mode,originalNodes:1+7*count,outputNodes:mode==='folded'?1+count:1+7*count,
+          medianTotalMs:median(reports.map(r=>r.totalMs)),medianPassMs:passTotal,medianPhaseMs:perPhase}));
+      }
+    }
+  }
+});
+
 test('Compiler Type API: constructible algebra and finite recursive references on JS/PHP', () => {
   const source=readFileSync(resolve(root,'test/fixtures/compiler-type.mira'),'utf8');
   const model=readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');

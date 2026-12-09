@@ -300,14 +300,19 @@ class Bridge {
 
     // Deliberately narrow trusted pass entry: one flat value declaration,
     // a closed expression, no module resolver or host capabilities.
-    public static function compileWithClosedPass(source:String,targetName:String,transform:Dynamic->Array<Dynamic>):Dynamic {
+    public static function compileWithClosedPass(source:String,targetName:String,transform:(Dynamic,String->Bool)->Array<Dynamic>,?withProfile:Bool = false):Dynamic {
+        final profile = withProfile ? new mira.CompileProfile() : null;
+        final mark = function(phase:String):Bool {
+            if (profile != null) profile.mark(phase);
+            return true;
+        };
         try {
             final target:Target = switch (targetName) {
                 case "js": JavaScript;
                 case "php": Php;
                 default: throw new MiraError("Unknown target: " + targetName,null,"unsupported_target");
             };
-            final output = Compiler.transpileChecked(source,target,HostEnvironment.empty(),null,null,null,false,null,null,null,
+            final output = Compiler.transpileChecked(source,target,HostEnvironment.empty(),null,null,null,false,null,null,profile,
                 function(definitions,origins) {
                     if (definitions.length != 1)
                         throw new MiraError("Closed pass requires exactly one value declaration",null,"unsupported_ast");
@@ -315,12 +320,16 @@ class Bridge {
                     if (d.modulePath != null || d.isStatement || d.isFunction() || d.isExtern() || d.body == null
                         || d.scalarValue != null || d.isAbstractContract || d.guiPrimitive || d.nameTokens.length == 0)
                         throw new MiraError("Closed pass requires an ordinary flat value declaration",d.origin,"unsupported_ast");
+                    if (profile != null) profile.mark("passDeclaration");
                     final projected = projectExpression(d.body,origins,d.origin,new TypeProjection(),
                         [],0,[],[],new haxe.ds.ObjectMap<Dynamic,Int>(),[]);
+                    if (profile != null) profile.mark("passProjection");
                     // Guard the native entry too: no dropping binding or Type
                     // metadata even if a trusted callback bypasses Mira policy.
                     ExpressionImport.restore(projected);
-                    final replacements = transform(projected);
+                    if (profile != null) profile.mark("passNativeGuard");
+                    final replacements = transform(projected,mark);
+                    if (profile != null) profile.mark("passCallbackReturn");
                     if (replacements == null || replacements.length != 1)
                         throw new MiraError("Pass rejected expression outside the closed subset",d.origin,"unsupported_ast");
                     if (replacements[0] != projected) {
@@ -328,11 +337,12 @@ class Bridge {
                         // are not attributed to newly constructed expressions.
                         d.body = ExpressionImport.restore(replacements[0],true);
                     }
+                    if (profile != null) profile.mark("passReconstruction");
                 });
-            return {output:output,errors:[]};
+            return {output:output,errors:[],profile:profile == null ? {totalMs:0.0,phases:[]} : profile.report()};
         } catch (error:MiraError) {
             final d = error.diagnostic;
-            return {output:"",errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
+            return {output:"",profile:{totalMs:0.0,phases:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
                 [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
         }
     }

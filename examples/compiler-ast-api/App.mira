@@ -2,7 +2,7 @@ module App;
 interface
 result;
 import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
-import Compiler / Round Trip { round trip expression: ; compile closed expression: for: ; compile with pass: for: transform: ; };
+import Compiler / Round Trip { round trip expression: ; compile closed expression: for: ; compile with pass: for: transform: ; profile pass: for: transform: ; Profiled Compilation; };
 import Compiler / Boolean Folding { fold boolean constants: ; };
 import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; Parsed Projection; Lexical Binding; references to binding: in: ; };
 import Compiler / Expression {
@@ -108,7 +108,15 @@ compile boolean pass: source (Text), for: target (Text) -> Result (Text, Parser 
 compile identity pass: source (Text), for: target (Text) -> Result (Text, Parser Diagnostic) =
   compile with pass: source, for: target, transform: {root (Compiler Expression) | root};
 
+profile boolean pass: source (Text), for: target (Text) -> Result (Profiled Compilation, Parser Diagnostic) =
+  profile pass: source, for: target, transform: (fold boolean constants: _);
+
+profile identity pass: source (Text), for: target (Text) -> Result (Profiled Compilation, Parser Diagnostic) =
+  profile pass: source, for: target, transform: {root (Compiler Expression) | root};
+
 result = {
+  profileBooleanPass: {source (Text), target (Text) | profile boolean pass: source, for: target},
+  profileIdentityPass: {source (Text), target (Text) | profile identity pass: source, for: target},
   foldBooleans: {root (Compiler Expression) | fold boolean constants: root},
   compileBooleanPass: {source (Text), target (Text) | compile boolean pass: source, for: target},
   compileIdentityPass: {source (Text), target (Text) | compile identity pass: source, for: target},

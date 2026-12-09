@@ -1,4 +1,4 @@
-# Mira Compiler API — fino a C3.1 verificato, C3.2 candidato
+# Mira Compiler API — fino a C3.2 verificato, C3.3 candidato
 
 Contratti sorgente Mira, provider sostituibile, un consumer reale in `examples/compiler-api/App.mira`. Si riusa il lexer Haxe effettivo, non una seconda implementazione. Nessuna nuova sintassi.
 
@@ -150,7 +150,7 @@ La policy Mira verifica sottoinsieme pre/post; l'ABI Haxe temporanea ricostruisc
 
 Il demo compilePassRewrite esegue il rewrite Mira nella pipeline vera e produce 23 anziché 22. Test candidati: output identico al percorso ordinario per callback identità, parità esatta JS/PHP con sorgente riscritto, annotazione originale preservata, correzione di un tipo prima del checker, rifiuto di un nuovo corpo incompatibile, errori di parsing prima del callback, limiti strutturali, lessici non validi, target ignoti, nessun effetto sulla compilazione ordinaria. CI da verificare. Confine Haxe e runner JS restano debito temporaneo; nessuna trasformazione attiva di default, nessun pass di produzione migrato. Prossimi incrementi: metadati/provenienza espliciti per sostituzioni e primo pass semanticamente conservativo con misura di costo; ampliare il sottoinsieme solo con invarianti e test.
 
-## C3.2 — Boolean Constant Folding in Mira (candidato)
+## C3.2 — Boolean Constant Folding in Mira (verificato)
 
 C3.1 verificato 5/5 su de11bec (Studio 48336157324). Nuovo modulo puro Compiler / Boolean Folding: fold boolean constants: applica il rewrite postorder esistente. Solo AstBinary AND/OR con entrambi gli operandi AstBoolean diventano un AstBoolean; la regola si applica anche a risultati letterali prodotti dai figli. Tutte le altre forme e metadati vengono conservati strutturalmente dal toolkit. Non si valuta codice, non si applicano false AND x o true OR x a operandi non letterali, non si elimina un ramo condizionale non ancora verificato. Il pass pre-check conserva il valore e il tipo Boolean delle sole sottoespressioni ammesse, non pretende di preservare ogni diagnostica o la provenienza delle occorrenze. L'ABI C3.1 rimane limitata a una dichiarazione di valore con corpo chiuso. Non attivo di default.
 
@@ -170,3 +170,15 @@ Run Studio 48341690682, commit a696178, job verify-static 148437595939: il test 
 | PHP | 897 / 129 | 2.097 | 2.676 | 2.729 | 4908 | 812 |
 
 Misure esplorative compile-only di un singolo run, inclusi overhead del runner e provider; il target PHP è emesso dal medesimo compilatore bootstrap JS, non un compilatore in esecuzione PHP. Per 897 nodi il percorso identità costa circa 28% in più dell'ordinario, mentre il folding circa 30–34% in più, con riduzione del codice emesso di circa 83%. Per 113 nodi il risultato temporale inverso segnala variabilità e non dimostra uno speedup generalizzabile. Il prossimo esperimento dovrebbe separare le fasi di proiezione, controllo di ammissibilità, rewrite e ricostruzione e ridurre le allocazioni temporanee; non introdurre un secondo algoritmo. Nuova CI da verificare.
+
+### Conferma C3.2
+
+CI 5/5 verde su 8cba4d5, Studio 48350041438, verify-static 148467732009. Per 897 nodi: JS ordinario/identità/folding 2.158/2.699/2.879 ms; PHP 2.139/2.685/2.712 ms. Byte invariati rispetto al primo run. Il costo identità è circa 25% in più del percorso ordinario in questo campione. Non si può attribuire la differenza alla sola conversione: servono intervalli interni.
+
+## C3.3 — profiling delle fasi del pass (candidato)
+
+Nuovo contratto Mira profile pass:for:transform:, restituisce Result (Profiled Compilation, Parser Diagnostic), con output e Pass Profile (totalMs, phases: lista di phase/ms). Stessa policy, callback, checker ed emitter del percorso normale. Riusa CompileProfile e il clock del bootstrap; nessuna duplicazione del folding. Il confine Haxe fornisce un marker locale a ogni compilazione, la policy Mira marca gli intervalli prima/dopo la trasformazione. Profiling opt-in; senza profiling nessuna lettura del clock, ma tre chiamate marker no-op aggiuntive per pass riuscito. L'ABI Haxe temporanea e le asserzioni del runner JS restano debito.
+
+Intervalli consecutivi: collect, scopes, expressions (frontend), passDeclaration (verifica dichiarazione e setup), passProjection (proiezione completa con metadati temporanei), passNativeGuard (ricostruzione di guardia dell'input), passAdmissionInput (fold Mira), passTransform (rewrite Mira), passAdmissionOutput (fold Mira e controllo), passCallbackReturn (overhead di ritorno/envelope), passReconstruction (sostituzione/validazione oppure nessuna ricostruzione per identità), checking, emission. Ogni intervallo include il piccolo overhead ai confini; non misurano il numero di allocazioni né il tempo GC in modo separato. Report solo in caso di successo; errori mantengono le diagnostiche. Nessuna modifica ai controlli di ammissibilità, nessuna eliminazione di traversate ancora.
+
+Test: output identico con/senza profiling, ordine delle fasi e somma dei tempi per singolo report, numeri finiti non negativi, rifiuti equivalenti; mediana delle singole fasi, del pass totale e della compilazione per 113/897/3585 nodi, identità e folding, target JS/PHP, 5 warmup e 11 campioni alternati. Il runner fornisce performance al VM; nessuna soglia di velocità e nessuna inferenza sulle allocazioni senza misure ulteriori. Le mediane delle fasi non devono sommarsi alla mediana del totale. Le misure sono del compilatore bootstrap JS, non dell'esecuzione PHP. CI da verificare. Prossimo incremento: scegliere le traversate da fondere o evitare sulla base dei dati e misurare prima/dopo senza indebolire i contratti.

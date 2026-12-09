@@ -155,10 +155,22 @@ document ([Doc Block]) = [
     Paragraph: "Solo una dichiarazione flat di valore, no host o moduli. Identita conserva l'Expr; sostituzione non inventa coordinate. Test di parita e verifica delle annotazioni dopo il pass verificati. Nessuna macro pubblica o migrazione di un pass di produzione."
   ]},
   Section: {id: "compiler-boolean-folding", heading: "Compiler API — C3.2", blocks: [
-    Paragraph: "Primo pass conservativo candidato in Mira puro: AND e OR di due letterali Boolean diventano un letterale, con rewrite postorder. Nessuna eliminazione di operandi o rami non verificati.",
+    Paragraph: "Primo pass conservativo verificato 5/5 su 8cba4d5 in Mira puro: AND e OR di due letterali Boolean diventano un letterale, con rewrite postorder. Nessuna eliminazione di operandi o rami non verificati.",
     Code: "fold boolean constants: root (Compiler Expression) -> Compiler Expression",
     Paragraph: "Fixture pura e test di pipeline JS/PHP, idempotenza, parita runtime e rifiuto di errori di tipo. Nessuna modifica Haxe, attivazione esplicita.",
-    Paragraph: "Benchmark esplorativi nei log dogfood: ordinario, pass identita, folding; mediana compile-only e byte emessi, 16 e 128 espressioni. CI da verificare, nessuna promessa di speedup o soglia temporale."
+    Paragraph: "Benchmark esplorativi verificati nei log dogfood: 897 nodi, JS 2.158/2.699/2.879 ms e PHP 2.139/2.685/2.712 ms (ordinario, identita, folding). Nessuna promessa di speedup o soglia temporale."
+  ]},
+  Section: {id: "compiler-pass-profiling", heading: "Compiler API — C3.3", blocks: [
+    Paragraph: "Profiling candidato con profile pass:for:transform: e report tipizzato. Riusa CompileProfile, stessa policy e stesso rewrite Mira.",
+    FlowBlock: {caption: "Intervalli misurati", steps: [
+      {label: "Proiezione", detail: "Conversione Haxe e metadati temporanei."},
+      {label: "Guardia nativa", detail: "Ricostruzione di controllo dell'input."},
+      {label: "Ammissibilita input", detail: "Policy Mira."},
+      {label: "Transform", detail: "Callback Mira."},
+      {label: "Ammissibilita output", detail: "Policy Mira."},
+      {label: "Ricostruzione", detail: "Conversione inversa o identita."}
+    ], note: "Anche dichiarazione, ritorno callback, frontend, checker ed emissione sono misurati.", source: "lib/compiler/README.md."},
+    Paragraph: "Identita e folding, 113/897/3585 nodi, JS/PHP, mediane per fase. Clock solo in profiling; marker no-op altrimenti. CI da verificare, nessuna misura diretta di allocazioni o GC."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

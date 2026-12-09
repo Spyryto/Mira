@@ -29,21 +29,36 @@ compile closed expression: root, for: target =
   })
   else (Err: {code: "unsupported_ast", message: "Expression is outside the closed structural round-trip subset", locations: []});
 
-# The public callback is a typed Mira function; the private ABI envelope
-# uses one replacement or zero to reject. No source-level macro execution.
-admit pass: root (Compiler Expression), transform: rewrite ((Compiler Expression) -> Compiler Expression) -> [Compiler Expression] =
-  if (closed expression subset: root)
+# Same policy and callback for profiled and normal compilation. The ABI
+# marker returns Boolean because Mira has no Unit; the value is ignored.
+admit pass: root (Compiler Expression), transform: rewrite ((Compiler Expression) -> Compiler Expression), mark: mark ((Text) -> Boolean) -> [Compiler Expression] = () >> {|
+  eligible = closed expression subset: root;
+  "passAdmissionInput" >> mark;
+  if (eligible)
   then (() >> {|
     replacement = root >> rewrite;
-    if (closed expression subset: replacement) then [replacement] else []
+    "passTransform" >> mark;
+    accepted = closed expression subset: replacement;
+    "passAdmissionOutput" >> mark;
+    if (accepted) then [replacement] else []
   })
-  else [];
-
-native compile with pass: source (Text), for: target (Text), transform: rewrite ((Compiler Expression) -> [Compiler Expression]) -> {output: Text, errors: [Parser Diagnostic]} = extern {
-  JS expression: """globalThis.MiraStudioCompiler.compileWithClosedPass(source,target,rewrite)"""
+  else []
 };
 
+native compile with pass: source (Text), for: target (Text), transform: rewrite ((Compiler Expression, (Text) -> Boolean) -> [Compiler Expression]), profile: enabled (Boolean) -> {output: Text, errors: [Parser Diagnostic], profile: Pass Profile} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.compileWithClosedPass(source,target,rewrite,enabled)"""
+};
+
+pass compilation: source (Text), for: target (Text), transform: rewrite ((Compiler Expression) -> Compiler Expression), profile: enabled (Boolean) -> {output: Text, errors: [Parser Diagnostic], profile: Pass Profile} =
+  native compile with pass: source, for: target, transform: {root (Compiler Expression), marker ((Text) -> Boolean) |
+    admit pass: root, transform: rewrite, mark: marker}, profile: enabled;
+
 compile with pass: source, for: target, transform: rewrite = () >> {|
-  batch = native compile with pass: source, for: target, transform: {root (Compiler Expression) | admit pass: root, transform: rewrite};
+  batch = pass compilation: source, for: target, transform: rewrite, profile: false;
   fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ output))
+};
+
+profile pass: source, for: target, transform: rewrite = () >> {|
+  batch = pass compilation: source, for: target, transform: rewrite, profile: true;
+  fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: {output: batch ~ output, profile: batch ~ profile})
 };

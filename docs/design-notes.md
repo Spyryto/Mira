@@ -135,9 +135,15 @@ Hook interno beforeCheck opzionale in transpileChecked. Contratto compile with p
 
 C3.1 verificato 5/5 su de11bec (Studio 48336157324).
 
-### C3.2 — folding booleano conservativo (candidato)
+### C3.2 — folding booleano conservativo (verificato)
 
 Compiler / Boolean Folding in Mira puro, rewrite postorder AND/OR di due letterali Boolean. Non si nascondono errori pre-check con shortcut su operandi non letterali o eliminazione di rami. Callback opt-in C3.1, nessuna modifica Haxe. Fixture e test runtime JS/PHP, output equivalente e negativi; benchmark esplorativi ordinario/identità/folding, due dimensioni, mediana compile-only e byte emessi, senza soglia. CI da verificare. Rimangono provenienza e costo ABI; nessun pass di produzione migrato.
+
+C3.2 verificato 5/5 su 8cba4d5 (Studio 48350041438). Seconda misura conferma circa 25% di overhead identità a 897 nodi.
+
+### C3.3 — profiling delle fasi del pass (candidato)
+
+Contratto profile pass:for:transform: e report tipizzato in Mira. Marker locale alla compilazione riusa CompileProfile, le fasi native e Mira sono misurate lungo la stessa pipeline; clock disattivato nel percorso ordinario, marker no-op nella policy non profilata. Intervalli distinti per dichiarazione, proiezione, guardia nativa, ammissibilità input, trasformazione, ammissibilità output, ritorno callback, ricostruzione, checker ed emissione. Nessuna modifica delle regole o ottimizzazione preventiva. Test di equivalenza output e schema report; benchmark identità/folding su tre dimensioni, due target, CI da verificare. Non attribuire allocazioni/GC ai soli tempi. Vedi lib/compiler/README.md.
 
 ### Mira Static guidata dal self-hosting
 
