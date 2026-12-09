@@ -1619,8 +1619,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       ['Items','Type alias Items requires 1 type arguments',0],
       ['Many','Type alias Many requires 12 type arguments',0],
       ['Tree (Number)','Recursive sum must preserve its type parameters',0],
-      ['['.repeat(33)+'Number'+']'.repeat(33),'Type annotation nesting exceeds 32',33],
-      ['{value: Text}','Record type parsing is not implemented in this candidate',0]
+      ['['.repeat(33)+'Number'+']'.repeat(33),'Type annotation nesting exceeds 32',33]
     ]){
       const tokens=tokensOf(source).slice(0,-1);
       const anchor=tokens[index];
@@ -1651,6 +1650,75 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       'result ([[Number]]) = [[1]];',
       'result ((Number) -> (Text) -> Boolean) = {n | {s | true}};',
       'Items (T) := [T]; result (Items (Number)) = [1];'
+    ]){
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+    }
+  }
+  // C4/C6.8c2: record fields share the recursive core type parser.
+  {
+    const optionalRecord=(required,optional)=>({tag:'CtOptionalRecord',value:{required,optional}});
+    const types=[{name:'T',type:cv(-1)}];
+    const aliases=[{name:'Items',arity:1,body:cl(cv(-1))}];
+    const parseRecord=(source,start=0)=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return read({tokens,fallback:tokens[start]??tokensOf('result')[0],types,aliases},start,'typeExpression');
+    };
+    for(const [source,expected] of [
+      ['{}',cc([])],
+      ['{value: Text}',cc([pair('value',ct)])],
+      ['{name: Text, enabled: Boolean}',cc([pair('name',ct),pair('enabled',cb)])],
+      ['{long field: Number, where: Text}',cc([pair('long field',cn),pair('where',ct)])],
+      ['{"two words": Number, "x-y": Text}',cc([pair('two words',cn),pair('x-y',ct)])],
+      ['{"": Text}',cc([pair('',ct)])],
+      ['{enabled?: Boolean}',optionalRecord([],[pair('enabled',cb)])],
+      ['{flag?: Boolean, value: Text, count?: Number}',optionalRecord([pair('value',ct)],[pair('flag',cb),pair('count',cn)])],
+      ['{"optional field"?: [Text]}',optionalRecord([],[pair('optional field',cl(ct))])],
+      ['{item: {name: Text, enabled?: Boolean}}',cc([pair('item',optionalRecord([pair('name',ct)],[pair('enabled',cb)]))])],
+      ['[{value: T}]',cl(cc([pair('value',cv(-1))]))],
+      ['({value: Number}) -> {items: Items (Text)}',cf([cc([pair('value',cn)])],cc([pair('items',cl(ct))]))],
+      ['{callback: (Number) -> {value: Text}}',cc([pair('callback',cf([cn],cc([pair('value',ct)])))])],
+      ['{x: '.repeat(32)+'Text'+'}'.repeat(32),Array.from({length:32}).reduce(x=>cc([pair('x',x)]),ct)]
+    ]){
+      assert.deepEqual(parseRecord(source),{tag:'Ok',value:{type:expected,next:tokensOf(source).length-1}},source);
+    }
+    assert.deepEqual(parseRecord('prefix : {value: Text} where _',2),{tag:'Ok',value:{type:cc([pair('value',ct)]),next:7}});
+    for(const [source,message,index] of [
+      ['{','Expected record type field',0],
+      ['{42: Number}','Expected record type field',1],
+      ['{x Number}','Expected : in type annotation',3],
+      ['{x?:}','Expected a type annotation',4],
+      ['{x: Text,}','Expected record type field',5],
+      ['{x: Text','Expected , in type annotation',0],
+      ['{x: [Number] y: Text}','Expected , in type annotation',6],
+      ['{x: Number, x?: Text}','Duplicate type field x',5],
+      ['{x?: Number, "x": Text}','Duplicate type field x',6],
+      ['{x?: Number, x?: Text}','Duplicate type field x',6],
+      ['{long field: Number, "long field": Text}','Duplicate type field long field',6],
+      ['{x: '.repeat(33)+'Text'+'}'.repeat(33),'Type annotation nesting exceeds 32',99]
+    ]){
+      const tokens=tokensOf(source).slice(0,-1);
+      const {line,column,endLine,endColumn}=tokens[index];
+      assert.deepEqual(parseRecord(source),{tag:'Err',value:{code:'source_error',message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+    for(const annotation of [
+      '{42: Number}', '{x Number}', '{x?:}', '{x: Text,}',
+      '{x: [Number] y: Text}', '{x: Number, x?: Text}',
+      '{x?: Number, "x": Text}', '{x?: Number, x?: Text}',
+      '{long field: Number, "long field": Text}',
+      '{x: '.repeat(33)+'Text'+'}'.repeat(33)
+    ]){
+      const source='result ('+annotation+') = 1;';
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,annotation);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      const slice=tokensOf(source).slice(2,-5);
+      assert.deepEqual(read({tokens:slice,fallback:slice[0],types,aliases},0,'typeExpression'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},annotation);
+    }
+    for(const source of [
+      'result ({name: Text, enabled: Boolean}) = {name: "Mira", enabled: true};',
+      'result ({name: Text, enabled?: Boolean}) = {name: "Mira"};',
+      'Items (T) := [T]; result ({items: Items (Number)}) = {items: [1]};'
     ]){
       const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
       assert.equal(compiled.ok,true,compiled.message);
