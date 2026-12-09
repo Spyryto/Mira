@@ -14,9 +14,10 @@ import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Type Header { read type header: known names: ; };
 import Compiler / Contract Classification { classify contract sections: ; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; read named annotation: from: fallback: types: aliases: ; };
-import Compiler / Type { Compiler Type; };
+import Compiler / Type { Compiler Type; Compiler Interval; };
 import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply type template: arguments: ; instantiate type alias: arguments: ; };
 import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
+import Compiler / Numeric Interval { any numeric interval; integer numeric interval; list cardinality interval; interval comparison: value: ; intersect intervals: and: ; empty interval: ; interval contains: value: ; interval implies: required: ; interval proof: required: ; equal intervals: and: ; integer hull: ; integer representation: ; numeric interval of: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -37,4 +38,10 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   substituteType: {root (Compiler Type), slots ([Type Slot]) | substitute type: root, slots: slots},
   applyTemplate: {root (Compiler Type), arguments ([Compiler Type]) | apply type template: root, arguments: arguments},
   instantiateAlias: {root (Compiler Type), arguments ([Compiler Type]) | instantiate type alias: root, arguments: arguments},
-  typeExpression: {env (Type Read Environment), start (Integer) | read type expression: env, from: start}};
+  typeExpression: {env (Type Read Environment), start (Integer) | read type expression: env, from: start},
+  intervalDomains: {| {any: any numeric interval, integers: integer numeric interval, cardinality: list cardinality interval}},
+  intervalComparison: {op (Text), value (Number) | interval comparison: op, value: value},
+  intervalFacts: {left (Compiler Interval), right (Compiler Interval) | {intersection: (intersect intervals: left, and: right), empty: (empty interval: left), implies: (interval implies: left, required: right), equal: (equal intervals: left, and: right), proof: (interval proof: left, required: right)}},
+  intervalContains: {range (Compiler Interval), value (Number) | interval contains: range, value: value},
+  integerHull: {range (Compiler Interval) | integer hull: range},
+  numericType: {root (Compiler Type) | {integer: (integer representation: root), range: (numeric interval of: root)}}};
