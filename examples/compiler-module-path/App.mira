@@ -16,6 +16,7 @@ import Compiler / Contract Classification { classify contract sections: ; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; read named annotation: from: fallback: types: aliases: ; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply type template: arguments: ; instantiate type alias: arguments: ; };
+import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 
@@ -35,4 +36,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   namedAnnotation: {tokens ([Compiler Token]), options ({start: Integer, fallback: Compiler Token, types: [Type Name Entry], aliases: [Type Alias Entry]}) | read named annotation: tokens, from: (options ~ start), fallback: (options ~ fallback), types: (options ~ types), aliases: (options ~ aliases)},
   substituteType: {root (Compiler Type), slots ([Type Slot]) | substitute type: root, slots: slots},
   applyTemplate: {root (Compiler Type), arguments ([Compiler Type]) | apply type template: root, arguments: arguments},
-  instantiateAlias: {root (Compiler Type), arguments ([Compiler Type]) | instantiate type alias: root, arguments: arguments}};
+  instantiateAlias: {root (Compiler Type), arguments ([Compiler Type]) | instantiate type alias: root, arguments: arguments},
+  typeExpression: {env (Type Read Environment), start (Integer) | read type expression: env, from: start}};
