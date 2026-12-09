@@ -92,9 +92,11 @@ primitive annotation: name (Text) -> Option (Compiler Type) =
 
 # Preserve the existing GUI vocabulary as a fallback, never overriding
 # a lexical type or alias with the same name.
+gui template id (Integer) = 0 - 1;
+
 fallback annotation: name (Type Name Read) -> Result (Annotation Binding, Parser Diagnostic) =
   if ((name ~ name) == "View")
-  then (Ok: (AnnotationDeclared: (CtOpaque: {name: "#GUI.View", arguments: [(CtVariable: -1)]})))
+  then (Ok: (AnnotationDeclared: (CtOpaque: {name: "#GUI.View", arguments: [(CtVariable: gui template id)]})))
   else (if ((name ~ name) == "No State")
     then (Ok: (AnnotationDeclared: (CtOpaque: {name: "#GUI.NoState", arguments: []})))
     else (Err: (name issue: (join text: ["Unknown annotation type ", name ~ name], with: ""), at: (name ~ origin))));
