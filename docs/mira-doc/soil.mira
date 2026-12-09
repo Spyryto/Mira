@@ -92,10 +92,16 @@ document ([Doc Block]) = [
     Paragraph: "29 costruttori Mira per tutte le 27 forme Expr Haxe, verificati. GrammarRefinedType e metadati delle dichiarazioni non ancora completi. Fixture JS/PHP e parser JS verificati. Nessun pass bidirezionale."
   ]},
   Section: {id: "compiler-grammar-machine", heading: "Compiler Type API — C2.3c.4", blocks: [
-    Paragraph: "CtGrammarRefined aggiunge la rappresentazione candidata della macchina grammaticale reale. 20 costruttori Mira per 19 forme Type Haxe.",
+    Paragraph: "CtGrammarRefined aggiunge la rappresentazione verificata 5/5 su a7a54cb della macchina grammaticale reale. 20 costruttori Mira per 19 forme Type Haxe.",
     Code: "Compiler Grammar Machine := {rows: [[Integer]], accepting: [Boolean], nfaStates: Integer};",
-    Paragraph: "Stati zero-based, 128 colonne ASCII e -1 per rifiuto. Copia diretta delle tabelle senza JSON; nessuna ricompilazione o nuovo riconoscitore. Il fold dei tipi considera il nodo foglia. Fixture Mira JS/PHP e confronto del parser JS con AST legacy e Grammar Lab, CI da verificare.",
+    Paragraph: "Stati zero-based, 128 colonne ASCII e -1 per rifiuto. Copia diretta delle tabelle senza JSON; nessuna ricompilazione o nuovo riconoscitore. Il fold dei tipi considera il nodo foglia. Fixture Mira JS/PHP e confronto del parser JS con AST legacy e Grammar Lab verificati.",
     Paragraph: "La rappresentazione non prova validita della macchina o identita di condivisione. Restano origini, binding, annotazioni e conversione inversa."
+  ]},
+  Section: {id: "compiler-origins", heading: "Compiler API — C2.4a", blocks: [
+    Paragraph: "Origini per occorrenza candidate in Parsed Projection. Indice del corpo e percorso strutturale zero-based distinguono nodi uguali in posizioni differenti.",
+    Code: "Expression Origin := {bodyIndex: Integer, path: [Integer], anchor: [Source Anchor], extent: [Source Anchor], selectorLabels: [Source Anchor]};",
+    Paragraph: "Anchor diagnostico, extent composito esplicito, label registrate dal parser. Coordinate semiaperte 1-based UTF-16. Assenza conservata per i placeholder e i nodi sintetici senza origine; nessun fallback inventato.",
+    Paragraph: "Il demo conserva la provenienza originale per la sola riscrittura a forma invariata. I path non sono ID persistenti e una trasformazione strutturale deve aggiornarli o scartarli. Test Mira e parser JS, CI da verificare. Binding, annotazioni e conversione inversa restano aperti."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

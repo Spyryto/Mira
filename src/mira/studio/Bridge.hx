@@ -203,6 +203,7 @@ class Bridge {
             final definitions = Compiler.parse(source,host,null,null,origins);
             final bodies:Array<Dynamic> = [];
             final types = new TypeProjection();
+            final occurrences:Array<Dynamic> = [];
             for (d in definitions) {
                 if (d.body == null || d.isExtern() || d.scalarValue != null)
                     throw new MiraError("Unsupported declaration in AST projection",d.origin,"unsupported_ast");
@@ -211,23 +212,38 @@ class Bridge {
                     kind: d.isStatement ? "ExpressionStatement" : d.isFunction() ? "Function" : "Value",
                     labels: d.labels, parameters: d.parameters,
                     origin: {line:d.origin.line,column:d.origin.column,endLine:d.origin.endLine,endColumn:d.origin.endColumn},
-                    body: projectExpression(d.body,origins,d.origin,types)
+                    body: projectExpression(d.body,origins,d.origin,types,occurrences,bodies.length,[])
                 });
             }
-            return {projection:{bodies:bodies,sumMaps:types.sumMaps},errors:[]};
+            return {projection:{bodies:bodies,sumMaps:types.sumMaps,origins:occurrences},errors:[]};
         } catch (error:MiraError) {
             final d = error.diagnostic;
-            return {projection:{bodies:[],sumMaps:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
+            return {projection:{bodies:[],sumMaps:[],origins:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
                 [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
         }
     }
 
     static function astValue(tag:String,value:Dynamic):Dynamic return {tag:tag,value:value};
 
-    static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token,types:TypeProjection):Dynamic {
+    static function projectAnchor(token:mira.lex.Token):Dynamic return {
+        line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn
+    };
+
+    static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token,types:TypeProjection,
+        occurrences:Array<Dynamic>,bodyIndex:Int,path:Array<Int>):Dynamic {
         final anchor = origins.get(e);
         final at = anchor == null ? fallback : anchor;
-        final child = (node:Expr) -> projectExpression(node,origins,at,types);
+        final labels = origins.labelsOf(e);
+        // Fallback anchors are for errors only, never attributed to a source occurrence.
+        final extent = anchor == null ? null : anchor.expression;
+        occurrences.push({
+            bodyIndex:bodyIndex,path:path,
+            anchor:anchor == null ? [] : [projectAnchor(anchor)],
+            extent:extent == null ? [] : [{line:extent.line,column:extent.column,endLine:extent.endLine,endColumn:extent.endColumn}],
+            selectorLabels:labels == null ? [] : [for (label in labels) projectAnchor(label)]
+        });
+        var ordinal = 0;
+        final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]));
         return switch (e) {
             case Name(name): astValue("AstName",name);
             case Numeric(number): astValue("AstNumeric",number);

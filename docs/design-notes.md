@@ -81,9 +81,15 @@ Parsed Projection conserva corpi e registro Compiler Sum Map; parse bodies: rifi
 
 C2.3c.3 verificato 5/5 su 1c81ca5 (Studio 48283492950).
 
-### C2.3c.4 — GrammarMachine (candidato)
+### C2.3c.4 — GrammarMachine (verificato)
 
 CtGrammarRefined con Compiler Grammar Machine (rows, accepting, nfaStates) completa le alternative costruttive Type: 20 costruttori per 19 forme Haxe. Proiezione dei dati reali, copie delle tabelle, nessun nuovo compilatore grammaticale o runtime. Type fold considera il nodo foglia. Fixture Mira JS/PHP e test parser JS con sorgente flat della libreria grammar.mira, confronti con legacy AST e Grammar Lab; CI da verificare. La valutazione costante esistente del parser rimane invariata. Validità delle macchine costruite, identità di condivisione, origini e annotazioni non ancora garantite. Nessun pass bidirezionale.
+
+C2.3c.4 verificato 5/5 su a7a54cb (Studio 48287808159).
+
+### C2.4a — origini per occorrenza (candidato)
+
+Parsed Projection conserva origins: [Expression Origin], indirizzo bodyIndex/path strutturale zero-based, anchor e extent espliciti opzionali, token delle label. Il bridge riusa ExpressionOrigins durante la conversione; niente fallback spacciati per origine, nessun secondo parser. I path non sono identità persistenti e non sopravvivono arbitrariamente a cambi di forma; il demo preserva la provenienza soltanto per rewrite a topologia invariata. Vista legacy parse bodies intenzionalmente priva di origini delle espressioni. Fixture Mira e golden del parser JS, CI da verificare. Prossimi passi: binding, annotazioni, origini multifile e percorso inverso verificato.
 
 ### Mira Static guidata dal self-hosting
 

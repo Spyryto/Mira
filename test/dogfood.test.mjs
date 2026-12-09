@@ -370,6 +370,31 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   // Explicit grouping remains distinct from the default association.
   assert.equal(plain(app.parse('result = 2.50 + (3 * 4);')).value[0].body.value.symbol,'+');
   assert.deepEqual(plain(app.parse('')),{tag:'Ok',value:[]});
+  const span=(line,column,endLine,endColumn)=>({line,column,endLine,endColumn});
+  const projectedOrigins=plain(app.projection(source)).value.origins;
+  assert.deepEqual(projectedOrigins.map(o=>o.path),[[],[0],[0,0],[0,1],[1]]);
+  assert.ok(projectedOrigins.every(o=>o.bodyIndex===0));
+  assert.deepEqual(projectedOrigins[0].anchor,[span(2,19,2,20)]);
+  assert.deepEqual(projectedOrigins[0].extent,[span(2,10,2,22)]);
+  assert.deepEqual(projectedOrigins[1].anchor,[span(2,15,2,16)]);
+  assert.deepEqual(projectedOrigins[1].extent,[span(2,10,2,18)]);
+  assert.deepEqual(projectedOrigins[2].anchor,[span(2,10,2,14)]);
+  assert.deepEqual(projectedOrigins[2].extent,[]);
+  assert.deepEqual(plain(app.rewriteProjection(source)).value.origins,projectedOrigins);
+  assert.deepEqual(plain(app.projection('')).value.origins,[]);
+  const repeated=plain(app.projection('result = [7, 7];')).value.origins;
+  assert.deepEqual(repeated.map(o=>o.path),[[],[0],[1]]);
+  assert.deepEqual(repeated[1].anchor,[span(1,11,1,12)]);
+  assert.deepEqual(repeated[2].anchor,[span(1,14,1,15)]);
+  const multi=plain(app.projection('a = 1; b = 2;')).value.origins;
+  assert.deepEqual(multi.map(o=>[o.bodyIndex,o.path]),[[0,[]],[1,[]]]);
+  const holes=plain(app.projection('result = (_ + 2);')).value.origins;
+  assert.deepEqual(holes.map(o=>o.path),[[],[0],[1]]);
+  assert.deepEqual(holes[1].anchor,[]);
+  assert.deepEqual(holes[1].extent,[]);
+  const callOrigins=plain(app.projection('add: x, and: y = x + y; result = add: 2, and: 3;')).value.origins;
+  const callRoot=callOrigins.find(o=>o.bodyIndex===1&&o.path.length===0);
+  assert.equal(callRoot.selectorLabels.length,4);
   const examples=[
     ['read: x = x ~ hours;','AstFieldGet'],
     ['result = if (true) then "yes" else "no";','AstConditional'],
@@ -544,7 +569,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.equal(checked.ok,true,checked.message);
   const fixtureCtx={};
   runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),fixtureCtx);
-  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true,true]);
+  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true,true,true]);
   assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
   assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
   const measure=fn=>{

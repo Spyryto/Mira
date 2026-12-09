@@ -70,7 +70,10 @@ rewrite entry: entry (Parsed Body) -> Parsed Body =
 
 rewrite projection: source (Text) -> Result (Parsed Projection, Parser Diagnostic) =
   match: (parse projection: source) {
-    ok: {projection | Ok: {bodies: (collect: (projection ~ bodies), with: (rewrite entry: _)), sumMaps: projection ~ sumMaps}},
+    # This particular rewrite changes only numeric lexemes, not tree shape.
+    # Paths still refer to the original source, not to generated code.
+    ok: {projection | Ok: {bodies: (collect: (projection ~ bodies), with: (rewrite entry: _)),
+      sumMaps: projection ~ sumMaps, origins: projection ~ origins}},
     err: {issue | Err: issue}
   };
 

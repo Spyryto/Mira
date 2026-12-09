@@ -33,7 +33,16 @@ projection resolves: source (Text) -> Boolean =
     err: {issue | false}
   };
 
+first line (Integer) = 1;
+origin resolves: source (Text) -> Boolean =
+  match: (parse projection: source) {
+    ok: {projection | any: (projection ~ origins), satisfies: {entry |
+      any: (entry ~ anchor), satisfies: {span | span ~ line == first line}}},
+    err: {issue | false}
+  };
+
 result = [
+  (origin resolves: "result = 7;"),
   (projection resolves: "Tree (T) :: Leaf (T) | Branch ([Tree (T)]); result = Leaf: 1;"),
   (host resolves: "result = external value;"),
   (expected: "result = 2.50 + 3 * 4;"),
