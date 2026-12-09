@@ -958,7 +958,8 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   const {loadProject,buildProject}=await import('../scripts/project.mjs');
   const d=buildProject(bridge,loadProject(resolve(root,'examples/compiler-module-path/mira.project.json')));
   const name='__miraModule_v_417070202F20726573756C74';
-  const app=runInNewContext(d.js+'\n'+name,{});
+  // Supply the native Web API used by Services / Text in an isolated VM.
+  const app=runInNewContext(d.js+'\n'+name,{TextEncoder});
   const plain=value=>JSON.parse(JSON.stringify(value));
   // Keep the growing generated compiler out of argv (OS argument-size limits).
   const directory=mkdtempSync(join(tmpdir(),'mira-module-parser-'));
