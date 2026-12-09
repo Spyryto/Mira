@@ -104,11 +104,17 @@ document ([Doc Block]) = [
     Paragraph: "Il demo conserva la provenienza originale per la sola riscrittura a forma invariata. I path non sono ID persistenti e una trasformazione strutturale deve aggiornarli o scartarli. Test Mira e parser JS verificati. Binding, annotazioni e conversione inversa restano aperti."
   ]},
   Section: {id: "compiler-bindings", heading: "Compiler API — C2.4b", blocks: [
-    Paragraph: "Identita lessicali candidate: il resolver esistente distingue parametri e locali per identita, non per nome. La proiezione assegna ID interi locali e conserva token di dichiarazioni e riferimenti.",
+    Paragraph: "Identita lessicali verificate 5/5 su 6d23442: il resolver esistente distingue parametri e locali per identita, non per nome. La proiezione assegna ID interi locali e conserva token di dichiarazioni e riferimenti.",
     Code: "Lexical Binding := {id: Integer, name: Text, kind: Text, anchor: Source Anchor};",
     Code: "Binding Occurrence := {bindingId: Integer, declaration: Boolean, tokens: [Source Anchor]};",
-    Paragraph: "references to binding:in: e il riepilogo delle occorrenze sono in Mira. Shadowing, cattura e nomi composti verificati da test candidati; CI da verificare. GlobalReferences conserva i riferimenti globali a valori registrati, non tutti i simboli.",
+    Paragraph: "references to binding:in: e il riepilogo delle occorrenze sono in Mira. Shadowing, cattura e nomi composti verificati. GlobalReferences conserva i riferimenti globali a valori registrati, non tutti i simboli.",
     Paragraph: "ID locali alla proiezione, non identita persistenti. Il collegamento diretto con path AST, annotazioni e conversione inversa resta aperto."
+  ]},
+  Section: {id: "compiler-annotations", heading: "Compiler API — C2.4c", blocks: [
+    Paragraph: "Annotazioni risolte candidate, prima dell'inferenza: Declaration Annotation per corpo ed Expression Annotation per blocchi e locali annotati. Slot di zero o un Compiler Type, senza inventare tipi mancanti.",
+    Code: "Expression Annotation := {bodyIndex: Integer, path: [Integer], types: [[Compiler Type]]};",
+    Paragraph: "Riutilizza Definition, ExpressionOrigins e TypeProjection con lo stesso registro delle somme. Firme separate applicate e annotazioni sintetiche incluse; gli alias sono risolti, non una copia della sintassi originale.",
+    Paragraph: "Test di annotazioni parziali, generici, firme separate, blocchi e locali, CI da verificare. Il rewrite dimostrativo mantiene il contesto ma non certifica la validita del corpo riscritto. Restano associazioni binding/path, metadati completi delle dichiarazioni e conversione inversa."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

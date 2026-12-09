@@ -430,6 +430,44 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   const rewrittenScope=plain(app.rewriteProjection(shadowSource)).value;
   for(const key of ['bindings','bindingOccurrences','globalReferences'])
     assert.deepEqual(rewrittenScope[key],scope[key]);
+  // Preserve partial annotations without claiming inference or checking.
+  const annotationsSource='value (Integer) = 2; f: x (Text), with: y -> Number = y; identity (T): x (T) -> T = x; result = {hours (Number), other | rate (Number) = 30; hours * rate};';
+  const annotated=plain(app.projection(annotationsSource));
+  assert.equal(annotated.tag,'Ok',JSON.stringify(annotated));
+  const declarations=annotated.value.declarationAnnotations;
+  const ctNumber={tag:'CtNumber'},ctText={tag:'CtText'},ctInteger={tag:'CtInteger'},ctVariable={tag:'CtVariable',value:-1};
+  assert.deepEqual(declarations.map(d=>d.bodyIndex),[0,1,2,3]);
+  assert.deepEqual(declarations[0].resultType,[ctInteger]);
+  assert.deepEqual(declarations[0].parameterTypes,[]);
+  assert.deepEqual(declarations[1].parameterTypes,[[ctText],[]]);
+  assert.deepEqual(declarations[1].resultType,[ctNumber]);
+  assert.equal(declarations[1].parameterAnchors.length,2);
+  assert.deepEqual(declarations[2].typeParameters,['T']);
+  assert.deepEqual(declarations[2].parameterTypes,[[ctVariable]]);
+  assert.deepEqual(declarations[2].resultType,[ctVariable]);
+  assert.deepEqual(declarations[3].resultType,[]);
+  assert.deepEqual(declarations[3].resultAnchor,[]);
+  assert.deepEqual(annotated.value.expressionAnnotations,[
+    {bodyIndex:3,path:[],types:[[ctNumber],[]]},
+    {bodyIndex:3,path:[0,0],types:[[ctNumber]]}
+  ]);
+  assert.deepEqual(declarations[0].resultAnchor,[span(1,8,1,15)]);
+  const separate=plain(app.projection('inc: :: (Number) -> Number; inc: x = x + 1;'));
+  assert.equal(separate.tag,'Ok',JSON.stringify(separate));
+  assert.deepEqual(separate.value.declarationAnnotations[0].parameterTypes,[[ctNumber]]);
+  assert.deepEqual(separate.value.declarationAnnotations[0].resultType,[ctNumber]);
+  assert.equal(separate.value.declarationAnnotations[0].publicSignature,false);
+  const annotationRewrite=plain(app.rewriteProjection(annotationsSource)).value;
+  for(const key of ['declarationAnnotations','expressionAnnotations','sumMaps'])
+    assert.deepEqual(annotationRewrite[key],annotated.value[key]);
+  const sumAnnotation=plain(app.projection('Option (T) :: Some (T) | None; f: x (Option (Number)) -> Option (Number) = x;'));
+  assert.equal(sumAnnotation.tag,'Ok',JSON.stringify(sumAnnotation));
+  const fIndex=sumAnnotation.value.bodies.findIndex(b=>b.name==='f:');
+  const required=sumAnnotation.value.declarationAnnotations[fIndex].parameterTypes[0][0];
+  assert.equal(required.tag,'CtSum');
+  assert.deepEqual(required.value.arguments,[ctNumber]);
+  assert.ok(sumAnnotation.value.sumMaps.some(m=>m.key===required.value.declaration));
+  assert.equal(plain(app.projection('f: x (Missing) = x;')).tag,'Err');
   const noBindings=plain(app.projection('result = 1;')).value;
   for(const key of ['bindings','bindingOccurrences','globalReferences'])
     assert.deepEqual(noBindings[key],[]);
@@ -608,7 +646,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.equal(checked.ok,true,checked.message);
   const fixtureCtx={};
   runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),fixtureCtx);
-  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true,true,true,true]);
+  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true,true,true,true,true]);
   assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
   assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
   const measure=fn=>{

@@ -204,15 +204,28 @@ class Bridge {
             final bodies:Array<Dynamic> = [];
             final types = new TypeProjection();
             final occurrences:Array<Dynamic> = [];
+            final declarationAnnotations:Array<Dynamic> = [];
+            final expressionAnnotations:Array<Dynamic> = [];
             for (d in definitions) {
                 if (d.body == null || d.isExtern() || d.scalarValue != null)
                     throw new MiraError("Unsupported declaration in AST projection",d.origin,"unsupported_ast");
+                // Keep body projection first, preserving the existing sum-map key order.
+                final bodyIndex = bodies.length;
+                final body = projectExpression(d.body,origins,d.origin,types,occurrences,bodyIndex,[],expressionAnnotations);
+                declarationAnnotations.push({
+                    bodyIndex:bodyIndex,typeParameters:d.typeParameters,
+                    parameterTypes:[for (annotation in d.parameterAnnotations) projectOptionalType(annotation,types,d.origin)],
+                    resultType:projectOptionalType(d.resultAnnotation,types,d.resultAnnotationOrigin == null ? d.origin : d.resultAnnotationOrigin),
+                    resultAnchor:d.resultAnnotationOrigin == null ? [] : [projectAnchor(d.resultAnnotationOrigin)],
+                    parameterAnchors:[for (token in d.parameterOrigins) projectAnchor(token)],
+                    publicSignature:d.hasPublicSignature
+                });
                 bodies.push({
                     name: d.isStatement ? "<expression>" : d.isFunction() ? d.selector() : d.name,
                     kind: d.isStatement ? "ExpressionStatement" : d.isFunction() ? "Function" : "Value",
                     labels: d.labels, parameters: d.parameters,
                     origin: {line:d.origin.line,column:d.origin.column,endLine:d.origin.endLine,endColumn:d.origin.endColumn},
-                    body: projectExpression(d.body,origins,d.origin,types,occurrences,bodies.length,[])
+                    body: body
                 });
             }
             // Project the resolver's identities, never infer them from names.
@@ -232,10 +245,11 @@ class Bridge {
             final globalReferences = [for (event in origins.globalReferences)
                 {name:event.name,tokens:[for (token in event.tokens) projectAnchor(token)]}];
             return {projection:{bodies:bodies,sumMaps:types.sumMaps,origins:occurrences,
-                bindings:bindings,bindingOccurrences:bindingOccurrences,globalReferences:globalReferences},errors:[]};
+                bindings:bindings,bindingOccurrences:bindingOccurrences,globalReferences:globalReferences,
+                declarationAnnotations:declarationAnnotations,expressionAnnotations:expressionAnnotations},errors:[]};
         } catch (error:MiraError) {
             final d = error.diagnostic;
-            return {projection:{bodies:[],sumMaps:[],origins:[],bindings:[],bindingOccurrences:[],globalReferences:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
+            return {projection:{bodies:[],sumMaps:[],origins:[],bindings:[],bindingOccurrences:[],globalReferences:[],declarationAnnotations:[],expressionAnnotations:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
                 [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
         }
     }
@@ -246,8 +260,11 @@ class Bridge {
         line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn
     };
 
+    static function projectOptionalType(annotation:Null<Type>,types:TypeProjection,at:mira.lex.Token):Array<Dynamic>
+        return annotation == null ? [] : [types.project(annotation,at)];
+
     static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token,types:TypeProjection,
-        occurrences:Array<Dynamic>,bodyIndex:Int,path:Array<Int>):Dynamic {
+        occurrences:Array<Dynamic>,bodyIndex:Int,path:Array<Int>,expressionAnnotations:Array<Dynamic>):Dynamic {
         final anchor = origins.get(e);
         final at = anchor == null ? fallback : anchor;
         final labels = origins.labelsOf(e);
@@ -259,8 +276,12 @@ class Bridge {
             extent:extent == null ? [] : [{line:extent.line,column:extent.column,endLine:extent.endLine,endColumn:extent.endColumn}],
             selectorLabels:labels == null ? [] : [for (label in labels) projectAnchor(label)]
         });
+        final annotations = origins.annotations(e);
+        if (annotations != null) expressionAnnotations.push({
+            bodyIndex:bodyIndex,path:path,types:[for (annotation in annotations) projectOptionalType(annotation,types,at)]
+        });
         var ordinal = 0;
-        final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]));
+        final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]),expressionAnnotations);
         return switch (e) {
             case Name(name): astValue("AstName",name);
             case Numeric(number): astValue("AstNumeric",number);

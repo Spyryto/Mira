@@ -49,7 +49,15 @@ binding resolves: source (Text) -> Boolean =
     err: {issue | false}
   };
 
+annotation resolves: source (Text) -> Boolean =
+  match: (parse projection: source) {
+    ok: {projection | any: (projection ~ declarationAnnotations), satisfies: {entry |
+      (length of: (entry ~ resultType)) == first line}},
+    err: {issue | false}
+  };
+
 result = [
+  (annotation resolves: "f: x (Number) -> Number = x;"),
   (binding resolves: "f: x = x;"),
   (origin resolves: "result = 7;"),
   (projection resolves: "Tree (T) :: Leaf (T) | Branch ([Tree (T)]); result = Leaf: 1;"),

@@ -14,13 +14,19 @@ Expression Origin := {bodyIndex: Integer, path: [Integer], anchor: [Source Ancho
 Lexical Binding := {id: Integer, name: Text, kind: Text, anchor: Source Anchor};
 Binding Occurrence := {bindingId: Integer, declaration: Boolean, tokens: [Source Anchor]};
 Global Reference := {name: Text, tokens: [Source Anchor]};
+# Resolved annotations, before inference. Empty slots are not inferred types.
+Declaration Annotation := {bodyIndex: Integer, typeParameters: [Text], parameterTypes: [[Compiler Type]],
+  resultType: [Compiler Type], resultAnchor: [Source Anchor], parameterAnchors: [Source Anchor],
+  publicSignature: Boolean};
+Expression Annotation := {bodyIndex: Integer, path: [Integer], types: [[Compiler Type]]};
 # Registries and source provenance travel with the bodies.
 Parsed Projection := {bodies: [Parsed Body], sumMaps: [Compiler Sum Map], origins: [Expression Origin],
-  bindings: [Lexical Binding], bindingOccurrences: [Binding Occurrence], globalReferences: [Global Reference]};
+  bindings: [Lexical Binding], bindingOccurrences: [Binding Occurrence], globalReferences: [Global Reference],
+  declarationAnnotations: [Declaration Annotation], expressionAnnotations: [Expression Annotation]};
 Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor]};
 references to binding: in: ;
 import Compiler / Expression { Compiler Expression; };
-import Compiler / Type { Compiler Sum Map; };
+import Compiler / Type { Compiler Sum Map; Compiler Type; };
 
 implementation
 

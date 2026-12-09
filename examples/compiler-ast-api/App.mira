@@ -74,7 +74,8 @@ rewrite projection: source (Text) -> Result (Parsed Projection, Parser Diagnosti
     # Paths still refer to the original source, not to generated code.
     ok: {projection | Ok: {bodies: (collect: (projection ~ bodies), with: (rewrite entry: _)),
       sumMaps: projection ~ sumMaps, origins: projection ~ origins,
-      bindings: projection ~ bindings, bindingOccurrences: projection ~ bindingOccurrences, globalReferences: projection ~ globalReferences}},
+      bindings: projection ~ bindings, bindingOccurrences: projection ~ bindingOccurrences, globalReferences: projection ~ globalReferences,
+      declarationAnnotations: projection ~ declarationAnnotations, expressionAnnotations: projection ~ expressionAnnotations}},
     err: {issue | Err: issue}
   };
 

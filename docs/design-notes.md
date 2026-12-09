@@ -93,9 +93,15 @@ Parsed Projection conserva origins: [Expression Origin], indirizzo bodyIndex/pat
 
 C2.4a verificato 5/5 su c8c83ee (Studio 48291455914).
 
-### C2.4b — identità lessicali (candidato)
+### C2.4b — identità lessicali (verificato)
 
 Parsed Projection conserva bindings, bindingOccurrences, globalReferences. ExpressionOrigins(true) raccoglie gli eventi del resolver esistente; chiavi locali per identità oggetto, non nome. Token esatti e flag dichiarazione distinguono shadowing e cattura; i globalReferences sono solo i riferimenti a valori registrati, non un indice completo dei simboli. Query references to binding:in: e riepilogo demo in Mira; adattamento ABI Haxe temporaneo. Test di identità e contesto, CI da verificare. Nessuna associazione diretta con path AST o propagazione per rewrite strutturali; annotazioni e percorso inverso restano da implementare.
+
+C2.4b verificato 5/5 su 6d23442 (Studio 48292469854).
+
+### C2.4c — annotazioni e firme risolte (candidato)
+
+Declaration Annotation ed Expression Annotation in Parsed Projection, indirizzi bodyIndex/path, slot di tipo zero/uno, parametri generici e ancore esistenti. Riutilizzano Definition e ExpressionOrigins prima dell'inferenza, incluse firme separate e annotazioni sintetiche; non conservano necessariamente la sintassi originale degli alias o ogni range di annotazione. TypeProjection con registro delle somme condiviso. Test Mira e parser JS, CI da verificare; rewrite demo conserva metadati ma non garantisce validità del nuovo corpo. Rimangono associazioni binding/path, dichiarazioni/moduli completi, percorso inverso e validazione.
 
 ### Mira Static guidata dal self-hosting
 
