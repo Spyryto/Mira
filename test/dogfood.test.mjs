@@ -992,11 +992,24 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     'module ;','module A / ;','module / A;','module _;','module A / / B;',
     'module A "B";','module A','module A /','module 42;','module A AND B;'
   ]){
-    const expected=bridge.compile(source,'js','{}',false,undefined,true,false);
+    // ContractModule.read always dispatches a module header to ModulePath.read.
+    // Ordinary source detection deliberately permits legacy discursive names
+    // and may bypass ModulePath when the first path token is not a Word.
+    const entry='module Consumer;\nimplements Test Contract;\nimplementation\nresult = 1;';
+    const expected=bridge.compile(entry,'js','{}',false,
+      JSON.stringify({'Test Contract':source}),true,false);
     assert.equal(expected.ok,false,source);
-    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
-    const actual=read(tokensOf(source),1);
+    const {code,message,line,column,endLine,endColumn,file}=expected.diagnostic;
+    assert.equal(file,'Test Contract',source);
+    const tokens=tokensOf(source);
+    const actual=read(tokens,1);
     assert.deepEqual(actual,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    if(tokens[1].kind==='Word'){
+      const ordinary=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(ordinary.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=ordinary.diagnostic;
+      assert.deepEqual(actual,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
