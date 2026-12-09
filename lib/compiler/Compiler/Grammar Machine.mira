@@ -1,0 +1,169 @@
+module Compiler / Grammar Machine;
+
+interface
+# Machine consumers assume a validated, bounded ASCII DFA.
+# Structural equality intentionally ignores nfaStates (bootstrap semantics).
+Grammar Trace := {accepted: Boolean, path: [Integer], nfaStates: Integer, dfaStates: Integer};
+valid grammar machine: ;
+grammar matches: input: ;
+grammar trace: input: ;
+equal grammar machines: and: ;
+grammar machine of: ;
+import Compiler / Type { Compiler Type; Compiler Grammar Machine; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+import Services / Text { characters of: ; utf8 bytes: ; };
+
+# Native indexed reads only, on typed lists. Call sites establish bounds
+# through the DFA invariant or the length checks in structural comparison.
+raw grammar row: rows ([[Integer]]), position: position (Integer) -> [Integer] = extern {
+  JS expression: """rows[position]""",
+  PHP expression: """$rows[$position]"""
+};
+raw grammar target: row ([Integer]), position: position (Integer) -> Integer = extern {
+  JS expression: """row[position]""",
+  PHP expression: """$row[$position]"""
+};
+raw grammar accepting: flags ([Boolean]), position: position (Integer) -> Boolean = extern {
+  JS expression: """flags[position]""",
+  PHP expression: """$flags[$position]"""
+};
+# For a nonempty scalar Text, both primitives return the same ASCII code
+# or a value >= 128; no other Unicode code is used as an index.
+raw grammar character: character (Text) -> Integer = extern {
+  JS expression: """character.charCodeAt(0)""",
+  PHP expression: """ord($character)"""
+};
+
+rejecting state (Integer) = 0 - 1;
+next grammar index: position (Integer) -> Integer = position + 1;
+
+valid grammar row: row ([Integer]), states: states (Integer) -> Boolean =
+  ((length of: row) == 128) AND
+  (all: row, satisfy: {target | (target >= rejecting state) AND (target < states)});
+
+# Limits match the current grammar compiler. This verifies the table
+# invariant, not its provenance or equivalence to a source Grammar.
+valid grammar machine: machine (Compiler Grammar Machine) -> Boolean =
+  () >> {|
+    states = length of: (machine ~ rows);
+    (states > 0) AND (states <= 256) AND
+    ((machine ~ nfaStates) > 0) AND ((machine ~ nfaStates) <= 256) AND
+    ((length of: (machine ~ accepting)) == states) AND
+    (all: (machine ~ rows), satisfy: {row | valid grammar row: row, states: states})
+  };
+
+grammar transition: machine (Compiler Grammar Machine), from: state (Integer), character: character (Text) -> Integer =
+  if (state < 0)
+  then state
+  else (() >> {|
+    code = raw grammar character: character;
+    if (code >= 128)
+    then rejecting state
+    else (raw grammar target: (raw grammar row: (machine ~ rows), position: state), position: code)
+  });
+
+grammar accepts state: machine (Compiler Grammar Machine), at: state (Integer) -> Boolean =
+  if (state < 0)
+  then false
+  else (raw grammar accepting: (machine ~ accepting), position: state);
+
+grammar matches: machine (Compiler Grammar Machine), input: value (Text) -> Boolean =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: (characters of: value), with: {state (Integer), character (Text) |
+      grammar transition: machine, from: state, character: character}, from: zero;
+    grammar accepts state: machine, at: state
+  };
+
+Grammar Trace Scan := {state: Integer, path: [Integer]};
+
+advance grammar trace: scan (Grammar Trace Scan), character: character (Text), machine: machine (Compiler Grammar Machine) -> Grammar Trace Scan =
+  if ((scan ~ state) < 0)
+  then scan
+  else (() >> {|
+    next = grammar transition: machine, from: (scan ~ state), character: character;
+    {state: next, path: (append: next, to: (scan ~ path))}
+  });
+
+# The historical JS Grammar Lab limit is measured in UTF-16 code units.
+# A supplementary Unicode scalar contributes two, other scalars one.
+grammar trace width: characters ([Text]) -> Number =
+  fold: characters, with: {total (Number), character (Text) |
+    total + (if ((utf8 bytes: character) == 4) then 2 else 1)}, from: 0;
+
+grammar trace: machine (Compiler Grammar Machine), input: value (Text) -> Result (Grammar Trace, Parser Diagnostic) =
+  () >> {|
+    characters = characters of: value;
+    if ((grammar trace width: characters) > 4096)
+    then (Err: {code: "source_error", message: "Grammar Lab input limit (4096)", locations: []})
+    else (() >> {|
+      zero (Integer) = 0;
+      initial (Grammar Trace Scan) = {state: zero, path: [zero]};
+      scan = fold: characters, with: {acc (Grammar Trace Scan), character (Text) |
+        advance grammar trace: acc, character: character, machine: machine}, from: initial;
+      Ok: {accepted: (grammar accepts state: machine, at: (scan ~ state)), path: scan ~ path,
+        nfaStates: machine ~ nfaStates, dfaStates: (length of: (machine ~ rows))}
+    })
+  };
+
+Grammar Equality Scan := {position: Integer, equal: Boolean};
+
+equal grammar rows: left ([Integer]), and: right ([Integer]) -> Boolean =
+  if ((length of: left) != (length of: right))
+  then false
+  else (() >> {|
+    zero (Integer) = 0;
+    initial (Grammar Equality Scan) = {position: zero, equal: true};
+    scan = fold: left, with: {acc (Grammar Equality Scan), target (Integer) |
+      if (acc ~ equal)
+      then {position: (next grammar index: (acc ~ position)), equal: (target == (raw grammar target: right, position: (acc ~ position)))}
+      else acc}, from: initial;
+    scan ~ equal
+  });
+
+equal grammar tables: left ([[Integer]]), and: right ([[Integer]]) -> Boolean =
+  if ((length of: left) != (length of: right))
+  then false
+  else (() >> {|
+    zero (Integer) = 0;
+    initial (Grammar Equality Scan) = {position: zero, equal: true};
+    scan = fold: left, with: {acc (Grammar Equality Scan), row ([Integer]) |
+      if (acc ~ equal)
+      then {position: (next grammar index: (acc ~ position)), equal: (equal grammar rows: row, and: (raw grammar row: right, position: (acc ~ position)))}
+      else acc}, from: initial;
+    scan ~ equal
+  });
+
+equal grammar flags: left ([Boolean]), and: right ([Boolean]) -> Boolean =
+  if ((length of: left) != (length of: right))
+  then false
+  else (() >> {|
+    zero (Integer) = 0;
+    initial (Grammar Equality Scan) = {position: zero, equal: true};
+    scan = fold: left, with: {acc (Grammar Equality Scan), flag (Boolean) |
+      if (acc ~ equal)
+      then {position: (next grammar index: (acc ~ position)), equal: (flag == (raw grammar accepting: right, position: (acc ~ position)))}
+      else acc}, from: initial;
+    scan ~ equal
+  });
+
+# Exact structural equality, not minimization or language equivalence.
+equal grammar machines: left (Compiler Grammar Machine), and: right (Compiler Grammar Machine) -> Boolean =
+  (equal grammar tables: (left ~ rows), and: (right ~ rows)) AND
+  (equal grammar flags: (left ~ accepting), and: (right ~ accepting));
+
+grammar machine of: root (Compiler Type) -> Option (Compiler Grammar Machine) =
+  match: root {
+    ctNamed: {node | grammar machine of: (node ~ base)},
+    ctGrammarRefined: {node | Some: (node ~ machine)},
+    ctNumber: {| None}, ctInteger: {| None}, ctText: {| None}, ctBoolean: {| None},
+    ctVariable: {id | None}, ctOpaque: {node | None}, ctParametricNamed: {node | None},
+    ctSum: {node | None}, ctSumReference: {node | None}, ctRefined: {node | None},
+    ctTextRefined: {node | None}, ctStructural: {node | None}, ctList: {node | None},
+    ctListRefined: {node | None}, ctFunction: {node | None}, ctClosedRecord: {node | None},
+    ctOpenRecord: {node | None}, ctOptionalRecord: {node | None}
+  };
