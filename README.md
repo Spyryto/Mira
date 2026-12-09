@@ -6,6 +6,10 @@ Mira is an evolving, standalone **discursive programming language** with a compi
 
 [Mira Studio](https://spyryto.github.io/Mira/) · [Module Explorer](https://spyryto.github.io/Mira/module-explorer.html) · [Type checker](docs/type-checker.md) · [Roadmap e utilizzabilità di main](docs/design-notes.md#equilibrio-e-utilizzabilita-continua-7-dicembre-2026).
 
+## Direzione di sviluppo — 8 dicembre 2026
+
+Mira è la fonte obbligatoria di tutto il codice di progetto: scritto in Mira o generato da Mira, comprese libreria standard, binding, compiler passes, Studio e tooling. Le API e librerie native sono riusate direttamente; il compilatore Haxe corrente è il bootstrap da migrare, non un secondo compilatore da mantenere indefinitamente. Il primo passo pianificato è [Mira Compiler API e la roadmap di self-hosting](docs/design-notes.md#mira-come-unica-fonte-implementativa-8-dicembre-2026). Non è ancora una API implementata.
+
 ## Quaderno di progettazione
 
 [Decisioni, motivazioni e proposte in evoluzione](docs/design-notes.md) · [Consolidamento 0.83–0.89.3](docs/consolidation-089.md) · [Registro delle questioni aperte](docs/open-questions.md) · [Leggi in Mira Studio](https://spyryto.github.io/Mira/design-notes.html).
