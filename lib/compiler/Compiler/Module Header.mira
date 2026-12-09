@@ -1,0 +1,45 @@
+module Compiler / Module Header;
+
+interface
+read module header: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Module Path { Module Path Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Option; Result; };
+
+implementation
+import Compiler / Module Path { read module path: from: ; };
+import Data / Outcome { Some: ; None; Ok: ; Err: ; };
+
+# Ordinary source recognition follows Modules.collect, including the
+# legacy discursive names. A committed header delegates to Module Path.
+header marker: token (Compiler Token) -> Boolean =
+  ((token ~ kind) == "Symbol") AND
+  (any: ["=", ":", "::", ":=", "("], satisfies: {value | value == (token ~ value)});
+
+header scan: phase (Text), token: token (Compiler Token) -> Text =
+  if (phase == "first")
+  then (if (((token ~ kind) == "Word") AND ((token ~ value) == "module")) then "second" else "flat")
+  else (if (phase == "second")
+    then (if ((token ~ kind) == "Word") then "candidate" else "flat")
+    else (if (phase == "candidate")
+      then (if (((token ~ kind) == "End") OR (((token ~ kind) == "Symbol") AND ((token ~ value) == ";")))
+        then "header"
+        else (if (header marker: token) then "flat" else "candidate"))
+      else phase));
+
+no header (Result (Option (Module Path Read), Parser Diagnostic)) = Ok: None;
+
+read module header: tokens ([Compiler Token]) -> Result (Option (Module Path Read), Parser Diagnostic) =
+  if ((length of: tokens) == 0)
+  then (Err: {code: "invalid_token_stream", message: "Module header requires a token stream", locations: []})
+  else (() >> {|
+    phase = fold: tokens, with: {state (Text), token (Compiler Token) | header scan: state, token: token}, from: "first";
+    start (Integer) = 1;
+    if ((phase == "header") OR (phase == "candidate"))
+    then (match: (read module path: tokens, from: start) {
+      ok: {path info | Ok: (Some: path info)},
+      err: {issue | Err: issue}
+    })
+    else no header
+  });
