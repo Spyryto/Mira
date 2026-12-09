@@ -1,4 +1,4 @@
-# Mira Compiler API — C1.1/C2.1/C2.2 verificati, C2.3a candidato
+# Mira Compiler API — C1.1/C2.1/C2.2/C2.3a verificati, C2.3b candidato
 
 Contratti sorgente Mira, provider sostituibile, un consumer reale in `examples/compiler-api/App.mira`. Si riusa il lexer Haxe effettivo, non una seconda implementazione. Nessuna nuova sintassi.
 
@@ -43,10 +43,18 @@ Il provider `Providers / Haxe Parser` usa un singolo extern JS. `Bridge.parseBod
 
 Prossimo passo: ampliare le alternative e conservare origini per nodo, identità di binding e tipi prima di progettare l'inverso verificato. Il caso delle annotazioni di parametri generici nei blocchi annidati rimane aperto.
 
-## C2.3a — estensione della proiezione sintattica (candidato)
+## C2.3a — estensione della proiezione sintattica (verificato)
 
 C2.2 verificato 5/5 alla revisione ea56026 (Studio 48267399692). L'AST rispettava già l'associatività aritmetica da sinistra a destra; la correzione ha riguardato soltanto il golden test, ora distinto dal caso con parentesi.
 
 Otto alternative aggiuntive, per un totale di 20 costruttori Mira (19 alternative Expr Haxe, Apply si divide in unaria e nullaria): AstRecord, AstSteps, AstLocal, AstFieldAccessor, AstFieldSection, AstOperatorSection, AstSection e AstPlaceholder. I campi di AstRecord sono una lista ordinata di coppie key/value, non un dizionario e non due liste di lunghezza potenzialmente diversa. Il placeholder ha tag senza payload. I nomi locali, chiavi, simboli e selettori sono conservati; non sono ancora identità semantiche. Il Toolkit mantiene ordine strutturale e riscrittura immutabile. Il consumer demo gestisce tutte le 20 alternative. Le 10 righe di proiezione aggiunte nel confine Haxe sono conversione ABI temporanea (C6 o generazione precedente), non un nuovo parser.
 
 Fixture Mira estesa su JS/PHP: costruttori, identità, conteggio, ordine, rewrite; harness verifica corpi prodotti dal parser reale, record, binding, accessor, sezioni e placeholder, e mantiene il rifiuto atomico delle forme non supportate (Validate, incluse forme annidate). Nessuna nuova sintassi o cambiamento del type checker. CI da verificare. Restano 8 alternative Haxe non rappresentate: HostRef, HostCall, HostSection, OptionalFieldGet, Validate, ValidateResult, Variant e Match. Origini per nodo, binding e tipi sono ancora da aggiungere. Nessun write-back nella pipeline e nessuna garanzia che un AST costruito manualmente sia valido.
+
+## C2.3b — match e riferimenti host (candidato)
+
+C2.3a verificato 5/5 sulla revisione d0d65fe (Studio 48274242484). Il modello candidato aggiunge AstMatch, AstHostRef, AstHostCall e AstHostSection: 24 costruttori Mira per 23/27 alternative Expr Haxe. AstMatch conserva l'input e la lista ordinata delle coppie tag/handler, con tag canonici del parser (Some, None, ecc.). Fold visita input e handler nell'ordine strutturale; map e rewrite mantengono tag e selettori. Non è verifica di esaustività, valutazione dei rami o risoluzione di tipi somma.
+
+Il contratto aggiunge `parse bodies:with host:`, con Parser Host Names (record values, callables, selectors, tutti [Text]). Il provider Mira delega al bridge esistente con i soli nomi dichiarati; `parse bodies:` rimane il caso con liste vuote. HostEnvironment valida i nomi; nessun callable runtime, manifest di tipi, resolver di import, permesso extern o esecuzione viene concesso. Si tratta di una descrizione per la risoluzione del sorgente analizzato, non di una capability di esecuzione. Il confine Haxe continua a essere conversione ABI e adattamento di HostEnvironment temporanei (C6 o generazione precedente), senza JSON. Il consumer e la logica di attraversamento/riscrittura sono Mira.
+
+Fixture Mira per tutti i nuovi costruttori su JS/PHP, ordine, identità e conteggio; fixture parser e harness verificano match reale, riscrittura del ramo, HostRef e applicazione di callable, HostCall, HostSection, nomi assenti/invalidi, rifiuto di extern e forme non rappresentabili. Nuova CI da verificare. Restano OptionalFieldGet, Validate, ValidateResult e Variant, che contengono valori Type Haxe: non sostituirli con stringhe o descrizioni perdendo informazione. Prossimo incremento: modello tipizzato di Type, con riferimenti nominali finiti, poi completamento di Expr e origini. Non ancora pass bidirezionali o AST semanticamente completo.

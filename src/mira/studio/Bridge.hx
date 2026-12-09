@@ -196,10 +196,12 @@ class Bridge {
     // Temporary ABI only. Parse and resolve with the existing compiler;
     // convert the supported expression algebra to the Mira sum representation.
     // No checking, execution, serialization or mutation of the Haxe AST.
-    public static function parseBodies(source:String):Dynamic {
+    public static function parseBodies(source:String, ?names:{values:Array<String>,callables:Array<String>,selectors:Array<String>}):Dynamic {
         final origins = new mira.syntax.ExpressionOrigins();
         try {
-            final definitions = Compiler.parse(source,HostEnvironment.empty(),null,null,origins);
+            // Resolution descriptors only; allowExterns remains false.
+            final host = names == null ? HostEnvironment.empty() : new HostEnvironment(names.values,names.callables,names.selectors);
+            final definitions = Compiler.parse(source,host,null,null,origins);
             final bodies:Array<Dynamic> = [];
             for (d in definitions) {
                 if (d.body == null || d.isExtern() || d.scalarValue != null)
@@ -251,6 +253,11 @@ class Bridge {
                 astValue("AstOperatorSection",{symbol:symbol,left:child(left),right:child(right)});
             case Section(selector,args): astValue("AstSection",{selector:selector,arguments:[for (arg in args) child(arg)]});
             case Placeholder: {tag:"AstPlaceholder"};
+            case HostRef(name): astValue("AstHostRef",name);
+            case HostCall(selector,args): astValue("AstHostCall",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case HostSection(selector,args): astValue("AstHostSection",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case Match(input,tags,handlers):
+                astValue("AstMatch",{input:child(input),alternatives:[for (i in 0...tags.length) {tag:tags[i],handler:child(handlers[i])}]});
             default: throw new MiraError("Unsupported expression in AST projection: " + HaxeType.enumConstructor(e),at,"unsupported_ast");
         };
     }

@@ -51,9 +51,15 @@ C2.1 e ricorsione generica diretta monomorfa verificati: revisione 3e08c33, CI 5
 
 Compiler / Parser e Compiler / Parsed Bodies dichiarano il contratto Mira; provider Haxe Parser con un extern JS diretto. Bridge.parseBodies richiama Compiler.parse una volta e converte le 12 forme supportate senza JSON, scartando l'intero risultato con diagnostica unsupported_ast se una forma non è rappresentabile. Consumer Mira effettua fold e rewrite di letterali su sorgente reale. Perimetro sorgente senza resolver/host forniti, nessun type check, solo corpi e ancore delle dichiarazioni; non ancora origini per nodo, tipi o identità di binding. Nessun pass di produzione e nessun percorso inverso. Il confine Haxe è conversione ABI temporanea (C6 o generazione precedente); tutte le trasformazioni del consumer sono Mira. Fixture Mira, test indipendenti e misure esplorative in dogfood; CI da verificare.
 
-### C2.3a — forme sintattiche aggiuntive (candidato)
+### C2.3a — forme sintattiche aggiuntive (verificato)
 
 C2.2 verificato 5/5 su ea56026, Studio 48267399692. La proiezione conserva l'associatività da sinistra a destra; corretto il golden, non il parser. C2.3a amplia Compiler Expression da 12 a 20 alternative (19/27 forme Haxe, Apply divisa in due), con record ordinati key/value, Steps, Local, FieldAccessor, FieldSection, OperatorSection, Section e Placeholder. Traversal e rewrite e consumer in Mira; proiezione Haxe temporanea al solo confine ABI. Test costruttivi JS/PHP, struttura dei corpi reali e rifiuto atomico di Validate annidata; CI da verificare. Tipi semantici, host, Match, origini per nodo e identità restano fuori; non ancora un AST idoneo a pass bidirezionali.
+
+C2.3a verificato 5/5 su d0d65fe (Studio 48274242484).
+
+### C2.3b — match e riferimenti host (candidato)
+
+Quattro nuove forme senza payload Type Haxe: AstMatch, AstHostRef, AstHostCall, AstHostSection. 24 costruttori Mira per 23/27 forme Haxe. Match conserva input e coppie tag/handler ordinate, non è ancora checked. Nuovo parse bodies:with host: con liste dei nomi per la sola risoluzione; nessuna concessione di extern, accesso a callable runtime o nuova authority. Provider, contratti, fold e rewrite Mira; bridge Haxe limitato ad ABI e costruzione HostEnvironment, da migrare in C6 o generare prima. Fixture JS/PHP e parser JS, controlli negativi, CI da verificare. Restano OptionalFieldGet, Validate, ValidateResult e Variant: richiedono un modello Type fedele, non una stringa sostitutiva. Origini per nodo e identità ancora mancanti, nessun pass di produzione.
 
 ### Mira Static guidata dal self-hosting
 

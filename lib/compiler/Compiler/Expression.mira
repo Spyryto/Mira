@@ -23,7 +23,11 @@ Compiler Expression ::
   AstFieldSection (Text) |
   AstOperatorSection ({symbol: Text, left: Compiler Expression, right: Compiler Expression}) |
   AstSection ({selector: Text, arguments: [Compiler Expression]}) |
-  AstPlaceholder;
+  AstPlaceholder |
+  AstHostRef (Text) |
+  AstHostCall ({selector: Text, arguments: [Compiler Expression]}) |
+  AstHostSection ({selector: Text, arguments: [Compiler Expression]}) |
+  AstMatch ({input: Compiler Expression, alternatives: [{tag: Text, handler: Compiler Expression}]});
 
 expression children: ;
 map expression children: with: ;
@@ -54,7 +58,13 @@ expression children: root (Compiler Expression) -> [Compiler Expression] =
     astFieldSection: {key | []},
     astOperatorSection: {node | [node ~ left, node ~ right]},
     astSection: {node | node ~ arguments},
-    astPlaceholder: {| []}
+    astPlaceholder: {| []},
+    astHostRef: {name | []},
+    astHostCall: {node | node ~ arguments},
+    astHostSection: {node | node ~ arguments},
+    astMatch: {node |
+      fold: (node ~ alternatives), with: {children ([Compiler Expression]), arm ({tag: Text, handler: Compiler Expression}) |
+        append: (arm ~ handler), to: children}, from: [node ~ input]}
   };
 
 # Rebuild only one layer. Keep non-child metadata exactly as received.
@@ -79,7 +89,13 @@ map expression children: root (Compiler Expression), with: transform ((Compiler 
     astFieldSection: {key | root},
     astOperatorSection: {node | AstOperatorSection: {symbol: node ~ symbol, left: ((node ~ left) >> transform), right: ((node ~ right) >> transform)}},
     astSection: {node | AstSection: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
-    astPlaceholder: {| root}
+    astPlaceholder: {| root},
+    astHostRef: {name | root},
+    astHostCall: {node | AstHostCall: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
+    astHostSection: {node | AstHostSection: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
+    astMatch: {node | AstMatch: {input: ((node ~ input) >> transform),
+      alternatives: (collect: (node ~ alternatives), with: {arm ({tag: Text, handler: Compiler Expression}) |
+        {tag: arm ~ tag, handler: ((arm ~ handler) >> transform)}})}}
   };
 
 # Preorder fold. A unary record callback is explicit: >> is unary.

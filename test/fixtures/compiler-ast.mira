@@ -8,6 +8,7 @@ import Compiler / Expression {
   AstBinary: ; AstCall: ; AstApply: ; AstApplyNullary: ;
   AstRecord: ; AstSteps: ; AstLocal: ; AstFieldAccessor: ; AstFieldSection: ;
   AstOperatorSection: ; AstSection: ; AstPlaceholder;
+  AstHostRef: ; AstHostCall: ; AstHostSection: ; AstMatch: ;
   expression children: ; map expression children: with: ;
   fold expression: with: from: ; rewrite expression: with: ;
 };
@@ -54,7 +55,23 @@ extended tree (Compiler Expression) = AstSteps: [local node, accessor node, fiel
 extended identity = rewrite expression: extended tree, with: (identity node: _);
 extended rewrite = rewrite expression: extended tree, with: (wrap node: _);
 
+host match tree (Compiler Expression) = AstMatch: {
+  input: (AstHostRef: "external value"),
+  alternatives: [
+    {tag: "Some", handler: (AstBlock: {parameters: ["x"], body: (AstHostCall: {selector: "probe:", arguments: [number node]})})},
+    {tag: "None", handler: (AstBlock: {parameters: [], body: (AstHostSection: {selector: "add:and:", arguments: [AstPlaceholder, number node]})})}
+  ]
+};
+host match identity = rewrite expression: host match tree, with: (identity node: _);
+host match rewrite = rewrite expression: host match tree, with: (wrap node: _);
+
 result = {
+  hostMatchOriginal: host match tree,
+  hostMatchIdentity: host match identity,
+  hostMatchRewrite: host match rewrite,
+  hostMatchTrace: (arity trace: host match tree),
+  hostMatchCount: (node count: host match tree),
+  hostMatchRewrittenCount: (node count: host match rewrite),
   extendedOriginal: extended tree,
   extendedIdentity: extended identity,
   extendedRewrite: extended rewrite,
@@ -75,6 +92,8 @@ result = {
     ((node count: immediate) == 6),
     ((node count: (AstSequence: [])) == 1),
     ((node count: extended tree) == 13),
-    ((node count: extended rewrite) == 26)
+    ((node count: extended rewrite) == 26),
+    ((node count: host match tree) == 9),
+    ((node count: host match rewrite) == 18)
   ]
 };

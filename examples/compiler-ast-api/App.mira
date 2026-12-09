@@ -1,8 +1,8 @@
 module App;
 interface
 result;
-import Compiler / Parser { parse bodies: ; };
-import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; };
+import Compiler / Parser { parse bodies: ; parse bodies: with host: ; };
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; };
 import Compiler / Expression {
   Compiler Expression; AstNumeric: ; fold expression: with: from: ; rewrite expression: with: ;
 };
@@ -37,7 +37,11 @@ change literal: root (Compiler Expression) -> Compiler Expression =
     astFieldSection: {value | root},
     astOperatorSection: {value | root},
     astSection: {value | root},
-    astPlaceholder: {| root}
+    astPlaceholder: {| root},
+    astHostRef: {value | root},
+    astHostCall: {value | root},
+    astHostSection: {value | root},
+    astMatch: {value | root}
   };
 
 rewrite body: entry (Parsed Body) -> Compiler Expression =
@@ -57,6 +61,7 @@ rewrite bodies: source (Text) -> Result ([Compiler Expression], Parser Diagnosti
 
 result = {
   parse: {source | parse bodies: source},
+  parseWithHost: {source (Text), names (Parser Host Names) | parse bodies: source, with host: names},
   counts: {source | inspect bodies: source},
   rewrite: {source | rewrite bodies: source}
 };

@@ -290,7 +290,12 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
   const native = spawnSync('php', ['-r', php.output.replace(/^<\?php/, '') + '\necho json_encode($' + name + ', JSON_THROW_ON_ERROR);'], {encoding:'utf8'});
   assert.equal(native.status, 0, native.stderr);
   assert.deepEqual(JSON.parse(native.stdout), actual);
-  assert.deepEqual(actual.checks, [true,true,true,true,true,true]);
+  assert.deepEqual(actual.checks, [true,true,true,true,true,true,true,true]);
+  assert.deepEqual(actual.hostMatchIdentity,actual.hostMatchOriginal);
+  assert.deepEqual(actual.hostMatchTrace,[3,0,1,1,0,1,2,0,0]);
+  assert.equal(actual.hostMatchCount,9);
+  assert.equal(actual.hostMatchRewrittenCount,18);
+  assert.deepEqual(actual.hostMatchOriginal.value.alternatives.map(arm=>arm.tag),['Some','None']);
   assert.deepEqual(actual.extendedIdentity,actual.extendedOriginal);
   assert.deepEqual(actual.extendedTrace,[5,1,2,0,0,0,0,2,0,0,2,0,0]);
   assert.equal(actual.extendedCount,13);
@@ -379,6 +384,23 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.deepEqual(local,{tag:'AstApplyNullary',value:{tag:'AstBlock',value:{parameters:[],body:{tag:'AstSteps',value:[{tag:'AstLocal',value:{name:'x',value:num('2.50')}},{tag:'AstName',value:'x'}]}}}});
   const op=plain(app.parse('result = (_ + 2.50);')).value[0].body;
   assert.deepEqual(op,{tag:'AstOperatorSection',value:{symbol:'+',left:{tag:'AstPlaceholder'},right:num('2.50')}});
+  // Match projection is syntax/resolution only; no claim of exhaustiveness.
+  const matchSource='read: x = match: x {some: {n | 2.50}, none: {| 0}};';
+  const matched=plain(app.parse(matchSource)).value[0].body;
+  assert.deepEqual(matched,{tag:'AstMatch',value:{input:{tag:'AstName',value:'x'},alternatives:[
+    {tag:'Some',handler:{tag:'AstBlock',value:{parameters:['n'],body:num('2.50')}}},
+    {tag:'None',handler:{tag:'AstBlock',value:{parameters:[],body:num('0')}}}
+  ]}});
+  assert.equal(plain(app.rewrite(matchSource)).value[0].value.alternatives[0].handler.value.body.value,'2.75');
+  const names={values:['external value'],callables:['probe'],selectors:['add:and:']};
+  const hostParse=input=>plain(app.parseWithHost(input,names));
+  assert.deepEqual(hostParse('result = external value;').value[0].body,{tag:'AstHostRef',value:'external value'});
+  assert.deepEqual(hostParse('result = probe 2.50;').value[0].body,{tag:'AstApply',value:{callee:{tag:'AstHostRef',value:'probe'},argument:num('2.50')}});
+  assert.deepEqual(hostParse('result = add: 2.50, and: 3;').value[0].body,{tag:'AstHostCall',value:{selector:'add:and:',arguments:[num('2.50'),num('3')]}});
+  assert.deepEqual(hostParse('result = (add: _, and: 3);').value[0].body,{tag:'AstHostSection',value:{selector:'add:and:',arguments:[{tag:'AstPlaceholder'},num('3')]}});
+  assert.equal(plain(app.parse('result = external value;')).tag,'Err');
+  assert.equal(plain(app.parseWithHost('result = 1;',{values:['invalid!'],callables:[],selectors:[]})).tag,'Err');
+  assert.equal(plain(app.parseWithHost('native: x (Number) -> Number = extern { JS expression: """x""" };',names)).tag,'Err');
   const unsupported='validate: (42), as: (Number), then: {n | n}, else: {e | 0}';
   for(const input of ['result = '+unsupported+';','result = [1, ('+unsupported+')];','a = 1; b = '+unsupported+';']) {
     const actual=plain(app.parse(input));
@@ -399,7 +421,7 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.equal(checked.ok,true,checked.message);
   const fixtureCtx={};
   runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),fixtureCtx);
-  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true]);
+  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true]);
   assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
   assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
   const measure=fn=>{

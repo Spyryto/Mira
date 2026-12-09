@@ -47,7 +47,7 @@ document ([Doc Block]) = [
     Paragraph: "Ancore delle dichiarazioni conservate, non ancora origini per nodo, tipi e identità dei binding. Il consumer riscrive il lessico numerico senza reinserire il risultato nel compilatore. Test C2.2 verificati. Il candidato C2.3a estende il modello sintattico."
   ]},
   Section: {id: "compiler-ast-extended", heading: "Mira AST Toolkit — C2.3a", blocks: [
-    Paragraph: "Estensione candidata da 12 a 20 costruttori Mira, corrispondenti a 19 delle 27 forme Expr Haxe. Apply ha due costruttori distinti. La proiezione conserva l'ordine dei campi, istruzioni e argomenti.",
+    Paragraph: "Estensione verificata 5/5 su d0d65fe da 12 a 20 costruttori Mira, corrispondenti a 19 delle 27 forme Expr Haxe. Apply ha due costruttori distinti. La proiezione conserva l'ordine dei campi, istruzioni e argomenti.",
     TableBlock: {caption: "Nuove alternative", headers: ["Forma", "Informazione conservata"], rows: [
       ["AstRecord", "Lista ordinata di coppie chiave/valore"],
       ["AstSteps e AstLocal", "Sequenza e nome del binding"],
@@ -55,7 +55,13 @@ document ([Doc Block]) = [
       ["AstOperatorSection e AstSection", "Operatore o selettore, argomenti e buchi"],
       ["AstPlaceholder", "Tag nullario senza payload"]
     ]},
-    Paragraph: "Attraversamento e riscrittura in Mira, conversione ABI Haxe temporanea. Fixture Mira su JS/PHP e test del parser reale; CI da verificare. Origini per nodo, tipi, identità e rimanenti forme ancora da implementare; nessun pass di produzione."
+    Paragraph: "Attraversamento e riscrittura in Mira, conversione ABI Haxe temporanea. Fixture Mira su JS/PHP e test del parser reale verificati. Origini per nodo, tipi, identità e rimanenti forme ancora da implementare; nessun pass di produzione."
+  ]},
+  Section: {id: "compiler-match-host", heading: "Mira AST Toolkit — C2.3b", blocks: [
+    Paragraph: "Quattro nuove forme candidate: AstMatch, AstHostRef, AstHostCall e AstHostSection. Totale 24 costruttori Mira per 23 delle 27 forme Expr Haxe.",
+    Code: "parse bodies: with host: :: (Text, Parser Host Names) -> Result ([Parsed Body], Parser Diagnostic);",
+    Paragraph: "Match conserva input, tag canonici e handler ordinati. Parser Host Names dichiara soltanto nomi per la risoluzione: values, callables e selectors. Nessuna esecuzione, nessuna autorizzazione extern o type check del sorgente analizzato.",
+    Paragraph: "Fold e rewrite Mira su JS/PHP, proiezione del parser su JS fidato, nuovi test positivi e negativi. CI da verificare. Restano quattro forme Expr contenenti Type Haxe, quindi il prossimo obiettivo è modellare i tipi semantici, preservando identità nominali e riferimenti ricorsivi finiti."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
