@@ -9,6 +9,10 @@ These are one run's wall-clock job durations, not a statistical baseline.
 
 The [application-readiness principle](design-notes.md#equilibrio-e-utilizzabilita-continua-7-dicembre-2026) adds a review gate, not a new workflow or a claim of existing coverage. For significant merges, report revision-specific CI and verified sentinel paths (local GUI persistence; full-stack browser/DB/RPC; network effects; Studio/Doc), affected documented APIs, supported target/build path, performance evidence when relevant, and remaining gaps. Keep user preview review. Existing green checks are necessary, not sufficient for a scenario they do not exercise. Audit the baseline and automate missing assertions incrementally; do not silently waive a broken established application path or require a complete effect system before shipping other capabilities.
 
+## Self-hosting migration review — agreed 2026-12-08
+
+Apply the [Mira-source requirement and compiler API roadmap](design-notes.md#mira-come-unica-fonte-implementativa-8-dicembre-2026). Each migration must identify the authoritative Mira source, any generated target outputs and remaining handwritten host/extern debt. Keep independent semantic fixtures (including negative diagnostics), differential JS/PHP checks, applicable AST invariants, performance/memory measurements and application sentinels. Eventually verify bootstrap stages and deterministic convergence where possible, with normalized output and behavioral equivalence. Do not claim a green CI proves untested paths or full correctness. This is a review requirement, not a newly installed workflow or an assertion that the tests already exist.
+
 ## Required correctness and publication
 - Core compiler, positive/negative tests, JS/PHP checks, documentation and
   full-stack integration still run on every PR and on main. Manual runs remain available.

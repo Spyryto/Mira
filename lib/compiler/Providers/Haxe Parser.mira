@@ -1,0 +1,18 @@
+module Providers / Haxe Parser;
+implements Compiler / Parser;
+
+implementation
+import Data / Outcome { Ok: ; Err: ; };
+
+# Trusted bootstrap JS ABI. The public Result is constructed in Mira.
+native parse bodies: source (Text), with host: names (Parser Host Names) -> {bodies: [Parsed Body], errors: [Parser Diagnostic]} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.parseBodies(source,names)"""
+};
+
+parse bodies: source =
+  parse bodies: source, with host: {values: [], callables: [], selectors: []};
+
+parse bodies: source, with host: names = () >> {|
+  batch = native parse bodies: source, with host: names;
+  fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ bodies))
+};

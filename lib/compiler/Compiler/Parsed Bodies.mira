@@ -1,0 +1,12 @@
+module Compiler / Parsed Bodies;
+
+interface
+# Read-only projection, not a complete compilation unit.
+# Names for source resolution only, never permission to execute host code.
+Parser Host Names := {values: [Text], callables: [Text], selectors: [Text]};
+Source Anchor := {line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+Parsed Body := {name: Text, kind: Text, labels: [Text], parameters: [Text], origin: Source Anchor, body: Compiler Expression};
+Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor]};
+import Compiler / Expression { Compiler Expression; };
+
+implementation
