@@ -1333,6 +1333,44 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   }
   assert.equal(read([],0,'syntax').value.code,'invalid_token_stream');
   assert.equal(read(syntaxTokens.slice(0,-1),0,'syntax').value.code,'invalid_token_stream');
+  // C4/C6.7a: strict independent contract parsing, before type elaboration.
+  const contractConsumer='module Contract Consumer;\nimplements A / B;\nimplementation\nresult = 7;';
+  const contractTypes='module Types;\ninterface\nCount := Number;\nimplementation';
+  for(const source of [
+    'module A / B;\ninterface\nresult (Number);',
+    'module A / B;\ninterface\nresult (Number);\nimport Types { Count; };'
+  ]){
+    const tokens=tokensOf(source);
+    assert.deepEqual(read(tokens,'A / B','contract'),read(tokens,5,'sections',true,false));
+    assert.equal(read(tokens,'A / B','contract').value.isAbstract,true);
+    const compiled=bridge.compile(contractConsumer,'js','{}',false,JSON.stringify({'A / B':source,Types:contractTypes}),true,false);
+    assert.equal(compiled.ok,true,compiled.message);
+    assert.equal(runInNewContext(compiled.output+'\n__miraModule_v_'+Buffer.from('Contract Consumer / result').toString('hex').toUpperCase(),{}),7);
+  }
+  for(const source of [
+    'result = 7;', 'module ;',
+    'module Other; interface result (Number);',
+    'module A / B; result = 7;',
+    'module A / B; interface result (Number); implementation result = 7;',
+    'module A / B; interface interface result (Number);',
+    'module A / B; interface result (Number); import Types { *; };',
+    'module A / B; interface result (Number); export Types { Count; };',
+    'module A / B; interface result (Number); import "legacy.mira";',
+    'module A / B; interface result (Number); import Types { Count };',
+    'module A / B; interface add: and:;',
+    'module A / B; interface',
+    'module A / B; interface add: and:; import Types { *; };',
+    'module A / B; interface import Types { Count; };'
+  ]){
+    const expected=bridge.compile(contractConsumer,'js','{}',false,JSON.stringify({'A / B':source,Types:contractTypes}),true,false);
+    assert.equal(expected.ok,false,source);
+    const {code,message,line,column,endLine,endColumn,file}=expected.diagnostic;
+    assert.equal(file,'A / B',source);
+    assert.deepEqual(read(tokensOf(source),'A / B','contract'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+  }
+  assert.equal(read([],'A / B','contract').value.code,'invalid_token_stream');
+  const truncatedContract=tokensOf('module A / B; interface result (Number);').slice(0,-1);
+  assert.equal(read(truncatedContract,'A / B','contract').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
