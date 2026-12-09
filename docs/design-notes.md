@@ -117,9 +117,15 @@ Binding Site collega l'identità lessicale all'header della funzione, al paramet
 
 C2.4e verificato 5/5 su 48b1220 (Studio 48313533176).
 
-### C2.5a — round trip strutturale chiuso (candidato)
+### C2.5a — round trip strutturale chiuso (verificato)
 
 Contratto Compiler / Round Trip e predicato closed expression subset: in Mira; otto costruttori senza binding o payload Type. Il provider Mira applica la policy prima dell'ABI JS; ExpressionImport.hx ricostruisce Expr nativi e Bridge li riproietta. Nessun sorgente, JSON, parsing, checker o emissione. Dati tipizzati fidati, non validazione semantica o di JSON arbitrario; origini e contesto non inclusi. Test JS/PHP del predicato e round trip reale JS, CI da verificare. Adattatore Haxe temporaneo. Prossimo incremento: verifica semantica ed emissione controllata del sottoinsieme, poi ampliamento alle dichiarazioni.
+
+C2.5a verificato 5/5 su 365ffbc (Studio 48319516661).
+
+### C2.5b — emissione controllata da AST Mira (candidato)
+
+compile closed expression:for: accetta lo stesso sottoinsieme chiuso, con guardie ABI temporanee per lessici decimali portabili e chiavi duplicate. Ricostruisce una Definition sintetica result e invoca la pipeline comune Compiler.transpileCheckedDefinitions, estratta dal percorso sorgente, senza sorgente intermedio, parsing o esecuzione. Host vuoto, target JS/PHP, errori senza coordinate sintetiche. Policy e rewrite in Mira. Test di equivalenza esatta emissione e risultati runtime JS/PHP e negativi, CI da verificare. Non un ingresso arbitrario alla pipeline o pass di produzione; dichiarazioni complete, binding e origini restano esclusi.
 
 ### Mira Static guidata dal self-hosting
 

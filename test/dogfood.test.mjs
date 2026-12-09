@@ -738,6 +738,76 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   t.diagnostic(JSON.stringify({scope:'one expression; exploratory ms/call, non-identical legacy and typed projections',legacy:measure(s=>ctx.MiraStudioCompiler.ast(s)),typed:measure(app.parse),rewrite:measure(app.rewrite),emittedBytes:Buffer.byteLength(d.js)}));
 });
 
+test('Compiler API C2.5b: checked emission from Mira AST on JS/PHP', async () => {
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const project = loadProject(resolve(root,'examples/compiler-ast-api/mira.project.json'));
+  const d = buildProject(bridge,project);
+  assert.match(d.js,/MiraStudioCompiler\.compileClosedExpression/);
+  const ctx = {};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app = runInNewContext(d.js+'\n__miraModule_v_417070202F20726573756C74',ctx);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const num = value => ({tag:'AstNumeric',value});
+  const binary = (symbol,left,right) => ({tag:'AstBinary',value:{symbol,left,right}});
+  const bodyOf = source => {
+    const parsed=plain(app.parse(source));
+    assert.equal(parsed.tag,'Ok',JSON.stringify(parsed));
+    return parsed.value[0].body;
+  };
+  const evaluate = (source,target) => {
+    if(target==='js') return plain(runInNewContext(source+'\nresult',{}));
+    const native=spawnSync('php',['-r',source.replace(/^<\?php/,'')+'\necho json_encode($result, JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+    assert.equal(native.status,0,native.stderr);
+    return JSON.parse(native.stdout);
+  };
+  const cases=[
+    ['result = 2.50 + 3 * 4;',22],
+    ['result = if (true) then [2.50, 3] else [4];',[2.5,3]],
+    ['result = {hours: 2, rate: 30} ~ hours;',2],
+    ['result = {z: "Caffè 🎸", a: true};',{z:'Caffè 🎸',a:true}],
+    ['result = 3 == 3;',true],
+    ['result = 9 / 2;',4.5]
+  ];
+  for(const [source,expected] of cases) {
+    const root=bodyOf(source);
+    for(const target of ['js','php']) {
+      const emitted=plain(app.compileClosed(root,target));
+      assert.equal(emitted.tag,'Ok',JSON.stringify(emitted));
+      const reference=bridge.compile(source,target,'{}',false,undefined,true,false);
+      assert.equal(reference.ok,true,reference.message);
+      assert.equal(emitted.value,reference.output);
+      assert.deepEqual(evaluate(emitted.value,target),expected);
+    }
+  }
+  for(const target of ['js','php']) {
+    const root=bodyOf('result = 2.50 + 3 * 4;');
+    const changed=plain(app.compileRewrite(root,target));
+    assert.equal(changed.tag,'Ok',JSON.stringify(changed));
+    assert.deepEqual(evaluate(changed.value,target),23);
+    const reference=bridge.compile('result = 2.75 + 3 * 4;',target,'{}',false,undefined,true,false);
+    assert.equal(reference.ok,true,reference.message);
+    assert.equal(changed.value,reference.output);
+    for(const bad of [
+      binary('+',{tag:'AstBoolean',value:true},num('1')),
+      binary('invalid',num('1'),num('2')),
+      {tag:'AstFieldGet',value:{record:{tag:'AstRecord',value:[]},key:'missing'}}
+    ]) {
+      const rejected=plain(app.compileClosed(bad,target));
+      assert.equal(rejected.tag,'Err',JSON.stringify(rejected));
+      assert.deepEqual(rejected.value.locations,[]);
+    }
+    for(const lexeme of ['1; 2','1\n','01','1e3','1.','9'.repeat(400)]) {
+      const rejected=plain(app.compileClosed(num(lexeme),target));
+      assert.equal(rejected.tag,'Err',lexeme);
+      assert.equal(rejected.value.code,'invalid_ast');
+    }
+    const duplicate={tag:'AstRecord',value:[{key:'a',value:num('1')},{key:'a',value:num('2')}]};
+    assert.equal(plain(app.compileClosed(duplicate,target)).value.code,'invalid_ast');
+    assert.equal(plain(app.compileClosed({tag:'AstName',value:'x'},target)).value.code,'unsupported_ast');
+  }
+  assert.equal(plain(app.compileClosed(num('1'),'unknown')).value.code,'unsupported_target');
+});
+
 test('Compiler Type API: constructible algebra and finite recursive references on JS/PHP', () => {
   const source=readFileSync(resolve(root,'test/fixtures/compiler-type.mira'),'utf8');
   const model=readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');

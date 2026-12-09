@@ -1,8 +1,9 @@
 module Compiler / Round Trip;
 
 interface
-# Structural round trip only, for trusted typed AST values. No emission or execution.
+# Trusted typed AST values only; compile returns source, never executes it.
 round trip expression: :: (Compiler Expression) -> Result (Compiler Expression, Parser Diagnostic);
+compile closed expression: for: :: (Compiler Expression, Text) -> Result (Text, Parser Diagnostic);
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };

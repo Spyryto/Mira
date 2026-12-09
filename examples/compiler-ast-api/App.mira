@@ -2,7 +2,7 @@ module App;
 interface
 result;
 import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
-import Compiler / Round Trip { round trip expression: ; };
+import Compiler / Round Trip { round trip expression: ; compile closed expression: for: ; };
 import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; Parsed Projection; Lexical Binding; references to binding: in: ; };
 import Compiler / Expression {
   Compiler Expression; AstNumeric: ; fold expression: with: from: ; rewrite expression: with: ;
@@ -94,7 +94,12 @@ binding summaries: source (Text) -> Result ([{id: Integer, name: Text, reference
 round trip rewrite: root (Compiler Expression) -> Result (Compiler Expression, Parser Diagnostic) =
   round trip expression: (rewrite expression: root, with: (change literal: _));
 
+compile rewrite: root (Compiler Expression), for: target (Text) -> Result (Text, Parser Diagnostic) =
+  compile closed expression: (rewrite expression: root, with: (change literal: _)), for: target;
+
 result = {
+  compileClosed: {root (Compiler Expression), target (Text) | compile closed expression: root, for: target},
+  compileRewrite: {root (Compiler Expression), target (Text) | compile rewrite: root, for: target},
   roundTrip: {root (Compiler Expression) | round trip expression: root},
   roundTripRewrite: {root (Compiler Expression) | round trip rewrite: root},
   bindingSummaries: {source | binding summaries: source},

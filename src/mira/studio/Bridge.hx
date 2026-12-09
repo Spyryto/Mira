@@ -24,6 +24,7 @@ class Bridge {
             ast: ast,
             parseBodies: parseBodies,
             roundTripExpression: roundTripExpression,
+            compileClosedExpression: compileClosedExpression,
             usages: usages,
             trace: trace,
             exploreModules: exploreModules,
@@ -268,6 +269,28 @@ class Bridge {
         } catch (error:MiraError) {
             final d = error.diagnostic;
             return {expression:root,errors:[{code:d.code,message:d.message,locations:[]}]};
+        }
+    }
+
+    // Only the closed subset, under an empty host environment. The synthetic
+    // declaration is required by the existing checker, but has no source span.
+    public static function compileClosedExpression(root:Dynamic,targetName:String):Dynamic {
+        try {
+            final target:Target = switch (targetName) {
+                case "js": JavaScript;
+                case "php": Php;
+                default: throw new MiraError("Unknown target: " + targetName,null,"unsupported_target");
+            };
+            final anchor = new mira.lex.Token(mira.lex.Token.TokenKind.Word,"result",1,1);
+            final definition = new Definition("result",[],[],[],anchor);
+            definition.body = ExpressionImport.restore(root,true);
+            final output = Compiler.transpileCheckedDefinitions([definition],target,new mira.syntax.ExpressionOrigins(),
+                new mira.types.TypeVisibility(),HostEnvironment.empty());
+            return {output:output,errors:[]};
+        } catch (error:MiraError) {
+            final d = error.diagnostic;
+            // Do not publish coordinates of the synthetic declaration.
+            return {output:"",errors:[{code:d.code,message:d.message,locations:[]}]};
         }
     }
 

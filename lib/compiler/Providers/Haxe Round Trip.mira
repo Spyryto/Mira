@@ -16,3 +16,15 @@ round trip expression: root =
     fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ expression))
   })
   else (Err: {code: "unsupported_ast", message: "Expression is outside the closed structural round-trip subset", locations: []});
+
+native compile closed: root (Compiler Expression), for: target (Text) -> {output: Text, errors: [Parser Diagnostic]} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.compileClosedExpression(root,target)"""
+};
+
+compile closed expression: root, for: target =
+  if (closed expression subset: root)
+  then (() >> {|
+    batch = native compile closed: root, for: target;
+    fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ output))
+  })
+  else (Err: {code: "unsupported_ast", message: "Expression is outside the closed structural round-trip subset", locations: []});

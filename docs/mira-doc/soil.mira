@@ -129,10 +129,20 @@ document ([Doc Block]) = [
     Paragraph: "Fixture Mira e golden JS per shadowing, slot multipli, locali annotati, piu corpi e sintetici verificati. Rimangono metadati delle definizioni, validazione e percorso inverso."
   ]},
   Section: {id: "compiler-round-trip", heading: "Compiler API — C2.5a", blocks: [
-    Paragraph: "Primo round trip strutturale candidato per otto costruttori chiusi: letterali numerici, testo e booleani, accesso campo, condizionale, sequenza, record e binario.",
+    Paragraph: "Primo round trip strutturale verificato 5/5 su 365ffbc per otto costruttori chiusi: letterali numerici, testo e booleani, accesso campo, condizionale, sequenza, record e binario.",
     Code: "round trip expression: :: (Compiler Expression) -> Result (Compiler Expression, Parser Diagnostic);",
-    Paragraph: "Policy e riscrittura in Mira; il confine ABI Haxe ricostruisce Expr e riusa il proiettore. Nessun sorgente, JSON, parser, type checker o emitter nel round trip. Test JS/PHP del predicato e JS del round trip; CI da verificare.",
+    Paragraph: "Policy e riscrittura in Mira; il confine ABI Haxe ricostruisce Expr e riusa il proiettore. Nessun sorgente, JSON, parser, type checker o emitter nel round trip. Test JS/PHP del predicato e JS del round trip verificati.",
     Paragraph: "Solo dati Mira tipizzati e fidati, non validazione semantica, origini o programma completo. Prossimo obiettivo: controllo semantico ed emissione verificata, poi dichiarazioni e contesto."
+  ]},
+  Section: {id: "compiler-checked-ast", heading: "Compiler API — C2.5b", blocks: [
+    Paragraph: "Emissione candidata da espressioni chiuse: compile closed expression:for: restituisce Result di Text e Parser Diagnostic. Policy e rewrite in Mira.",
+    FlowBlock: {caption: "Pipeline comune", steps: [
+      {label: "Mira AST", detail: "Policy e riscrittura."},
+      {label: "ABI inversa", detail: "Expr e Definition result sintetica."},
+      {label: "Type checker", detail: "Pipeline condivisa con il sorgente."},
+      {label: "JS/PHP", detail: "Emitter reali, nessuna esecuzione nel provider."}
+    ], note: "Nessun nuovo parsing; diagnostiche senza coordinate sintetiche.", source: "lib/compiler/README.md."},
+    Paragraph: "Guardie ABI temporanee per lessici numerici decimali portabili e chiavi duplicate. Test di equivalenza esatta dell'emissione, risultati JS/PHP e rifiuti, CI da verificare. Binding, origini e programmi completi restano esclusi."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
