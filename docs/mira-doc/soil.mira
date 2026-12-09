@@ -36,7 +36,7 @@ document ([Doc Block]) = [
     Paragraph: "La firma illustrativa sopra mostra solo tre alternative. Fixture Mira su JS/PHP verificate. Il candidato C2.2 sotto collega il parser reale; mancano alternative rimanenti, origini per nodo, tipi e simboli: non è un AST pronto per la pipeline. Nessuna riscrittura di produzione."
   ]},
   Section: {id: "compiler-parser", heading: "Compiler API — C2.2", blocks: [
-    Paragraph: "Proiezione candidata dei corpi risolti del parser reale: una chiamata al Compiler.parse, conversione delle 12 forme AST in record tag/value, niente JSON e nessun parser duplicato.",
+    Paragraph: "Proiezione verificata con CI 5/5 su ea56026 dei corpi risolti del parser reale: una chiamata al Compiler.parse, conversione delle 12 forme AST in record tag/value, niente JSON e nessun parser duplicato.",
     Code: "parse bodies: :: (Text) -> Result ([Parsed Body], Parser Diagnostic);",
     FlowBlock: {caption: "Dal sorgente al consumer Mira", steps: [
       {label: "Compiler.parse", detail: "Parser e risolutore Haxe reali, nessuna esecuzione."},
@@ -44,7 +44,18 @@ document ([Doc Block]) = [
       {label: "Compiler Expression", detail: "Somma ricorsiva tipizzata."},
       {label: "Consumer Mira", detail: "Fold e rewrite postorder su sorgente reale."}
     ], note: "Sorgente senza resolver o host forniti, JS fidato. Err per forme non supportate, nessun risultato parziale.", source: "lib/compiler/README.md; examples/compiler-ast-api/App.mira."},
-    Paragraph: "Ancore delle dichiarazioni conservate, non ancora origini per nodo, tipi e identità dei binding. Il consumer riscrive il lessico numerico senza reinserire il risultato nel compilatore. Test e misure candidate, CI da verificare."
+    Paragraph: "Ancore delle dichiarazioni conservate, non ancora origini per nodo, tipi e identità dei binding. Il consumer riscrive il lessico numerico senza reinserire il risultato nel compilatore. Test C2.2 verificati. Il candidato C2.3a estende il modello sintattico."
+  ]},
+  Section: {id: "compiler-ast-extended", heading: "Mira AST Toolkit — C2.3a", blocks: [
+    Paragraph: "Estensione candidata da 12 a 20 costruttori Mira, corrispondenti a 19 delle 27 forme Expr Haxe. Apply ha due costruttori distinti. La proiezione conserva l'ordine dei campi, istruzioni e argomenti.",
+    TableBlock: {caption: "Nuove alternative", headers: ["Forma", "Informazione conservata"], rows: [
+      ["AstRecord", "Lista ordinata di coppie chiave/valore"],
+      ["AstSteps e AstLocal", "Sequenza e nome del binding"],
+      ["AstFieldAccessor e AstFieldSection", "Chiave del campo"],
+      ["AstOperatorSection e AstSection", "Operatore o selettore, argomenti e buchi"],
+      ["AstPlaceholder", "Tag nullario senza payload"]
+    ]},
+    Paragraph: "Attraversamento e riscrittura in Mira, conversione ABI Haxe temporanea. Fixture Mira su JS/PHP e test del parser reale; CI da verificare. Origini per nodo, tipi, identità e rimanenti forme ancora da implementare; nessun pass di produzione."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

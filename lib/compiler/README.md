@@ -1,4 +1,4 @@
-# Mira Compiler API — C1.1 e C2.1 verificati, C2.2 candidato
+# Mira Compiler API — C1.1/C2.1/C2.2 verificati, C2.3a candidato
 
 Contratti sorgente Mira, provider sostituibile, un consumer reale in `examples/compiler-api/App.mira`. Si riusa il lexer Haxe effettivo, non una seconda implementazione. Nessuna nuova sintassi.
 
@@ -33,7 +33,7 @@ Fixture `test/fixtures/compiler-ast.mira` costruisce tutte le alternative, contr
 
 Il fold generico ricorsivo ha evidenziato TYPE-09: T non visibile nelle annotazioni del blocco annidato (usiamo inferenza contestuale), poi rifiuto esplicito della ricorsione generica. Il candidato estende solo la ricorsione diretta a istanza invariata, riusando la firma rigida attiva del checker Haxe. Nessun workaround con liste intermedie o perdita di genericità. Il gate del bootstrap è debito fino alla migrazione del checker C6. Test positivi e negativi in `test/types.test.mjs`, fixture Mira `test/fixtures/generic-recursion.mira`, CI da verificare.
 
-## C2.2 — corpi risolti del parser reale (candidato)
+## C2.2 — corpi risolti del parser reale (verificato)
 
 `Compiler / Parser` espone `parse bodies: (Text) -> Result ([Parsed Body], Parser Diagnostic)`. `Compiler / Parsed Bodies` dichiara record strutturali Mira: nome risolto, kind, labels, parameters, origin (ancora dichiarazione 1-based UTF-16, semiaperta), body tipizzato con Compiler Expression. Parser Diagnostic conserva code/message e zero o una posizione di ancoraggio. Non è una rappresentazione completa del programma: il provider accetta sorgente senza import/host forniti, proietta soltanto i corpi risolti, non conserva firme, dichiarazioni di tipi, metadati di modulo, origini per ogni nodo o identità dei binding. Non esegue il type checker. Nessuna riscrittura può essere reinserita nella pipeline in questa tappa.
 
@@ -42,3 +42,11 @@ Il provider `Providers / Haxe Parser` usa un singolo extern JS. `Bridge.parseBod
 `examples/compiler-ast-api/App.mira` è il consumer checked: conteggio e riscrittura postorder del lessico 2.50 in 2.75 interamente in Mira. Le espressioni riscritte non sono dichiarate checked, non contengono origini fuorvianti e non modificano il parser. Test in dogfood.test.mjs con fixture Mira indipendente, albero atteso, precisione dei letterali, tutte le 12 forme, origini di dichiarazione, rifiuto annidato, errori, permesso extern e target mancante. Misura esplorativa end-to-end con output non identici (legacy JSON / typed / rewrite), non prova di costo isolato. CI e misure da verificare.
 
 Prossimo passo: ampliare le alternative e conservare origini per nodo, identità di binding e tipi prima di progettare l'inverso verificato. Il caso delle annotazioni di parametri generici nei blocchi annidati rimane aperto.
+
+## C2.3a — estensione della proiezione sintattica (candidato)
+
+C2.2 verificato 5/5 alla revisione ea56026 (Studio 48267399692). L'AST rispettava già l'associatività aritmetica da sinistra a destra; la correzione ha riguardato soltanto il golden test, ora distinto dal caso con parentesi.
+
+Otto alternative aggiuntive, per un totale di 20 costruttori Mira (19 alternative Expr Haxe, Apply si divide in unaria e nullaria): AstRecord, AstSteps, AstLocal, AstFieldAccessor, AstFieldSection, AstOperatorSection, AstSection e AstPlaceholder. I campi di AstRecord sono una lista ordinata di coppie key/value, non un dizionario e non due liste di lunghezza potenzialmente diversa. Il placeholder ha tag senza payload. I nomi locali, chiavi, simboli e selettori sono conservati; non sono ancora identità semantiche. Il Toolkit mantiene ordine strutturale e riscrittura immutabile. Il consumer demo gestisce tutte le 20 alternative. Le 9 righe di proiezione aggiunte nel confine Haxe sono conversione ABI temporanea (C6 o generazione precedente), non un nuovo parser.
+
+Fixture Mira estesa su JS/PHP: costruttori, identità, conteggio, ordine, rewrite; harness verifica corpi prodotti dal parser reale, record, binding, accessor, sezioni e placeholder, e mantiene il rifiuto atomico delle forme non supportate (Validate, incluse forme annidate). Nessuna nuova sintassi o cambiamento del type checker. CI da verificare. Restano 8 alternative Haxe non rappresentate: HostRef, HostCall, HostSection, OptionalFieldGet, Validate, ValidateResult, Variant e Match. Origini per nodo, binding e tipi sono ancora da aggiungere. Nessun write-back nella pipeline e nessuna garanzia che un AST costruito manualmente sia valido.

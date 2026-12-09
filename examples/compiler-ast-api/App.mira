@@ -29,7 +29,15 @@ change literal: root (Compiler Expression) -> Compiler Expression =
     astBinary: {value | root},
     astCall: {value | root},
     astApply: {value | root},
-    astApplyNullary: {value | root}
+    astApplyNullary: {value | root},
+    astRecord: {value | root},
+    astSteps: {value | root},
+    astLocal: {value | root},
+    astFieldAccessor: {value | root},
+    astFieldSection: {value | root},
+    astOperatorSection: {value | root},
+    astSection: {value | root},
+    astPlaceholder: {| root}
   };
 
 rewrite body: entry (Parsed Body) -> Compiler Expression =

@@ -23,5 +23,5 @@ unsupported: source (Text) -> Boolean =
 
 result = [
   (expected: "result = 2.50 + 3 * 4;"),
-  (unsupported: "result = {hours: 2};")
+  (unsupported: "result = validate: (42), as: (Number), then: {n | n}, else: {e | 0};")
 ];

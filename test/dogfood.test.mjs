@@ -290,7 +290,14 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
   const native = spawnSync('php', ['-r', php.output.replace(/^<\?php/, '') + '\necho json_encode($' + name + ', JSON_THROW_ON_ERROR);'], {encoding:'utf8'});
   assert.equal(native.status, 0, native.stderr);
   assert.deepEqual(JSON.parse(native.stdout), actual);
-  assert.deepEqual(actual.checks, [true,true,true,true]);
+  assert.deepEqual(actual.checks, [true,true,true,true,true,true]);
+  assert.deepEqual(actual.extendedIdentity,actual.extendedOriginal);
+  assert.deepEqual(actual.extendedTrace,[5,1,2,0,0,0,0,2,0,0,2,0,0]);
+  assert.equal(actual.extendedCount,13);
+  assert.equal(actual.extendedRewrittenCount,26);
+  assert.deepEqual(actual.extendedOriginal.value[0].value.value.value.map(field=>field.key),['z','a']);
+  assert.deepEqual(actual.extendedOriginal.value[3].value.left,{tag:'AstPlaceholder'});
+  assert.deepEqual(actual.extendedOriginal.value[4].value.arguments[0],{tag:'AstPlaceholder'});
   assert.deepEqual(actual.identity, actual.original);
   assert.deepEqual(actual.originalTrace, [2,3,0,2,1,2,2,1,0,0,0,0,1,0,0]);
   assert.equal(actual.originalCount, 15);
@@ -353,18 +360,31 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
     ['result = {x | x};','AstBlock'],
     ['double: x = x * 2; result = double: 3;','AstCall'],
     ['result = 3 >> {x | x};','AstApply'],
-    ['result = () >> {| 7};','AstApplyNullary']
+    ['result = () >> {| 7};','AstApplyNullary'],
+    ['result = {hours: 2};','AstRecord'],
+    ['result = field "hours";','AstFieldAccessor'],
+    ['result = (_ ~ hours);','AstFieldSection'],
+    ['result = (_ + 2);','AstOperatorSection'],
+    ['add: x, and: y = x + y; result = (add: _, and: 2);','AstSection']
   ];
   for (const [input,tag] of examples) {
     const actual=plain(app.parse(input));
     assert.equal(actual.tag,'Ok',input+': '+JSON.stringify(actual));
     assert.equal(actual.value.at(-1).body.tag,tag,input);
   }
-  for(const input of ['result = {hours: 2};','result = [1, {hours: 2}];','a = 1; b = {hours: 2};']) {
+  const record=plain(app.parse('result = {z: 2.50, a: "Mira"};')).value[0].body;
+  assert.deepEqual(record,{tag:'AstRecord',value:[{key:'z',value:num('2.50')},{key:'a',value:{tag:'AstText',value:'Mira'}}]});
+  assert.deepEqual(plain(app.rewrite('result = {z: 2.50, a: "Mira"};')).value[0].value[0],{key:'z',value:num('2.75')});
+  const local=plain(app.parse('result = () >> {| x = 2.50; x};')).value[0].body;
+  assert.deepEqual(local,{tag:'AstApplyNullary',value:{tag:'AstBlock',value:{parameters:[],body:{tag:'AstSteps',value:[{tag:'AstLocal',value:{name:'x',value:num('2.50')}},{tag:'AstName',value:'x'}]}}}});
+  const op=plain(app.parse('result = (_ + 2.50);')).value[0].body;
+  assert.deepEqual(op,{tag:'AstOperatorSection',value:{symbol:'+',left:{tag:'AstPlaceholder'},right:num('2.50')}});
+  const unsupported='validate: (42), as: (Number), then: {n | n}, else: {e | 0}';
+  for(const input of ['result = '+unsupported+';','result = [1, ('+unsupported+')];','a = 1; b = '+unsupported+';']) {
     const actual=plain(app.parse(input));
     assert.equal(actual.tag,'Err');
     assert.equal(actual.value.code,'unsupported_ast');
-    assert.match(actual.value.message,/Record/);
+    assert.match(actual.value.message,/Validate/);
     assert.ok(actual.value.locations.length===1);
     assert.equal(plain(app.rewrite(input)).tag,'Err');
   }

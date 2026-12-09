@@ -15,7 +15,15 @@ Compiler Expression ::
   AstBinary ({symbol: Text, left: Compiler Expression, right: Compiler Expression}) |
   AstCall ({selector: Text, arguments: [Compiler Expression]}) |
   AstApply ({callee: Compiler Expression, argument: Compiler Expression}) |
-  AstApplyNullary (Compiler Expression);
+  AstApplyNullary (Compiler Expression) |
+  AstRecord ([{key: Text, value: Compiler Expression}]) |
+  AstSteps ([Compiler Expression]) |
+  AstLocal ({name: Text, value: Compiler Expression}) |
+  AstFieldAccessor (Text) |
+  AstFieldSection (Text) |
+  AstOperatorSection ({symbol: Text, left: Compiler Expression, right: Compiler Expression}) |
+  AstSection ({selector: Text, arguments: [Compiler Expression]}) |
+  AstPlaceholder;
 
 expression children: ;
 map expression children: with: ;
@@ -38,7 +46,15 @@ expression children: root (Compiler Expression) -> [Compiler Expression] =
     astBinary: {node | [node ~ left, node ~ right]},
     astCall: {node | node ~ arguments},
     astApply: {node | [node ~ callee, node ~ argument]},
-    astApplyNullary: {callee | [callee]}
+    astApplyNullary: {callee | [callee]},
+    astRecord: {fields | collect: fields, with: {field ({key: Text, value: Compiler Expression}) | field ~ value}},
+    astSteps: {items | items},
+    astLocal: {node | [node ~ value]},
+    astFieldAccessor: {key | []},
+    astFieldSection: {key | []},
+    astOperatorSection: {node | [node ~ left, node ~ right]},
+    astSection: {node | node ~ arguments},
+    astPlaceholder: {| []}
   };
 
 # Rebuild only one layer. Keep non-child metadata exactly as received.
@@ -55,7 +71,15 @@ map expression children: root (Compiler Expression), with: transform ((Compiler 
     astBinary: {node | AstBinary: {symbol: node ~ symbol, left: ((node ~ left) >> transform), right: ((node ~ right) >> transform)}},
     astCall: {node | AstCall: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
     astApply: {node | AstApply: {callee: ((node ~ callee) >> transform), argument: ((node ~ argument) >> transform)}},
-    astApplyNullary: {callee | AstApplyNullary: (callee >> transform)}
+    astApplyNullary: {callee | AstApplyNullary: (callee >> transform)},
+    astRecord: {fields | AstRecord: (collect: fields, with: {field ({key: Text, value: Compiler Expression}) | {key: field ~ key, value: ((field ~ value) >> transform)}})},
+    astSteps: {items | AstSteps: (collect: items, with: transform)},
+    astLocal: {node | AstLocal: {name: node ~ name, value: ((node ~ value) >> transform)}},
+    astFieldAccessor: {key | root},
+    astFieldSection: {key | root},
+    astOperatorSection: {node | AstOperatorSection: {symbol: node ~ symbol, left: ((node ~ left) >> transform), right: ((node ~ right) >> transform)}},
+    astSection: {node | AstSection: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
+    astPlaceholder: {| root}
   };
 
 # Preorder fold. A unary record callback is explicit: >> is unary.

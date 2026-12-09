@@ -6,6 +6,8 @@ import Compiler / Expression {
   AstName: ; AstNumeric: ; AstText: ; AstBoolean: ;
   AstFieldGet: ; AstConditional: ; AstSequence: ; AstBlock: ;
   AstBinary: ; AstCall: ; AstApply: ; AstApplyNullary: ;
+  AstRecord: ; AstSteps: ; AstLocal: ; AstFieldAccessor: ; AstFieldSection: ;
+  AstOperatorSection: ; AstSection: ; AstPlaceholder;
   expression children: ; map expression children: with: ;
   fold expression: with: from: ; rewrite expression: with: ;
 };
@@ -40,7 +42,25 @@ rewritten = rewrite expression: tree, with: (wrap node: _);
 immediate = map expression children: binary node, with: (wrap node: _);
 same = rewrite expression: tree, with: (identity node: _);
 
+record node (Compiler Expression) = AstRecord: [
+  {key: "z", value: number node}, {key: "a", value: text node}
+];
+local node (Compiler Expression) = AstLocal: {name: "binding", value: record node};
+accessor node (Compiler Expression) = AstFieldAccessor: "hours";
+field section node (Compiler Expression) = AstFieldSection: "rate";
+operator node (Compiler Expression) = AstOperatorSection: {symbol: "+", left: AstPlaceholder, right: number node};
+section node (Compiler Expression) = AstSection: {selector: "add:and:", arguments: [AstPlaceholder, number node]};
+extended tree (Compiler Expression) = AstSteps: [local node, accessor node, field section node, operator node, section node];
+extended identity = rewrite expression: extended tree, with: (identity node: _);
+extended rewrite = rewrite expression: extended tree, with: (wrap node: _);
+
 result = {
+  extendedOriginal: extended tree,
+  extendedIdentity: extended identity,
+  extendedRewrite: extended rewrite,
+  extendedTrace: (arity trace: extended tree),
+  extendedCount: (node count: extended tree),
+  extendedRewrittenCount: (node count: extended rewrite),
   original: tree,
   identity: same,
   rewritten: rewritten,
@@ -53,6 +73,8 @@ result = {
     ((node count: tree) == 15),
     ((node count: rewritten) == 30),
     ((node count: immediate) == 6),
-    ((node count: (AstSequence: [])) == 1)
+    ((node count: (AstSequence: [])) == 1),
+    ((node count: extended tree) == 13),
+    ((node count: extended rewrite) == 26)
   ]
 };

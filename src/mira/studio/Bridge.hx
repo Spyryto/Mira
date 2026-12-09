@@ -241,6 +241,16 @@ class Bridge {
             case Apply(callee,arg):
                 if (arg == null) astValue("AstApplyNullary",child(callee))
                 else astValue("AstApply",{callee:child(callee),argument:child(arg)});
+            case Record(keys,values):
+                astValue("AstRecord",[for (i in 0...keys.length) {key:keys[i],value:child(values[i])}]);
+            case Steps(items): astValue("AstSteps",[for (item in items) child(item)]);
+            case Local(name,value): astValue("AstLocal",{name:name,value:child(value)});
+            case FieldAccessor(key): astValue("AstFieldAccessor",key);
+            case FieldSection(key): astValue("AstFieldSection",key);
+            case OperatorSection(symbol,left,right):
+                astValue("AstOperatorSection",{symbol:symbol,left:child(left),right:child(right)});
+            case Section(selector,args): astValue("AstSection",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case Placeholder: {tag:"AstPlaceholder"};
             default: throw new MiraError("Unsupported expression in AST projection: " + HaxeType.enumConstructor(e),at,"unsupported_ast");
         };
     }
