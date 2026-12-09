@@ -6,6 +6,12 @@ interface
 Type Read Environment := {tokens: [Compiler Token], fallback: Compiler Token, types: [Type Name Entry], aliases: [Type Alias Entry]};
 Type Expression Read := {type: Compiler Type, next: Integer};
 read type expression: from: ;
+# Shared cursor operations for annotation readers on the same token slice.
+type index: ;
+type token at: in: ;
+type symbol at: value: in: ;
+type expression issue: at: in: ;
+expect type symbol: at: in: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
