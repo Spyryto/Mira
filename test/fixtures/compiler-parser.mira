@@ -2,7 +2,7 @@ module App;
 interface
 result;
 import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
-import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; };
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; references to binding: in: ; };
 import Compiler / Expression { Compiler Expression; fold expression: with: from: ; };
 implementation
 
@@ -41,7 +41,16 @@ origin resolves: source (Text) -> Boolean =
     err: {issue | false}
   };
 
+binding resolves: source (Text) -> Boolean =
+  match: (parse projection: source) {
+    ok: {projection | any: (projection ~ bindings), satisfies: {entry |
+      ((entry ~ name) == "x") AND
+      ((length of: (references to binding: (entry ~ id), in: projection)) == first line)}},
+    err: {issue | false}
+  };
+
 result = [
+  (binding resolves: "f: x = x;"),
   (origin resolves: "result = 7;"),
   (projection resolves: "Tree (T) :: Leaf (T) | Branch ([Tree (T)]); result = Leaf: 1;"),
   (host resolves: "result = external value;"),

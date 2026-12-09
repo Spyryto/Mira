@@ -10,10 +10,20 @@ Parsed Body := {name: Text, kind: Text, labels: [Text], parameters: [Text], orig
 # Anchor and extent are independently optional (zero or one item).
 # Extent is the explicit range recorded by the frontend, never a guessed span.
 Expression Origin := {bodyIndex: Integer, path: [Integer], anchor: [Source Anchor], extent: [Source Anchor], selectorLabels: [Source Anchor]};
+# IDs are local to one parse, assigned by actual resolver binding identity.
+Lexical Binding := {id: Integer, name: Text, kind: Text, anchor: Source Anchor};
+Binding Occurrence := {bindingId: Integer, declaration: Boolean, tokens: [Source Anchor]};
+Global Reference := {name: Text, tokens: [Source Anchor]};
 # Registries and source provenance travel with the bodies.
-Parsed Projection := {bodies: [Parsed Body], sumMaps: [Compiler Sum Map], origins: [Expression Origin]};
+Parsed Projection := {bodies: [Parsed Body], sumMaps: [Compiler Sum Map], origins: [Expression Origin],
+  bindings: [Lexical Binding], bindingOccurrences: [Binding Occurrence], globalReferences: [Global Reference]};
 Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor]};
+references to binding: in: ;
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Type { Compiler Sum Map; };
 
 implementation
+
+# Source reference query, not a reconstruction of lexical scoping.
+references to binding: id (Integer), in: projection (Parsed Projection) -> [Binding Occurrence] =
+  select: (projection ~ bindingOccurrences), with: {entry | ((entry ~ bindingId) == id) AND ((entry ~ declaration) == false)};

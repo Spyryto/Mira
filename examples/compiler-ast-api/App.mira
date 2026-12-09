@@ -2,7 +2,7 @@ module App;
 interface
 result;
 import Compiler / Parser { parse bodies: ; parse bodies: with host: ; parse projection: ; };
-import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; Parsed Projection; };
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; Parser Host Names; Parsed Projection; Lexical Binding; references to binding: in: ; };
 import Compiler / Expression {
   Compiler Expression; AstNumeric: ; fold expression: with: from: ; rewrite expression: with: ;
 };
@@ -73,11 +73,23 @@ rewrite projection: source (Text) -> Result (Parsed Projection, Parser Diagnosti
     # This particular rewrite changes only numeric lexemes, not tree shape.
     # Paths still refer to the original source, not to generated code.
     ok: {projection | Ok: {bodies: (collect: (projection ~ bodies), with: (rewrite entry: _)),
-      sumMaps: projection ~ sumMaps, origins: projection ~ origins}},
+      sumMaps: projection ~ sumMaps, origins: projection ~ origins,
+      bindings: projection ~ bindings, bindingOccurrences: projection ~ bindingOccurrences, globalReferences: projection ~ globalReferences}},
+    err: {issue | Err: issue}
+  };
+
+binding summary: entry (Lexical Binding), in: projection (Parsed Projection) ->
+  {id: Integer, name: Text, references: Integer} =
+  {id: entry ~ id, name: entry ~ name, references: (length of: (references to binding: (entry ~ id), in: projection))};
+
+binding summaries: source (Text) -> Result ([{id: Integer, name: Text, references: Integer}], Parser Diagnostic) =
+  match: (parse projection: source) {
+    ok: {projection | Ok: (collect: (projection ~ bindings), with: {entry | binding summary: entry, in: projection})},
     err: {issue | Err: issue}
   };
 
 result = {
+  bindingSummaries: {source | binding summaries: source},
   projection: {source | parse projection: source},
   rewriteProjection: {source | rewrite projection: source},
   parse: {source | parse bodies: source},

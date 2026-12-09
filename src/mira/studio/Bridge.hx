@@ -196,7 +196,7 @@ class Bridge {
     // convert the supported expression algebra to the Mira sum representation.
     // No checking, execution, serialization or mutation of the Haxe AST.
     public static function parseBodies(source:String, ?names:{values:Array<String>,callables:Array<String>,selectors:Array<String>}):Dynamic {
-        final origins = new mira.syntax.ExpressionOrigins();
+        final origins = new mira.syntax.ExpressionOrigins(true);
         try {
             // Resolution descriptors only; allowExterns remains false.
             final host = names == null ? HostEnvironment.empty() : new HostEnvironment(names.values,names.callables,names.selectors);
@@ -215,10 +215,27 @@ class Bridge {
                     body: projectExpression(d.body,origins,d.origin,types,occurrences,bodies.length,[])
                 });
             }
-            return {projection:{bodies:bodies,sumMaps:types.sumMaps,origins:occurrences},errors:[]};
+            // Project the resolver's identities, never infer them from names.
+            final bindingIds = new haxe.ds.ObjectMap<Dynamic,Int>();
+            final bindings:Array<Dynamic> = [];
+            final bindingOccurrences:Array<Dynamic> = [];
+            for (event in origins.bindingOccurrences) {
+                final binding = event.binding;
+                if (!bindingIds.exists(binding)) {
+                    final id = bindings.length;
+                    bindingIds.set(binding,id);
+                    bindings.push({id:id,name:binding.name,kind:binding.kind,anchor:projectAnchor(binding.anchor)});
+                }
+                bindingOccurrences.push({bindingId:bindingIds.get(binding),declaration:event.declaration,
+                    tokens:[for (token in event.tokens) projectAnchor(token)]});
+            }
+            final globalReferences = [for (event in origins.globalReferences)
+                {name:event.name,tokens:[for (token in event.tokens) projectAnchor(token)]}];
+            return {projection:{bodies:bodies,sumMaps:types.sumMaps,origins:occurrences,
+                bindings:bindings,bindingOccurrences:bindingOccurrences,globalReferences:globalReferences},errors:[]};
         } catch (error:MiraError) {
             final d = error.diagnostic;
-            return {projection:{bodies:[],sumMaps:[],origins:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
+            return {projection:{bodies:[],sumMaps:[],origins:[],bindings:[],bindingOccurrences:[],globalReferences:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
                 [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
         }
     }

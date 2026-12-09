@@ -87,9 +87,15 @@ CtGrammarRefined con Compiler Grammar Machine (rows, accepting, nfaStates) compl
 
 C2.3c.4 verificato 5/5 su a7a54cb (Studio 48287808159).
 
-### C2.4a — origini per occorrenza (candidato)
+### C2.4a — origini per occorrenza (verificato)
 
 Parsed Projection conserva origins: [Expression Origin], indirizzo bodyIndex/path strutturale zero-based, anchor e extent espliciti opzionali, token delle label. Il bridge riusa ExpressionOrigins durante la conversione; niente fallback spacciati per origine, nessun secondo parser. I path non sono identità persistenti e non sopravvivono arbitrariamente a cambi di forma; il demo preserva la provenienza soltanto per rewrite a topologia invariata. Vista legacy parse bodies intenzionalmente priva di origini delle espressioni. Fixture Mira e golden del parser JS, CI da verificare. Prossimi passi: binding, annotazioni, origini multifile e percorso inverso verificato.
+
+C2.4a verificato 5/5 su c8c83ee (Studio 48291455914).
+
+### C2.4b — identità lessicali (candidato)
+
+Parsed Projection conserva bindings, bindingOccurrences, globalReferences. ExpressionOrigins(true) raccoglie gli eventi del resolver esistente; chiavi locali per identità oggetto, non nome. Token esatti e flag dichiarazione distinguono shadowing e cattura; i globalReferences sono solo i riferimenti a valori registrati, non un indice completo dei simboli. Query references to binding:in: e riepilogo demo in Mira; adattamento ABI Haxe temporaneo. Test di identità e contesto, CI da verificare. Nessuna associazione diretta con path AST o propagazione per rewrite strutturali; annotazioni e percorso inverso restano da implementare.
 
 ### Mira Static guidata dal self-hosting
 

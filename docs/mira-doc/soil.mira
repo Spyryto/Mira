@@ -98,10 +98,17 @@ document ([Doc Block]) = [
     Paragraph: "La rappresentazione non prova validita della macchina o identita di condivisione. Restano origini, binding, annotazioni e conversione inversa."
   ]},
   Section: {id: "compiler-origins", heading: "Compiler API — C2.4a", blocks: [
-    Paragraph: "Origini per occorrenza candidate in Parsed Projection. Indice del corpo e percorso strutturale zero-based distinguono nodi uguali in posizioni differenti.",
+    Paragraph: "Origini per occorrenza verificate 5/5 su c8c83ee in Parsed Projection. Indice del corpo e percorso strutturale zero-based distinguono nodi uguali in posizioni differenti.",
     Code: "Expression Origin := {bodyIndex: Integer, path: [Integer], anchor: [Source Anchor], extent: [Source Anchor], selectorLabels: [Source Anchor]};",
     Paragraph: "Anchor diagnostico, extent composito esplicito, label registrate dal parser. Coordinate semiaperte 1-based UTF-16. Assenza conservata per i placeholder e i nodi sintetici senza origine; nessun fallback inventato.",
-    Paragraph: "Il demo conserva la provenienza originale per la sola riscrittura a forma invariata. I path non sono ID persistenti e una trasformazione strutturale deve aggiornarli o scartarli. Test Mira e parser JS, CI da verificare. Binding, annotazioni e conversione inversa restano aperti."
+    Paragraph: "Il demo conserva la provenienza originale per la sola riscrittura a forma invariata. I path non sono ID persistenti e una trasformazione strutturale deve aggiornarli o scartarli. Test Mira e parser JS verificati. Binding, annotazioni e conversione inversa restano aperti."
+  ]},
+  Section: {id: "compiler-bindings", heading: "Compiler API — C2.4b", blocks: [
+    Paragraph: "Identita lessicali candidate: il resolver esistente distingue parametri e locali per identita, non per nome. La proiezione assegna ID interi locali e conserva token di dichiarazioni e riferimenti.",
+    Code: "Lexical Binding := {id: Integer, name: Text, kind: Text, anchor: Source Anchor};",
+    Code: "Binding Occurrence := {bindingId: Integer, declaration: Boolean, tokens: [Source Anchor]};",
+    Paragraph: "references to binding:in: e il riepilogo delle occorrenze sono in Mira. Shadowing, cattura e nomi composti verificati da test candidati; CI da verificare. GlobalReferences conserva i riferimenti globali a valori registrati, non tutti i simboli.",
+    Paragraph: "ID locali alla proiezione, non identita persistenti. Il collegamento diretto con path AST, annotazioni e conversione inversa resta aperto."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
