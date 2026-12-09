@@ -37,7 +37,7 @@ first item token: tokens ([Compiler Token]) -> Option (Compiler Token) =
 classify anchored item: declaration (Interface Declaration Read), anchor: anchor (Compiler Token), after import: importing (Boolean) -> Result (Interface Item, Parser Diagnostic) =
   if (item keyword: anchor, value: "import")
   then (Ok: (InterfaceImport: (declaration ~ item)))
-  else (if importing
+  else (if (importing)
     then (Err: (item issue: "Interface exports must precede imports", at: anchor))
     else (if (item keyword: anchor, value: "export")
       then (Ok: (InterfaceForward: (declaration ~ item)))
