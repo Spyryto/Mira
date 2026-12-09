@@ -123,10 +123,16 @@ document ([Doc Block]) = [
     Paragraph: "Restano i siti strutturali delle dichiarazioni, i metadati completi dei moduli e la conversione inversa. ID e path sono locali alla proiezione, non persistenti."
   ]},
   Section: {id: "compiler-binding-sites", heading: "Compiler API — C2.4e", blocks: [
-    Paragraph: "Siti dichiarativi strutturali candidati: Binding Site identifica header funzione, parametro di blocco o nodo Local attraverso bodyIndex, path, kind e slot.",
+    Paragraph: "Siti dichiarativi strutturali verificati 5/5 su 48b1220: Binding Site identifica header funzione, parametro di blocco o nodo Local attraverso bodyIndex, path, kind e slot.",
     Code: "Binding Site := {bindingId: Integer, bodyIndex: Integer, path: [Integer], kind: Text, slot: Integer};",
     Paragraph: "La query declaration sites of binding:in: e in Mira. Il frontend conserva le identita gia risolte, senza confrontare nomi o coordinate. Header e blocco radice possono avere entrambi path vuoto, ma kind distinto.",
-    Paragraph: "Fixture Mira e golden JS per shadowing, slot multipli, locali annotati, piu corpi e sintetici. CI da verificare. Rimangono metadati delle definizioni, validazione e percorso inverso."
+    Paragraph: "Fixture Mira e golden JS per shadowing, slot multipli, locali annotati, piu corpi e sintetici verificati. Rimangono metadati delle definizioni, validazione e percorso inverso."
+  ]},
+  Section: {id: "compiler-round-trip", heading: "Compiler API — C2.5a", blocks: [
+    Paragraph: "Primo round trip strutturale candidato per otto costruttori chiusi: letterali numerici, testo e booleani, accesso campo, condizionale, sequenza, record e binario.",
+    Code: "round trip expression: :: (Compiler Expression) -> Result (Compiler Expression, Parser Diagnostic);",
+    Paragraph: "Policy e riscrittura in Mira; il confine ABI Haxe ricostruisce Expr e riusa il proiettore. Nessun sorgente, JSON, parser, type checker o emitter nel round trip. Test JS/PHP del predicato e JS del round trip; CI da verificare.",
+    Paragraph: "Solo dati Mira tipizzati e fidati, non validazione semantica, origini o programma completo. Prossimo obiettivo: controllo semantico ed emissione verificata, poi dichiarazioni e contesto."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

@@ -11,7 +11,7 @@ import Compiler / Expression {
   AstHostRef: ; AstHostCall: ; AstHostSection: ; AstMatch: ; AstValidate: ;
   AstOptionalFieldGet: ; AstValidateResult: ; AstVariant: ; AstVariantNullary: ;
   expression children: ; map expression children: with: ;
-  fold expression: with: from: ; rewrite expression: with: ;
+  fold expression: with: from: ; rewrite expression: with: ; closed expression subset: ;
 };
 import Compiler / Type { Compiler Type; CtNumber; CtSum: ; CtRefined: ; FiniteBound: ; AboveAll; };
 implementation
@@ -82,7 +82,19 @@ sum tree (Compiler Expression) = AstSequence: [
 sum identity = rewrite expression: sum tree, with: (identity node: _);
 sum rewrite = rewrite expression: sum tree, with: (wrap node: _);
 
+closed tree (Compiler Expression) = AstConditional: {
+  condition: boolean node,
+  whenTrue: (AstSequence: [number node, text node]),
+  whenFalse: (AstFieldGet: {record: (AstRecord: [{key: "x", value: number node}]), key: "x"})
+};
 result = {
+  closedChecks: [
+    (closed expression subset: closed tree),
+    (closed expression subset: (AstSequence: [])),
+    (closed expression subset: tree),
+    (closed expression subset: sum tree),
+    (closed expression subset: (AstSequence: [number node, name node]))
+  ],
   sumOriginal: sum tree,
   sumIdentity: sum identity,
   sumRewrite: sum rewrite,

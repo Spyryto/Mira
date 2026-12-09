@@ -23,6 +23,7 @@ class Bridge {
             semanticTokens: semanticTokens,
             ast: ast,
             parseBodies: parseBodies,
+            roundTripExpression: roundTripExpression,
             usages: usages,
             trace: trace,
             exploreModules: exploreModules,
@@ -253,6 +254,20 @@ class Bridge {
             final d = error.diagnostic;
             return {projection:{bodies:[],sumMaps:[],origins:[],bindings:[],bindingOccurrences:[],globalReferences:[],bindingSites:[],declarationAnnotations:[],expressionAnnotations:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
                 [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
+        }
+    }
+
+    // Reconstruct real Haxe Expr constructors, then use the existing projector.
+    // No source or context is accepted; no call to parse, check or emit.
+    public static function roundTripExpression(root:Dynamic):Dynamic {
+        try {
+            final restored = ExpressionImport.restore(root);
+            final projected = projectExpression(restored,new mira.syntax.ExpressionOrigins(),null,new TypeProjection(),
+                [],0,[],[],new haxe.ds.ObjectMap<Dynamic,Int>(),[]);
+            return {expression:projected,errors:[]};
+        } catch (error:MiraError) {
+            final d = error.diagnostic;
+            return {expression:root,errors:[{code:d.code,message:d.message,locations:[]}]};
         }
     }
 

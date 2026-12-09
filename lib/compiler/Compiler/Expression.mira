@@ -38,6 +38,7 @@ expression children: ;
 map expression children: with: ;
 fold expression: with: from: ;
 rewrite expression: with: ;
+closed expression subset: ;
 import Compiler / Type { Compiler Type; };
 
 implementation
@@ -125,3 +126,41 @@ fold expression (T): root (Compiler Expression), with: visit (({state: T, node: 
 # node. Newly returned nodes are not recursively visited by this invocation.
 rewrite expression: root (Compiler Expression), with: transform ((Compiler Expression) -> Compiler Expression) -> Compiler Expression =
   (map expression children: root, with: {child (Compiler Expression) | rewrite expression: child, with: transform}) >> transform;
+
+# Structural eligibility for the first inverse ABI. Not a type or syntax check.
+closed expression node: root (Compiler Expression) -> Boolean =
+  match: root {
+    astNumeric: {value | true},
+    astText: {value | true},
+    astBoolean: {value | true},
+    astFieldGet: {value | true},
+    astConditional: {value | true},
+    astSequence: {value | true},
+    astBinary: {value | true},
+    astRecord: {value | true},
+    astName: {value | false},
+    astBlock: {value | false},
+    astCall: {value | false},
+    astApply: {value | false},
+    astApplyNullary: {value | false},
+    astSteps: {value | false},
+    astLocal: {value | false},
+    astFieldAccessor: {value | false},
+    astFieldSection: {value | false},
+    astOperatorSection: {value | false},
+    astSection: {value | false},
+    astPlaceholder: {| false},
+    astHostRef: {value | false},
+    astHostCall: {value | false},
+    astHostSection: {value | false},
+    astMatch: {value | false},
+    astValidate: {value | false},
+    astOptionalFieldGet: {value | false},
+    astValidateResult: {value | false},
+    astVariant: {value | false},
+    astVariantNullary: {value | false}
+  };
+
+closed expression subset: root (Compiler Expression) -> Boolean =
+  fold expression: root, with: {step ({state: Boolean, node: Compiler Expression}) |
+    (step ~ state) AND (closed expression node: (step ~ node))}, from: true;

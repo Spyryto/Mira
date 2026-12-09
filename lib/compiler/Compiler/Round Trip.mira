@@ -1,0 +1,8 @@
+module Compiler / Round Trip;
+
+interface
+# Structural round trip only, for trusted typed AST values. No emission or execution.
+round trip expression: :: (Compiler Expression) -> Result (Compiler Expression, Parser Diagnostic);
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };

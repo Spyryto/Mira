@@ -292,6 +292,7 @@ test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder 
   assert.equal(native.status, 0, native.stderr);
   assert.deepEqual(JSON.parse(native.stdout), actual);
   assert.deepEqual(actual.checks, [true,true,true,true,true,true,true,true]);
+  assert.deepEqual(actual.closedChecks,[true,true,false,false,false]);
   assert.deepEqual(actual.sumIdentity,actual.sumOriginal);
   assert.deepEqual(actual.sumTrace,[4,1,0,1,0,1,0,0]);
   assert.equal(actual.sumCount,8);
@@ -361,6 +362,43 @@ test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', as
   assert.deepEqual(parsed.value[0],{name:'result',kind:'Value',labels:[],parameters:[],origin:{line:2,column:1,endLine:2,endColumn:7},body});
   assert.deepEqual(plain(app.counts(source)),{tag:'Ok',value:[5]});
   assert.deepEqual(plain(app.rewrite(source)),{tag:'Ok',value:[binary('*',binary('+',num('2.75'),num('3')),num('4'))]});
+  assert.match(d.js,/MiraStudioCompiler\.roundTripExpression/);
+  assert.deepEqual(plain(app.roundTrip(body)),{tag:'Ok',value:body});
+  assert.deepEqual(plain(app.roundTripRewrite(body)),{tag:'Ok',value:binary('*',binary('+',num('2.75'),num('3')),num('4'))});
+  const roundTree={tag:'AstConditional',value:{
+    condition:{tag:'AstBoolean',value:true},
+    whenTrue:{tag:'AstSequence',value:[num('2.50'),{tag:'AstText',value:'Caffè 🎸'}]},
+    whenFalse:{tag:'AstFieldGet',value:{key:'z',record:{tag:'AstRecord',value:[
+      {key:'z',value:num('1')},{key:'a',value:num('2')}
+    ]}}}
+  }};
+  // Every admitted constructor, exact lexemes and record order; inputs are not mutated.
+  const snapshot=plain(roundTree);
+  assert.deepEqual(plain(app.roundTrip(roundTree)),{tag:'Ok',value:snapshot});
+  assert.deepEqual(roundTree,snapshot);
+  assert.deepEqual(plain(app.roundTrip({tag:'AstSequence',value:[]})),{tag:'Ok',value:{tag:'AstSequence',value:[]}});
+  const realClosed=plain(app.parse('result = if true then [2.50, 3] else [4];')).value[0].body;
+  assert.deepEqual(plain(app.roundTrip(realClosed)),{tag:'Ok',value:realClosed});
+  const rawRoundTrip=ctx.MiraStudioCompiler.roundTripExpression;
+  let inverseCalls=0;
+  ctx.MiraStudioCompiler.roundTripExpression=root=>{inverseCalls++;return rawRoundTrip(root);};
+  for(const rejected of [
+    {tag:'AstName',value:'x'},
+    {tag:'AstSequence',value:[num('1'),{tag:'AstName',value:'x'}]},
+    {tag:'AstHostRef',value:'external'},
+    {tag:'AstPlaceholder'},
+    {tag:'AstBlock',value:{parameters:[],body:num('1')}}
+  ]) {
+    const failure=plain(app.roundTrip(rejected));
+    assert.equal(failure.tag,'Err');
+    assert.equal(failure.value.code,'unsupported_ast');
+    assert.deepEqual(failure.value.locations,[]);
+    assert.equal(rawRoundTrip(rejected).errors[0].code,'unsupported_ast');
+  }
+  assert.equal(inverseCalls,0); // Mira policy rejects before the native ABI
+  assert.deepEqual(plain(app.roundTrip(body)),{tag:'Ok',value:body});
+  assert.equal(inverseCalls,1);
+  ctx.MiraStudioCompiler.roundTripExpression=rawRoundTrip;
   assert.deepEqual(plain(app.parse(source)),parsed);
   // Same real parser, independent legacy projection and constructed goldens.
   const legacy=JSON.parse(bridge.ast(source).output);

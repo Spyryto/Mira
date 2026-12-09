@@ -111,9 +111,15 @@ Expression Origin.bindingId contiene zero o un ID del registro lessicale. Expres
 
 C2.4d verificato 5/5 su 8a9a609 (Studio 48312247522).
 
-### C2.4e — siti dichiarativi strutturali (candidato)
+### C2.4e — siti dichiarativi strutturali (verificato)
 
 Binding Site collega l'identità lessicale all'header della funzione, al parametro di Block o al nodo Local, con bodyIndex/path/kind/slot. Registrazione per identità oggetto nel frontend esistente, solo trackBindings; conversione ABI e query Mira declaration sites of binding:in:. Il path vuoto dell'header non si confonde con quello del blocco radice. Test Mira e golden JS, CI da verificare. Nessuna identità inventata per sintetici; ID e path rimangono locali e non sopravvivono arbitrariamente a trasformazioni. Restano metadati completi delle definizioni, validazione e percorso inverso per un sottoinsieme esplicito.
+
+C2.4e verificato 5/5 su 48b1220 (Studio 48313533176).
+
+### C2.5a — round trip strutturale chiuso (candidato)
+
+Contratto Compiler / Round Trip e predicato closed expression subset: in Mira; otto costruttori senza binding o payload Type. Il provider Mira applica la policy prima dell'ABI JS; ExpressionImport.hx ricostruisce Expr nativi e Bridge li riproietta. Nessun sorgente, JSON, parsing, checker o emissione. Dati tipizzati fidati, non validazione semantica o di JSON arbitrario; origini e contesto non inclusi. Test JS/PHP del predicato e round trip reale JS, CI da verificare. Adattatore Haxe temporaneo. Prossimo incremento: verifica semantica ed emissione controllata del sottoinsieme, poi ampliamento alle dichiarazioni.
 
 ### Mira Static guidata dal self-hosting
 

@@ -24,6 +24,11 @@
           "Compiler / Parser": {
             "provider": "Providers / Haxe Parser"
           }
+        },
+        {
+          "Compiler / Round Trip": {
+            "provider": "Providers / Haxe Round Trip"
+          }
         }
       ]
     }
