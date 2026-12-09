@@ -90,21 +90,21 @@ closed tree (Compiler Expression) = AstConditional: {
 };
 boolean binary: op (Text), left: left (Compiler Expression), right: right (Compiler Expression) -> Compiler Expression =
   AstBinary: {symbol: op, left: left, right: right};
-false node (Compiler Expression) = AstBoolean: false;
+off node (Compiler Expression) = AstBoolean: false;
 boolean cases ([Compiler Expression]) = [
   (boolean binary: "AND", left: boolean node, right: boolean node),
-  (boolean binary: "AND", left: boolean node, right: false node),
-  (boolean binary: "AND", left: false node, right: boolean node),
-  (boolean binary: "AND", left: false node, right: false node),
+  (boolean binary: "AND", left: boolean node, right: off node),
+  (boolean binary: "AND", left: off node, right: boolean node),
+  (boolean binary: "AND", left: off node, right: off node),
   (boolean binary: "OR", left: boolean node, right: boolean node),
-  (boolean binary: "OR", left: boolean node, right: false node),
-  (boolean binary: "OR", left: false node, right: boolean node),
-  (boolean binary: "OR", left: false node, right: false node)
+  (boolean binary: "OR", left: boolean node, right: off node),
+  (boolean binary: "OR", left: off node, right: boolean node),
+  (boolean binary: "OR", left: off node, right: off node)
 ];
 nested boolean (Compiler Expression) = boolean binary: "OR",
-  left: (boolean binary: "AND", left: boolean node, right: false node),
-  right: (boolean binary: "OR", left: false node, right: boolean node);
-mixed boolean (Compiler Expression) = boolean binary: "AND", left: false node, right: number node;
+  left: (boolean binary: "AND", left: boolean node, right: off node),
+  right: (boolean binary: "OR", left: off node, right: boolean node);
+mixed boolean (Compiler Expression) = boolean binary: "AND", left: off node, right: number node;
 unknown boolean (Compiler Expression) = boolean binary: "OR", left: boolean node, right: name node;
 result = {
   booleanTruthTable: (collect: boolean cases, with: (fold boolean constants: _)),

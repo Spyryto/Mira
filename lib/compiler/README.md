@@ -157,3 +157,16 @@ C3.1 verificato 5/5 su de11bec (Studio 48336157324). Nuovo modulo puro Compiler 
 Il demo compileBooleanPass usa il callback Mira reale; compileIdentityPass usa una funzione identità Mira. Nessuna modifica Haxe in questo incremento. Fixture costruttiva su JS/PHP: otto casi della tabella di verità, annidamento, idempotenza, operatori estranei e operandi non letterali; test di pipeline su entrambi i target con output identico al sorgente semplificato, esecuzione e rifiuto di errori di tipo che non devono essere nascosti.
 
 Misure esplorative nei log dogfood: stesso compilatore JS bootstrap, due target e due dimensioni (16/128 espressioni booleane annidate in lista); 5 warmup per modalità, 5 campioni di 5 compilazioni con ordine ruotato. Mediana ms/chiamata e byte emessi per compilazione ordinaria, callback identità e folding. Riduzione nodi attesa 113 -> 17 e 897 -> 129; testano anche output esatto. Il tempo include invocazione e overhead delle asserzioni del runner, non runtime del codice emesso. La differenza identità/ordinario approssima il costo del percorso pass; il folding cambia anche il carico del checker/emitter, non isola il solo algoritmo. Nessuna soglia temporale in CI, nessuna affermazione di speedup prima delle misure. CI da verificare. Test runner JS temporaneo; nessuna migrazione di un pass preesistente.
+
+### Prima misura C3.2 — 9 dicembre 2026
+
+Run Studio 48341690682, commit a696178, job verify-static 148437595939: il test di integrazione C3.2 è passato e ha prodotto le misure sotto; la suite dogfood complessiva resta non verde (17/18) a causa della fixture pura che usava il nome `false node`, ambiguo con il letterale riservato. La fixture viene rinominata `off node`, senza modificare algoritmo o aspettative dei test.
+
+| Target | Nodi prima/dopo | Ordinario ms | Identità ms | Folding ms | Byte ordinario | Byte folding |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| JS | 113 / 17 | 1.299 | 0.820 | 0.865 | 661 | 149 |
+| JS | 897 / 129 | 2.091 | 2.690 | 2.791 | 4917 | 821 |
+| PHP | 113 / 17 | 0.987 | 0.346 | 0.345 | 652 | 140 |
+| PHP | 897 / 129 | 2.097 | 2.676 | 2.729 | 4908 | 812 |
+
+Misure esplorative compile-only di un singolo run, inclusi overhead del runner e provider; il target PHP è emesso dal medesimo compilatore bootstrap JS, non un compilatore in esecuzione PHP. Per 897 nodi il percorso identità costa circa 28% in più dell'ordinario, mentre il folding circa 30–34% in più, con riduzione del codice emesso di circa 83%. Per 113 nodi il risultato temporale inverso segnala variabilità e non dimostra uno speedup generalizzabile. Il prossimo esperimento dovrebbe separare le fasi di proiezione, controllo di ammissibilità, rewrite e ricostruzione e ridurre le allocazioni temporanee; non introdurre un secondo algoritmo. Nuova CI da verificare.
