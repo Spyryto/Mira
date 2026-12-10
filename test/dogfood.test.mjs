@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -2227,9 +2227,8 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       [[],97,[]],[[0],97,[]],[[4,1,4],97,[3,6]],
       [[4],98,[3]],[[2],0,[1]],[[2],127,[1]],[[1,4],99,[]]
     ]) assert.deepEqual(read(cycle,{states,code},'nfaMove'),expected);
-    // Compare the composed primitive operations to real bootstrap DFA
-    // transitions for every ASCII code reachable from small fixtures.
-    // The test drives the closure/move API; it does not implement either.
+    // C4/C6.8f5: compare the full Mira determinizer to real bootstrap tables.
+    // No subset construction algorithm remains in this JS harness.
     const literal=value=>({tag:'GmLiteral',value});
     const chars=value=>({tag:'GmCharacterSet',value});
     const sequence=value=>({tag:'GmSequence',value});
@@ -2252,31 +2251,60 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const ast=bridge.ast(bridge.grammarSource()+'\n'+source+' Example Text :: Text where matches: _, grammar: example; result = validate: (""), as: (Example Text), then: {n | n}, else: {e | ""};');
       assert.equal(ast.ok,true,ast.message);
       const expected=JSON.parse(ast.output).definitions.find(b=>b.name==='result').body.grammar;
-      const subsets=[read(g,[start],'epsilonClosure')];
-      const ids=new Map([[subsets[0].join(','),0]]);
-      const rows=[],accepting=[];
-      for(let index=0;index<subsets.length;index++){
-        const states=subsets[index];
-        accepting.push(states.includes(end));
-        const row=[];
-        for(let code=0;code<128;code++){
-          // Exercise the emitted Mira functions for all ASCII values;
-          // cross-target coverage is provided by the golden cases above.
-          const moved=plain(app.nfaMove(g,{states,code}));
-          if(moved.length===0){row.push(-1);continue;}
-          const closed=plain(app.epsilonClosure(g,moved));
-          const key=closed.join(',');
-          if(!ids.has(key)){
-            assert.ok(subsets.length<256);
-            ids.set(key,subsets.length);
-            subsets.push(closed);
-          }
-          row.push(ids.get(key));
-        }
-        rows.push(row);
+      const expectedMachine={...expected,nfaStates:JSON.parse(report.output).nfaStates};
+      const actual=read(nfa.value,0,'grammarDfa');
+      assert.deepEqual(actual,{tag:'Ok',value:expectedMachine},expression);
+      assert.deepEqual(read(pattern,0,'compileGrammar'),actual,expression);
+      assert.equal(read(actual.value,0,'grammarValid'),true);
+      for(const input of ['', 'a','ab','abc','x','aaa','abab','é']){
+        const legacy=bridge.grammarAnalyze(source,'example',input);
+        assert.equal(legacy.ok,true,legacy.message);
+        const {accepted,path,nfaStates,dfaStates}=JSON.parse(legacy.output);
+        assert.deepEqual(read(actual.value,input,'grammarTrace'),{tag:'Ok',value:{accepted,path,nfaStates,dfaStates}},expression+' '+JSON.stringify(input));
       }
-      assert.deepEqual({rows,accepting},expected,expression);
+
     }
+  }
+  // Boundary fixtures for the complete DFA compiler.
+  {
+    const error=message=>({tag:'Err',value:{code:'source_error',message,locations:[]}});
+    const literal=value=>({tag:'GmLiteral',value});
+    const chars=value=>({tag:'GmCharacterSet',value});
+    const sequence=value=>({tag:'GmSequence',value});
+    const choice=value=>({tag:'GmChoice',value});
+    const repeat=(pattern,min,max,unbounded=false)=>({tag:'GmRepeat',value:{pattern,min,max,unbounded}});
+    const ep=(from,to)=>({from,to});
+    const edge=(from,to,codes)=>({from,to,codes});
+    const row=(entries=[])=>{
+      const result=Array(128).fill(-1);
+      for(const [code,id] of entries)result[code]=id;
+      return result;
+    };
+    for(const [grammar,expected] of [
+      [literal(''),{rows:[row()],accepting:[true],nfaStates:2}],
+      [chars(''),{rows:[row()],accepting:[false],nfaStates:2}],
+      [sequence([]),{rows:[row()],accepting:[true],nfaStates:2}],
+      [choice([]),{rows:[row()],accepting:[false],nfaStates:2}],
+      [literal('ab'),{rows:[row([[97,1]]),row([[98,2]]),row()],accepting:[false,false,true],nfaStates:4}],
+      [chars('\u007f\u0000'),{rows:[row([[0,1],[127,1]]),row()],accepting:[false,true],nfaStates:2}],
+      [repeat(literal(''),0,0,true),{rows:[row()],accepting:[true],nfaStates:4}]
+    ]) assert.deepEqual(read(grammar,0,'compileGrammar'),{tag:'Ok',value:expected});
+    assert.deepEqual(read(literal('é'),0,'compileGrammar'),error('Grammar 0.104 supports ASCII literals and character sets'));
+    assert.deepEqual(read(literal('a'.repeat(255)),0,'compileGrammar'),error('Grammar NFA state limit (256)'));
+    // A chain with exactly 256 subsets, including the accepting state.
+    const chain={graph:{count:256,epsilon:[],edges:Array.from({length:255},(_,i)=>edge(i,i+1,[97]))},start:0,end:255};
+    const boundary=read(chain,0,'grammarDfa');
+    assert.deepEqual(boundary,{tag:'Ok',value:{rows:Array.from({length:256},(_,i)=>i===255?row():row([[97,i+1]])),accepting:Array.from({length:256},(_,i)=>i===255),nfaStates:256}});
+    assert.equal(read(boundary.value,0,'grammarValid'),true);
+    // Ninth symbol from the end is 'a': 512 possible subsets in the
+    // unbounded construction, so the 257th discovery must fail.
+    const explosive={graph:{count:10,epsilon:[],edges:[edge(0,0,[97,98]),edge(0,1,[97]),...Array.from({length:8},(_,i)=>edge(i+1,i+2,[97,98]))]},start:0,end:9};
+    assert.deepEqual(read(explosive,0,'grammarDfa'),error('Grammar DFA state limit (256)'));
+    const grammar=sequence([repeat(chars('ab'),0,0,true),literal('a'),repeat(chars('ab'),8,8)]);
+    const expected=bridge.grammarAnalyze('example = all of: [(zero or more of: (character in: "ab")), (one: "a"), (exactly: 8, of: (character in: "ab"))];','example','');
+    assert.equal(expected.ok,false);
+    assert.ok(expected.message.includes('Grammar DFA state limit (256)'),expected.message);
+    assert.deepEqual(read(grammar,0,'compileGrammar'),error('Grammar DFA state limit (256)'));
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
