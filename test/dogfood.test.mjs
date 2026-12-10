@@ -2306,6 +2306,83 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.ok(expected.message.includes('Grammar DFA state limit (256)'),expected.message);
     assert.deepEqual(read(grammar,0,'compileGrammar'),error('Grammar DFA state limit (256)'));
   }
+  // C4/C6.8f6a: a bounded closed constant AST evaluator.
+  {
+    const ast=(tag,value)=>({tag,value});
+    const number=value=>ast('AstNumeric',value);
+    const txt=value=>ast('AstText',value);
+    const bool=value=>ast('AstBoolean',value);
+    const list=value=>ast('AstSequence',value);
+    const record=value=>ast('AstRecord',value);
+    const field=(key,value)=>({key,value});
+    const val=(tag,value)=>({tag,value});
+    const num=value=>val('CvNumber',value);
+    const textValue=value=>val('CvText',value);
+    const boolean=value=>val('CvBoolean',value);
+    const values=value=>val('CvList',value);
+    const fields=value=>val('CvRecord',value);
+    const sum={tag:'CtNumber'}; // sum metadata is unused by this closed data evaluator.
+    const variant=(tag,payload)=>ast('AstVariant',{sum,tag,payload});
+    const nullary=tag=>ast('AstVariantNullary',{sum,tag});
+    const result=(value,remaining)=>({tag:'Ok',value:{value,remaining}});
+    const error=message=>({tag:'Err',value:{code:'source_error',message,locations:[]}});
+    const limit=error('Constant data evaluation limit');
+    const unsupported=error('Unsupported constant data expression');
+    for(const [expression,expected,used] of [
+      [number('2.50'),num(2.5),1],
+      [number('001'),num(1),1],
+      [number('0.0001'),num(0.0001),1],
+      [txt(''),textValue(''),1],[txt('Mira 😀'),textValue('Mira 😀'),1],
+      [bool(false),boolean(false),1],[bool(true),boolean(true),1],
+      [list([]),values([]),1],[record([]),fields([]),1],
+      [list([number('1'),txt('a'),bool(false)]),values([num(1),textValue('a'),boolean(false)]),4],
+      [record([field('z',number('1')),field('a',list([bool(true)]))]),fields([field('z',num(1)),field('a',values([boolean(true)]))]),4],
+      [nullary('Empty'),val('CvVariantNullary','Empty'),1],
+      [variant('Literal',txt('ab')),val('CvVariant',{tag:'Literal',payload:textValue('ab')}),2],
+      [variant('Sequence',list([variant('Literal',txt('x')),nullary('Empty')])),val('CvVariant',{tag:'Sequence',payload:values([val('CvVariant',{tag:'Literal',payload:textValue('x')}),val('CvVariantNullary','Empty')])}),5]
+    ]){
+      assert.deepEqual(read(expression,10000,'constantExpression'),result(expected,10000-used));
+      assert.deepEqual(read(expression,used,'constantExpression'),result(expected,0));
+      assert.deepEqual(read(expression,used-1,'constantExpression'),limit);
+    }
+    assert.deepEqual(read(number('1'),10001,'constantExpression'),limit);
+    assert.deepEqual(read(number('1'),-1,'constantExpression'),limit);
+    const deep=n=>Array.from({length:n}).reduce(x=>list([x]),number('1'));
+    const deepValue=n=>Array.from({length:n}).reduce(x=>values([x]),num(1));
+    assert.deepEqual(read(deep(64),10000,'constantExpression'),result(deepValue(64),9935));
+    assert.deepEqual(read(deep(65),10000,'constantExpression'),limit);
+    const bad=ast('AstHostRef','host');
+    for(const expression of [
+      bad,ast('AstName','unknown'),ast('AstCall',{selector:'one:',arguments:[txt('a')]}),
+      ast('AstBinary',{symbol:'+',left:number('1'),right:number('2')}),
+      ast('AstConditional',{condition:bool(true),whenTrue:number('1'),whenFalse:number('2')}),
+      list([number('1'),bad]),record([field('x',bad)]),variant('Literal',bad)
+    ]) assert.deepEqual(read(expression,10000,'constantExpression'),unsupported);
+    assert.deepEqual(read(list([bad]),1,'constantExpression'),limit);
+    // Compare closed checked source data to the real bootstrap evaluator.
+    // The test only projects the typed data back to its external JSON form.
+    const toJson=value=>{
+      switch(value.tag){
+        case 'CvNumber':case 'CvText':case 'CvBoolean':return value.value;
+        case 'CvList':return value.value.map(toJson);
+        case 'CvRecord':return Object.fromEntries(value.value.map(f=>[f.key,toJson(f.value)]));
+        case 'CvVariant':return {tag:value.value.tag,value:toJson(value.value.payload)};
+        case 'CvVariantNullary':return {tag:value.value};
+        default:throw new Error('Unexpected constant tag '+value.tag);
+      }
+    };
+    for(const expression of ['2.50','"Mira"','false','[1,2,3]','{z: 2, a: [true,false]}','{outer: {items: ["a","b"]}}']){
+      const source='result = '+expression+';';
+      const expected=bridge.constantData(source,'result');
+      assert.equal(expected.ok,true,expected.message);
+      const projection=bridge.parseBodies(source);
+      assert.deepEqual(plain(projection.errors),[]);
+      const body=plain(projection.projection.bodies.find(b=>b.name==='result').body);
+      const actual=read(body,10000,'constantExpression');
+      assert.equal(actual.tag,'Ok');
+      assert.deepEqual(toJson(actual.value.value),JSON.parse(expected.output),expression);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
