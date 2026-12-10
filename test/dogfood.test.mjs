@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -2815,6 +2815,101 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(sections.tag,'Ok');
     const tokens=sections.value.signatures[0];
     assert.deepEqual(read({...env('result (Number)'),tokens,fallback:tokens[0]},0,'publicValueSignature'),ok({name:'result',origin:tokens[0],typeParameters:[],parameters:[],result:cn}));
+  }
+  // C4/C6.9b: complete selector signatures, generic slots and aliases.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const types=[{name:'Known',type:cn}];
+    const aliases=[
+      {name:'Conversion',arity:0,body:cf([cn],ct)},
+      {name:'Mapper',arity:2,body:cf([cv(-1)],cv(-2))},
+      {name:'Items',arity:1,body:cl(cv(-1))}
+    ];
+    const env=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0]??tokensOf('result')[0],types,aliases};
+    };
+    const parse=source=>read(env(source),0,'publicSignature');
+    for(const [source,name,typeParameters,parameters,result] of [
+      ['value (Number)','value',[],[],cn],
+      ['convert: :: (Number) -> Text','convert:',[],[cn],ct],
+      ['add: and: :: (Number, Number) -> Number','add:and:',[],[cn,cn],cn],
+      ['long name: and other: :: ([Text], {x: Number}) -> Boolean','long name:and other:',[],[cl(ct),cc([pair('x',cn)])],cb],
+      ['invoke: :: ((Number, Text) -> Boolean) -> Text','invoke:',[],[cf([cn,ct],cb)],ct],
+      ['curry: :: (Number) -> (Text) -> Boolean','curry:',[],[cn],cf([ct],cb)],
+      ['identity (T): :: (T) -> T','identity:',['T'],[cv(-1)],cv(-1)],
+      ['pair (T, U): and: :: (T, U) -> {first: T, second: U}','pair:and:',['T','U'],[cv(-1),cv(-2)],cc([pair('first',cv(-1)),pair('second',cv(-2))])],
+      ['wrap (Long Type): :: (Long Type) -> [Long Type]','wrap:',['Long Type'],[cv(-1)],cl(cv(-1))],
+      ['convert: :: Conversion','convert:',[],[cn],ct],
+      ['convert: :: Mapper (Number, Text)','convert:',[],[cn],ct],
+      ['transform (T, U): :: Mapper (T, U)','transform:',['T','U'],[cv(-1)],cv(-2)],
+      ['items (T): :: (T) -> Items (T)','items:',['T'],[cv(-1)],cl(cv(-1))]
+    ]){
+      assert.deepEqual(parse(source),ok({name,origin:env(source).tokens[0],typeParameters,parameters,result}),source);
+    }
+    const error=(message,token)=>({tag:'Err',value:{code:'source_error',message,locations:[{line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn}]}});
+    for(const [source,message,index] of [
+      ['value :: Number','Expected public selector',0],
+      ['convert: :: Number','Expected function type for selector convert:',2],
+      ['add: and: :: Conversion','Signature arity mismatch for add:and:',0],
+      ['add: and: :: (Number) -> Number','Public signature arity mismatch for add:and:',0],
+      ['convert: :: () -> Number','Expected (parameter types) -> result type',2],
+      ['convert: :: (Number)','Expected (parameter types) -> result type',2],
+      ['convert: :: (Number) ->','Expected (parameter types) -> result type',2],
+      ['convert: :: (, Number) -> Text','Empty selector segment',4],
+      ['convert: :: (Number,) -> Text','Empty final selector segment',5],
+      ['identity (T, T): :: (T) -> T','Invalid or duplicate type parameter T',4],
+      ['identity (Known): :: (Known) -> Known','Invalid or duplicate type parameter Known',2],
+      ['identity (Number): :: (Number) -> Number','Invalid or duplicate type parameter Number',2],
+      ['identity (): :: (Number) -> Number','Expected type parameter',1],
+      ['convert: :: (Unknown) -> Text','Unknown annotation type Unknown',4]
+    ]){
+      const context=env(source);
+      assert.deepEqual(parse(source),error(message,context.tokens[index]),source);
+    }
+    // Real separate signatures share the same Haxe PublicSignature.read.
+    // Compare applied annotations from its projection to the Mira result.
+    for(const [prefix,signature,body] of [
+      ['','convert: :: (Number) -> Text','convert: n = "x";'],
+      ['','identity (T): :: (T) -> T','identity: x = x;'],
+      ['','pair (T, U): and: :: (T, U) -> {first: T, second: U}','pair: x, and: y = {first: x, second: y};'],
+      ['Conversion := (Number) -> Text; ','convert: :: Conversion','convert: x = "x";'],
+      ['Mapper (T, U) := (T) -> U; ','convert: :: Mapper (Number, Text)','convert: x = "x";'],
+      ['','positive: :: (Number where _ > 0) -> Number','positive: n = n;'],
+      ['','choose: :: (Text where _ == "left" OR _ == "right") -> Text','choose: value = value;']
+    ]){
+      const source=prefix+signature+'; '+body;
+      const projected=bridge.parseBodies(source);
+      assert.deepEqual(plain(projected.errors),[],source);
+      const unit=plain(projected.projection);
+      const actual=parse(signature);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      const index=unit.bodies.findIndex(d=>d.name===actual.value.name);
+      const declaration=unit.declarationAnnotations.find(d=>d.bodyIndex===index);
+      assert.ok(declaration,source);
+      assert.deepEqual(actual.value.typeParameters,declaration.typeParameters,source);
+      assert.deepEqual(actual.value.parameters,declaration.parameterTypes.map(p=>p[0]),source);
+      assert.deepEqual(actual.value.result,declaration.resultType[0],source);
+    }
+    for(const signature of [
+      'convert: :: Number','add: and: :: (Number) -> Number',
+      'identity (T, T): :: (T) -> T','convert: :: (, Number) -> Text',
+      'convert: :: (Number,) -> Text','convert: :: (Unknown) -> Text'
+    ]){
+      const source=signature+'; result = 1;';
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,signature);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(parse(signature),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},signature);
+    }
+    const contract='module A / B; interface identity (T): :: (T) -> T;';
+    const implementation='module A Provider; implements A / B; implementation identity: x = x;';
+    const compiled=bridge.compile(implementation,'js','{}',false,JSON.stringify({'A / B':contract}),true,false);
+    assert.equal(compiled.ok,true,compiled.message);
+    const sections=read(tokensOf(contract),'A / B','contract');
+    assert.equal(sections.tag,'Ok');
+    const tokens=sections.value.signatures[0];
+    assert.deepEqual(read({...env('identity (T): :: (T) -> T'),tokens,fallback:tokens[0]},0,'publicSignature'),ok({name:'identity:',origin:tokens[0],typeParameters:['T'],parameters:[cv(-1)],result:cv(-1)}));
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
