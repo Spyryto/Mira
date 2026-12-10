@@ -30,6 +30,7 @@ import Compiler / Grammar Closure { epsilon closure: seeds: ; nfa move: states: 
 import Compiler / Grammar Determinization { determinize grammar nfa: ; compile grammar machine: ; };
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Constant Evaluation { evaluate constant expression: budget: ; };
+import Compiler / Constant Program { Constant Program; evaluate constant program: name: budget: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -94,4 +95,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   nfaMove: {graph (Nfa Graph), request ({states: [Integer], code: Integer}) | nfa move: graph, states: (request ~ states), code: (request ~ code)},
   grammarDfa: {nfa (Compiler Grammar NFA) | determinize grammar nfa: nfa},
   compileGrammar: {grammar (Compiler Grammar) | compile grammar machine: grammar},
-  constantExpression: {expression (Compiler Expression), budget (Integer) | evaluate constant expression: expression, budget: budget}};
+  constantExpression: {expression (Compiler Expression), budget (Integer) | evaluate constant expression: expression, budget: budget},
+  constantProgram: {program (Constant Program), request ({name: Text, budget: Integer}) | evaluate constant program: program, name: (request ~ name), budget: (request ~ budget)}};
