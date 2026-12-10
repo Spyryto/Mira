@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3203,6 +3203,36 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual([declaration.header.result.value],annotation.resultType);
       assert.equal(declaration.header.publicSignature,annotation.publicSignature);
     }
+  }
+  // C4/C6.10a: retain original slices and the top-level assignment anchor.
+  {
+    const readParts=tokens=>read(tokens,0,'declarationParts');
+    for(const [source,separator] of [
+      ['result = 1',1],
+      ['add: x, to: y = x + y',7],
+      ['result (Number) = 2',4],
+      ['result = {field: 2}',1],
+      ['result = {| local = 1; local}',1]
+    ]){
+      const tokens=tokensOf(source).slice(0,-1);
+      assert.equal(tokens[separator].value,'=',source);
+      assert.deepEqual(readParts(tokens),{tag:'Ok',value:{
+        header:tokens.slice(0,separator),body:tokens.slice(separator+1),
+        separator:{tag:'Some',value:tokens[separator]}
+      }},source);
+    }
+    for(const source of ['log "hello"','{| local = 1; local}','log "="']){
+      const tokens=tokensOf(source).slice(0,-1);
+      assert.deepEqual(readParts(tokens),{tag:'Ok',value:{header:[],body:tokens,separator:{tag:'None'}}},source);
+    }
+    for(const source of ['= 1','result =','result = 1 = 2','= 1 = 2','result = {| local = 1; local} = 2']){
+      const tokens=tokensOf(source).slice(0,-1);
+      const compiled=bridge.compile(source+';','js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(readParts(tokens),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+    assert.deepEqual(readParts([]),{tag:'Err',value:{code:'invalid_token_stream',message:'Declaration split requires a nonempty segment',locations:[]}});
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
