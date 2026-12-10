@@ -49,7 +49,8 @@ missing grammar name: name (Text) -> Parser Diagnostic =
 evaluate preceding grammar: name (Text), in: prefix (Grammar Prefix) -> Result (Compiler Grammar Machine, Parser Diagnostic) =
   () >> {|
     program (Constant Program) = {declarations: prefix ~ declarations, pureCalls: true};
-    match: (evaluate constant program: program, name: name, budget: 10000) {
+    budget (Integer) = 10000;
+    match: (evaluate constant program: program, name: name, budget: budget) {
       err: {issue | Err: issue},
       ok: {read | compile constant grammar: (read ~ value)}
     }
