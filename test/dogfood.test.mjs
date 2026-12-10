@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -2733,6 +2733,88 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(read(literal('é'),0,'constantGrammar'),ok(lit('é')));
     assert.deepEqual(read(literal('é'),0,'constantGrammarMachine'),error('Grammar 0.104 supports ASCII literals and character sets'));
     assert.deepEqual(read(literal('a'.repeat(255)),0,'constantGrammarMachine'),error('Grammar NFA state limit (256)'));
+  }
+  // C4/C6.9a: annotated identifiers and public value signatures.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const none={tag:'None'};
+    const some=value=>({tag:'Some',value});
+    const shape=cc([pair('name',ct)]);
+    const types=[{name:'Person',type:{tag:'CtNamed',value:{name:'Person',base:shape}}}];
+    const aliases=[{name:'Items',arity:1,body:cl(cv(-1))}];
+    const env=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0]??tokensOf('result')[0],types,aliases};
+    };
+    for(const source of ['value','long value','where']){
+      const context=env(source);
+      assert.deepEqual(read(context,0,'annotatedName'),ok({name:source,type:none,typeOrigin:none}));
+      const {line,column,endLine,endColumn}=context.tokens[0];
+      assert.deepEqual(read(context,0,'publicValueSignature'),{tag:'Err',value:{code:'source_error',message:'Expected public value annotation',locations:[{line,column,endLine,endColumn}]}});
+    }
+    for(const [source,name,type,index] of [
+      ['value (Number)','value',cn,2],
+      ['long value ([Text])','long value',cl(ct),3],
+      ['handler ((Number) -> Text)','handler',cf([cn],ct),2],
+      ['value (Items (Text))','value',cl(ct),2],
+      ['value (~ Person)','value',{tag:'CtStructural',value:{name:'Person',fields:shape.value}},2],
+      ['value ({name: Text})','value',shape,2]
+    ]){
+      const context=env(source);
+      assert.deepEqual(read(context,0,'annotatedName'),ok({name,type:some(type),typeOrigin:some(context.tokens[index])}),source);
+      assert.deepEqual(read(context,0,'publicValueSignature'),ok({name,origin:context.tokens[0],typeParameters:[],parameters:[],result:type}),source);
+    }
+    for(const [source,message,index] of [
+      ['(Number)','Expected name before type annotation',0],
+      ['42 (Number)','Expected an identifier word',0],
+      ['value (Number','Expected closing ) after type annotation',1],
+      ['value ()','Expected a type annotation',1],
+      ['value (Unknown)','Unknown annotation type Unknown',2],
+      ['value (Number (Text))','Unexpected token in type annotation',3],
+      ['value (Text where matches: _, grammar: digits)','Grammar refinement requires a flat nominal declaration',4]
+    ]){
+      const context=env(source);
+      const {line,column,endLine,endColumn}=context.tokens[index];
+      const expected={tag:'Err',value:{code:'source_error',message,locations:[{line,column,endLine,endColumn}]}};
+      assert.deepEqual(read(context,0,'annotatedName'),expected,source);
+      assert.deepEqual(read(context,0,'publicValueSignature'),expected,source);
+    }
+    // Bootstrap annotation projection provides the actual written type
+    // and source anchor; the same annotatedName helper handles public
+    // value signatures, parameters and ordinary value declarations.
+    for(const [prefix,header,body] of [
+      ['','result (Number)','1'],
+      ['','result ((Number) -> Text)','{n | "x"}'],
+      ['','result (Text where _ == "left")','"left"'],
+      ['Person :: {name: Text}; ','result (~ Person)','{name: "x"}'],
+      ['Items (T) := [T]; ','result (Items (Text))','["x"]']
+    ]){
+      const source=prefix+header+' = '+body+';';
+      const projected=bridge.parseBodies(source);
+      assert.deepEqual(plain(projected.errors),[],source);
+      const unit=plain(projected.projection);
+      const index=unit.bodies.findIndex(d=>d.name==='result');
+      const declaration=unit.declarationAnnotations.find(d=>d.bodyIndex===index);
+      const offset=tokensOf(prefix).length-1;
+      const tokens=tokensOf(source).slice(offset,offset+tokensOf(header).length-1);
+      const context={...env(header),tokens,fallback:tokens[0]};
+      const actual=read(context,0,'annotatedName');
+      assert.equal(actual.tag,'Ok');
+      assert.equal(actual.value.name,'result');
+      assert.deepEqual(actual.value.type,some(declaration.resultType[0]),source);
+      const {line,column,endLine,endColumn}=actual.value.typeOrigin.value;
+      assert.deepEqual(declaration.resultAnchor,[{line,column,endLine,endColumn}],source);
+      assert.deepEqual(read(context,0,'publicValueSignature'),ok({name:'result',origin:tokens[0],typeParameters:[],parameters:[],result:declaration.resultType[0]}));
+    }
+    // Real public signature through the logical-module compiler.
+    const contract='module A / B; interface result (Number);';
+    const implementation='module A Provider; implements A / B; implementation result = 1;';
+    const compiled=bridge.compile(implementation,'js','{}',false,JSON.stringify({'A / B':contract}),true,false);
+    assert.equal(compiled.ok,true,compiled.message);
+    const sections=read(tokensOf(contract),'A / B','contract');
+    assert.equal(sections.tag,'Ok');
+    const tokens=sections.value.signatures[0];
+    assert.deepEqual(read({...env('result (Number)'),tokens,fallback:tokens[0]},0,'publicValueSignature'),ok({name:'result',origin:tokens[0],typeParameters:[],parameters:[],result:cn}));
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
