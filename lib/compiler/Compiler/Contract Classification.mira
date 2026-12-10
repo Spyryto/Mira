@@ -6,6 +6,9 @@ interface
 Abstract Header := {name: Text, arity: Integer, origin: Compiler Token};
 Contract Classification Read := {headers: [Abstract Header], signatures: [[Compiler Token]]};
 classify contract sections: ;
+# Shared top-level delimiter split.
+Top Split := {before: [Compiler Token], after: [Compiler Token], depth: Number, found: Boolean};
+split top: at: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Module Sections { Module Sections Read; Section Reference; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
@@ -17,7 +20,6 @@ import Compiler / Interface Declaration { read interface declaration: from: ; };
 import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
 import Services / Text { join text: with: ; };
 
-Top Split := {before: [Compiler Token], after: [Compiler Token], depth: Number, found: Boolean};
 Type Items Scan := {position: Integer, next: Integer, items: [[Compiler Token]], issues: [Parser Diagnostic]};
 Signature Use Scan := {position: Integer, uses: [[Compiler Token]]};
 Application Scan := {words: [Text], previousWord: Boolean, found: Boolean};
