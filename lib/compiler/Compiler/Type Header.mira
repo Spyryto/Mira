@@ -9,6 +9,8 @@ read type header: known names: ;
 Header Scan := {nameTokens: [Compiler Token], opening: Option (Compiler Token), arguments: [Compiler Token], last: Option (Compiler Token), depth: Number};
 scan header tokens: ;
 read header words: ;
+# Split a nonempty tuple body; opening anchors the empty-body error.
+split parameter parts: opening: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
