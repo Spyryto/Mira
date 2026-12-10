@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3289,6 +3289,58 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const aliased={...env(tokens),aliases:[{name:'Items',arity:1,body:cl(cv(-1))}]};
     assert.deepEqual(read(aliased,0,'valueHeader'),ok({header:{name:'result',origin:tokens[0],parameters:[],typeParameters:[],
       result:some(cl(ct)),resultOrigin:some(tokens[2]),publicSignature:false},nameTokens:[tokens[0]]}));
+  }
+  // C4/C6.10c: non-generic selector headers, original name/label
+  // tokens and source anchors, no body parsing or name resolution.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const none={tag:'None'};
+    const some=value=>({tag:'Some',value});
+    const env=tokens=>({tokens,fallback:tokens[0]??tokensOf('result')[0],types:[],aliases:[]});
+    const readHeader=tokens=>read(env(tokens),0,'functionHeader');
+    const anchor=t=>({line:t.line,column:t.column,endLine:t.endLine,endColumn:t.endColumn});
+    for(const [header,body,name,labels,labelIndices,params,result,resultIndex] of [
+      ['identity: x','x','identity:',['identity'],[0,1],[['x',[2],null]],null,-1],
+      ['add value: x (Number), to item: other value (Number) -> Number','x + other value','add value:to item:',
+        ['add value','to item'],[0,1,2,8,9,10],[['x',[3],cn],['other value',[11,12],cn]],cn,17],
+      ['apply: f ((Number) -> Text), to: x (Number) -> Text','f x','apply:to:',
+        ['apply','to'],[0,1,11,12],[['f',[2],cf([cn],ct)],['x',[13],cn]],ct,18]
+    ]){
+      const source=header+' = '+body+';';
+      const tokens=tokensOf(source);
+      const parts=read(tokens.slice(0,-2),0,'declarationParts');
+      assert.equal(parts.tag,'Ok',source);
+      const actual=readHeader(parts.value.header);
+      const expected={header:{name,origin:tokens[0],parameters:params.map(([name,indices,type])=>({
+        name,origin:tokens[indices[0]],annotation:type?some(type):none})),typeParameters:[],
+        result:result?some(result):none,resultOrigin:resultIndex<0?none:some(tokens[resultIndex]),publicSignature:false},
+        labels,labelTokens:labelIndices.map(i=>tokens[i]),parameterTokens:params.map(([,indices])=>indices.map(i=>tokens[i]))};
+      assert.deepEqual(actual,ok(expected),source);
+      const parsed=bridge.parseBodies(source);
+      assert.deepEqual(plain(parsed.errors),[],source);
+      const unit=plain(parsed.projection);
+      const index=unit.bodies.findIndex(d=>d.name===name);
+      assert.ok(index>=0,source);
+      assert.deepEqual(unit.bodies[index].parameters,params.map(([name])=>name),source);
+      const declaration=unit.declarationAnnotations.find(d=>d.bodyIndex===index);
+      if(result){
+        assert.ok(declaration,source);
+        assert.deepEqual(declaration.parameterTypes,params.map(([, ,type])=>type?[type]:[]),source);
+        assert.deepEqual(declaration.resultType,[result],source);
+        assert.deepEqual(declaration.resultAnchor,[anchor(tokens[resultIndex])],source);
+      }
+    }
+    for(const header of ['add:','add: x,','add: x,, to: y',': x','42: x','add: x (Unknown)','add: x -> Unknown','add: x, other -> Number','add: x (Unknown) -> Unknown']){
+      const source=header+' = 1;';
+      const tokens=tokensOf(header).slice(0,-1);
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(readHeader(tokens),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+    for(const header of ['', 'result', 'identity (T): x (T) -> T']){
+      assert.deepEqual(readHeader(tokensOf(header).slice(0,-1)),{tag:'Err',value:{code:'invalid_token_stream',message:'Expected a nonempty ordinary non-generic function header',locations:[]}});
+    }
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

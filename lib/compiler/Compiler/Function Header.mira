@@ -1,0 +1,133 @@
+module Compiler / Function Header;
+
+interface
+# A non-generic, balanced ordinary selector header, already separated
+# from its body. The caller supplies the lexical type/alias environment.
+Function Header Read := {header: Signature Implementation, labels: [Text], labelTokens: [Compiler Token], parameterTokens: [[Compiler Token]]};
+read function header: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Signature Application { Signature Implementation; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Signature Application { Signature Parameter; };
+import Compiler / Public Signature { read annotated name: ; };
+import Compiler / Type Header { scan header tokens: ; read header words: ; split selector parts: ; };
+import Compiler / Contract Classification { Top Split; split top: at: ; };
+import Compiler / Type Annotation { read type annotation: with: ; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Expression { type token at: in: ; type index: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; Option; };
+import Services / Text { join text: with: ; };
+
+Function Parts := {labels: [Text], labelTokens: [Compiler Token], parameters: [Signature Parameter], parameterTokens: [[Compiler Token]]};
+Function Result Read := {tokens: [Compiler Token], annotation: Option (Compiler Type), origin: Option (Compiler Token)};
+
+function header issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+invalid function header (Parser Diagnostic) = {code: "invalid_token_stream", message: "Expected a nonempty ordinary non-generic function header", locations: []};
+
+function header context: tokens ([Compiler Token]), fallback: fallback (Compiler Token), in: env (Type Read Environment) -> Type Read Environment =
+  {tokens: tokens, fallback: fallback, types: env ~ types, aliases: env ~ aliases};
+
+function header token: position (Integer), in: env (Type Read Environment) -> Compiler Token =
+  match: (type token at: position, in: env) {some: {token | token}, none: {| env ~ fallback}};
+
+function header zero (Integer) = 0;
+
+read function result: env (Type Read Environment), origin: origin (Compiler Token) -> Result (Function Result Read, Parser Diagnostic) =
+  () >> {|
+    arrow = split top: (env ~ tokens), at: "->";
+    if ((arrow ~ found) == false)
+    then (Ok: {tokens: env ~ tokens, annotation: None, origin: None})
+    else (() >> {|
+      position (Integer) = length of: (arrow ~ before);
+      marker = function header token: position, in: env;
+      anchor = function header token: (type index: position), in: (update: env, with: {fallback: marker});
+      context = function header context: (arrow ~ after), fallback: anchor, in: env;
+      match: (read type annotation: context, with: {allowProjection: true, resolver: None}) {
+        err: {issue | Err: issue},
+        ok: {type | if ((length of: (arrow ~ before)) == 0)
+          then (Err: (function header issue: "Expected definition name before ->", at: origin))
+          else (Ok: {tokens: arrow ~ before, annotation: (Some: type), origin: (Some: anchor)})}
+      }
+    })
+  };
+
+read function parameter: parts (Function Parts), label: label (Text), colon: colon (Top Split), in: env (Type Read Environment) -> Result (Function Parts, Parser Diagnostic) =
+  () >> {|
+    position (Integer) = length of: (colon ~ before);
+    marker = function header token: position, in: env;
+    anchor = function header token: (type index: position), in: env;
+    context = function header context: (colon ~ after), fallback: anchor, in: env;
+    match: (read annotated name: context) {
+      err: {issue | Err: issue},
+      ok: {parameter | (() >> {|
+        scan = scan header tokens: (context ~ tokens);
+        entry (Signature Parameter) = {name: parameter ~ name, origin: anchor, annotation: parameter ~ type};
+        labels = fold: (colon ~ before), with: {acc ([Compiler Token]), token (Compiler Token) | append: token, to: acc}, from: (parts ~ labelTokens);
+        Ok: {labels: (append: label, to: (parts ~ labels)), labelTokens: (append: marker, to: labels),
+          parameters: (append: entry, to: (parts ~ parameters)), parameterTokens: (append: (scan ~ nameTokens), to: (parts ~ parameterTokens))}
+      })}
+    }
+  };
+
+read function part: parts (Function Parts), tokens: tokens ([Compiler Token]), in: env (Type Read Environment) -> Result (Function Parts, Parser Diagnostic) =
+  () >> {|
+    context = function header context: tokens, fallback: (env ~ fallback), in: env;
+    origin = function header token: function header zero, in: context;
+    colon = split top: tokens, at: ":";
+    if (((colon ~ found) == false) OR ((length of: (colon ~ before)) == 0) OR ((length of: (colon ~ after)) == 0))
+    then (Err: (function header issue: "Expected label: parameter", at: origin))
+    else (match: (read header words: (colon ~ before)) {
+      err: {issue | Err: issue},
+      ok: {label | read function parameter: parts, label: label, colon: colon, in: context}
+    })
+  };
+
+read function parts: parts ([[Compiler Token]]), in: env (Type Read Environment) -> Result (Function Parts, Parser Diagnostic) =
+  () >> {|
+    empty (Function Parts) = {labels: [], labelTokens: [], parameters: [], parameterTokens: []};
+    initial (Result (Function Parts, Parser Diagnostic)) = Ok: empty;
+    fold: parts, with: {acc (Result (Function Parts, Parser Diagnostic)), tokens ([Compiler Token]) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {current | read function part: current, tokens: tokens, in: env}
+      }
+    }, from: initial
+  };
+
+finish function header: result (Function Result Read), origin: origin (Compiler Token), in: env (Type Read Environment) -> Result (Function Header Read, Parser Diagnostic) =
+  match: (split selector parts: (result ~ tokens)) {
+    err: {issue | Err: issue},
+    ok: {parts | match: (read function parts: parts, in: env) {
+      err: {issue | Err: issue},
+      ok: {parsed | (() >> {|
+        labels = collect: (parsed ~ labels), with: {label (Text) | join text: [label, ":"], with: ""};
+        header (Signature Implementation) = {name: (join text: labels, with: ""), origin: origin, parameters: parsed ~ parameters,
+          typeParameters: [], result: result ~ annotation, resultOrigin: result ~ origin, publicSignature: false};
+        Ok: {header: header, labels: parsed ~ labels, labelTokens: parsed ~ labelTokens, parameterTokens: parsed ~ parameterTokens}
+      })}
+    }}
+  };
+
+read function header: env (Type Read Environment) -> Result (Function Header Read, Parser Diagnostic) =
+  () >> {|
+    colon = split top: (env ~ tokens), at: ":";
+    first = scan header tokens: (colon ~ before);
+    generic = match: (first ~ opening) {some: {token | true}, none: {| false}};
+    if (((colon ~ found) == false) OR generic)
+    then (Err: invalid function header)
+    else (match: (type token at: function header zero, in: env) {
+      none: {| Err: invalid function header},
+      some: {origin | match: (read function result: env, origin: origin) {
+        err: {issue | Err: issue},
+        ok: {result | finish function header: result, origin: origin, in: env}
+      }}
+    })
+  };

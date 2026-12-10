@@ -11,6 +11,8 @@ scan header tokens: ;
 read header words: ;
 # Split a nonempty tuple body; opening anchors the empty-body error.
 split parameter parts: opening: ;
+# Same nonempty top-level comma split for ordinary selector headers.
+split selector parts: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
@@ -89,6 +91,11 @@ scan parameter part: state (Parameter Scan), token: token (Compiler Token) -> Pa
 split parameter parts: tokens ([Compiler Token]), opening: opening (Compiler Token) -> Result ([[Compiler Token]], Parser Diagnostic) =
   if ((length of: tokens) == 0)
   then (Err: (header issue: "Expected type parameter", at: opening))
+  else (split selector parts: tokens);
+
+split selector parts: tokens ([Compiler Token]) -> Result ([[Compiler Token]], Parser Diagnostic) =
+  if ((length of: tokens) == 0)
+  then (Err: empty identifier)
   else (() >> {|
     depth (Number) = 0;
     initial (Parameter Scan) = {parts: [], part: [], depth: depth, separator: None, issues: []};
