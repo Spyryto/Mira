@@ -42,6 +42,7 @@ import Compiler / Declaration Split { read declaration parts: ; };
 import Compiler / Value Header { read value header: ; };
 import Compiler / Function Header { read function header: ; };
 import Compiler / Extern Declaration { read extern declaration: body: ; };
+import Compiler / Declaration Parser { read declaration: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -128,4 +129,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   declarationParts: {tokens ([Compiler Token]) | read declaration parts: tokens},
   valueHeader: {env (Type Read Environment) | read value header: env},
   functionHeader: {env (Type Read Environment) | read function header: env},
-  externDeclaration: {header (Signature Implementation), body ([Compiler Token]) | read extern declaration: header, body: body}};
+  externDeclaration: {header (Signature Implementation), body ([Compiler Token]) | read extern declaration: header, body: body},
+  declaration: {env (Type Read Environment) | read declaration: env}};

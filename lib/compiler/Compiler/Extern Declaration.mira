@@ -7,6 +7,8 @@ interface
 Native Extern Body := {code: Text, expression: Boolean};
 Extern Declaration Read := {header: Signature Implementation, js: Option (Native Extern Body), php: Option (Native Extern Body)};
 read extern declaration: body: ;
+extern body starts: ;
+extern body shape valid: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Signature Application { Signature Implementation; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
@@ -132,18 +134,29 @@ extern entries: tokens ([Compiler Token]) -> [Compiler Token] =
     scan ~ entries
   };
 
+# The bootstrap dispatches only on the leading extern and opening brace.
+extern body starts: body ([Compiler Token]) -> Boolean =
+  () >> {|
+    zero (Integer) = 0;
+    one (Integer) = 1;
+    env (Type Read Environment) = {tokens: body, fallback: {kind: "", value: "", line: zero, column: zero, endLine: zero, endColumn: zero}, types: [], aliases: []};
+    keyword = extern token: zero, in: env;
+    opening = extern token: one, in: env;
+    ((length of: body) >= 2) AND ((keyword ~ kind) == "Word") AND ((keyword ~ value) == "extern") AND (extern symbol: opening, value: "{")
+  };
+
+extern body shape valid: body ([Compiler Token]) -> Boolean =
+  () >> {|
+    zero (Integer) = 0;
+    last (Integer) = (length of: body) - 1;
+    env (Type Read Environment) = {tokens: body, fallback: {kind: "", value: "", line: zero, column: zero, endLine: zero, endColumn: zero}, types: [], aliases: []};
+    ((length of: body) >= 4) AND (extern body starts: body) AND (extern symbol: (extern token: last, in: env), value: "}")
+  };
+
 read extern declaration: header (Signature Implementation), body: body ([Compiler Token]) -> Result (Extern Declaration Read, Parser Diagnostic) =
   () >> {|
     origin = header ~ origin;
-    env = extern context: body, origin: origin;
-    zero (Integer) = 0;
-    one (Integer) = 1;
-    last (Integer) = (length of: body) - 1;
-    keyword = extern token: zero, in: env;
-    opening = extern token: one, in: env;
-    closing = extern token: last, in: env;
-    if (((length of: body) < 4) OR ((keyword ~ kind) != "Word") OR ((keyword ~ value) != "extern")
-      OR ((extern symbol: opening, value: "{") == false) OR ((extern symbol: closing, value: "}") == false))
+    if ((extern body shape valid: body) == false)
     then (Err: (extern issue: "Expected signature = extern {JS expression: Text, PHP body: Text}", at: origin))
     else (if ((extern signature valid: header) == false)
       then (Err: (extern issue: "Extern requires a fully annotated non-generic selector", at: origin))

@@ -4,7 +4,10 @@ interface
 # A balanced ordinary selector header, already separated
 # from its body. The caller supplies the lexical type/alias environment.
 Function Header Read := {header: Signature Implementation, labels: [Text], labelTokens: [Compiler Token], parameterTokens: [[Compiler Token]]};
+Ordinary Header Read :: ValueHead (Value Header Read) | FunctionHead (Function Header Read);
 read function header: ;
+read ordinary header: ;
+import Compiler / Value Header { Value Header Read; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Signature Application { Signature Implementation; };
 import Compiler / Type Expression { Type Read Environment; };
@@ -12,6 +15,7 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
+import Compiler / Value Header { read value header: ; };
 import Compiler / Signature Application { Signature Parameter; };
 import Compiler / Public Signature { read annotated name: ; };
 import Compiler / Generic Header { read generic header: ; };
@@ -119,13 +123,49 @@ make function header: parsed (Function Parts), result: result (Function Result R
     })
   };
 
-finish function header: result (Function Result Read), origin: origin (Compiler Token), generics: generics ([Text]), in: env (Type Read Environment) -> Result (Function Header Read, Parser Diagnostic) =
+finish ordinary header: result (Function Result Read), origin: origin (Compiler Token), generics: generics ([Text]), in: env (Type Read Environment) -> Result (Ordinary Header Read, Parser Diagnostic) =
   match: (split selector parts: (result ~ tokens)) {
     err: {issue | Err: issue},
-    ok: {parts | match: (read function parts: parts, in: env) {
-      err: {issue | Err: issue},
-      ok: {parsed | make function header: parsed, result: result, origin: origin, generics: generics}
-    }}
+    ok: {parts | (() >> {|
+      colon = split top: (result ~ tokens), at: ":";
+      if (((length of: parts) == 1) AND ((colon ~ found) == false))
+      then (match: (result ~ origin) {
+        some: {anchor | Err: (function header issue: "Use name (Type) for a value annotation", at: anchor)},
+        none: {| match: (read value header: (update: env, with: {tokens: result ~ tokens})) {
+          err: {issue | Err: issue},
+          ok: {value | Ok: (ValueHead: value)}
+        }}
+      })
+      else (match: (read function parts: parts, in: env) {
+        err: {issue | Err: issue},
+        ok: {parsed | match: (make function header: parsed, result: result, origin: origin, generics: generics) {
+          err: {issue | Err: issue},
+          ok: {function | Ok: (FunctionHead: function)}
+        }}
+      })
+    })}
+  };
+
+read scoped ordinary header: env (Type Read Environment), origin: origin (Compiler Token), generics: generics ([Text]) -> Result (Ordinary Header Read, Parser Diagnostic) =
+  match: (read function result: env, origin: origin) {
+    err: {issue | Err: issue},
+    ok: {result | finish ordinary header: result, origin: origin, generics: generics, in: env}
+  };
+
+# Match parseOne's order: generic prefix, result type, comma split,
+# then choose the value or selector grammar.
+read ordinary header: env (Type Read Environment) -> Result (Ordinary Header Read, Parser Diagnostic) =
+  match: (type token at: function header zero, in: env) {
+    none: {| Err: invalid function header},
+    some: {origin | (() >> {|
+      colon = split top: (env ~ tokens), at: ":";
+      if (colon ~ found)
+      then (match: (read generic header: env) {
+        err: {issue | Err: issue},
+        ok: {generic | read scoped ordinary header: (generic ~ context), origin: origin, generics: (generic ~ typeParameters)}
+      })
+      else (read scoped ordinary header: env, origin: origin, generics: [])
+    })}
   };
 
 read function header: env (Type Read Environment) -> Result (Function Header Read, Parser Diagnostic) =
@@ -133,17 +173,11 @@ read function header: env (Type Read Environment) -> Result (Function Header Rea
     colon = split top: (env ~ tokens), at: ":";
     if ((colon ~ found) == false)
     then (Err: invalid function header)
-    else (match: (type token at: function header zero, in: env) {
-      none: {| Err: invalid function header},
-      some: {origin | match: (read generic header: env) {
-        err: {issue | Err: issue},
-        ok: {generic | (() >> {|
-          context = generic ~ context;
-          match: (read function result: context, origin: origin) {
-            err: {issue | Err: issue},
-            ok: {result | finish function header: result, origin: origin, generics: (generic ~ typeParameters), in: context}
-          }
-        })}
+    else (match: (read ordinary header: env) {
+      err: {issue | Err: issue},
+      ok: {header | match: header {
+        valueHead: {value | Err: invalid function header},
+        functionHead: {function | Ok: function}
       }}
     })
   };

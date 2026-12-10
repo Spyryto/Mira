@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','declaration'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3447,6 +3447,56 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(compiled.ok,false,item.source);
       const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
       assert.deepEqual(item.actual,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item.source);
+    }
+  }
+  // C4/C6.10f: the single declaration reader composes existing stages.
+  {
+    const env=tokens=>({tokens,fallback:tokens[0]??tokensOf('result')[0],types:[],aliases:[]});
+    const readDecl=source=>read(env(tokensOf(source).slice(0,-1)),0,'declaration');
+    const some=value=>({tag:'Some',value});
+    const none={tag:'None'};
+    const ok=value=>({tag:'Ok',value});
+    for(const source of ['log "hello"', '{| local = 1; local}', 'log "="']){
+      const tokens=tokensOf(source).slice(0,-1);
+      assert.deepEqual(readDecl(source),ok({tag:'ExpressionDecl',value:{origin:tokens[0],body:tokens}}),source);
+    }
+    for(const [source,tag,member] of [
+      ['long value (Number) = 1','ValueDecl','valueHeader'],
+      ['add: x, to: y = x + y','FunctionDecl','functionHeader'],
+      ['identity (T): value (T) -> T = value','FunctionDecl','functionHeader'],
+      ['native: x (Number) -> Number = extern {JS expression: "x", PHP body: "return $x;"}','ExternDecl','functionHeader']
+    ]){
+      const tokens=tokensOf(source).slice(0,-1);
+      const parts=read(tokens,0,'declarationParts').value;
+      const header=read(env(parts.header),0,member).value;
+      const expected={header,body:parts.body};
+      if(tag==='ExternDecl'){
+        const native=read(header.header,parts.body,'externDeclaration').value;
+        expected.js=native.js; expected.php=native.php;
+        assert.deepEqual(native.js,some({code:'x',expression:true}));
+        assert.deepEqual(native.php,some({code:'return $x;',expression:false}));
+      }
+      assert.deepEqual(readDecl(source),ok({tag,value:expected}),source);
+    }
+    // A word named extern without the brace is not dispatched as native.
+    const ordinary=readDecl('result = extern');
+    assert.equal(ordinary.value.tag,'ValueDecl');
+    for(const source of [
+      '= 1','result =','result = 1 = 2',
+      'first, second = 1','first, = 1',', first = 1',
+      'add: x, = 1','add: x,, to: y = 1',
+      'result -> Unknown = 1','result -> Number = 1',
+      'result -> Number, other = 1',
+      'identity (T): x -> T = x',
+      'native: x (Unknown) -> Unknown = extern {}',
+      'native: x (Unknown) -> Number = extern {JS expression: "x"}',
+      'native (Number) = extern {JS expression: "1"}',
+      'native: x (Number) -> Number = extern {PHP expression: "$x", PHP expression: "$x"}'
+    ]){
+      const compiled=bridge.compile(source+';','js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(readDecl(source),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
     }
   }
   // The token start is explicit; the shared grammar also serves implements.
