@@ -95,7 +95,7 @@ read public value signature: env (Type Read Environment) -> Result (Public Signa
 
 # All public signatures use the public type environment, never the
 # private implementation environment or a grammar resolver.
-Selector Header := {name: Text, origin: Compiler Token, typeParameters: [Text], arity: Number, context: Type Read Environment};
+Selector Header := {name: Text, origin: Compiler Token, typeParameters: [Text], arity: Integer, context: Type Read Environment};
 Generic Scope := {slot: Integer, entries: [Type Name Entry]};
 
 signature symbol: token (Compiler Token), value: value (Text) -> Boolean =
