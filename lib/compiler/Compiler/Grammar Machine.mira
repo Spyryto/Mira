@@ -5,6 +5,8 @@ interface
 # Structural equality intentionally ignores nfaStates (bootstrap semantics).
 Grammar Trace := {accepted: Boolean, path: [Integer], nfaStates: Integer, dfaStates: Integer};
 valid grammar machine: ;
+# Nonempty scalar input; non-ASCII returns a value >= 128.
+raw grammar character: ;
 grammar matches: input: ;
 grammar trace: input: ;
 equal grammar machines: and: ;
