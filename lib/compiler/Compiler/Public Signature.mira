@@ -1,0 +1,87 @@
+module Compiler / Public Signature;
+
+interface
+# An annotated identifier and its written annotation, before inference.
+Annotated Name Read := {name: Text, type: Option (Compiler Type), typeOrigin: Option (Compiler Token)};
+Public Signature Read := {name: Text, origin: Compiler Token, typeParameters: [Text], parameters: [Compiler Type], result: Compiler Type};
+read annotated name: ;
+read public value signature: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Type Header { Header Scan; scan header tokens: ; read header words: ; };
+import Compiler / Type Annotation { read type annotation: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+signature issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+first signature token: tokens ([Compiler Token]), fallback: fallback (Compiler Token) -> Compiler Token =
+  () >> {|
+    initial (Option (Compiler Token)) = None;
+    found = fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) |
+      match: acc {some: {existing | acc}, none: {| Some: token}}
+    }, from: initial;
+    match: found {some: {token | token}, none: {| fallback}}
+  };
+
+# TypeParser's fallback is the first annotation token, or the opening
+# parenthesis for an empty annotation. No grammar resolver is permitted.
+read name annotation: name (Text), parts: parts (Header Scan), opening: opening (Compiler Token), in: env (Type Read Environment) -> Result (Annotated Name Read, Parser Diagnostic) =
+  () >> {|
+    arguments = parts ~ arguments;
+    anchor = first signature token: arguments, fallback: opening;
+    context (Type Read Environment) = {tokens: arguments, fallback: anchor, types: env ~ types, aliases: env ~ aliases};
+    match: (read type annotation: context, with: {allowProjection: true, resolver: None}) {
+      err: {issue | Err: issue},
+      ok: {type | Ok: {name: name, type: (Some: type), typeOrigin: (Some: anchor)}}
+    }
+  };
+
+finish annotated name: name (Text), parts: parts (Header Scan), opening: opening (Compiler Token), in: env (Type Read Environment) -> Result (Annotated Name Read, Parser Diagnostic) =
+  match: (parts ~ last) {
+    none: {| Err: (signature issue: "Expected closing ) after type annotation", at: opening)},
+    some: {last | if (((last ~ kind) == "Symbol") AND ((last ~ value) == ")"))
+      then (read name annotation: name, parts: parts, opening: opening, in: env)
+      else (Err: (signature issue: "Expected closing ) after type annotation", at: opening))}
+  };
+
+read annotated header: parts (Header Scan), opening: opening (Compiler Token), in: env (Type Read Environment) -> Result (Annotated Name Read, Parser Diagnostic) =
+  if ((length of: (parts ~ nameTokens)) == 0)
+  then (Err: (signature issue: "Expected name before type annotation", at: opening))
+  else (match: (read header words: (parts ~ nameTokens)) {
+    err: {issue | Err: issue},
+    ok: {name | finish annotated name: name, parts: parts, opening: opening, in: env}
+  });
+
+read annotated name: env (Type Read Environment) -> Result (Annotated Name Read, Parser Diagnostic) =
+  () >> {|
+    parts = scan header tokens: (env ~ tokens);
+    match: (parts ~ opening) {
+      some: {opening | read annotated header: parts, opening: opening, in: env},
+      none: {| match: (read header words: (parts ~ nameTokens)) {
+        err: {issue | Err: issue},
+        ok: {name | Ok: {name: name, type: None, typeOrigin: None}}
+      }}
+    }
+  };
+
+# The selector branch is migrated independently. This entry point
+# accepts one value-signature item without its terminating semicolon.
+read public value signature: env (Type Read Environment) -> Result (Public Signature Read, Parser Diagnostic) =
+  match: (read annotated name: env) {
+    err: {issue | Err: issue},
+    ok: {value | (() >> {|
+      origin = first signature token: (env ~ tokens), fallback: (env ~ fallback);
+      match: (value ~ type) {
+        none: {| Err: (signature issue: "Expected public value annotation", at: origin)},
+        some: {type | Ok: {name: value ~ name, origin: origin, typeParameters: [], parameters: [], result: type}}
+      }
+    })}
+  };
