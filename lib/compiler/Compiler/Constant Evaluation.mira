@@ -1,0 +1,141 @@
+module Compiler / Constant Evaluation;
+
+interface
+# Values of the bounded, data-only AST evaluator. Record fields preserve
+# source order; their keys are unique in the checked input AST.
+Constant Value ::
+  CvNumber (Number) |
+  CvText (Text) |
+  CvBoolean (Boolean) |
+  CvList ([Constant Value]) |
+  CvRecord ([{key: Text, value: Constant Value}]) |
+  CvVariant ({tag: Text, payload: Constant Value}) |
+  CvVariantNullary (Text);
+Constant Read := {value: Constant Value, remaining: Integer};
+evaluate constant expression: budget: ;
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Numeric Refinement { native decimal magnitude: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+Constant Field := {key: Text, value: Constant Value};
+Expression Field := {key: Text, value: Compiler Expression};
+Constant List Read := {items: [Constant Value], remaining: Integer};
+Constant Record Read := {fields: [Constant Field], remaining: Integer};
+Constant Request := {expression: Compiler Expression, remaining: Integer};
+Constant Reader := (Constant Request) -> Result (Constant Read, Parser Diagnostic);
+
+constant issue: message (Text) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: []};
+
+evaluation limit (Parser Diagnostic) = constant issue: "Constant data evaluation limit";
+unsupported expression (Parser Diagnostic) = constant issue: "Unsupported constant data expression";
+
+consume constant step: remaining (Integer) -> Integer = remaining - 1;
+
+read constant child: expression (Compiler Expression), remaining: remaining (Integer), with: reader (Constant Reader) -> Result (Constant Read, Parser Diagnostic) =
+  () >> {|
+    request (Constant Request) = {expression: expression, remaining: remaining};
+    request >> reader
+  };
+
+append constant item: state (Constant List Read), expression: expression (Compiler Expression), with: reader (Constant Reader) -> Result (Constant List Read, Parser Diagnostic) =
+  match: (read constant child: expression, remaining: (state ~ remaining), with: reader) {
+    err: {issue | Err: issue},
+    ok: {child | Ok: {items: (append: (child ~ value), to: (state ~ items)), remaining: child ~ remaining}}
+  };
+
+evaluate constant list: items ([Compiler Expression]), remaining: remaining (Integer), with: reader (Constant Reader) -> Result (Constant Read, Parser Diagnostic) =
+  () >> {|
+    initial (Result (Constant List Read, Parser Diagnostic)) = Ok: {items: [], remaining: remaining};
+    state = fold: items, with: {acc (Result (Constant List Read, Parser Diagnostic)), expression (Compiler Expression) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {ready | append constant item: ready, expression: expression, with: reader}
+      }}, from: initial;
+    match: state {
+      err: {issue | Err: issue},
+      ok: {ready | Ok: {value: (CvList: (ready ~ items)), remaining: ready ~ remaining}}
+    }
+  };
+
+append constant field: state (Constant Record Read), field: field (Expression Field), with: reader (Constant Reader) -> Result (Constant Record Read, Parser Diagnostic) =
+  match: (read constant child: (field ~ value), remaining: (state ~ remaining), with: reader) {
+    err: {issue | Err: issue},
+    ok: {child | Ok: {fields: (append: {key: field ~ key, value: child ~ value}, to: (state ~ fields)), remaining: child ~ remaining}}
+  };
+
+evaluate constant record: fields ([Expression Field]), remaining: remaining (Integer), with: reader (Constant Reader) -> Result (Constant Read, Parser Diagnostic) =
+  () >> {|
+    initial (Result (Constant Record Read, Parser Diagnostic)) = Ok: {fields: [], remaining: remaining};
+    state = fold: fields, with: {acc (Result (Constant Record Read, Parser Diagnostic)), field (Expression Field) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {ready | append constant field: ready, field: field, with: reader}
+      }}, from: initial;
+    match: state {
+      err: {issue | Err: issue},
+      ok: {ready | Ok: {value: (CvRecord: (ready ~ fields)), remaining: ready ~ remaining}}
+    }
+  };
+
+evaluate constant variant: tag (Text), payload: payload (Compiler Expression), remaining: remaining (Integer), with: reader (Constant Reader) -> Result (Constant Read, Parser Diagnostic) =
+  match: (read constant child: payload, remaining: remaining, with: reader) {
+    err: {issue | Err: issue},
+    ok: {child | Ok: {value: (CvVariant: {tag: tag, payload: child ~ value}), remaining: child ~ remaining}}
+  };
+
+# A deliberately closed first increment: only literal data and
+# constructors already resolved in a checked AST. Name/call resolution
+# and pureCalls policy are separate from these data operations.
+evaluate constant node: expression (Compiler Expression), remaining: remaining (Integer), with: reader (Constant Reader) -> Result (Constant Read, Parser Diagnostic) =
+  match: expression {
+    astNumeric: {value | Ok: {value: (CvNumber: (native decimal magnitude: value)), remaining: remaining}},
+    astText: {value | Ok: {value: (CvText: value), remaining: remaining}},
+    astBoolean: {value | Ok: {value: (CvBoolean: value), remaining: remaining}},
+    astSequence: {items | evaluate constant list: items, remaining: remaining, with: reader},
+    astRecord: {fields | evaluate constant record: fields, remaining: remaining, with: reader},
+    astVariant: {node | evaluate constant variant: (node ~ tag), payload: (node ~ payload), remaining: remaining, with: reader},
+    astVariantNullary: {node | Ok: {value: (CvVariantNullary: (node ~ tag)), remaining: remaining}},
+    astName: {node | Err: unsupported expression},
+    astFieldGet: {node | Err: unsupported expression},
+    astConditional: {node | Err: unsupported expression},
+    astBlock: {node | Err: unsupported expression},
+    astBinary: {node | Err: unsupported expression},
+    astCall: {node | Err: unsupported expression},
+    astApply: {node | Err: unsupported expression},
+    astApplyNullary: {node | Err: unsupported expression},
+    astSteps: {node | Err: unsupported expression},
+    astLocal: {node | Err: unsupported expression},
+    astFieldAccessor: {node | Err: unsupported expression},
+    astFieldSection: {node | Err: unsupported expression},
+    astOperatorSection: {node | Err: unsupported expression},
+    astSection: {node | Err: unsupported expression},
+    astPlaceholder: {| Err: unsupported expression},
+    astHostRef: {node | Err: unsupported expression},
+    astHostCall: {node | Err: unsupported expression},
+    astHostSection: {node | Err: unsupported expression},
+    astMatch: {node | Err: unsupported expression},
+    astValidate: {node | Err: unsupported expression},
+    astOptionalFieldGet: {node | Err: unsupported expression},
+    astValidateResult: {node | Err: unsupported expression}
+  };
+
+evaluate constant at depth: expression (Compiler Expression), remaining: remaining (Integer), depth: depth (Number) -> Result (Constant Read, Parser Diagnostic) =
+  if ((remaining <= 0) OR (depth > 64))
+  then (Err: evaluation limit)
+  else (() >> {|
+    reader (Constant Reader) = {request (Constant Request) |
+      evaluate constant at depth: (request ~ expression), remaining: (request ~ remaining), depth: (depth + 1)};
+    evaluate constant node: expression, remaining: (consume constant step: remaining), with: reader
+  });
+
+# The caller supplies a trusted, checked AST with valid numeric lexemes.
+# Fuel is shared by all children, not reset per branch.
+evaluate constant expression: expression (Compiler Expression), budget: budget (Integer) -> Result (Constant Read, Parser Diagnostic) =
+  if ((budget < 0) OR (budget > 10000))
+  then (Err: evaluation limit)
+  else (evaluate constant at depth: expression, remaining: budget, depth: 0);
