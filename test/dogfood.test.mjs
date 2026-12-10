@@ -2204,6 +2204,80 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.ok(graph.edges.every(e=>e.codes.length>0&&e.codes.every(c=>Number.isInteger(c)&&c>=0&&c<128)));
     }
   }
+  // C4/C6.8f4: epsilon closure and labeled move on the canonical NFA.
+  {
+    const ep=(from,to)=>({from,to});
+    const edge=(from,to,codes)=>({from,to,codes});
+    const graph=(count,epsilon=[],edges=[])=>({count,epsilon,edges});
+    const cycle=graph(7,[ep(4,2),ep(2,1),ep(1,4),ep(0,4),ep(4,4),ep(6,5),ep(5,6),ep(0,4)],[edge(1,6,[97]),edge(4,3,[97,98,97]),edge(4,6,[97]),edge(2,1,[0,127])]);
+    const reverse=graph(256,Array.from({length:255},(_,i)=>ep(254-i,255-i)));
+    const chain=Array.from({length:256},(_,i)=>i);
+    for(const [g,seeds,expected] of [
+      [graph(2),[],[]],[graph(2),[1,0,1],[0,1]],
+      [cycle,[],[]],[cycle,[0],[0,1,2,4]],[cycle,[4],[1,2,4]],
+      [cycle,[6,0,6],[0,1,2,4,5,6]],[cycle,[3],[3]],
+      [reverse,[0],chain],[reverse,[255],[255]],
+      [graph(3,[ep(1,2),ep(0,1)]),[0],[0,1,2]]
+    ]){
+      const closed=read(g,seeds,'epsilonClosure');
+      assert.deepEqual(closed,expected);
+      assert.deepEqual(read(g,closed,'epsilonClosure'),expected);
+    }
+    for(const [states,code,expected] of [
+      [[],97,[]],[[0],97,[]],[[4,1,4],97,[3,6]],
+      [[4],98,[3]],[[2],0,[1]],[[2],127,[1]],[[1,4],99,[]]
+    ]) assert.deepEqual(read(cycle,{states,code},'nfaMove'),expected);
+    // Compare the composed primitive operations to real bootstrap DFA
+    // transitions for every ASCII code reachable from small fixtures.
+    // The test drives the closure/move API; it does not implement either.
+    const literal=value=>({tag:'GmLiteral',value});
+    const chars=value=>({tag:'GmCharacterSet',value});
+    const sequence=value=>({tag:'GmSequence',value});
+    const choice=value=>({tag:'GmChoice',value});
+    const repeat=(pattern,min,max,unbounded=false)=>({tag:'GmRepeat',value:{pattern,min,max,unbounded}});
+    for(const [pattern,expression] of [
+      [literal(''),'one: ""'],
+      [literal('ab'),'one: "ab"'],
+      [choice([literal('a'),chars('bc')]),'one of: [(one: "a"), (character in: "bc")]'],
+      [sequence([repeat(literal(''),0,0,true),chars('x')]),'all of: [(zero or more of: (one: "")), (character in: "x")]'],
+      [repeat(chars('ab'),1,3),'between: 1, and: 3, of: (character in: "ab")'],
+      [repeat(choice([literal(''),literal('ab')]),0,0,true),'zero or more of: (one of: [(one: ""), (one: "ab")])']
+    ]){
+      const source='example = '+expression+';';
+      const report=bridge.grammarAnalyze(source,'example','');
+      assert.equal(report.ok,true,report.message);
+      const nfa=read(pattern,0,'grammarNfa');
+      assert.equal(nfa.tag,'Ok');
+      const {graph:g,start,end}=nfa.value;
+      const ast=bridge.ast(bridge.grammarSource()+'\n'+source+' Example Text :: Text where matches: _, grammar: example; result = validate: (""), as: (Example Text), then: {n | n}, else: {e | ""};');
+      assert.equal(ast.ok,true,ast.message);
+      const expected=JSON.parse(ast.output).definitions.find(b=>b.name==='result').body.grammar;
+      const subsets=[read(g,[start],'epsilonClosure')];
+      const ids=new Map([[subsets[0].join(','),0]]);
+      const rows=[],accepting=[];
+      for(let index=0;index<subsets.length;index++){
+        const states=subsets[index];
+        accepting.push(states.includes(end));
+        const row=[];
+        for(let code=0;code<128;code++){
+          // Exercise the emitted Mira functions for all ASCII values;
+          // cross-target coverage is provided by the golden cases above.
+          const moved=plain(app.nfaMove(g,{states,code}));
+          if(moved.length===0){row.push(-1);continue;}
+          const closed=plain(app.epsilonClosure(g,moved));
+          const key=closed.join(',');
+          if(!ids.has(key)){
+            assert.ok(subsets.length<256);
+            ids.set(key,subsets.length);
+            subsets.push(closed);
+          }
+          row.push(ids.get(key));
+        }
+        rows.push(row);
+      }
+      assert.deepEqual({rows,accepting},expected,expression);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
