@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3498,6 +3498,65 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
       assert.deepEqual(readDecl(source),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
     }
+  }
+  // C4/C6.11a: compilation segmentation, nested delimiters, and the
+  // completed prefix before a terminal scanner diagnostic.
+  {
+    const none={tag:'None'};
+    const some=value=>({tag:'Some',value});
+    const scan=tokens=>read(tokens,0,'compilationSegments');
+    for(const sources of [
+      [],
+      ['result = 1'],
+      ['first = 1','second = 2'],
+      ['result = {| local = 1; local}','log "hello"'],
+      ['result = {name: [";", "}", ")"]}','identity (T): x (T) -> T = x'],
+      ['Items (T) := [T]','Choice :: Left | Right','identity: :: (Number) -> Number','identity: x = x'],
+      ['native: x (Number) -> Number = extern {JS expression: "x; }", PHP body: "return $x;"}']
+    ]){
+      const source=';;'+sources.map(s=>s+';').join(' ; ')+';;';
+      const tokens=tokensOf(source);
+      const expected=[];
+      let offset=2;
+      for(const segment of sources){
+        const count=tokensOf(segment).length-1;
+        expected.push(tokens.slice(offset,offset+count));
+        offset+=count+2;
+      }
+      assert.deepEqual(scan(tokens),{segments:expected,issue:none},source);
+    }
+    const prefix='first = 1; ';
+    for(const [suffix,message,position] of [
+      ['second = (1];','Unmatched closing delimiter ]',']'],
+      ['second = 1);','Unmatched closing delimiter )',')'],
+      ['second = {[1};','Unmatched closing delimiter }','}'],
+      ['second = (1;','Unclosed delimiter','End'],
+      ['second = 2','Expected ; after definition','last']
+    ]){
+      const source=prefix+suffix;
+      const tokens=tokensOf(source);
+      const segment=tokens.slice(0,3);
+      const at=position==='End'?tokens.at(-1):position==='last'?tokens.at(-2):tokens.find(t=>t.value===position&&t.kind==='Symbol');
+      const {line,column,endLine,endColumn}=at;
+      assert.deepEqual(scan(tokens),{segments:[segment],issue:some({code:'source_error',message,locations:[{line,column,endLine,endColumn}]})},source);
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      assert.equal(compiled.diagnostic.message,message,source);
+      assert.deepEqual([compiled.diagnostic.line,compiled.diagnostic.column,compiled.diagnostic.endLine,compiled.diagnostic.endColumn],[line,column,endLine,endColumn],source);
+    }
+    // A caller can still diagnose an earlier bad completed declaration
+    // before reporting a later delimiter error.
+    const malformed=tokensOf('= 1; second = (2;');
+    const actual=scan(malformed);
+    assert.deepEqual(actual.segments,[malformed.slice(0,2)]);
+    assert.equal(actual.issue.value.message,'Unclosed delimiter');
+    const first=actual.segments[0];
+    const parsed=read({tokens:first,fallback:first[0],types:[],aliases:[]},0,'parsedDeclaration');
+    assert.equal(parsed.value.message,'A definition needs a name, = and a body');
+    const missing=some({code:'invalid_token_stream',message:'Compilation segments require an End token',locations:[]});
+    assert.deepEqual(scan([]),{segments:[],issue:missing});
+    const complete=tokensOf('first = 1;').slice(0,-1);
+    assert.deepEqual(scan(complete),{segments:[complete.slice(0,-1)],issue:missing});
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

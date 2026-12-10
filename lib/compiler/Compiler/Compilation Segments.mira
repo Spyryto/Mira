@@ -1,0 +1,111 @@
+module Compiler / Compilation Segments;
+
+interface
+# Scan an implementation token stream ending in End. Completed segments
+# exclude their semicolons. Empty statements are ignored.
+# Preserve the completed prefix even if a later delimiter fails: a caller
+# must process it before reporting the terminal scan issue, as in parse().
+Compilation Segments Read := {segments: [[Compiler Token]], issue: Option (Parser Diagnostic)};
+scan compilation segments: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Option; };
+
+implementation
+import Data / Outcome { Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Segment Scan := {segments: [[Compiler Token]], current: [Compiler Token], openings: [Text], issue: Option (Parser Diagnostic), ended: Boolean};
+Opening Pop := {remaining: [Text], top: Option (Text)};
+
+segment issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+invalid segment stream (Parser Diagnostic) = {code: "invalid_token_stream", message: "Compilation segments require an End token", locations: []};
+
+segment symbol: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
+
+segment opening: token (Compiler Token) -> Boolean =
+  ((token ~ kind) == "Symbol") AND (any: ["(", "[", "{"], satisfies: {item | item == (token ~ value)});
+
+segment closing: token (Compiler Token) -> Boolean =
+  ((token ~ kind) == "Symbol") AND (any: [")", "]", "}"], satisfies: {item | item == (token ~ value)});
+
+matching opening: opening (Text), closing: closing (Text) -> Boolean =
+  ((opening == "(") AND (closing == ")")) OR ((opening == "[") AND (closing == "]")) OR ((opening == "{") AND (closing == "}"));
+
+pop opening: openings ([Text]) -> Opening Pop =
+  () >> {|
+    initial (Opening Pop) = {remaining: [], top: None};
+    fold: openings, with: {acc (Opening Pop), item (Text) |
+      match: (acc ~ top) {
+        none: {| update: acc, with: {top: (Some: item)}},
+        some: {previous | {remaining: (append: previous, to: (acc ~ remaining)), top: (Some: item)}}
+      }
+    }, from: initial
+  };
+
+reject segment: state (Segment Scan), issue: issue (Parser Diagnostic) -> Segment Scan =
+  update: state, with: {issue: (Some: issue)};
+
+append segment token: state (Segment Scan), token: token (Compiler Token) -> Segment Scan =
+  update: state, with: {current: (append: token, to: (state ~ current))};
+
+close segment delimiter: state (Segment Scan), token: token (Compiler Token) -> Segment Scan =
+  () >> {|
+    popped = pop opening: (state ~ openings);
+    issue = segment issue: (join text: ["Unmatched closing delimiter ", token ~ value], with: ""), at: token;
+    match: (popped ~ top) {
+      none: {| reject segment: state, issue: issue},
+      some: {opening | if (matching opening: opening, closing: (token ~ value))
+        then (append segment token: (update: state, with: {openings: popped ~ remaining}), token: token)
+        else (reject segment: state, issue: issue)}
+    }
+  };
+
+finish segment stream: state (Segment Scan), token: token (Compiler Token) -> Segment Scan =
+  () >> {|
+    ended = update: state, with: {ended: true};
+    if ((length of: (state ~ openings)) > 0)
+    then (reject segment: ended, issue: (segment issue: "Unclosed delimiter", at: token))
+    else (if ((length of: (state ~ current)) > 0)
+      then (() >> {|
+        last = fold: (state ~ current), with: {acc (Compiler Token), item (Compiler Token) | item}, from: token;
+        reject segment: ended, issue: (segment issue: "Expected ; after definition", at: last)
+      })
+      else ended)
+  };
+
+scan segment token: state (Segment Scan), token: token (Compiler Token) -> Segment Scan =
+  if ((token ~ kind) == "End")
+  then (finish segment stream: state, token: token)
+  else (if (segment opening: token)
+    then (append segment token: (update: state, with: {openings: (append: (token ~ value), to: (state ~ openings))}), token: token)
+    else (if (segment closing: token)
+      then (close segment delimiter: state, token: token)
+      else (if ((segment symbol: token, value: ";") AND ((length of: (state ~ openings)) == 0))
+        then (if ((length of: (state ~ current)) == 0)
+          then state
+          else (update: state, with: {segments: (append: (state ~ current), to: (state ~ segments)), current: []}))
+        else (append segment token: state, token: token))));
+
+scan compilation segments: tokens ([Compiler Token]) -> Compilation Segments Read =
+  () >> {|
+    initial (Segment Scan) = {segments: [], current: [], openings: [], issue: None, ended: false};
+    state = fold: tokens, with: {acc (Segment Scan), token (Compiler Token) |
+      if (acc ~ ended)
+      then acc
+      else (match: (acc ~ issue) {
+        some: {issue | acc},
+        none: {| scan segment token: acc, token: token}
+      })
+    }, from: initial;
+    issue = match: (state ~ issue) {
+      some: {issue | Some: issue},
+      none: {| if (state ~ ended) then None else (Some: invalid segment stream)}
+    };
+    {segments: state ~ segments, issue: issue}
+  };
