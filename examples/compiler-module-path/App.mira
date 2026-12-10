@@ -110,4 +110,4 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   constantGrammarMachine: {value (Constant Value) | compile constant grammar: value},
   resolveGrammar: {prefix (Grammar Prefix), name (Text) | resolve preceding grammar: name, in: prefix},
   resolvedGrammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (snapshot grammar resolver: (options ~ prefix))},
-  typeAnnotation: {env (Type Read Environment), options ({allowProjection: Boolean, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read type annotation: env, with: {allowProjection: options ~ allowProjection, resolver: (snapshot grammar resolver: (options ~ prefix))}};
+  typeAnnotation: {env (Type Read Environment), options ({allowProjection: Boolean, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read type annotation: env, with: {allowProjection: options ~ allowProjection, resolver: (snapshot grammar resolver: (options ~ prefix))}}};
