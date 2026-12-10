@@ -2204,7 +2204,8 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const some=value=>({tag:'Some',value});
     const named=(name,base)=>({tag:'CtNamed',value:{name,base}});
     const structural=(name,fields)=>({tag:'CtStructural',value:{name,fields}});
-    const shape=[pair('name',ct),pair('count',cn)];
+    // The supplied nominal environment uses the bootstrap's canonical field order.
+    const shape=[pair('count',cn),pair('name',ct)];
     const types=[
       {name:'Person',type:named('Person',cc(shape))},
       {name:'Employee',type:named('Employee',named('Person',cc(shape)))},
@@ -2220,7 +2221,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const parse=(source,allowProjection=true,prefix=none)=>read(env(source),{allowProjection,prefix},'typeAnnotation');
     for(const [annotation,expected] of [
       ['Number',cn],['[Text]',cl(ct)],['(Number, Text) -> Boolean',cf([cn,ct],cb)],
-      ['Items (Text)',cl(ct)],['{name: Text, count: Number}',cc(shape)],
+      ['Items (Text)',cl(ct)],['{count: Number, name: Text}',cc(shape)],
       ['Person',types[0].type],['~ Person',structural('Person',shape)],
       ['~ Employee',structural('Employee',shape)],['~ Person Alias',structural('Person',shape)]
     ]) assert.deepEqual(parse(annotation),ok(expected),annotation);
