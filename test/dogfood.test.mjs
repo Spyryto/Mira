@@ -3115,6 +3115,95 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(apply(sig,before),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
     }
   }
+  // C4/C6.9e: source-local matching of separate signatures.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const none={tag:'None'};
+    const some=value=>({tag:'Some',value});
+    const env=tokens=>({tokens,fallback:tokens[0],types:[],aliases:[]});
+    const readSignature=tokens=>{
+      const actual=read(env(tokens),0,'publicSignature');
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      return actual.value;
+    };
+    const signature=source=>readSignature(tokensOf(source).slice(0,-1));
+    const a=signature('first: :: (Number) -> Number');
+    const b=signature('second: :: (Text) -> Text');
+    const origins=tokensOf('first x second y other z');
+    const decl=(name,origin,parameter,options={})=>({
+      header:{name,origin,parameters:parameter?[{name:parameter,origin:origins[1],annotation:none}]:[],
+        typeParameters:[],result:none,resultOrigin:none,publicSignature:false},
+      isFunction:!!parameter,hasBody:false,...options
+    });
+    const first=decl('first:',origins[0],'x');
+    const second=decl('second:',origins[2],'y');
+    const value=decl('first:',origins[4],null);
+    const unrelated=decl('other:',origins[4],'z');
+    const apply=(signatures,declarations)=>read(signatures,declarations,'separateSignatures');
+    const error=(message,token)=>({tag:'Err',value:{code:'source_error',message,locations:[{line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn}]}});
+    const withSignature=(d,s)=>({...d,header:{...d.header,parameters:d.header.parameters.map((p,i)=>({...p,annotation:some(s.parameters[i])})),typeParameters:s.typeParameters,result:some(s.result),resultOrigin:some(s.origin)}});
+    const declarations=[second,value,unrelated,first];
+    const before=JSON.stringify(declarations);
+    assert.deepEqual(apply([a,b],declarations),ok([withSignature(second,b),value,unrelated,withSignature(first,a)]));
+    assert.deepEqual(apply([b,a],declarations),ok([withSignature(second,b),value,unrelated,withSignature(first,a)]));
+    assert.equal(JSON.stringify(declarations),before);
+    assert.deepEqual(apply([],declarations),ok(declarations));
+    assert.deepEqual(apply([a],[first,unrelated,unrelated]),ok([withSignature(first,a),unrelated,unrelated]));
+    const duplicate={...a,origin:origins[5]};
+    const later={...first,header:{...first.header,origin:origins[3]}};
+    const incompatible={...first,header:{...first.header,parameters:[{...first.header.parameters[0],annotation:some(ct)}]}};
+    assert.deepEqual(apply([a,duplicate],[first,later]),error('Duplicate separate signature first:',duplicate.origin));
+    assert.deepEqual(apply([b,a],[first,later]),error('Duplicate implementation for separate signature first:',later.header.origin));
+    assert.deepEqual(apply([a],[value]),error('Missing implementation for separate signature first:',a.origin));
+    assert.deepEqual(apply([a],[{...first,hasBody:true}]),error('Missing implementation for separate signature first:',a.origin));
+    assert.deepEqual(apply([b,a],[incompatible]),error('Missing implementation for separate signature second:',b.origin));
+    assert.deepEqual(apply([a,b],[incompatible]),error('Implementation parameter annotation conflicts with separate signature first:',origins[1]));
+    assert.deepEqual(apply([a,b],[first]),error('Missing implementation for separate signature second:',b.origin));
+    // Differential diagnostics from actual DefinitionParser.parse. The
+    // declaration headers here are explicit projections of these fixtures,
+    // with real token anchors; expression parsing is not part of this test.
+    for(const [headers,bodies] of [
+      [['first: :: (Number) -> Number','first: :: (Number) -> Number'],['first: x = x']],
+      [['first: :: (Number) -> Number'],['first: x = x','first: y = y']],
+      [['first: :: (Number) -> Number'],['other: z = z']],
+      [['second: :: (Text) -> Text','first: :: (Number) -> Number'],['first: x = x','first: y = y']]
+    ]){
+      const parts=[...headers,...bodies];
+      const source=parts.join('; ')+';';
+      const tokens=tokensOf(source);
+      let offset=0;
+      const slices=parts.map(part=>{
+        const count=tokensOf(part).length-1;
+        const slice=tokens.slice(offset,offset+count);
+        offset+=count+1;
+        return slice;
+      });
+      const signatures=slices.slice(0,headers.length).map(readSignature);
+      const implementations=slices.slice(headers.length).map(tokens=>({
+        header:{name:tokens[0].value+':',origin:tokens[0],parameters:[{name:tokens[2].value,origin:tokens[2],annotation:none}],
+          typeParameters:[],result:none,resultOrigin:none,publicSignature:false},
+        isFunction:true,hasBody:false
+      }));
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(apply(signatures,implementations),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+    const source='second: :: (Text) -> Text; first: :: (Number) -> Number; first: x = x; second: y = y;';
+    const projected=bridge.parseBodies(source);
+    assert.deepEqual(plain(projected.errors),[],source);
+    const unit=plain(projected.projection);
+    const applied=apply([b,a],[first,second]);
+    assert.equal(applied.tag,'Ok');
+    for(const declaration of applied.value){
+      const index=unit.bodies.findIndex(body=>body.name===declaration.header.name);
+      const annotation=unit.declarationAnnotations.find(item=>item.bodyIndex===index);
+      assert.ok(annotation,source);
+      assert.deepEqual(declaration.header.parameters.map(p=>[p.annotation.value]),annotation.parameterTypes);
+      assert.deepEqual([declaration.header.result.value],annotation.resultType);
+      assert.equal(declaration.header.publicSignature,annotation.publicSignature);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
