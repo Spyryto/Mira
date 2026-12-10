@@ -35,6 +35,7 @@ import Compiler / Constant Grammar { read constant grammar: ; compile constant g
 import Compiler / Grammar Resolver { Grammar Prefix; resolve preceding grammar: in: ; grammar resolver for: ; };
 import Compiler / Type Annotation { read type annotation: with: ; };
 import Compiler / Public Signature { read annotated name: ; read public value signature: ; read public signature: ; };
+import Compiler / Annotation Equality { equal annotation types: and: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -114,4 +115,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   typeAnnotation: {env (Type Read Environment), options ({allowProjection: Boolean, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read type annotation: env, with: {allowProjection: options ~ allowProjection, resolver: (snapshot grammar resolver: (options ~ prefix))}},
   annotatedName: {env (Type Read Environment) | read annotated name: env},
   publicValueSignature: {env (Type Read Environment) | read public value signature: env},
-  publicSignature: {env (Type Read Environment) | read public signature: env}};
+  publicSignature: {env (Type Read Environment) | read public signature: env},
+  annotationEqual: {left (Compiler Type), right (Compiler Type) | equal annotation types: left, and: right}};
