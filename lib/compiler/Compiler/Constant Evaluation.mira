@@ -13,6 +13,11 @@ Constant Value ::
   CvVariantNullary (Text);
 Constant Read := {value: Constant Value, remaining: Integer};
 evaluate constant expression: budget: ;
+# Internal composition boundary for the declaration-aware evaluator.
+Constant Request := {expression: Compiler Expression, remaining: Integer};
+Constant Reader := (Constant Request) -> Result (Constant Read, Parser Diagnostic);
+evaluate constant node: remaining: with: ;
+evaluate constant list: remaining: with: ;
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
@@ -25,8 +30,7 @@ Constant Field := {key: Text, value: Constant Value};
 Expression Field := {key: Text, value: Compiler Expression};
 Constant List Read := {items: [Constant Value], remaining: Integer};
 Constant Record Read := {fields: [Constant Field], remaining: Integer};
-Constant Request := {expression: Compiler Expression, remaining: Integer};
-Constant Reader := (Constant Request) -> Result (Constant Read, Parser Diagnostic);
+
 
 constant issue: message (Text) -> Parser Diagnostic =
   {code: "source_error", message: message, locations: []};
