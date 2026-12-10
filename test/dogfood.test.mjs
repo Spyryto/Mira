@@ -2002,7 +2002,10 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       for(const input of ['', '0','12','123','12a','a12','é','😀','1😀2','\n','\u0000']){
         const legacyTrace=bridge.grammarAnalyze(grammarDefinition,name,input);
         assert.equal(legacyTrace.ok,true,legacyTrace.message);
-        const expected=JSON.parse(legacyTrace.output);
+        // Grammar Lab adds the source grammar to the machine trace.
+        // Compare all four fields of GrammarMachine.trace, not the UI envelope.
+        const {accepted,path,nfaStates,dfaStates}=JSON.parse(legacyTrace.output);
+        const expected={accepted,path,nfaStates,dfaStates};
         assert.deepEqual(read(dfa,input,'grammarTrace'),{tag:'Ok',value:expected},name+' '+JSON.stringify(input));
         assert.equal(read(dfa,input,'grammarMatches'),expected.accepted);
       }
