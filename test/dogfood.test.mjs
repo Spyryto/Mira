@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -2120,6 +2120,88 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
       const tokens=tokensOf(source).slice(2,2+tokensOf(annotation).length-1);
       assert.deepEqual(parseGrammar({tokens,fallback:tokens[0],types,aliases},unavailable),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
+    }
+  }
+  // C4/C6.8f3: bounded Thompson construction from a typed grammar tree.
+  {
+    const literal=value=>({tag:'GmLiteral',value});
+    const chars=value=>({tag:'GmCharacterSet',value});
+    const sequence=value=>({tag:'GmSequence',value});
+    const choice=value=>({tag:'GmChoice',value});
+    const repeat=(pattern,min,max,unbounded=false)=>({tag:'GmRepeat',value:{pattern,min,max,unbounded}});
+    const ep=(from,to)=>({from,to});
+    const edge=(from,to,codes)=>({from,to,codes});
+    const nfa=(count,epsilon,edges)=>({tag:'Ok',value:{graph:{count,epsilon,edges},start:0,end:1}});
+    for(const [grammar,expected] of [
+      [literal(''),nfa(2,[ep(0,1)],[])],
+      [literal('ab'),nfa(4,[ep(3,1)],[edge(0,2,[97]),edge(2,3,[98])])],
+      [literal('\u0000\u007f'),nfa(4,[ep(3,1)],[edge(0,2,[0]),edge(2,3,[127])])],
+      [chars(''),nfa(2,[],[])],
+      [chars('baab'),nfa(2,[],[edge(0,1,[98,97,97,98])])],
+      [sequence([]),nfa(2,[ep(0,1)],[])],
+      [choice([]),nfa(2,[],[])],
+      [sequence([literal('a'),chars('bc')]),nfa(7,[ep(4,3),ep(0,2),ep(3,5),ep(6,1)],[edge(2,4,[97]),edge(5,6,[98,99])])],
+      [choice([literal('a'),chars('bc')]),nfa(7,[ep(4,3),ep(0,2),ep(3,1),ep(0,5),ep(6,1)],[edge(2,4,[97]),edge(5,6,[98,99])])],
+      [repeat(chars('x'),0,0),nfa(2,[ep(0,1)],[])],
+      [repeat(chars('x'),1,2),nfa(6,[ep(0,2),ep(3,1),ep(3,4),ep(5,1)],[edge(2,3,[120]),edge(4,5,[120])])],
+      [repeat(chars('x'),1,0,true),nfa(6,[ep(0,2),ep(3,1),ep(3,4),ep(5,3)],[edge(2,3,[120]),edge(4,5,[120])])],
+      [repeat(literal(''),0,0,true),nfa(4,[ep(0,1),ep(2,3),ep(0,2),ep(3,0)],[])]
+    ]){
+      assert.deepEqual(read(grammar,0,'grammarNfa'),expected);
+    }
+    const error=message=>({tag:'Err',value:{code:'source_error',message,locations:[]}});
+    const badCount='Grammar repetition bound must be an integer from 0 to 64';
+    const nonAscii='Grammar 0.104 supports ASCII literals and character sets';
+    for(const [grammar,message] of [
+      [literal('é'),nonAscii],[chars('😀'),nonAscii],
+      [repeat(literal('x'),-1,2),badCount],
+      [repeat(literal('x'),1.5,2),badCount],
+      [repeat(literal('x'),0,65),badCount],
+      [repeat(literal('x'),2,1),'Invalid grammar repetition bounds'],
+      [repeat(literal('x'),0,1,true),'Invalid grammar repetition bounds'],
+      [literal('x'.repeat(255)),'Grammar NFA state limit (256)'],
+      [sequence(Array(128).fill(chars('x'))),'Grammar NFA state limit (256)'],
+      [Array.from({length:65}).reduce(g=>sequence([g]),literal('')),'Grammar nesting limit']
+    ]) assert.deepEqual(read(grammar,0,'grammarNfa'),error(message));
+    const boundary=read(literal('x'.repeat(254)),0,'grammarNfa');
+    assert.equal(boundary.tag,'Ok');
+    assert.equal(boundary.value.graph.count,256);
+    const depth=read(Array.from({length:64}).reduce(g=>sequence([g]),literal('')),0,'grammarNfa');
+    assert.equal(depth.tag,'Ok');
+    assert.equal(depth.value.graph.count,130);
+    // Compare state counts with real Haxe Grammar Lab output, including
+    // mixed grammar trees and epsilon cycles, not a second JS compiler.
+    const projectGrammar=g=>{
+      switch(g.tag){
+        case 'Literal': return literal(g.value);
+        case 'Character Set': return chars(g.value);
+        case 'Sequence': return sequence(g.value.map(projectGrammar));
+        case 'Choice': return choice(g.value.map(projectGrammar));
+        case 'Repeat': return repeat(projectGrammar(g.value.pattern),g.value.min,g.value.max,g.value.unbounded);
+        default: throw new Error('Unsupported grammar projection: '+g.tag);
+      }
+    };
+    for(const expression of [
+      'one: ""','one: "abc"','character in: "baab"',
+      'all of: []','one of: []',
+      'all of: [(one: "a"), (character in: "bc")]',
+      'one of: [(one: "a"), (one: "bb")]',
+      'exactly: 0, of: (one: "x")',
+      'between: 1, and: 3, of: (character in: "ab")',
+      'zero or more of: (one: "")',
+      'one or more of: (one of: [(one: "a"), (one: "bc")])'
+    ]){
+      const report=bridge.grammarAnalyze('example = '+expression+';','example','');
+      assert.equal(report.ok,true,report.message);
+      const expected=JSON.parse(report.output);
+      const actual=read(projectGrammar(expected.grammar),0,'grammarNfa');
+      assert.equal(actual.tag,'Ok',expression);
+      const {graph,start,end}=actual.value;
+      assert.equal(graph.count,expected.nfaStates,expression);
+      assert.equal(start,0);
+      assert.equal(end,1);
+      assert.ok([...graph.epsilon,...graph.edges].every(e=>e.from>=0&&e.from<graph.count&&e.to>=0&&e.to<graph.count));
+      assert.ok(graph.edges.every(e=>e.codes.length>0&&e.codes.every(c=>Number.isInteger(c)&&c>=0&&c<128)));
     }
   }
   // The token start is explicit; the shared grammar also serves implements.
