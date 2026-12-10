@@ -25,8 +25,9 @@ import Compiler / Grammar Refinement { Grammar Resolver; read grammar refinement
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
 import Compiler / Grammar Machine { valid grammar machine: ; grammar matches: input: ; grammar trace: input: ; equal grammar machines: and: ; grammar machine of: ; };
-import Compiler / Grammar NFA { Compiler Grammar; Nfa Graph; build grammar nfa: ; };
+import Compiler / Grammar NFA { Compiler Grammar; Compiler Grammar NFA; Nfa Graph; build grammar nfa: ; };
 import Compiler / Grammar Closure { epsilon closure: seeds: ; nfa move: states: code: ; };
+import Compiler / Grammar Determinization { determinize grammar nfa: ; compile grammar machine: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -88,4 +89,6 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   grammarType: {root (Compiler Type) | grammar machine of: root},
   grammarNfa: {grammar (Compiler Grammar) | build grammar nfa: grammar},
   epsilonClosure: {graph (Nfa Graph), seeds ([Integer]) | epsilon closure: graph, seeds: seeds},
-  nfaMove: {graph (Nfa Graph), request ({states: [Integer], code: Integer}) | nfa move: graph, states: (request ~ states), code: (request ~ code)}};
+  nfaMove: {graph (Nfa Graph), request ({states: [Integer], code: Integer}) | nfa move: graph, states: (request ~ states), code: (request ~ code)},
+  grammarDfa: {nfa (Compiler Grammar NFA) | determinize grammar nfa: nfa},
+  compileGrammar: {grammar (Compiler Grammar) | compile grammar machine: grammar}};
