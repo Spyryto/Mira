@@ -2122,6 +2122,81 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(parseGrammar({tokens,fallback:tokens[0],types,aliases},unavailable),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
     }
   }
+  // C4/C6.8f6d: actual grammar resolver, from checked prefix to annotation.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const some=value=>({tag:'Some',value});
+    const none={tag:'None'};
+    const error=(message,locations=[])=>({tag:'Err',value:{code:'source_error',message,locations}});
+    const sourcePrefix=source=>{
+      const parsed=bridge.parseBodies(source);
+      assert.deepEqual(plain(parsed.errors),[]);
+      const checked=bridge.check(source);
+      assert.equal(checked.ok,true,checked.message);
+      return {
+        declarations:plain(parsed.projection.bodies).map(d=>({name:d.name,kind:d.kind,parameters:d.parameters,body:d.body,scalar:none,origin:[d.origin]})),
+        types:JSON.parse(checked.output).map(d=>({name:d.name,type:d.type}))
+      };
+    };
+    const env=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0],types:[],aliases:[]};
+    };
+    const annotation=(source,prefix,base={tag:'CtText'})=>{
+      const context=env(source);
+      return read(context,{start:0,base,prefix},'resolvedGrammarRefinement');
+    };
+    const definitions='digit = character in: "0123456789"; digits = one or more of: digit; digit pair = exactly: 2, of: digit; text value = "123";';
+    const source=bridge.grammarSource()+'\n'+definitions;
+    const prefix=sourcePrefix(source);
+    for(const [name,typeName,input] of [['digits','Digits','123'],['digit pair','Pair Digits','12']]){
+      const legacy=bridge.ast(source+' '+typeName+' :: Text where matches: _, grammar: '+name+'; result = validate: ("'+input+'"), as: ('+typeName+'), then: {n | n}, else: {e | ""};');
+      assert.equal(legacy.ok,true,legacy.message);
+      const table=JSON.parse(legacy.output).definitions.find(b=>b.name==='result').body.grammar;
+      const trace=bridge.grammarAnalyze(definitions,name,input);
+      assert.equal(trace.ok,true,trace.message);
+      const machine={...table,nfaStates:JSON.parse(trace.output).nfaStates};
+      assert.deepEqual(read(prefix,name,'resolveGrammar'),ok(machine));
+      const text='matches: _, grammar: '+name;
+      assert.deepEqual(annotation(text,some(ok(prefix))),ok({type:{tag:'CtGrammarRefined',value:{name,machine}},next:env(text).tokens.length}));
+      assert.equal(read(machine,input,'grammarMatches'),true);
+    }
+    for(const name of ['missing','text value','one:']){
+      assert.deepEqual(read(prefix,name,'resolveGrammar'),error('Expected preceding constant '+name+' of type Grammar'));
+    }
+    const withoutType={...prefix,types:prefix.types.filter(d=>d.name!=='digits')};
+    assert.deepEqual(read(withoutType,'digits','resolveGrammar'),error('Expected preceding constant digits of type Grammar'));
+    const empty={declarations:[],types:[]};
+    assert.deepEqual(annotation('matches: _, grammar: digits',some(ok(empty))),error('Expected preceding constant digits of type Grammar'));
+    const failure=error('Synthetic upstream type-check error',[{line:2,column:3,endLine:2,endColumn:8}]);
+    assert.deepEqual(annotation('matches: _, grammar: digits',some(failure)),failure);
+    assert.equal(annotation('matches: _, grammar: digits',none).value.message,'Grammar refinement requires a flat nominal declaration');
+    assert.equal(annotation('matches: _, grammar: digits',some(failure),{tag:'CtNumber'}).value.message,'Grammar refinement currently requires Text as its direct base');
+    assert.notEqual(annotation('matches _, grammar: digits',some(failure)).value.message,failure.value.message);
+    const origin=[{line:2,column:1,endLine:2,endColumn:7}];
+    const native={name:'host',kind:'Extern',parameters:[],body:{tag:'AstText',value:''},scalar:none,origin};
+    const stmt={...native,kind:'ExpressionStatement'};
+    const modular={...native,kind:'Module'};
+    assert.deepEqual(read({...prefix,declarations:[...prefix.declarations,native]},'missing','resolveGrammar'),error('Native extern cannot participate in constant grammar evaluation',origin));
+    for(const invalid of [stmt,modular]){
+      assert.deepEqual(read({...prefix,declarations:[...prefix.declarations,invalid]},'digits','resolveGrammar'),error('Grammar refinement requires preceding flat declarations'));
+    }
+    for(const [definition,message] of [
+      ['example = one: "é";','Grammar 0.104 supports ASCII literals and character sets'],
+      ['example = exactly: 65, of: (one: "x");','Grammar repetition bound must be an integer from 0 to 64'],
+      ['example = between: 2, and: 1, of: (one: "x");','Invalid grammar repetition bounds'],
+      ['example = one: "'+'a'.repeat(255)+'";','Grammar NFA state limit (256)']
+    ]){
+      const checkedPrefix=sourcePrefix(bridge.grammarSource()+'\n'+definition);
+      const legacy=bridge.grammarAnalyze(definition,'example','');
+      assert.equal(legacy.ok,false);
+      assert.ok(legacy.message.includes(message),legacy.message);
+      assert.deepEqual(read(checkedPrefix,'example','resolveGrammar'),error(message));
+      assert.deepEqual(annotation('matches: _, grammar: example',some(ok(checkedPrefix))),error(message));
+    }
+    const recursive={declarations:[{name:'loop',kind:'Value',parameters:[],body:{tag:'AstName',value:'loop'},scalar:none,origin:[]}],types:[{name:'loop',type:'Grammar'}]};
+    assert.deepEqual(read(recursive,'loop','resolveGrammar'),error('Constant data evaluation limit'));
+  }
   // C4/C6.8f3: bounded Thompson construction from a typed grammar tree.
   {
     const literal=value=>({tag:'GmLiteral',value});
