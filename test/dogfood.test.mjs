@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -2480,7 +2480,82 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const actual=evaluate(project(bridge.grammarSource()+'\n'+source),'example');
       assert.equal(actual.tag,'Ok',JSON.stringify(actual));
       assert.deepEqual(toJson(actual.value.value),JSON.parse(expected.output).grammar,source);
+      const grammar=read(actual.value.value,0,'constantGrammar');
+      assert.equal(grammar.tag,'Ok',source);
+      const machine=read(actual.value.value,0,'constantGrammarMachine');
+      const legacyAst=bridge.ast(bridge.grammarSource()+'\n'+source+' Example Text :: Text where matches: _, grammar: example; result = validate: (""), as: (Example Text), then: {n | n}, else: {e | ""};');
+      assert.equal(legacyAst.ok,true,legacyAst.message);
+      const table=JSON.parse(legacyAst.output).definitions.find(b=>b.name==='result').body.grammar;
+      assert.deepEqual(machine,{tag:'Ok',value:{...table,nfaStates:JSON.parse(expected.output).nfaStates}},source);
+      assert.deepEqual(read(grammar.value,0,'compileGrammar'),machine,source);
     }
+  }
+  // C4/C6.8f6c: typed projection of constant grammar values.
+  {
+    const cv=(tag,value)=>({tag,value});
+    const txt=value=>cv('CvText',value);
+    const num=value=>cv('CvNumber',value);
+    const bool=value=>cv('CvBoolean',value);
+    const list=value=>cv('CvList',value);
+    const record=value=>cv('CvRecord',value);
+    const field=(key,value)=>({key,value});
+    const variant=(tag,payload)=>cv('CvVariant',{tag,payload});
+    const literal=value=>variant('Literal',txt(value));
+    const chars=value=>variant('Character Set',txt(value));
+    const sequence=value=>variant('Sequence',list(value));
+    const choice=value=>variant('Choice',list(value));
+    const repeatFields=(pattern,min,max,unbounded)=>[
+      field('pattern',pattern),field('min',min),field('max',max),field('unbounded',unbounded)
+    ];
+    const repeat=(pattern,min,max,unbounded=false)=>variant('Repeat',record(repeatFields(pattern,num(min),num(max),bool(unbounded))));
+    const gm=(tag,value)=>({tag,value});
+    const lit=value=>gm('GmLiteral',value);
+    const ch=value=>gm('GmCharacterSet',value);
+    const rep=(pattern,min,max,unbounded=false)=>gm('GmRepeat',{pattern,min,max,unbounded});
+    const ok=value=>({tag:'Ok',value});
+    const error=message=>({tag:'Err',value:{code:'source_error',message,locations:[]}});
+    const invalid=error('Invalid Grammar value');
+    const badCount=error('Grammar repetition bound must be an integer from 0 to 64');
+    const badFlag=error('Invalid grammar repetition flag');
+    const badBounds=error('Invalid grammar repetition bounds');
+    for(const [value,expected] of [
+      [literal(''),lit('')],[literal('ab'),lit('ab')],[chars('baab'),ch('baab')],
+      [sequence([]),gm('GmSequence',[])],[choice([]),gm('GmChoice',[])],
+      [sequence([literal('a'),choice([chars('bc'),literal('')])]),gm('GmSequence',[lit('a'),gm('GmChoice',[ch('bc'),lit('')])])],
+      [repeat(literal('x'),0,0),rep(lit('x'),0,0)],
+      [repeat(chars('ab'),1,3),rep(ch('ab'),1,3)],
+      [repeat(literal(''),1,0,true),rep(lit(''),1,0,true)],
+      [variant('Repeat',record(repeatFields(chars('a'),num(0),num(2),bool(false)).reverse())),rep(ch('a'),0,2)]
+    ]){
+      assert.deepEqual(read(value,0,'constantGrammar'),ok(expected));
+      assert.deepEqual(read(value,0,'constantGrammarMachine'),read(expected,0,'compileGrammar'));
+    }
+    for(const [value,expected] of [
+      [txt('abc'),invalid],[num(1),invalid],[bool(true),invalid],
+      [list([]),invalid],[record([]),invalid],[cv('CvVariantNullary','Literal'),invalid],
+      [variant('Unknown',txt('x')),invalid],[variant('Literal',num(1)),invalid],
+      [variant('Character Set',list([])),invalid],[variant('Sequence',txt('x')),invalid],
+      [variant('Choice',list([literal('a'),num(1)])),invalid],
+      [variant('Repeat',list([])),invalid],
+      [variant('Repeat',record([])),badCount],
+      [variant('Repeat',record(repeatFields(literal('x'),txt('1'),num(2),bool(false)))),badCount],
+      [repeat(literal('x'),-1,2),badCount],[repeat(literal('x'),0,65),badCount],
+      [repeat(literal('x'),0.5,2),badCount],
+      [variant('Repeat',record(repeatFields(literal('x'),num(0),num(1),txt('false')))),badFlag],
+      [variant('Repeat',record(repeatFields(literal('x'),num(0),num(1),bool(false)).filter(f=>f.key!=='unbounded'))),badFlag],
+      [repeat(literal('x'),2,1),badBounds],[repeat(literal('x'),0,1,true),badBounds],
+      [variant('Repeat',record(repeatFields(literal('x'),num(0),num(1),bool(false)).filter(f=>f.key!=='pattern'))),invalid],
+      [repeat(num(42),0,0),invalid]
+    ]){
+      assert.deepEqual(read(value,0,'constantGrammar'),expected);
+      assert.deepEqual(read(value,0,'constantGrammarMachine'),expected);
+    }
+    const deep=n=>Array.from({length:n}).reduce(v=>sequence([v]),literal(''));
+    assert.equal(read(deep(64),0,'constantGrammar').tag,'Ok');
+    assert.deepEqual(read(deep(65),0,'constantGrammar'),error('Grammar nesting limit'));
+    assert.deepEqual(read(literal('é'),0,'constantGrammar'),ok(lit('é')));
+    assert.deepEqual(read(literal('é'),0,'constantGrammarMachine'),error('Grammar 0.104 supports ASCII literals and character sets'));
+    assert.deepEqual(read(literal('a'.repeat(255)),0,'constantGrammarMachine'),error('Grammar NFA state limit (256)'));
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
