@@ -28,6 +28,8 @@ import Compiler / Grammar Machine { valid grammar machine: ; grammar matches: in
 import Compiler / Grammar NFA { Compiler Grammar; Compiler Grammar NFA; Nfa Graph; build grammar nfa: ; };
 import Compiler / Grammar Closure { epsilon closure: seeds: ; nfa move: states: code: ; };
 import Compiler / Grammar Determinization { determinize grammar nfa: ; compile grammar machine: ; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Constant Evaluation { evaluate constant expression: budget: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -91,4 +93,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   epsilonClosure: {graph (Nfa Graph), seeds ([Integer]) | epsilon closure: graph, seeds: seeds},
   nfaMove: {graph (Nfa Graph), request ({states: [Integer], code: Integer}) | nfa move: graph, states: (request ~ states), code: (request ~ code)},
   grammarDfa: {nfa (Compiler Grammar NFA) | determinize grammar nfa: nfa},
-  compileGrammar: {grammar (Compiler Grammar) | compile grammar machine: grammar}};
+  compileGrammar: {grammar (Compiler Grammar) | compile grammar machine: grammar},
+  constantExpression: {expression (Compiler Expression), budget (Integer) | evaluate constant expression: expression, budget: budget}};
