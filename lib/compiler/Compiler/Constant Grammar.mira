@@ -1,0 +1,150 @@
+module Compiler / Constant Grammar;
+
+interface
+# Projection from the checked constant evaluator's data algebra.
+# The caller owns nominal type checking and the bounded constant input.
+read constant grammar: ;
+compile constant grammar: ;
+import Compiler / Constant Evaluation { Constant Value; };
+import Compiler / Grammar NFA { Compiler Grammar; };
+import Compiler / Type { Compiler Grammar Machine; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Grammar NFA { GmLiteral: ; GmCharacterSet: ; GmSequence: ; GmChoice: ; GmRepeat: ; };
+import Compiler / Grammar Determinization { compile grammar machine: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Services / Number { safe integer: ; };
+
+Grammar Reader := (Constant Value) -> Result (Compiler Grammar, Parser Diagnostic);
+Grammar Field := {key: Text, value: Constant Value};
+Grammar Fields := [Grammar Field];
+
+grammar data issue: message (Text) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: []};
+
+invalid grammar (Parser Diagnostic) = grammar data issue: "Invalid Grammar value";
+invalid count (Parser Diagnostic) = grammar data issue: "Grammar repetition bound must be an integer from 0 to 64";
+invalid flag (Parser Diagnostic) = grammar data issue: "Invalid grammar repetition flag";
+invalid bounds (Parser Diagnostic) = grammar data issue: "Invalid grammar repetition bounds";
+
+find grammar field: key (Text), in: fields (Grammar Fields) -> Option (Constant Value) =
+  () >> {|
+    initial (Option (Constant Value)) = None;
+    fold: fields, with: {found (Option (Constant Value)), field (Grammar Field) |
+      if ((field ~ key) == key) then (Some: (field ~ value)) else found}, from: initial
+  };
+
+read count value: value (Constant Value) -> Result (Number, Parser Diagnostic) =
+  match: value {
+    cvNumber: {n | if ((safe integer: n) AND (n >= 0) AND (n <= 64)) then (Ok: n) else (Err: invalid count)},
+    cvText: {v | Err: invalid count}, cvBoolean: {v | Err: invalid count},
+    cvList: {v | Err: invalid count}, cvRecord: {v | Err: invalid count},
+    cvVariant: {v | Err: invalid count}, cvVariantNullary: {v | Err: invalid count}
+  };
+
+read grammar count: key (Text), in: fields (Grammar Fields) -> Result (Number, Parser Diagnostic) =
+  match: (find grammar field: key, in: fields) {
+    none: {| Err: invalid count},
+    some: {value | read count value: value}
+  };
+
+read flag value: value (Constant Value) -> Result (Boolean, Parser Diagnostic) =
+  match: value {
+    cvBoolean: {flag | Ok: flag},
+    cvNumber: {v | Err: invalid flag}, cvText: {v | Err: invalid flag},
+    cvList: {v | Err: invalid flag}, cvRecord: {v | Err: invalid flag},
+    cvVariant: {v | Err: invalid flag}, cvVariantNullary: {v | Err: invalid flag}
+  };
+
+read grammar flag: fields (Grammar Fields) -> Result (Boolean, Parser Diagnostic) =
+  match: (find grammar field: "unbounded", in: fields) {
+    none: {| Err: invalid flag},
+    some: {value | read flag value: value}
+  };
+
+read repeat pattern: fields (Grammar Fields), min: minimum (Number), max: maximum (Number), unbounded: unbounded (Boolean), with: reader (Grammar Reader) -> Result (Compiler Grammar, Parser Diagnostic) =
+  if (if (unbounded) then (maximum != 0) else (minimum > maximum))
+  then (Err: invalid bounds)
+  else (match: (find grammar field: "pattern", in: fields) {
+    none: {| Err: invalid grammar},
+    some: {value | match: (value >> reader) {
+      err: {issue | Err: issue},
+      ok: {pattern | Ok: (GmRepeat: {pattern: pattern, min: minimum, max: maximum, unbounded: unbounded})}
+    }}
+  });
+
+read repeat flag: fields (Grammar Fields), min: minimum (Number), max: maximum (Number), with: reader (Grammar Reader) -> Result (Compiler Grammar, Parser Diagnostic) =
+  match: (read grammar flag: fields) {
+    err: {issue | Err: issue},
+    ok: {flag | read repeat pattern: fields, min: minimum, max: maximum, unbounded: flag, with: reader}
+  };
+
+read repeat fields: fields (Grammar Fields), with: reader (Grammar Reader) -> Result (Compiler Grammar, Parser Diagnostic) =
+  match: (read grammar count: "min", in: fields) {
+    err: {issue | Err: issue},
+    ok: {minimum | match: (read grammar count: "max", in: fields) {
+      err: {issue | Err: issue},
+      ok: {maximum | read repeat flag: fields, min: minimum, max: maximum, with: reader}
+    }}
+  };
+
+append grammar child: items ([Compiler Grammar]), value: value (Constant Value), with: reader (Grammar Reader) -> Result ([Compiler Grammar], Parser Diagnostic) =
+  match: (value >> reader) {
+    err: {issue | Err: issue},
+    ok: {grammar | Ok: (append: grammar, to: items)}
+  };
+
+read grammar children: values ([Constant Value]), with: reader (Grammar Reader) -> Result ([Compiler Grammar], Parser Diagnostic) =
+  () >> {|
+    initial (Result ([Compiler Grammar], Parser Diagnostic)) = Ok: [];
+    fold: values, with: {acc (Result ([Compiler Grammar], Parser Diagnostic)), value (Constant Value) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {items | append grammar child: items, value: value, with: reader}
+      }}, from: initial
+  };
+
+read grammar group: tag (Text), values: values ([Constant Value]), with: reader (Grammar Reader) -> Result (Compiler Grammar, Parser Diagnostic) =
+  if ((tag == "Sequence") OR (tag == "Choice"))
+  then (match: (read grammar children: values, with: reader) {
+    err: {issue | Err: issue},
+    ok: {items | if (tag == "Sequence") then (Ok: (GmSequence: items)) else (Ok: (GmChoice: items))}
+  })
+  else (Err: invalid grammar);
+
+read grammar payload: tag (Text), value: value (Constant Value), with: reader (Grammar Reader) -> Result (Compiler Grammar, Parser Diagnostic) =
+  match: value {
+    cvText: {value | if (tag == "Literal") then (Ok: (GmLiteral: value))
+      else (if (tag == "Character Set") then (Ok: (GmCharacterSet: value)) else (Err: invalid grammar))},
+    cvList: {values | read grammar group: tag, values: values, with: reader},
+    cvRecord: {fields | if (tag == "Repeat") then (read repeat fields: fields, with: reader) else (Err: invalid grammar)},
+    cvNumber: {v | Err: invalid grammar}, cvBoolean: {v | Err: invalid grammar},
+    cvVariant: {v | Err: invalid grammar}, cvVariantNullary: {v | Err: invalid grammar}
+  };
+
+read grammar node: value (Constant Value), with: reader (Grammar Reader) -> Result (Compiler Grammar, Parser Diagnostic) =
+  match: value {
+    cvVariant: {node | read grammar payload: (node ~ tag), value: (node ~ payload), with: reader},
+    cvNumber: {v | Err: invalid grammar}, cvText: {v | Err: invalid grammar},
+    cvBoolean: {v | Err: invalid grammar}, cvList: {v | Err: invalid grammar},
+    cvRecord: {v | Err: invalid grammar}, cvVariantNullary: {v | Err: invalid grammar}
+  };
+
+read grammar at depth: value (Constant Value), depth: depth (Number) -> Result (Compiler Grammar, Parser Diagnostic) =
+  if (depth > 64)
+  then (Err: (grammar data issue: "Grammar nesting limit"))
+  else (() >> {|
+    reader (Grammar Reader) = {child (Constant Value) | read grammar at depth: child, depth: (depth + 1)};
+    read grammar node: value, with: reader
+  });
+
+read constant grammar: value (Constant Value) -> Result (Compiler Grammar, Parser Diagnostic) =
+  read grammar at depth: value, depth: 0;
+
+compile constant grammar: value (Constant Value) -> Result (Compiler Grammar Machine, Parser Diagnostic) =
+  match: (read constant grammar: value) {
+    err: {issue | Err: issue},
+    ok: {grammar | compile grammar machine: grammar}
+  };
