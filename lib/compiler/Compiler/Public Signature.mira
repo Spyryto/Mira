@@ -14,12 +14,11 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
 
 implementation
-import Compiler / Type Header { Header Scan; scan header tokens: ; read header words: ; read type header: known names: ; split parameter parts: opening: ; };
+import Compiler / Type Header { Header Scan; scan header tokens: ; read header words: ; split parameter parts: opening: ; };
 import Compiler / Type Annotation { read type annotation: with: ; };
 import Compiler / Contract Classification { Top Split; split top: at: ; };
 import Compiler / Export Reference { read export reference: ; };
-import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
-import Compiler / Type { CtVariable: ; };
+import Compiler / Generic Header { read generic header: ; };
 import Compiler / Type Expression { type token at: in: ; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -96,7 +95,6 @@ read public value signature: env (Type Read Environment) -> Result (Public Signa
 # All public signatures use the public type environment, never the
 # private implementation environment or a grammar resolver.
 Selector Header := {name: Text, origin: Compiler Token, typeParameters: [Text], arity: Integer, context: Type Read Environment};
-Generic Scope := {slot: Integer, entries: [Type Name Entry]};
 
 signature symbol: token (Compiler Token), value: value (Text) -> Boolean =
   ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
@@ -116,41 +114,12 @@ split anchor: parts (Top Split), in: env (Type Read Environment) -> Compiler Tok
 parse signature type: tokens ([Compiler Token]), fallback: fallback (Compiler Token), in: env (Type Read Environment) -> Result (Compiler Type, Parser Diagnostic) =
   read type annotation: (signature context: tokens, fallback: fallback, in: env), with: {allowProjection: true, resolver: None};
 
-signature known names: env (Type Read Environment) -> [Text] =
-  () >> {|
-    names = collect: (env ~ types), with: {entry (Type Name Entry) | entry ~ name};
-    fold: (env ~ aliases), with: {acc ([Text]), entry (Type Alias Entry) | append: (entry ~ name), to: acc}, from: names
-  };
-
-previous generic slot: slot (Integer) -> Integer = slot - 1;
-
-add signature generics: generics ([Text]), in: env (Type Read Environment) -> Type Read Environment =
-  () >> {|
-    first (Integer) = 0 - 1;
-    initial (Generic Scope) = {slot: first, entries: env ~ types};
-    scope = fold: generics, with: {acc (Generic Scope), name (Text) |
-      {slot: (previous generic slot: (acc ~ slot)), entries: (append: {name: name, type: (CtVariable: (acc ~ slot))}, to: (acc ~ entries))}
-    }, from: initial;
-    update: env, with: {types: scope ~ entries}
-  };
-
 finish selector header: tokens ([Compiler Token]), generics: generics ([Text]), origin: origin (Compiler Token), in: env (Type Read Environment) -> Result (Selector Header, Parser Diagnostic) =
   match: (read export reference: tokens) {
     err: {issue | Err: issue},
     ok: {name | (() >> {|
       labels = select: tokens, with: {token (Compiler Token) | signature symbol: token, value: ":"};
-      Ok: {name: name, origin: origin, typeParameters: generics, arity: (length of: labels), context: (add signature generics: generics, in: env)}
-    })}
-  };
-
-read generic selector: header (Type Read Environment), colon: colon (Top Split), first: first (Header Scan), origin: origin (Compiler Token) -> Result (Selector Header, Parser Diagnostic) =
-  match: (read type header: (colon ~ before), known names: (signature known names: header)) {
-    err: {issue | Err: issue},
-    ok: {generic | (() >> {|
-      label = split anchor: colon, in: header;
-      start = append: label, to: (first ~ nameTokens);
-      tokens = fold: (colon ~ after), with: {acc ([Compiler Token]), token (Compiler Token) | append: token, to: acc}, from: start;
-      finish selector header: tokens, generics: (generic ~ parameters), origin: origin, in: header
+      Ok: {name: name, origin: origin, typeParameters: generics, arity: (length of: labels), context: env}
     })}
   };
 
@@ -159,12 +128,12 @@ read selector header: header (Type Read Environment), origin: origin (Compiler T
     colon = split top: (header ~ tokens), at: ":";
     if ((colon ~ found) == false)
     then (Err: (signature issue: "Expected public selector", at: origin))
-    else (() >> {|
-      first = scan header tokens: (colon ~ before);
-      match: (first ~ opening) {
-        none: {| finish selector header: (header ~ tokens), generics: [], origin: origin, in: header},
-        some: {opening | read generic selector: header, colon: colon, first: first, origin: origin}
-      }
+    else (match: (read generic header: header) {
+      err: {issue | Err: issue},
+      ok: {generic | (() >> {|
+        context = generic ~ context;
+        finish selector header: (context ~ tokens), generics: (generic ~ typeParameters), origin: origin, in: context
+      })}
     })
   };
 

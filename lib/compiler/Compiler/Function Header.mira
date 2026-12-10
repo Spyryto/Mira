@@ -1,7 +1,7 @@
 module Compiler / Function Header;
 
 interface
-# A non-generic, balanced ordinary selector header, already separated
+# A balanced ordinary selector header, already separated
 # from its body. The caller supplies the lexical type/alias environment.
 Function Header Read := {header: Signature Implementation, labels: [Text], labelTokens: [Compiler Token], parameterTokens: [[Compiler Token]]};
 read function header: ;
@@ -14,6 +14,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Signature Application { Signature Parameter; };
 import Compiler / Public Signature { read annotated name: ; };
+import Compiler / Generic Header { read generic header: ; };
 import Compiler / Type Header { scan header tokens: ; read header words: ; split selector parts: ; };
 import Compiler / Contract Classification { Top Split; split top: at: ; };
 import Compiler / Type Annotation { read type annotation: with: ; };
@@ -30,7 +31,7 @@ function header issue: message (Text), at: token (Compiler Token) -> Parser Diag
     {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
   ]};
 
-invalid function header (Parser Diagnostic) = {code: "invalid_token_stream", message: "Expected a nonempty ordinary non-generic function header", locations: []};
+invalid function header (Parser Diagnostic) = {code: "invalid_token_stream", message: "Expected a nonempty ordinary function header", locations: []};
 
 function header context: tokens ([Compiler Token]), fallback: fallback (Compiler Token), in: env (Type Read Environment) -> Type Read Environment =
   {tokens: tokens, fallback: fallback, types: env ~ types, aliases: env ~ aliases};
@@ -102,32 +103,47 @@ read function parts: parts ([[Compiler Token]]), in: env (Type Read Environment)
     }, from: initial
   };
 
-finish function header: result (Function Result Read), origin: origin (Compiler Token), in: env (Type Read Environment) -> Result (Function Header Read, Parser Diagnostic) =
+function annotation present: annotation (Option (Compiler Type)) -> Boolean =
+  match: annotation {some: {type | true}, none: {| false}};
+
+make function header: parsed (Function Parts), result: result (Function Result Read), origin: origin (Compiler Token), generics: generics ([Text]) -> Result (Function Header Read, Parser Diagnostic) =
+  () >> {|
+    missing = any: (parsed ~ parameters), satisfies: {parameter (Signature Parameter) | (function annotation present: (parameter ~ annotation)) == false};
+    if (((length of: generics) > 0) AND (missing OR ((function annotation present: (result ~ annotation)) == false)))
+    then (Err: (function header issue: "Explicit generic functions require all parameter and result annotations", at: origin))
+    else (() >> {|
+      labels = collect: (parsed ~ labels), with: {label (Text) | join text: [label, ":"], with: ""};
+      header (Signature Implementation) = {name: (join text: labels, with: ""), origin: origin, parameters: parsed ~ parameters,
+        typeParameters: generics, result: result ~ annotation, resultOrigin: result ~ origin, publicSignature: false};
+      Ok: {header: header, labels: parsed ~ labels, labelTokens: parsed ~ labelTokens, parameterTokens: parsed ~ parameterTokens}
+    })
+  };
+
+finish function header: result (Function Result Read), origin: origin (Compiler Token), generics: generics ([Text]), in: env (Type Read Environment) -> Result (Function Header Read, Parser Diagnostic) =
   match: (split selector parts: (result ~ tokens)) {
     err: {issue | Err: issue},
     ok: {parts | match: (read function parts: parts, in: env) {
       err: {issue | Err: issue},
-      ok: {parsed | (() >> {|
-        labels = collect: (parsed ~ labels), with: {label (Text) | join text: [label, ":"], with: ""};
-        header (Signature Implementation) = {name: (join text: labels, with: ""), origin: origin, parameters: parsed ~ parameters,
-          typeParameters: [], result: result ~ annotation, resultOrigin: result ~ origin, publicSignature: false};
-        Ok: {header: header, labels: parsed ~ labels, labelTokens: parsed ~ labelTokens, parameterTokens: parsed ~ parameterTokens}
-      })}
+      ok: {parsed | make function header: parsed, result: result, origin: origin, generics: generics}
     }}
   };
 
 read function header: env (Type Read Environment) -> Result (Function Header Read, Parser Diagnostic) =
   () >> {|
     colon = split top: (env ~ tokens), at: ":";
-    first = scan header tokens: (colon ~ before);
-    generic = match: (first ~ opening) {some: {token | true}, none: {| false}};
-    if (((colon ~ found) == false) OR generic)
+    if ((colon ~ found) == false)
     then (Err: invalid function header)
     else (match: (type token at: function header zero, in: env) {
       none: {| Err: invalid function header},
-      some: {origin | match: (read function result: env, origin: origin) {
+      some: {origin | match: (read generic header: env) {
         err: {issue | Err: issue},
-        ok: {result | finish function header: result, origin: origin, in: env}
+        ok: {generic | (() >> {|
+          context = generic ~ context;
+          match: (read function result: context, origin: origin) {
+            err: {issue | Err: issue},
+            ok: {result | finish function header: result, origin: origin, generics: (generic ~ typeParameters), in: context}
+          }
+        })}
       }}
     })
   };

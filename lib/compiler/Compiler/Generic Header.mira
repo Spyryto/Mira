@@ -1,0 +1,68 @@
+module Compiler / Generic Header;
+
+interface
+# Shared by public signatures and ordinary definitions. Strip only
+# the first label's type parameter suffix; preserve all other tokens.
+# Caller supplies a balanced header with a top-level selector colon.
+Generic Header Read := {context: Type Read Environment, typeParameters: [Text]};
+read generic header: ;
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type Header { Header Scan; scan header tokens: ; read type header: known names: ; };
+import Compiler / Contract Classification { Top Split; split top: at: ; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Type { CtVariable: ; };
+import Compiler / Type Expression { type token at: in: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+Generic Scope := {slot: Integer, entries: [Type Name Entry]};
+
+known generic names: env (Type Read Environment) -> [Text] =
+  () >> {|
+    names = collect: (env ~ types), with: {entry (Type Name Entry) | entry ~ name};
+    fold: (env ~ aliases), with: {acc ([Text]), entry (Type Alias Entry) | append: (entry ~ name), to: acc}, from: names
+  };
+
+previous generic slot: slot (Integer) -> Integer = slot - 1;
+
+add header generics: generics ([Text]), in: env (Type Read Environment) -> Type Read Environment =
+  () >> {|
+    first (Integer) = 0 - 1;
+    initial (Generic Scope) = {slot: first, entries: env ~ types};
+    scope = fold: generics, with: {acc (Generic Scope), name (Text) |
+      {slot: (previous generic slot: (acc ~ slot)), entries: (append: {name: name, type: (CtVariable: (acc ~ slot))}, to: (acc ~ entries))}
+    }, from: initial;
+    update: env, with: {types: scope ~ entries}
+  };
+
+strip generic header: env (Type Read Environment), colon: colon (Top Split), first: first (Header Scan) -> Result (Generic Header Read, Parser Diagnostic) =
+  match: (read type header: (colon ~ before), known names: (known generic names: env)) {
+    err: {issue | Err: issue},
+    ok: {generic | (() >> {|
+      position (Integer) = length of: (colon ~ before);
+      marker = match: (type token at: position, in: env) {some: {token | token}, none: {| env ~ fallback}};
+      start = append: marker, to: (first ~ nameTokens);
+      tokens = fold: (colon ~ after), with: {acc ([Compiler Token]), token (Compiler Token) | append: token, to: acc}, from: start;
+      parameters = generic ~ parameters;
+      scoped = add header generics: parameters, in: env;
+      Ok: {context: (update: scoped, with: {tokens: tokens}), typeParameters: parameters}
+    })}
+  };
+
+read generic header: env (Type Read Environment) -> Result (Generic Header Read, Parser Diagnostic) =
+  () >> {|
+    colon = split top: (env ~ tokens), at: ":";
+    if ((colon ~ found) == false)
+    then (Err: {code: "invalid_token_stream", message: "Generic header requires a selector colon", locations: []})
+    else (() >> {|
+      first = scan header tokens: (colon ~ before);
+      match: (first ~ opening) {
+        none: {| Ok: {context: env, typeParameters: []}},
+        some: {opening | strip generic header: env, colon: colon, first: first}
+      }
+    })
+  };

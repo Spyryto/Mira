@@ -3338,9 +3338,66 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
       assert.deepEqual(readHeader(tokens),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
     }
-    for(const header of ['', 'result', 'identity (T): x (T) -> T']){
-      assert.deepEqual(readHeader(tokensOf(header).slice(0,-1)),{tag:'Err',value:{code:'invalid_token_stream',message:'Expected a nonempty ordinary non-generic function header',locations:[]}});
+    for(const header of ['', 'result']){
+      assert.deepEqual(readHeader(tokensOf(header).slice(0,-1)),{tag:'Err',value:{code:'invalid_token_stream',message:'Expected a nonempty ordinary function header',locations:[]}});
     }
+  }
+  // C4/C6.10d: shared generic prefix, local slots and complete annotations.
+  {
+    const some=value=>({tag:'Some',value});
+    const env=tokens=>({tokens,fallback:tokens[0],types:[],aliases:[]});
+    const readHeader=tokens=>read(env(tokens),0,'functionHeader');
+    for(const [header,body,name,generics,params,result] of [
+      ['identity (T): x (T) -> T','x','identity:',['T'],[['x',cv(-1)]],cv(-1)],
+      ['choose first (First Type, Second Type): x (First Type), and: y (Second Type) -> First Type','x','choose first:and:',
+        ['First Type','Second Type'],[['x',cv(-1)],['y',cv(-2)]],cv(-1)],
+      ['wrap (Item): x (Item) -> [Item]','[x]','wrap:',['Item'],[['x',cv(-1)]],cl(cv(-1))]
+    ]){
+      const source=header+' = '+body+';';
+      const tokens=tokensOf(header).slice(0,-1);
+      const actual=readHeader(tokens);
+      assert.equal(actual.tag,'Ok',source+JSON.stringify(actual));
+      assert.equal(actual.value.header.name,name);
+      assert.deepEqual(actual.value.header.typeParameters,generics);
+      assert.deepEqual(actual.value.header.parameters.map(p=>[p.name,p.annotation]),params.map(([name,type])=>[name,some(type)]));
+      assert.deepEqual(actual.value.header.result,some(result));
+      assert.deepEqual(actual.value.header.origin,tokens[0]);
+      const arrow=tokens.findIndex(t=>t.kind==='Symbol'&&t.value==='->');
+      assert.deepEqual(actual.value.header.resultOrigin,some(tokens[arrow+1]));
+      const labels=actual.value.labels;
+      assert.deepEqual(actual.value.labelTokens.map(t=>t.value),labels.flatMap(label=>[...label.split(' '),':']));
+      assert.deepEqual(actual.value.parameterTokens.map(ts=>ts.map(t=>t.value)),params.map(([name])=>name.split(' ')));
+      for(const [i,p] of actual.value.header.parameters.entries())assert.deepEqual(p.origin,actual.value.parameterTokens[i][0]);
+      const parsed=bridge.parseBodies(source);
+      assert.deepEqual(plain(parsed.errors),[],source);
+      const unit=plain(parsed.projection);
+      const index=unit.bodies.findIndex(d=>d.name===name);
+      assert.ok(index>=0,source);
+      const declaration=unit.declarationAnnotations.find(d=>d.bodyIndex===index);
+      assert.ok(declaration,source);
+      assert.deepEqual(declaration.typeParameters,generics,source);
+      assert.deepEqual(declaration.parameterTypes,params.map(([,type])=>[type]),source);
+      assert.deepEqual(declaration.resultType,[result],source);
+    }
+    for(const header of [
+      'identity (T): x -> T','identity (T): x (T)','identity (T): x',
+      'identity (T, T): x (T) -> T','identity (Number): x (Number) -> Number',
+      'identity (): x -> Number','identity (T): x (Unknown) -> Unknown',
+      'identity (T): x (Unknown) -> T','identity (T): x (T) -> Unknown'
+    ]){
+      const source=header+' = x;';
+      const tokens=tokensOf(header).slice(0,-1);
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(readHeader(tokens),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+    // A generic binding must not leak into a later independent header.
+    const scoped=env(tokensOf('identity (T): x (T) -> T').slice(0,-1));
+    const before=JSON.stringify(scoped);
+    assert.equal(read(scoped,0,'functionHeader').tag,'Ok');
+    assert.equal(JSON.stringify(scoped),before);
+    assert.equal(readHeader(tokensOf('identity: x (T) -> T').slice(0,-1)).tag,'Err');
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
