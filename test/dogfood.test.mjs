@@ -3399,6 +3399,56 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(JSON.stringify(scoped),before);
     assert.equal(readHeader(tokensOf('identity: x (T) -> T').slice(0,-1)).tag,'Err');
   }
+  // C4/C6.10e: extern target code remains opaque; signature and
+  // native-safe parameter checks precede target entry diagnostics.
+  {
+    const some=value=>({tag:'Some',value});
+    const none={tag:'None'};
+    const env=tokens=>({tokens,fallback:tokens[0],types:[],aliases:[]});
+    const inspect=(header,body)=>{
+      const source=header+' = '+body+';';
+      const tokens=tokensOf(source).slice(0,-2);
+      const parts=read(tokens,0,'declarationParts');
+      assert.equal(parts.tag,'Ok',source);
+      const context=env(parts.value.header);
+      const selector=parts.value.header.some(t=>t.kind==='Symbol'&&t.value===':');
+      const parsed=read(context,0,selector?'functionHeader':'valueHeader');
+      assert.equal(parsed.tag,'Ok',source+JSON.stringify(parsed));
+      return {source,header:parsed.value.header,actual:read(parsed.value.header,parts.value.body,'externDeclaration')};
+    };
+    for(const [body,js,php] of [
+      ['extern {JS expression: "x + 1"}',some({code:'x + 1',expression:true}),none],
+      ['extern {PHP body: "return $x;", JS body: "return x;"}',some({code:'return x;',expression:false}),some({code:'return $x;',expression:false})],
+      ['extern {PHP expression: "$x"}',none,some({code:'$x',expression:true})]
+    ]){
+      const item=inspect('native: x (Number) -> Number',body);
+      assert.deepEqual(item.actual,{tag:'Ok',value:{header:item.header,js,php}},item.source);
+    }
+    for(const [header,body] of [
+      ['native: x (Number) -> Number','extern {}'],
+      ['native: x -> Number','extern {JS expression: "x"}'],
+      ['native: x (Number)','extern {JS expression: "x"}'],
+      ['native (T): x (T) -> T','extern {JS expression: "x"}'],
+      ['native (Number)','extern {JS expression: "1"}'],
+      ['native: long name (Number) -> Number','extern {JS expression: "1"}'],
+      ['native: Error (Number) -> Number','extern {JS expression: "1"}'],
+      ['native: _SERVER (Number) -> Number','extern {JS expression: "1"}'],
+      ['native: __MIRAfoo (Number) -> Number','extern {JS expression: "1"}'],
+      ['native: __miraHost (Number) -> Number','extern {JS expression: "1"}'],
+      ['native: x (Number), and: x (Number) -> Number','extern {JS expression: "1"}'],
+      ['native: x (Number) -> Number','extern {JS expression: " "}'],
+      ['native: x (Number) -> Number','extern {JS statement: "x"}'],
+      ['native: x (Number) -> Number','extern {Ruby expression: "x"}'],
+      ['native: x (Number) -> Number','extern {JS expression: "x", JS body: "return x;"}'],
+      ['native: x (Number) -> Number','extern {JS expression: "x",}']
+    ]){
+      const item=inspect(header,body);
+      const compiled=bridge.compile(item.source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,item.source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(item.actual,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item.source);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
