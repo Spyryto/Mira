@@ -34,8 +34,9 @@ import Compiler / Constant Program { Constant Program; evaluate constant program
 import Compiler / Constant Grammar { read constant grammar: ; compile constant grammar: ; };
 import Compiler / Grammar Resolver { Grammar Prefix; resolve preceding grammar: in: ; grammar resolver for: ; };
 import Compiler / Type Annotation { read type annotation: with: ; };
-import Compiler / Public Signature { read annotated name: ; read public value signature: ; read public signature: ; };
+import Compiler / Public Signature { Public Signature Read; read annotated name: ; read public value signature: ; read public signature: ; };
 import Compiler / Annotation Equality { equal annotation types: and: ; };
+import Compiler / Signature Application { Signature Implementation; apply public signature: to: as public: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -116,4 +117,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   annotatedName: {env (Type Read Environment) | read annotated name: env},
   publicValueSignature: {env (Type Read Environment) | read public value signature: env},
   publicSignature: {env (Type Read Environment) | read public signature: env},
-  annotationEqual: {left (Compiler Type), right (Compiler Type) | equal annotation types: left, and: right}};
+  annotationEqual: {left (Compiler Type), right (Compiler Type) | equal annotation types: left, and: right},
+  applySignature: {signature (Public Signature Read), options ({implementation: Signature Implementation, publicSignature: Boolean}) | apply public signature: signature, to: (options ~ implementation), as public: (options ~ publicSignature)}};
