@@ -2911,6 +2911,104 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const tokens=sections.value.signatures[0];
     assert.deepEqual(read({...env('identity (T): :: (T) -> T'),tokens,fallback:tokens[0]},0,'publicSignature'),ok({name:'identity:',origin:tokens[0],typeParameters:['T'],parameters:[cv(-1)],result:cv(-1)}));
   }
+  // C4/C6.9c: exact written annotation comparison, not assignability.
+  {
+    const ci={tag:'CtInteger'};
+    const named=(name,base)=>({tag:'CtNamed',value:{name,base}});
+    const structural=(name,fields)=>({tag:'CtStructural',value:{name,fields}});
+    const optional=(required,optional)=>({tag:'CtOptionalRecord',value:{required,optional}});
+    const open=(fields,tail)=>({tag:'CtOpenRecord',value:{fields,tail}});
+    const refined=(base,range)=>({tag:'CtRefined',value:{base,range}});
+    const textRefined=(base,choices)=>({tag:'CtTextRefined',value:{base,choices}});
+    const listRefined=(base,length)=>({tag:'CtListRefined',value:{base,length}});
+    const grammar=(name,machine)=>({tag:'CtGrammarRefined',value:{name,machine}});
+    const low={...range,low:{tag:'FiniteBound',value:0},lowClosed:true};
+    const high={...range,high:{tag:'FiniteBound',value:10},highClosed:true};
+    const dfa={rows:[Array(128).fill(-1)],accepting:[true],nfaStates:1};
+    const fields=[pair('name',ct),pair('count',cn)];
+    const reverse=[...fields].reverse();
+    const box=param(cl(cn),[cn]);
+    const sum=tree([cn]);
+    const sumRef=cr([cn]);
+    const same=(left,right,expected)=>{
+      assert.equal(read(left,right,'annotationEqual'),expected,JSON.stringify([left,right]));
+      assert.equal(read(right,left,'annotationEqual'),expected,JSON.stringify([right,left]));
+    };
+    for(const type of [cn,ci,ct,cb,cv(-1),named('Person',cc(fields)),co('Person',[]),box,sum,sumRef,
+      refined(cn,low),textRefined(ct,['a']),grammar('empty',dfa),structural('Person',fields),cl(ct),
+      listRefined(cl(ct),low),cf([cn],ct),cc(fields),open(fields,cv(1)),optional(fields,[pair('x',cb)])]){
+      same(type,type,true);
+    }
+    for(const [a,b,expected] of [
+      [cn,ci,false],[ct,cb,false],[cv(-1),cv(-2),false],[cv(-1),cv(1),false],
+      [named('Person',cn),named('Person',ct),true],[named('Person',cc(fields)),cc(fields),false],
+      [named('Person',cn),named('Employee',cn),false],
+      [co('Person',[]),named('Person',cn),true],[co('Person',[cn]),named('Person',cn),false],
+      [box,co('Box',[cn]),true],[box,co('Box',[ct]),false],
+      [box,param(cl(ct),[cn]),true],[box,param(cl(cn),[ct]),false],
+      [sum,sumRef,true],[sum,co('Tree',[cn]),true],[sumRef,co('Tree',[cn]),true],
+      [sum,tree([ct]),false],[sumRef,{...sumRef,value:{...sumRef.value,declaration:'another-map-key'}},true],
+      [sum,{...sum,value:{...sum.value,nullary:[],payloads:[]}},true],
+      [named('Box',cn),param(cl(cn),[]),false],
+      [co('Box',[]),named('Box',cn),true],[co('Box',[]),param(cl(cn),[]),true],
+      [box,{...sum,value:{...sum.value,name:'Box'}},false],
+      [refined(cn,low),refined(cn,{...low,lowClosed:false}),false],
+      [refined(cn,low),refined(ci,low),false],[refined(cn,low),refined(cn,high),false],
+      [refined(cn,low),cn,false],
+      [textRefined(ct,['a','b']),textRefined(ct,['b','a']),true],
+      [textRefined(ct,['a']),textRefined(ct,['a','b']),false],
+      [textRefined(ct,['a']),textRefined(named('Text Name',ct),['a']),false],
+      [grammar('first',dfa),grammar('second',{...dfa,nfaStates:2}),true],
+      [grammar('first',dfa),grammar('first',{...dfa,accepting:[false]}),false],
+      [grammar('first',dfa),ct,false],
+      [cl(cn),cl(ci),false],[cl(cn),listRefined(cl(cn),low),false],
+      [listRefined(cl(cn),low),listRefined(cl(cn),high),false],
+      [listRefined(cl(cn),low),listRefined(cl(ct),low),false],
+      [cf([cn,ct],cb),cf([ct,cn],cb),false],[cf([cn],ct),cf([cn],cb),false],
+      [cf([cn],ct),cf([cn,ct],ct),false],
+      [cc(fields),cc(reverse),true],[cc(fields),cc([pair('name',ct)]),false],
+      [cc(fields),cc([pair('name',ct),pair('count',ci)]),false],
+      [cc(fields),cc([pair('name',ct),pair('other',cn)]),false],
+      [open(fields,cv(1)),open(reverse,cv(1)),true],[open(fields,cv(1)),open(fields,cv(2)),false],
+      [cc(fields),open(fields,cv(1)),false],
+      [optional(fields,[pair('x',cb),pair('y',ct)]),optional(reverse,[pair('y',ct),pair('x',cb)]),true],
+      [optional([pair('x',ct)],[]),optional([],[pair('x',ct)]),false],
+      [optional(fields,[]),cc(fields),false],
+      [structural('Person',fields),structural('Person',reverse),true],
+      [structural('Person',fields),structural('Employee',fields),false],
+      [structural('Person',fields),cc(fields),false],
+      [cl(cf([co('Tree',[cn])],cc(fields))),cl(cf([sumRef],cc(reverse))),true]
+    ]) same(a,b,expected);
+    // Compare with PublicSignature.apply in the real bootstrap. Each
+    // implementation body is an identity so a matching signature is valid.
+    const env=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0],types:[],aliases:[]};
+    };
+    for(const [left,right,expected] of [
+      ['Number','Number',true],['Number','Integer',false],
+      ['[Text]','[Text]',true],['[Text]','[Number]',false],
+      ['{x: Number, y: Text}','{y: Text, x: Number}',true],
+      ['{x: Number, y?: Text}','{y?: Text, x: Number}',true],
+      ['{x: Number, y?: Text}','{x: Number, y: Text}',false],
+      ['Number where _ >= 0','Number where _ >= 0',true],
+      ['Number where _ >= 0','Number where _ > 0',false],
+      ['Text where _ == "a" OR _ == "b"','Text where _ == "b" OR _ == "a"',true],
+      ['Text where _ == "a"','Text where _ == "a" OR _ == "b"',false],
+      ['(Number) -> Text','(Number) -> Text',true],
+      ['(Number) -> Text','(Text) -> Number',false]
+    ]){
+      const signature='identity: :: ('+left+') -> '+left+';';
+      const implementation='identity: x ('+right+') = x;';
+      const compiled=bridge.compile(signature+' '+implementation,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,expected,compiled.message||signature);
+      if(!expected)assert.ok(compiled.message.includes('Implementation parameter annotation conflicts with separate signature'),compiled.message);
+      const opts={allowProjection:true,prefix:{tag:'None'}};
+      const l=read(env(left),opts,'typeAnnotation'),r=read(env(right),opts,'typeAnnotation');
+      assert.equal(l.tag,'Ok',left);assert.equal(r.tag,'Ok',right);
+      same(l.value,r.value,expected);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
