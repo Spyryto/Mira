@@ -5,15 +5,18 @@ interface
 # known names is the caller's lexical type/alias environment.
 Type Header Read := {name: Text, parameters: [Text]};
 read type header: known names: ;
+# Shared delimiter scan for declaration and annotated-name headers.
+Header Scan := {nameTokens: [Compiler Token], opening: Option (Compiler Token), arguments: [Compiler Token], last: Option (Compiler Token), depth: Number};
+scan header tokens: ;
+read header words: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
-import Data / Outcome { Result; };
+import Data / Outcome { Result; Option; };
 
 implementation
-import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 import Services / Text { join text: with: ; };
 
-Header Scan := {nameTokens: [Compiler Token], opening: Option (Compiler Token), arguments: [Compiler Token], last: Option (Compiler Token), depth: Number};
 Parameter Scan := {parts: [[Compiler Token]], part: [Compiler Token], depth: Number, separator: Option (Compiler Token), issues: [Parser Diagnostic]};
 
 header issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
@@ -151,11 +154,16 @@ finish generic header: name (Text), state: state (Header Scan), opening: opening
       else (Err: (header issue: "Expected closing ) in type declaration", at: opening))}
   };
 
-read type header: tokens ([Compiler Token]), known names: known ([Text]) -> Result (Type Header Read, Parser Diagnostic) =
+scan header tokens: tokens ([Compiler Token]) -> Header Scan =
   () >> {|
     depth (Number) = 0;
     initial (Header Scan) = {nameTokens: [], opening: None, arguments: [], last: None, depth: depth};
-    state = fold: tokens, with: {acc (Header Scan), token (Compiler Token) | scan type header: acc, token: token}, from: initial;
+    fold: tokens, with: {acc (Header Scan), token (Compiler Token) | scan type header: acc, token: token}, from: initial
+  };
+
+read type header: tokens ([Compiler Token]), known names: known ([Text]) -> Result (Type Header Read, Parser Diagnostic) =
+  () >> {|
+    state = scan header tokens: tokens;
     match: (read header words: (state ~ nameTokens)) {
       err: {issue | Err: issue},
       ok: {name | match: (state ~ opening) {
