@@ -33,6 +33,7 @@ import Compiler / Constant Evaluation { Constant Value; evaluate constant expres
 import Compiler / Constant Program { Constant Program; evaluate constant program: name: budget: ; };
 import Compiler / Constant Grammar { read constant grammar: ; compile constant grammar: ; };
 import Compiler / Grammar Resolver { Grammar Prefix; resolve preceding grammar: in: ; grammar resolver for: ; };
+import Compiler / Type Annotation { read type annotation: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -108,4 +109,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   constantGrammar: {value (Constant Value) | read constant grammar: value},
   constantGrammarMachine: {value (Constant Value) | compile constant grammar: value},
   resolveGrammar: {prefix (Grammar Prefix), name (Text) | resolve preceding grammar: name, in: prefix},
-  resolvedGrammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (snapshot grammar resolver: (options ~ prefix))}};
+  resolvedGrammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (snapshot grammar resolver: (options ~ prefix))},
+  typeAnnotation: {env (Type Read Environment), options ({allowProjection: Boolean, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read type annotation: env, with: {allowProjection: options ~ allowProjection, resolver: (snapshot grammar resolver: (options ~ prefix))}};
