@@ -25,6 +25,7 @@ import Compiler / Grammar Refinement { Grammar Resolver; read grammar refinement
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
 import Compiler / Grammar Machine { valid grammar machine: ; grammar matches: input: ; grammar trace: input: ; equal grammar machines: and: ; grammar machine of: ; };
+import Compiler / Grammar NFA { Compiler Grammar; build grammar nfa: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -83,4 +84,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   grammarMatches: {machine (Compiler Grammar Machine), input (Text) | grammar matches: machine, input: input},
   grammarTrace: {machine (Compiler Grammar Machine), input (Text) | grammar trace: machine, input: input},
   grammarEqual: {left (Compiler Grammar Machine), right (Compiler Grammar Machine) | equal grammar machines: left, and: right},
-  grammarType: {root (Compiler Type) | grammar machine of: root}};
+  grammarType: {root (Compiler Type) | grammar machine of: root},
+  grammarNfa: {grammar (Compiler Grammar) | build grammar nfa: grammar}};
