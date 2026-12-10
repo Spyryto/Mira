@@ -6,6 +6,7 @@ Annotated Name Read := {name: Text, type: Option (Compiler Type), typeOrigin: Op
 Public Signature Read := {name: Text, origin: Compiler Token, typeParameters: [Text], parameters: [Compiler Type], result: Compiler Type};
 read annotated name: ;
 read public value signature: ;
+read public signature: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Type Expression { Type Read Environment; };
@@ -13,8 +14,14 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
 
 implementation
-import Compiler / Type Header { Header Scan; scan header tokens: ; read header words: ; };
+import Compiler / Type Header { Header Scan; scan header tokens: ; read header words: ; read type header: known names: ; split parameter parts: opening: ; };
 import Compiler / Type Annotation { read type annotation: with: ; };
+import Compiler / Contract Classification { Top Split; split top: at: ; };
+import Compiler / Export Reference { read export reference: ; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Type { CtVariable: ; };
+import Compiler / Type Expression { type token at: in: ; };
+import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
 signature issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
@@ -84,4 +91,187 @@ read public value signature: env (Type Read Environment) -> Result (Public Signa
         some: {type | Ok: {name: value ~ name, origin: origin, typeParameters: [], parameters: [], result: type}}
       }
     })}
+  };
+
+# All public signatures use the public type environment, never the
+# private implementation environment or a grammar resolver.
+Selector Header := {name: Text, origin: Compiler Token, typeParameters: [Text], arity: Number, context: Type Read Environment};
+Generic Scope := {slot: Integer, entries: [Type Name Entry]};
+
+signature symbol: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
+
+signature context: tokens ([Compiler Token]), fallback: fallback (Compiler Token), in: env (Type Read Environment) -> Type Read Environment =
+  {tokens: tokens, fallback: fallback, types: env ~ types, aliases: env ~ aliases};
+
+split anchor: parts (Top Split), in: env (Type Read Environment) -> Compiler Token =
+  () >> {|
+    position (Integer) = length of: (parts ~ before);
+    match: (type token at: position, in: env) {
+      some: {token | token},
+      none: {| env ~ fallback}
+    }
+  };
+
+parse signature type: tokens ([Compiler Token]), fallback: fallback (Compiler Token), in: env (Type Read Environment) -> Result (Compiler Type, Parser Diagnostic) =
+  read type annotation: (signature context: tokens, fallback: fallback, in: env), with: {allowProjection: true, resolver: None};
+
+signature known names: env (Type Read Environment) -> [Text] =
+  () >> {|
+    names = collect: (env ~ types), with: {entry (Type Name Entry) | entry ~ name};
+    fold: (env ~ aliases), with: {acc ([Text]), entry (Type Alias Entry) | append: (entry ~ name), to: acc}, from: names
+  };
+
+previous generic slot: slot (Integer) -> Integer = slot - 1;
+
+add signature generics: generics ([Text]), in: env (Type Read Environment) -> Type Read Environment =
+  () >> {|
+    first (Integer) = 0 - 1;
+    initial (Generic Scope) = {slot: first, entries: env ~ types};
+    scope = fold: generics, with: {acc (Generic Scope), name (Text) |
+      {slot: (previous generic slot: (acc ~ slot)), entries: (append: {name: name, type: (CtVariable: (acc ~ slot))}, to: (acc ~ entries))}
+    }, from: initial;
+    update: env, with: {types: scope ~ entries}
+  };
+
+finish selector header: tokens ([Compiler Token]), generics: generics ([Text]), origin: origin (Compiler Token), in: env (Type Read Environment) -> Result (Selector Header, Parser Diagnostic) =
+  match: (read export reference: tokens) {
+    err: {issue | Err: issue},
+    ok: {name | (() >> {|
+      labels = select: tokens, with: {token (Compiler Token) | signature symbol: token, value: ":"};
+      Ok: {name: name, origin: origin, typeParameters: generics, arity: (length of: labels), context: (add signature generics: generics, in: env)}
+    })}
+  };
+
+read generic selector: header (Type Read Environment), colon: colon (Top Split), first: first (Header Scan), origin: origin (Compiler Token) -> Result (Selector Header, Parser Diagnostic) =
+  match: (read type header: (colon ~ before), known names: (signature known names: header)) {
+    err: {issue | Err: issue},
+    ok: {generic | (() >> {|
+      label = split anchor: colon, in: header;
+      start = append: label, to: (first ~ nameTokens);
+      tokens = fold: (colon ~ after), with: {acc ([Compiler Token]), token (Compiler Token) | append: token, to: acc}, from: start;
+      finish selector header: tokens, generics: (generic ~ parameters), origin: origin, in: header
+    })}
+  };
+
+read selector header: header (Type Read Environment), origin: origin (Compiler Token) -> Result (Selector Header, Parser Diagnostic) =
+  () >> {|
+    colon = split top: (header ~ tokens), at: ":";
+    if ((colon ~ found) == false)
+    then (Err: (signature issue: "Expected public selector", at: origin))
+    else (() >> {|
+      first = scan header tokens: (colon ~ before);
+      match: (first ~ opening) {
+        none: {| finish selector header: (header ~ tokens), generics: [], origin: origin, in: header},
+        some: {opening | read generic selector: header, colon: colon, first: first, origin: origin}
+      }
+    })
+  };
+
+make public selector: header (Selector Header), parameters: parameters ([Compiler Type]), result: result (Compiler Type) -> Public Signature Read =
+  {name: header ~ name, origin: header ~ origin, typeParameters: header ~ typeParameters, parameters: parameters, result: result};
+
+arity issue: header (Selector Header), prefix: prefix (Text) -> Parser Diagnostic =
+  signature issue: (join text: [prefix, header ~ name], with: ""), at: (header ~ origin);
+
+not function issue: header (Selector Header), marker: marker (Compiler Token) -> Parser Diagnostic =
+  signature issue: (join text: ["Expected function type for selector ", header ~ name], with: ""), at: marker;
+
+read function alias: type (Compiler Type), header: header (Selector Header), marker: marker (Compiler Token) -> Result (Public Signature Read, Parser Diagnostic) =
+  () >> {|
+    issue = not function issue: header, marker: marker;
+    match: type {
+      ctFunction: {node | if ((length of: (node ~ parameters)) == (header ~ arity))
+        then (Ok: (make public selector: header, parameters: (node ~ parameters), result: (node ~ result)))
+        else (Err: (arity issue: header, prefix: "Signature arity mismatch for "))},
+      ctNumber: {| Err: issue}, ctInteger: {| Err: issue}, ctText: {| Err: issue}, ctBoolean: {| Err: issue},
+      ctVariable: {v | Err: issue}, ctNamed: {v | Err: issue}, ctOpaque: {v | Err: issue},
+      ctParametricNamed: {v | Err: issue}, ctSum: {v | Err: issue}, ctSumReference: {v | Err: issue},
+      ctRefined: {v | Err: issue}, ctTextRefined: {v | Err: issue}, ctGrammarRefined: {v | Err: issue},
+      ctStructural: {v | Err: issue}, ctList: {v | Err: issue}, ctListRefined: {v | Err: issue},
+      ctClosedRecord: {v | Err: issue}, ctOpenRecord: {v | Err: issue}, ctOptionalRecord: {v | Err: issue}
+    }
+  };
+
+read aliased signature: signature (Type Read Environment), header: header (Selector Header), marker: marker (Compiler Token) -> Result (Public Signature Read, Parser Diagnostic) =
+  match: (parse signature type: (signature ~ tokens), fallback: (signature ~ fallback), in: signature) {
+    err: {issue | Err: issue},
+    ok: {type | read function alias: type, header: header, marker: marker}
+  };
+
+read signature parameters: parts ([[Compiler Token]]), in: env (Type Read Environment) -> Result ([Compiler Type], Parser Diagnostic) =
+  () >> {|
+    initial (Result ([Compiler Type], Parser Diagnostic)) = Ok: [];
+    fold: parts, with: {acc (Result ([Compiler Type], Parser Diagnostic)), part ([Compiler Token]) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {parameters | match: (parse signature type: part, fallback: (first signature token: part, fallback: (env ~ fallback)), in: env) {
+          err: {issue | Err: issue},
+          ok: {type | Ok: (append: type, to: parameters)}
+        }}
+      }
+    }, from: initial
+  };
+
+finish explicit signature: header (Selector Header), parameters: parameters ([Compiler Type]), arrow: arrow (Top Split), in: env (Type Read Environment) -> Result (Public Signature Read, Parser Diagnostic) =
+  if ((length of: parameters) != (header ~ arity))
+  then (Err: (arity issue: header, prefix: "Public signature arity mismatch for "))
+  else (match: (parse signature type: (arrow ~ after), fallback: (split anchor: arrow, in: env), in: env) {
+    err: {issue | Err: issue},
+    ok: {result | Ok: (make public selector: header, parameters: parameters, result: result)}
+  });
+
+read explicit parameters: header (Selector Header), tuple: tuple (Header Scan), opening: opening (Compiler Token), arrow: arrow (Top Split), in: env (Type Read Environment) -> Result (Public Signature Read, Parser Diagnostic) =
+  match: (split parameter parts: (tuple ~ arguments), opening: opening) {
+    err: {issue | Err: issue},
+    ok: {parts | match: (read signature parameters: parts, in: env) {
+      err: {issue | Err: issue},
+      ok: {parameters | finish explicit signature: header, parameters: parameters, arrow: arrow, in: env}
+    }}
+  };
+
+read explicit tuple: header (Selector Header), tuple: tuple (Header Scan), arrow: arrow (Top Split), marker: marker (Compiler Token), in: env (Type Read Environment) -> Result (Public Signature Read, Parser Diagnostic) =
+  () >> {|
+    issue = signature issue: "Expected (parameter types) -> result type", at: marker;
+    match: (tuple ~ opening) {
+      none: {| Err: issue},
+      some: {opening | match: (tuple ~ last) {
+        none: {| Err: issue},
+        some: {last | if (((length of: (tuple ~ nameTokens)) == 0) AND (signature symbol: last, value: ")"))
+          then (read explicit parameters: header, tuple: tuple, opening: opening, arrow: arrow, in: env)
+          else (Err: issue)}
+      }}
+    }
+  };
+
+read explicit signature: signature (Type Read Environment), header: header (Selector Header), marker: marker (Compiler Token) -> Result (Public Signature Read, Parser Diagnostic) =
+  () >> {|
+    arrow = split top: (signature ~ tokens), at: "->";
+    if (((arrow ~ found) == false) OR ((length of: (arrow ~ before)) < 3) OR ((length of: (arrow ~ after)) == 0))
+    then (Err: (signature issue: "Expected (parameter types) -> result type", at: marker))
+    else (read explicit tuple: header, tuple: (scan header tokens: (arrow ~ before)), arrow: arrow, marker: marker, in: signature)
+  };
+
+read selector signature: tokens ([Compiler Token]), header: header (Selector Header), marker: marker (Compiler Token) -> Result (Public Signature Read, Parser Diagnostic) =
+  () >> {|
+    first = first signature token: tokens, fallback: marker;
+    signature = signature context: tokens, fallback: first, in: (header ~ context);
+    if (((length of: tokens) > 0) AND ((signature symbol: first, value: "(") == false))
+    then (read aliased signature: signature, header: header, marker: marker)
+    else (read explicit signature: signature, header: header, marker: marker)
+  };
+
+read public signature: env (Type Read Environment) -> Result (Public Signature Read, Parser Diagnostic) =
+  () >> {|
+    marker = split top: (env ~ tokens), at: "::";
+    if (marker ~ found)
+    then (() >> {|
+      origin = first signature token: (env ~ tokens), fallback: (env ~ fallback);
+      header = signature context: (marker ~ before), fallback: origin, in: env;
+      match: (read selector header: header, origin: origin) {
+        err: {issue | Err: issue},
+        ok: {selector | read selector signature: (marker ~ after), header: selector, marker: (split anchor: marker, in: env)}
+      }
+    })
+    else (read public value signature: env)
   };
