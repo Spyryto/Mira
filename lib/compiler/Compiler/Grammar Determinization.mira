@@ -1,0 +1,147 @@
+module Compiler / Grammar Determinization;
+
+interface
+# The supplied NFA must be valid; build grammar nfa establishes that
+# invariant. Discovery order is identical to the bootstrap (ASCII 0..127).
+determinize grammar nfa: ;
+compile grammar machine: ;
+import Compiler / Grammar NFA { Compiler Grammar; Compiler Grammar NFA; };
+import Compiler / Type { Compiler Grammar Machine; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Grammar NFA { Nfa Graph; Nfa Edge; build grammar nfa: ; };
+import Compiler / Grammar Closure { epsilon closure: seeds: ; nfa move: states: code: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+Dfa Work := {subsets: [[Integer]], rows: [[Integer]], accepting: [Boolean], overflow: Boolean};
+Dfa Row := {work: Dfa Work, row: [Integer]};
+Dfa Intern := {work: Dfa Work, id: Integer};
+Dfa Lookup := {position: Integer, found: Integer};
+Dfa Selection := {position: Integer, items: [Integer]};
+
+dfa zero (Integer) = 0;
+dfa rejected (Integer) = 0 - 1;
+dfa next: value (Integer) -> Integer = value + 1;
+
+dfa member: value (Integer), in: items ([Integer]) -> Boolean =
+  any: items, satisfies: {item (Integer) | item == value};
+
+# Inputs are canonical sets; cardinality + containment is exact equality.
+equal subsets: left ([Integer]), and: right ([Integer]) -> Boolean =
+  ((length of: left) == (length of: right)) AND
+  (all: left, satisfy: {item (Integer) | dfa member: item, in: right});
+
+find subset: items ([Integer]), in: subsets ([[Integer]]) -> Integer =
+  () >> {|
+    initial (Dfa Lookup) = {position: dfa zero, found: dfa rejected};
+    scan = fold: subsets, with: {acc (Dfa Lookup), subset ([Integer]) |
+      if ((acc ~ found) >= 0)
+      then acc
+      else (if (equal subsets: items, and: subset)
+        then (update: acc, with: {found: acc ~ position})
+        else (update: acc, with: {position: (dfa next: (acc ~ position))}))
+    }, from: initial;
+    scan ~ found
+  };
+
+subset at: position (Integer), in: subsets ([[Integer]]) -> [Integer] =
+  () >> {|
+    initial (Dfa Selection) = {position: dfa zero, items: []};
+    scan = fold: subsets, with: {acc (Dfa Selection), subset ([Integer]) |
+      if ((acc ~ position) == position)
+      then {position: (dfa next: (acc ~ position)), items: subset}
+      else (update: acc, with: {position: (dfa next: (acc ~ position))})
+    }, from: initial;
+    scan ~ items
+  };
+
+intern new subset: items ([Integer]), in: work (Dfa Work) -> Dfa Intern =
+  () >> {|
+    count (Integer) = length of: (work ~ subsets);
+    if (count >= 256)
+    then {work: (update: work, with: {overflow: true}), id: dfa rejected}
+    else {work: (update: work, with: {subsets: (append: items, to: (work ~ subsets))}), id: count}
+  };
+
+intern subset: items ([Integer]), in: work (Dfa Work) -> Dfa Intern =
+  () >> {|
+    found = find subset: items, in: (work ~ subsets);
+    if (found >= 0)
+    then {work: work, id: found}
+    else (intern new subset: items, in: work)
+  };
+
+# A missing code cannot move anywhere. Derive the active alphabet once
+# from the graph; still emit all 128 columns in ascending order.
+add alphabet code: code (Integer), to: items ([Integer]) -> [Integer] =
+  if (dfa member: code, in: items)
+  then items
+  else (append: code, to: items);
+
+active alphabet: graph (Nfa Graph) -> [Integer] =
+  fold: (graph ~ edges), with: {acc ([Integer]), edge (Nfa Edge) |
+    fold: (edge ~ codes), with: {items ([Integer]), code (Integer) | add alphabet code: code, to: items}, from: acc
+  }, from: [];
+
+resolve transition: graph (Nfa Graph), states: states ([Integer]), code: code (Integer), work: work (Dfa Work) -> Dfa Intern =
+  () >> {|
+    moved = nfa move: graph, states: states, code: code;
+    if ((length of: moved) == 0)
+    then {work: work, id: dfa rejected}
+    else (intern subset: (epsilon closure: graph, seeds: moved), in: work)
+  };
+
+resolve alphabet transition: graph (Nfa Graph), states: states ([Integer]), code: code (Integer), alphabet: alphabet ([Integer]), work: work (Dfa Work) -> Dfa Intern =
+  if (dfa member: code, in: alphabet)
+  then (resolve transition: graph, states: states, code: code, work: work)
+  else {work: work, id: dfa rejected};
+
+build dfa row: graph (Nfa Graph), states: states ([Integer]), alphabet: alphabet ([Integer]), code: code (Integer), current: current (Dfa Row) -> Dfa Row =
+  if ((code >= 128) OR ((current ~ work) ~ overflow))
+  then current
+  else (() >> {|
+    transition = resolve alphabet transition: graph, states: states, code: code, alphabet: alphabet, work: (current ~ work);
+    next (Dfa Row) = {work: transition ~ work, row: (append: (transition ~ id), to: (current ~ row))};
+    build dfa row: graph, states: states, alphabet: alphabet, code: (dfa next: code), current: next
+  });
+
+build dfa state: nfa (Compiler Grammar NFA), alphabet: alphabet ([Integer]), index: index (Integer), work: work (Dfa Work) -> Dfa Work =
+  () >> {|
+    states = subset at: index, in: (work ~ subsets);
+    initial (Dfa Row) = {work: work, row: []};
+    built = build dfa row: (nfa ~ graph), states: states, alphabet: alphabet, code: dfa zero, current: initial;
+    expanded = built ~ work;
+    if (expanded ~ overflow)
+    then expanded
+    else (update: expanded, with: {
+      rows: (append: (built ~ row), to: (expanded ~ rows)),
+      accepting: (append: (dfa member: (nfa ~ end), in: states), to: (expanded ~ accepting))
+    })
+  };
+
+build dfa states: nfa (Compiler Grammar NFA), alphabet: alphabet ([Integer]), index: index (Integer), work: work (Dfa Work) -> Dfa Work =
+  if ((work ~ overflow) OR (index >= (length of: (work ~ subsets))))
+  then work
+  else (() >> {|
+    expanded = build dfa state: nfa, alphabet: alphabet, index: index, work: work;
+    build dfa states: nfa, alphabet: alphabet, index: (dfa next: index), work: expanded
+  });
+
+determinize grammar nfa: nfa (Compiler Grammar NFA) -> Result (Compiler Grammar Machine, Parser Diagnostic) =
+  () >> {|
+    graph = nfa ~ graph;
+    start = epsilon closure: graph, seeds: [nfa ~ start];
+    initial (Dfa Work) = {subsets: [start], rows: [], accepting: [], overflow: false};
+    work = build dfa states: nfa, alphabet: (active alphabet: graph), index: dfa zero, work: initial;
+    if (work ~ overflow)
+    then (Err: {code: "source_error", message: "Grammar DFA state limit (256)", locations: []})
+    else (Ok: {rows: work ~ rows, accepting: work ~ accepting, nfaStates: graph ~ count})
+  };
+
+compile grammar machine: grammar (Compiler Grammar) -> Result (Compiler Grammar Machine, Parser Diagnostic) =
+  match: (build grammar nfa: grammar) {
+    err: {issue | Err: issue},
+    ok: {nfa | determinize grammar nfa: nfa}
+  };
