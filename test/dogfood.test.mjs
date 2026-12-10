@@ -3009,6 +3009,112 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       same(l.value,r.value,expected);
     }
   }
+  // C4/C6.9d: immutable signature application and first-error priority.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const none={tag:'None'};
+    const some=value=>({tag:'Some',value});
+    const env=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0],types:[],aliases:[]};
+    };
+    const signature=source=>{
+      const result=read(env(source),0,'publicSignature');
+      assert.equal(result.tag,'Ok',JSON.stringify(result));
+      return result.value;
+    };
+    const apply=(signature,implementation,publicSignature=false)=>read(signature,{implementation,publicSignature},'applySignature');
+    const origins=tokensOf('first second third fourth fifth');
+    const parameter=(name,origin,annotation=none)=>({name,origin,annotation});
+    const sig=signature('pair (T, U): and: :: (T, U) -> {first: T, second: U}');
+    const implementation={name:'pair:and:',origin:origins[0],parameters:[parameter('x',origins[1]),parameter('y',origins[2])],typeParameters:[],result:none,resultOrigin:none,publicSignature:false};
+    const expected=(sig,impl,publicSignature)=>({...impl,parameters:impl.parameters.map((p,i)=>({...p,annotation:some(sig.parameters[i])})),typeParameters:sig.typeParameters,result:some(sig.result),resultOrigin:some(sig.origin),publicSignature:publicSignature||impl.publicSignature});
+    const original=JSON.stringify(implementation);
+    for(const publicSignature of [false,true]){
+      assert.deepEqual(apply(sig,implementation,publicSignature),ok(expected(sig,implementation,publicSignature)));
+      assert.equal(JSON.stringify(implementation),original);
+      const explicit={...implementation,typeParameters:['X','Y'],parameters:[parameter('x',origins[1],some(cv(-1))),parameter('y',origins[2],some(cv(-2)))],result:some(sig.result),resultOrigin:some(origins[3])};
+      assert.deepEqual(apply(sig,explicit,publicSignature),ok(expected(sig,explicit,publicSignature)));
+      const marked={...implementation,publicSignature:true};
+      assert.deepEqual(apply(sig,marked,publicSignature),ok(expected(sig,marked,publicSignature)));
+      const kind=publicSignature?'public signature':'separate signature';
+      const error=(message,token)=>({tag:'Err',value:{code:'source_error',message,locations:token?[{line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn}]:[]}});
+      const wrongParams=[parameter('x',origins[1],some(cn)),parameter('y',origins[2],some(ct))];
+      const wrong={...implementation,parameters:wrongParams,typeParameters:['X'],result:some(ct),resultOrigin:some(origins[3])};
+      assert.deepEqual(apply(sig,{...wrong,parameters:wrongParams.slice(0,1)},publicSignature),error('Signature arity mismatch for pair:and:',sig.origin));
+      assert.deepEqual(apply(sig,wrong,publicSignature),error('Implementation type parameter count conflicts with '+kind+' pair:and:',origins[0]));
+      assert.deepEqual(apply(sig,{...wrong,typeParameters:[]},publicSignature),error('Implementation parameter annotation conflicts with '+kind+' pair:and:',origins[1]));
+      assert.deepEqual(apply(sig,{...wrong,typeParameters:[],parameters:[parameter('x',origins[1],some(cv(-1))),wrongParams[1]]},publicSignature),error('Implementation parameter annotation conflicts with '+kind+' pair:and:',origins[2]));
+      assert.deepEqual(apply(sig,{...wrong,typeParameters:[],parameters:implementation.parameters},publicSignature),error('Implementation result annotation conflicts with '+kind+' pair:and:',origins[3]));
+      assert.deepEqual(apply(sig,{...wrong,typeParameters:[],parameters:implementation.parameters,resultOrigin:none},publicSignature),error('Implementation result annotation conflicts with '+kind+' pair:and:',null));
+    }
+    const value=signature('rate (Number)');
+    const valueImpl={name:'rate',origin:origins[0],parameters:[],typeParameters:[],result:none,resultOrigin:none,publicSignature:false};
+    assert.deepEqual(apply(value,valueImpl,true),ok(expected(value,valueImpl,true)));
+    // A real bootstrap projection of a declaration before and after
+    // separate signature application, preserving the original coordinates.
+    const anchor=t=>({line:t.line,column:t.column,endLine:t.endLine,endColumn:t.endColumn});
+    const at=(tokens,location)=>{
+      const token=tokens.find(t=>t.line===location.line&&t.column===location.column&&t.endLine===location.endLine&&t.endColumn===location.endColumn);
+      assert.ok(token,JSON.stringify(location));
+      return token;
+    };
+    const inspect=(source,name)=>{
+      const parsed=bridge.parseBodies(source);
+      assert.deepEqual(plain(parsed.errors),[],source);
+      const unit=plain(parsed.projection);
+      const index=unit.bodies.findIndex(b=>b.name===name);
+      assert.ok(index>=0,source);
+      const body=unit.bodies[index];
+      const annotations=unit.declarationAnnotations.find(d=>d.bodyIndex===index);
+      const tokens=tokensOf(source);
+      const annotation=annotations??{parameterTypes:body.parameters.map(()=>[]),parameterAnchors:[],resultType:[],resultAnchor:[],typeParameters:[],publicSignature:false};
+      const origin=at(tokens,body.origin);
+      const params=body.parameters.map((name,i)=>{
+        const location=annotation.parameterAnchors[i];
+        const parameterOrigin=location?at(tokens,location):tokens.find(t=>t.kind==='Word'&&t.value===name&&t.column>=origin.column);
+        assert.ok(parameterOrigin,source);
+        return parameter(name,parameterOrigin,annotation.parameterTypes[i]?.length?some(annotation.parameterTypes[i][0]):none);
+      });
+      return {name,origin,parameters:params,typeParameters:annotation.typeParameters,result:annotation.resultType.length?some(annotation.resultType[0]):none,resultOrigin:annotation.resultAnchor.length?some(at(tokens,annotation.resultAnchor[0])):none,publicSignature:annotation.publicSignature};
+    };
+    for(const [header,body] of [
+      ['identity (T): :: (T) -> T','identity: x = x;'],
+      ['identity (T): :: (T) -> T','identity (U): x (U) -> U = x;'],
+      ['add: and: :: (Number, Number) -> Number','add: x (Number), and: y = x + y;'],
+      ['choose: :: (Text where _ == "a" OR _ == "b") -> Text','choose: x (Text where _ == "b" OR _ == "a") = x;'],
+      ['get: :: ({x: Number, y: Text}) -> Number','get: p ({y: Text, x: Number}) = p ~ x;']
+    ]){
+      const sig=signature(header);
+      const source=header+'; '+body;
+      const before=inspect(' '.repeat(header.length+2)+body,sig.name);
+      const after=inspect(source,sig.name);
+      const actual=apply(sig,before);
+      assert.equal(actual.tag,'Ok',source);
+      // The bootstrap projection canonicalizes record key order; normalize
+      // only that comparison by the already verified annotation comparator.
+      assert.deepEqual(actual.value.typeParameters,after.typeParameters,source);
+      assert.equal(actual.value.publicSignature,after.publicSignature,source);
+      assert.deepEqual(actual.value.parameters.map(p=>[p.name,anchor(p.origin)]),after.parameters.map(p=>[p.name,anchor(p.origin)]),source);
+      assert.deepEqual(anchor(actual.value.resultOrigin.value),anchor(after.resultOrigin.value),source);
+      for(let i=0;i<after.parameters.length;i++)assert.equal(read(actual.value.parameters[i].annotation.value,after.parameters[i].annotation.value,'annotationEqual'),true,source);
+      assert.equal(read(actual.value.result.value,after.result.value,'annotationEqual'),true,source);
+    }
+    for(const [header,body] of [
+      ['identity: :: (Number) -> Number','identity: x (Text) = x;'],
+      ['identity: :: (Number) -> Number','identity: x -> Text = x;'],
+      ['identity (T): :: (T) -> T','identity (T, U): x (T) -> U = x;'],
+      ['identity: :: (Number) -> Number','identity: x (Text) -> Boolean = x;']
+    ]){
+      const sig=signature(header);
+      const source=header+'; '+body;
+      const before=inspect(' '.repeat(header.length+2)+body,sig.name);
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(apply(sig,before),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
