@@ -32,6 +32,7 @@ import Compiler / Expression { Compiler Expression; };
 import Compiler / Constant Evaluation { Constant Value; evaluate constant expression: budget: ; };
 import Compiler / Constant Program { Constant Program; evaluate constant program: name: budget: ; };
 import Compiler / Constant Grammar { read constant grammar: ; compile constant grammar: ; };
+import Compiler / Grammar Resolver { Grammar Prefix; resolve preceding grammar: in: ; grammar resolver for: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -51,6 +52,12 @@ fixture grammar resolver: entries (Option ([Grammar Fixture Binding])) -> Option
   match: entries {
     none: {| None},
     some: {bindings | Some: {name (Text) | resolve fixture grammar: name, in: bindings}}
+  };
+
+snapshot grammar resolver: prefix (Option (Result (Grammar Prefix, Parser Diagnostic))) -> Option (Grammar Resolver) =
+  match: prefix {
+    none: {| None},
+    some: {snapshot | Some: (grammar resolver for: snapshot)}
   };
 
 result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start},
@@ -99,4 +106,6 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   constantExpression: {expression (Compiler Expression), budget (Integer) | evaluate constant expression: expression, budget: budget},
   constantProgram: {program (Constant Program), request ({name: Text, budget: Integer}) | evaluate constant program: program, name: (request ~ name), budget: (request ~ budget)},
   constantGrammar: {value (Constant Value) | read constant grammar: value},
-  constantGrammarMachine: {value (Constant Value) | compile constant grammar: value}};
+  constantGrammarMachine: {value (Constant Value) | compile constant grammar: value},
+  resolveGrammar: {prefix (Grammar Prefix), name (Text) | resolve preceding grammar: name, in: prefix},
+  resolvedGrammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (snapshot grammar resolver: (options ~ prefix))}};
