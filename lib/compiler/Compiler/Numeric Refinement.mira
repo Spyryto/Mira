@@ -9,6 +9,8 @@ Decimal Magnitude ::
   DecimalOutsideRange |
   DecimalValue (Number);
 read decimal magnitude: ;
+# Native conversion of a previously checked numeric lexeme; no refinement policy.
+native decimal magnitude: ;
 read numeric predicate: from: cardinality: ;
 read numeric refinement: base: from: ;
 import Compiler / Type { Compiler Type; Compiler Interval; };
