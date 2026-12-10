@@ -25,7 +25,8 @@ import Compiler / Grammar Refinement { Grammar Resolver; read grammar refinement
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
 import Compiler / Grammar Machine { valid grammar machine: ; grammar matches: input: ; grammar trace: input: ; equal grammar machines: and: ; grammar machine of: ; };
-import Compiler / Grammar NFA { Compiler Grammar; build grammar nfa: ; };
+import Compiler / Grammar NFA { Compiler Grammar; Nfa Graph; build grammar nfa: ; };
+import Compiler / Grammar Closure { epsilon closure: seeds: ; nfa move: states: code: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -85,4 +86,6 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   grammarTrace: {machine (Compiler Grammar Machine), input (Text) | grammar trace: machine, input: input},
   grammarEqual: {left (Compiler Grammar Machine), right (Compiler Grammar Machine) | equal grammar machines: left, and: right},
   grammarType: {root (Compiler Type) | grammar machine of: root},
-  grammarNfa: {grammar (Compiler Grammar) | build grammar nfa: grammar}};
+  grammarNfa: {grammar (Compiler Grammar) | build grammar nfa: grammar},
+  epsilonClosure: {graph (Nfa Graph), seeds ([Integer]) | epsilon closure: graph, seeds: seeds},
+  nfaMove: {graph (Nfa Graph), request ({states: [Integer], code: Integer}) | nfa move: graph, states: (request ~ states), code: (request ~ code)}};
