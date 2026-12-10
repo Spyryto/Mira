@@ -2383,6 +2383,105 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(toJson(actual.value.value),JSON.parse(expected.output),expression);
     }
   }
+  // C4/C6.8f6b: checked constant declarations, local frames and calls.
+  {
+    const ast=(tag,value)=>({tag,value});
+    const number=value=>ast('AstNumeric',value);
+    const txt=value=>ast('AstText',value);
+    const name=value=>ast('AstName',value);
+    const list=value=>ast('AstSequence',value);
+    const call=(selector,...arguments_)=>ast('AstCall',{selector,arguments:arguments_});
+    const variant=(tag,payload)=>ast('AstVariant',{sum:{tag:'CtNumber'},tag,payload});
+    const none={tag:'None'};
+    const some=value=>({tag:'Some',value});
+    const decl=(name,body,parameters=[],kind='Value',scalar=none,origin=[])=>({name,kind,parameters,body,scalar,origin});
+    const fn=(name,parameters,body,scalar=none)=>decl(name,body,parameters,'Function',scalar);
+    const num=value=>ast('CvNumber',value);
+    const textValue=value=>ast('CvText',value);
+    const values=value=>ast('CvList',value);
+    const tagged=(tag,payload)=>ast('CvVariant',{tag,payload});
+    const evaluate=(declarations,name='result',budget=10000,pureCalls=true)=>read({declarations,pureCalls},{name,budget},'constantProgram');
+    const result=(value,remaining)=>({tag:'Ok',value:{value,remaining}});
+    const error=(message,locations=[])=>({tag:'Err',value:{code:'source_error',message,locations}});
+    const limit=error('Constant data evaluation limit');
+    const ctor=fn('Box:',['x'],variant('Box',name('x')));
+    const scalarCtor=fn('Scalar:',['x'],variant('Scalar',name('x')),some(name('x')));
+    const declarations=[
+      decl('x',number('9')),decl('alias',name('x')),
+      fn('pair:and:',['a','b'],list([name('a'),name('b')])),
+      fn('identity:',['x'],name('x')),
+      fn('capture test:',['x'],name('alias')),
+      fn('outer:',['x'],call('capture test:',name('x'))),
+      ctor,scalarCtor,
+      decl('result',call('pair:and:',call('identity:',number('2')),call('outer:',number('3'))))
+    ];
+    // root name, result call, identity call/arg/body, outer call/arg/body,
+    // inner arg/body, global alias body, global x body, pair body+2 refs.
+    assert.deepEqual(evaluate(declarations),result(values([num(2),num(9)]),9985));
+    assert.deepEqual(evaluate(declarations,'result',15),result(values([num(2),num(9)]),0));
+    assert.deepEqual(evaluate(declarations,'result',14),limit);
+    assert.deepEqual(evaluate(declarations,'alias'),result(num(9),9997));
+    assert.deepEqual(evaluate(declarations,'unknown'),error('Unknown constant unknown'));
+    assert.deepEqual(evaluate(declarations,'identity:'),error('Unknown constant identity:'));
+    for(const pureCalls of [true,false]){
+      assert.deepEqual(evaluate([ctor,decl('result',call('Box:',txt('a')))],'result',3,pureCalls),result(tagged('Box',textValue('a')),0));
+      assert.deepEqual(evaluate([scalarCtor,decl('result',call('Scalar:',txt('a')))],'result',3,pureCalls),result(textValue('a'),0));
+      assert.deepEqual(evaluate([decl('result',number('2'),[],'Value',some(number('3')))],'result',2,pureCalls),result(num(3),0));
+    }
+    assert.deepEqual(evaluate([decl('result',variant('Box',txt('a')))],'result',3,false),error('Unsupported constant data expression'));
+    assert.deepEqual(evaluate([decl('result',variant('Box',txt('a')))],'result',3,true),result(tagged('Box',textValue('a')),0));
+    assert.deepEqual(evaluate([fn('bad:',['x'],name('x')),decl('result',number('1'))],'result',100,false),error('Constant data does not execute functions'));
+    assert.deepEqual(evaluate([decl('result',call('missing:',number('1')))]),error('Constant data permits only sum constructors'));
+    assert.deepEqual(evaluate([ctor,decl('result',call('Box:'))]),error('Constant data permits only sum constructors'));
+    assert.deepEqual(evaluate([decl('result',call('result'))]),error('Constant data permits only sum constructors'));
+    assert.deepEqual(evaluate([decl('result',name('result'))]),limit);
+    assert.deepEqual(evaluate([fn('loop:',['x'],call('loop:',name('x'))),decl('result',call('loop:',number('1')))]),limit);
+    const location={line:2,column:1,endLine:2,endColumn:8};
+    assert.deepEqual(evaluate([decl('statement',number('1'),[],'ExpressionStatement',none,[location]),decl('result',number('2'))]),error('Constant data requires plain declarations',[location]));
+    assert.deepEqual(evaluate([decl('result',ast('AstHostRef','host'))]),error('Unsupported constant data expression'));
+    assert.deepEqual(evaluate([decl('result',number('1'))],'result',10001),limit);
+    // Compare real resolved flat declarations to the bootstrap's data
+    // evaluator; scalar metadata is absent for these selected fixtures.
+    const project=source=>{
+      const parsed=bridge.parseBodies(source);
+      assert.deepEqual(plain(parsed.errors),[]);
+      return plain(parsed.projection.bodies).map(d=>decl(d.name,d.body,d.parameters,d.kind,none,[d.origin]));
+    };
+    const toJson=value=>{
+      switch(value.tag){
+        case 'CvNumber':case 'CvText':case 'CvBoolean':return value.value;
+        case 'CvList':return value.value.map(toJson);
+        case 'CvRecord':return Object.fromEntries(value.value.map(f=>[f.key,toJson(f.value)]));
+        case 'CvVariant':return {tag:value.value.tag,value:toJson(value.value.payload)};
+        case 'CvVariantNullary':return {tag:value.value};
+        default:throw new Error('Unexpected constant tag '+value.tag);
+      }
+    };
+    for(const source of [
+      'a = 2; b = a; result = [a,b];',
+      'result = {label: greeting, items: [1,2]}; greeting = "Mira";',
+      'Tree :: Leaf (Text) | Empty; result = Leaf: "abc";',
+      'Tree :: Leaf (Text) | Empty; result = Empty;'
+    ]){
+      const expected=bridge.constantData(source,'result');
+      assert.equal(expected.ok,true,expected.message);
+      const actual=evaluate(project(source),'result',10000,false);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(toJson(actual.value.value),JSON.parse(expected.output),source);
+    }
+    for(const source of [
+      'example = one: "abc";',
+      'digit = character in: "0123456789"; example = one or more of: digit;',
+      'example = between: 1, and: 3, of: (one: "x");',
+      'example = all of: [(one: "a"), (zero or more of: (one: ""))];'
+    ]){
+      const expected=bridge.grammarAnalyze(source,'example','');
+      assert.equal(expected.ok,true,expected.message);
+      const actual=evaluate(project(bridge.grammarSource()+'\n'+source),'example');
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(toJson(actual.value.value),JSON.parse(expected.output).grammar,source);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
