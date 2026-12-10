@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3233,6 +3233,62 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(readParts(tokens),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
     }
     assert.deepEqual(readParts([]),{tag:'Err',value:{code:'invalid_token_stream',message:'Declaration split requires a nonempty segment',locations:[]}});
+  }
+  // C4/C6.10b: ordinary value headers share the annotated name reader
+  // and supply the header consumed by Signature Application.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const none={tag:'None'};
+    const some=value=>({tag:'Some',value});
+    const env=tokens=>({tokens,fallback:tokens[0]??tokensOf('result')[0],types:[],aliases:[]});
+    const readHeader=tokens=>read(env(tokens),0,'valueHeader');
+    for(const [header,body,name,nameLength,type,annotationIndex] of [
+      ['result','1','result',1,null,-1],
+      ['long value','2','long value',2,null,-1],
+      ['result (Number)','1','result',1,cn,2],
+      ['long value ([Text])','["x"]','long value',2,cl(ct),3],
+      ['result ({name: Text})','{name: "x"}','result',1,cc([pair('name',ct)]),2],
+      ['result ((Number) -> Text)','{n | "x"}','result',1,cf([cn],ct),2]
+    ]){
+      const source=header+' = '+body+';';
+      const tokens=tokensOf(source);
+      const parts=read(tokens.slice(0,-2),0,'declarationParts');
+      assert.equal(parts.tag,'Ok',source);
+      const actual=readHeader(parts.value.header);
+      const expected={header:{name,origin:tokens[0],parameters:[],typeParameters:[],
+        result:type?some(type):none,resultOrigin:annotationIndex<0?none:some(tokens[annotationIndex]),
+        publicSignature:false},nameTokens:tokens.slice(0,nameLength)};
+      assert.deepEqual(actual,ok(expected),source);
+      const parsed=bridge.parseBodies(source);
+      assert.deepEqual(plain(parsed.errors),[],source);
+      const unit=plain(parsed.projection);
+      const index=unit.bodies.findIndex(d=>d.name===name);
+      assert.ok(index>=0,source);
+      const declaration=unit.declarationAnnotations.find(d=>d.bodyIndex===index);
+      if(type){
+        assert.ok(declaration,source);
+        assert.deepEqual(declaration.resultType,[type],source);
+        const {line,column,endLine,endColumn}=tokens[annotationIndex];
+        assert.deepEqual(declaration.resultAnchor,[{line,column,endLine,endColumn}],source);
+      }else if(declaration){
+        assert.deepEqual(declaration.resultType,[],source);
+      }
+    }
+    for(const header of ['(Number)','42 (Number)','result ()','result (Unknown)','result -> Number','result -> Unknown','-> Number']){
+      const source=header+' = 1;';
+      const tokens=tokensOf(header).slice(0,-1);
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(readHeader(tokens),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+    for(const header of ['', 'add: x', 'first, second']){
+      assert.deepEqual(readHeader(tokensOf(header).slice(0,-1)),{tag:'Err',value:{code:'invalid_token_stream',message:'Expected a nonempty ordinary value header',locations:[]}});
+    }
+    const tokens=tokensOf('result (Items (Text))').slice(0,-1);
+    const aliased={...env(tokens),aliases:[{name:'Items',arity:1,body:cl(cv(-1))}]};
+    assert.deepEqual(read(aliased,0,'valueHeader'),ok({header:{name:'result',origin:tokens[0],parameters:[],typeParameters:[],
+      result:some(cl(ct)),resultOrigin:some(tokens[2]),publicSignature:false},nameTokens:[tokens[0]]}));
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

@@ -1,0 +1,74 @@
+module Compiler / Value Header;
+
+interface
+# One ordinary value header, already classified: no top-level colon or
+# comma, no assignment/body, no End. Explicit result arrows are checked
+# for diagnostics but are not accepted on values.
+Value Header Read := {header: Signature Implementation, nameTokens: [Compiler Token]};
+read value header: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Signature Application { Signature Implementation; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Public Signature { read annotated name: ; };
+import Compiler / Type Header { scan header tokens: ; };
+import Compiler / Contract Classification { Top Split; split top: at: ; };
+import Compiler / Type Annotation { read type annotation: with: ; };
+import Compiler / Type Expression { type token at: in: ; type index: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+value header issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+invalid value header (Parser Diagnostic) = {code: "invalid_token_stream", message: "Expected a nonempty ordinary value header", locations: []};
+
+# parseOne parses a result annotation before rejecting its use on a
+# value. Preserve that diagnostic priority, including an empty prefix.
+reject value arrow: arrow (Top Split), origin: origin (Compiler Token), in: env (Type Read Environment) -> Result (Value Header Read, Parser Diagnostic) =
+  () >> {|
+    position (Integer) = length of: (arrow ~ before);
+    marker = match: (type token at: position, in: env) {some: {token | token}, none: {| origin}};
+    anchor = match: (type token at: (type index: position), in: env) {some: {token | token}, none: {| marker}};
+    context (Type Read Environment) = {tokens: arrow ~ after, fallback: anchor, types: env ~ types, aliases: env ~ aliases};
+    match: (read type annotation: context, with: {allowProjection: true, resolver: None}) {
+      err: {issue | Err: issue},
+      ok: {type | if ((length of: (arrow ~ before)) == 0)
+        then (Err: (value header issue: "Expected definition name before ->", at: origin))
+        else (Err: (value header issue: "Use name (Type) for a value annotation", at: anchor))}
+    }
+  };
+
+read ordinary value: env (Type Read Environment), origin: origin (Compiler Token) -> Result (Value Header Read, Parser Diagnostic) =
+  match: (read annotated name: env) {
+    err: {issue | Err: issue},
+    ok: {value | (() >> {|
+      scan = scan header tokens: (env ~ tokens);
+      header (Signature Implementation) = {name: value ~ name, origin: origin, parameters: [], typeParameters: [],
+        result: value ~ type, resultOrigin: value ~ typeOrigin, publicSignature: false};
+      Ok: {header: header, nameTokens: scan ~ nameTokens}
+    })}
+  };
+
+read value header: env (Type Read Environment) -> Result (Value Header Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    tokens = env ~ tokens;
+    colon = split top: tokens, at: ":";
+    comma = split top: tokens, at: ",";
+    if ((colon ~ found) OR (comma ~ found))
+    then (Err: invalid value header)
+    else (match: (type token at: zero, in: env) {
+      none: {| Err: invalid value header},
+      some: {origin | (() >> {|
+        arrow = split top: tokens, at: "->";
+        if (arrow ~ found)
+        then (reject value arrow: arrow, origin: origin, in: env)
+        else (read ordinary value: env, origin: origin)
+      })}
+    })
+  };

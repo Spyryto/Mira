@@ -39,6 +39,7 @@ import Compiler / Annotation Equality { equal annotation types: and: ; };
 import Compiler / Signature Application { Signature Implementation; apply public signature: to: as public: ; };
 import Compiler / Separate Signatures { Signature Declaration; apply separate signatures: to: ; };
 import Compiler / Declaration Split { read declaration parts: ; };
+import Compiler / Value Header { read value header: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -122,4 +123,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   annotationEqual: {left (Compiler Type), right (Compiler Type) | equal annotation types: left, and: right},
   applySignature: {signature (Public Signature Read), options ({implementation: Signature Implementation, publicSignature: Boolean}) | apply public signature: signature, to: (options ~ implementation), as public: (options ~ publicSignature)},
   separateSignatures: {signatures ([Public Signature Read]), declarations ([Signature Declaration]) | apply separate signatures: signatures, to: declarations},
-  declarationParts: {tokens ([Compiler Token]) | read declaration parts: tokens}};
+  declarationParts: {tokens ([Compiler Token]) | read declaration parts: tokens},
+  valueHeader: {env (Type Read Environment) | read value header: env}};
