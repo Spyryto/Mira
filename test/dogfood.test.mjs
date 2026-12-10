@@ -2197,6 +2197,107 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const recursive={declarations:[{name:'loop',kind:'Value',parameters:[],body:{tag:'AstName',value:'loop'},scalar:none,origin:[]}],types:[{name:'loop',type:'Grammar'}]};
     assert.deepEqual(read(recursive,'loop','resolveGrammar'),error('Constant data evaluation limit'));
   }
+  // C4/C6.8g: full annotation parsing, including nominal projections.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const none={tag:'None'};
+    const some=value=>({tag:'Some',value});
+    const named=(name,base)=>({tag:'CtNamed',value:{name,base}});
+    const structural=(name,fields)=>({tag:'CtStructural',value:{name,fields}});
+    const shape=[pair('name',ct),pair('count',cn)];
+    const types=[
+      {name:'Person',type:named('Person',cc(shape))},
+      {name:'Employee',type:named('Employee',named('Person',cc(shape)))},
+      {name:'Scalar',type:named('Scalar',cn)},
+      {name:'Optional Shape',type:named('Optional Shape',{tag:'CtOptionalRecord',value:{required:[],optional:[pair('x',ct)]}})},
+      {name:'Open Shape',type:named('Open Shape',{tag:'CtOpenRecord',value:{fields:shape,tail:cv(1)}})}
+    ];
+    const aliases=[{name:'Person Alias',arity:0,body:types[0].type},{name:'Items',arity:1,body:cl(cv(-1))}];
+    const env=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return {tokens,fallback:tokens[0]??tokensOf('result')[0],types,aliases};
+    };
+    const parse=(source,allowProjection=true,prefix=none)=>read(env(source),{allowProjection,prefix},'typeAnnotation');
+    for(const [annotation,expected] of [
+      ['Number',cn],['[Text]',cl(ct)],['(Number, Text) -> Boolean',cf([cn,ct],cb)],
+      ['Items (Text)',cl(ct)],['{name: Text, count: Number}',cc(shape)],
+      ['Person',types[0].type],['~ Person',structural('Person',shape)],
+      ['~ Employee',structural('Employee',shape)],['~ Person Alias',structural('Person',shape)]
+    ]) assert.deepEqual(parse(annotation),ok(expected),annotation);
+    for(const [annotation,member,base] of [
+      ['Number where _ >= 0 AND _ < 100','numericRefinement',cn],
+      ['Integer where _ >= 1 AND _ <= 3','numericRefinement',{tag:'CtInteger'}],
+      ['[Text] where (length of: _) >= 1 AND (length of: _) <= 3','numericRefinement',cl(ct)],
+      ['Text where _ == "left" OR _ == "right"','textRefinement',ct]
+    ]){
+      const context=env(annotation);
+      const core=read(context,0,'typeExpression');
+      assert.equal(core.tag,'Ok');
+      const separate=read(context,{start:core.value.next+1,base},member);
+      assert.equal(separate.tag,'Ok',annotation);
+      assert.deepEqual(parse(annotation),ok(separate.value.type),annotation);
+    }
+    const error=(message,token)=>({tag:'Err',value:{code:'source_error',message,locations:[{line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn}]}});
+    for(const [annotation,allow,message,index] of [
+      ['~ Person',false,'Structural projection is an annotation, not a nominal base',1],
+      ['~ Person where _ == "x"',true,'Refinement cannot refine a structural projection',2],
+      ['~ Scalar',true,'Structural projection requires a named record type',0],
+      ['~ Optional Shape',true,'Structural projection requires a named record type',0],
+      ['~ Open Shape',true,'Structural projection requires a named record type',0],
+      ['~ {name: Text}',true,'Structural projection requires a named record type',0],
+      ['~ Person (Text)',true,'Unexpected token in type annotation',2],
+      ['Number (Text)',true,'Unexpected token in type annotation',1],
+      ['Boolean where _ == 1',true,'Refinement requires a Number or Text representation',2],
+      ['Text where (length of: _) >= 1',true,'Cardinality refinement currently requires a direct list base',2],
+      ['Text where matches: _, grammar: digits',true,'Grammar refinement requires a flat nominal declaration',2]
+    ]){
+      const context=env(annotation);
+      assert.deepEqual(parse(annotation,allow),error(message,context.tokens[index]??context.fallback),annotation);
+    }
+    // Differential diagnostics from the actual bootstrap, using its token positions.
+    for(const [annotation,prefixSource] of [
+      ['Number (Text)',''],['~ Number',''],['~ Person where _ == "x"','Person :: {name: Text}; '],
+      ['Boolean where _ == 1',''],['Text where (length of: _) >= 1',''],
+      ['Text where matches: _, grammar: digits',''],
+      ['Number where _ > 2 AND _ < 1',''],['Text where _ == 1','']
+    ]){
+      const source=prefixSource+'result ('+annotation+') = 1;';
+      const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,annotation);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      const begin=tokensOf(prefixSource).length-1+2;
+      const slice=tokensOf(source).slice(begin,begin+tokensOf(annotation).length-1);
+      const actual=read({tokens:slice,fallback:slice[0],types,aliases},{allowProjection:true,prefix:none},'typeAnnotation');
+      assert.deepEqual(actual,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},annotation);
+    }
+    // Successful projections/refinements compare to the real parser's
+    // declaration annotation projection (no second implementation in JS).
+    for(const [prefixSource,annotation,body] of [
+      ['','(Number) -> Text','{n | "x"}'],
+      ['','[Text] where (length of: _) >= 1','["x"]'],
+      ['','Number where _ >= 0 AND _ < 100','1'],
+      ['','Text where _ == "left" OR _ == "right"','"left"'],
+      ['Person :: {name: Text, count: Number}; ','~ Person','{name: "x", count: 1}']
+    ]){
+      const source=prefixSource+'result ('+annotation+') = '+body+';';
+      const projected=bridge.parseBodies(source);
+      assert.deepEqual(plain(projected.errors),[],annotation);
+      const unit=plain(projected.projection);
+      const index=unit.bodies.findIndex(d=>d.name==='result');
+      const declaration=unit.declarationAnnotations.find(d=>d.bodyIndex===index);
+      assert.deepEqual(parse(annotation),ok(declaration.resultType[0]),annotation);
+    }
+    // Complete annotation uses the actual constant-program resolver.
+    const source=bridge.grammarSource()+'\n'+'digit = character in: "0123456789"; digits = one or more of: digit;';
+    const parsed=bridge.parseBodies(source);
+    assert.deepEqual(plain(parsed.errors),[]);
+    const checked=bridge.check(source);
+    assert.equal(checked.ok,true,checked.message);
+    const prefix={declarations:plain(parsed.projection.bodies).map(d=>({name:d.name,kind:d.kind,parameters:d.parameters,body:d.body,scalar:none,origin:[d.origin]})),types:JSON.parse(checked.output).map(d=>({name:d.name,type:d.type}))};
+    const resolved=read(prefix,'digits','resolveGrammar');
+    assert.equal(resolved.tag,'Ok');
+    assert.deepEqual(parse('Text where matches: _, grammar: digits',false,some(ok(prefix))),ok({tag:'CtGrammarRefined',value:{name:'digits',machine:resolved.value}}));
+  }
   // C4/C6.8f3: bounded Thompson construction from a typed grammar tree.
   {
     const literal=value=>({tag:'GmLiteral',value});
