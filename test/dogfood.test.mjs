@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','declaration'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3452,7 +3452,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   // C4/C6.10f: the single declaration reader composes existing stages.
   {
     const env=tokens=>({tokens,fallback:tokens[0]??tokensOf('result')[0],types:[],aliases:[]});
-    const readDecl=source=>read(env(tokensOf(source).slice(0,-1)),0,'declaration');
+    const readDecl=source=>read(env(tokensOf(source).slice(0,-1)),0,'parsedDeclaration');
     const some=value=>({tag:'Some',value});
     const none={tag:'None'};
     const ok=value=>({tag:'Ok',value});

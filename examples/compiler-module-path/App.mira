@@ -130,4 +130,4 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   valueHeader: {env (Type Read Environment) | read value header: env},
   functionHeader: {env (Type Read Environment) | read function header: env},
   externDeclaration: {header (Signature Implementation), body ([Compiler Token]) | read extern declaration: header, body: body},
-  declaration: {env (Type Read Environment) | read declaration: env}};
+  parsedDeclaration: {env (Type Read Environment) | read declaration: env}};
