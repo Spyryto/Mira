@@ -148,7 +148,7 @@ parser offset: index (Integer), by: start (Integer) -> Integer = index + start;
 finish bounded expression: item (Expression Read), bounds: bounds (Parser Bounds), in: context (Type Read Environment), operator mode: mode (Boolean) -> Result (Expression Read, Parser Diagnostic) =
   () >> {|
     anchor = match: (type token at: (item ~ next), in: context) {some: {token | token}, none: {| context ~ fallback}};
-    result = if mode then (finish selector argument: item, in: context)
+    result = if (mode) then (finish selector argument: item, in: context)
       else (if ((anchor ~ kind) == "End") then (Ok: (item ~ expression))
         else (Err: (type expression issue: (join text: ["Unexpected token ", anchor ~ value], with: ""), at: (item ~ next), in: context)));
     match: result {
