@@ -8,6 +8,10 @@ Expression Operator Site := {anchor: Compiler Token, first: Integer, next: Integ
 Expression Read := {expression: Compiler Expression, next: Integer, operators: [Expression Operator Site]};
 Expression Operand Reader := (Integer) -> Result (Expression Read, Parser Diagnostic);
 read expression precedence: from: with: ;
+# Shared composition operations for adjacent precedence levels.
+checked operand: in: with: ;
+operator result: first: next: anchor: sites: ;
+combine operator sites: right: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Type Expression { Type Read Environment; };

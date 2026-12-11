@@ -11,6 +11,7 @@ Annotation Binding ::
 Named Annotation Read := {name: Text, origin: Compiler Token, next: Integer, binding: Annotation Binding};
 read type name: from: fallback: ;
 resolve type name: types: aliases: ;
+find declared type: in: ;
 read named annotation: from: fallback: types: aliases: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Type { Compiler Type; };

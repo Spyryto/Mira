@@ -1,0 +1,180 @@
+module Compiler / Field Application;
+
+interface
+# Primary reader owns recursive grouping, words and aggregates.
+# Application is unary and left associative, before postfix fields.
+read field application: from: with: ;
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Expression { Compiler Expression; AstApply: ; AstFieldGet: ; AstOptionalFieldGet: ; };
+import Compiler / Expression Operators { expression token facts: ; potential callable: ; };
+import Compiler / Expression Precedence { checked operand: in: with: ; operator result: first: next: anchor: sites: ; combine operator sites: right: ; };
+import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type expression issue: at: in: ; };
+import Compiler / Type Name { find declared type: in: ; };
+import Compiler / Type { Compiler Type; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+zero parameter block: root (Compiler Expression) -> Boolean =
+  match: root {
+    astName: {v | false},
+    astNumeric: {v | false},
+    astText: {v | false},
+    astBoolean: {v | false},
+    astFieldGet: {v | false},
+    astConditional: {v | false},
+    astSequence: {v | false},
+    astBlock: {v | (length of: (v ~ parameters)) == 0},
+    astBinary: {v | false},
+    astCall: {v | false},
+    astApply: {v | false},
+    astApplyNullary: {v | false},
+    astRecord: {v | false},
+    astSteps: {v | false},
+    astLocal: {v | false},
+    astFieldAccessor: {v | false},
+    astFieldSection: {v | false},
+    astOperatorSection: {v | false},
+    astSection: {v | false},
+    astPlaceholder: {| false},
+    astHostRef: {v | false},
+    astHostCall: {v | false},
+    astHostSection: {v | false},
+    astMatch: {v | false},
+    astValidate: {v | false},
+    astOptionalFieldGet: {v | false},
+    astValidateResult: {v | false},
+    astVariant: {v | false},
+    astVariantNullary: {v | false}
+  };
+
+continue application: left (Expression Read), first: first (Integer), in: env (Type Read Environment), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (type token at: (left ~ next), in: env) {
+    none: {| Ok: left},
+    some: {token | if (((expression token facts: token) ~ primary) AND (potential callable: (left ~ expression)))
+      then (if (zero parameter block: (left ~ expression))
+        then (Err: (type expression issue: "Zero-argument block requires () >>", at: (left ~ next), in: env))
+        else (match: (checked operand: (left ~ next), in: env, with: reader) {
+          err: {issue | Err: issue},
+          ok: {right | continue application: (operator result: (AstApply: {callee: left ~ expression, argument: right ~ expression}),
+            first: first, next: (right ~ next), anchor: token, sites: (combine operator sites: left, right: right)), first: first, in: env, with: reader}
+        }))
+      else (Ok: left)}
+  };
+
+# Recognize the actual declared Option template, not an alias or
+# an arbitrary type named Option. Scalar encoding does not alter its type.
+option slot: root (Compiler Type), expected: expected (Integer) -> Boolean =
+  match: root {
+    ctNumber: {| false},
+    ctInteger: {| false},
+    ctText: {| false},
+    ctBoolean: {| false},
+    ctVariable: {v | v == expected},
+    ctNamed: {v | false},
+    ctOpaque: {v | false},
+    ctParametricNamed: {v | false},
+    ctSum: {v | false},
+    ctSumReference: {v | false},
+    ctRefined: {v | false},
+    ctTextRefined: {v | false},
+    ctGrammarRefined: {v | false},
+    ctStructural: {v | false},
+    ctList: {v | false},
+    ctListRefined: {v | false},
+    ctFunction: {v | false},
+    ctClosedRecord: {v | false},
+    ctOpenRecord: {v | false},
+    ctOptionalRecord: {v | false}
+  };
+
+option argument: root (Compiler Type), payloads: payloads ([{tag: Text, type: Compiler Type}]) -> Boolean =
+  match: root {
+    ctNumber: {| false},
+    ctInteger: {| false},
+    ctText: {| false},
+    ctBoolean: {| false},
+    ctVariable: {v | if (v < 0) then (any: payloads, satisfies: {entry ({tag: Text, type: Compiler Type}) | ((entry ~ tag) == "Some") AND (option slot: (entry ~ type), expected: v)}) else false},
+    ctNamed: {v | false},
+    ctOpaque: {v | false},
+    ctParametricNamed: {v | false},
+    ctSum: {v | false},
+    ctSumReference: {v | false},
+    ctRefined: {v | false},
+    ctTextRefined: {v | false},
+    ctGrammarRefined: {v | false},
+    ctStructural: {v | false},
+    ctList: {v | false},
+    ctListRefined: {v | false},
+    ctFunction: {v | false},
+    ctClosedRecord: {v | false},
+    ctOpenRecord: {v | false},
+    ctOptionalRecord: {v | false}
+  };
+
+option template: root (Compiler Type) -> Boolean =
+  match: root {
+    ctNumber: {| false},
+    ctInteger: {| false},
+    ctText: {| false},
+    ctBoolean: {| false},
+    ctVariable: {v | false},
+    ctNamed: {v | false},
+    ctOpaque: {v | false},
+    ctParametricNamed: {v | false},
+    ctSum: {v | (((length of: (v ~ arguments)) == 1) AND ((length of: (v ~ nullary)) == 1) AND ((length of: (v ~ payloads)) == 1)) AND
+      (any: (v ~ nullary), satisfies: {tag | tag == "None"}) AND
+      (any: (v ~ arguments), satisfies: {arg (Compiler Type) | option argument: arg, payloads: (v ~ payloads)})},
+    ctSumReference: {v | false},
+    ctRefined: {v | false},
+    ctTextRefined: {v | false},
+    ctGrammarRefined: {v | false},
+    ctStructural: {v | false},
+    ctList: {v | false},
+    ctListRefined: {v | false},
+    ctFunction: {v | false},
+    ctClosedRecord: {v | false},
+    ctOpenRecord: {v | false},
+    ctOptionalRecord: {v | false}
+  };
+
+continue fields: left (Expression Read), first: first (Integer), in: env (Type Read Environment) -> Result (Expression Read, Parser Diagnostic) =
+  match: (type token at: (left ~ next), in: env) {
+    none: {| Ok: left},
+    some: {operator | if (((operator ~ kind) == "Symbol") AND (((operator ~ value) == "~") OR ((operator ~ value) == "~?")))
+      then (() >> {|
+        key index = type index: (left ~ next);
+        message = join text: ["Expected a field name after ", operator ~ value], with: "";
+        match: (read literal key: env, from: key index, diagnostic: message) {
+          err: {issue | Err: issue},
+          ok: {key | match: (type token at: key index, in: env) {
+            none: {| Err: (type expression issue: message, at: key index, in: env)},
+            some: {anchor | if ((operator ~ value) == "~?")
+              then (match: (find declared type: "Option", in: (env ~ types)) {
+                none: {| Err: (type expression issue: "Safe field access requires Option (T) :: Some (T) | None", at: (left ~ next), in: env)},
+                some: {template | if (option template: template)
+                  then (continue fields: (operator result: (AstOptionalFieldGet: {record: left ~ expression, key: key ~ key, option: template}),
+                    first: first, next: (key ~ next), anchor: anchor, sites: (left ~ operators)), first: first, in: env)
+                  else (Err: (type expression issue: "Safe field access requires Option (T) :: Some (T) | None", at: (left ~ next), in: env))}
+              })
+              else (continue fields: (operator result: (AstFieldGet: {record: left ~ expression, key: key ~ key}),
+                first: first, next: (key ~ next), anchor: anchor, sites: (left ~ operators)), first: first, in: env)}
+          }}
+        }
+      })
+      else (Ok: left)}
+  };
+
+read field application: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (checked operand: start, in: env, with: reader) {
+    err: {issue | Err: issue},
+    ok: {initial | match: (continue application: initial, first: start, in: env, with: reader) {
+      err: {issue | Err: issue},
+      ok: {applied | continue fields: applied, first: start, in: env}
+    }}
+  };

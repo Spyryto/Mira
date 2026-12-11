@@ -4098,6 +4098,64 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(withOperands(invalid,[{start:0,read:{expression:legacy('1'),next:0,operators:[]}}]).value.code,'invalid_token_stream');
     assert.equal(parse(invalid,-1).value.code,'invalid_token_stream');
   }
+  // C4/C6.12d: application, postfix fields and Option template validation.
+  {
+    const ast=(tag,value)=>({tag,value}), number=value=>ast('AstNumeric',value);
+    const env=(source,types=[],aliases=[])=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types,aliases};};
+    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[]}});
+    const readFields=(context,operands,start=0)=>read(context,{start,operands},'fieldApplication');
+    const composed=(context,operands,start=0)=>read(context,{start,operands},'composedPrecedence');
+    const legacy=(source,prefix='')=>{
+      const parsed=bridge.parseBodies(prefix+'result = '+source+';');
+      assert.deepEqual(plain(parsed.errors),[],source);
+      return plain(parsed.projection.bodies.at(-1).body);
+    };
+    const source='{value: {inner: 1}} ~ value ~ inner + 2';
+    const context=env(source);
+    const first=context.tokens.findIndex(t=>t.value==='~');
+    const plus=context.tokens.findIndex(t=>t.value==='+');
+    const base=operand(0,first,legacy('{value: {inner: 1}}'));
+    const fields=readFields(context,[base]);
+    assert.deepEqual(fields.value.expression,legacy('{value: {inner: 1}} ~ value ~ inner'));
+    assert.equal(fields.value.next,plus);
+    const second=context.tokens.findIndex((t,i)=>i>first&&t.value==='~');
+    assert.deepEqual(fields.value.operators,[{anchor:context.tokens[first+1],first:0,next:second},{anchor:context.tokens[second+1],first:0,next:plus}]);
+    const combined=composed(context,[base,operand(plus+1,plus+2,number('2'))]);
+    assert.deepEqual(combined.value.expression,legacy(source));
+    assert.equal(combined.value.next,context.tokens.length-1);
+    const applySource='{x | {y | x + y}} 2 3';
+    const app=env(applySource);
+    const arg=app.tokens.findIndex(t=>t.kind==='Number'&&t.value==='2');
+    const applied=readFields(app,[operand(0,arg,legacy('{x | {y | x + y}}')),operand(arg,arg+1,number('2')),operand(arg+1,arg+2,number('3'))]);
+    assert.deepEqual(applied.value.expression,legacy(applySource));
+    assert.deepEqual(applied.value.operators,[{anchor:app.tokens[arg],first:0,next:arg+1},{anchor:app.tokens[arg+1],first:0,next:arg+2}]);
+    const stop=env('1 2');
+    assert.equal(readFields(stop,[operand(0,1,number('1'))]).value.next,1);
+    const zeroSource='result = {| 1} 2;';
+    const zero=env(zeroSource), zeroArg=zero.tokens.findIndex(t=>t.value==='2');
+    assert.deepEqual(readFields(zero,[operand(2,zeroArg,legacy('{| 1}'))],2),{tag:'Err',value:plain(bridge.parseBodies(zeroSource).errors)[0]});
+    const prefix='Option (T) :: Some (T) | None; ';
+    const safeSource='{a: 1} ~? a';
+    const safeAst=legacy(safeSource,prefix);
+    const template=safeAst.value.option;
+    const safe=env(safeSource,[{name:'Option',type:template}]);
+    const op=safe.tokens.findIndex(t=>t.value==='~?');
+    const supplied=[operand(0,op,legacy('{a: 1}'))];
+    assert.deepEqual(readFields(safe,supplied).value.expression,safeAst);
+    const error=message=>({tag:'Err',value:{code:'source_error',message,locations:[{line:safe.tokens[op].line,column:safe.tokens[op].column,endLine:safe.tokens[op].endLine,endColumn:safe.tokens[op].endColumn}]}});
+    const expected=error('Safe field access requires Option (T) :: Some (T) | None');
+    for(const invalid of [
+      [],[{name:'Option',type:{tag:'CtNumber'}}],
+      [{name:'Option',type:{...template,value:{...template.value,arguments:[{tag:'CtVariable',value:1}]}}}],
+      [{name:'Option',type:{...template,value:{...template.value,payloads:[{tag:'Some',type:{tag:'CtVariable',value:-2}}]}}}]
+    ]) assert.deepEqual(readFields({...safe,types:invalid},supplied),expected);
+    assert.deepEqual(readFields({...safe,types:[],aliases:[{name:'Option',arity:1,body:template}]},supplied),expected);
+    const bad=env('result = {a: 1} ~? 2;');
+    const badOp=bad.tokens.findIndex(t=>t.value==='~?');
+    assert.deepEqual(readFields(bad,[operand(2,badOp,legacy('{a: 1}'))],2),{tag:'Err',value:plain(bridge.parseBodies('result = {a: 1} ~? 2;').errors)[0]});
+    const noAdvance=env('1');
+    assert.equal(readFields(noAdvance,[operand(0,0,number('1'))]).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
