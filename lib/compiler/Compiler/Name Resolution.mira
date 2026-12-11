@@ -4,14 +4,18 @@ interface
 # Scope is supplied by the consumer after collecting visible declarations.
 # Canonical global identity is distinct from its source spelling.
 Global Name := {name: Text, canonical: Text};
-Name Scope := {locals: [Text], globals: [Global Name], hostValues: [Text], hostCallables: [Text], pending: [Text]};
+Lexical Declaration := {kind: Text, origin: Compiler Token, annotation: Option (Compiler Type), typeOrigin: Option (Compiler Token), nameTokens: [Compiler Token]};
+Scope Local := {name: Text, binding: Option (Lexical Declaration)};
+Name Scope := {locals: [Scope Local], globals: [Global Name], hostValues: [Text], hostCallables: [Text], pending: [Text]};
 Name Reference :: LocalReference | GlobalReference | HostReference;
-Resolved Name := {name: Text, expression: Compiler Expression, reference: Name Reference, next: Integer, anchor: Compiler Token};
+Resolved Name := {name: Text, expression: Compiler Expression, reference: Name Reference, binding: Option (Lexical Declaration), next: Integer, anchor: Compiler Token};
 # Match whole Word tokens, never substrings or Text tokens.
 match name words: from: in: ;
 resolve expression name: from: in: ;
+find lexical binding: in: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
+import Compiler / Type { Compiler Type; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
@@ -43,7 +47,7 @@ match name words: name (Text), from: start (Integer), in: env (Type Read Environ
   if ((start < 0) OR (name == "")) then None
   else (continue name words: name, from: start, prefix: "", in: env);
 
-Name Candidate := {name: Text, canonical: Text, reference: Name Reference};
+Name Candidate := {name: Text, canonical: Text, reference: Name Reference, binding: Option (Lexical Declaration)};
 Matched Name := {candidate: Name Candidate, next: Integer};
 
 # Longest token match wins across *all* scopes. Scope priority breaks
@@ -59,13 +63,22 @@ prefer name: candidate (Name Candidate), current: current (Option (Matched Name)
 
 scope candidates: scope (Name Scope) -> [Name Candidate] =
   () >> {|
-    locals = collect: (scope ~ locals), with: {name (Text) | {name: name, canonical: name, reference: LocalReference}};
+    locals = collect: (scope ~ locals), with: {entry (Scope Local) | {name: entry ~ name, canonical: entry ~ name, reference: LocalReference, binding: entry ~ binding}};
     globals = fold: (scope ~ globals), with: {acc ([Name Candidate]), entry (Global Name) |
-      append: {name: entry ~ name, canonical: entry ~ canonical, reference: GlobalReference}, to: acc}, from: locals;
+      append: {name: entry ~ name, canonical: entry ~ canonical, reference: GlobalReference, binding: None}, to: acc}, from: locals;
     hosts = fold: (scope ~ hostValues), with: {acc ([Name Candidate]), name (Text) |
-      append: {name: name, canonical: name, reference: HostReference}, to: acc}, from: globals;
+      append: {name: name, canonical: name, reference: HostReference, binding: None}, to: acc}, from: globals;
     fold: (scope ~ hostCallables), with: {acc ([Name Candidate]), name (Text) |
-      append: {name: name, canonical: name, reference: HostReference}, to: acc}, from: hosts
+      append: {name: name, canonical: name, reference: HostReference, binding: None}, to: acc}, from: hosts
+  };
+
+# Even an untracked nearest entry masks an outer tracked declaration.
+find lexical binding: name (Text), in: scope (Name Scope) -> Option (Lexical Declaration) =
+  match: (fold: (scope ~ locals), with: {acc (Option (Scope Local)), entry (Scope Local) |
+    match: acc {some: {found | acc}, none: {| if ((entry ~ name) == name) then (Some: entry) else None}}
+  }, from: None) {
+    none: {| None},
+    some: {entry | entry ~ binding}
   };
 
 pending name: scope (Name Scope), from: start (Integer), in: env (Type Read Environment) -> Option (Text) =
@@ -94,7 +107,7 @@ resolve expression name: scope (Name Scope), from: start (Integer), in: env (Typ
       match: best {
         some: {found | (() >> {|
           candidate = found ~ candidate;
-          Ok: {name: candidate ~ name, expression: (resolved expression: candidate), reference: candidate ~ reference, next: found ~ next, anchor: anchor}
+          Ok: {name: candidate ~ name, expression: (resolved expression: candidate), reference: candidate ~ reference, binding: candidate ~ binding, next: found ~ next, anchor: anchor}
         })},
         none: {| match: (pending name: scope, from: start, in: env) {
           some: {name | Err: (type expression issue: (join text: ["Local value '", name, "' used before its declaration"], with: ""), at: start, in: env)},

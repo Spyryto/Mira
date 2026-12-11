@@ -18,7 +18,7 @@ import Data / Outcome { Result; };
 
 implementation
 import Compiler / Primary Expression { read primary expression: with: ; };
-import Compiler / Name Resolution { Name Reference; resolve expression name: from: in: ; };
+import Compiler / Name Resolution { Name Reference; Scope Local; find lexical binding: in: ; resolve expression name: from: in: ; };
 import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; read expression precedence: from: with: ; operator result: first: next: anchor: sites: provenance: ; append provenance: to: ; };
 import Compiler / Field Application { read field application: from: with: ; };
 import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
@@ -93,7 +93,7 @@ read parser selector: matched (Selector Match), in: env (Type Read Environment),
         item = detail ~ application;
         start = options ~ start;
         anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
-        source (Expression Source Site) = {role: (if (target ~ host) then "hostSelector" else "selector"), anchor: anchor, first: start, next: item ~ next, labels: item ~ labels};
+        source (Expression Source Site) = {role: (if (target ~ host) then "hostSelector" else "selector"), anchor: anchor, first: start, next: item ~ next, labels: item ~ labels, binding: None};
         Ok: (operator result: (item ~ expression), first: start, next: (item ~ next), anchor: anchor, sites: (detail ~ sites), provenance: (append: source, to: (detail ~ provenance)))
       }}
     }}
@@ -113,7 +113,7 @@ read parser word: env (Type Read Environment), with: options (Expression Parser 
         some: {matched | read parser selector: matched, in: env, with: options},
         none: {| match: (resolve expression name: (options ~ scope), from: start, in: env) {
           err: {issue | Err: issue},
-          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: [], provenance: [{role: (reference role: (reference ~ reference)), anchor: reference ~ anchor, first: start, next: reference ~ next, labels: []}]}}
+          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: [], provenance: [{role: (reference role: (reference ~ reference)), anchor: reference ~ anchor, first: start, next: reference ~ next, labels: [], binding: reference ~ binding}]}}
         }}
       }}
     }
@@ -167,7 +167,7 @@ read bounded parser expression: env (Type Read Environment), bounds: bounds (Par
     if (mode AND ((length of: tokens) == 1) AND ((expression token facts: first) ~ value))
     then (match: (read operator value: first) {
       err: {issue | Err: issue},
-      ok: {expression | Ok: {expression: expression, next: bounds ~ limit, operators: [], provenance: [{role: "operatorValue", anchor: first, first: bounds ~ start, next: bounds ~ limit, labels: []}]}}
+      ok: {expression | Ok: {expression: expression, next: bounds ~ limit, operators: [], provenance: [{role: "operatorValue", anchor: first, first: bounds ~ start, next: bounds ~ limit, labels: [], binding: None}]}}
     })
     else (match: (read expression: context, with: (update: options, with: {start: zero, allowPlaceholder: mode, operatorArgument: mode})) {
       err: {issue | Err: issue},
@@ -215,7 +215,7 @@ read parser primary: env (Type Read Environment), with: options (Expression Pars
   () >> {|
     scope = options ~ scope;
     start = options ~ start;
-    match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {name | name == "_"}), allowPlaceholder: options ~ allowPlaceholder}) {
+    match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {entry (Scope Local) | (entry ~ name) == "_"}), allowPlaceholder: options ~ allowPlaceholder}) {
       err: {issue | Err: issue},
       ok: {primary | match: primary {
         primaryAtom: {atom | () >> {|
@@ -223,7 +223,7 @@ read parser primary: env (Type Read Environment), with: options (Expression Pars
           role = if (atom ~ lexicalReference) then "localReference"
             else (if ((anchor ~ kind) == "Symbol") then "operatorValue"
               else (if (((anchor ~ kind) == "Word") AND ((anchor ~ value) == "_")) then "placeholder" else "atom"));
-          Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: [{role: role, anchor: anchor, first: start, next: atom ~ next, labels: []}]}
+          Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: [{role: role, anchor: anchor, first: start, next: atom ~ next, labels: [], binding: (if (atom ~ lexicalReference) then (find lexical binding: "_", in: scope) else None)}]}
         }},
         primaryWord: {| read parser control: env, with: options},
         primaryGroup: {| read expression group: env, with: options},

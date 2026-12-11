@@ -6,12 +6,13 @@ interface
 Local Initializer Reader := ({start: Integer, scope: Name Scope}) -> Result (Expression Read, Parser Diagnostic);
 Local Binding Read := {binding: Block Parameter, expression: Compiler Expression, initializer: Expression Read, scope: Name Scope, next: Integer, anchor: Compiler Token};
 read local binding: from: scope: with: ;
-extend local scope: name: ;
+extend local scope: entry: ;
+lexical declaration: kind: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Expression Precedence { Expression Read; };
 import Compiler / Block Parameters { Block Parameter; };
-import Compiler / Name Resolution { Name Scope; };
+import Compiler / Name Resolution { Name Scope; Scope Local; Lexical Declaration; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
@@ -25,15 +26,19 @@ import Compiler / Name Resolution { Global Name; };
 import Compiler / Expression Precedence { checked operand: in: with: ; };
 import Compiler / Type Expression { type index: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Services / Text { join text: with: ; };
-import Data / Outcome { Ok: ; Err: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; };
 
 local name taken: generated (Text), in: scope (Name Scope) -> Boolean =
-  (any: (scope ~ locals), satisfies: {name (Text) | (mangle source variable: name) == generated}) OR
+  (any: (scope ~ locals), satisfies: {entry (Scope Local) | (mangle source variable: (entry ~ name)) == generated}) OR
   (any: (scope ~ globals), satisfies: {entry (Global Name) | (mangle source variable: (entry ~ name)) == generated});
 
 # Match bootstrap unshift: the newly declared local precedes older names.
-extend local scope: scope (Name Scope), name: name (Text) -> Name Scope =
-  update: scope, with: {locals: (fold: (scope ~ locals), with: {acc ([Text]), item (Text) | append: item, to: acc}, from: [name])};
+extend local scope: scope (Name Scope), entry: entry (Scope Local) -> Name Scope =
+  update: scope, with: {locals: (fold: (scope ~ locals), with: {acc ([Scope Local]), item (Scope Local) | append: item, to: acc}, from: [entry])};
+
+lexical declaration: parameter (Block Parameter), kind: kind (Text) -> Scope Local =
+  {name: parameter ~ name, binding: (Some: {kind: kind, origin: parameter ~ origin,
+    annotation: parameter ~ annotation, typeOrigin: parameter ~ typeOrigin, nameTokens: parameter ~ nameTokens})};
 
 finish local binding: binding (Block Parameter), initializer: initializer (Expression Read), scope: scope (Name Scope), in: env (Type Read Environment) -> Result (Local Binding Read, Parser Diagnostic) =
   () >> {|
@@ -49,7 +54,7 @@ finish local binding: binding (Block Parameter), initializer: initializer (Expre
         else (() >> {|
           anchor = match: (binding ~ typeOrigin) {none: {| binding ~ origin}, some: {token | token}};
           Ok: {binding: binding, expression: (AstLocal: {name: binding ~ name, value: initializer ~ expression}),
-            initializer: initializer, scope: (extend local scope: scope, name: (binding ~ name)), next: following, anchor: anchor}
+            initializer: initializer, scope: (extend local scope: scope, entry: (lexical declaration: binding, kind: "local")), next: following, anchor: anchor}
         })
       }))
   };

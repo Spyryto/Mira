@@ -19,9 +19,9 @@ implementation
 import Compiler / Expression { Compiler Expression; AstBlock: ; AstSteps: ; };
 import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: ; append provenance: to: ; };
 import Compiler / Block Parameters { read block parameters: from: visible: ; };
-import Compiler / Local Binding { read local binding: from: scope: with: ; extend local scope: name: ; };
+import Compiler / Local Binding { read local binding: from: scope: with: ; extend local scope: entry: ; lexical declaration: kind: ; };
 import Compiler / Block Syntax { local assignment: from: ; upcoming local names: from: ; };
-import Compiler / Name Resolution { Global Name; };
+import Compiler / Name Resolution { Global Name; Scope Local; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
@@ -29,12 +29,21 @@ Block State := {scope: Name Scope, next: Integer, items: [Compiler Expression], 
 Block Context := {first: Integer, anchor: Compiler Token, parameters: [Block Parameter]};
 
 block visible names: scope (Name Scope) -> [Text] =
-  fold: (scope ~ globals), with: {acc ([Text]), entry (Global Name) | append: (entry ~ name), to: acc}, from: (scope ~ locals);
+  fold: (scope ~ globals), with: {acc ([Text]), entry (Global Name) | append: (entry ~ name), to: acc}, from: (collect: (scope ~ locals), with: {entry (Scope Local) | entry ~ name});
 
 enter block scope: scope (Name Scope), parameters: parameters ([Block Parameter]), pending: pending ([Text]) -> Name Scope =
   () >> {|
     with pending = update: scope, with: {pending: (fold: pending, with: {acc ([Text]), name (Text) | append: name, to: acc}, from: (scope ~ pending))};
-    fold: parameters, with: {acc (Name Scope), parameter (Block Parameter) | extend local scope: acc, name: (parameter ~ name)}, from: with pending
+    fold: parameters, with: {acc (Name Scope), parameter (Block Parameter) | extend local scope: acc, entry: (lexical declaration: parameter, kind: "parameter")}, from: with pending
+  };
+
+# Declaration spans cover the source name; the annotation and its anchor
+# stay attached to the same lexical identity. Coordinates are slice-local
+# until the bounded reader remaps them.
+binding source site: parameter (Block Parameter), kind: kind (Text), role: role (Text) -> Expression Source Site =
+  () >> {|
+    entry = lexical declaration: parameter, kind: kind;
+    {role: role, anchor: parameter ~ origin, first: parameter ~ start, next: parameter ~ nameEnd, labels: [], binding: entry ~ binding}
   };
 
 block add expression: state (Block State), expression: expression (Expression Read) -> Block State =
@@ -62,6 +71,7 @@ block body step: env (Type Read Environment), state: state (Block State), contex
         step (Integer) = length of: (state ~ items);
         next state = update: added, with: {scope: local ~ scope, next: local ~ next,
           items: (append: (local ~ expression), to: (state ~ items)),
+          provenance: (append: (binding source site: (local ~ binding), kind: "local", role: "localDeclaration"), to: (added ~ provenance)),
           locals: (append: {step: step, binding: local ~ binding, anchor: local ~ anchor}, to: (state ~ locals))};
         block body step: env, state: next state, context: context, with: reader
       })}
@@ -93,7 +103,7 @@ read block body: env (Type Read Environment), from: start (Integer), scope: scop
         pending = upcoming local names: env, from: next;
         entered = enter block scope: scope, parameters: (header ~ parameters), pending: pending;
         anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
-        state (Block State) = {scope: entered, next: next, items: [], sites: [], provenance: [], locals: []};
+        state (Block State) = {scope: entered, next: next, items: [], sites: [], provenance: (collect: (header ~ parameters), with: {parameter (Block Parameter) | binding source site: parameter, kind: "parameter", role: "parameterDeclaration"}), locals: []};
         block body step: env, state: state, context: {first: start, anchor: anchor, parameters: header ~ parameters}, with: reader
       })
     })}

@@ -4164,17 +4164,17 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const resolve=(context,scope,start=0)=>read(context,{scope,start},'resolvedName');
     const name=value=>({tag:'AstName',value}), host=value=>({tag:'AstHostRef',value});
     const none={tag:'None'}, some=value=>({tag:'Some',value});
-    const ok=(context,spelling,expression,reference,next,start=0)=>({tag:'Ok',value:{name:spelling,expression,reference:{tag:reference},next,anchor:context.tokens[start]}});
+    const ok=(context,spelling,expression,reference,next,start=0)=>({tag:'Ok',value:{name:spelling,expression,reference:{tag:reference},binding:{tag:'None'},next,anchor:context.tokens[start]}});
     const context=env('before total   hours + 1');
     assert.deepEqual(match(context,'total hours',1),some(3));
     assert.deepEqual(match(context,'total',1),some(2));
     for(const spelling of ['total hour','total hours extra','total  hours','total hours +','']) assert.deepEqual(match(context,spelling,1),none,spelling);
     assert.deepEqual(match(env('"total" hours'),'total hours'),none);
     assert.deepEqual(match(context,'total',-1),none);
-    const scope={...empty,locals:['total'],globals:[{name:'total hours',canonical:'Billing / total hours'}],hostValues:['total']};
+    const scope={...empty,locals:[{name:'total',binding:{tag:'None'}}],globals:[{name:'total hours',canonical:'Billing / total hours'}],hostValues:['total']};
     assert.deepEqual(resolve(context,scope,1),ok(context,'total hours',name('Billing / total hours'),'GlobalReference',3,1));
     const exact=env('total hours');
-    const shadow={...scope,locals:['total hours','total']};
+    const shadow={...scope,locals:[{name:'total hours',binding:{tag:'None'}},{name:'total',binding:{tag:'None'}}]};
     assert.deepEqual(resolve(exact,shadow),ok(exact,'total hours',name('total hours'),'LocalReference',2));
     const external=env('external value');
     assert.deepEqual(resolve(external,{...empty,hostValues:['external value']}),ok(external,'external value',host('external value'),'HostReference',2));
@@ -4186,10 +4186,10 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       return plain(parsed.projection.bodies.at(-1).body);
     };
     assert.deepEqual(resolve(exact,{...empty,globals:[{name:'total hours',canonical:'total hours'}]}).value.expression,legacy('total hours = 2; result = total hours;'));
-    assert.deepEqual(resolve(exact,{...empty,locals:['total hours']}).value.expression,legacy('result = {total hours | total hours};').value.body);
+    assert.deepEqual(resolve(exact,{...empty,locals:[{name:'total hours',binding:{tag:'None'}}]}).value.expression,legacy('result = {total hours | total hours};').value.body);
     assert.deepEqual(resolve(external,{...empty,hostValues:['external value']}).value.expression,legacy('result = external value;',{values:['external value'],callables:[],selectors:[]}));
     const longest=env('total hours');
-    assert.deepEqual(resolve(longest,{...empty,locals:['total'],globals:[{name:'total hours',canonical:'total hours'}]}).value.expression,legacy('total hours = 1; result = {total | total hours};').value.body);
+    assert.deepEqual(resolve(longest,{...empty,locals:[{name:'total',binding:{tag:'None'}}],globals:[{name:'total hours',canonical:'total hours'}]}).value.expression,legacy('total hours = 1; result = {total | total hours};').value.body);
     const forwardSource='result = {| future value; future value = 2; future value};';
     const forward=env(forwardSource), start=forward.tokens.findIndex(t=>t.value==='future');
     const forwardErrors=plain(bridge.parseBodies(forwardSource).errors);
@@ -4430,20 +4430,21 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const visible=scope({pending:['first','second']});
     const first=local(ctx,start,visible);
     assert.equal(first.tag,'Ok',JSON.stringify(first));
-    assert.deepEqual(first.value.scope,{...visible,locals:['first']});
+    const tracked=parameter=>({name:parameter.name,binding:{tag:'Some',value:{kind:'local',origin:parameter.origin,annotation:parameter.annotation,typeOrigin:parameter.typeOrigin,nameTokens:parameter.nameTokens}}});
+    assert.deepEqual(first.value.scope,{...visible,locals:[tracked(first.value.binding)]});
     assert.deepEqual(first.value.binding.annotation,{tag:'Some',value:{tag:'CtNumber'}});
     assert.deepEqual(first.value.binding.nameTokens,[ctx.tokens[start]]);
     assert.deepEqual(first.value.anchor,first.value.binding.typeOrigin.value);
     const second=local(ctx,first.value.next,first.value.scope);
     assert.equal(second.tag,'Ok',JSON.stringify(second));
-    assert.deepEqual(second.value.scope,{...visible,locals:['second','first']});
+    assert.deepEqual(second.value.scope,{...visible,locals:[tracked(second.value.binding),tracked(first.value.binding)]});
     assert.deepEqual(second.value.anchor,second.value.binding.origin);
     assert.deepEqual(second.value.initializer.expression,ast('AstName','first'));
     const parsed=bridge.parseBodies(full);
     assert.deepEqual(plain(parsed.errors),[]);
     assert.deepEqual([first.value.expression,second.value.expression],plain(parsed.projection.bodies[0].body).value.body.value.slice(0,2));
     assert.deepEqual(visible.locals,[]);
-    const shadowed=scope({locals:['first'],pending:['first','second']});
+    const shadowed=scope({locals:[{name:'first',binding:{tag:'None'}}],pending:['first','second']});
     for(const [source,visible,prefix] of [
       ['{| x = x; x}',scope({pending:['x']}),''],
       ['{| x = ; x}',scope({pending:['x']}),''],
@@ -4452,7 +4453,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       ['{| x = 1, x}',scope({pending:['x']}),''],
       ['{| __miraHost = 1; 2}',scope({pending:['__miraHost']}),''],
       ['{| x (Unknown) = 1; 2}',scope({pending:['x']}),''],
-      ['{x | x = 1; x}',scope({locals:['x'],pending:['x']}),''],
+      ['{x | x = 1; x}',scope({locals:[{name:'x',binding:{tag:'None'}}],pending:['x']}),''],
       ['{| totalHours = 1; 2}',scope({globals:[{name:'total hours',canonical:'total hours'}],pending:['totalHours']}),'total hours = 2; ']
     ]){
       const full=prefix+'result = '+source+';', ctx=env(full);
@@ -4490,9 +4491,9 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(readBody.parameters[0].annotation,{tag:'Some',value:{tag:'CtNumber'}});
     assert.deepEqual(readBody.locals.map(site=>[site.step,site.binding.name,site.binding.annotation]),[[1,'first',{tag:'Some',value:{tag:'CtNumber'}}],[2,'second',{tag:'None'}]]);
     assert.deepEqual(readBody.locals[0].anchor,readBody.locals[0].binding.typeOrigin.value);
-    const outer=scope({locals:['outside']});
+    const outer=scope({locals:[{name:'outside',binding:{tag:'None'}}]});
     assert.equal(body(env('{| inside = outside; inside}'),0,outer).tag,'Ok');
-    assert.deepEqual(outer.locals,['outside']);
+    assert.deepEqual(outer.locals,[{name:'outside',binding:{tag:'None'}}]);
     for(const source of ['{|}','{| x = 1;}','{| x = x; x}','{| later; later = 1; later}','{| x = 1; x = 2; x}','{| {| child = 1; child}; child}','{| {| later}; later = 1; later}','{x | x = 2; x}','{| 1 2}','{| 1;;}']){
       const full='result = '+source+';', ctx=env(full), start=ctx.tokens.findIndex(t=>t.value==='{');
       const errors=plain(bridge.parseBodies(full).errors);
@@ -4773,9 +4774,9 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(local.failure.parameters[0].annotation,{tag:'Some',value:{tag:'CtText'}});
     assert.equal(local.success.locals[0].binding.name,'first');
     assert.equal(local.failure.locals[0].binding.name,'first');
-    const outer={...scope,locals:['outside']};
+    const outer={...scope,locals:[{name:'outside',binding:{tag:'None'}}]};
     assert.equal(parse(source('then: {n | outside + n}, else: {e | outside}'),outer).actual.tag,'Ok');
-    assert.deepEqual(outer.locals,['outside']);
+    assert.deepEqual(outer.locals,[{name:'outside',binding:{tag:'None'}}]);
     // Preserve the delimiter after the long form for the enclosing reader.
     const extra=parse(source('then: {n | n}, else: {e | 0}, other: 2'));
     assert.equal(extra.actual.tag,'Ok',JSON.stringify(extra.actual));
@@ -4875,10 +4876,10 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const longExtra=parse(source('1','Integer',', then: {n | n}, else: {e | 0}, other: 2'));
     assert.equal(longExtra.actual.tag,'Ok',JSON.stringify(longExtra.actual));
     assert.equal(longExtra.tokens[longExtra.actual.value.read.next].value,',');
-    const outer={...scope,locals:['outside']};
+    const outer={...scope,locals:[{name:'outside',binding:{tag:'None'}}]};
     const visible=parse(source('outside + 1','Integer',', then: {n | outside + n}, else: {e | outside}'),[],'',outer);
     assert.equal(visible.actual.tag,'Ok',JSON.stringify(visible.actual));
-    assert.deepEqual(outer.locals,['outside']);
+    assert.deepEqual(outer.locals,[{name:'outside',binding:{tag:'None'}}]);
     // Type errors precede handler errors; short form requires Result.
     for(const full of [
       source('1','Boolean',', then: 0, else: 0'),
@@ -4926,7 +4927,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     }
     const host={...empty,hostCallables:['probe']};
     assert.deepEqual(parse('probe 2',host).actual.value.expression,legacy('probe 2','',{values:[],callables:['probe'],selectors:[]}));
-    const local={...empty,locals:['_']};
+    const local={...empty,locals:[{name:'_',binding:{tag:'None'}}]};
     assert.deepEqual(parse('(_ + 2)',local).actual.value.expression,legacy('{_ | (_ + 2)}').value.body);
     const offset=parse('result = (1 + 2) * 3;',empty,2);
     assert.equal(offset.actual.tag,'Ok',JSON.stringify(offset.actual));
@@ -5012,7 +5013,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const captured=parse('{x | [double x, record value ~ hours]}',scope);
     assert.equal(captured.actual.tag,'Ok',JSON.stringify(captured.actual));
     assert.deepEqual(captured.actual.value.expression,legacy('{x | [double x, record value ~ hours]}',prefix));
-    const outer={...empty,locals:['outside']};
+    const outer={...empty,locals:[{name:'outside',binding:{tag:'None'}}]};
     const outerBefore=JSON.stringify(outer);
     const closure=parse('{x | {y | outside + x + y}}',outer);
     assert.equal(closure.actual.tag,'Ok',JSON.stringify(closure.actual));
@@ -5102,7 +5103,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const qualifiedRead=parse('add 2 and 3',[qualified]).actual;
     assert.equal(qualifiedRead.tag,'Ok');
     assert.equal(qualifiedRead.value.expression.value.selector,'Math / add:and:');
-    const shadow={...empty,locals:['add']};
+    const shadow={...empty,locals:[{name:'add',binding:{tag:'None'}}]};
     const shadowRead=parse('add 2 and 3',[add],shadow).actual;
     assert.equal(shadowRead.tag,'Ok');
     assert.deepEqual(shadowRead.value.expression,legacy('{add | add 2 and 3}').value.body);
@@ -5148,7 +5149,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(actual.value.expression,legacy(source.slice(9,-1)));
     const provenance=actual.value.provenance;
     assert.deepEqual(provenance.map(s=>[s.role,s.anchor.value]),[
-      ['localReference','x'],['atom','2'],['atom','3'],['atom','4'],['selector','take'],['selector','add']
+      ['parameterDeclaration','x'],['localReference','x'],['atom','2'],['atom','3'],['atom','4'],['selector','take'],['selector','add']
     ]);
     for(const site of provenance){
       assert.ok(site.first>=2 && site.first<site.next && site.next<=actual.value.next);
@@ -5167,9 +5168,9 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(hostSite.role,'hostSelector');
     for(const [text,expected] of [
       ['if (true) then (1 + 2) else 3',['true','1','2','3']],
-      ['match: 1 {some: {x | x}, none: {| 0}}',['1','x','0']],
-      ['validate: (1), as: (Integer), then: {n | n}, else: {e | 0}',['1','n','0']],
-      ['{| local = 1; local}',['1','local']],
+      ['match: 1 {some: {x | x}, none: {| 0}}',['1','x','x','0']],
+      ['validate: (1), as: (Integer), then: {n | n}, else: {e | 0}',['1','n','n','e','0']],
+      ['{| local = 1; local}',['1','local','local']],
       ['(_ + 2)',['_','2']],
       ['take: (+)',['+','take']]
     ]){
@@ -5177,6 +5178,43 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(value.tag,'Ok',JSON.stringify(value));
       assert.deepEqual(value.value.provenance.map(s=>s.anchor.value),expected,text);
     }
+    // C4/C6.13f3: identity is the actual declaration token, not spelling.
+    const lexicalSource='result = {total hours (Number) | saved (Number) = total hours + 1; [{total hours (Integer) | add: total hours, and: saved}, total hours, saved]};';
+    const lexical=parse(lexicalSource,[add,apply,take],empty,2);
+    assert.equal(lexical.actual.tag,'Ok',JSON.stringify(lexical.actual));
+    const lexicalSites=lexical.actual.value.provenance;
+    const declarations=lexicalSites.filter(s=>s.role==='parameterDeclaration'||s.role==='localDeclaration');
+    const uses=lexicalSites.filter(s=>s.role==='localReference');
+    assert.deepEqual(declarations.map(s=>s.binding.value.kind),['parameter','local','parameter']);
+    assert.deepEqual(declarations.map(s=>s.binding.value.annotation.value.tag),['CtNumber','CtNumber','CtInteger']);
+    assert.deepEqual(uses.map(s=>s.binding.value.origin),[declarations[0],declarations[2],declarations[1],declarations[0],declarations[1]].map(s=>s.anchor));
+    for(const s of [...declarations,...uses]){
+      assert.equal(s.binding.tag,'Some');
+      assert.deepEqual(s.binding.value,declarations.find(d=>JSON.stringify(d.anchor)===JSON.stringify(s.binding.value.origin)).binding.value);
+      assert.deepEqual(lexical.tokens.slice(s.first,s.next).map(t=>t.value),s.binding.value.nameTokens.map(t=>t.value));
+    }
+    const explicit=parse('{_ (Number) | (_ + 2)}',[add]).actual.value.provenance;
+    assert.equal(explicit[0].role,'parameterDeclaration');
+    assert.equal(explicit[1].role,'localReference');
+    assert.deepEqual(explicit[0].binding,explicit[1].binding);
+    const bounded=parse('take: ({x (Integer) | if (true) then x else x})',[take]).actual;
+    assert.equal(bounded.tag,'Ok',JSON.stringify(bounded));
+    const trackedSites=bounded.value.provenance.filter(s=>s.binding.tag==='Some');
+    assert.equal(trackedSites.length,3);
+    assert.deepEqual(trackedSites.map(s=>s.binding),[trackedSites[0].binding,trackedSites[0].binding,trackedSites[0].binding]);
+    const externalScope={...empty,locals:[{name:'outside',binding:{tag:'None'}}]};
+    const untracked=parse('outside',[],externalScope).actual.value.provenance[0];
+    assert.equal(untracked.role,'localReference');
+    assert.deepEqual(untracked.binding,{tag:'None'});
+    assert.deepEqual(externalScope.locals,[{name:'outside',binding:{tag:'None'}}]);
+    // Handlers in different alternatives cannot acquire each other's identity.
+    const handlers=parse('validate: (1), as: (Integer), then: {n (Integer) | n}, else: {n (Text) | n}',[]).actual;
+    assert.equal(handlers.tag,'Ok',JSON.stringify(handlers));
+    const handlerSites=handlers.value.provenance.filter(s=>s.binding.tag==='Some');
+    assert.equal(handlerSites.length,4);
+    assert.deepEqual(handlerSites[0].binding,handlerSites[1].binding);
+    assert.deepEqual(handlerSites[2].binding,handlerSites[3].binding);
+    assert.notDeepEqual(handlerSites[0].binding.value.origin,handlerSites[2].binding.value.origin);
     const ambiguous='result = take: x b c: y;';
     const a=entry(['take','c']),b=entry(['take','b c']);
     const errors=plain(bridge.parseBodies(ambiguous,{values:[],callables:[],selectors:[a.candidate.selector,b.candidate.selector]}).errors);

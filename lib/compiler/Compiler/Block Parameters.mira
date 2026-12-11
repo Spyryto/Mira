@@ -3,7 +3,7 @@ module Compiler / Block Parameters;
 interface
 # Scope contains visible source spellings, not canonical module identities.
 # The opening brace is at start; next is immediately after the pipe.
-Block Parameter := {name: Text, generated: Text, annotation: Option (Compiler Type), typeOrigin: Option (Compiler Token), origin: Compiler Token, nameTokens: [Compiler Token]};
+Block Parameter := {name: Text, generated: Text, annotation: Option (Compiler Type), typeOrigin: Option (Compiler Token), origin: Compiler Token, nameTokens: [Compiler Token], start: Integer, nameEnd: Integer};
 Block Parameters Read := {parameters: [Block Parameter], next: Integer};
 read block parameters: from: visible: ;
 # Shared annotated binding header; validation depends on binding kind.
@@ -44,7 +44,7 @@ read block binding: env (Type Read Environment), from: start (Integer), span: sp
     match: (read annotated name: context) {
       err: {issue | Err: issue},
       ok: {binding | Ok: {name: binding ~ name, generated: (mangle source variable: (binding ~ name)), annotation: binding ~ type,
-        typeOrigin: binding ~ typeOrigin, origin: span ~ origin, nameTokens: (parameter slice: env, from: start, until: (span ~ nameEnd))}}
+        typeOrigin: binding ~ typeOrigin, origin: span ~ origin, nameTokens: (parameter slice: env, from: start, until: (span ~ nameEnd)), start: start, nameEnd: span ~ nameEnd}}
     }
   };
 

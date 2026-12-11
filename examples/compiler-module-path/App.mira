@@ -55,7 +55,7 @@ import Compiler / Expression Operators { expression token facts: ; read operator
 import Compiler / Primary Expression { Primary Options; read primary expression: with: ; read literal key: from: diagnostic: ; };
 import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; read expression precedence: from: with: ; };
 import Compiler / Field Application { read field application: from: with: ; };
-import Compiler / Name Resolution { Name Scope; match name words: from: in: ; resolve expression name: from: in: ; };
+import Compiler / Name Resolution { Name Scope; Scope Local; match name words: from: in: ; resolve expression name: from: in: ; };
 import Compiler / Selector Resolution { Selector Candidate; Selector Match; match selector candidate: from: in: ; resolve selector: from: in: ; };
 import Compiler / Selector Application { Selector Target; read selector application: target: with: ; };
 import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
@@ -133,7 +133,7 @@ precedence atom: env (Type Read Environment), from: start (Integer) -> Result (E
 # Transitional test reader: real name resolution, precedence and nested blocks.
 # Other primary forms will be integrated by the full expression parser.
 scoped test primary: env (Type Read Environment), from: start (Integer), scope: scope (Name Scope) -> Result (Expression Read, Parser Diagnostic) =
-  match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {name | name == "_"}), allowPlaceholder: false}) {
+  match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {entry (Scope Local) | (entry ~ name) == "_"}), allowPlaceholder: false}) {
     err: {issue | Err: issue},
     ok: {primary | match: primary {
       primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: []}},

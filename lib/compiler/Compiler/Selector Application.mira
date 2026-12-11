@@ -24,7 +24,7 @@ implementation
 import Compiler / Expression { AstCall: ; AstSection: ; AstHostCall: ; AstHostSection: ; AstPlaceholder; };
 import Compiler / Type Expression { type index: ; };
 import Compiler / Expression Precedence { append provenance: to: ; };
-import Data / Outcome { Ok: ; Err: ; };
+import Data / Outcome { Ok: ; Err: ; None; };
 
 Selector Arguments Read := {arguments: [Compiler Expression], holes: Integer, sites: [Expression Operator Site], provenance: [Expression Source Site]};
 
@@ -35,7 +35,7 @@ complete selector hole: tokens ([Compiler Token]) -> Boolean =
 read selector argument: argument (Selector Argument Slice), state: state (Selector Arguments Read), with: reader (Selector Detailed Reader) -> Result (Selector Arguments Read, Parser Diagnostic) =
   if (complete selector hole: (argument ~ tokens))
   then (Ok: (update: state, with: {arguments: (append: AstPlaceholder, to: (state ~ arguments)), holes: (type index: (state ~ holes)),
-    provenance: (fold: (argument ~ tokens), with: {acc ([Expression Source Site]), token (Compiler Token) | append: {role: "placeholder", anchor: token, first: argument ~ start, next: (type index: (argument ~ start)), labels: []}, to: acc}, from: (state ~ provenance))}))
+    provenance: (fold: (argument ~ tokens), with: {acc ([Expression Source Site]), token (Compiler Token) | append: {role: "placeholder", anchor: token, first: argument ~ start, next: (type index: (argument ~ start)), labels: [], binding: None}, to: acc}, from: (state ~ provenance))}))
   else (match: (argument >> reader) {
     err: {issue | Err: issue},
     ok: {item | Ok: (update: state, with: {arguments: (append: (item ~ expression), to: (state ~ arguments)),

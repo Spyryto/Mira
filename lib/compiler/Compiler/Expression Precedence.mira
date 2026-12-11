@@ -5,7 +5,7 @@ interface
 # All offsets refer to the same token slice; next is exclusive.
 # Operator sites are in construction order, not resolved AST paths.
 Expression Operator Site := {anchor: Compiler Token, first: Integer, next: Integer};
-Expression Source Site := {role: Text, anchor: Compiler Token, first: Integer, next: Integer, labels: [Compiler Token]};
+Expression Source Site := {role: Text, anchor: Compiler Token, first: Integer, next: Integer, labels: [Compiler Token], binding: Option (Lexical Declaration)};
 Expression Read := {expression: Compiler Expression, next: Integer, operators: [Expression Operator Site], provenance: [Expression Source Site]};
 Expression Operand Reader := (Integer) -> Result (Expression Read, Parser Diagnostic);
 read expression precedence: from: with: ;
@@ -18,7 +18,8 @@ import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
-import Data / Outcome { Result; };
+import Data / Outcome { Result; Option; };
+import Compiler / Name Resolution { Lexical Declaration; };
 
 implementation
 import Compiler / Expression { AstBinary: ; AstApply: ; AstApplyNullary: ; AstConditional: ; AstBoolean: ; };
