@@ -3868,6 +3868,68 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(synthesize(qualified).map(d=>d.header.name),['Left','Right:']);
     assert.equal(synthesize(qualified)[0].header.result.value.value.name,'Domain / Choice');
   }
+  // C4/C6.11g: sequential declaration integration and error precedence.
+  {
+    const none={tag:'None'}, some=value=>({tag:'Some',value});
+    const options={identity:{modulePath:none,overrides:[]},keyPrefix:'local'};
+    const unit=(source,opts=options,types=[],aliases=[])=>{
+      const tokens=tokensOf(source);
+      return read({tokens,fallback:tokens[0],types,aliases},opts,'compilationUnit');
+    };
+    const source='Count := Number; Box :: {value: Count}; Choice :: Left (Count) | Right; double: :: (Count) -> Count; double: x = x + x; result (Box) = {value: 1}; log result;';
+    const parsed=unit(source);
+    assert.equal(parsed.tag,'Ok',JSON.stringify(parsed));
+    const {context,definitions,signatures,sumMaps}=parsed.value;
+    assert.deepEqual(context.aliases,[{name:'Count',arity:0,body:cn}]);
+    assert.deepEqual(context.types.map(t=>t.name),['Box','Choice']);
+    assert.deepEqual(definitions.map(d=>d.header.tag==='Some'?d.header.value.name:'<expression>'),['Left:','Right','double:','result','<expression>']);
+    assert.deepEqual(definitions.map(d=>d.body.tag),['UnitSynthesized','UnitSynthesized','UnitTokens','UnitTokens','UnitTokens']);
+    assert.equal(sumMaps[0].key,'local:Choice');
+    assert.deepEqual(definitions[2].header.value.parameters[0].annotation,some(cn));
+    assert.deepEqual(definitions[2].header.value.result,some(cn));
+    assert.equal(definitions[2].header.value.publicSignature,false);
+    assert.equal(signatures.length,1);
+    const legacy=bridge.parseBodies(source);
+    assert.deepEqual(plain(legacy.errors),[],source);
+    const projection=plain(legacy.projection);
+    assert.deepEqual(definitions.map(d=>d.header.tag==='Some'?d.header.value.name:'<expression>'),projection.bodies.map(d=>d.name));
+    for(let i=2;i<4;i++){
+      const header=definitions[i].header.value, expected=projection.declarationAnnotations[i];
+      assert.deepEqual(header.parameters.map(p=>p.annotation.tag==='Some'?[p.annotation.value]:[]),expected.parameterTypes);
+      assert.deepEqual(header.result.tag==='Some'?[header.result.value]:[],expected.resultType);
+    }
+    const empty=unit(';;;');
+    assert.equal(empty.tag,'Ok');
+    assert.deepEqual(empty.value.definitions,[]);
+    const ext=unit('native: x (Number) -> Number = extern {JS expression: "x", PHP body: "return $x;"};');
+    assert.equal(ext.tag,'Ok',JSON.stringify(ext));
+    assert.deepEqual(ext.value.definitions[0].body.value.js,some({code:'x',expression:true}));
+    for(const bad of [
+      'Count := Missing; second = (2;',
+      'Count := Number; Count :: Unknown;',
+      'f: :: (Number) -> Number; f: :: (Number) -> Number; later = (1;',
+      'f: :: (Number) -> Number; later = (1;',
+      'f: :: (Number) -> Number;',
+      'f: :: (Number) -> Number; f: x = x; f: y = y;',
+      'f: :: (Number) -> Number; f: x (Text) -> Number = 1;',
+      'Choice :: Left (Number) | Right; Left: :: (Number) -> Choice;',
+      'f: :: (Number) -> Number; f: x (Number) -> Number = extern {JS expression: "x"};',
+      'result (Later) = 1; Later := Number;',
+      'result = 1; second = (2;'
+    ]){
+      const compiled=bridge.compile(bad,'js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,bad);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(unit(bad),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},bad);
+    }
+    const imported=[{name:'Imported',type:cn}];
+    const seeded=unit('Local :: Imported; result (Local) = 1;',options,imported);
+    assert.equal(seeded.tag,'Ok');
+    assert.deepEqual(seeded.value.context.types[0],imported[0]);
+    const qualified=unit('Choice :: Left | Right; Other :: First | Second;',{...options,identity:{modulePath:some('Domain'),overrides:[]}});
+    assert.equal(qualified.tag,'Ok');
+    assert.deepEqual(qualified.value.sumMaps.map(m=>[m.key,m.name]),[['local:Choice','Domain / Choice'],['local:Other','Domain / Other']]);
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
