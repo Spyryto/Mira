@@ -14,6 +14,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Type { CtText; CtSum: ; };
 import Compiler / Type Name { find declared type: in: ; };
+import Compiler / Type Expression { type index: ; };
 import Compiler / Type Templates { apply type template: arguments: ; };
 import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
 
@@ -48,7 +49,7 @@ validation slot at: index (Integer), in: arguments ([Compiler Type]) -> Option (
   () >> {|
     zero (Integer) = 0;
     state = fold: arguments, with: {acc (Validation Slot Scan), argument (Compiler Type) |
-      {position: (acc ~ position) + 1,
+      {position: (type index: (acc ~ position)),
         slot: (if ((acc ~ position) == index) then (validation variable slot: argument) else (acc ~ slot))}
     }, from: {position: zero, slot: None};
     state ~ slot
@@ -151,4 +152,4 @@ specialize validation result: required (Compiler Type), in: env (Type Read Envir
       none: {| Err: issue},
       some: {template | instantiate validation result: template, required: required, key: key, issue: issue}
     }
-   };
+  };
