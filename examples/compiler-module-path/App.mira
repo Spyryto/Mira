@@ -48,7 +48,8 @@ import Compiler / Declaration Classification { Type Declaration Parts; classify 
 import Compiler / Type Alias Declaration { read type alias declaration: in: ; };
 import Compiler / Nominal Type Declaration { read nominal type declaration: in: with: ; };
 import Compiler / Type Identity { Type Identity Context; };
-import Compiler / Sum Type Declaration { Sum Declaration Options; read sum type declaration: in: with: ; };
+import Compiler / Sum Type Declaration { Sum Declaration Options; Sum Declaration Read; read sum type declaration: in: with: ; };
+import Compiler / Sum Constructors { synthesize sum constructors: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -141,4 +142,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   classifiedSegment: {tokens ([Compiler Token]) | classify declaration segment: tokens},
   registeredAlias: {parts (Type Declaration Parts), env (Type Read Environment) | read type alias declaration: parts, in: env},
   registeredNominal: {parts (Type Declaration Parts), options ({env: Type Read Environment, identity: Type Identity Context, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read nominal type declaration: parts, in: (options ~ env), with: {identity: options ~ identity, resolver: (snapshot grammar resolver: (options ~ prefix))}},
-  registeredSum: {parts (Type Declaration Parts), options ({env: Type Read Environment, settings: Sum Declaration Options}) | read sum type declaration: parts, in: (options ~ env), with: (options ~ settings)}};
+  registeredSum: {parts (Type Declaration Parts), options ({env: Type Read Environment, settings: Sum Declaration Options}) | read sum type declaration: parts, in: (options ~ env), with: (options ~ settings)},
+  sumConstructors: {declaration (Sum Declaration Read) | synthesize sum constructors: declaration}};

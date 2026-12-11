@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment','sumConstructors'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3804,6 +3804,69 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     }
     assert.equal(register('Tree :: First | Second',context).value.message,'Duplicate or reserved type Tree');
     assert.deepEqual(env.types,[]);
+  }
+  // C4/C6.11f: constructor synthesis preserves logical Variant bodies,
+  // annotation origins and the separate native scalar expression.
+  {
+    const none={tag:'None'}, some=value=>({tag:'Some',value});
+    const env={tokens:[],fallback:tokensOf('origin')[0],types:[],aliases:[]};
+    const settings={identity:{modulePath:none,overrides:[]},key:'sum'};
+    const register=(source,opts=settings)=>{
+      const classified=read(tokensOf(source).slice(0,-1),0,'classifiedSegment');
+      assert.equal(classified.value.tag,'SumSegment',source);
+      const registered=read(classified.value.value,{env,settings:opts},'registeredSum');
+      assert.equal(registered.tag,'Ok',JSON.stringify(registered));
+      return registered.value;
+    };
+    const synthesize=declaration=>read(declaration,0,'sumConstructors');
+    const anchorOf=({line,column,endLine,endColumn})=>({line,column,endLine,endColumn});
+    // Projection canonicalizes maps; source alternative order stays intact.
+    const normalize=value=>Array.isArray(value)?value.map(normalize):value&&typeof value==='object'
+      ?Object.fromEntries(Object.entries(value).map(([key,item])=>[
+        key, key==='nullary'?item.slice().sort():key==='payloads'?item.slice().sort((a,b)=>a.tag.localeCompare(b.tag)).map(normalize):normalize(item)
+      ])):value;
+    for(const source of [
+      'Choice :: Right | Left',
+      'Option (T) :: Some (T) | None',
+      'Tree (T) :: Leaf (T) | Branch ([Tree (T)]) | Empty',
+      'Reply :: Error Message (Text) | No Reply'
+    ]){
+      const legacy=bridge.parseBodies(source+';');
+      assert.deepEqual(plain(legacy.errors),[],source);
+      const projection=plain(legacy.projection);
+      const registered=register(source,{...settings,key:projection.sumMaps[0].key});
+      const actual=synthesize(registered);
+      const sum=registered.entry.type;
+      assert.equal(actual.length,registered.alternatives.length);
+      assert.deepEqual(projection.bodies.map(d=>d.name),actual.map(d=>d.header.name),source);
+      for(let i=0;i<actual.length;i++){
+        const d=actual[i], alt=registered.alternatives[i], origin=alt.origin;
+        const unary=alt.payload.tag==='Some';
+        assert.deepEqual(d,{
+          header:{name:alt.tag+(unary?':':''),origin,parameters:unary?[{name:'payload',origin,annotation:alt.payload}]:[],
+            typeParameters:[],result:some(sum),resultOrigin:some(origin),publicSignature:false},
+          labels:unary?[alt.tag]:[],
+          body:unary?{tag:'AstVariant',value:{sum,tag:alt.tag,payload:{tag:'AstName',value:'payload'}}}:{tag:'AstVariantNullary',value:{sum,tag:alt.tag}},
+          scalar:none
+        },source);
+        assert.deepEqual(normalize({name:d.header.name,kind:unary?'Function':'Value',labels:d.labels,parameters:d.header.parameters.map(p=>p.name),origin:anchorOf(origin),body:d.body}),normalize(projection.bodies[i]),source);
+        assert.deepEqual(normalize({bodyIndex:i,typeParameters:[],parameterTypes:unary?[[alt.payload.value]]:[],resultType:[sum],resultAnchor:[anchorOf(origin)],parameterAnchors:unary?[anchorOf(origin)]:[],publicSignature:false}),normalize(projection.declarationAnnotations[i]),source);
+      }
+    }
+    const encoded=register('Native :: A = "yes" | B = -1 | C (Boolean) = _');
+    const before=JSON.stringify(encoded);
+    const constructors=synthesize(encoded);
+    assert.deepEqual(constructors.map(d=>d.scalar),[
+      some({tag:'AstText',value:'yes'}),some({tag:'AstNumeric',value:'-1'}),some({tag:'AstName',value:'payload'})
+    ]);
+    assert.deepEqual(constructors.map(d=>d.body.tag),['AstVariantNullary','AstVariantNullary','AstVariant']);
+    assert.ok(constructors.every(d=>JSON.stringify(d.header.result)===JSON.stringify(some(encoded.entry.type))));
+    assert.equal(JSON.stringify(encoded),before);
+    const zero=register('Switch :: Off = -0 | On = 1');
+    assert.deepEqual(synthesize(zero).map(d=>d.scalar),[some({tag:'AstNumeric',value:'0'}),some({tag:'AstNumeric',value:'1'})]);
+    const qualified=register('Choice :: Left | Right (Number)',{...settings,identity:{modulePath:some('Domain'),overrides:[]}});
+    assert.deepEqual(synthesize(qualified).map(d=>d.header.name),['Left','Right:']);
+    assert.equal(synthesize(qualified)[0].header.result.value.value.name,'Domain / Choice');
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
