@@ -3749,6 +3749,62 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(register(grammar,env,moduleIds,prefix).value.message,'Grammar refinement requires a flat nominal declaration');
     assert.equal(register('Digits (T) :: Text where matches: _, grammar: digits',env,identity,prefix).value.message,'Grammar refinement requires a flat nominal declaration');
   }
+  // C4/C6.11e: finite recursive references, alternative provenance,
+  // and native encoding metadata (constructor synthesis is separate).
+  {
+    const none={tag:'None'}, some=value=>({tag:'Some',value});
+    const env={tokens:[],fallback:tokensOf('origin')[0],types:[],aliases:[]};
+    const settings={identity:{modulePath:none,overrides:[]},key:'tree'};
+    const register=(source,context=env,opts=settings)=>{
+      const result=read(tokensOf(source).slice(0,-1),0,'classifiedSegment');
+      assert.equal(result.value.tag,'SumSegment',source);
+      return read(result.value.value,{env:context,settings:opts},'registeredSum');
+    };
+    const source='Tree (T) :: Leaf (T) | Branch ([Tree (T)]) | Empty';
+    const result=register(source);
+    assert.equal(result.tag,'Ok',JSON.stringify(result));
+    const {entry,context,registry,alternatives}=result.value;
+    const payloads=[{tag:'Leaf',type:cv(-1)},{tag:'Branch',type:cl(cr([cv(-1)]))}];
+    assert.deepEqual(registry,{key:'tree',name:'Tree',nullary:['Empty'],payloads});
+    assert.deepEqual(entry,{name:'Tree',type:{tag:'CtSum',value:{name:'Tree',declaration:'tree',arguments:[cv(-1)],nullary:['Empty'],payloads}}});
+    assert.deepEqual(context,{...env,types:[entry]});
+    assert.deepEqual(alternatives.map(a=>[a.tag,a.payload,a.encoding]),[['Leaf',some(cv(-1)),none],['Branch',some(cl(cr([cv(-1)]))),none],['Empty',none,none]]);
+    const tokens=tokensOf(source);
+    assert.deepEqual(alternatives.map(a=>a.origin),['Leaf','Branch','Empty'].map(tag=>tokens.find(t=>t.value===tag)));
+    const legacy=bridge.parseBodies(source+'; result = Leaf: 1;');
+    assert.deepEqual(plain(legacy.errors),[]);
+    const map=plain(legacy.projection).sumMaps[0];
+    const expected=JSON.parse(JSON.stringify(registry).replaceAll('"tree"',JSON.stringify(map.key)));
+    assert.deepEqual({...expected,payloads:expected.payloads.sort((a,b)=>a.tag.localeCompare(b.tag))},map);
+    const encoded=register('Native :: A = "yes" | B = -1 | C (Boolean) = _');
+    assert.equal(encoded.tag,'Ok',JSON.stringify(encoded));
+    assert.deepEqual(encoded.value.alternatives.map(a=>a.encoding),[some({tag:'NativeText',value:'yes'}),some({tag:'NativeInteger',value:'-1'}),some({tag:'NativePayload',value:'boolean'})]);
+    assert.deepEqual(register('One :: | Only').value.registry.nullary,['Only']);
+    for(const declaration of [
+      'Bad :: Left |','Bad :: | | Right','Bad :: lower | Right',
+      'Bad :: Left | Left','Bad :: Left (Unknown) | Right',
+      'Bad (T) :: Left (Bad (Text)) | Right',
+      'Bad (T) :: Left = 1 | Right = 2',
+      'Bad :: Left = _ | Right = 2',
+      'Bad :: Left ([Number]) = _ | Right = 2',
+      'Bad :: Left (Number) = 1 | Right = 2',
+      'Bad :: Left = 9007199254740992 | Right = 2',
+      'Bad :: Left = 1.5 | Right = 2',
+      'Bad :: Left = 1 - | Right = 2',
+      'Bad :: Left = -0 | Right = 0',
+      'Bad :: Left = "x" | Right = "x"',
+      'Bad :: Left (Number) = _ | Right (Integer) = _',
+      'Bad :: Left = 1 | Right',
+      'Bad :: Left (Number) = _ | Right = 2'
+    ]){
+      const compiled=bridge.compile(declaration+';','js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,declaration);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(register(declaration),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},declaration);
+    }
+    assert.equal(register('Tree :: First | Second',context).value.message,'Duplicate or reserved type Tree');
+    assert.deepEqual(env.types,[]);
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
