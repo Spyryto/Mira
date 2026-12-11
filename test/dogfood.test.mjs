@@ -5652,8 +5652,8 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       return read(unit.value,{keyPrefix,host,priorMaps},'compilationBodies');
     };
     const source='Count := Number; Result (T, E) :: Ok (T) | Err (E); '+
-      'double: :: (Count) -> Count; double: x = x + x; '+
-      'identity (T): value (T) -> T = {| saved (T) = value; saved}; '+
+      'double: :: (Count) -> Count; double: x = {| saved (Count) = x + x; saved}; '+
+      'identity (T): value (T) -> T = {| saved = value; saved}; '+
       'first = double: later; later = 2; '+
       'check: n (Integer) = validate: (n), as: (Integer); '+
       'other = validate: (2), as: (Number);';
@@ -5717,8 +5717,20 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       }
     }
     const identity=bodies.find(b=>b.definition.header.value.name==='identity:');
-    assert.deepEqual(identity.read.value.provenance.find(s=>s.role==='localDeclaration').binding.value.annotation,
+    assert.deepEqual(identity.read.value.provenance.find(s=>s.role==='localReference').binding.value.annotation,
       {tag:'Some',value:{tag:'CtVariable',value:-1}});
+    // Deliberate, separately tested candidate behavior: Compiler.hx passes
+    // module-level types to ExpressionParser, not the header generic scope.
+    // The Mira reader binds header type parameters in its body environment.
+    // Do not count this case as bootstrap parity or weaken the reference.
+    const genericLocal='identity (T): value (T) -> T = {| saved (T) = value; saved};';
+    const extended=run(genericLocal);
+    assert.equal(extended.tag,'Ok',JSON.stringify(extended));
+    assert.deepEqual(extended.value.bodies[0].read.value.provenance.find(s=>s.role==='localDeclaration').binding.value.annotation,
+      {tag:'Some',value:{tag:'CtVariable',value:-1}});
+    const genericToken=tokensOf(genericLocal).filter(t=>t.value==='T').at(-1);
+    assert.deepEqual(plain(bridge.parseBodies(genericLocal).errors),
+      [{code:'source_error',message:'Unknown annotation type T',locations:[anchor(genericToken)]}]);
     // Same exact source positions in independent units are not identities.
     const other=run(source,'unit-b',sumMaps);
     assert.equal(other.tag,'Ok',JSON.stringify(other));
