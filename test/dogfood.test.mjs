@@ -5680,7 +5680,12 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const normalize=node=>{
         if(node.tag!=='AstValidateResult')return node;
         const result=node.value.result;
-        return {...node,value:{...node.value,result:{...result,value:{...result.value,declaration:'instance'}}}};
+        // TypeProjection.hx enumerates sum tags alphabetically; the Mira
+        // declaration reader preserves source order. Only canonicalize
+        // these named alternatives and the context-local instance key.
+        const payloads=result.value.payloads.slice().sort((a,b)=>a.tag.localeCompare(b.tag));
+        const nullary=result.value.nullary.slice().sort();
+        return {...node,value:{...node.value,result:{...result,value:{...result.value,declaration:'instance',payloads,nullary}}}};
       };
       assert.deepEqual(normalize(item.expression),normalize(ref.body),header.name);
       assert.deepEqual(header.typeParameters,annotation.typeParameters);
