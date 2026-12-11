@@ -4949,7 +4949,59 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(embedded.actual,{tag:'Err',value:{code:'source_error',
       message:"Placeholder '_' requires an operator section",
       locations:[{line:delimiter.line,column:delimiter.column,endLine:delimiter.endLine,endColumn:delimiter.endColumn}]}});
-    for(const source of ['[1]','{x: 1}','{x | x}']) assert.equal(parse(source).actual.value.code,'unsupported_expression');
+    assert.equal(parse('{x | x}').actual.value.code,'unsupported_expression');
+    // C4/C6.13b: aggregates recurse into the real expression parser.
+    for(const source of [
+      '[]','{}','[1]','{x: 1}',
+      '[1 + 2 * 3, (4 + 5), NOT false]',
+      '[{hours: 2, rate: 30}, {hours: 1 + 0.5, rate: 25}]',
+      '{items: [1, {nested: [2, 3]}], "tax rate": 3}',
+      '{long key: 1, "AND": false, "": []}',
+      '{z: 1, a: 2}',
+      '({hours: 2} ~ hours) + 1',
+      '{a: {b: 2}} ~ a ~ b',
+      '[(_ + 2), (_ ~ hours)]',
+      '[[[]], {empty: {}}]'
+    ]){
+      const {tokens,actual}=parse(source);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source),source);
+      assert.equal(actual.value.next,tokens.length-1,source);
+    }
+    for(const source of [
+      '[double 2, record value ~ hours]',
+      '{total: double (1 + 2), rates: [record value ~ hours]}',
+      'double [{hours: 2}]'
+    ]){
+      const {tokens,actual}=parse(source,scope);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source,prefix),source);
+      assert.equal(actual.value.next,tokens.length-1,source);
+    }
+    const nested=parse('result = [{hours: 1 + 2}, 3];',empty,2);
+    assert.equal(nested.actual.tag,'Ok',JSON.stringify(nested.actual));
+    const sites=nested.actual.value.operators;
+    assert.deepEqual(sites.map(s=>s.anchor.value),['+','{','[']);
+    assert.equal(nested.tokens[nested.actual.value.next].value,';');
+    assert.deepEqual(sites.at(-1),{anchor:nested.tokens[2],first:2,next:nested.actual.value.next});
+    assert.equal(sites[1].first,3);
+    assert.equal(nested.tokens[sites[1].next].value,',');
+    // A block is not a record, including inside an aggregate.
+    for(const source of ['{| 1}','{x (Number) | x}','[{x | x}]','{callback: {| 1}}'])
+      assert.equal(parse(source).actual.value.code,'unsupported_expression',source);
+    for(const source of [
+      '[1,]','[1 2]','{x: 1,}','{x 1}','{2: 1}',
+      '{x: 1, x: 2}','{long key: 1, "long key": 2}',
+      '{x: 1 y: 2}','{x: +}','[1, +]',
+      '[{x: 1, x: 2}]','{items: [1,]}','[missing]','{x: (_)}'
+    ]){
+      const full='result = '+source+';',errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      const body=tokensOf(full).slice(2,-2),last=body.at(-1);
+      const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
+      assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
+        {start:0,scope:empty,allowPlaceholder:false},'expressionParser'),{tag:'Err',value:errors[0]},source);
+    }
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

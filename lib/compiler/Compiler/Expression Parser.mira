@@ -1,9 +1,9 @@
 module Compiler / Expression Parser;
 
 interface
-# Initial recursive composition: atoms, names, grouping, fields,
+# Recursive composition: atoms, names, grouping, fields, aggregates,
 # unary application and precedence. All cursors share the original slice.
-# Aggregate/selector/control dispatch and nested metadata follow separately.
+# Block/selector/control dispatch and nested metadata follow separately.
 Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean};
 read expression: with: ;
 import Compiler / Name Resolution { Name Scope; };
@@ -17,6 +17,8 @@ import Compiler / Primary Expression { read primary expression: with: ; };
 import Compiler / Name Resolution { resolve expression name: from: in: ; };
 import Compiler / Expression Precedence { read expression precedence: from: with: ; };
 import Compiler / Field Application { read field application: from: with: ; };
+import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
+import Compiler / Block Syntax { block starts: from: ; };
 import Compiler / Expression Operators { section expression: at: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Data / Outcome { Ok: ; Err: ; };
@@ -38,7 +40,7 @@ read expression group: env (Type Read Environment), with: options (Expression Pa
       })}
   };
 
-deferred expression (Parser Diagnostic) = {code: "unsupported_expression", message: "Aggregate and block dispatch is not integrated yet", locations: []};
+deferred expression (Parser Diagnostic) = {code: "unsupported_expression", message: "Block dispatch is not integrated yet", locations: []};
 
 read parser primary: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
   () >> {|
@@ -53,8 +55,12 @@ read parser primary: env (Type Read Environment), with: options (Expression Pars
           ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: []}}
         }},
         primaryGroup: {| read expression group: env, with: options},
-        primarySequence: {| Err: deferred expression},
-        primaryBrace: {| Err: deferred expression}
+        primarySequence: {| read sequence expression: env, from: start, with: {index (Integer) |
+          read expression: env, with: (update: options, with: {start: index})}},
+        primaryBrace: {| if (block starts: env, from: start)
+          then (Err: deferred expression)
+          else (read record expression: env, from: start, with: {index (Integer) |
+            read expression: env, with: (update: options, with: {start: index})})}
       }}
     }
   };
