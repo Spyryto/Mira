@@ -46,6 +46,8 @@ import Compiler / Declaration Parser { read declaration: ; };
 import Compiler / Compilation Segments { scan compilation segments: ; };
 import Compiler / Declaration Classification { Type Declaration Parts; classify declaration segment: ; };
 import Compiler / Type Alias Declaration { read type alias declaration: in: ; };
+import Compiler / Nominal Type Declaration { read nominal type declaration: in: with: ; };
+import Compiler / Type Identity { Type Identity Context; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -136,4 +138,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   parsedDeclaration: {env (Type Read Environment) | read declaration: env},
   compilationSegments: {tokens ([Compiler Token]) | scan compilation segments: tokens},
   classifiedSegment: {tokens ([Compiler Token]) | classify declaration segment: tokens},
-  registeredAlias: {parts (Type Declaration Parts), env (Type Read Environment) | read type alias declaration: parts, in: env}};
+  registeredAlias: {parts (Type Declaration Parts), env (Type Read Environment) | read type alias declaration: parts, in: env},
+  registeredNominal: {parts (Type Declaration Parts), options ({env: Type Read Environment, identity: Type Identity Context, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read nominal type declaration: parts, in: (options ~ env), with: {identity: options ~ identity, resolver: (snapshot grammar resolver: (options ~ prefix))}}};

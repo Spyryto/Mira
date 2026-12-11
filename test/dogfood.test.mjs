@@ -3665,6 +3665,90 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(register('Items (Existing) := Text',named).value.message,'Invalid or duplicate type parameter Existing');
     assert.equal(register('Items (Count) := Text',context).value.message,'Invalid or duplicate type parameter Count');
   }
+  // C4/C6.11d: nominal identities, local templates and optional flat
+  // grammar resolution, without mutating the caller's environment.
+  {
+    const none={tag:'None'}, some=value=>({tag:'Some',value}), ok=value=>({tag:'Ok',value});
+    const named=(name,base)=>({tag:'CtNamed',value:{name,base}});
+    const generic=(name,base,args)=>({tag:'CtParametricNamed',value:{name,base,arguments:args}});
+    const env={tokens:[],fallback:tokensOf('origin')[0],types:[],aliases:[]};
+    const identity={modulePath:none,overrides:[]};
+    const parts=source=>{
+      const result=read(tokensOf(source).slice(0,-1),0,'classifiedSegment');
+      assert.equal(result.value.tag,'NominalSegment',source);
+      return result.value.value;
+    };
+    const register=(source,context=env,ids=identity,prefix=none)=>read(parts(source),{env:context,identity:ids,prefix},'registeredNominal');
+    let context=env;
+    const cases=[
+      ['Count :: Number','Count',named('Count',cn)],
+      ['Other Count :: Number','Other Count',named('Other Count',cn)],
+      ['Person :: {name: Text}','Person',named('Person',cc([pair('name',ct)]))],
+      ['Box (T) :: {value: T}','Box',generic('Box',cc([pair('value',cv(-1))]),[cv(-1)])],
+      ['Items (T) :: [T]','Items',generic('Items',cl(cv(-1)),[cv(-1)])],
+      ['Pair (A, B) :: {left: A, right?: B}','Pair',generic('Pair',{tag:'CtOptionalRecord',value:{required:[pair('left',cv(-1))],optional:[pair('right',cv(-2))]}},[cv(-1),cv(-2)])],
+      ['Derived :: Count','Derived',named('Derived',named('Count',cn))]
+    ];
+    for(const [source,name,type] of cases){
+      const entry={name,type}, next={...context,types:[...context.types,entry]};
+      const before=JSON.stringify(context);
+      assert.deepEqual(register(source,context),ok({entry,context:next}),source);
+      assert.equal(JSON.stringify(context),before);
+      context=next;
+    }
+    const annotate=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return read({...context,tokens,fallback:tokens[0]},{allowProjection:true,prefix:none},'typeAnnotation');
+    };
+    assert.deepEqual(annotate('Box (Text)'),ok(generic('Box',cc([pair('value',ct)]),[ct])));
+    assert.equal(annotate('T').tag,'Err');
+    assert.notDeepEqual(annotate('Count'),annotate('Other Count'));
+    const moduleIds={modulePath:some('Domain / Data'),overrides:[]};
+    assert.deepEqual(register('Count :: Number',env,moduleIds).value.entry,{name:'Count',type:named('Domain / Data / Count',cn)});
+    const overridden={...moduleIds,overrides:[{name:'Count',identity:'Public / Count'}]};
+    assert.deepEqual(register('Count :: Number',env,overridden).value.entry,{name:'Count',type:named('Public / Count',cn)});
+    const source=cases.map(([text])=>text+';').join(' ')+' result (Box (Text)) = {value: "x"};';
+    const parsed=bridge.parseBodies(source);
+    assert.deepEqual(plain(parsed.errors),[],source);
+    const unit=plain(parsed.projection);
+    const index=unit.bodies.findIndex(body=>body.name==='result');
+    assert.ok(index>=0);
+    assert.deepEqual(unit.declarationAnnotations.find(d=>d.bodyIndex===index).resultType,[generic('Box',cc([pair('value',ct)]),[ct])]);
+    for(const declaration of [
+      'Number :: Unknown','Self :: Self','Box (T) :: T',
+      'Box (T) :: Number','Box (T) :: (T) -> T',
+      'Box (T) :: [T] where (length of: _) > 0',
+      'Box (T, T) :: [T]','Box (T) :: Text where matches: _, grammar: digits',
+      'Projected :: ~ Number','Forward :: Later'
+    ]){
+      const compiled=bridge.compile(declaration+';','js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,declaration);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(register(declaration),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},declaration);
+    }
+    assert.equal(register('Count :: Unknown',context).value.message,'Duplicate or reserved type Count');
+    const aliased={...env,aliases:[{name:'List Alias',arity:1,body:cl(cv(-1))}]};
+    assert.deepEqual(register('Items (T) :: List Alias (T)',aliased).value.entry.type,generic('Items',cl(cv(-1)),[cv(-1)]));
+    assert.equal(register('List Alias :: Number',aliased).value.message,'Duplicate or reserved type List Alias');
+    const grammarDefinition='digit = character in: "0123456789"; digits = one or more of: digit;';
+    const preceding=bridge.grammarSource()+'\n'+grammarDefinition;
+    const grammarParsed=bridge.parseBodies(preceding);
+    assert.deepEqual(plain(grammarParsed.errors),[]);
+    const checked=bridge.check(preceding);
+    assert.equal(checked.ok,true,checked.message);
+    const prefix=some(ok({declarations:plain(grammarParsed.projection.bodies).map(d=>({name:d.name,kind:d.kind,parameters:d.parameters,body:d.body,scalar:none,origin:[d.origin]})),types:JSON.parse(checked.output).map(d=>({name:d.name,type:d.type}))}));
+    const grammar='Digits :: Text where matches: _, grammar: digits';
+    const result=register(grammar,env,identity,prefix);
+    assert.equal(result.tag,'Ok',JSON.stringify(result));
+    const legacy=bridge.ast(preceding+' '+grammar+'; result = validate: ("123"), as: (Digits), then: {n | n}, else: {e | ""};');
+    assert.equal(legacy.ok,true,legacy.message);
+    const table=JSON.parse(legacy.output).definitions.find(b=>b.name==='result').body.grammar;
+    const report=bridge.grammarAnalyze(grammarDefinition,'digits','123');
+    assert.equal(report.ok,true,report.message);
+    assert.deepEqual(result.value.entry.type,named('Digits',{tag:'CtGrammarRefined',value:{name:'digits',machine:{...table,nfaStates:JSON.parse(report.output).nfaStates}}}));
+    assert.equal(register(grammar,env,moduleIds,prefix).value.message,'Grammar refinement requires a flat nominal declaration');
+    assert.equal(register('Digits (T) :: Text where matches: _, grammar: digits',env,identity,prefix).value.message,'Grammar refinement requires a flat nominal declaration');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
