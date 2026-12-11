@@ -3986,6 +3986,67 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(read(hole,0,'potentialCallable'),false);
     assert.deepEqual(read(block(Array.from({length:12},(_,i)=>'p'+i),number('1')),{arity:1,token:at},'pipelineIssue'),some(issue('Pipeline needs a unary block; this block has 12 parameters',at)));
   }
+  // C4/C6.12b: atomic primary syntax and explicit deferred branches.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const ast=(tag,value)=>({tag,value});
+    const env=source=>{
+      const tokens=tokensOf(source);
+      return {tokens,fallback:tokens[0],types:[],aliases:[]};
+    };
+    const primary=(context,start=0,localPlaceholder=false,allowPlaceholder=false)=>read(context,{start,localPlaceholder,allowPlaceholder},'primaryExpression');
+    const atom=(expression,next,anchor,ranged=false,lexicalReference=false)=>ok(ast('PrimaryAtom',{expression,next,anchor,ranged,lexicalReference}));
+    const body=source=>{
+      const result=bridge.parseBodies('result = '+source+';');
+      assert.deepEqual(plain(result.errors),[],source);
+      return plain(result.projection.bodies[0].body);
+    };
+    for(const [source,next,at,ranged] of [
+      ['2.50',1,0,false],['"hello"',1,0,false],['""',1,0,false],
+      ['true',1,0,false],['false',1,0,false],['field "long key"',2,0,true],
+      ['field "AND"',2,0,true],['(+)',3,1,false],['(NOT)',3,1,false],['(OR)',3,1,false]
+    ]){
+      const context=env(source);
+      assert.deepEqual(primary(context),atom(body(source),next,context.tokens[at],ranged),source);
+    }
+    const offset=env('before 2.50 + 1');
+    assert.deepEqual(primary(offset,1),atom(ast('AstNumeric','2.50'),2,offset.tokens[1]));
+    const hole=env('_');
+    assert.deepEqual(primary(hole,0,false,true),atom({tag:'AstPlaceholder'},1,hole.tokens[0]));
+    assert.deepEqual(primary(hole,0,true,true),atom(ast('AstName','_'),1,hole.tokens[0],false,true));
+    assert.deepEqual(primary(hole,0,true,false),atom(body('{_ | _}').value.body,1,hole.tokens[0],false,true));
+    for(const [source,tag] of [
+      ['[1,2]','PrimarySequence'],['{x: 1}','PrimaryBrace'],['{x | x}','PrimaryBrace'],
+      ['(1 + 2)','PrimaryGroup'],['(>>)','PrimaryGroup'],['(x)','PrimaryGroup'],
+      ['field key','PrimaryWord'],['name','PrimaryWord'],['if (true)','PrimaryWord'],
+      ['match: x','PrimaryWord'],['validate: x','PrimaryWord']
+    ]) assert.deepEqual(primary(env(source)),ok({tag}),source);
+    for(const source of ['_', '()', '+']){
+      const full='result = '+source+';';
+      const legacy=plain(bridge.parseBodies(full).errors);
+      assert.equal(legacy.length,1,source);
+      const context=env(full);
+      assert.deepEqual(primary(context,2),{tag:'Err',value:legacy[0]},source);
+    }
+    assert.equal(primary(env('1'),-1).value.code,'invalid_token_stream');
+    assert.equal(primary(env('1'),99).value.code,'invalid_token_stream');
+    const key=(context,start=0,diagnostic='Expected key')=>read(context,{start,diagnostic},'literalKey');
+    for(const [source,expected,next] of [
+      ['long key + 1','long key',2],['"long key" other','long key',1],
+      ['true where :','true where',2],['"" + 1','',1],['"AND"','AND',1]
+    ]) assert.deepEqual(key(env(source)),ok({key:expected,next}),source);
+    const keyOffset=env('prefix long key :');
+    assert.deepEqual(key(keyOffset,1),ok({key:'long key',next:3}));
+    for(const source of ['result = {a: 1} ~ 2;','result = {a: 1} ~ +;']){
+      const legacy=plain(bridge.parseBodies(source).errors);
+      assert.equal(legacy.length,1,source);
+      const context=env(source), start=context.tokens.findIndex(t=>t.value==='~')+1;
+      assert.deepEqual(key(context,start,'Expected a field name after ~'),{tag:'Err',value:legacy[0]},source);
+    }
+    const end=env('x');
+    assert.equal(key(end,1).value.message,'Expected key');
+    assert.equal(key(end,99).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

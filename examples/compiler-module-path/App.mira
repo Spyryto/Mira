@@ -52,6 +52,7 @@ import Compiler / Sum Type Declaration { Sum Declaration Options; Sum Declaratio
 import Compiler / Sum Constructors { synthesize sum constructors: ; };
 import Compiler / Compilation Unit { read compilation unit: with: ; };
 import Compiler / Expression Operators { expression token facts: ; read operator value: ; section expression: at: ; validate pipeline target: arity: at: ; potential callable: ; };
+import Compiler / Primary Expression { Primary Options; read primary expression: with: ; read literal key: from: diagnostic: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -151,4 +152,6 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   operatorValue: {token (Compiler Token) | read operator value: token},
   expressionSection: {expr (Compiler Expression), token (Compiler Token) | section expression: expr, at: token},
   pipelineIssue: {expr (Compiler Expression), options ({arity: Integer, token: Compiler Token}) | validate pipeline target: expr, arity: (options ~ arity), at: (options ~ token)},
-  potentialCallable: {expr (Compiler Expression) | potential callable: expr}};
+  potentialCallable: {expr (Compiler Expression) | potential callable: expr},
+  primaryExpression: {env (Type Read Environment), options (Primary Options) | read primary expression: env, with: options},
+  literalKey: {env (Type Read Environment), options ({start: Integer, diagnostic: Text}) | read literal key: env, from: (options ~ start), diagnostic: (options ~ diagnostic)}};
