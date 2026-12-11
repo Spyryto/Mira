@@ -58,6 +58,7 @@ import Compiler / Field Application { read field application: from: with: ; };
 import Compiler / Name Resolution { Name Scope; match name words: from: in: ; resolve expression name: from: in: ; };
 import Compiler / Selector Resolution { Selector Candidate; Selector Match; match selector candidate: from: in: ; resolve selector: from: in: ; };
 import Compiler / Selector Application { Selector Target; read selector application: target: with: ; };
+import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -199,4 +200,16 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   resolvedName: {env (Type Read Environment), options ({scope: Name Scope, start: Integer}) | resolve expression name: (options ~ scope), from: (options ~ start), in: env},
   matchedSelector: {env (Type Read Environment), options ({start: Integer, candidate: Selector Candidate}) | match selector candidate: (options ~ candidate), from: (options ~ start), in: env},
   resolvedSelector: {env (Type Read Environment), options ({start: Integer, candidates: [Selector Candidate]}) | resolve selector: (options ~ candidates), from: (options ~ start), in: env},
-  selectorApplication: {matched (Selector Match), options ({target: Selector Target, fixtures: [Selector Argument Fixture]}) | read selector application: matched, target: (options ~ target), with: {tokens ([Compiler Token]) | selector fixture argument: tokens, with: (options ~ fixtures)}}};
+  selectorApplication: {matched (Selector Match), options ({target: Selector Target, fixtures: [Selector Argument Fixture]}) | read selector application: matched, target: (options ~ target), with: {tokens ([Compiler Token]) | selector fixture argument: tokens, with: (options ~ fixtures)}},
+  aggregateAtoms: {env (Type Read Environment), options ({start: Integer, record: Boolean}) | () >> {|
+    reader (Expression Operand Reader) = {index (Integer) | read expression precedence: env, from: index, with: {position (Integer) | precedence atom: env, from: position}};
+    if (options ~ record)
+    then (read record expression: env, from: (options ~ start), with: reader)
+    else (read sequence expression: env, from: (options ~ start), with: reader)
+  }},
+  aggregateOperands: {env (Type Read Environment), options ({start: Integer, record: Boolean, operands: [{start: Integer, read: Expression Read}]}) | () >> {|
+    reader = supplied operand reader: (options ~ operands);
+    if (options ~ record)
+    then (read record expression: env, from: (options ~ start), with: reader)
+    else (read sequence expression: env, from: (options ~ start), with: reader)
+  }}};

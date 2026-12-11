@@ -4305,6 +4305,47 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(apply(bad,target,[fixture(bad.arguments[0],ok(hole)),fixture(bad.arguments[1],ok(number('1')))]),
       expected(bad,ast('AstCall',{selector:'add:and:',arguments:[hole,number('1')]}),0));
   }
+  // C4/C6.12h: list/record structure with a recursive-reader boundary.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const atoms=(context,start=0,record=false)=>read(context,{start,record},'aggregateAtoms');
+    const operands=(context,start,record,items)=>read(context,{start,record,operands:items},'aggregateOperands');
+    const legacy=source=>{
+      const parsed=bridge.parseBodies('result = '+source+';');
+      assert.deepEqual(plain(parsed.errors),[],source);
+      return plain(parsed.projection.bodies[0].body);
+    };
+    for(const source of ['[]','[1, 2.50, "hello", true]','[1 + 2 * 3, NOT false]','{}','{hours: 2, "tax rate": 3, long key: true}','{"": 1, "AND": false}','{z: 1 + 2, a: 3}']){
+      const ctx=env(source), actual=atoms(ctx,0,source.startsWith('{'));
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source),source);
+      assert.equal(actual.value.next,ctx.tokens.length-1,source);
+      assert.deepEqual(actual.value.operators.at(-1),{anchor:ctx.tokens[0],first:0,next:ctx.tokens.length-1});
+    }
+    const nested=env('[{hours: 1 + 2}, 3]');
+    const record=atoms(nested,1,true);
+    assert.equal(record.tag,'Ok',JSON.stringify(record));
+    const numberIndex=record.value.next+1;
+    const parsed=operands(nested,0,false,[{start:1,read:record.value},{start:numberIndex,read:{expression:{tag:'AstNumeric',value:'3'},next:numberIndex+1,operators:[]}}]);
+    assert.deepEqual(parsed.value.expression,legacy('[{hours: 1 + 2}, 3]'));
+    assert.deepEqual(parsed.value.operators,[...record.value.operators,{anchor:nested.tokens[0],first:0,next:nested.tokens.length-1}]);
+    for(const [source,record] of [
+      ['[1,]',false],['[1 2]',false],['{x: 1,}',true],['{x 1}',true],
+      ['{2: 1}',true],['{x: 1, x: 2}',true],['{long key: 1, "long key": 2}',true],
+      ['{x: 1 y: 2}',true],['{x: +}',true],['[1, +]',false]
+    ]){
+      const full='result = '+source+';', ctx=env(full);
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      assert.deepEqual(atoms(ctx,2,record),{tag:'Err',value:errors[0]},source);
+    }
+    const unclosed=env('[');
+    assert.equal(atoms(unclosed).value.message,'Unclosed list literal');
+    const noAdvance=env('[1]');
+    assert.equal(operands(noAdvance,0,false,[{start:1,read:{expression:{tag:'AstNumeric',value:'1'},next:1,operators:[]}}]).value.code,'invalid_token_stream');
+    assert.equal(atoms(env('1')).value.code,'invalid_token_stream');
+    assert.equal(atoms(env('{}'),-1,true).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
