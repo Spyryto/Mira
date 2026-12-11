@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3557,6 +3557,45 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(scan([]),{segments:[],issue:missing});
     const complete=tokensOf('first = 1;').slice(0,-1);
     assert.deepEqual(scan(complete),{segments:[complete.slice(0,-1)],issue:missing});
+  }
+  // C4/C6.11b: classify implementation segments with bootstrap marker
+  // precedence, without resolving types or reading expression bodies.
+  {
+    const ok=value=>({tag:'Ok',value});
+    const classify=tokens=>read(tokens,0,'classifiedSegment');
+    for(const [source,tag,markerIndex] of [
+      ['Items (T) := [T]','AliasSegment',4],
+      ['Person :: {name: Text}','NominalSegment',1],
+      ['Choice :: Left | Right','SumSegment',1],
+      ['Option (T) :: | Some (T) | None','SumSegment',4],
+      ['Nested :: ((Number) -> Text)','NominalSegment',1],
+      ['Flag :: Text where _ == "|"','NominalSegment',1],
+      ['identity: :: (Number) -> Number','SignatureSegment',-1],
+      ['identity: ::','SignatureSegment',-1],
+      ['result = {| local = 1; local}','OrdinarySegment',-1],
+      ['result = ":: :="','OrdinarySegment',-1],
+      ['result = {label: ":="}','OrdinarySegment',-1],
+      ['log "hello"','OrdinarySegment',-1]
+    ]){
+      const tokens=tokensOf(source).slice(0,-1);
+      const value=markerIndex<0?tokens:{header:tokens.slice(0,markerIndex),marker:tokens[markerIndex],body:tokens.slice(markerIndex+1)};
+      assert.deepEqual(classify(tokens),ok({tag,value}),source);
+    }
+    for(const source of [
+      ':= Number','Items :=','Items := Number :: Text',
+      'identity: :: (Number) -> Number := Text',':: Number','Person ::'
+    ]){
+      const tokens=tokensOf(source).slice(0,-1);
+      const compiled=bridge.compile(source+';','js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,source);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(classify(tokens),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+    }
+    assert.deepEqual(classify([]),{tag:'Err',value:{code:'invalid_token_stream',message:'Declaration classification requires a nonempty segment',locations:[]}});
+    const unit=tokensOf('Items (T) := [T]; Choice :: Left | Right; identity: :: (Number) -> Number; identity: x = x;');
+    const segments=read(unit,0,'compilationSegments');
+    assert.equal(segments.issue.tag,'None');
+    assert.deepEqual(segments.segments.map(item=>classify(item).value.tag),['AliasSegment','SumSegment','SignatureSegment','OrdinarySegment']);
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

@@ -44,6 +44,7 @@ import Compiler / Function Header { read function header: ; };
 import Compiler / Extern Declaration { read extern declaration: body: ; };
 import Compiler / Declaration Parser { read declaration: ; };
 import Compiler / Compilation Segments { scan compilation segments: ; };
+import Compiler / Declaration Classification { classify declaration segment: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -132,4 +133,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   functionHeader: {env (Type Read Environment) | read function header: env},
   externDeclaration: {header (Signature Implementation), body ([Compiler Token]) | read extern declaration: header, body: body},
   parsedDeclaration: {env (Type Read Environment) | read declaration: env},
-  compilationSegments: {tokens ([Compiler Token]) | scan compilation segments: tokens}};
+  compilationSegments: {tokens ([Compiler Token]) | scan compilation segments: tokens},
+  classifiedSegment: {tokens ([Compiler Token]) | classify declaration segment: tokens}};
