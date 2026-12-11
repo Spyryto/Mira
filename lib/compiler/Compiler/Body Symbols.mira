@@ -120,7 +120,8 @@ resolve body symbols: definitions ([Unit Definition]), with: links (Body Links),
         err: {issue | Err: issue},
         ok: {state | match: (site ~ directive) {
           logicalImport: {directive | read linked import: directive, to: state, links: links, host: host, at: (site ~ origin)},
-          logicalExport: {directive | Ok: state},
+          # A public re-export also introduces a local import binding.
+          logicalExport: {directive | read linked import: directive, to: state, links: links, host: host, at: (site ~ origin)},
           legacyImport: {path | Err: (link issue: "Legacy import requires module collection", at: (site ~ origin))}
         }}
       }

@@ -5807,6 +5807,92 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(error.tag,'Err',text);
       assert.equal(error.value.message,diagnostic,text);
     }
+    // C4/C6.13g5: re-exports introduce local bindings as well as a public
+    // forwarding edge. Compare the real bootstrap on both targets.
+    const realModules=JSON.stringify({
+      Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;',
+      Facade:'module Facade; interface export Math {rate => total;}; implementation'
+    });
+    const resultBinding='__miraModule_v_'+Buffer.from('Client / result').toString('hex').toUpperCase();
+    for(const [directives,expression,selector,argument,expected] of [
+      ['export Math {rate => price; add: and: => sum: with:;};','sum: price, with: 2','Math / add:and:','Math / rate',9],
+      ['export Math {*;};','add: rate, and: 3','Math / add:and:','Math / rate',10],
+      ['export Facade {total => price;}; import Math {add: and:;};','add: price, and: 4','Math / add:and:','Math / rate',11]
+    ]){
+      const source='module Client; interface result; '+directives+' implementation result = '+expression+';';
+      const candidate=run(source);
+      assert.equal(candidate.tag,'Ok',JSON.stringify(candidate));
+      const node=candidate.value.bodies[0].read.value.expression;
+      assert.equal(node.tag,'AstCall');
+      assert.equal(node.value.selector,selector);
+      assert.deepEqual(node.value.arguments[0],{tag:'AstName',value:argument});
+      for(const target of ['js','php']){
+        const legacy=bridge.compile(source,target,'{}',false,realModules,true,false);
+        assert.equal(legacy.ok,true,legacy.message);
+        if(target==='js'){
+          assert.equal(runInNewContext(legacy.output+'\n'+resultBinding,{}),expected);
+        } else {
+          const native=spawnSync('php',['-r',legacy.output.replace(/^<\?php/,'')+'\necho json_encode(
+    assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
+    assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
+  }
+  // The token start is explicit; the shared grammar also serves implements.
+  assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
+  assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
+  assert.equal(read([],0).value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('module A;'),-1).value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('module A;'),99).value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('module A;').slice(0,2),1).value.code,'invalid_token_stream');
+});
+
+test('Compiler Type API: constructible algebra and finite recursive references on JS/PHP', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/compiler-type.mira'),'utf8');
+  const model=readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');
+  const modules=JSON.stringify({'Compiler / Type':model});
+  const name='__miraModule_v_417070202F20726573756C74';
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  for(const out of [js,php]) assert.doesNotMatch(out.output,/__miraHost|MiraStudioCompiler|JSON\.parse/);
+  const actual=JSON.parse(JSON.stringify(runInNewContext(js.output+'\n'+name,{})));
+  const native=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+  assert.equal(native.status,0,native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout),actual);
+  assert.deepEqual(actual.checks,[true,true]);
+  assert.deepEqual(actual.counts,[1,1,1,1,1,2,2,4,6,2,2,2,2,2,3,4,2,3,3,1]);
+  assert.deepEqual(actual.samples[19],{tag:'CtGrammarRefined',value:{name:'empty grammar',machine:{
+    rows:[Array(128).fill(-1)],accepting:[true],nfaStates:1
+  }}});
+  assert.deepEqual(actual.recursiveTrace,[3,0,0,1,1,0]);
+  assert.deepEqual(actual.referenceTrace,[1,0]);
+  assert.deepEqual(actual.samples[9],{tag:'CtSumReference',value:{name:'Tree',declaration:'tree',arguments:[{tag:'CtVariable',value:-1}]}});
+  assert.deepEqual(actual.samples[10].value.range,{low:{tag:'FiniteBound',value:0},high:{tag:'AboveAll'},lowClosed:true,highClosed:false});
+  assert.deepEqual(actual.unbounded,{low:{tag:'BelowAll'},high:{tag:'AboveAll'},lowClosed:false,highClosed:false});
+  for(const extra of [
+    'bad = CtGrammarRefined: {name:"bad",machine:{rows:["bad"],accepting:[true],nfaStates:1}};',
+    'bad = CtList: 1;',
+    'bad = CtSumReference: {name:"Tree",declaration:"tree",arguments:["Text"]};',
+    'bad = CtOpenRecord: {fields:[],tail:1};',
+    'bad = match: variable {ctVariable: {id | id}};'
+  ]) {
+    const invalid=bridge.compile(source+'\n'+extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok,false,extra);
+  }
+});
++resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+          assert.ifError(native.error);
+          assert.equal(native.status,0,native.stderr);
+          assert.equal(JSON.parse(native.stdout),expected);
+        }
+      }
+    }
+    const duplicateForward=run('module Client; interface result; export Math {rate => price;}; implementation import Facade {total => price;}; result = price;');
+    assert.equal(duplicateForward.tag,'Err');
+    assert.equal(duplicateForward.value.message,'Duplicate or conflicting imported value price');
+    const missingForward=run('module Client; interface result; export Math {missing;}; implementation result = 1;');
+    assert.equal(missingForward.tag,'Err');
+    assert.equal(missingForward.value.message,'Missing or ambiguous exported name missing');
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
