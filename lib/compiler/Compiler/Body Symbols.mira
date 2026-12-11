@@ -1,0 +1,128 @@
+module Compiler / Body Symbols;
+
+interface
+# Export catalog is supplied by the module collector: names are visible
+# exports, canonical is the actual owner (including reexports).
+# This boundary handles value/selector links, not loading modules or types.
+Body Export := {path: Text, name: Text, canonical: Text};
+Body Links := {modulePath: Option (Text), directives: [Module Directive Site], exports: [Body Export]};
+Unit Symbols := {globals: [Global Name], selectors: [Parser Selector]};
+resolve body symbols: with: host: at: ;
+import Compiler / Compilation Unit { Unit Definition; };
+import Compiler / Module Syntax { Module Directive Site; };
+import Compiler / Name Resolution { Global Name; };
+import Compiler / Expression Parser { Parser Selector; };
+import Compiler / Parsed Bodies { Parser Host Names; Parser Diagnostic; };
+import Compiler / Lexical Data { Compiler Token; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Module Syntax { Logical Directive; };
+import Compiler / Import Name { Imported Name; };
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Services / Text { characters of: ; join text: with: ; starts with: in: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+Label Scan := {labels: [Text], part: [Text], invalid: Boolean};
+body selector labels: name (Text) -> Option ([Text]) =
+  () >> {|
+    scan = fold: (characters of: name), with: {acc (Label Scan), character (Text) |
+      if (character == ":")
+      then {labels: (append: (join text: (acc ~ part), with: ""), to: (acc ~ labels)), part: [], invalid: ((acc ~ invalid) OR ((length of: (acc ~ part)) == 0))}
+      else (update: acc, with: {part: (append: character, to: (acc ~ part))})
+    }, from: {labels: [], part: [], invalid: false};
+    if ((scan ~ invalid) OR (((length of: (scan ~ labels)) > 0) AND ((length of: (scan ~ part)) > 0)))
+    then None else (Some: (scan ~ labels))
+  };
+
+link issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+Link Name := {name: Text, canonical: Text, labels: [Text], host: Boolean, imported: Boolean, origin: Compiler Token};
+add body symbol: entry (Link Name), to: symbols (Unit Symbols), host: host (Parser Host Names) -> Result (Unit Symbols, Parser Diagnostic) =
+  () >> {|
+    name = entry ~ name;
+    if ((length of: (entry ~ labels)) == 0)
+    then (if ((any: (symbols ~ globals), satisfies: {item (Global Name) | (item ~ name) == name}) OR
+      ((any: (host ~ values), satisfies: {item | item == name}) OR (any: (host ~ callables), satisfies: {item | item == name})))
+      then (Err: (link issue: (join text: [(if (entry ~ imported) then "Duplicate or conflicting imported value " else "Duplicate or conflicting value "), name], with: ""), at: (entry ~ origin)))
+      else (Ok: (update: symbols, with: {globals: (append: {name: name, canonical: entry ~ canonical}, to: (symbols ~ globals))})))
+    else (if ((starts with: "validate:", in: name) OR (any: (symbols ~ selectors), satisfies: {item (Parser Selector) | (item ~ candidate ~ selector) == name}))
+      then (Err: (link issue: (join text: [(if (entry ~ imported) then "Duplicate or conflicting imported selector " else "Duplicate or conflicting selector "), name], with: ""), at: (entry ~ origin)))
+      else (Ok: (update: symbols, with: {selectors: (append: {candidate: {selector: name, labels: entry ~ labels}, target: {canonical: entry ~ canonical, host: entry ~ host}}, to: (symbols ~ selectors))})))
+  };
+
+add local body symbol: definition (Unit Definition), to: symbols (Unit Symbols), links: links (Body Links), host: host (Parser Host Names) -> Result (Unit Symbols, Parser Diagnostic) =
+  match: (definition ~ header) {
+    none: {| Ok: symbols},
+    some: {header | () >> {|
+      canonical = type declaration identity: (header ~ name), in: {modulePath: links ~ modulePath, overrides: []};
+      add body symbol: {name: header ~ name, canonical: canonical, labels: definition ~ labels, host: false, imported: false, origin: definition ~ origin}, to: symbols, host: host
+    }}
+  };
+
+add host body selector: name (Text), to: symbols (Unit Symbols), host: host (Parser Host Names), at: origin (Compiler Token) -> Result (Unit Symbols, Parser Diagnostic) =
+  match: (body selector labels: name) {
+    none: {| Err: (link issue: "Invalid host selector", at: origin)},
+    some: {labels | if ((length of: labels) == 0)
+      then (Err: (link issue: "Invalid host selector", at: origin))
+      else (add body symbol: {name: name, canonical: name, labels: labels, host: true, imported: false, origin: origin}, to: symbols, host: host)}
+  };
+
+add exported body name: item (Body Export), alias: alias (Text), to: symbols (Unit Symbols), host: host (Parser Host Names), at: origin (Compiler Token) -> Result (Unit Symbols, Parser Diagnostic) =
+  match: (body selector labels: alias) {
+    none: {| Err: (link issue: "Invalid imported selector", at: origin)},
+    some: {labels | match: (body selector labels: (item ~ name)) {
+      none: {| Err: (link issue: "Invalid exported selector", at: origin)},
+      some: {original | if ((length of: labels) != (length of: original))
+        then (Err: (link issue: "Import alias must preserve selector arity", at: origin))
+        else (add body symbol: {name: alias, canonical: item ~ canonical, labels: labels, host: false, imported: true, origin: origin}, to: symbols, host: host)}
+    }}
+  };
+
+read linked import: directive (Logical Directive), to: symbols (Unit Symbols), links: links (Body Links), host: host (Parser Host Names), at: origin (Compiler Token) -> Result (Unit Symbols, Parser Diagnostic) =
+  () >> {|
+    available = select: (links ~ exports), with: {item (Body Export) | (item ~ path) == (directive ~ path)};
+    if ((length of: available) == 0)
+    then (Err: (link issue: (join text: ["No value or selector exports for module ", directive ~ path], with: ""), at: origin))
+    else (if (directive ~ wildcard)
+      then (fold: available, with: {acc (Result (Unit Symbols, Parser Diagnostic)), item (Body Export) |
+        match: acc {err: {issue | Err: issue}, ok: {state | add exported body name: item, alias: (item ~ name), to: state, host: host, at: origin}}
+      }, from: (Ok: symbols))
+      else (fold: (directive ~ names), with: {acc (Result (Unit Symbols, Parser Diagnostic)), name (Imported Name) |
+        match: acc {
+          err: {issue | Err: issue},
+          ok: {state | () >> {|
+            found = select: available, with: {item (Body Export) | (item ~ name) == (name ~ name)};
+            if ((length of: found) == 1)
+            then (fold: found, with: {result (Result (Unit Symbols, Parser Diagnostic)), item (Body Export) |
+              add exported body name: item, alias: (name ~ alias), to: state, host: host, at: (name ~ origin)
+            }, from: (Ok: state))
+            else (Err: (link issue: (join text: ["Missing or ambiguous exported name ", name ~ name], with: ""), at: (name ~ origin)))
+          }}
+        }
+      }, from: (Ok: symbols)))
+  };
+
+resolve body symbols: definitions ([Unit Definition]), with: links (Body Links), host: host (Parser Host Names), at: origin (Compiler Token) -> Result (Unit Symbols, Parser Diagnostic) =
+  () >> {|
+    empty (Unit Symbols) = {globals: [], selectors: []};
+    hosts = fold: (host ~ selectors), with: {acc (Result (Unit Symbols, Parser Diagnostic)), name (Text) |
+      match: acc {err: {issue | Err: issue}, ok: {state | add host body selector: name, to: state, host: host, at: origin}}
+    }, from: (Ok: empty);
+    locals = fold: definitions, with: {acc (Result (Unit Symbols, Parser Diagnostic)), definition (Unit Definition) |
+      match: acc {err: {issue | Err: issue}, ok: {state | add local body symbol: definition, to: state, links: links, host: host}}
+    }, from: hosts;
+    fold: (links ~ directives), with: {acc (Result (Unit Symbols, Parser Diagnostic)), site (Module Directive Site) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {state | match: (site ~ directive) {
+          logicalImport: {directive | read linked import: directive, to: state, links: links, host: host, at: (site ~ origin)},
+          logicalExport: {directive | Ok: state},
+          legacyImport: {path | Err: (link issue: "Legacy import requires module collection", at: (site ~ origin))}
+        }}
+      }
+    }, from: locals
+  };

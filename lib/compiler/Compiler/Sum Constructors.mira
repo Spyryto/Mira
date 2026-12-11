@@ -46,7 +46,7 @@ synthesize sum constructor: alternative (Sum Alternative), result: sum (Compiler
       })},
       some: {type | (() >> {|
         header (Signature Implementation) = {name: (join text: [tag, ":"], with: ""), origin: origin,
-          parameters: [{name: "payload", origin: origin, annotation: (Some: type)}], typeParameters: [],
+          parameters: [{name: "payload", origin: origin, annotation: (Some: type), typeOrigin: None}], typeParameters: [],
           result: (Some: sum), resultOrigin: (Some: origin), publicSignature: false};
         {header: header, labels: [tag], body: (AstVariant: {sum: sum, tag: tag, payload: (AstName: "payload")}), scalar: scalar}
       })}

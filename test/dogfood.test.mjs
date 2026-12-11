@@ -3025,7 +3025,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     };
     const apply=(signature,implementation,publicSignature=false)=>read(signature,{implementation,publicSignature},'applySignature');
     const origins=tokensOf('first second third fourth fifth');
-    const parameter=(name,origin,annotation=none)=>({name,origin,annotation});
+    const parameter=(name,origin,annotation=none)=>({name,origin,annotation,typeOrigin:none});
     const sig=signature('pair (T, U): and: :: (T, U) -> {first: T, second: U}');
     const implementation={name:'pair:and:',origin:origins[0],parameters:[parameter('x',origins[1]),parameter('y',origins[2])],typeParameters:[],result:none,resultOrigin:none,publicSignature:false};
     const expected=(sig,impl,publicSignature)=>({...impl,parameters:impl.parameters.map((p,i)=>({...p,annotation:some(sig.parameters[i])})),typeParameters:sig.typeParameters,result:some(sig.result),resultOrigin:some(sig.origin),publicSignature:publicSignature||impl.publicSignature});
@@ -3131,7 +3131,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const b=signature('second: :: (Text) -> Text');
     const origins=tokensOf('first x second y other z');
     const decl=(name,origin,parameter,options={})=>({
-      header:{name,origin,parameters:parameter?[{name:parameter,origin:origins[1],annotation:none}]:[],
+      header:{name,origin,parameters:parameter?[{name:parameter,origin:origins[1],annotation:none,typeOrigin:none}]:[],
         typeParameters:[],result:none,resultOrigin:none,publicSignature:false},
       isFunction:!!parameter,hasBody:false,...options
     });
@@ -3180,7 +3180,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       });
       const signatures=slices.slice(0,headers.length).map(readSignature);
       const implementations=slices.slice(headers.length).map(tokens=>({
-        header:{name:tokens[0].value+':',origin:tokens[0],parameters:[{name:tokens[2].value,origin:tokens[2],annotation:none}],
+        header:{name:tokens[0].value+':',origin:tokens[0],parameters:[{name:tokens[2].value,origin:tokens[2],annotation:none,typeOrigin:none}],
           typeParameters:[],result:none,resultOrigin:none,publicSignature:false},
         isFunction:true,hasBody:false
       }));
@@ -3312,7 +3312,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(parts.tag,'Ok',source);
       const actual=readHeader(parts.value.header);
       const expected={header:{name,origin:tokens[0],parameters:params.map(([name,indices,type])=>({
-        name,origin:tokens[indices[0]],annotation:type?some(type):none})),typeParameters:[],
+        name,origin:tokens[indices[0]],annotation:type?some(type):none,typeOrigin:type?some(tokens[indices.at(-1)+2]):none})),typeParameters:[],
         result:result?some(result):none,resultOrigin:resultIndex<0?none:some(tokens[resultIndex]),publicSignature:false},
         labels,labelTokens:labelIndices.map(i=>tokens[i]),parameterTokens:params.map(([,indices])=>indices.map(i=>tokens[i]))};
       assert.deepEqual(actual,ok(expected),source);
@@ -5757,6 +5757,59 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const trailing=run('result = 1 2;');
     assert.equal(trailing.tag,'Err');
     assert.deepEqual(trailing.value,plain(bridge.parseBodies('result = 1 2;').errors)[0]);
+  }
+  // C4/C6.13g4: actual module syntax supplies selective/wildcard links.
+  {
+    const none={tag:'None'}, some=value=>({tag:'Some',value});
+    const host={values:['external value'],callables:['probe'],selectors:['emit:with:']};
+    const catalog=[
+      {path:'Math',name:'rate',canonical:'Math / rate'},
+      {path:'Math',name:'add:and:',canonical:'Math / add:and:'},
+      {path:'Facade',name:'total',canonical:'Math / rate'}
+    ];
+    const run=(source,exports=catalog)=>{
+      const tokens=tokensOf(source);
+      const syntax=read(tokens,0,'syntax');
+      assert.equal(syntax.tag,'Ok',JSON.stringify(syntax));
+      const body=tokens.slice(syntax.value.bodyOffset);
+      const unit=read({tokens:body,fallback:body[0],types:[],aliases:[]},
+        {identity:{modulePath:some('Client'),overrides:[]},keyPrefix:'client'},'compilationUnit');
+      assert.equal(unit.tag,'Ok',JSON.stringify(unit));
+      return read(unit.value,{settings:{keyPrefix:'client',host,priorMaps:[]},
+        links:{modulePath:some('Client'),directives:[...syntax.value.publicDirectives,...syntax.value.privateDirectives],exports}},'linkedBodies');
+    };
+    const source='module Client; import Math {rate => price; add:and: => sum:with:;}; import Facade { *; }; '+
+      'local value = price; read: total hours (Number) = sum: total hours, with: total; '+
+      'result = emit: external value, with: (probe local value);';
+    const result=run(source);
+    assert.equal(result.tag,'Ok',JSON.stringify(result));
+    const [value,fn,last]=result.value.bodies.map(b=>b.read.value);
+    assert.deepEqual(value.expression,{tag:'AstName',value:'Math / rate'});
+    assert.equal(fn.expression.tag,'AstCall');
+    assert.equal(fn.expression.value.selector,'Math / add:and:');
+    assert.equal(fn.expression.value.arguments[1].value,'Math / rate');
+    assert.equal(last.expression.tag,'AstHostCall');
+    const use=fn.provenance.find(s=>s.role==='localReference');
+    assert.deepEqual(use.binding.value.annotation,some({tag:'CtNumber'}));
+    assert.deepEqual(use.binding.value.typeOrigin,some(tokensOf(source).find(t=>t.value==='Number')));
+    assert.deepEqual(last.provenance.filter(s=>s.role==='hostReference').map(s=>s.anchor.value),['external','probe']);
+    assert.equal(last.provenance.find(s=>s.role==='globalReference').anchor.value,'local');
+    const inherited=run('module Client; f: :: (Number) -> Number; f: x = x;');
+    assert.equal(inherited.tag,'Ok',JSON.stringify(inherited));
+    assert.deepEqual(inherited.value.bodies[0].read.value.provenance[0].binding.value.typeOrigin,none);
+    for(const [text,diagnostic] of [
+      ['module Client; import Math {missing;}; result = 1;','Missing or ambiguous exported name missing'],
+      ['module Client; import Math {rate => value;}; value = 2;','Duplicate or conflicting imported value value'],
+      ['module Client; import Math {add:and: => emit:with:;}; result = 1;','Duplicate or conflicting imported selector emit:with:'],
+      ['module Client; import Absent {*;}; result = 1;','No value or selector exports for module Absent']
+    ]){
+      const error=run(text);
+      assert.equal(error.tag,'Err',text);
+      assert.equal(error.value.message,diagnostic,text);
+    }
+    const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
+    assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
+    assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

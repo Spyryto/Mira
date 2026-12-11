@@ -4,7 +4,7 @@ interface
 # Annotation-bearing header only. Caller has already matched declaration
 # identity and owns body tokens, resolution and all other declaration data.
 # Each parameter carries its own origin rather than parallel arrays.
-Signature Parameter := {name: Text, origin: Compiler Token, annotation: Option (Compiler Type)};
+Signature Parameter := {name: Text, origin: Compiler Token, annotation: Option (Compiler Type), typeOrigin: Option (Compiler Token)};
 Signature Implementation := {name: Text, origin: Compiler Token, parameters: [Signature Parameter],
   typeParameters: [Text], result: Option (Compiler Type), resultOrigin: Option (Compiler Token), publicSignature: Boolean};
 apply public signature: to: as public: ;

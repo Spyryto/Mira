@@ -74,7 +74,7 @@ read function parameter: parts (Function Parts), label: label (Text), colon: col
       err: {issue | Err: issue},
       ok: {parameter | (() >> {|
         scan = scan header tokens: (context ~ tokens);
-        entry (Signature Parameter) = {name: parameter ~ name, origin: anchor, annotation: parameter ~ type};
+        entry (Signature Parameter) = {name: parameter ~ name, origin: anchor, annotation: parameter ~ type, typeOrigin: parameter ~ typeOrigin};
         labels = fold: (colon ~ before), with: {acc ([Compiler Token]), token (Compiler Token) | append: token, to: acc}, from: (parts ~ labelTokens);
         Ok: {labels: (append: label, to: (parts ~ labels)), labelTokens: (append: marker, to: labels),
           parameters: (append: entry, to: (parts ~ parameters)), parameterTokens: (append: (scan ~ nameTokens), to: (parts ~ parameterTokens))}

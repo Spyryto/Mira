@@ -9,6 +9,8 @@ Unit Body Options := {keyPrefix: Text, host: Parser Host Names, priorMaps: [Comp
 Unit Parsed Body := {definition: Unit Definition, namespace: Text, read: Option (Expression Read)};
 Unit Bodies Read := {bodies: [Unit Parsed Body], sumMaps: [Compiler Sum Map]};
 read compilation bodies: with: ;
+read linked compilation bodies: with: links: ;
+import Compiler / Body Symbols { Body Links; };
 import Compiler / Compilation Unit { Compilation Unit Read; Unit Definition; };
 import Compiler / Expression Precedence { Expression Read; };
 import Compiler / Type { Compiler Sum Map; };
@@ -16,7 +18,8 @@ import Compiler / Parsed Bodies { Parser Host Names; Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
 
 implementation
-import Compiler / Name Resolution { Name Scope; Global Name; Scope Local; };
+import Compiler / Name Resolution { Name Scope; Scope Local; };
+import Compiler / Body Symbols { Unit Symbols; resolve body symbols: with: host: at: ; };
 import Compiler / Expression Parser { Parser Selector; read complete body: with: ; };
 import Compiler / Signature Application { Signature Parameter; Signature Implementation; };
 import Compiler / Lexical Data { Compiler Token; };
@@ -24,19 +27,6 @@ import Compiler / Type Expression { Type Read Environment; type index: ; arity t
 import Compiler / Type Scope { bind type parameters: in: ; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
-
-# Standalone declaration names are their own canonical names here.
-# Module import/export resolution is a separate caller boundary.
-Unit Symbols := {globals: [Global Name], selectors: [Parser Selector]};
-body symbols: definitions ([Unit Definition]) -> Unit Symbols =
-  fold: definitions, with: {acc (Unit Symbols), definition (Unit Definition) |
-    match: (definition ~ header) {
-      none: {| acc},
-      some: {header | if ((length of: (definition ~ labels)) == 0)
-        then (update: acc, with: {globals: (append: {name: header ~ name, canonical: header ~ name}, to: (acc ~ globals))})
-        else (update: acc, with: {selectors: (append: {candidate: {selector: header ~ name, labels: definition ~ labels}, target: {canonical: header ~ name, host: false}}, to: (acc ~ selectors))})}
-    }
-  }, from: {globals: [], selectors: []};
 
 Parameter Token Scan := {position: Integer, found: [Compiler Token]};
 body parameter tokens: index (Integer), in: definition (Unit Definition) -> [Compiler Token] =
@@ -55,10 +45,9 @@ body parameter scope: header (Signature Implementation), in: definition (Unit De
     state = fold: (header ~ parameters), with: {acc (Parameter Scope Scan), parameter (Signature Parameter) |
       () >> {|
         tokens = body parameter tokens: (acc ~ position), in: definition;
-        # SignatureParameter retains resolved type but no individual
-        # type-origin token; do not fabricate one for inherited signatures.
+        # Written header annotation anchor is independent of applied signatures.
         entry (Scope Local) = {name: parameter ~ name, binding: (Some: {kind: "parameter", origin: parameter ~ origin,
-          annotation: parameter ~ annotation, typeOrigin: None, nameTokens: tokens})};
+          annotation: parameter ~ annotation, typeOrigin: parameter ~ typeOrigin, nameTokens: tokens})};
         {position: (type index: (acc ~ position)), locals: (append: entry, to: (acc ~ locals))}
       }
     }, from: {position: zero, locals: []};
@@ -100,15 +89,14 @@ read unit body: definition (Unit Definition), namespace: namespace (Text), conte
     }}
   };
 
-read compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options) -> Result (Unit Bodies Read, Parser Diagnostic) =
+read linked compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options), links: links (Body Links) -> Result (Unit Bodies Read, Parser Diagnostic) =
   () >> {|
     context = unit ~ context;
-    symbols = body symbols: (unit ~ definitions);
     if ((options ~ keyPrefix) == "")
     then (Err: (body issue: "Compilation body namespace must not be empty", at: (context ~ fallback)))
-    else (if ((length of: (options ~ host ~ selectors)) > 0)
-      then (Err: (body issue: "Compilation body bridge requires resolved host selectors", at: (context ~ fallback)))
-      else (match: (merge body maps: (options ~ priorMaps), into: [], at: (context ~ fallback)) {
+    else (match: (resolve body symbols: (unit ~ definitions), with: links, host: (options ~ host), at: (context ~ fallback)) {
+      err: {issue | Err: issue},
+      ok: {symbols | match: (merge body maps: (options ~ priorMaps), into: [], at: (context ~ fallback)) {
       err: {issue | Err: issue},
       ok: {prior | match: (merge body maps: (unit ~ sumMaps), into: prior, at: (context ~ fallback)) {
         err: {issue | Err: issue},
@@ -132,5 +120,8 @@ read compilation bodies: unit (Compilation Unit Read), with: options (Unit Body 
           }
         }, from: (Ok: {bodies: [], sumMaps: initial})}
       }}
-    }))
+    }}})
   };
+
+read compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options) -> Result (Unit Bodies Read, Parser Diagnostic) =
+  read linked compilation bodies: unit, with: options, links: {modulePath: None, directives: [], exports: []};
