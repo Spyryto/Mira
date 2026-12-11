@@ -1,0 +1,30 @@
+module Compiler / Type Alias Declaration;
+
+interface
+# Read and register an already classified alias. The outer environment
+# remains unchanged except for the new alias on success.
+Type Alias Declaration Read := {entry: Type Alias Entry, context: Type Read Environment};
+read type alias declaration: in: ;
+import Compiler / Declaration Classification { Type Declaration Parts; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Name { Type Alias Entry; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type Declaration Header { read type declaration header: in: ; };
+import Compiler / Type Annotation { read type annotation: with: ; };
+import Data / Outcome { Ok: ; Err: ; None; };
+
+read type alias declaration: parts (Type Declaration Parts), in: env (Type Read Environment) -> Result (Type Alias Declaration Read, Parser Diagnostic) =
+  match: (read type declaration header: parts, in: env) {
+    err: {issue | Err: issue},
+    ok: {header | match: (read type annotation: (header ~ context), with: {allowProjection: false, resolver: None}) {
+      err: {issue | Err: issue},
+      ok: {body | (() >> {|
+        arity (Integer) = length of: (header ~ parameters);
+        entry (Type Alias Entry) = {name: header ~ name, arity: arity, body: body};
+        Ok: {entry: entry, context: (update: env, with: {aliases: (append: entry, to: (env ~ aliases))})}
+      })}
+    }}
+  };

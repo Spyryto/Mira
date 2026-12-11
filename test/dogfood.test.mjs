@@ -3597,6 +3597,74 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(segments.issue.tag,'None');
     assert.deepEqual(segments.segments.map(item=>classify(item).value.tag),['AliasSegment','SumSegment','SignatureSegment','OrdinarySegment']);
   }
+  // C4/C6.11c: aliases register transparent templates, not nominal
+  // identities; local generic slots never escape to the outer name table.
+  {
+    const none={tag:'None'};
+    const ok=value=>({tag:'Ok',value});
+    const env={tokens:[],fallback:tokensOf('origin')[0],types:[],aliases:[]};
+    const parts=source=>{
+      const result=read(tokensOf(source).slice(0,-1),0,'classifiedSegment');
+      assert.equal(result.value.tag,'AliasSegment',source);
+      return result.value.value;
+    };
+    const register=(source,context=env)=>read(parts(source),context,'registeredAlias');
+    let context=env;
+    const cases=[
+      ['Count := Number',{name:'Count',arity:0,body:cn}],
+      ['Items (T) := [T]',{name:'Items',arity:1,body:cl(cv(-1))}],
+      ['Pair (A, B) := {left: A, right: B}',{name:'Pair',arity:2,body:cc([pair('left',cv(-1)),pair('right',cv(-2))])}],
+      ['Names := Items (Text)',{name:'Names',arity:0,body:cl(ct)}],
+      ['Counter := Count',{name:'Counter',arity:0,body:cn}],
+      ['Nested (X) := Items (X)',{name:'Nested',arity:1,body:cl(cv(-1))}]
+    ];
+    for(const [source,entry] of cases){
+      const before=JSON.stringify(context);
+      const next={...context,aliases:[...context.aliases,entry]};
+      assert.deepEqual(register(source,context),ok({entry,context:next}),source);
+      assert.equal(JSON.stringify(context),before);
+      context=next;
+    }
+    assert.deepEqual(context.types,[]);
+    const annotate=source=>{
+      const tokens=tokensOf(source).slice(0,-1);
+      return read({...context,tokens,fallback:tokens[0]},{allowProjection:true,prefix:none},'typeAnnotation');
+    };
+    assert.deepEqual(annotate('Pair (Text, Count)'),ok(cc([pair('left',ct),pair('right',cn)])));
+    assert.deepEqual(annotate('Names'),ok(cl(ct)));
+    assert.deepEqual(annotate('Nested (Number)'),ok(cl(cn)));
+    assert.equal(annotate('T').tag,'Err');
+    const source=cases.map(([text])=>text+';').join(' ')+' result (Pair (Text, Count)) = {left: "x", right: 1};';
+    const parsed=bridge.parseBodies(source);
+    assert.deepEqual(plain(parsed.errors),[],source);
+    const unit=plain(parsed.projection);
+    const index=unit.bodies.findIndex(body=>body.name==='result');
+    assert.ok(index>=0);
+    assert.deepEqual(unit.declarationAnnotations.find(d=>d.bodyIndex===index).resultType,[cc([pair('left',ct),pair('right',cn)])]);
+    for(const declaration of [
+      'Number := Unknown','Alias := Unknown','Self := Self',
+      'Items (T, T) := [T]','Items (Number) := [Number]',
+      'Items () := Number','Items (Items) := Number',
+      'Projected := ~ Number','Forward := Later'
+    ]){
+      const compiled=bridge.compile(declaration+';','js','{}',false,undefined,true,false);
+      assert.equal(compiled.ok,false,declaration);
+      const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+      assert.deepEqual(register(declaration),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},declaration);
+    }
+    const count='Count := Number; ';
+    const duplicate='Count := Unknown';
+    const prefixTokens=tokensOf(count+duplicate).slice(0,-1);
+    const segment=prefixTokens.slice(4);
+    const classified=read(segment,0,'classifiedSegment').value.value;
+    const compiled=bridge.compile(count+duplicate+';','js','{}',false,undefined,true,false);
+    const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+    assert.deepEqual(read(classified,context,'registeredAlias'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
+    const named={...env,types:[{name:'Existing',type:cn}]};
+    assert.equal(register('Existing := Text',named).value.message,'Duplicate or reserved type Existing');
+    assert.equal(register('Items (Existing) := Text',named).value.message,'Invalid or duplicate type parameter Existing');
+    assert.equal(register('Items (Count) := Text',context).value.message,'Invalid or duplicate type parameter Count');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

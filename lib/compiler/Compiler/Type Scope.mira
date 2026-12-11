@@ -1,0 +1,32 @@
+module Compiler / Type Scope;
+
+interface
+# Explicit lexical scope; declaration-local template slots are negative.
+known type names: ;
+bind type parameters: in: ;
+import Compiler / Type Expression { Type Read Environment; };
+
+implementation
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Type { CtVariable: ; };
+
+Generic Scope := {slot: Integer, entries: [Type Name Entry]};
+
+known type names: env (Type Read Environment) -> [Text] =
+  () >> {|
+    names = collect: (env ~ types), with: {entry (Type Name Entry) | entry ~ name};
+    fold: (env ~ aliases), with: {acc ([Text]), entry (Type Alias Entry) | append: (entry ~ name), to: acc}, from: names
+  };
+
+previous generic slot: slot (Integer) -> Integer = slot - 1;
+
+bind type parameters: generics ([Text]), in: env (Type Read Environment) -> Type Read Environment =
+  () >> {|
+    first (Integer) = 0 - 1;
+    initial (Generic Scope) = {slot: first, entries: env ~ types};
+    scope = fold: generics, with: {acc (Generic Scope), name (Text) |
+      {slot: (previous generic slot: (acc ~ slot)), entries: (append: {name: name, type: (CtVariable: (acc ~ slot))}, to: (acc ~ entries))}
+    }, from: initial;
+    update: env, with: {types: scope ~ entries}
+  };
+
