@@ -8,6 +8,8 @@ interface
 Parser Selector := {candidate: Selector Candidate, target: Selector Target};
 Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean, operatorArgument: Boolean, selectors: [Parser Selector], keyPrefix: Text};
 read expression: with: ;
+# A complete declaration body excludes End and the statement semicolon.
+read complete body: with: ;
 import Compiler / Name Resolution { Name Scope; };
 import Compiler / Selector Resolution { Selector Candidate; };
 import Compiler / Selector Application { Selector Target; };
@@ -279,3 +281,12 @@ read parser operand: env (Type Read Environment), with: options (Expression Pars
 read expression: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
   read expression precedence: env, from: (options ~ start), with: {index (Integer) |
     read parser operand: env, with: (update: options, with: {start: index})};
+
+# Reuse bounded reader policy, including bootstrap's synthetic End and
+# exclusive cursor. The caller supplies raw declaration body tokens.
+read complete body: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    count (Integer) = length of: (env ~ tokens);
+    read bounded parser expression: env, bounds: {start: zero, limit: count}, with: options, operator mode: false
+  };

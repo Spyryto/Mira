@@ -5641,6 +5641,106 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       same(actual,{tag:'Err',value:bootstrap.errors[0]},source,'diagnostic');
     }
   }
+  // C4/C6.13g3: declaration and expression readers composed in Mira.
+  {
+    const none={tag:'None'}, host={values:[],callables:[],selectors:[]};
+    const run=(source,keyPrefix='unit-a',priorMaps=[])=>{
+      const tokens=tokensOf(source);
+      const unit=read({tokens,fallback:tokens[0],types:[],aliases:[]},
+        {identity:{modulePath:none,overrides:[]},keyPrefix},'compilationUnit');
+      assert.equal(unit.tag,'Ok',JSON.stringify(unit));
+      return read(unit.value,{keyPrefix,host,priorMaps},'compilationBodies');
+    };
+    const source='Count := Number; Result (T, E) :: Ok (T) | Err (E); '+
+      'double: :: (Count) -> Count; double: x = x + x; '+
+      'identity (T): value (T) -> T = {| saved (T) = value; saved}; '+
+      'first = double: later; later = 2; '+
+      'check: n (Integer) = validate: (n), as: (Integer); '+
+      'other = validate: (2), as: (Number);';
+    const result=run(source);
+    assert.equal(result.tag,'Ok',JSON.stringify(result));
+    const {bodies,sumMaps}=result.value;
+    const legacy=plain(bridge.parseBodies(source));
+    assert.deepEqual(legacy.errors,[]);
+    const projection=legacy.projection;
+    assert.deepEqual(bodies.map(b=>b.definition.header.value.name),projection.bodies.map(b=>b.name));
+    assert.equal(new Set(bodies.map(b=>b.namespace)).size,bodies.length);
+    assert.deepEqual(bodies.map(b=>b.definition.body.tag),['UnitSynthesized','UnitSynthesized',...Array(6).fill('UnitTokens')]);
+    assert.equal(sumMaps.length,3);
+    assert.equal(new Set(sumMaps.map(m=>m.key)).size,3);
+    const anchor=t=>({line:t.line,column:t.column,endLine:t.endLine,endColumn:t.endColumn});
+    for(const [i,b] of bodies.entries()){
+      if(b.read.tag==='None')continue;
+      const item=b.read.value,header=b.definition.header.value;
+      const ref=projection.bodies[i];
+      const annotation=projection.declarationAnnotations.find(a=>a.bodyIndex===i);
+      assert.deepEqual(header.parameters.map(p=>p.annotation.tag==='Some'?[p.annotation.value]:[]),annotation.parameterTypes);
+      assert.deepEqual(header.result.tag==='Some'?[header.result.value]:[],annotation.resultType);
+      assert.equal(item.next,b.definition.body.value.length);
+      const normalize=node=>{
+        if(node.tag!=='AstValidateResult')return node;
+        const result=node.value.result;
+        return {...node,value:{...node.value,result:{...result,value:{...result.value,declaration:'instance'}}}};
+      };
+      assert.deepEqual(normalize(item.expression),normalize(ref.body),header.name);
+      assert.deepEqual(header.typeParameters,annotation.typeParameters);
+      assert.deepEqual(header.parameters.map(p=>anchor(p.origin)),annotation.parameterAnchors);
+      const oldLocals=projection.bindingSites.filter(s=>s.bodyIndex===i&&s.kind==='Local');
+      for(const local of oldLocals){
+        const declaration=item.provenance.find(s=>s.role==='localDeclaration'&&JSON.stringify(s.path)===JSON.stringify(local.path));
+        assert.ok(declaration,header.name);
+        const binding=projection.bindings.find(b=>b.id===local.bindingId);
+        assert.deepEqual(anchor(declaration.binding.value.origin),binding.anchor);
+        const written=projection.expressionAnnotations.find(a=>a.bodyIndex===i&&JSON.stringify(a.path)===JSON.stringify(local.path));
+        const type=declaration.binding.value.annotation;
+        assert.deepEqual(type.tag==='Some'?[type.value]:[],written?.types[0]??[]);
+      }
+      const headerBindings=projection.bindingSites.filter(s=>s.bodyIndex===i&&s.kind==='FunctionParameter');
+      for(const site of headerBindings){
+        const parameter=header.parameters[site.slot];
+        const old=projection.bindings.find(b=>b.id===site.bindingId);
+        assert.equal(old.name,parameter.name);
+        for(const origin of projection.origins.filter(o=>o.bodyIndex===i&&o.bindingId.includes(site.bindingId))){
+          const use=item.provenance.find(s=>s.role==='localReference'&&JSON.stringify(s.path)===JSON.stringify(origin.path));
+          assert.ok(use,header.name);
+          assert.deepEqual(anchor(use.binding.value.origin),old.anchor);
+          assert.deepEqual(use.binding.value.annotation,parameter.annotation);
+          assert.deepEqual(use.binding.value.nameTokens,b.definition.parameterTokens[site.slot]);
+        }
+      }
+      for(const map of item.sumMaps){
+        const old=projection.sumMaps.find(m=>m.key===ref.body.value.result.value.declaration);
+        assert.ok(old,header.name);
+        const shape=m=>({...m,key:'key',payloads:m.payloads.slice().sort((a,b)=>a.tag.localeCompare(b.tag))});
+        assert.deepEqual(shape(map),shape(old));
+        assert.ok(map.key.startsWith(b.namespace+':validate:'));
+      }
+    }
+    const identity=bodies.find(b=>b.definition.header.value.name==='identity:');
+    assert.deepEqual(identity.read.value.provenance.find(s=>s.role==='localDeclaration').binding.value.annotation,
+      {tag:'Some',value:{tag:'CtVariable',value:-1}});
+    // Same exact source positions in independent units are not identities.
+    const other=run(source,'unit-b',sumMaps);
+    assert.equal(other.tag,'Ok',JSON.stringify(other));
+    assert.equal(other.value.sumMaps.length,6);
+    assert.equal(new Set(other.value.sumMaps.map(m=>m.key)).size,6);
+    assert.deepEqual(other.value.sumMaps.slice(0,3),sumMaps);
+    assert.notEqual(other.value.bodies[2].namespace,bodies[2].namespace);
+    const firstUse=bodies[2].read.value.provenance.find(s=>s.role==='localReference');
+    const otherUse=other.value.bodies[2].read.value.provenance.find(s=>s.role==='localReference');
+    assert.deepEqual(firstUse.binding,otherUse.binding);
+    assert.notDeepEqual([bodies[2].namespace,firstUse.binding.value.origin],
+      [other.value.bodies[2].namespace,otherUse.binding.value.origin]);
+    const duplicate=run(source,'unit-a',sumMaps);
+    assert.equal(duplicate.tag,'Err');
+    assert.match(duplicate.value.message,/Duplicate sum registry key/);
+    const invalid=run('bad: x = missing;');
+    assert.equal(invalid.tag,'Err');
+    assert.deepEqual(invalid.value,plain(bridge.parseBodies('bad: x = missing;').errors)[0]);
+    const trailing=run('result = 1 2;');
+    assert.equal(trailing.tag,'Err');
+    assert.deepEqual(trailing.value,plain(bridge.parseBodies('result = 1 2;').errors)[0]);
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

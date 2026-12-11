@@ -1,0 +1,136 @@
+module Compiler / Compilation Bodies;
+
+interface
+# Bridge the declaration-level frontend and the recursive expression reader.
+# Namespace is reserved by the caller for this source context. Paths and
+# lexical tokens remain relative to each body; the owner is explicit.
+# No extern execution or constructor reparsing.
+Unit Body Options := {keyPrefix: Text, host: Parser Host Names, priorMaps: [Compiler Sum Map]};
+Unit Parsed Body := {definition: Unit Definition, namespace: Text, read: Option (Expression Read)};
+Unit Bodies Read := {bodies: [Unit Parsed Body], sumMaps: [Compiler Sum Map]};
+read compilation bodies: with: ;
+import Compiler / Compilation Unit { Compilation Unit Read; Unit Definition; };
+import Compiler / Expression Precedence { Expression Read; };
+import Compiler / Type { Compiler Sum Map; };
+import Compiler / Parsed Bodies { Parser Host Names; Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Name Resolution { Name Scope; Global Name; Scope Local; };
+import Compiler / Expression Parser { Parser Selector; read complete body: with: ; };
+import Compiler / Signature Application { Signature Parameter; Signature Implementation; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type Expression { Type Read Environment; type index: ; arity text: ; };
+import Compiler / Type Scope { bind type parameters: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+# Standalone declaration names are their own canonical names here.
+# Module import/export resolution is a separate caller boundary.
+Unit Symbols := {globals: [Global Name], selectors: [Parser Selector]};
+body symbols: definitions ([Unit Definition]) -> Unit Symbols =
+  fold: definitions, with: {acc (Unit Symbols), definition (Unit Definition) |
+    match: (definition ~ header) {
+      none: {| acc},
+      some: {header | if ((length of: (definition ~ labels)) == 0)
+        then (update: acc, with: {globals: (append: {name: header ~ name, canonical: header ~ name}, to: (acc ~ globals))})
+        else (update: acc, with: {selectors: (append: {candidate: {selector: header ~ name, labels: definition ~ labels}, target: {canonical: header ~ name, host: false}}, to: (acc ~ selectors))})}
+    }
+  }, from: {globals: [], selectors: []};
+
+Parameter Token Scan := {position: Integer, found: [Compiler Token]};
+body parameter tokens: index (Integer), in: definition (Unit Definition) -> [Compiler Token] =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: (definition ~ parameterTokens), with: {acc (Parameter Token Scan), tokens ([Compiler Token]) |
+      {position: (type index: (acc ~ position)), found: (if ((acc ~ position) == index) then tokens else (acc ~ found))}
+    }, from: {position: zero, found: []};
+    state ~ found
+  };
+
+Parameter Scope Scan := {position: Integer, locals: [Scope Local]};
+body parameter scope: header (Signature Implementation), in: definition (Unit Definition) -> [Scope Local] =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: (header ~ parameters), with: {acc (Parameter Scope Scan), parameter (Signature Parameter) |
+      () >> {|
+        tokens = body parameter tokens: (acc ~ position), in: definition;
+        # SignatureParameter retains resolved type but no individual
+        # type-origin token; do not fabricate one for inherited signatures.
+        entry (Scope Local) = {name: parameter ~ name, binding: (Some: {kind: "parameter", origin: parameter ~ origin,
+          annotation: parameter ~ annotation, typeOrigin: None, nameTokens: tokens})};
+        {position: (type index: (acc ~ position)), locals: (append: entry, to: (acc ~ locals))}
+      }
+    }, from: {position: zero, locals: []};
+    state ~ locals
+  };
+
+body issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+# Reject duplicate keys even if payloads happen to be equal.
+# Registry ownership must not depend on insertion order.
+merge body maps: incoming ([Compiler Sum Map]), into: existing ([Compiler Sum Map]), at: token (Compiler Token) -> Result ([Compiler Sum Map], Parser Diagnostic) =
+  fold: incoming, with: {acc (Result ([Compiler Sum Map], Parser Diagnostic)), entry (Compiler Sum Map) |
+    match: acc {
+      err: {issue | Err: issue},
+      ok: {maps | if (any: maps, satisfies: {old (Compiler Sum Map) | (old ~ key) == (entry ~ key)})
+        then (Err: (body issue: (join text: ["Duplicate sum registry key ", entry ~ key], with: ""), at: token))
+        else (Ok: (append: entry, to: maps))}
+    }
+  }, from: (Ok: existing);
+
+read unit body: definition (Unit Definition), namespace: namespace (Text), context: context (Type Read Environment), symbols: symbols (Unit Symbols), options: options (Unit Body Options) -> Result (Unit Parsed Body, Parser Diagnostic) =
+  match: (definition ~ body) {
+    unitSynthesized: {node | Ok: {definition: definition, namespace: namespace, read: None}},
+    unitExtern: {node | Ok: {definition: definition, namespace: namespace, read: None}},
+    unitTokens: {tokens | () >> {|
+      zero (Integer) = 0;
+      locals = match: (definition ~ header) {none: {| []}, some: {header | body parameter scope: header, in: definition}};
+      generics = match: (definition ~ header) {none: {| []}, some: {header | header ~ typeParameters}};
+      env = bind type parameters: generics, in: (update: context, with: {tokens: tokens, fallback: definition ~ origin});
+      scope (Name Scope) = {locals: locals, globals: symbols ~ globals, hostValues: options ~ host ~ values, hostCallables: options ~ host ~ callables, pending: []};
+      match: (read complete body: env, with: {start: zero, scope: scope, allowPlaceholder: false, operatorArgument: false,
+        selectors: symbols ~ selectors, keyPrefix: namespace}) {
+        err: {issue | Err: issue},
+        ok: {item | Ok: {definition: definition, namespace: namespace, read: (Some: item)}}
+      }
+    }}
+  };
+
+read compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options) -> Result (Unit Bodies Read, Parser Diagnostic) =
+  () >> {|
+    context = unit ~ context;
+    symbols = body symbols: (unit ~ definitions);
+    if ((options ~ keyPrefix) == "")
+    then (Err: (body issue: "Compilation body namespace must not be empty", at: (context ~ fallback)))
+    else (if ((length of: (options ~ host ~ selectors)) > 0)
+      then (Err: (body issue: "Compilation body bridge requires resolved host selectors", at: (context ~ fallback)))
+      else (match: (merge body maps: (options ~ priorMaps), into: [], at: (context ~ fallback)) {
+      err: {issue | Err: issue},
+      ok: {prior | match: (merge body maps: (unit ~ sumMaps), into: prior, at: (context ~ fallback)) {
+        err: {issue | Err: issue},
+        ok: {initial | fold: (unit ~ definitions), with: {acc (Result (Unit Bodies Read, Parser Diagnostic)), definition (Unit Definition) |
+          match: acc {
+            err: {issue | Err: issue},
+            ok: {state | () >> {|
+              index (Integer) = length of: (state ~ bodies);
+              namespace = join text: [options ~ keyPrefix, "body", (arity text: index)], with: ":";
+              match: (read unit body: definition, namespace: namespace, context: context, symbols: symbols, options: options) {
+                err: {issue | Err: issue},
+                ok: {parsed | () >> {|
+                  maps = match: (parsed ~ read) {none: {| []}, some: {item | item ~ sumMaps}};
+                  match: (merge body maps: maps, into: (state ~ sumMaps), at: (definition ~ origin)) {
+                    err: {issue | Err: issue},
+                    ok: {merged | Ok: {bodies: (append: parsed, to: (state ~ bodies)), sumMaps: merged}}
+                  }
+                }}
+              }
+            }}
+          }
+        }, from: (Ok: {bodies: [], sumMaps: initial})}
+      }}
+    }))
+  };
