@@ -4,7 +4,7 @@ interface
 # Recursive composition: atoms, names, grouping, fields, aggregates,
 # blocks, unary application and precedence. Selector arguments have bounded
 # slices as in the bootstrap. Contextual forms use the same recursive reader.
-# Full nested metadata propagation is a separate increment.
+# Nested metadata travels with the canonical expression, not inside it.
 Parser Selector := {candidate: Selector Candidate, target: Selector Target};
 Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean, operatorArgument: Boolean, selectors: [Parser Selector], keyPrefix: Text};
 read expression: with: ;

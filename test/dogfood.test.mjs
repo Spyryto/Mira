@@ -5389,6 +5389,163 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(parse(full,[],start,true).actual,{tag:'Err',value:errors[0]},source);
     }
   }
+  // C4/C6.13g1: differential integration corpus. The existing transitional
+  // JS harness compares both generated targets to the independent bootstrap
+  // projection, not to handcrafted AST or reader fixtures.
+  {
+    const prefix='Result (T, E) :: Ok (T) | Err (E); add: x, and: y = x + y; take: x = x; global value = 2; ';
+    const scope={locals:[],globals:[{name:'global value',canonical:'global value'}],hostValues:[],hostCallables:[],pending:[]};
+    const selectors=[['add','and'],['take']].map(labels=>{
+      const selector=labels.join(':')+':';
+      return {candidate:{selector,labels},target:{canonical:selector,host:false}};
+    });
+    const types=[{name:'Result',type:{tag:'CtSum',value:{name:'Result',declaration:'template:Result',
+      arguments:[{tag:'CtVariable',value:-1},{tag:'CtVariable',value:-2}],nullary:[],
+      payloads:[{tag:'Err',type:{tag:'CtVariable',value:-2}},{tag:'Ok',type:{tag:'CtVariable',value:-1}}]}}}];
+    const anchor=t=>({line:t.line,column:t.column,endLine:t.endLine,endColumn:t.endColumn});
+    const ordered=items=>items.slice().sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    const same=(actual,expected,source,dimension)=>assert.deepEqual(actual,expected,dimension+': '+source);
+    const keyOf=path=>JSON.stringify(path);
+    const readBody=source=>{
+      const full=prefix+'result = '+source+';', stream=tokensOf(full);
+      const start=stream.findIndex(t=>t.value==='result')+2;
+      const body=stream.slice(start,-2),last=body.at(-1);
+      const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
+      const actual=read({tokens,fallback:tokens[0],types,aliases:[]},
+        {start:0,scope,allowPlaceholder:false,operatorArgument:false,selectors,keyPrefix:'differential'},'expressionParser');
+      return {full,tokens,actual,bootstrap:plain(bridge.parseBodies(full))};
+    };
+    // Only keys belonging to concrete short validation nodes are normalized.
+    // The independently parsed bootstrap also contains the Result template.
+    const normalize=(expression,maps,source)=>{
+      const keys=[];
+      const visit=node=>{
+        if(!node||typeof node!=='object')return;
+        if(node.tag==='AstValidateResult')keys.push(node.value.result.value.declaration);
+        for(const child of Object.values(node))visit(child);
+      };
+      visit(expression);
+      assert.equal(new Set(keys).size,keys.length,source);
+      const ids=new Map(keys.map((key,i)=>[key,'instance:'+i]));
+      const ast=JSON.parse(JSON.stringify(expression,(key,value)=>
+        key==='declaration'&&ids.has(value)?ids.get(value):value));
+      const registry=keys.map(key=>{
+        const entries=maps.filter(m=>m.key===key);
+        assert.equal(entries.length,1,source);
+        const entry=entries[0];
+        return {...entry,key:ids.get(key),payloads:entry.payloads.slice().sort((a,b)=>a.tag.localeCompare(b.tag))};
+      });
+      return {ast,registry};
+    };
+    const positives=[
+      '1 + 2 * 3',
+      'NOT true AND false OR true',
+      '[[7,7], {z: 1, a: 2}]',
+      '{hours: 2} ~ hours',
+      '2 >> {x | x + global value}',
+      '() >> {| 7}',
+      '{x (Number), unused | saved (Number) = x + 1; [saved, x]}',
+      '{total hours (Number) | {total hours (Integer) | total hours}}',
+      '{x | [x, {x | x}, x]}',
+      '{_ (Number) | (_ + 2)}',
+      'add: (1 + 2), and: (take: 3)',
+      '{x | add: x, and: global value}',
+      'add: _, and: 2',
+      '(_ + 2)',
+      '(_ ~ hours)',
+      'if (true) then (1 + 2) else (3 * 4)',
+      'match: 1 {some: {x (Number) | x}, none: {| 0}}',
+      'validate: (1), as: (Integer), then: {n (Integer) | n}, else: {e (Text) | 0}',
+      '[validate: (1), as: (Integer), validate: (2), as: (Number)]',
+      'take: (validate: (validate: (1), as: (Integer)), as: (Number))',
+      '{| saved = validate: (1), as: (Integer); if (true) then saved else (validate: (2), as: (Integer))}'
+    ];
+    for(const source of positives){
+      const {tokens,actual,bootstrap}=readBody(source);
+      same(bootstrap.errors,[],source,'bootstrap diagnostics');
+      assert.equal(actual.tag,'Ok',source+': '+JSON.stringify(actual));
+      const item=actual.value, projection=bootstrap.projection;
+      const bodyIndex=projection.bodies.findIndex(b=>b.name==='result');
+      assert.ok(bodyIndex>=0,source);
+      const reference=projection.bodies[bodyIndex].body;
+      same(item.next,tokens.length-1,source,'complete cursor');
+      const left=normalize(item.expression,item.sumMaps,source);
+      const right=normalize(reference,projection.sumMaps,source);
+      same(left.ast,right.ast,source,'AST');
+      same(left.registry,right.registry,source,'sum maps');
+      same(item.sumMaps.length,left.registry.length,source,'no orphan sum maps');
+      const origins=new Map(projection.origins.filter(o=>o.bodyIndex===bodyIndex).map(o=>[keyOf(o.path),o]));
+      const oldSites=projection.bindingSites.filter(s=>s.bodyIndex===bodyIndex);
+      const oldIds=new Set(oldSites.map(s=>s.bindingId));
+      const oldBindings=projection.bindings.filter(b=>oldIds.has(b.id));
+      const decls=item.provenance.filter(s=>s.role==='parameterDeclaration'||s.role==='localDeclaration');
+      const uses=item.provenance.filter(s=>s.role==='localReference');
+      const matchingBinding=s=>oldBindings.find(b=>JSON.stringify(b.anchor)===JSON.stringify(anchor(s.binding.value.origin)));
+      same(ordered(decls.map(s=>({name:s.binding.value.nameTokens.map(t=>t.value).join(' '),
+        kind:s.binding.value.kind,anchor:anchor(s.binding.value.origin)}))),
+        ordered(oldBindings.map(({name,kind,anchor})=>({name,kind,anchor}))),source,'declarations');
+      const occurrences=[];
+      for(const s of [...decls,...uses]){
+        assert.equal(s.binding.tag,'Some',source);
+        const binding=matchingBinding(s);
+        assert.ok(binding,source+' missing bootstrap binding');
+        const declaration=s.role!=='localReference';
+        occurrences.push({bindingId:binding.id,declaration,tokens:tokens.slice(s.first,s.next).map(anchor)});
+        if(declaration){
+          const site=oldSites.find(o=>o.bindingId===binding.id);
+          same(s.path,site.path,source,'binding declaration path');
+          same(site.kind,s.role==='parameterDeclaration'?'BlockParameter':'Local',source,'binding kind');
+        }else{
+          const origin=origins.get(keyOf(s.path));
+          assert.ok(origin,source+' missing reference origin');
+          same(origin.bindingId,[binding.id],source,'resolved reference identity');
+        }
+      }
+      same(ordered(occurrences),ordered(projection.bindingOccurrences.filter(o=>oldIds.has(o.bindingId))),source,'binding occurrences');
+      const annotationGroups=new Map();
+      for(const s of decls){
+        const site=oldSites.find(o=>o.bindingId===matchingBinding(s).id);
+        const path=keyOf(s.path);
+        const group=annotationGroups.get(path)??[];
+        const type=s.binding.value.annotation;
+        group[site.slot]=type.tag==='Some'?[type.value]:[];
+        annotationGroups.set(path,group);
+      }
+      const annotations=[...annotationGroups.entries()].filter(([,types])=>types.some(t=>t.length))
+        .map(([path,types])=>({path:JSON.parse(path),types}));
+      same(ordered(annotations),ordered(projection.expressionAnnotations.filter(a=>a.bodyIndex===bodyIndex)
+        .map(({path,types})=>({path,types}))),source,'written annotations');
+      // The bootstrap omits synthetic holes and uses different extent policy.
+      // Compare real anchors and labels, not guessed extents or fabricated origins.
+      for(const s of item.provenance){
+        if(!['atom','localReference','globalReference','selector'].includes(s.role))continue;
+        const origin=origins.get(keyOf(s.path));
+        assert.ok(origin,source+' missing origin '+JSON.stringify(s));
+        same(origin.anchor,[anchor(s.anchor)],source,'source anchor');
+        if(s.role==='selector')same(origin.selectorLabels,s.labels.map(anchor),source,'selector labels');
+      }
+      for(const s of item.operators){
+        const origin=origins.get(keyOf(s.path));
+        assert.ok(origin,source+' missing operator origin');
+        same(origin.anchor,[anchor(s.anchor)],source,'operator anchor');
+      }
+      const globals=item.provenance.filter(s=>s.role==='globalReference').map(s=>({
+        name:tokens.slice(s.first,s.next).map(t=>t.value).join(' '),tokens:tokens.slice(s.first,s.next).map(anchor)}));
+      same(ordered(globals),ordered(projection.globalReferences),source,'global references');
+    }
+    const negatives=[
+      'missing','_','(1 2)','(_)','(_ ~ hours + 1)',
+      '[1,]','{x: 1, x: 2}','{| x = x; x}',
+      '{x, x | x}','{| x = 1; x = 2; x}',
+      'if (true) then 1','match: 1 {some: 2}',
+      'validate: (1), as: (Integer), then: {| 0}, else: {e | 0}'
+    ];
+    for(const source of negatives){
+      const {actual,bootstrap}=readBody(source);
+      same(bootstrap.errors.length,1,source,'bootstrap diagnostic count');
+      same(actual,{tag:'Err',value:bootstrap.errors[0]},source,'diagnostic');
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
