@@ -9,7 +9,12 @@ Selector Target := {canonical: Text, host: Boolean};
 Selector Argument Reader := ([Compiler Token]) -> Result (Compiler Expression, Parser Diagnostic);
 Selector Application Read := {expression: Compiler Expression, next: Integer, labels: [Compiler Token], holes: Integer};
 read selector application: target: with: ;
-import Compiler / Selector Resolution { Selector Match; };
+# Detailed reader returns sites already expressed in the caller's stream.
+Selector Detailed Reader := (Selector Argument Slice) -> Result (Expression Read, Parser Diagnostic);
+Selector Application Detail := {application: Selector Application Read, sites: [Expression Operator Site]};
+read detailed selector application: target: with: ;
+import Compiler / Selector Resolution { Selector Match; Selector Argument Slice; };
+import Compiler / Expression Precedence { Expression Read; Expression Operator Site; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
@@ -20,18 +25,19 @@ import Compiler / Expression { AstCall: ; AstSection: ; AstHostCall: ; AstHostSe
 import Compiler / Type Expression { type index: ; };
 import Data / Outcome { Ok: ; Err: ; };
 
-Selector Arguments Read := {arguments: [Compiler Expression], holes: Integer};
+Selector Arguments Read := {arguments: [Compiler Expression], holes: Integer, sites: [Expression Operator Site]};
 
 complete selector hole: tokens ([Compiler Token]) -> Boolean =
   ((length of: tokens) == 1) AND (any: tokens, satisfies: {token (Compiler Token) |
     ((token ~ kind) == "Word") AND ((token ~ value) == "_")});
 
-read selector argument: tokens ([Compiler Token]), state: state (Selector Arguments Read), with: reader (Selector Argument Reader) -> Result (Selector Arguments Read, Parser Diagnostic) =
-  if (complete selector hole: tokens)
-  then (Ok: {arguments: (append: AstPlaceholder, to: (state ~ arguments)), holes: (type index: (state ~ holes))})
-  else (match: (tokens >> reader) {
+read selector argument: argument (Selector Argument Slice), state: state (Selector Arguments Read), with: reader (Selector Detailed Reader) -> Result (Selector Arguments Read, Parser Diagnostic) =
+  if (complete selector hole: (argument ~ tokens))
+  then (Ok: (update: state, with: {arguments: (append: AstPlaceholder, to: (state ~ arguments)), holes: (type index: (state ~ holes))}))
+  else (match: (argument >> reader) {
     err: {issue | Err: issue},
-    ok: {expression | Ok: (update: state, with: {arguments: (append: expression, to: (state ~ arguments))})}
+    ok: {item | Ok: (update: state, with: {arguments: (append: (item ~ expression), to: (state ~ arguments)),
+      sites: (fold: (item ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites))})}
   });
 
 selector application expression: matched (Selector Match), target: target (Selector Target), arguments: state (Selector Arguments Read) -> Compiler Expression =
@@ -47,16 +53,28 @@ selector application expression: matched (Selector Match), target: target (Selec
       else (AstCall: {selector: target ~ canonical, arguments: arguments}))
   };
 
-read selector application: matched (Selector Match), target: target (Selector Target), with: reader (Selector Argument Reader) -> Result (Selector Application Read, Parser Diagnostic) =
+read detailed selector application: matched (Selector Match), target: target (Selector Target), with: reader (Selector Detailed Reader) -> Result (Selector Application Detail, Parser Diagnostic) =
   () >> {|
     zero (Integer) = 0;
-    initial (Selector Arguments Read) = {arguments: [], holes: zero};
-    parsed = fold: (matched ~ arguments), with: {acc (Result (Selector Arguments Read, Parser Diagnostic)), tokens ([Compiler Token]) |
-      match: acc {err: {issue | Err: issue}, ok: {state | read selector argument: tokens, state: state, with: reader}}
+    initial (Selector Arguments Read) = {arguments: [], holes: zero, sites: []};
+    parsed = fold: (matched ~ arguments), with: {acc (Result (Selector Arguments Read, Parser Diagnostic)), argument (Selector Argument Slice) |
+      match: acc {err: {issue | Err: issue}, ok: {state | read selector argument: argument, state: state, with: reader}}
     }, from: (Ok: initial);
     match: parsed {
       err: {issue | Err: issue},
-      ok: {state | Ok: {expression: (selector application expression: matched, target: target, arguments: state),
-        next: matched ~ next, labels: matched ~ labels, holes: state ~ holes}}
+      ok: {state | Ok: {application: {expression: (selector application expression: matched, target: target, arguments: state),
+        next: matched ~ next, labels: matched ~ labels, holes: state ~ holes}, sites: state ~ sites}}
     }
+  };
+
+# Compatibility adapter: callers that only construct AST still use the
+# same hole handling and application construction, without extra parsing.
+read selector application: matched (Selector Match), target: target (Selector Target), with: reader (Selector Argument Reader) -> Result (Selector Application Read, Parser Diagnostic) =
+  match: (read detailed selector application: matched, target: target, with: {argument (Selector Argument Slice) |
+    match: ((argument ~ tokens) >> reader) {
+      err: {issue | Err: issue},
+      ok: {expression | Ok: {expression: expression, next: argument ~ start, operators: []}}
+    }}) {
+    err: {issue | Err: issue},
+    ok: {detail | Ok: (detail ~ application)}
   };

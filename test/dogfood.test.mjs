@@ -4220,16 +4220,17 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     ]){
       const ctx=env(source), actual=match(ctx,add);
       assert.equal(actual.tag,'Some',source);
-      assert.deepEqual(actual.value.arguments.map(a=>a.map(t=>t.value)),args,source);
+      assert.deepEqual(actual.value.arguments.map(a=>a.tokens.map(t=>t.value)),args,source);
       assert.deepEqual(actual.value.labels.map(t=>t.value),labels,source);
       assert.equal(actual.value.next,ctx.tokens.length-1,source);
+      for(const arg of actual.value.arguments) assert.deepEqual(arg.tokens,ctx.tokens.slice(arg.start,arg.start+arg.tokens.length),source);
       assert.deepEqual(resolve(ctx,[add]),ok(actual),source);
       assert.ok(actual.value.labels.every(t=>ctx.tokens.some(original=>JSON.stringify(original)===JSON.stringify(t))),source);
     }
     const multi=candidate('take value','with rate');
     const ctx=env('before take value: total hours with rate: 3 + 1');
     const actual=match(ctx,multi,1);
-    assert.deepEqual(actual.value.arguments,[ctx.tokens.slice(4,6),ctx.tokens.slice(9,10)]);
+    assert.deepEqual(actual.value.arguments,[{tokens:ctx.tokens.slice(4,6),start:4},{tokens:ctx.tokens.slice(9,10),start:9}]);
     assert.deepEqual(actual.value.labels,[...ctx.tokens.slice(1,4),...ctx.tokens.slice(6,9)]);
     assert.equal(actual.value.next,10);
     for(const source of ['add x and 2','add: 1','add: () and 2','add (1 and 2','add: 1, and:']){
@@ -4282,14 +4283,14 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         ['add: "_", and: 3',[ast('AstText','_'),number('3')],0]
       ]){
         const matched=match(source);
-        const fixtures=matched.arguments.flatMap((tokens,i)=>values[i]===hole?[]:[fixture(tokens,ok(values[i]))]);
+        const fixtures=matched.arguments.flatMap((arg,i)=>values[i]===hole?[]:[fixture(arg.tokens,ok(values[i]))]);
         const actual=apply(matched,{...target,host},fixtures);
         assert.deepEqual(actual,expected(matched,legacy(source,host),holes),source);
       }
     }
     const matched=match('add: (_ + 2), and: 3');
     const section=ast('AstOperatorSection',{symbol:'+',left:hole,right:number('2')});
-    const fixtures=[fixture(matched.arguments[0],ok(section)),fixture(matched.arguments[1],ok(number('3')))];
+    const fixtures=[fixture(matched.arguments[0].tokens,ok(section)),fixture(matched.arguments[1].tokens,ok(number('3')))];
     assert.deepEqual(apply(matched,target,fixtures),expected(matched,legacy('add: (_ + 2), and: 3'),0));
     assert.deepEqual(apply(matched,{canonical:'Math / add:and:',host:false},fixtures),expected(matched,ast('AstCall',{selector:'Math / add:and:',arguments:[section,number('3')]}),0));
     assert.deepEqual(apply(matched,{canonical:'ignored',host:true},fixtures),expected(matched,legacy('add: (_ + 2), and: 3',true),0));
@@ -4297,12 +4298,12 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(apply(bypass,target,[]),expected(bypass,ast('AstSection',{selector:'add:and:',arguments:[hole,hole]}),2));
     const issue=message=>({tag:'Err',value:{code:'source_error',message,locations:[]}});
     const bad=match('add: missing, and: other');
-    const first=fixture(bad.arguments[0],issue('first'));
-    const second=fixture(bad.arguments[1],issue('second'));
+    const first=fixture(bad.arguments[0].tokens,issue('first'));
+    const second=fixture(bad.arguments[1].tokens,issue('second'));
     assert.deepEqual(apply(bad,target,[first,second]),issue('first'));
-    assert.deepEqual(apply(bad,target,[fixture(bad.arguments[0],ok(number('1'))),second]),issue('second'));
+    assert.deepEqual(apply(bad,target,[fixture(bad.arguments[0].tokens,ok(number('1'))),second]),issue('second'));
     // A hole returned by the recursive reader is not a direct selector hole.
-    assert.deepEqual(apply(bad,target,[fixture(bad.arguments[0],ok(hole)),fixture(bad.arguments[1],ok(number('1')))]),
+    assert.deepEqual(apply(bad,target,[fixture(bad.arguments[0].tokens,ok(hole)),fixture(bad.arguments[1].tokens,ok(number('1')))]),
       expected(bad,ast('AstCall',{selector:'add:and:',arguments:[hole,number('1')]}),0));
   }
   // C4/C6.12h: list/record structure with a recursive-reader boundary.
@@ -5118,6 +5119,28 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const tokens=tokensOf(full),start=tokens.findIndex(t=>t.value==='result')+2;
       assert.deepEqual(parse(full,[add,apply,take],empty,start).actual,{tag:'Err',value:errors[0]},source);
     }
+    // C4/C6.13f1: selector child sites are in the original stream, even
+    // through nested selector slices, conditional slices and block bodies.
+    for(const [source,anchors] of [
+      ['add: (1 + 2), and: (3 * 4)',['+','*','add']],
+      ['add: (add: (1 + 2), and: 3), and: (4 * 5)',['+','add','*','add']],
+      ['apply: {x | x + 1}, to: 2',['+','{','apply']],
+      ['add: _, and: (1 + 2)',['+','add']],
+      ['take: (if (true) then (1 + 2) else (3 * 4))',['+','*','if','take']]
+    ]){
+      const full='result = '+source+';', {tokens,actual}=parse(full,[add,apply,take],empty,2);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source),source);
+      const sites=actual.value.operators;
+      assert.deepEqual(sites.map(s=>s.anchor.value),anchors,source);
+      for(const site of sites){
+        assert.ok(site.first>=2 && site.first<site.next && site.next<=actual.value.next,source);
+        assert.ok(tokens.slice(site.first,site.next).some(t=>JSON.stringify(t)===JSON.stringify(site.anchor)),source);
+      }
+      assert.equal(tokens[actual.value.next].value,';');
+    }
+    const remapped=parse('result = add: (1 + 2), and: (3 * 4);',[add],empty,2);
+    assert.deepEqual(remapped.actual.value.operators.map(s=>[s.first,s.next]),[[5,8],[13,16],[2,17]]);
     const ambiguous='result = take: x b c: y;';
     const a=entry(['take','c']),b=entry(['take','b c']);
     const errors=plain(bridge.parseBodies(ambiguous,{values:[],callables:[],selectors:[a.candidate.selector,b.candidate.selector]}).errors);

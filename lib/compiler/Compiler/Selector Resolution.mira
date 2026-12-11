@@ -3,7 +3,8 @@ module Compiler / Selector Resolution;
 interface
 # Candidates are already collected, validated local selector spellings.
 Selector Candidate := {selector: Text, labels: [Text]};
-Selector Match := {selector: Text, arguments: [[Compiler Token]], next: Integer, labels: [Compiler Token]};
+Selector Argument Slice := {tokens: [Compiler Token], start: Integer};
+Selector Match := {selector: Text, arguments: [Selector Argument Slice], next: Integer, labels: [Compiler Token]};
 match selector candidate: from: in: ;
 resolve selector: from: in: ;
 import Compiler / Lexical Data { Compiler Token; };
@@ -17,10 +18,10 @@ import Compiler / Type Expression { type index: ; type token at: in: ; type symb
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
-Selector Argument := {tokens: [Compiler Token], next: Integer};
+Selector Argument := {tokens: [Compiler Token], start: Integer, next: Integer};
 Selector Slice := {position: Integer, tokens: [Compiler Token]};
 Label Cursor := {position: Integer, found: Option (Text)};
-Selector Progress := {position: Integer, next: Integer, arguments: [[Compiler Token]], labels: [Compiler Token]};
+Selector Progress := {position: Integer, next: Integer, arguments: [Selector Argument Slice], labels: [Compiler Token]};
 
 selector slice: env (Type Read Environment), from: start (Integer), until: limit (Integer) -> [Compiler Token] =
   () >> {|
@@ -73,7 +74,7 @@ delimited argument: opening (Text), from: start (Integer), in: env (Type Read En
       next = type index: closing;
       limit = if (grouping) then closing else next;
       if (begin == limit) then None
-      else (Some: {tokens: (selector slice: env, from: begin, until: limit), next: next})
+      else (Some: {tokens: (selector slice: env, from: begin, until: limit), start: begin, next: next})
     })}
   };
 
@@ -100,11 +101,11 @@ selector argument: env (Type Read Environment), from: start (Integer), punctuate
     some: {token | if (((token ~ kind) == "Symbol") AND (any: ["(", "{", "["], satisfies: {item | item == (token ~ value)}))
       then (delimited argument: (token ~ value), from: start, in: env)
       else (if (((token ~ kind) == "Number") OR ((token ~ kind) == "Text"))
-        then (Some: {tokens: [token], next: (type index: start)})
+        then (Some: {tokens: [token], start: start, next: (type index: start)})
         else (if (punctuated AND ((token ~ kind) == "Word"))
           then (() >> {|
             next = word argument end: env, from: start, begin: start, label: label;
-            Some: {tokens: (selector slice: env, from: start, until: next), next: next}
+            Some: {tokens: (selector slice: env, from: start, until: next), start: start, next: next}
           })
           else None))}
   };
@@ -124,7 +125,7 @@ match selector label: label (Text), state: state (Selector Progress), candidate:
             with: {acc ([Compiler Token]), item (Compiler Token) | append: item, to: acc}, from: (state ~ labels);
           next = if ((next position < (length of: (candidate ~ labels))) AND (type symbol at: (argument ~ next), value: ",", in: env))
             then (type index: (argument ~ next)) else (argument ~ next);
-          Some: {position: next position, next: next, arguments: (append: (argument ~ tokens), to: (state ~ arguments)), labels: labels}
+          Some: {position: next position, next: next, arguments: (append: {tokens: argument ~ tokens, start: argument ~ start}, to: (state ~ arguments)), labels: labels}
         })}
       }
     })}
