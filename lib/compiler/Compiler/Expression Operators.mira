@@ -185,7 +185,8 @@ pipeline count issue: count (Integer), arity: arity (Integer), kind: kind (Text)
   else (() >> {|
     expected = if (arity == 0) then "zero-argument" else "unary";
     count text = arity text: count;
-    Some: (operator issue: (join text: ["Pipeline needs a ", expected, " ", kind, "; this ", kind, " has ", count text, " ", suffix], with: ""), at: token)
+    subject = if (kind == "operator section") then "section" else kind;
+    Some: (operator issue: (join text: ["Pipeline needs a ", expected, " ", kind, "; this ", subject, " has ", count text, " ", suffix], with: ""), at: token)
   });
 
 pipeline holes: args ([Compiler Expression]) -> Integer =
