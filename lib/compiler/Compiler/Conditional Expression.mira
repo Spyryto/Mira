@@ -14,7 +14,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { AstConditional: ; };
-import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: ; append provenance: to: ; combine operator sites: right: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; combine operator sites: right: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -78,7 +78,7 @@ finish conditional: env (Type Read Environment), context: context (Conditional C
           first sites = combine operator sites: predicate, right: yes;
           sites = fold: (no ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: first sites;
           Ok: (operator result: (AstConditional: {condition: predicate ~ expression, whenTrue: yes ~ expression, whenFalse: no ~ expression}),
-            first: (context ~ first), next: (no ~ next), anchor: (context ~ anchor), sites: sites, provenance: (append provenance: (no ~ provenance), to: (append provenance: (yes ~ provenance), to: (predicate ~ provenance))))
+            first: (context ~ first), next: (no ~ next), anchor: (context ~ anchor), sites: sites, provenance: (append provenance: (no ~ provenance), to: (append provenance: (yes ~ provenance), to: (predicate ~ provenance))), sum maps: (append sum maps: (no ~ sumMaps), to: (append sum maps: (yes ~ sumMaps), to: (predicate ~ sumMaps))))
         })}
       })
     })

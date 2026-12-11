@@ -122,7 +122,7 @@ precedence atom: env (Type Read Environment), from: start (Integer) -> Result (E
   match: (read primary expression: env, with: {start: start, localPlaceholder: false, allowPlaceholder: false}) {
     err: {issue | Err: issue},
     ok: {primary | match: primary {
-      primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: []}},
+      primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: [], sumMaps: []}},
       primaryGroup: {| Err: {code: "unsupported_test_operand", message: "Group requires recursive parser", locations: []}},
       primarySequence: {| Err: {code: "unsupported_test_operand", message: "Sequence requires recursive parser", locations: []}},
       primaryBrace: {| Err: {code: "unsupported_test_operand", message: "Brace requires recursive parser", locations: []}},
@@ -136,10 +136,10 @@ scoped test primary: env (Type Read Environment), from: start (Integer), scope: 
   match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {entry (Scope Local) | (entry ~ name) == "_"}), allowPlaceholder: false}) {
     err: {issue | Err: issue},
     ok: {primary | match: primary {
-      primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: []}},
+      primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: [], sumMaps: []}},
       primaryWord: {| match: (resolve expression name: scope, from: start, in: env) {
         err: {issue | Err: issue},
-        ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: [], provenance: []}}
+        ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: [], provenance: [], sumMaps: []}}
       }},
       primaryGroup: {| Err: {code: "unsupported_test_operand", message: "Group requires recursive parser", locations: []}},
       primarySequence: {| Err: {code: "unsupported_test_operand", message: "Sequence requires recursive parser", locations: []}},

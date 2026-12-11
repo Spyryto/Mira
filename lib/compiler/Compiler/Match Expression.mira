@@ -13,9 +13,10 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
 
 implementation
+import Compiler / Type { Compiler Sum Map; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; AstMatch: ; };
-import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: ; append provenance: to: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; };
 import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
 import Compiler / Block Syntax { block starts: from: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
@@ -76,7 +77,7 @@ match alternative tag: label (Text) -> Option (Text) =
   };
 
 Match Alternative := {tag: Text, handler: Compiler Expression};
-Match State := {input: Expression Read, alternatives: [Match Alternative], sites: [Expression Operator Site], provenance: [Expression Source Site], first: Integer, anchor: Compiler Token};
+Match State := {input: Expression Read, alternatives: [Match Alternative], sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map], first: Integer, anchor: Compiler Token};
 
 match invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Match expression requires a contextual opening", locations: []};
 match bounded invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Bounded match reader must consume its complete input", locations: []};
@@ -100,11 +101,12 @@ read match alternatives: env (Type Read Environment), from: start (Integer), sta
                 alternatives = append: {tag: tag, handler: handler ~ expression}, to: (state ~ alternatives);
                 sites = fold: (handler ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites);
                 provenance = append provenance: (handler ~ provenance), to: (state ~ provenance);
+                maps = append sum maps: (handler ~ sumMaps), to: (state ~ sumMaps);
                 next = handler ~ next;
                 if (type symbol at: next, value: "}", in: env)
-                then (Ok: (operator result: (AstMatch: {input: (state ~ input) ~ expression, alternatives: alternatives}), first: (state ~ first), next: (type index: next), anchor: (state ~ anchor), sites: sites, provenance: provenance))
+                then (Ok: (operator result: (AstMatch: {input: (state ~ input) ~ expression, alternatives: alternatives}), first: (state ~ first), next: (type index: next), anchor: (state ~ anchor), sites: sites, provenance: provenance, sum maps: maps))
                 else (if (type symbol at: next, value: ",", in: env)
-                  then (read match alternatives: env, from: (type index: next), state: (update: state, with: {alternatives: alternatives, sites: sites, provenance: provenance}), handler: reader)
+                  then (read match alternatives: env, from: (type index: next), state: (update: state, with: {alternatives: alternatives, sites: sites, provenance: provenance, sumMaps: maps}), handler: reader)
                   else (Err: (type expression issue: "Expected ,", at: next, in: env)))
               })}
             })
@@ -121,7 +123,7 @@ read match expression: env (Type Read Environment), from: start (Integer), input
         then (Err: match bounded invalid)
         else (() >> {|
           anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
-          state (Match State) = {input: input, alternatives: [], sites: input ~ operators, provenance: input ~ provenance, first: start, anchor: anchor};
+          state (Match State) = {input: input, alternatives: [], sites: input ~ operators, provenance: input ~ provenance, sumMaps: input ~ sumMaps, first: start, anchor: anchor};
           read match alternatives: env, from: (type index: opening), state: state, handler: handler
         })}
     }}

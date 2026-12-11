@@ -16,8 +16,9 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
+import Compiler / Type { Compiler Sum Map; };
 import Compiler / Expression { Compiler Expression; AstBlock: ; AstSteps: ; };
-import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: ; append provenance: to: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; };
 import Compiler / Block Parameters { read block parameters: from: visible: ; };
 import Compiler / Local Binding { read local binding: from: scope: with: ; extend local scope: entry: ; lexical declaration: kind: ; };
 import Compiler / Block Syntax { local assignment: from: ; upcoming local names: from: ; };
@@ -25,7 +26,7 @@ import Compiler / Name Resolution { Global Name; Scope Local; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
-Block State := {scope: Name Scope, next: Integer, items: [Compiler Expression], sites: [Expression Operator Site], provenance: [Expression Source Site], locals: [Block Local Site]};
+Block State := {scope: Name Scope, next: Integer, items: [Compiler Expression], sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map], locals: [Block Local Site]};
 Block Context := {first: Integer, anchor: Compiler Token, parameters: [Block Parameter]};
 
 block visible names: scope (Name Scope) -> [Text] =
@@ -48,7 +49,7 @@ binding source site: parameter (Block Parameter), kind: kind (Text), role: role 
 
 block add expression: state (Block State), expression: expression (Expression Read) -> Block State =
   update: state, with: {next: expression ~ next, items: (append: (expression ~ expression), to: (state ~ items)),
-    sites: (fold: (expression ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (expression ~ provenance), to: (state ~ provenance))};
+    sites: (fold: (expression ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (expression ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (expression ~ sumMaps), to: (state ~ sumMaps))};
 
 finish block body: state (Block State), context: context (Block Context), in: env (Type Read Environment) -> Result (Block Body Read, Parser Diagnostic) =
   if ((type symbol at: (state ~ next), value: "}", in: env) == false)
@@ -58,7 +59,7 @@ finish block body: state (Block State), context: context (Block Context), in: en
       then (fold: (state ~ items), with: {acc (Compiler Expression), item (Compiler Expression) | item}, from: (AstSteps: []))
       else (AstSteps: (state ~ items));
     expression = AstBlock: {parameters: (collect: (context ~ parameters), with: {parameter (Block Parameter) | parameter ~ name}), body: body};
-    read = operator result: expression, first: (context ~ first), next: (type index: (state ~ next)), anchor: (context ~ anchor), sites: (state ~ sites), provenance: (state ~ provenance);
+    read = operator result: expression, first: (context ~ first), next: (type index: (state ~ next)), anchor: (context ~ anchor), sites: (state ~ sites), provenance: (state ~ provenance), sum maps: (state ~ sumMaps);
     Ok: {read: read, parameters: context ~ parameters, locals: state ~ locals}
   });
 
@@ -103,7 +104,7 @@ read block body: env (Type Read Environment), from: start (Integer), scope: scop
         pending = upcoming local names: env, from: next;
         entered = enter block scope: scope, parameters: (header ~ parameters), pending: pending;
         anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
-        state (Block State) = {scope: entered, next: next, items: [], sites: [], provenance: (collect: (header ~ parameters), with: {parameter (Block Parameter) | binding source site: parameter, kind: "parameter", role: "parameterDeclaration"}), locals: []};
+        state (Block State) = {scope: entered, next: next, items: [], sites: [], provenance: (collect: (header ~ parameters), with: {parameter (Block Parameter) | binding source site: parameter, kind: "parameter", role: "parameterDeclaration"}), sumMaps: [], locals: []};
         block body step: env, state: state, context: {first: start, anchor: anchor, parameters: header ~ parameters}, with: reader
       })
     })}

@@ -11,22 +11,23 @@ Selector Application Read := {expression: Compiler Expression, next: Integer, la
 read selector application: target: with: ;
 # Detailed reader returns sites already expressed in the caller's stream.
 Selector Detailed Reader := (Selector Argument Slice) -> Result (Expression Read, Parser Diagnostic);
-Selector Application Detail := {application: Selector Application Read, sites: [Expression Operator Site], provenance: [Expression Source Site]};
+Selector Application Detail := {application: Selector Application Read, sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
 read detailed selector application: target: with: ;
 import Compiler / Selector Resolution { Selector Match; Selector Argument Slice; };
 import Compiler / Expression Precedence { Expression Read; Expression Operator Site; Expression Source Site; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
+import Compiler / Type { Compiler Sum Map; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
 import Compiler / Expression { AstCall: ; AstSection: ; AstHostCall: ; AstHostSection: ; AstPlaceholder; };
 import Compiler / Type Expression { type index: ; };
-import Compiler / Expression Precedence { append provenance: to: ; };
+import Compiler / Expression Precedence { append provenance: to: ; append sum maps: to: ; };
 import Data / Outcome { Ok: ; Err: ; None; };
 
-Selector Arguments Read := {arguments: [Compiler Expression], holes: Integer, sites: [Expression Operator Site], provenance: [Expression Source Site]};
+Selector Arguments Read := {arguments: [Compiler Expression], holes: Integer, sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
 
 complete selector hole: tokens ([Compiler Token]) -> Boolean =
   ((length of: tokens) == 1) AND (any: tokens, satisfies: {token (Compiler Token) |
@@ -39,7 +40,7 @@ read selector argument: argument (Selector Argument Slice), state: state (Select
   else (match: (argument >> reader) {
     err: {issue | Err: issue},
     ok: {item | Ok: (update: state, with: {arguments: (append: (item ~ expression), to: (state ~ arguments)),
-      sites: (fold: (item ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (item ~ provenance), to: (state ~ provenance))})}
+      sites: (fold: (item ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (item ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (item ~ sumMaps), to: (state ~ sumMaps))})}
   });
 
 selector application expression: matched (Selector Match), target: target (Selector Target), arguments: state (Selector Arguments Read) -> Compiler Expression =
@@ -58,14 +59,14 @@ selector application expression: matched (Selector Match), target: target (Selec
 read detailed selector application: matched (Selector Match), target: target (Selector Target), with: reader (Selector Detailed Reader) -> Result (Selector Application Detail, Parser Diagnostic) =
   () >> {|
     zero (Integer) = 0;
-    initial (Selector Arguments Read) = {arguments: [], holes: zero, sites: [], provenance: []};
+    initial (Selector Arguments Read) = {arguments: [], holes: zero, sites: [], provenance: [], sumMaps: []};
     parsed = fold: (matched ~ arguments), with: {acc (Result (Selector Arguments Read, Parser Diagnostic)), argument (Selector Argument Slice) |
       match: acc {err: {issue | Err: issue}, ok: {state | read selector argument: argument, state: state, with: reader}}
     }, from: (Ok: initial);
     match: parsed {
       err: {issue | Err: issue},
       ok: {state | Ok: {application: {expression: (selector application expression: matched, target: target, arguments: state),
-        next: matched ~ next, labels: matched ~ labels, holes: state ~ holes}, sites: state ~ sites, provenance: state ~ provenance}}
+        next: matched ~ next, labels: matched ~ labels, holes: state ~ holes}, sites: state ~ sites, provenance: state ~ provenance, sumMaps: state ~ sumMaps}}
     }
   };
 
@@ -75,7 +76,7 @@ read selector application: matched (Selector Match), target: target (Selector Ta
   match: (read detailed selector application: matched, target: target, with: {argument (Selector Argument Slice) |
     match: ((argument ~ tokens) >> reader) {
       err: {issue | Err: issue},
-      ok: {expression | Ok: {expression: expression, next: argument ~ start, operators: [], provenance: []}}
+      ok: {expression | Ok: {expression: expression, next: argument ~ start, operators: [], provenance: [], sumMaps: []}}
     }}) {
     err: {issue | Err: issue},
     ok: {detail | Ok: (detail ~ application)}

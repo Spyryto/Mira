@@ -12,7 +12,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Expression { Compiler Expression; AstApply: ; AstFieldGet: ; AstOptionalFieldGet: ; };
 import Compiler / Expression Operators { expression token facts: ; potential callable: ; };
-import Compiler / Expression Precedence { checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: ; append provenance: to: ; combine operator sites: right: ; };
+import Compiler / Expression Precedence { checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; combine operator sites: right: ; };
 import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type expression issue: at: in: ; };
 import Compiler / Type Name { find declared type: in: ; };
@@ -62,7 +62,7 @@ continue application: left (Expression Read), first: first (Integer), in: env (T
         else (match: (checked operand: (left ~ next), in: env, with: reader) {
           err: {issue | Err: issue},
           ok: {right | continue application: (operator result: (AstApply: {callee: left ~ expression, argument: right ~ expression}),
-            first: first, next: (right ~ next), anchor: token, sites: (combine operator sites: left, right: right), provenance: (append provenance: (right ~ provenance), to: (left ~ provenance))), first: first, in: env, with: reader}
+            first: first, next: (right ~ next), anchor: token, sites: (combine operator sites: left, right: right), provenance: (append provenance: (right ~ provenance), to: (left ~ provenance)), sum maps: (append sum maps: (right ~ sumMaps), to: (left ~ sumMaps))), first: first, in: env, with: reader}
         }))
       else (Ok: left)}
   };
@@ -159,11 +159,11 @@ continue fields: left (Expression Read), first: first (Integer), in: env (Type R
                 none: {| Err: (type expression issue: "Safe field access requires Option (T) :: Some (T) | None", at: (left ~ next), in: env)},
                 some: {template | if (option template: template)
                   then (continue fields: (operator result: (AstOptionalFieldGet: {record: left ~ expression, key: key ~ key, option: template}),
-                    first: first, next: (key ~ next), anchor: anchor, sites: (left ~ operators), provenance: (left ~ provenance)), first: first, in: env)
+                    first: first, next: (key ~ next), anchor: anchor, sites: (left ~ operators), provenance: (left ~ provenance), sum maps: (left ~ sumMaps)), first: first, in: env)
                   else (Err: (type expression issue: "Safe field access requires Option (T) :: Some (T) | None", at: (left ~ next), in: env))}
               })
               else (continue fields: (operator result: (AstFieldGet: {record: left ~ expression, key: key ~ key}),
-                first: first, next: (key ~ next), anchor: anchor, sites: (left ~ operators), provenance: (left ~ provenance)), first: first, in: env)}
+                first: first, next: (key ~ next), anchor: anchor, sites: (left ~ operators), provenance: (left ~ provenance), sum maps: (left ~ sumMaps)), first: first, in: env)}
           }}
         }
       })

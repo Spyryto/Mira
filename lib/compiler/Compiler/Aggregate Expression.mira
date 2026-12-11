@@ -11,16 +11,17 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
+import Compiler / Type { Compiler Sum Map; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; AstSequence: ; AstRecord: ; };
-import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: ; append provenance: to: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; };
 import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; };
 
 Aggregate Step := {next: Integer, closed: Boolean};
-Aggregate State := {first: Integer, next: Integer, anchor: Compiler Token, sites: [Expression Operator Site], provenance: [Expression Source Site]};
+Aggregate State := {first: Integer, next: Integer, anchor: Compiler Token, sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
 Record Item := {key: Text, value: Compiler Expression};
 
 aggregate invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Aggregate expression requires its opening delimiter", locations: []};
@@ -29,7 +30,7 @@ aggregate begin: env (Type Read Environment), from: start (Integer), opening: op
   match: (type token at: start, in: env) {
     none: {| Err: aggregate invalid},
     some: {anchor | if (type symbol at: start, value: opening, in: env)
-      then (Ok: {first: start, next: (type index: start), anchor: anchor, sites: [], provenance: []})
+      then (Ok: {first: start, next: (type index: start), anchor: anchor, sites: [], provenance: [], sumMaps: []})
       else (Err: aggregate invalid)}
   };
 
@@ -46,10 +47,10 @@ aggregate advance: env (Type Read Environment), from: start (Integer), closing: 
     else (Err: (type expression issue: (join text: ["Expected , or ", closing], with: ""), at: start, in: env)));
 
 aggregate add sites: state (Aggregate State), item: item (Expression Read), next: next (Integer) -> Aggregate State =
-  update: state, with: {next: next, sites: (fold: (item ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (item ~ provenance), to: (state ~ provenance))};
+  update: state, with: {next: next, sites: (fold: (item ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (item ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (item ~ sumMaps), to: (state ~ sumMaps))};
 
 aggregate finish: expression (Compiler Expression), state: state (Aggregate State), next: next (Integer) -> Result (Expression Read, Parser Diagnostic) =
-  Ok: (operator result: expression, first: (state ~ first), next: next, anchor: (state ~ anchor), sites: (state ~ sites), provenance: (state ~ provenance));
+  Ok: (operator result: expression, first: (state ~ first), next: next, anchor: (state ~ anchor), sites: (state ~ sites), provenance: (state ~ provenance), sum maps: (state ~ sumMaps));
 
 sequence item: env (Type Read Environment), state: state (Aggregate State), items: items ([Compiler Expression]), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
   () >> {|
