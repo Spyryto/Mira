@@ -2,11 +2,14 @@ module Compiler / Expression Parser;
 
 interface
 # Recursive composition: atoms, names, grouping, fields, aggregates,
-# blocks, unary application and precedence share the original token slice.
-# Selector/control dispatch and nested metadata follow separately.
-Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean};
+# blocks, unary application and precedence. Selector arguments have bounded
+# slices as in the bootstrap. Contextual forms and metadata follow separately.
+Parser Selector := {candidate: Selector Candidate, target: Selector Target};
+Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean, selectors: [Parser Selector]};
 read expression: with: ;
 import Compiler / Name Resolution { Name Scope; };
+import Compiler / Selector Resolution { Selector Candidate; };
+import Compiler / Selector Application { Selector Target; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Expression Precedence { Expression Read; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
@@ -15,14 +18,19 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Primary Expression { read primary expression: with: ; };
 import Compiler / Name Resolution { resolve expression name: from: in: ; };
-import Compiler / Expression Precedence { read expression precedence: from: with: ; };
+import Compiler / Expression Precedence { read expression precedence: from: with: ; operator result: first: next: anchor: sites: ; };
 import Compiler / Field Application { read field application: from: with: ; };
 import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
 import Compiler / Block Syntax { block starts: from: ; };
 import Compiler / Block Body { read block body: from: scope: with: ; };
-import Compiler / Expression Operators { section expression: at: ; };
+import Compiler / Expression Operators { section expression: at: ; expression token facts: ; read operator value: ; };
+import Compiler / Selector Resolution { Selector Match; resolve selector: from: in: ; };
+import Compiler / Selector Application { read selector application: target: with: ; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Services / Text { join text: with: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
-import Data / Outcome { Ok: ; Err: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
 
 # Grouping enables placeholders lexically, without changing the outer
 # mode or consuming any delimiter belonging to the enclosing expression.
@@ -41,6 +49,77 @@ read expression group: env (Type Read Environment), with: options (Expression Pa
       })}
   };
 
+# Match ExpressionParser's synthetic End at the start of the final token.
+selector argument environment: tokens ([Compiler Token]), in: env (Type Read Environment) -> Type Read Environment =
+  () >> {|
+    last = fold: tokens, with: {acc (Compiler Token), token (Compiler Token) | token}, from: (env ~ fallback);
+    terminal (Compiler Token) = {kind: "End", value: "", line: last ~ line, column: last ~ column, endLine: last ~ line, endColumn: last ~ column};
+    update: env, with: {tokens: (append: terminal, to: tokens), fallback: terminal}
+  };
+
+finish selector argument: item (Expression Read), in: env (Type Read Environment) -> Result (Compiler Expression, Parser Diagnostic) =
+  () >> {|
+    anchor = match: (type token at: (item ~ next), in: env) {some: {token | token}, none: {| env ~ fallback}};
+    match: (section expression: (item ~ expression), at: anchor) {
+      err: {issue | Err: issue},
+      ok: {expression | if ((anchor ~ kind) == "End")
+        then (Ok: expression)
+        else (Err: (type expression issue: (join text: ["Unexpected token ", anchor ~ value], with: ""), at: (item ~ next), in: env))}
+    }
+  };
+
+read parser selector argument: tokens ([Compiler Token]), in: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Compiler Expression, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    context = selector argument environment: tokens, in: env;
+    first = match: (type token at: zero, in: context) {some: {token | token}, none: {| context ~ fallback}};
+    if (((length of: tokens) == 1) AND ((expression token facts: first) ~ value))
+    then (read operator value: first)
+    else (match: (read expression: context, with: (update: options, with: {start: zero, allowPlaceholder: true})) {
+      err: {issue | Err: issue},
+      ok: {item | finish selector argument: item, in: context}
+    })
+  };
+
+find parser selector target: name (Text), in: selectors ([Parser Selector]) -> Option (Selector Target) =
+  fold: selectors, with: {acc (Option (Selector Target)), entry (Parser Selector) |
+    match: acc {
+      some: {target | acc},
+      none: {| if ((entry ~ candidate ~ selector) == name) then (Some: (entry ~ target)) else None}
+    }
+  }, from: None;
+
+read parser selector: matched (Selector Match), in: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  match: (find parser selector target: (matched ~ selector), in: (options ~ selectors)) {
+    none: {| Err: {code: "invalid_token_stream", message: "Resolved selector requires a target", locations: []}},
+    some: {target | match: (read selector application: matched, target: target, with: {tokens ([Compiler Token]) |
+      read parser selector argument: tokens, in: env, with: options}) {
+      err: {issue | Err: issue},
+      ok: {item | () >> {|
+        start = options ~ start;
+        anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
+        Ok: (operator result: (item ~ expression), first: start, next: (item ~ next), anchor: anchor, sites: [])
+      }}
+    }}
+  };
+
+# A complete selector match precedes ordinary names; ambiguity is terminal.
+read parser word: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = options ~ start;
+    candidates = collect: (options ~ selectors), with: {entry (Parser Selector) | entry ~ candidate};
+    match: (resolve selector: candidates, from: start, in: env) {
+      err: {issue | Err: issue},
+      ok: {resolved | match: resolved {
+        some: {matched | read parser selector: matched, in: env, with: options},
+        none: {| match: (resolve expression name: (options ~ scope), from: start, in: env) {
+          err: {issue | Err: issue},
+          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: []}}
+        }}
+      }}
+    }
+  };
+
 read parser primary: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
   () >> {|
     scope = options ~ scope;
@@ -49,10 +128,7 @@ read parser primary: env (Type Read Environment), with: options (Expression Pars
       err: {issue | Err: issue},
       ok: {primary | match: primary {
         primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: []}},
-        primaryWord: {| match: (resolve expression name: scope, from: start, in: env) {
-          err: {issue | Err: issue},
-          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: []}}
-        }},
+        primaryWord: {| read parser word: env, with: options},
         primaryGroup: {| read expression group: env, with: options},
         primarySequence: {| read sequence expression: env, from: start, with: {index (Integer) |
           read expression: env, with: (update: options, with: {start: index})}},

@@ -4900,7 +4900,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const prefix='double = {x | x + x}; record value = {hours: 2}; ';
     const parse=(source,visible=empty,start=0,allowPlaceholder=false)=>{
       const tokens=tokensOf(source);
-      return {tokens,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},{start,scope:visible,allowPlaceholder},'expressionParser')};
+      return {tokens,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},{start,scope:visible,allowPlaceholder,selectors:[]},'expressionParser')};
     };
     const legacy=(source,definitions='',names={values:[],callables:[],selectors:[]})=>{
       const parsed=bridge.parseBodies(definitions+'result = '+source+';',names);
@@ -4940,7 +4940,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const body=tokensOf(full).slice(2,-2),last=body.at(-1);
       const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
       assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
-        {start:0,scope:empty,allowPlaceholder:false},'expressionParser'),{tag:'Err',value:errors[0]},source);
+        {start:0,scope:empty,allowPlaceholder:false,selectors:[]},'expressionParser'),{tag:'Err',value:errors[0]},source);
     }
     // A cursor reader embedded in the whole stream sees the actual next
     // token instead of a synthetic End. Preserve that diagnostic anchor.
@@ -5039,7 +5039,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const body=tokensOf(full).slice(2,-2),last=body.at(-1);
       const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
       assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
-        {start:0,scope:empty,allowPlaceholder:false},'expressionParser'),{tag:'Err',value:errors[0]},source);
+        {start:0,scope:empty,allowPlaceholder:false,selectors:[]},'expressionParser'),{tag:'Err',value:errors[0]},source);
     }
     for(const source of [
       '[1,]','[1 2]','{x: 1,}','{x 1}','{2: 1}',
@@ -5052,8 +5052,77 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const body=tokensOf(full).slice(2,-2),last=body.at(-1);
       const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
       assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
-        {start:0,scope:empty,allowPlaceholder:false},'expressionParser'),{tag:'Err',value:errors[0]},source);
+        {start:0,scope:empty,allowPlaceholder:false,selectors:[]},'expressionParser'),{tag:'Err',value:errors[0]},source);
     }
+  }
+  // C4/C6.13d: selector resolution and application through recursive
+  // argument slices, including operator sections and direct selector holes.
+  {
+    const empty={locals:[],globals:[],hostValues:[],hostCallables:[],pending:[]};
+    const entry=(labels,canonical=labels.join(':')+':',host=false)=>({candidate:{selector:labels.join(':')+':',labels},target:{canonical,host}});
+    const add=entry(['add','and']), apply=entry(['apply','to']), take=entry(['take']);
+    const prefix='add: x, and: y = x + y; apply: f, to: x = f x; take: x = x; ';
+    const parse=(source,selectors=[add,apply,take],scope=empty,start=0)=>{
+      const tokens=tokensOf(source);
+      return {tokens,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},
+        {start,scope,allowPlaceholder:false,selectors},'expressionParser')};
+    };
+    const legacy=(source,definitions=prefix,names={values:[],callables:[],selectors:[]})=>{
+      const parsed=bridge.parseBodies(definitions+'result = '+source+';',names);
+      assert.deepEqual(plain(parsed.errors),[],source);
+      return plain(parsed.projection.bodies.at(-1).body);
+    };
+    for(const source of [
+      'add: 2, and: 3','add 2 and 3','add: (1 + 2), and: (3 * 4)',
+      'add: _, and: 3','add: 2, and: _','add: _, and: _',
+      'add: (_), and: _','add: "_", and: 3',
+      'apply: (_ + 2), to: 3','apply: (+), to: 3',
+      'apply: (_ ~ hours), to: {hours: 2}',
+      'add: (add 1 and 2), and: 3',
+      '[add 1 and 2, {value: add 3 and 4}]',
+      '{x | add: x, and: 2}',
+      '{_ | add: _, and: 2}',
+      '{_ | add: (_ + 2), and: 3}',
+      '2 >> (add: _, and: 3)',
+      'add 1 and 2 + 3'
+    ]){
+      const {tokens,actual}=parse(source);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source),source);
+      assert.equal(actual.value.next,tokens.length-1,source);
+    }
+    const host=entry(['add','and'],'ignored',true);
+    for(const source of ['add 2 and 3','add: _, and: 3']){
+      const {actual}=parse(source,[host]);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source,'',{values:[],callables:[],selectors:['add:and:']}));
+    }
+    const qualified=entry(['add','and'],'Math / add:and:');
+    const qualifiedRead=parse('add 2 and 3',[qualified]).actual;
+    assert.equal(qualifiedRead.tag,'Ok');
+    assert.equal(qualifiedRead.value.expression.value.selector,'Math / add:and:');
+    const shadow={...empty,locals:['add']};
+    const shadowRead=parse('add 2 and 3',[add],shadow).actual;
+    assert.equal(shadowRead.tag,'Ok');
+    assert.deepEqual(shadowRead.value.expression,legacy('{add | add 2 and 3}').value.body);
+    for(const candidates of [[entry(['add']),add],[add,entry(['add'])]])
+      assert.deepEqual(parse('add 2 and 3',candidates).actual.value.expression,legacy('add 2 and 3'));
+    const offset=parse('result = add 2 and 3;', [add],empty,2);
+    assert.equal(offset.actual.tag,'Ok');
+    assert.deepEqual(offset.actual.value.operators.at(-1),{anchor:offset.tokens[2],first:2,next:offset.actual.value.next});
+    assert.equal(offset.tokens[offset.actual.value.next].value,';');
+    for(const source of ['add: missing, and: 3','add: 1','apply: (1 2), to: 3','apply: (_ ~ hours + 1), to: 3']){
+      const full=prefix+'result = '+source+';';
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      const tokens=tokensOf(full),start=tokens.findIndex(t=>t.value==='result')+2;
+      assert.deepEqual(parse(full,[add,apply,take],empty,start).actual,{tag:'Err',value:errors[0]},source);
+    }
+    const ambiguous='result = take: x b c: y;';
+    const a=entry(['take','c']),b=entry(['take','b c']);
+    const errors=plain(bridge.parseBodies(ambiguous,{values:[],callables:[],selectors:[a.candidate.selector,b.candidate.selector]}).errors);
+    assert.equal(errors.length,1);
+    assert.deepEqual(parse(ambiguous,[a,b],empty,2).actual,{tag:'Err',value:errors[0]});
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
