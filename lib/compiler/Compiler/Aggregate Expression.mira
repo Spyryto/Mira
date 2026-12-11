@@ -14,7 +14,7 @@ implementation
 import Compiler / Type { Compiler Sum Map; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; AstSequence: ; AstRecord: ; };
-import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; };
 import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Services / Text { join text: with: ; };
@@ -67,7 +67,7 @@ sequence item: env (Type Read Environment), state: state (Aggregate State), item
             err: {issue | Err: issue},
             ok: {step | (() >> {|
               next items = append: (item ~ expression), to: items;
-              next state = aggregate add sites: state, item: item, next: (step ~ next);
+              next state = aggregate add sites: state, item: (place expression sites: item, at: (length of: items)), next: (step ~ next);
               if (step ~ closed)
               then (aggregate finish: (AstSequence: next items), state: next state, next: (step ~ next))
               else (sequence item: env, state: next state, items: next items, with: reader)
@@ -90,7 +90,7 @@ record value: env (Type Read Environment), state: state (Aggregate State), items
       err: {issue | Err: issue},
       ok: {step | (() >> {|
         next items = append: {key: key, value: item ~ expression}, to: items;
-        next state = aggregate add sites: state, item: item, next: (step ~ next);
+        next state = aggregate add sites: state, item: (place expression sites: item, at: (length of: items)), next: (step ~ next);
         if (step ~ closed)
         then (aggregate finish: (AstRecord: next items), state: next state, next: (step ~ next))
         else (record item: env, state: next state, items: next items, with: reader)

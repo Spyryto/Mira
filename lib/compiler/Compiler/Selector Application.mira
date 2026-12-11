@@ -24,7 +24,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Expression { AstCall: ; AstSection: ; AstHostCall: ; AstHostSection: ; AstPlaceholder; };
 import Compiler / Type Expression { type index: ; };
-import Compiler / Expression Precedence { append provenance: to: ; append sum maps: to: ; };
+import Compiler / Expression Precedence { append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; };
 import Data / Outcome { Ok: ; Err: ; None; };
 
 Selector Arguments Read := {arguments: [Compiler Expression], holes: Integer, sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
@@ -36,11 +36,15 @@ complete selector hole: tokens ([Compiler Token]) -> Boolean =
 read selector argument: argument (Selector Argument Slice), state: state (Selector Arguments Read), with: reader (Selector Detailed Reader) -> Result (Selector Arguments Read, Parser Diagnostic) =
   if (complete selector hole: (argument ~ tokens))
   then (Ok: (update: state, with: {arguments: (append: AstPlaceholder, to: (state ~ arguments)), holes: (type index: (state ~ holes)),
-    provenance: (fold: (argument ~ tokens), with: {acc ([Expression Source Site]), token (Compiler Token) | append: {role: "placeholder", anchor: token, first: argument ~ start, next: (type index: (argument ~ start)), labels: [], binding: None}, to: acc}, from: (state ~ provenance))}))
+    provenance: (fold: (argument ~ tokens), with: {acc ([Expression Source Site]), token (Compiler Token) | append: {role: "placeholder", anchor: token, first: argument ~ start, next: (type index: (argument ~ start)), labels: [], binding: None, path: [(length of: (state ~ arguments))]}, to: acc}, from: (state ~ provenance))}))
   else (match: (argument >> reader) {
     err: {issue | Err: issue},
-    ok: {item | Ok: (update: state, with: {arguments: (append: (item ~ expression), to: (state ~ arguments)),
-      sites: (fold: (item ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (item ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (item ~ sumMaps), to: (state ~ sumMaps))})}
+    ok: {item | () >> {|
+      slot (Integer) = length of: (state ~ arguments);
+      placed = place expression sites: item, at: slot;
+      Ok: (update: state, with: {arguments: (append: (item ~ expression), to: (state ~ arguments)),
+      sites: (fold: (placed ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (placed ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (item ~ sumMaps), to: (state ~ sumMaps))})
+    }}
   });
 
 selector application expression: matched (Selector Match), target: target (Selector Target), arguments: state (Selector Arguments Read) -> Compiler Expression =

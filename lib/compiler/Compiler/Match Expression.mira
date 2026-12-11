@@ -16,7 +16,7 @@ implementation
 import Compiler / Type { Compiler Sum Map; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; AstMatch: ; };
-import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; };
 import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
 import Compiler / Block Syntax { block starts: from: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
@@ -98,9 +98,11 @@ read match alternatives: env (Type Read Environment), from: start (Integer), sta
             else (match: (checked operand: begin, in: env, with: reader) {
               err: {issue | Err: issue},
               ok: {handler | (() >> {|
+                slot (Integer) = type index: (length of: (state ~ alternatives));
+                placed = place expression sites: handler, at: slot;
                 alternatives = append: {tag: tag, handler: handler ~ expression}, to: (state ~ alternatives);
-                sites = fold: (handler ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites);
-                provenance = append provenance: (handler ~ provenance), to: (state ~ provenance);
+                sites = fold: (placed ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites);
+                provenance = append provenance: (placed ~ provenance), to: (state ~ provenance);
                 maps = append sum maps: (handler ~ sumMaps), to: (state ~ sumMaps);
                 next = handler ~ next;
                 if (type symbol at: next, value: "}", in: env)
@@ -123,7 +125,7 @@ read match expression: env (Type Read Environment), from: start (Integer), input
         then (Err: match bounded invalid)
         else (() >> {|
           anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
-          state (Match State) = {input: input, alternatives: [], sites: input ~ operators, provenance: input ~ provenance, sumMaps: input ~ sumMaps, first: start, anchor: anchor};
+          state (Match State) = {input: input, alternatives: [], sites: (place operator sites: (input ~ operators), at: 0), provenance: (place source sites: (input ~ provenance), at: 0), sumMaps: input ~ sumMaps, first: start, anchor: anchor};
           read match alternatives: env, from: (type index: opening), state: state, handler: handler
         })}
     }}

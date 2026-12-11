@@ -37,6 +37,41 @@ import Services / Text { join text: with: ; };
 import Compiler / Type Expression { type index: ; arity text: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
 
+# Field section desugaring removes the placeholder child. Its source
+# occurrence still belongs to the resulting section root.
+section provenance: expression (Compiler Expression), of: item (Expression Read) -> [Expression Source Site] =
+  match: expression {
+    astFieldSection: {key | collect: (item ~ provenance), with: {site (Expression Source Site) | update: site, with: {path: []}}},
+    astName: {node | item ~ provenance},
+    astNumeric: {node | item ~ provenance},
+    astText: {node | item ~ provenance},
+    astBoolean: {node | item ~ provenance},
+    astFieldGet: {node | item ~ provenance},
+    astConditional: {node | item ~ provenance},
+    astSequence: {node | item ~ provenance},
+    astBlock: {node | item ~ provenance},
+    astBinary: {node | item ~ provenance},
+    astCall: {node | item ~ provenance},
+    astApply: {node | item ~ provenance},
+    astApplyNullary: {node | item ~ provenance},
+    astRecord: {node | item ~ provenance},
+    astSteps: {node | item ~ provenance},
+    astLocal: {node | item ~ provenance},
+    astFieldAccessor: {node | item ~ provenance},
+    astOperatorSection: {node | item ~ provenance},
+    astSection: {node | item ~ provenance},
+    astPlaceholder: {| item ~ provenance},
+    astHostRef: {node | item ~ provenance},
+    astHostCall: {node | item ~ provenance},
+    astHostSection: {node | item ~ provenance},
+    astMatch: {node | item ~ provenance},
+    astValidate: {node | item ~ provenance},
+    astOptionalFieldGet: {node | item ~ provenance},
+    astValidateResult: {node | item ~ provenance},
+    astVariant: {node | item ~ provenance},
+    astVariantNullary: {node | item ~ provenance}
+  };
+
 # Grouping enables placeholders lexically, without changing the outer
 # mode or consuming any delimiter belonging to the enclosing expression.
 read expression group: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
@@ -49,7 +84,7 @@ read expression group: env (Type Read Environment), with: options (Expression Pa
         anchor = match: (type token at: next, in: env) {some: {token | token}, none: {| env ~ fallback}};
         match: (section expression: (inner ~ expression), at: anchor) {
           err: {issue | Err: issue},
-          ok: {expression | Ok: (update: inner, with: {expression: expression, next: next})}
+          ok: {expression | Ok: (update: inner, with: {expression: expression, next: next, provenance: (section provenance: expression, of: inner)})}
         }
       })}
   };
@@ -93,7 +128,7 @@ read parser selector: matched (Selector Match), in: env (Type Read Environment),
         item = detail ~ application;
         start = options ~ start;
         anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
-        source (Expression Source Site) = {role: (if (target ~ host) then "hostSelector" else "selector"), anchor: anchor, first: start, next: item ~ next, labels: item ~ labels, binding: None};
+        source (Expression Source Site) = {role: (if (target ~ host) then "hostSelector" else "selector"), anchor: anchor, first: start, next: item ~ next, labels: item ~ labels, binding: None, path: []};
         Ok: (operator result: (item ~ expression), first: start, next: (item ~ next), anchor: anchor, sites: (detail ~ sites), provenance: (append: source, to: (detail ~ provenance)), sum maps: (detail ~ sumMaps))
       }}
     }}
@@ -113,7 +148,7 @@ read parser word: env (Type Read Environment), with: options (Expression Parser 
         some: {matched | read parser selector: matched, in: env, with: options},
         none: {| match: (resolve expression name: (options ~ scope), from: start, in: env) {
           err: {issue | Err: issue},
-          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: [], sumMaps: [], provenance: [{role: (reference role: (reference ~ reference)), anchor: reference ~ anchor, first: start, next: reference ~ next, labels: [], binding: reference ~ binding}]}}
+          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: [], sumMaps: [], provenance: [{role: (reference role: (reference ~ reference)), anchor: reference ~ anchor, first: start, next: reference ~ next, labels: [], binding: reference ~ binding, path: []}]}}
         }}
       }}
     }
@@ -150,8 +185,8 @@ finish bounded expression: item (Expression Read), bounds: bounds (Parser Bounds
       ok: {expression | () >> {|
         start = bounds ~ start;
         sites = collect: (item ~ operators), with: {site (Expression Operator Site) |
-          {anchor: site ~ anchor, first: (parser offset: (site ~ first), by: start), next: (parser offset: (site ~ next), by: start)}};
-        provenance = collect: (item ~ provenance), with: {site (Expression Source Site) |
+          update: site, with: {first: (parser offset: (site ~ first), by: start), next: (parser offset: (site ~ next), by: start)}};
+        provenance = collect: (section provenance: expression, of: item), with: {site (Expression Source Site) |
           update: site, with: {first: (parser offset: (site ~ first), by: start), next: (parser offset: (site ~ next), by: start)}};
         Ok: {expression: expression, next: bounds ~ limit, operators: sites, provenance: provenance, sumMaps: item ~ sumMaps}
       }}
@@ -167,7 +202,7 @@ read bounded parser expression: env (Type Read Environment), bounds: bounds (Par
     if (mode AND ((length of: tokens) == 1) AND ((expression token facts: first) ~ value))
     then (match: (read operator value: first) {
       err: {issue | Err: issue},
-      ok: {expression | Ok: {expression: expression, next: bounds ~ limit, operators: [], sumMaps: [], provenance: [{role: "operatorValue", anchor: first, first: bounds ~ start, next: bounds ~ limit, labels: [], binding: None}]}}
+      ok: {expression | Ok: {expression: expression, next: bounds ~ limit, operators: [], sumMaps: [], provenance: [{role: "operatorValue", anchor: first, first: bounds ~ start, next: bounds ~ limit, labels: [], binding: None, path: []}]}}
     })
     else (match: (read expression: context, with: (update: options, with: {start: zero, allowPlaceholder: mode, operatorArgument: mode})) {
       err: {issue | Err: issue},
@@ -223,7 +258,7 @@ read parser primary: env (Type Read Environment), with: options (Expression Pars
           role = if (atom ~ lexicalReference) then "localReference"
             else (if ((anchor ~ kind) == "Symbol") then "operatorValue"
               else (if (((anchor ~ kind) == "Word") AND ((anchor ~ value) == "_")) then "placeholder" else "atom"));
-          Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], sumMaps: [], provenance: [{role: role, anchor: anchor, first: start, next: atom ~ next, labels: [], binding: (if (atom ~ lexicalReference) then (find lexical binding: "_", in: scope) else None)}]}
+          Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], sumMaps: [], provenance: [{role: role, anchor: anchor, first: start, next: atom ~ next, labels: [], binding: (if (atom ~ lexicalReference) then (find lexical binding: "_", in: scope) else None), path: []}]}
         }},
         primaryWord: {| read parser control: env, with: options},
         primaryGroup: {| read expression group: env, with: options},

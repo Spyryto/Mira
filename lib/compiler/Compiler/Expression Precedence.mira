@@ -3,9 +3,9 @@ module Compiler / Expression Precedence;
 interface
 # An operand reader supplies the tighter field/application level.
 # All offsets refer to the same token slice; next is exclusive.
-# Operator sites are in construction order, not resolved AST paths.
-Expression Operator Site := {anchor: Compiler Token, first: Integer, next: Integer};
-Expression Source Site := {role: Text, anchor: Compiler Token, first: Integer, next: Integer, labels: [Compiler Token], binding: Option (Lexical Declaration)};
+# Sites are in construction order, with paths relative to expression.
+Expression Operator Site := {anchor: Compiler Token, first: Integer, next: Integer, path: [Integer]};
+Expression Source Site := {role: Text, anchor: Compiler Token, first: Integer, next: Integer, labels: [Compiler Token], binding: Option (Lexical Declaration), path: [Integer]};
 Expression Read := {expression: Compiler Expression, next: Integer, operators: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
 Expression Operand Reader := (Integer) -> Result (Expression Read, Parser Diagnostic);
 read expression precedence: from: with: ;
@@ -15,6 +15,9 @@ operator result: first: next: anchor: sites: provenance: sum maps: ;
 append sum maps: to: ;
 append provenance: to: ;
 combine operator sites: right: ;
+place expression sites: at: ;
+place source sites: at: ;
+place operator sites: at: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Type Expression { Type Read Environment; };
@@ -39,7 +42,7 @@ checked operand: start (Integer), in: env (Type Read Environment), with: reader 
   };
 
 operator result: expression (Compiler Expression), first: first (Integer), next: next (Integer), anchor: anchor (Compiler Token), sites: sites ([Expression Operator Site]), provenance: provenance ([Expression Source Site]), sum maps: maps ([Compiler Sum Map]) -> Expression Read =
-  {expression: expression, next: next, operators: (append: {anchor: anchor, first: first, next: next}, to: sites), provenance: provenance, sumMaps: maps};
+  {expression: expression, next: next, operators: (append: {anchor: anchor, first: first, next: next, path: []}, to: sites), provenance: provenance, sumMaps: maps};
 
 append provenance: items ([Expression Source Site]), to: initial ([Expression Source Site]) -> [Expression Source Site] =
   fold: items, with: {acc ([Expression Source Site]), site (Expression Source Site) | append: site, to: acc}, from: initial;
@@ -49,13 +52,31 @@ append provenance: items ([Expression Source Site]), to: initial ([Expression So
 append sum maps: items ([Compiler Sum Map]), to: initial ([Compiler Sum Map]) -> [Compiler Sum Map] =
   fold: items, with: {acc ([Compiler Sum Map]), item (Compiler Sum Map) | append: item, to: acc}, from: initial;
 
+# Child indices follow Compiler / Expression.expression children.
+# Prefixing a path changes only metadata, never the canonical AST.
+place operator sites: sites ([Expression Operator Site]), at: slot (Integer) -> [Expression Operator Site] =
+  collect: sites, with: {site (Expression Operator Site) |
+    update: site, with: {path: (fold: (site ~ path), with: {acc ([Integer]), index (Integer) | append: index, to: acc}, from: [slot])}};
+
+place source sites: sites ([Expression Source Site]), at: slot (Integer) -> [Expression Source Site] =
+  collect: sites, with: {site (Expression Source Site) |
+    update: site, with: {path: (fold: (site ~ path), with: {acc ([Integer]), index (Integer) | append: index, to: acc}, from: [slot])}};
+
+place expression sites: item (Expression Read), at: slot (Integer) -> Expression Read =
+  update: item, with: {operators: (place operator sites: (item ~ operators), at: slot), provenance: (place source sites: (item ~ provenance), at: slot)};
+
 combine operator sites: left (Expression Read), right: right (Expression Read) -> [Expression Operator Site] =
   fold: (right ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (left ~ operators);
 
 combine binary expression: left (Expression Read), right: right (Expression Read), operator: operator (Compiler Token), first: first (Integer) -> Result (Expression Read, Parser Diagnostic) =
   () >> {|
-    sites = combine operator sites: left, right: right;
-    provenance = append provenance: (right ~ provenance), to: (left ~ provenance);
+    zero (Integer) = 0;
+    one (Integer) = 1;
+    pipeline = (operator ~ value) == ">>";
+    left sites = place expression sites: left, at: (if (pipeline) then one else zero);
+    right sites = place expression sites: right, at: (if (pipeline) then zero else one);
+    sites = combine operator sites: left sites, right: right sites;
+    provenance = append provenance: (right sites ~ provenance), to: (left sites ~ provenance);
     maps = append sum maps: (right ~ sumMaps), to: (left ~ sumMaps);
     if ((operator ~ value) == ">>")
     then (() >> {|
@@ -102,7 +123,7 @@ read nullary pipeline: env (Type Read Environment), from: start (Integer), with:
           zero (Integer) = 0;
           match: (validate pipeline target: (callee ~ expression), arity: zero, at: operator) {
             some: {issue | Err: issue},
-            none: {| Ok: (operator result: (AstApplyNullary: (callee ~ expression)), first: start, next: (callee ~ next), anchor: operator, sites: (callee ~ operators), provenance: (callee ~ provenance), sum maps: (callee ~ sumMaps))}
+            none: {| Ok: (operator result: (AstApplyNullary: (callee ~ expression)), first: start, next: (callee ~ next), anchor: operator, sites: (place operator sites: (callee ~ operators), at: 0), provenance: (place source sites: (callee ~ provenance), at: 0), sum maps: (callee ~ sumMaps))}
           }
         })}
       }}
@@ -127,7 +148,7 @@ read negation precedence: env (Type Read Environment), from: start (Integer), wi
     some: {operator | match: (read negation precedence: env, from: (type index: start), with: reader) {
       err: {issue | Err: issue},
       ok: {inner | Ok: (operator result: (AstConditional: {condition: inner ~ expression, whenTrue: (AstBoolean: false), whenFalse: (AstBoolean: true)}),
-        first: start, next: (inner ~ next), anchor: operator, sites: (inner ~ operators), provenance: (inner ~ provenance), sum maps: (inner ~ sumMaps))}
+        first: start, next: (inner ~ next), anchor: operator, sites: (place operator sites: (inner ~ operators), at: 0), provenance: (place source sites: (inner ~ provenance), at: 0), sum maps: (inner ~ sumMaps))}
     }}
   })
   else (read binary precedence: env, from: start, with: reader);

@@ -18,7 +18,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Type { Compiler Sum Map; };
 import Compiler / Expression { Compiler Expression; AstBlock: ; AstSteps: ; };
-import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; };
 import Compiler / Block Parameters { read block parameters: from: visible: ; };
 import Compiler / Local Binding { read local binding: from: scope: with: ; extend local scope: entry: ; lexical declaration: kind: ; };
 import Compiler / Block Syntax { local assignment: from: ; upcoming local names: from: ; };
@@ -44,12 +44,16 @@ enter block scope: scope (Name Scope), parameters: parameters ([Block Parameter]
 binding source site: parameter (Block Parameter), kind: kind (Text), role: role (Text) -> Expression Source Site =
   () >> {|
     entry = lexical declaration: parameter, kind: kind;
-    {role: role, anchor: parameter ~ origin, first: parameter ~ start, next: parameter ~ nameEnd, labels: [], binding: entry ~ binding}
+    {role: role, anchor: parameter ~ origin, first: parameter ~ start, next: parameter ~ nameEnd, labels: [], binding: entry ~ binding, path: []}
   };
 
 block add expression: state (Block State), expression: expression (Expression Read) -> Block State =
+  () >> {|
+  step (Integer) = length of: (state ~ items);
+  placed = place expression sites: expression, at: step;
   update: state, with: {next: expression ~ next, items: (append: (expression ~ expression), to: (state ~ items)),
-    sites: (fold: (expression ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (expression ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (expression ~ sumMaps), to: (state ~ sumMaps))};
+    sites: (fold: (placed ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (placed ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (expression ~ sumMaps), to: (state ~ sumMaps))}
+  };
 
 finish block body: state (Block State), context: context (Block Context), in: env (Type Read Environment) -> Result (Block Body Read, Parser Diagnostic) =
   if ((type symbol at: (state ~ next), value: "}", in: env) == false)
@@ -59,7 +63,15 @@ finish block body: state (Block State), context: context (Block Context), in: en
       then (fold: (state ~ items), with: {acc (Compiler Expression), item (Compiler Expression) | item}, from: (AstSteps: []))
       else (AstSteps: (state ~ items));
     expression = AstBlock: {parameters: (collect: (context ~ parameters), with: {parameter (Block Parameter) | parameter ~ name}), body: body};
-    read = operator result: expression, first: (context ~ first), next: (type index: (state ~ next)), anchor: (context ~ anchor), sites: (state ~ sites), provenance: (state ~ provenance), sum maps: (state ~ sumMaps);
+    # A single step is already the block's child 0. Multiple steps
+    # acquire the extra AstSteps layer. Parameter sites belong to block.
+    multiple = (length of: (state ~ items)) > 1;
+    sites = if (multiple) then (place operator sites: (state ~ sites), at: 0) else (state ~ sites);
+    provenance = collect: (state ~ provenance), with: {site (Expression Source Site) |
+      if (multiple AND ((length of: (site ~ path)) > 0))
+      then (update: site, with: {path: (fold: (site ~ path), with: {acc ([Integer]), index (Integer) | append: index, to: acc}, from: [0])})
+      else site};
+    read = operator result: expression, first: (context ~ first), next: (type index: (state ~ next)), anchor: (context ~ anchor), sites: sites, provenance: provenance, sum maps: (state ~ sumMaps);
     Ok: {read: read, parameters: context ~ parameters, locals: state ~ locals}
   });
 
@@ -68,11 +80,11 @@ block body step: env (Type Read Environment), state: state (Block State), contex
     some: {span | match: (read local binding: env, from: (state ~ next), scope: (state ~ scope), with: reader) {
       err: {issue | Err: issue},
       ok: {local | (() >> {|
-        added = block add expression: state, expression: (local ~ initializer);
+        added = block add expression: state, expression: (place expression sites: (local ~ initializer), at: 0);
         step (Integer) = length of: (state ~ items);
         next state = update: added, with: {scope: local ~ scope, next: local ~ next,
           items: (append: (local ~ expression), to: (state ~ items)),
-          provenance: (append: (binding source site: (local ~ binding), kind: "local", role: "localDeclaration"), to: (added ~ provenance)),
+          provenance: (append: (update: (binding source site: (local ~ binding), kind: "local", role: "localDeclaration"), with: {path: [step]}), to: (added ~ provenance)),
           locals: (append: {step: step, binding: local ~ binding, anchor: local ~ anchor}, to: (state ~ locals))};
         block body step: env, state: next state, context: context, with: reader
       })}
