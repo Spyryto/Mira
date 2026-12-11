@@ -56,6 +56,7 @@ import Compiler / Primary Expression { Primary Options; read primary expression:
 import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; read expression precedence: from: with: ; };
 import Compiler / Field Application { read field application: from: with: ; };
 import Compiler / Name Resolution { Name Scope; match name words: from: in: ; resolve expression name: from: in: ; };
+import Compiler / Selector Resolution { Selector Candidate; match selector candidate: from: in: ; resolve selector: from: in: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -181,4 +182,6 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   fieldApplication: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) | read field application: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))},
   composedPrecedence: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) | read expression precedence: env, from: (options ~ start), with: {index (Integer) | read field application: env, from: index, with: (supplied operand reader: (options ~ operands))}},
   matchedName: {env (Type Read Environment), options ({name: Text, start: Integer}) | match name words: (options ~ name), from: (options ~ start), in: env},
-  resolvedName: {env (Type Read Environment), options ({scope: Name Scope, start: Integer}) | resolve expression name: (options ~ scope), from: (options ~ start), in: env}};
+  resolvedName: {env (Type Read Environment), options ({scope: Name Scope, start: Integer}) | resolve expression name: (options ~ scope), from: (options ~ start), in: env},
+  matchedSelector: {env (Type Read Environment), options ({start: Integer, candidate: Selector Candidate}) | match selector candidate: (options ~ candidate), from: (options ~ start), in: env},
+  resolvedSelector: {env (Type Read Environment), options ({start: Integer, candidates: [Selector Candidate]}) | resolve selector: (options ~ candidates), from: (options ~ start), in: env}};

@@ -4202,6 +4202,55 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(resolve(context,empty,-1).value.code,'invalid_token_stream');
     assert.equal(resolve(context,empty,99).value.code,'invalid_token_stream');
   }
+  // C4/C6.12f: selector matching is structural and preserves argument slices.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const candidate=(...labels)=>({selector:labels.join(':')+':',labels});
+    const none={tag:'None'}, ok=value=>({tag:'Ok',value});
+    const match=(context,c,start=0)=>read(context,{start,candidate:c},'matchedSelector');
+    const resolve=(context,candidates,start=0)=>read(context,{start,candidates},'resolvedSelector');
+    const add=candidate('add','and');
+    for(const [source,args,labels] of [
+      ['add: 2, and: 3',[['2'],['3']],['add',':','and',':']],
+      ['add 2 and 3',[['2'],['3']],['add','and']],
+      ['add (2 + (3)) and [4,5]',[['2','+','(','3',')'],['[','4',',','5',']']],['add','and']],
+      ['add: total hours and: tax rate',[['total','hours'],['tax','rate']],['add',':','and',':']],
+      ['add: _, and: {| 3}',[['_'],['{','|','3','}']],['add',':','and',':']],
+      ['add: "and", and: {}',[['and'],['{','}']],['add',':','and',':']]
+    ]){
+      const ctx=env(source), actual=match(ctx,add);
+      assert.equal(actual.tag,'Some',source);
+      assert.deepEqual(actual.value.arguments.map(a=>a.map(t=>t.value)),args,source);
+      assert.deepEqual(actual.value.labels.map(t=>t.value),labels,source);
+      assert.equal(actual.value.next,ctx.tokens.length-1,source);
+      assert.deepEqual(resolve(ctx,[add]),ok(actual),source);
+      assert.ok(actual.value.labels.every(t=>ctx.tokens.some(original=>JSON.stringify(original)===JSON.stringify(t))),source);
+    }
+    const multi=candidate('take value','with rate');
+    const ctx=env('before take value: total hours with rate: 3 + 1');
+    const actual=match(ctx,multi,1);
+    assert.deepEqual(actual.value.arguments,[ctx.tokens.slice(4,6),ctx.tokens.slice(9,10)]);
+    assert.deepEqual(actual.value.labels,[...ctx.tokens.slice(1,4),...ctx.tokens.slice(6,9)]);
+    assert.equal(actual.value.next,10);
+    for(const source of ['add x and 2','add: 1','add: () and 2','add (1 and 2','add: 1, and:']){
+      assert.deepEqual(match(env(source),add),none,source);
+      assert.deepEqual(resolve(env(source),[add]),ok(none),source);
+    }
+    const longest=env('add 2 and 3');
+    assert.deepEqual(resolve(longest,[candidate('add'),add]),ok(match(longest,add)));
+    assert.deepEqual(resolve(longest,[add,candidate('add')]),ok(match(longest,add)));
+    const full='result = take: x b c: y;';
+    const ambiguous=env(full), a=candidate('take','c'), b=candidate('take','b c');
+    const errors=plain(bridge.parseBodies(full,{values:[],callables:[],selectors:[a.selector,b.selector]}).errors);
+    assert.equal(errors.length,1,full);
+    assert.deepEqual(resolve(ambiguous,[a,b],2),{tag:'Err',value:errors[0]});
+    const names={values:[],callables:[],selectors:[add.selector]};
+    const parsed=bridge.parseBodies('result = add: 2, and: 3;',names);
+    assert.deepEqual(plain(parsed.errors),[]);
+    assert.equal(plain(parsed.projection.bodies[0].body).value.selector,resolve(env('add: 2, and: 3'),[add]).value.value.selector);
+    assert.equal(resolve(longest,[add],99).value.code,'invalid_token_stream');
+    assert.deepEqual(match(longest,add,-1),none);
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
