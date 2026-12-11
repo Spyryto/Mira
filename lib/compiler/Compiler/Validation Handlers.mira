@@ -1,0 +1,67 @@
+module Compiler / Validation Handlers;
+
+interface
+# Read the long-form handlers on the original token stream. The prefix
+# and required annotation must already be accepted. Both blocks receive
+# the same outer scope; their binding metadata stays attached to each.
+Validation Handler Read := {success: Block Body Read, failure: Block Body Read, next: Integer};
+read validation handlers: from: scope: with: ;
+import Compiler / Block Body { Block Body Read; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Name Resolution { Name Scope; };
+import Compiler / Local Binding { Local Initializer Reader; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Block Body { read block body: from: scope: with: ; };
+import Compiler / Block Syntax { block starts: from: ; };
+import Compiler / Type Expression { type index: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Compiler / Validation Prefix { validation word: at: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+validation handler issue: env (Type Read Environment), at: start (Integer) -> Parser Diagnostic =
+  type expression issue: "Validation requires a unary handler block", at: start, in: env;
+
+# Arity is checked after parsing the block, not before. Preserve the
+# bootstrap's diagnostic precedence and the block's local provenance.
+read validation handler: env (Type Read Environment), from: start (Integer), scope: scope (Name Scope), with: reader (Local Initializer Reader) -> Result (Block Body Read, Parser Diagnostic) =
+  if ((block starts: env, from: start) == false)
+  then (Err: (validation handler issue: env, at: start))
+  else (match: (read block body: env, from: start, scope: scope, with: reader) {
+    err: {issue | Err: issue},
+    ok: {block | if ((length of: (block ~ parameters)) == 1)
+      then (Ok: block)
+      else (Err: (validation handler issue: env, at: start))}
+  });
+
+# Each label owns its comma and colon, leaving the following delimiter
+# to the expression parser.
+validation handler start: env (Type Read Environment), from: comma (Integer), label: label (Text) -> Result (Integer, Parser Diagnostic) =
+  () >> {|
+    word = type index: comma;
+    colon = type index: word;
+    if ((type symbol at: comma, value: ",", in: env) == false)
+    then (Err: (type expression issue: "Expected ,", at: comma, in: env))
+    else (if ((validation word: label, at: word, in: env) == false)
+      then (Err: (type expression issue: (join text: ["Expected ", label, " branch"], with: ""), at: word, in: env))
+      else (if ((type symbol at: colon, value: ":", in: env) == false)
+        then (Err: (type expression issue: "Expected :", at: colon, in: env))
+        else (Ok: (type index: colon))))
+  };
+
+read labeled validation handler: env (Type Read Environment), from: start (Integer), label: label (Text), scope: scope (Name Scope), with: reader (Local Initializer Reader) -> Result (Block Body Read, Parser Diagnostic) =
+  match: (validation handler start: env, from: start, label: label) {
+    err: {issue | Err: issue},
+    ok: {opening | read validation handler: env, from: opening, scope: scope, with: reader}
+  };
+
+read validation handlers: env (Type Read Environment), from: start (Integer), scope: scope (Name Scope), with: reader (Local Initializer Reader) -> Result (Validation Handler Read, Parser Diagnostic) =
+  match: (read labeled validation handler: env, from: start, label: "then", scope: scope, with: reader) {
+    err: {issue | Err: issue},
+    ok: {success | match: (read labeled validation handler: env, from: (success ~ read ~ next), label: "else", scope: scope, with: reader) {
+      err: {issue | Err: issue},
+      ok: {failure | Ok: {success: success, failure: failure, next: failure ~ read ~ next}}
+    }}
+  };

@@ -69,6 +69,7 @@ import Compiler / Match Expression { match expression opening: from: ; read matc
 import Compiler / Validation Prefix { validation starts: from: ; read validation prefix: from: with: ; };
 import Compiler / Validation Type { read validation required: in: ; };
 import Compiler / Validation Result { specialize validation result: in: at: key: ; };
+import Compiler / Validation Handlers { read validation handlers: from: scope: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -280,5 +281,13 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
       ok: {prefix | match: (read validation required: (prefix ~ typeSpan), in: env) {
         err: {issue | Err: issue},
         ok: {required | specialize validation result: required, in: env, at: ((prefix ~ typeSpan) ~ anchor), key: (options ~ key)}
+      }}
+    }},
+  validationHandlers: {env (Type Read Environment), options ({start: Integer, scope: Name Scope, operands: [{start: Integer, read: Expression Read}]}) |
+    match: (read validation prefix: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))) {
+      err: {issue | Err: issue},
+      ok: {prefix | match: (read validation required: (prefix ~ typeSpan), in: env) {
+        err: {issue | Err: issue},
+        ok: {required | read validation handlers: env, from: (prefix ~ next), scope: (options ~ scope), with: (scoped test reader: env)}
       }}
     }}};

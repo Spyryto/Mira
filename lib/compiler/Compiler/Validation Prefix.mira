@@ -6,6 +6,8 @@ interface
 Validation Type Span := {start: Integer, limit: Integer, anchor: Compiler Token};
 Validation Prefix Read := {input: Expression Read, typeSpan: Validation Type Span, next: Integer, longForm: Boolean};
 validation starts: from: ;
+# Shared contextual word recognition for validation handlers.
+validation word: at: in: ;
 read validation prefix: from: with: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Type Expression { Type Read Environment; };

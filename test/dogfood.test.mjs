@@ -4735,6 +4735,72 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     for(const key of ['',template.value.declaration]) assert.equal(parse(source('Integer'),[entry(template)],key).value.code,'invalid_token_stream');
     assert.deepEqual(template,make());
   }
+  // C4/C6.12o4: real block bodies, unary handlers and lexical isolation.
+  {
+    const scope={locals:[],globals:[],hostValues:[],hostCallables:[],pending:[]};
+    const number={tag:'AstNumeric',value:'1'};
+    const parse=(source,visible=scope)=>{
+      const tokens=tokensOf(source),start=tokens.findIndex(t=>t.value==='validate');
+      return {tokens,start,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},
+        {start,scope:visible,operands:[{start:start+3,read:{expression:number,next:start+4,operators:[]}}]},'validationHandlers')};
+    };
+    const source=(handlers,annotation='Integer')=>'result = validate: (1), as: ('+annotation+'), '+handlers+';';
+    for(const handlers of [
+      'then: {n | n}, else: {e | 0}',
+      'then: {n | n + 2}, else: {e | 0}',
+      'then: {n | value = n + 1; value}, else: {e | value = 0; value}',
+      'then: {n | {x | n + x}}, else: {e | {x | x}}',
+      'then: {n (Integer) | n;}, else: {e (Text) | 0}',
+      'then: {_ | _}, else: {_ | 0}'
+    ]){
+      const full=source(handlers),{tokens,actual}=parse(full);
+      const legacy=plain(bridge.parseBodies(full));
+      assert.deepEqual(legacy.errors,[],full);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      const ast=legacy.projection.bodies[0].body;
+      assert.equal(ast.tag,'AstValidate');
+      assert.deepEqual(actual.value.success.read.expression,ast.value.success,full);
+      assert.deepEqual(actual.value.failure.read.expression,ast.value.failure,full);
+      assert.equal(actual.value.next,tokens.length-2,full);
+      for(const block of [actual.value.success,actual.value.failure]){
+        assert.equal(block.parameters.length,1);
+        assert.equal(block.read.operators.at(-1).next,block.read.next);
+      }
+    }
+    const local=parse(source('then: {n (Integer) | first (Number) = n; first}, else: {e (Text) | first = 0; first}')).actual.value;
+    assert.deepEqual(local.success.parameters[0].annotation,{tag:'Some',value:{tag:'CtInteger'}});
+    assert.deepEqual(local.failure.parameters[0].annotation,{tag:'Some',value:{tag:'CtText'}});
+    assert.equal(local.success.locals[0].binding.name,'first');
+    assert.equal(local.failure.locals[0].binding.name,'first');
+    const outer={...scope,locals:['outside']};
+    assert.equal(parse(source('then: {n | outside + n}, else: {e | outside}'),outer).actual.tag,'Ok');
+    assert.deepEqual(outer.locals,['outside']);
+    // Preserve the delimiter after the long form for the enclosing reader.
+    const extra=parse(source('then: {n | n}, else: {e | 0}, other: 2'));
+    assert.equal(extra.actual.tag,'Ok',JSON.stringify(extra.actual));
+    assert.equal(extra.tokens[extra.actual.value.next].value,',');
+    for(const handlers of [
+      'then: 1, else: {e | 0}',
+      'then: {x: 1}, else: {e | 0}',
+      'then: {| 1}, else: {e | 0}',
+      'then: {x, y | x}, else: {e | 0}',
+      'then: {n | n}, else: 0',
+      'then: {n | n}, else: {| 0}',
+      'then: {n | n}, else: {x, y | x}',
+      'then: {n | n} else: {e | 0}',
+      'then: {n | n}, wrong: {e | 0}',
+      'then: {n | n}, else {e | 0}',
+      'then: {n | n}, else: {e | n}',
+      'then: {n | inside = n; inside}, else: {e | inside}',
+      'then: {| later; later = 1; later}, else: {e | 0}'
+    ]){
+      const full=source(handlers),errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,full);
+      assert.deepEqual(parse(full).actual,{tag:'Err',value:errors[0]},full);
+    }
+    const invalid=source('then: 1, else: 2','Boolean');
+    assert.deepEqual(parse(invalid).actual,{tag:'Err',value:plain(bridge.parseBodies(invalid).errors)[0]});
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
