@@ -1,0 +1,62 @@
+module Compiler / Selector Application;
+
+interface
+# A resolved selector's local spelling remains in Selector Match.
+# The consumer supplies canonical module identity and host classification.
+Selector Target := {canonical: Text, host: Boolean};
+# The reader parses the whole argument slice in operator-argument mode.
+# Only complete underscore arguments bypass this reader.
+Selector Argument Reader := ([Compiler Token]) -> Result (Compiler Expression, Parser Diagnostic);
+Selector Application Read := {expression: Compiler Expression, next: Integer, labels: [Compiler Token], holes: Integer};
+read selector application: target: with: ;
+import Compiler / Selector Resolution { Selector Match; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Expression { AstCall: ; AstSection: ; AstHostCall: ; AstHostSection: ; AstPlaceholder; };
+import Compiler / Type Expression { type index: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+Selector Arguments Read := {arguments: [Compiler Expression], holes: Integer};
+
+complete selector hole: tokens ([Compiler Token]) -> Boolean =
+  ((length of: tokens) == 1) AND (any: tokens, satisfies: {token (Compiler Token) |
+    ((token ~ kind) == "Word") AND ((token ~ value) == "_")});
+
+read selector argument: tokens ([Compiler Token]), state: state (Selector Arguments Read), with: reader (Selector Argument Reader) -> Result (Selector Arguments Read, Parser Diagnostic) =
+  if (complete selector hole: tokens)
+  then (Ok: {arguments: (append: AstPlaceholder, to: (state ~ arguments)), holes: (type index: (state ~ holes))})
+  else (match: (tokens >> reader) {
+    err: {issue | Err: issue},
+    ok: {expression | Ok: (update: state, with: {arguments: (append: expression, to: (state ~ arguments))})}
+  });
+
+selector application expression: matched (Selector Match), target: target (Selector Target), arguments: state (Selector Arguments Read) -> Compiler Expression =
+  () >> {|
+    section = (state ~ holes) > 0;
+    arguments = state ~ arguments;
+    if (target ~ host)
+    then (if (section)
+      then (AstHostSection: {selector: matched ~ selector, arguments: arguments})
+      else (AstHostCall: {selector: matched ~ selector, arguments: arguments}))
+    else (if (section)
+      then (AstSection: {selector: target ~ canonical, arguments: arguments})
+      else (AstCall: {selector: target ~ canonical, arguments: arguments}))
+  };
+
+read selector application: matched (Selector Match), target: target (Selector Target), with: reader (Selector Argument Reader) -> Result (Selector Application Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Selector Arguments Read) = {arguments: [], holes: zero};
+    parsed = fold: (matched ~ arguments), with: {acc (Result (Selector Arguments Read, Parser Diagnostic)), tokens ([Compiler Token]) |
+      match: acc {err: {issue | Err: issue}, ok: {state | read selector argument: tokens, state: state, with: reader}}
+    }, from: (Ok: initial);
+    match: parsed {
+      err: {issue | Err: issue},
+      ok: {state | Ok: {expression: (selector application expression: matched, target: target, arguments: state),
+        next: matched ~ next, labels: matched ~ labels, holes: state ~ holes}}
+    }
+  };

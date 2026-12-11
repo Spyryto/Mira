@@ -4251,6 +4251,60 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(resolve(longest,[add],99).value.code,'invalid_token_stream');
     assert.deepEqual(match(longest,add,-1),none);
   }
+  // C4/C6.12g: selector AST construction with whole-argument holes.
+  {
+    const ast=(tag,value)=>({tag,value}), number=value=>ast('AstNumeric',value);
+    const ok=value=>({tag:'Ok',value}), hole={tag:'AstPlaceholder'};
+    const candidate={selector:'add:and:',labels:['add','and']};
+    const target={canonical:'add:and:',host:false};
+    const match=source=>{
+      const tokens=tokensOf(source), env={tokens,fallback:tokens[0],types:[],aliases:[]};
+      const found=read(env,{start:0,candidate},'matchedSelector');
+      assert.equal(found.tag,'Some',source);
+      return found.value;
+    };
+    const fixture=(tokens,outcome)=>({line:tokens[0].line,column:tokens[0].column,outcome});
+    const apply=(matched,target,fixtures)=>read(matched,{target,fixtures},'selectorApplication');
+    const expected=(matched,expression,holes)=>ok({expression,next:matched.next,labels:matched.labels,holes});
+    const legacy=(source,host=false)=>{
+      const prefix=host?'':'add: x, and: y = x + y; ';
+      const names={values:[],callables:[],selectors:host?['add:and:']:[]};
+      const parsed=bridge.parseBodies(prefix+'result = '+source+';',names);
+      assert.deepEqual(plain(parsed.errors),[],source);
+      return plain(parsed.projection.bodies.at(-1).body);
+    };
+    for(const host of [false,true]){
+      for(const [source,values,holes] of [
+        ['add: 2, and: 3',[number('2'),number('3')],0],
+        ['add: _, and: 3',[hole,number('3')],1],
+        ['add: 2, and: _',[number('2'),hole],1],
+        ['add: _, and: _',[hole,hole],2],
+        ['add: "_", and: 3',[ast('AstText','_'),number('3')],0]
+      ]){
+        const matched=match(source);
+        const fixtures=matched.arguments.flatMap((tokens,i)=>values[i]===hole?[]:[fixture(tokens,ok(values[i]))]);
+        const actual=apply(matched,{...target,host},fixtures);
+        assert.deepEqual(actual,expected(matched,legacy(source,host),holes),source);
+      }
+    }
+    const matched=match('add: (_ + 2), and: 3');
+    const section=ast('AstOperatorSection',{symbol:'+',left:hole,right:number('2')});
+    const fixtures=[fixture(matched.arguments[0],ok(section)),fixture(matched.arguments[1],ok(number('3')))];
+    assert.deepEqual(apply(matched,target,fixtures),expected(matched,legacy('add: (_ + 2), and: 3'),0));
+    assert.deepEqual(apply(matched,{canonical:'Math / add:and:',host:false},fixtures),expected(matched,ast('AstCall',{selector:'Math / add:and:',arguments:[section,number('3')]}),0));
+    assert.deepEqual(apply(matched,{canonical:'ignored',host:true},fixtures),expected(matched,legacy('add: (_ + 2), and: 3',true),0));
+    const bypass=match('add: (_), and: _');
+    assert.deepEqual(apply(bypass,target,[]),expected(bypass,ast('AstSection',{selector:'add:and:',arguments:[hole,hole]}),2));
+    const issue=message=>({tag:'Err',value:{code:'source_error',message,locations:[]}});
+    const bad=match('add: missing, and: other');
+    const first=fixture(bad.arguments[0],issue('first'));
+    const second=fixture(bad.arguments[1],issue('second'));
+    assert.deepEqual(apply(bad,target,[first,second]),issue('first'));
+    assert.deepEqual(apply(bad,target,[fixture(bad.arguments[0],ok(number('1'))),second]),issue('second'));
+    // A hole returned by the recursive reader is not a direct selector hole.
+    assert.deepEqual(apply(bad,target,[fixture(bad.arguments[0],ok(hole)),fixture(bad.arguments[1],ok(number('1')))]),
+      expected(bad,ast('AstCall',{selector:'add:and:',arguments:[hole,number('1')]}),0));
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

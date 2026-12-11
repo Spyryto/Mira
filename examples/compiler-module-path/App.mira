@@ -56,7 +56,8 @@ import Compiler / Primary Expression { Primary Options; read primary expression:
 import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; read expression precedence: from: with: ; };
 import Compiler / Field Application { read field application: from: with: ; };
 import Compiler / Name Resolution { Name Scope; match name words: from: in: ; resolve expression name: from: in: ; };
-import Compiler / Selector Resolution { Selector Candidate; match selector candidate: from: in: ; resolve selector: from: in: ; };
+import Compiler / Selector Resolution { Selector Candidate; Selector Match; match selector candidate: from: in: ; resolve selector: from: in: ; };
+import Compiler / Selector Application { Selector Target; read selector application: target: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -82,6 +83,19 @@ snapshot grammar resolver: prefix (Option (Result (Grammar Prefix, Parser Diagno
   match: prefix {
     none: {| None},
     some: {snapshot | Some: (grammar resolver for: snapshot)}
+  };
+
+# Explicit argument results exercise the callback without a host parser.
+Selector Argument Fixture := {line: Integer, column: Integer, outcome: Result (Compiler Expression, Parser Diagnostic)};
+selector fixture argument: tokens ([Compiler Token]), with: fixtures ([Selector Argument Fixture]) -> Result (Compiler Expression, Parser Diagnostic) =
+  () >> {|
+    first = fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) | match: acc {none: {| Some: token}, some: {previous | acc}}}, from: None;
+    missing = Err: {code: "unsupported_test_operand", message: "No test argument", locations: []};
+    match: first {
+      none: {| missing},
+      some: {token | fold: fixtures, with: {acc (Result (Compiler Expression, Parser Diagnostic)), fixture (Selector Argument Fixture) |
+        if (((fixture ~ line) == (token ~ line)) AND ((fixture ~ column) == (token ~ column))) then (fixture ~ outcome) else acc}, from: missing}
+    }
   };
 
 # Explicit primary operands are test fixtures, not a compiler service.
@@ -184,4 +198,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   matchedName: {env (Type Read Environment), options ({name: Text, start: Integer}) | match name words: (options ~ name), from: (options ~ start), in: env},
   resolvedName: {env (Type Read Environment), options ({scope: Name Scope, start: Integer}) | resolve expression name: (options ~ scope), from: (options ~ start), in: env},
   matchedSelector: {env (Type Read Environment), options ({start: Integer, candidate: Selector Candidate}) | match selector candidate: (options ~ candidate), from: (options ~ start), in: env},
-  resolvedSelector: {env (Type Read Environment), options ({start: Integer, candidates: [Selector Candidate]}) | resolve selector: (options ~ candidates), from: (options ~ start), in: env}};
+  resolvedSelector: {env (Type Read Environment), options ({start: Integer, candidates: [Selector Candidate]}) | resolve selector: (options ~ candidates), from: (options ~ start), in: env},
+  selectorApplication: {matched (Selector Match), options ({target: Selector Target, fixtures: [Selector Argument Fixture]}) | read selector application: matched, target: (options ~ target), with: {tokens ([Compiler Token]) | selector fixture argument: tokens, with: (options ~ fixtures)}}};
