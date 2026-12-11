@@ -4949,7 +4949,6 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(embedded.actual,{tag:'Err',value:{code:'source_error',
       message:"Placeholder '_' requires an operator section",
       locations:[{line:delimiter.line,column:delimiter.column,endLine:delimiter.endLine,endColumn:delimiter.endColumn}]}});
-    assert.equal(parse('{x | x}').actual.value.code,'unsupported_expression');
     // C4/C6.13b: aggregates recurse into the real expression parser.
     for(const source of [
       '[]','{}','[1]','{x: 1}',
@@ -4986,9 +4985,62 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(sites.at(-1),{anchor:nested.tokens[2],first:2,next:nested.actual.value.next});
     assert.equal(sites[1].first,3);
     assert.equal(nested.tokens[sites[1].next].value,',');
-    // A block is not a record, including inside an aggregate.
-    for(const source of ['{| 1}','{x (Number) | x}','[{x | x}]','{callback: {| 1}}'])
-      assert.equal(parse(source).actual.value.code,'unsupported_expression',source);
+    // C4/C6.13c: block bodies recurse using the scope of each step.
+    for(const source of [
+      '{| 1}','{| 1;}','{x (Number) | x}','{_ | _}',
+      '{x, y | x + y}','{x | {y | x + y}}','{x | {x | x}}',
+      '{| x (Number) = 2; y = x + 3; y}',
+      '{| x = 1; {| y = x + 2; y}; x}',
+      '{x | [x, {callback: {y | x + y}}]}',
+      '[{x | x}]','{callback: {| 1}}',
+      '{| record value = {hours: 2}; record value ~ hours}',
+      '{| values = [1, 2]; values}',
+      '{| f = {x | x * 2}; f (1 + 2)}',
+      '() >> {| 1 + 2}',
+      '2 >> {x | x + 1}',
+      '{x | x + 1} 2',
+      '({_ | (_ + 2)})',
+      '{x | (_ + x)}',
+      '{| x = 1; {y | x + y}}'
+    ]){
+      const {tokens,actual}=parse(source);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source),source);
+      assert.equal(actual.value.next,tokens.length-1,source);
+    }
+    const captured=parse('{x | [double x, record value ~ hours]}',scope);
+    assert.equal(captured.actual.tag,'Ok',JSON.stringify(captured.actual));
+    assert.deepEqual(captured.actual.value.expression,legacy('{x | [double x, record value ~ hours]}',prefix));
+    const outer={...empty,locals:['outside']};
+    const outerBefore=JSON.stringify(outer);
+    const closure=parse('{x | {y | outside + x + y}}',outer);
+    assert.equal(closure.actual.tag,'Ok',JSON.stringify(closure.actual));
+    assert.deepEqual(closure.actual.value.expression,legacy('{outside | {x | {y | outside + x + y}}}').value.body);
+    assert.equal(JSON.stringify(outer),outerBefore);
+    const blockOffset=parse('result = {x | [x + 1, {y | x + y}]};',empty,2);
+    assert.equal(blockOffset.actual.tag,'Ok',JSON.stringify(blockOffset.actual));
+    const blockSites=blockOffset.actual.value.operators;
+    assert.deepEqual(blockSites.map(s=>s.anchor.value),['+','+','{','[','{']);
+    assert.deepEqual(blockSites.at(-1),{anchor:blockOffset.tokens[2],first:2,next:blockOffset.actual.value.next});
+    assert.equal(blockOffset.tokens[blockOffset.actual.value.next].value,';');
+    for(const source of [
+      '{|}','{| x = 1;}','{| x = x; x}',
+      '{| later; later = 1; later}',
+      '{| x = 1; x = 2; x}',
+      '{| {| child = 1; child}; child}',
+      '{| {| later}; later = 1; later}',
+      '{x | x = 2; x}','{x, x | x}',
+      '{| 1 2}','{| 1;;}',
+      '[{x | x}, x]','{first: {x | x}, second: x}',
+      '({| 1}) 2'
+    ]){
+      const full='result = '+source+';',errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      const body=tokensOf(full).slice(2,-2),last=body.at(-1);
+      const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
+      assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
+        {start:0,scope:empty,allowPlaceholder:false},'expressionParser'),{tag:'Err',value:errors[0]},source);
+    }
     for(const source of [
       '[1,]','[1 2]','{x: 1,}','{x 1}','{2: 1}',
       '{x: 1, x: 2}','{long key: 1, "long key": 2}',

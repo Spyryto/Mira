@@ -2,8 +2,8 @@ module Compiler / Expression Parser;
 
 interface
 # Recursive composition: atoms, names, grouping, fields, aggregates,
-# unary application and precedence. All cursors share the original slice.
-# Block/selector/control dispatch and nested metadata follow separately.
+# blocks, unary application and precedence share the original token slice.
+# Selector/control dispatch and nested metadata follow separately.
 Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean};
 read expression: with: ;
 import Compiler / Name Resolution { Name Scope; };
@@ -19,6 +19,7 @@ import Compiler / Expression Precedence { read expression precedence: from: with
 import Compiler / Field Application { read field application: from: with: ; };
 import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
 import Compiler / Block Syntax { block starts: from: ; };
+import Compiler / Block Body { read block body: from: scope: with: ; };
 import Compiler / Expression Operators { section expression: at: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Data / Outcome { Ok: ; Err: ; };
@@ -40,8 +41,6 @@ read expression group: env (Type Read Environment), with: options (Expression Pa
       })}
   };
 
-deferred expression (Parser Diagnostic) = {code: "unsupported_expression", message: "Block dispatch is not integrated yet", locations: []};
-
 read parser primary: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
   () >> {|
     scope = options ~ scope;
@@ -58,7 +57,11 @@ read parser primary: env (Type Read Environment), with: options (Expression Pars
         primarySequence: {| read sequence expression: env, from: start, with: {index (Integer) |
           read expression: env, with: (update: options, with: {start: index})}},
         primaryBrace: {| if (block starts: env, from: start)
-          then (Err: deferred expression)
+          then (match: (read block body: env, from: start, scope: scope, with: {request ({start: Integer, scope: Name Scope}) |
+            read expression: env, with: (update: options, with: {start: request ~ start, scope: request ~ scope})}) {
+            err: {issue | Err: issue},
+            ok: {block | Ok: (block ~ read)}
+          })
           else (read record expression: env, from: start, with: {index (Integer) |
             read expression: env, with: (update: options, with: {start: index})})}
       }}
