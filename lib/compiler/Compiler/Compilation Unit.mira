@@ -4,9 +4,9 @@ interface
 # Declaration-level frontend. Ordinary expression bodies remain tokens;
 # synthesized constructors already have their trusted AST.
 Unit Body ::
-  Unit Tokens ([Compiler Token]) |
-  Unit Extern ({tokens: [Compiler Token], js: Option (Native Extern Body), php: Option (Native Extern Body)}) |
-  Unit Synthesized ({expression: Compiler Expression, scalar: Option (Compiler Expression)});
+  UnitTokens ([Compiler Token]) |
+  UnitExtern ({tokens: [Compiler Token], js: Option (Native Extern Body), php: Option (Native Extern Body)}) |
+  UnitSynthesized ({expression: Compiler Expression, scalar: Option (Compiler Expression)});
 Unit Definition := {origin: Compiler Token, header: Option (Signature Implementation), labels: [Text],
   nameTokens: [Compiler Token], labelTokens: [Compiler Token], parameterTokens: [[Compiler Token]], body: Unit Body};
 # The consumer supplies a namespace disjoint from imported sum keys and,
@@ -62,17 +62,17 @@ unit function definition: function (Function Header Read), body: body (Unit Body
 
 unit source definition: declaration (Declaration Read) -> Unit Definition =
   match: declaration {
-    expressionDecl: {node | {origin: node ~ origin, header: None, labels: [], nameTokens: [], labelTokens: [], parameterTokens: [], body: (Unit Tokens: (node ~ body))}},
+    expressionDecl: {node | {origin: node ~ origin, header: None, labels: [], nameTokens: [], labelTokens: [], parameterTokens: [], body: (UnitTokens: (node ~ body))}},
     valueDecl: {node | {origin: node ~ header ~ header ~ origin, header: (Some: (node ~ header ~ header)), labels: [],
-      nameTokens: node ~ header ~ nameTokens, labelTokens: [], parameterTokens: [], body: (Unit Tokens: (node ~ body))}},
-    functionDecl: {node | unit function definition: (node ~ header), body: (Unit Tokens: (node ~ body))},
-    externDecl: {node | unit function definition: (node ~ header), body: (Unit Extern: {tokens: node ~ body, js: node ~ js, php: node ~ php})}
+      nameTokens: node ~ header ~ nameTokens, labelTokens: [], parameterTokens: [], body: (UnitTokens: (node ~ body))}},
+    functionDecl: {node | unit function definition: (node ~ header), body: (UnitTokens: (node ~ body))},
+    externDecl: {node | unit function definition: (node ~ header), body: (UnitExtern: {tokens: node ~ body, js: node ~ js, php: node ~ php})}
   };
 
 unit constructor definition: constructor (Sum Constructor) -> Unit Definition =
   {origin: constructor ~ header ~ origin, header: (Some: (constructor ~ header)), labels: constructor ~ labels,
     nameTokens: [], labelTokens: [], parameterTokens: [],
-    body: (Unit Synthesized: {expression: constructor ~ body, scalar: constructor ~ scalar})};
+    body: (UnitSynthesized: {expression: constructor ~ body, scalar: constructor ~ scalar})};
 
 unit add definition: definition (Unit Definition), to: state (Compilation Unit Read) -> Compilation Unit Read =
   update: state, with: {definitions: (append: definition, to: (state ~ definitions))};
