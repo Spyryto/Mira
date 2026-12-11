@@ -18,6 +18,7 @@ equal intervals: and: ;
 integer hull: ;
 integer representation: ;
 numeric interval of: ;
+list cardinality of: ;
 import Compiler / Type { Compiler Type; Compiler Bound; Compiler Interval; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; Option; };
@@ -183,4 +184,18 @@ numeric interval of: root (Compiler Type) -> Option (Compiler Interval) =
     ctClosedRecord: {node | None},
     ctOpenRecord: {node | None},
     ctOptionalRecord: {node | None}
+  };
+
+# Port of ListLengths.ofType: only refined lists (possibly nominally
+# wrapped), not a bare list and not a parametric nominal wrapper.
+list cardinality of: root (Compiler Type) -> Option (Compiler Interval) =
+  match: root {
+    ctNamed: {node | list cardinality of: (node ~ base)},
+    ctListRefined: {node | Some: (node ~ length)},
+    ctNumber: {| None}, ctInteger: {| None}, ctText: {| None}, ctBoolean: {| None},
+    ctVariable: {id | None}, ctOpaque: {node | None}, ctParametricNamed: {node | None},
+    ctSum: {node | None}, ctSumReference: {node | None}, ctRefined: {node | None},
+    ctTextRefined: {node | None}, ctGrammarRefined: {node | None}, ctStructural: {node | None},
+    ctList: {node | None}, ctFunction: {node | None}, ctClosedRecord: {node | None},
+    ctOpenRecord: {node | None}, ctOptionalRecord: {node | None}
   };

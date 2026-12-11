@@ -4629,6 +4629,44 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(parse(env('1'),0,[]).value.code,'invalid_token_stream');
     assert.equal(parse(env('validate: (1), as: (Integer)'),0,[operand(3,3,number)]).value.code,'invalid_token_stream');
   }
+  // C4/C6.12o2: the required type uses the real annotation reader.
+  {
+    const number={tag:'AstNumeric',value:'1'};
+    const operand=(start,next)=>({start,read:{expression:number,next,operators:[]}});
+    const parse=(source,types=[],aliases=[])=>{
+      const tokens=tokensOf(source), start=tokens.findIndex(t=>t.value==='validate');
+      const env={tokens,fallback:tokens[0],types,aliases};
+      return read(env,{start,operands:[operand(start+3,start+4)]},'validationRequired');
+    };
+    const full=annotation=>'result = validate: (1), as: ('+annotation+'), then: {n | n}, else: {e | 0};';
+    const legacy=source=>{
+      const result=plain(bridge.parseBodies(source));
+      assert.deepEqual(result.errors,[],source);
+      return result.projection.bodies.find(b=>b.name==='result').body.value.required;
+    };
+    for(const annotation of ['Number','Integer','Number where _ >= 0','Integer where _ < 5','Text where _ == "a" OR _ == "b"','[Number] where (length of: _) >= 1']){
+      const source=full(annotation);
+      assert.deepEqual(parse(source),{tag:'Ok',value:legacy(source)},source);
+    }
+    for(const [declaration,name] of [
+      ['Positive :: Number where _ > 0;','Positive'],
+      ['Choice :: Text where _ == "a";','Choice'],
+      ['Small :: [Number] where (length of: _) <= 3;','Small']
+    ]){
+      const source=full(name), required=legacy(declaration+' '+source);
+      assert.deepEqual(parse(source,[{name,type:required}]),{tag:'Ok',value:required},name);
+      const alias={name:'Alias',arity:0,body:required};
+      assert.deepEqual(parse(full('Alias'),[],[alias]),{tag:'Ok',value:required},name);
+    }
+    const grammarSource=bridge.grammarSource()+'\n'+'digit = character in: "0123456789"; digits = one or more of: digit; Digits :: Text where matches: _, grammar: digits; '+full('Digits');
+    const grammar=legacy(grammarSource);
+    assert.deepEqual(parse(full('Digits'),[{name:'Digits',type:grammar}]),{tag:'Ok',value:grammar});
+    for(const annotation of ['Text','Boolean','[Number]','{x: Number}','Number -> Number','Missing','','Number where _ >','Text where matches: _, grammar: digits']){
+      const source=full(annotation), errors=plain(bridge.parseBodies(source).errors);
+      assert.equal(errors.length,1,source);
+      assert.deepEqual(parse(source),{tag:'Err',value:errors[0]},source);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

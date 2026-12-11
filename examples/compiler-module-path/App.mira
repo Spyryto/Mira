@@ -67,6 +67,7 @@ import Compiler / Block Body { read block body: from: scope: with: ; };
 import Compiler / Conditional Expression { conditional starts: from: ; read conditional expression: from: with: bounded: ; };
 import Compiler / Match Expression { match expression opening: from: ; read match expression: from: input: handler: ; };
 import Compiler / Validation Prefix { validation starts: from: ; read validation prefix: from: with: ; };
+import Compiler / Validation Type { read validation required: in: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -266,4 +267,9 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
       handler: {index (Integer) | match: (read block body: env, from: index, scope: (options ~ scope), with: (scoped test reader: env)) {err: {issue | Err: issue}, ok: {block | Ok: (block ~ read)}}}},
   validationStarts: {env (Type Read Environment), start (Integer) | validation starts: env, from: start},
   validationPrefix: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) |
-    read validation prefix: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))}};
+    read validation prefix: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))},
+  validationRequired: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) |
+    match: (read validation prefix: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))) {
+      err: {issue | Err: issue},
+      ok: {prefix | read validation required: (prefix ~ typeSpan), in: env}
+    }}};
