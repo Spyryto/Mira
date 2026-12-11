@@ -1,0 +1,68 @@
+module Compiler / Expression Parser;
+
+interface
+# Initial recursive composition: atoms, names, grouping, fields,
+# unary application and precedence. All cursors share the original slice.
+# Aggregate/selector/control dispatch and nested metadata follow separately.
+Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean};
+read expression: with: ;
+import Compiler / Name Resolution { Name Scope; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Expression Precedence { Expression Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Primary Expression { read primary expression: with: ; };
+import Compiler / Name Resolution { resolve expression name: from: in: ; };
+import Compiler / Expression Precedence { read expression precedence: from: with: ; };
+import Compiler / Field Application { read field application: from: with: ; };
+import Compiler / Expression Operators { section expression: at: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+# Grouping enables placeholders lexically, without changing the outer
+# mode or consuming any delimiter belonging to the enclosing expression.
+read expression group: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read expression: env, with: (update: options, with: {start: (type index: (options ~ start)), allowPlaceholder: true})) {
+    err: {issue | Err: issue},
+    ok: {inner | if ((type symbol at: (inner ~ next), value: ")", in: env) == false)
+      then (Err: (type expression issue: "Expected closing )", at: (inner ~ next), in: env))
+      else (() >> {|
+        next = type index: (inner ~ next);
+        anchor = match: (type token at: next, in: env) {some: {token | token}, none: {| env ~ fallback}};
+        match: (section expression: (inner ~ expression), at: anchor) {
+          err: {issue | Err: issue},
+          ok: {expression | Ok: (update: inner, with: {expression: expression, next: next})}
+        }
+      })}
+  };
+
+deferred expression (Parser Diagnostic) = {code: "unsupported_expression", message: "Aggregate and block dispatch is not integrated yet", locations: []};
+
+read parser primary: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    scope = options ~ scope;
+    start = options ~ start;
+    match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {name | name == "_"}), allowPlaceholder: options ~ allowPlaceholder}) {
+      err: {issue | Err: issue},
+      ok: {primary | match: primary {
+        primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: []}},
+        primaryWord: {| match: (resolve expression name: scope, from: start, in: env) {
+          err: {issue | Err: issue},
+          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: []}}
+        }},
+        primaryGroup: {| read expression group: env, with: options},
+        primarySequence: {| Err: deferred expression},
+        primaryBrace: {| Err: deferred expression}
+      }}
+    }
+  };
+
+read parser operand: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  read field application: env, from: (options ~ start), with: {index (Integer) |
+    read parser primary: env, with: (update: options, with: {start: index})};
+
+read expression: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  read expression precedence: env, from: (options ~ start), with: {index (Integer) |
+    read parser operand: env, with: (update: options, with: {start: index})};

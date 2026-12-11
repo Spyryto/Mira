@@ -4892,6 +4892,53 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(parse(full).actual,{tag:'Err',value:errors[0]},full);
     }
   }
+  // C4/C6.13a: recursive coordinator uses real primary, name, field
+  // and precedence readers; no supplied AST fixtures.
+  {
+    const empty={locals:[],globals:[],hostValues:[],hostCallables:[],pending:[]};
+    const scope={...empty,globals:[{name:'double',canonical:'double'},{name:'record value',canonical:'record value'}]};
+    const prefix='double = {x | x + x}; record value = {hours: 2}; ';
+    const parse=(source,visible=empty,start=0,allowPlaceholder=false)=>{
+      const tokens=tokensOf(source);
+      return {tokens,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},{start,scope:visible,allowPlaceholder},'expressionParser')};
+    };
+    const legacy=(source,definitions='',names={values:[],callables:[],selectors:[]})=>{
+      const parsed=bridge.parseBodies(definitions+'result = '+source+';',names);
+      assert.deepEqual(plain(parsed.errors),[],source);
+      return plain(parsed.projection.bodies.at(-1).body);
+    };
+    for(const source of [
+      '1','2.50','"hello"','true','1 + 2 * 3','1 + (2 * 3)',
+      '((1 + 2) * (3 + 4))','NOT false AND true OR false','(+)','(_ + 2)','(_ ~ hours)','field "hours"',
+      '2 >> (_ + 3)'
+    ]){
+      const {tokens,actual}=parse(source);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source),source);
+      assert.equal(actual.value.next,tokens.length-1,source);
+    }
+    for(const source of ['double 2','double (1 + 2)','double (double 2)','record value ~ hours','double 2 + record value ~ hours','2 >> double']){
+      const {tokens,actual}=parse(source,scope);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source,prefix),source);
+      assert.equal(actual.value.next,tokens.length-1,source);
+    }
+    const host={...empty,hostCallables:['probe']};
+    assert.deepEqual(parse('probe 2',host).actual.value.expression,legacy('probe 2','',{values:[],callables:['probe'],selectors:[]}));
+    const local={...empty,locals:['_']};
+    assert.deepEqual(parse('(_ + 2)',local).actual.value.expression,legacy('{_ | (_ + 2)}').value.body);
+    const offset=parse('result = (1 + 2) * 3;',empty,2);
+    assert.equal(offset.actual.tag,'Ok',JSON.stringify(offset.actual));
+    assert.equal(offset.tokens[offset.actual.value.next].value,';');
+    assert.deepEqual(offset.actual.value.operators.map(s=>s.anchor.value),['+','*']);
+    assert.deepEqual(offset.actual.value.operators.at(-1),{anchor:offset.tokens.find(t=>t.value==='*'),first:2,next:offset.actual.value.next});
+    for(const source of ['missing','_','()','(1 2)','(_)','(_ ~ hours + 1)']){
+      const full='result = '+source+';',errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      assert.deepEqual(parse(full,empty,2).actual,{tag:'Err',value:errors[0]},source);
+    }
+    for(const source of ['[1]','{x: 1}','{x | x}']) assert.equal(parse(source).actual.value.code,'unsupported_expression');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
