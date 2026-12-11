@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment','sumConstructors'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment','sumConstructors','operatorFacts','operatorValue','potentialCallable'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -3930,6 +3930,61 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const qualified=unit('Choice :: Left | Right; Other :: First | Second;',{...options,identity:{modulePath:some('Domain'),overrides:[]}});
     assert.equal(qualified.tag,'Ok');
     assert.deepEqual(qualified.value.sumMaps.map(m=>[m.key,m.name]),[['local:Choice','Domain / Choice'],['local:Other','Domain / Other']]);
+  }
+  // C4/C6.12a: expression syntax policy independent of resolution.
+  {
+    const none={tag:'None'}, some=value=>({tag:'Some',value}), ok=value=>({tag:'Ok',value});
+    const ast=(tag,value)=>({tag,value}), hole={tag:'AstPlaceholder'};
+    const number=value=>ast('AstNumeric',value), name=value=>ast('AstName',value);
+    const binary=(symbol,left,right)=>ast('AstBinary',{symbol,left,right});
+    const field=(record,key)=>ast('AstFieldGet',{record,key});
+    const op=(symbol,left,right)=>ast('AstOperatorSection',{symbol,left,right});
+    const block=(parameters,body)=>ast('AstBlock',{parameters,body});
+    const token=value=>tokensOf(value)[0];
+    const anchorOf=({line,column,endLine,endColumn})=>({line,column,endLine,endColumn});
+    const issue=(message,at)=>({code:'source_error',message,locations:[anchorOf(at)]});
+    for(const symbol of ['+','-','*','/','%','>>','==','!=','<','>','<=','>=','AND','OR','NOT','~','~?',':','(',')','[','{']){
+      const binary=['+','-','*','/','%','>>','==','!=','<','>','<=','>='].includes(symbol);
+      assert.deepEqual(read(token(symbol),0,'operatorFacts'),{binary,value:(binary&&symbol!=='>>')||['AND','OR','NOT'].includes(symbol),primary:['(','[','{'].includes(symbol)},symbol);
+    }
+    for(const source of ['hello','true','42','"AND"']) assert.deepEqual(read(token(source),0,'operatorFacts'),{binary:false,value:false,primary:true});
+    const body=source=>{
+      const parsed=bridge.parseBodies('result = '+source+';');
+      assert.deepEqual(plain(parsed.errors),[],source);
+      return plain(parsed.projection.bodies[0].body);
+    };
+    for(const symbol of ['+','-','*','/','%','==','!=','<','>','<=','>=','AND','OR','NOT']){
+      assert.deepEqual(read(token(symbol),0,'operatorValue'),ok(body('('+symbol+')')),symbol);
+    }
+    const at=token(')');
+    for(const [expr,source] of [
+      [binary('+',hole,number('2.50')),'(_ + 2.50)'],
+      [binary('-',number('1'),hole),'(1 - _)'],
+      [field(hole,'hours'),'(_ ~ hours)'],
+      [binary('+',number('1'),number('2')),'(1 + 2)']
+    ]) assert.deepEqual(read(expr,at,'expressionSection'),ok(body(source)),source);
+    assert.deepEqual(read(hole,at,'expressionSection'),{tag:'Err',value:issue("Placeholder '_' requires an operator section",at)});
+    assert.deepEqual(read(binary('+',field(hole,'hours'),number('2')),at,'expressionSection'),{tag:'Err',value:issue('Complex placeholders require blocks; use a named function for now',at)});
+    for(const [expr,source] of [
+      [number('2'),'1 >> 2'],
+      [op('+',hole,hole),'1 >> (+)'],
+      [block([],number('1')),'1 >> {| 1}'],
+      [block(['a','b'],name('a')),'1 >> {a,b | a}'],
+      [ast('AstFieldAccessor','hours'),'() >> field "hours"']
+    ]){
+      const parsed=bridge.parseBodies('result = '+source+';');
+      const errors=plain(parsed.errors);
+      assert.equal(errors.length,1,source);
+      const pipe=tokensOf('result = '+source+';').find(t=>t.value==='>>');
+      assert.deepEqual(read(expr,{arity:source.startsWith('()')?0:1,token:pipe},'pipelineIssue'),some(errors[0]),source);
+    }
+    for(const expr of [name('f'),field(name('r'),'f'),op('+',hole,number('1')),block(['x'],name('x'))]){
+      assert.deepEqual(read(expr,{arity:1,token:at},'pipelineIssue'),none);
+      assert.equal(read(expr,0,'potentialCallable'),true);
+    }
+    assert.equal(read(number('1'),0,'potentialCallable'),false);
+    assert.equal(read(hole,0,'potentialCallable'),false);
+    assert.deepEqual(read(block(Array.from({length:12},(_,i)=>'p'+i),number('1')),{arity:1,token:at},'pipelineIssue'),some(issue('Pipeline needs a unary block; this block has 12 parameters',at)));
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

@@ -51,6 +51,7 @@ import Compiler / Type Identity { Type Identity Context; };
 import Compiler / Sum Type Declaration { Sum Declaration Options; Sum Declaration Read; read sum type declaration: in: with: ; };
 import Compiler / Sum Constructors { synthesize sum constructors: ; };
 import Compiler / Compilation Unit { read compilation unit: with: ; };
+import Compiler / Expression Operators { expression token facts: ; read operator value: ; section expression: at: ; validate pipeline target: arity: at: ; potential callable: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -145,4 +146,9 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   registeredNominal: {parts (Type Declaration Parts), options ({env: Type Read Environment, identity: Type Identity Context, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read nominal type declaration: parts, in: (options ~ env), with: {identity: options ~ identity, resolver: (snapshot grammar resolver: (options ~ prefix))}},
   registeredSum: {parts (Type Declaration Parts), options ({env: Type Read Environment, settings: Sum Declaration Options}) | read sum type declaration: parts, in: (options ~ env), with: (options ~ settings)},
   sumConstructors: {declaration (Sum Declaration Read) | synthesize sum constructors: declaration},
-  compilationUnit: {env (Type Read Environment), options ({identity: Type Identity Context, keyPrefix: Text}) | read compilation unit: env, with: {identity: options ~ identity, keyPrefix: options ~ keyPrefix, grammar: None}}};
+  compilationUnit: {env (Type Read Environment), options ({identity: Type Identity Context, keyPrefix: Text}) | read compilation unit: env, with: {identity: options ~ identity, keyPrefix: options ~ keyPrefix, grammar: None}},
+  operatorFacts: {token (Compiler Token) | expression token facts: token},
+  operatorValue: {token (Compiler Token) | read operator value: token},
+  expressionSection: {expr (Compiler Expression), token (Compiler Token) | section expression: expr, at: token},
+  pipelineIssue: {expr (Compiler Expression), options ({arity: Integer, token: Compiler Token}) | validate pipeline target: expr, arity: (options ~ arity), at: (options ~ token)},
+  potentialCallable: {expr (Compiler Expression) | potential callable: expr}};

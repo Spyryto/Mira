@@ -8,6 +8,7 @@ Type Expression Read := {type: Compiler Type, next: Integer};
 read type expression: from: ;
 # Shared cursor operations for annotation readers on the same token slice.
 type index: ;
+arity text: ;
 type token at: in: ;
 type symbol at: value: in: ;
 type expression issue: at: in: ;
