@@ -4900,7 +4900,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const prefix='double = {x | x + x}; record value = {hours: 2}; ';
     const parse=(source,visible=empty,start=0,allowPlaceholder=false)=>{
       const tokens=tokensOf(source);
-      return {tokens,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},{start,scope:visible,allowPlaceholder,selectors:[]},'expressionParser')};
+      return {tokens,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},{start,scope:visible,allowPlaceholder,operatorArgument:false,selectors:[],keyPrefix:'parser'},'expressionParser')};
     };
     const legacy=(source,definitions='',names={values:[],callables:[],selectors:[]})=>{
       const parsed=bridge.parseBodies(definitions+'result = '+source+';',names);
@@ -4940,7 +4940,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const body=tokensOf(full).slice(2,-2),last=body.at(-1);
       const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
       assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
-        {start:0,scope:empty,allowPlaceholder:false,selectors:[]},'expressionParser'),{tag:'Err',value:errors[0]},source);
+        {start:0,scope:empty,allowPlaceholder:false,operatorArgument:false,selectors:[],keyPrefix:'parser'},'expressionParser'),{tag:'Err',value:errors[0]},source);
     }
     // A cursor reader embedded in the whole stream sees the actual next
     // token instead of a synthetic End. Preserve that diagnostic anchor.
@@ -5039,7 +5039,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const body=tokensOf(full).slice(2,-2),last=body.at(-1);
       const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
       assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
-        {start:0,scope:empty,allowPlaceholder:false,selectors:[]},'expressionParser'),{tag:'Err',value:errors[0]},source);
+        {start:0,scope:empty,allowPlaceholder:false,operatorArgument:false,selectors:[],keyPrefix:'parser'},'expressionParser'),{tag:'Err',value:errors[0]},source);
     }
     for(const source of [
       '[1,]','[1 2]','{x: 1,}','{x 1}','{2: 1}',
@@ -5052,7 +5052,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const body=tokensOf(full).slice(2,-2),last=body.at(-1);
       const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
       assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
-        {start:0,scope:empty,allowPlaceholder:false,selectors:[]},'expressionParser'),{tag:'Err',value:errors[0]},source);
+        {start:0,scope:empty,allowPlaceholder:false,operatorArgument:false,selectors:[],keyPrefix:'parser'},'expressionParser'),{tag:'Err',value:errors[0]},source);
     }
   }
   // C4/C6.13d: selector resolution and application through recursive
@@ -5065,7 +5065,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const parse=(source,selectors=[add,apply,take],scope=empty,start=0)=>{
       const tokens=tokensOf(source);
       return {tokens,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},
-        {start,scope,allowPlaceholder:false,selectors},'expressionParser')};
+        {start,scope,allowPlaceholder:false,operatorArgument:false,selectors,keyPrefix:'parser'},'expressionParser')};
     };
     const legacy=(source,definitions=prefix,names={values:[],callables:[],selectors:[]})=>{
       const parsed=bridge.parseBodies(definitions+'result = '+source+';',names);
@@ -5123,6 +5123,85 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const errors=plain(bridge.parseBodies(ambiguous,{values:[],callables:[],selectors:[a.candidate.selector,b.candidate.selector]}).errors);
     assert.equal(errors.length,1);
     assert.deepEqual(parse(ambiguous,[a,b],empty,2).actual,{tag:'Err',value:errors[0]});
+  }
+  // C4/C6.13e: contextual control forms use the recursive parser, not fixtures.
+  {
+    const scope={locals:[],globals:[],hostValues:[],hostCallables:[],pending:[]};
+    const selectors=[
+      {candidate:{selector:'match:',labels:['match']},target:{canonical:'match:',host:false}},
+      {candidate:{selector:'take:',labels:['take']},target:{canonical:'take:',host:false}}
+    ];
+    const prefix='match: x = x; take: x = x; ';
+    const parse=(source,types=[],start=0,bodySlice=false)=>{
+      let tokens=tokensOf(source);
+      if(bodySlice){
+        const body=tokens.slice(start,-2),last=body.at(-1);
+        tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
+        start=0;
+      }
+      return {tokens,actual:read({tokens,fallback:tokens[0],types,aliases:[]},
+        {start,scope,allowPlaceholder:false,operatorArgument:false,selectors,keyPrefix:'control'},'expressionParser')};
+    };
+    const legacy=source=>{
+      const parsed=plain(bridge.parseBodies(prefix+'result = '+source+';'));
+      assert.deepEqual(parsed.errors,[],source);
+      return parsed.projection.bodies.at(-1).body;
+    };
+    for(const source of [
+      'if (true) then 1 + 2 else 3 * 4',
+      'if: (true), then: [1,2], else: [3]',
+      'if (false) then (if (true) then 1 else 2) else 3',
+      '{x | if (x > 0) then x else 0}',
+      'take: (if (true) then (_ + 2) else (_ + 3))',
+      'match: 1 {some: {x | x + 1}, none: {| 0}}',
+      'match: ({value: 1} ~ value) {some: {x | x}, none: {| 0}}',
+      '{x | match: x {some: {y | y + x}, none: {| x}}}',
+      'match: 1',
+      'validate: (1 + 2), as: (Integer), then: {n | n * 2}, else: {e | 0}',
+      'validate: (1), as: (Number where _ >= 0), then: {n | value = n + 1; value}, else: {e | 0}',
+      '[if (true) then 1 else 2, validate: (2), as: (Integer), then: {n | n}, else: {e | 0}]',
+      'if (true) then (match: 1 {some: {x | x}, none: {| 0}}) else 0',
+      '{x | validate: (x), as: (Integer), then: {n | n + x}, else: {e | x}}'
+    ]){
+      const {tokens,actual}=parse(source);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source),source);
+      assert.equal(actual.value.next,tokens.length-1,source);
+    }
+    const offset=parse('result = if (true) then 1 + 2 else 3 * 4;',[],2);
+    assert.equal(offset.actual.tag,'Ok',JSON.stringify(offset.actual));
+    const sites=offset.actual.value.operators;
+    assert.deepEqual(sites.map(s=>s.anchor.value),['+','*','if']);
+    assert.equal(sites[0].first,offset.tokens.findIndex(t=>t.value==='1'));
+    assert.equal(offset.tokens[sites[0].next].value,'else');
+    assert.equal(offset.tokens[offset.actual.value.next].value,';');
+    const template={name:'Result',type:{tag:'CtSum',value:{name:'Result',declaration:'template:Result',
+      arguments:[{tag:'CtVariable',value:-1},{tag:'CtVariable',value:-2}],nullary:[],
+      payloads:[{tag:'Err',type:{tag:'CtVariable',value:-2}},{tag:'Ok',type:{tag:'CtVariable',value:-1}}]}}};
+    const shortSource='result = [validate: (1), as: (Integer), validate: (2), as: (Number)];';
+    const short=parse(shortSource,[template],2);
+    assert.equal(short.actual.tag,'Ok',JSON.stringify(short.actual));
+    const values=short.actual.value.expression.value;
+    assert.equal(values.length,2);
+    const keys=values.map(v=>v.value.result.value.declaration);
+    assert.equal(new Set(keys).size,2);
+    assert.deepEqual(keys,short.tokens.filter(t=>t.value==='validate').map(t=>'control:validate:'+t.line+':'+t.column));
+    const old=plain(bridge.parseBodies('Result (T, E) :: Ok (T) | Err (E); '+shortSource));
+    assert.deepEqual(old.errors,[]);
+    const oldValues=old.projection.bodies.find(b=>b.name==='result').body.value;
+    assert.deepEqual(values,oldValues.map((v,i)=>({...v,value:{...v.value,result:{...v.value.result,value:{...v.value.result.value,declaration:keys[i]}}}})));
+    for(const source of [
+      'if (true) then else 0','if (true) then 1','if (true) then 1 2 else 0',
+      'if (true) then 1 else','match: 1 {some: 2}',
+      'match: 1 {some: {x | x}, some: {y | y}}',
+      'validate: (1), as: (Boolean), then: 0, else: 0',
+      'validate: (1), as: (Integer)','validate: (1), as: (Integer), then: {| 0}, else: {e | 0}'
+    ]){
+      const full=prefix+'result = '+source+';',tokens=tokensOf(full),start=tokens.findIndex(t=>t.value==='result')+2;
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      assert.deepEqual(parse(full,[],start,true).actual,{tag:'Err',value:errors[0]},source);
+    }
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

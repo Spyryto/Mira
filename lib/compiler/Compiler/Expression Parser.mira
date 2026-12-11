@@ -3,9 +3,10 @@ module Compiler / Expression Parser;
 interface
 # Recursive composition: atoms, names, grouping, fields, aggregates,
 # blocks, unary application and precedence. Selector arguments have bounded
-# slices as in the bootstrap. Contextual forms and metadata follow separately.
+# slices as in the bootstrap. Contextual forms use the same recursive reader.
+# Full nested metadata propagation is a separate increment.
 Parser Selector := {candidate: Selector Candidate, target: Selector Target};
-Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean, selectors: [Parser Selector]};
+Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean, operatorArgument: Boolean, selectors: [Parser Selector], keyPrefix: Text};
 read expression: with: ;
 import Compiler / Name Resolution { Name Scope; };
 import Compiler / Selector Resolution { Selector Candidate; };
@@ -18,18 +19,22 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Primary Expression { read primary expression: with: ; };
 import Compiler / Name Resolution { resolve expression name: from: in: ; };
-import Compiler / Expression Precedence { read expression precedence: from: with: ; operator result: first: next: anchor: sites: ; };
+import Compiler / Expression Precedence { Expression Operator Site; read expression precedence: from: with: ; operator result: first: next: anchor: sites: ; };
 import Compiler / Field Application { read field application: from: with: ; };
 import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
 import Compiler / Block Syntax { block starts: from: ; };
 import Compiler / Block Body { read block body: from: scope: with: ; };
+import Compiler / Conditional Expression { conditional starts: from: ; read conditional expression: from: with: bounded: ; };
+import Compiler / Match Expression { match expression opening: from: ; read match expression: from: input: handler: ; };
+import Compiler / Validation Prefix { validation starts: from: ; };
+import Compiler / Validation Expression { read validation expression: with: reader: ; };
 import Compiler / Expression Operators { section expression: at: ; expression token facts: ; read operator value: ; };
 import Compiler / Selector Resolution { Selector Match; resolve selector: from: in: ; };
 import Compiler / Selector Application { read selector application: target: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
 import Services / Text { join text: with: ; };
-import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Compiler / Type Expression { type index: ; arity text: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
 
 # Grouping enables placeholders lexically, without changing the outer
@@ -75,7 +80,7 @@ read parser selector argument: tokens ([Compiler Token]), in: env (Type Read Env
     first = match: (type token at: zero, in: context) {some: {token | token}, none: {| context ~ fallback}};
     if (((length of: tokens) == 1) AND ((expression token facts: first) ~ value))
     then (read operator value: first)
-    else (match: (read expression: context, with: (update: options, with: {start: zero, allowPlaceholder: true})) {
+    else (match: (read expression: context, with: (update: options, with: {start: zero, allowPlaceholder: true, operatorArgument: true})) {
       err: {issue | Err: issue},
       ok: {item | finish selector argument: item, in: context}
     })
@@ -120,6 +125,96 @@ read parser word: env (Type Read Environment), with: options (Expression Parser 
     }
   };
 
+# Bounded control operands use the bootstrap's body slice. Remap their
+# operator offsets to the caller's stream, preserving source anchors.
+Parser Slice := {position: Integer, tokens: [Compiler Token]};
+Parser Bounds := {start: Integer, limit: Integer};
+
+parser slice: bounds (Parser Bounds), in: env (Type Read Environment) -> [Compiler Token] =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: (env ~ tokens), with: {acc (Parser Slice), token (Compiler Token) |
+      position = acc ~ position;
+      next = type index: position;
+      if ((position >= (bounds ~ start)) AND (position < (bounds ~ limit)))
+      then {position: next, tokens: (append: token, to: (acc ~ tokens))}
+      else (update: acc, with: {position: next})
+    }, from: {position: zero, tokens: []};
+    state ~ tokens
+  };
+
+parser offset: index (Integer), by: start (Integer) -> Integer = index + start;
+
+finish bounded expression: item (Expression Read), bounds: bounds (Parser Bounds), in: context (Type Read Environment), operator mode: mode (Boolean) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    anchor = match: (type token at: (item ~ next), in: context) {some: {token | token}, none: {| context ~ fallback}};
+    result = if mode then (finish selector argument: item, in: context)
+      else (if ((anchor ~ kind) == "End") then (Ok: (item ~ expression))
+        else (Err: (type expression issue: (join text: ["Unexpected token ", anchor ~ value], with: ""), at: (item ~ next), in: context)));
+    match: result {
+      err: {issue | Err: issue},
+      ok: {expression | () >> {|
+        start = bounds ~ start;
+        sites = collect: (item ~ operators), with: {site (Expression Operator Site) |
+          {anchor: site ~ anchor, first: (parser offset: (site ~ first), by: start), next: (parser offset: (site ~ next), by: start)}};
+        Ok: {expression: expression, next: bounds ~ limit, operators: sites}
+      }}
+    }
+  };
+
+read bounded parser expression: env (Type Read Environment), bounds: bounds (Parser Bounds), with: options (Expression Parser Options), operator mode: mode (Boolean) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    tokens = parser slice: bounds, in: env;
+    context = selector argument environment: tokens, in: env;
+    first = match: (type token at: zero, in: context) {some: {token | token}, none: {| context ~ fallback}};
+    if (mode AND ((length of: tokens) == 1) AND ((expression token facts: first) ~ value))
+    then (match: (read operator value: first) {
+      err: {issue | Err: issue},
+      ok: {expression | Ok: {expression: expression, next: bounds ~ limit, operators: []}}
+    })
+    else (match: (read expression: context, with: (update: options, with: {start: zero, allowPlaceholder: mode, operatorArgument: mode})) {
+      err: {issue | Err: issue},
+      ok: {item | finish bounded expression: item, bounds: bounds, in: context, operator mode: mode}
+    })
+  };
+
+read parser block: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read block body: env, from: (options ~ start), scope: (options ~ scope), with: {request ({start: Integer, scope: Name Scope}) |
+    read expression: env, with: (update: options, with: {start: request ~ start, scope: request ~ scope})}) {
+    err: {issue | Err: issue},
+    ok: {block | Ok: (block ~ read)}
+  };
+
+# A source-position key is independent of recursive slice offsets.
+# The consumer reserves a distinct prefix for each source context.
+validation instance key: env (Type Read Environment), with: options (Expression Parser Options) -> Text =
+  () >> {|
+    anchor = match: (type token at: (options ~ start), in: env) {some: {token | token}, none: {| env ~ fallback}};
+    join text: [options ~ keyPrefix, ":validate:", (arity text: (anchor ~ line)), ":", (arity text: (anchor ~ column))], with: ""
+  };
+
+read parser control: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = options ~ start;
+    match: (match expression opening: env, from: start) {
+      some: {opening | read match expression: env, from: start,
+        input: {bounds (Parser Bounds) | read bounded parser expression: env, bounds: bounds, with: options, operator mode: false},
+        handler: {index (Integer) | read parser block: env, with: (update: options, with: {start: index})}},
+      none: {| if (validation starts: env, from: start)
+        then (match: (read validation expression: env, with: {start: start, scope: options ~ scope, key: (validation instance key: env, with: options)},
+          reader: {request ({start: Integer, scope: Name Scope}) | read expression: env, with: (update: options, with: {start: request ~ start, scope: request ~ scope})}) {
+          err: {issue | Err: issue},
+          ok: {item | Ok: (item ~ read)}
+        })
+        else (if (conditional starts: env, from: start)
+          then (read conditional expression: env, from: start,
+            with: {index (Integer) | read expression: env, with: (update: options, with: {start: index})},
+            bounded: {bounds (Parser Bounds) | read bounded parser expression: env, bounds: bounds, with: options, operator mode: (options ~ operatorArgument)})
+          else (read parser word: env, with: options))}
+    }
+  };
+
 read parser primary: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
   () >> {|
     scope = options ~ scope;
@@ -128,16 +223,12 @@ read parser primary: env (Type Read Environment), with: options (Expression Pars
       err: {issue | Err: issue},
       ok: {primary | match: primary {
         primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: []}},
-        primaryWord: {| read parser word: env, with: options},
+        primaryWord: {| read parser control: env, with: options},
         primaryGroup: {| read expression group: env, with: options},
         primarySequence: {| read sequence expression: env, from: start, with: {index (Integer) |
           read expression: env, with: (update: options, with: {start: index})}},
         primaryBrace: {| if (block starts: env, from: start)
-          then (match: (read block body: env, from: start, scope: scope, with: {request ({start: Integer, scope: Name Scope}) |
-            read expression: env, with: (update: options, with: {start: request ~ start, scope: request ~ scope})}) {
-            err: {issue | Err: issue},
-            ok: {block | Ok: (block ~ read)}
-          })
+          then (read parser block: env, with: options)
           else (read record expression: env, from: start, with: {index (Integer) |
             read expression: env, with: (update: options, with: {start: index})})}
       }}
