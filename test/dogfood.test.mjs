@@ -4667,6 +4667,74 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(parse(source),{tag:'Err',value:errors[0]},source);
     }
   }
+  // C4/C6.12o3: specialize the visible nominal Result, not a hardcoded sum.
+  {
+    const variable=value=>({tag:'CtVariable',value});
+    const number={tag:'AstNumeric',value:'1'};
+    const ct={tag:'CtText'}, ci={tag:'CtInteger'}, cn={tag:'CtNumber'};
+    const make=(a=-1,b=-2,name='Result',declaration='template:Result')=>({tag:'CtSum',value:{
+      name,declaration,arguments:[variable(a),variable(b)],nullary:[],
+      payloads:[{tag:'Err',type:variable(b)},{tag:'Ok',type:variable(a)}]
+    }});
+    const parse=(source,types=[],key='instance:1',aliases=[])=>{
+      const tokens=tokensOf(source),start=tokens.findIndex(t=>t.value==='validate');
+      const env={tokens,fallback:tokens[0],types,aliases};
+      return read(env,{start,key,operands:[{start:start+3,read:{expression:number,next:start+4,operators:[]}}]},'validationResult');
+    };
+    const source=annotation=>'result = validate: (1), as: ('+annotation+');';
+    const entry=type=>({name:'Result',type});
+    const expected=(template,required,key)=>({
+      tag:'Ok',value:{type:{tag:'CtSum',value:{name:template.value.name,declaration:key,arguments:[required,ct],nullary:[],
+        payloads:template.value.payloads.map(p=>({tag:p.tag,type:p.tag==='Ok'?required:ct}))}},
+        registry:{key,name:template.value.name,nullary:[],payloads:template.value.payloads.map(p=>({tag:p.tag,type:p.tag==='Ok'?required:ct}))}}
+    });
+    const template=make();
+    for(const [annotation,required,key] of [['Integer',ci,'instance:1'],['Number',cn,'instance:2']]){
+      const actual=parse(source(annotation),[entry(template)],key);
+      assert.deepEqual(actual,expected(template,required,key));
+      const legacy=plain(bridge.parseBodies('Result (T, E) :: Ok (T) | Err (E); '+source(annotation)));
+      assert.deepEqual(legacy.errors,[]);
+      const ast=legacy.projection.bodies.find(b=>b.name==='result').body;
+      assert.equal(ast.tag,'AstValidateResult');
+      assert.deepEqual(actual.value.type,{...ast.value.result,value:{...ast.value.result.value,declaration:key}});
+      const map=legacy.projection.sumMaps.find(m=>m.key===ast.value.result.value.declaration);
+      assert.deepEqual(actual.value.registry,{...map,key});
+    }
+    const qualified=make(-7,-3,'Data / Outcome / Result','module:Result');
+    qualified.value.payloads.reverse();
+    assert.deepEqual(parse(source('Integer'),[entry(qualified)]),expected(qualified,ci,'instance:1'));
+    // Reuse the actual migrated declaration parser to build the template.
+    const declarationTokens=tokensOf('Result (T, E) :: Ok (T) | Err (E);');
+    const unit=read({tokens:declarationTokens,fallback:declarationTokens[0],types:[],aliases:[]},
+      {identity:{modulePath:{tag:'None'},overrides:[]},keyPrefix:'validation'},'compilationUnit');
+    assert.equal(unit.tag,'Ok',JSON.stringify(unit));
+    const realTemplate=unit.value.context.types.find(t=>t.name==='Result').type;
+    assert.deepEqual(parse(source('Integer'),unit.value.context.types),expected(realTemplate,ci,'instance:1'));
+    // Verify source diagnostics, including precedence before Result lookup.
+    for(const declaration of ['', 'Result (T, E) :: Ok (E) | Err (T);', 'Result (T, E) :: Ok (T) | Err (E) | Other;']){
+      let types=[];
+      if(declaration){
+        const tokens=tokensOf(declaration);
+        const unit=read({tokens,fallback:tokens[0],types:[],aliases:[]},
+          {identity:{modulePath:{tag:'None'},overrides:[]},keyPrefix:'bad'},'compilationUnit');
+        assert.equal(unit.tag,'Ok',JSON.stringify(unit));
+        types=unit.value.context.types;
+      }
+      const full=declaration?declaration+' '+source('Integer'):source('Integer');
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,full);
+      assert.deepEqual(parse(full,types),{tag:'Err',value:errors[0]},full);
+    }
+    const missing=plain(bridge.parseBodies(source('Integer')).errors)[0];
+    const badTypes=[cn,make(-1,-1),make(1,-2),{...template,value:{...template.value,arguments:[variable(-1)]}},
+      {...template,value:{...template.value,payloads:[{tag:'Ok',type:variable(-1)},{tag:'Ok',type:variable(-2)}]}},
+      {...template,value:{...template.value,payloads:[{tag:'Ok',type:ci},{tag:'Err',type:variable(-2)}]}}];
+    for(const bad of badTypes) assert.deepEqual(parse(source('Integer'),[entry(bad)]),{tag:'Err',value:missing});
+    assert.deepEqual(parse(source('Integer'),[],'instance:1',[{name:'Result',arity:2,body:template}]),{tag:'Err',value:missing});
+    assert.deepEqual(parse(source('Boolean')), {tag:'Err',value:plain(bridge.parseBodies(source('Boolean')).errors)[0]});
+    for(const key of ['',template.value.declaration]) assert.equal(parse(source('Integer'),[entry(template)],key).value.code,'invalid_token_stream');
+    assert.deepEqual(template,make());
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

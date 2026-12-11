@@ -1,0 +1,154 @@
+module Compiler / Validation Result;
+
+interface
+# The caller supplies a fresh context-local sum-map key for each instance.
+# The nominal identity remains that of the visible Result declaration.
+Validation Result Type := {type: Compiler Type, registry: Compiler Sum Map};
+specialize validation result: in: at: key: ;
+import Compiler / Type { Compiler Type; Compiler Sum Map; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type { CtText; CtSum: ; };
+import Compiler / Type Name { find declared type: in: ; };
+import Compiler / Type Templates { apply type template: arguments: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+
+Validation Slot Scan := {position: Integer, slot: Option (Integer)};
+Validation Payload := {tag: Text, type: Compiler Type};
+
+validation variable slot: type (Compiler Type) -> Option (Integer) =
+  match: type {
+    ctVariable: {id | if (id < 0) then (Some: id) else None},
+    ctNumber: {| None},
+    ctInteger: {| None},
+    ctText: {| None},
+    ctBoolean: {| None},
+    ctNamed: {node | None},
+    ctOpaque: {node | None},
+    ctParametricNamed: {node | None},
+    ctSum: {node | None},
+    ctSumReference: {node | None},
+    ctRefined: {node | None},
+    ctTextRefined: {node | None},
+    ctGrammarRefined: {node | None},
+    ctStructural: {node | None},
+    ctList: {node | None},
+    ctListRefined: {node | None},
+    ctFunction: {node | None},
+    ctClosedRecord: {node | None},
+    ctOpenRecord: {node | None},
+    ctOptionalRecord: {node | None}
+  };
+
+validation slot at: index (Integer), in: arguments ([Compiler Type]) -> Option (Integer) =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: arguments, with: {acc (Validation Slot Scan), argument (Compiler Type) |
+      {position: (acc ~ position) + 1,
+        slot: (if ((acc ~ position) == index) then (validation variable slot: argument) else (acc ~ slot))}
+    }, from: {position: zero, slot: None};
+    state ~ slot
+  };
+
+validation payload matches: tag (Text), slot: slot (Integer), in: payloads ([Validation Payload]) -> Boolean =
+  any: payloads, satisfies: {payload (Validation Payload) |
+    ((payload ~ tag) == tag) AND (match: (validation variable slot: (payload ~ type)) {
+      some: {id | id == slot}, none: {| false}
+    })};
+
+validation result shape: arguments ([Compiler Type]), nullary: nullary ([Text]), payloads: payloads ([Validation Payload]) -> Boolean =
+  if (((length of: arguments) != 2) OR ((length of: nullary) != 0) OR ((length of: payloads) != 2))
+  then false
+  else (() >> {|
+    zero (Integer) = 0;
+    one (Integer) = 1;
+    match: (validation slot at: zero, in: arguments) {
+      none: {| false},
+      some: {success | match: (validation slot at: one, in: arguments) {
+        none: {| false},
+        some: {failure | (success != failure) AND
+          (validation payload matches: "Ok", slot: success, in: payloads) AND
+          (validation payload matches: "Err", slot: failure, in: payloads)}
+      }}
+    }
+  });
+
+validation result issue: anchor (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: "Short validation requires Result (T, E) :: Ok (T) | Err (E)", locations: [
+    {line: anchor ~ line, column: anchor ~ column, endLine: anchor ~ endLine, endColumn: anchor ~ endColumn}
+  ]};
+
+validation result key issue (Parser Diagnostic) = {code: "invalid_token_stream", message: "Validation result requires a fresh sum-map key", locations: []};
+
+# Type Templates substitutes both slots, but preserves the template's
+# declaration key. Re-key the nonrecursive Result instance explicitly.
+register validation result: type (Compiler Type), key: key (Text), issue: issue (Parser Diagnostic) -> Result (Validation Result Type, Parser Diagnostic) =
+  match: type {
+    ctSum: {node | if ((key == "") OR (key == (node ~ declaration)))
+      then (Err: validation result key issue)
+      else (() >> {|
+        registry (Compiler Sum Map) = {key: key, name: node ~ name, nullary: node ~ nullary, payloads: node ~ payloads};
+        Ok: {type: (CtSum: (update: node, with: {declaration: key})), registry: registry}
+      })},
+    ctNumber: {| Err: issue},
+    ctInteger: {| Err: issue},
+    ctText: {| Err: issue},
+    ctBoolean: {| Err: issue},
+    ctVariable: {node | Err: issue},
+    ctNamed: {node | Err: issue},
+    ctOpaque: {node | Err: issue},
+    ctParametricNamed: {node | Err: issue},
+    ctSumReference: {node | Err: issue},
+    ctRefined: {node | Err: issue},
+    ctTextRefined: {node | Err: issue},
+    ctGrammarRefined: {node | Err: issue},
+    ctStructural: {node | Err: issue},
+    ctList: {node | Err: issue},
+    ctListRefined: {node | Err: issue},
+    ctFunction: {node | Err: issue},
+    ctClosedRecord: {node | Err: issue},
+    ctOpenRecord: {node | Err: issue},
+    ctOptionalRecord: {node | Err: issue}
+  };
+
+instantiate validation result: template (Compiler Type), required: required (Compiler Type), key: key (Text), issue: issue (Parser Diagnostic) -> Result (Validation Result Type, Parser Diagnostic) =
+  match: template {
+    ctSum: {node | if (validation result shape: (node ~ arguments), nullary: (node ~ nullary), payloads: (node ~ payloads))
+      then (match: (apply type template: template, arguments: [required, CtText]) {
+        err: {failure | Err: failure},
+        ok: {type | register validation result: type, key: key, issue: issue}
+      })
+      else (Err: issue)},
+    ctNumber: {| Err: issue},
+    ctInteger: {| Err: issue},
+    ctText: {| Err: issue},
+    ctBoolean: {| Err: issue},
+    ctVariable: {node | Err: issue},
+    ctNamed: {node | Err: issue},
+    ctOpaque: {node | Err: issue},
+    ctParametricNamed: {node | Err: issue},
+    ctSumReference: {node | Err: issue},
+    ctRefined: {node | Err: issue},
+    ctTextRefined: {node | Err: issue},
+    ctGrammarRefined: {node | Err: issue},
+    ctStructural: {node | Err: issue},
+    ctList: {node | Err: issue},
+    ctListRefined: {node | Err: issue},
+    ctFunction: {node | Err: issue},
+    ctClosedRecord: {node | Err: issue},
+    ctOpenRecord: {node | Err: issue},
+    ctOptionalRecord: {node | Err: issue}
+  };
+
+specialize validation result: required (Compiler Type), in: env (Type Read Environment), at: anchor (Compiler Token), key: key (Text) -> Result (Validation Result Type, Parser Diagnostic) =
+  () >> {|
+    issue = validation result issue: anchor;
+    match: (find declared type: "Result", in: (env ~ types)) {
+      none: {| Err: issue},
+      some: {template | instantiate validation result: template, required: required, key: key, issue: issue}
+    }
+  });
