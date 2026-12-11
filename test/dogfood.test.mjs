@@ -4801,6 +4801,88 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const invalid=source('then: 1, else: 2','Boolean');
     assert.deepEqual(parse(invalid).actual,{tag:'Err',value:plain(bridge.parseBodies(invalid).errors)[0]});
   }
+  // C4/C6.12o5: one reader composes prefix, annotation and both forms.
+  {
+    const none={tag:'None'}, some=value=>({tag:'Some',value});
+    const scope={locals:[],globals:[],hostValues:[],hostCallables:[],pending:[]};
+    const parse=(source,types=[],key='validation:1',visible=scope)=>{
+      const tokens=tokensOf(source),start=tokens.findIndex(t=>t.value==='validate');
+      const actual=read({tokens,fallback:tokens[0],types,aliases:[]},{start,scope:visible,key},'validationExpression');
+      return {tokens,start,actual};
+    };
+    const declaration='Result (T, E) :: Ok (T) | Err (E);';
+    const tokens=tokensOf(declaration);
+    const unit=read({tokens,fallback:tokens[0],types:[],aliases:[]},{identity:{modulePath:none,overrides:[]},keyPrefix:'validation'},'compilationUnit');
+    assert.equal(unit.tag,'Ok',JSON.stringify(unit));
+    const types=unit.value.context.types;
+    const source=(input,annotation,suffix='')=>'result = validate: ('+input+'), as: ('+annotation+')'+suffix+';';
+    const legacy=full=>{
+      const parsed=plain(bridge.parseBodies(full));
+      assert.deepEqual(parsed.errors,[],full);
+      return parsed.projection;
+    };
+    for(const [input,annotation,suffix] of [
+      ['1 + 2','Integer',', then: {n | n + 3}, else: {e | 0}'],
+      ['1','Number where _ >= 0',', then: {n | doubled = n * 2; doubled}, else: {e | 0}'],
+      ['"a"','Text where _ == "a"',', then: {n | n}, else: {e | ""}']
+    ]){
+      const full=source(input,annotation,suffix), {tokens,start,actual}=parse(full,[],'');
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      const expected=legacy(full).bodies[0].body;
+      const result=actual.value;
+      assert.deepEqual(result.read.expression,expected,full);
+      assert.equal(result.read.next,tokens.length-2,full);
+      assert.deepEqual(result.read.operators.at(-1),{anchor:tokens[start],first:start,next:result.read.next});
+      assert.deepEqual(result.registry,none);
+      assert.equal(result.handlers.tag,'Some');
+      assert.deepEqual(result.handlers.value.success.read.expression,expected.value.success);
+      assert.deepEqual(result.handlers.value.failure.read.expression,expected.value.failure);
+      assert.equal(tokens[result.typeSpan.start-1].value,'(');
+      assert.equal(tokens[result.typeSpan.limit].value,')');
+      assert.deepEqual(result.typeSpan.anchor,tokens[result.typeSpan.start-1]);
+    }
+    const full=source('1 + 2','Integer',', then: {n | n + 3}, else: {e | 0}');
+    const readLong=parse(full).actual.value.read;
+    assert.deepEqual(readLong.operators.map(s=>s.anchor.value),['+','+','{','{','validate']);
+    for(const [annotation,key] of [['Integer','validation:1'],['Number where _ >= 0','validation:2']]){
+      const expression=source('1 + 2',annotation);
+      const full=declaration+' '+expression;
+      const {tokens,start,actual}=parse(full,types,key);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      const projection=legacy(full), ast=projection.bodies.find(b=>b.name==='result').body;
+      const result=actual.value, oldMap=projection.sumMaps.find(m=>m.key===ast.value.result.value.declaration);
+      assert.deepEqual(result.read.expression,{...ast,value:{...ast.value,result:{...ast.value.result,value:{...ast.value.result.value,declaration:key}}}});
+      assert.deepEqual(result.registry,some({...oldMap,key}));
+      assert.deepEqual(result.handlers,none);
+      assert.equal(result.read.next,tokens.length-2);
+      assert.deepEqual(result.read.operators.map(s=>s.anchor.value),['+','validate']);
+      assert.deepEqual(result.read.operators.at(-1),{anchor:tokens[start],first:start,next:result.read.next});
+    }
+    // A following selector comma is not owned by short validation.
+    const extra=parse(source('1','Integer',', other: 2'),types);
+    assert.equal(extra.actual.tag,'Ok',JSON.stringify(extra.actual));
+    assert.equal(extra.tokens[extra.actual.value.read.next].value,',');
+    const longExtra=parse(source('1','Integer',', then: {n | n}, else: {e | 0}, other: 2'));
+    assert.equal(longExtra.actual.tag,'Ok',JSON.stringify(longExtra.actual));
+    assert.equal(longExtra.tokens[longExtra.actual.value.read.next].value,',');
+    const outer={...scope,locals:['outside']};
+    const visible=parse(source('outside + 1','Integer',', then: {n | outside + n}, else: {e | outside}'),[],'',outer);
+    assert.equal(visible.actual.tag,'Ok',JSON.stringify(visible.actual));
+    assert.deepEqual(outer.locals,['outside']);
+    // Type errors precede handler errors; short form requires Result.
+    for(const full of [
+      source('1','Boolean',', then: 0, else: 0'),
+      source('1','Integer'),
+      source('1','Integer',', then: {| 0}, else: {e | 0}'),
+      source('1','Integer',', then: {n | n}, else: {e | n}'),
+      source('1','Missing'),
+      'result = validate: 1, as: (Integer);'
+    ]){
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,full);
+      assert.deepEqual(parse(full).actual,{tag:'Err',value:errors[0]},full);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

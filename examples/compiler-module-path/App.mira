@@ -70,6 +70,7 @@ import Compiler / Validation Prefix { validation starts: from: ; read validation
 import Compiler / Validation Type { read validation required: in: ; };
 import Compiler / Validation Result { specialize validation result: in: at: key: ; };
 import Compiler / Validation Handlers { read validation handlers: from: scope: with: ; };
+import Compiler / Validation Expression { Validation Expression Options; read validation expression: with: reader: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -290,4 +291,6 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
         err: {issue | Err: issue},
         ok: {required | read validation handlers: env, from: (prefix ~ next), scope: (options ~ scope), with: (scoped test reader: env)}
       }}
-    }}};
+    }},
+  validationExpression: {env (Type Read Environment), options (Validation Expression Options) |
+    read validation expression: env, with: options, reader: (scoped test reader: env)}};
