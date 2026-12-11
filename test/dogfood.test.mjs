@@ -4088,21 +4088,21 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       ['{value: 1} ~ value + 2',[[0,7,'{value: 1} ~ value'],[8,9,'2']]]
     ]){
       const context=env(source);
-      const supplied=operands.map(([start,next,expr])=>({start,read:{expression:legacy(expr),next,operators:[]}}));
+      const supplied=operands.map(([start,next,expr])=>({start,read:{expression:legacy(expr),next,operators:[],provenance:[]}}));
       const actual=withOperands(context,supplied);
       assert.equal(actual.tag,'Ok',JSON.stringify(actual));
       assert.deepEqual(actual.value.expression,legacy(source),source);
       assert.equal(actual.value.next,context.tokens.length-1,source);
     }
     const invalid=env('1');
-    assert.equal(withOperands(invalid,[{start:0,read:{expression:legacy('1'),next:0,operators:[]}}]).value.code,'invalid_token_stream');
+    assert.equal(withOperands(invalid,[{start:0,read:{expression:legacy('1'),next:0,operators:[],provenance:[]}}]).value.code,'invalid_token_stream');
     assert.equal(parse(invalid,-1).value.code,'invalid_token_stream');
   }
   // C4/C6.12d: application, postfix fields and Option template validation.
   {
     const ast=(tag,value)=>({tag,value}), number=value=>ast('AstNumeric',value);
     const env=(source,types=[],aliases=[])=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types,aliases};};
-    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[]}});
+    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[],provenance:[]}});
     const readFields=(context,operands,start=0)=>read(context,{start,operands},'fieldApplication');
     const composed=(context,operands,start=0)=>read(context,{start,operands},'composedPrecedence');
     const legacy=(source,prefix='')=>{
@@ -4327,7 +4327,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const record=atoms(nested,1,true);
     assert.equal(record.tag,'Ok',JSON.stringify(record));
     const numberIndex=record.value.next+1;
-    const parsed=operands(nested,0,false,[{start:1,read:record.value},{start:numberIndex,read:{expression:{tag:'AstNumeric',value:'3'},next:numberIndex+1,operators:[]}}]);
+    const parsed=operands(nested,0,false,[{start:1,read:record.value},{start:numberIndex,read:{expression:{tag:'AstNumeric',value:'3'},next:numberIndex+1,operators:[],provenance:[]}}]);
     assert.deepEqual(parsed.value.expression,legacy('[{hours: 1 + 2}, 3]'));
     assert.deepEqual(parsed.value.operators,[...record.value.operators,{anchor:nested.tokens[0],first:0,next:nested.tokens.length-1}]);
     for(const [source,record] of [
@@ -4343,7 +4343,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const unclosed=env('[');
     assert.equal(atoms(unclosed).value.message,'Unclosed list literal');
     const noAdvance=env('[1]');
-    assert.equal(operands(noAdvance,0,false,[{start:1,read:{expression:{tag:'AstNumeric',value:'1'},next:1,operators:[]}}]).value.code,'invalid_token_stream');
+    assert.equal(operands(noAdvance,0,false,[{start:1,read:{expression:{tag:'AstNumeric',value:'1'},next:1,operators:[],provenance:[]}}]).value.code,'invalid_token_stream');
     assert.equal(atoms(env('1')).value.code,'invalid_token_stream');
     assert.equal(atoms(env('{}'),-1,true).value.code,'invalid_token_stream');
   }
@@ -4511,8 +4511,8 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(plain(result.errors),[],source);
       return plain(result.projection.bodies[0].body);
     };
-    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[]}});
-    const branch=(start,limit,expression)=>({start,limit,read:{expression,next:limit,operators:[]}});
+    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[],provenance:[]}});
+    const branch=(start,limit,expression)=>({start,limit,read:{expression,next:limit,operators:[],provenance:[]}});
     const boolean=value=>({tag:'AstBoolean',value});
     const number=value=>({tag:'AstNumeric',value});
     for(const source of ['if (true) then 1 else 2','if: (true), then: 1, else: 2','if (true), then (1), else (2)','if: (true) then: [1,2] else: 3','if (true) then (if (false) then 3 else 4) else 5']){
@@ -4559,7 +4559,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const open=(ctx,start=0)=>read(ctx,start,'matchOpening');
     const parse=(ctx,start,input,visible=scope)=>read(ctx,{start,scope:visible,input},'matchExpression');
     const numeric=value=>({tag:'AstNumeric',value});
-    const fixture=(start,limit,expression)=>({start,limit,read:{expression,next:limit,operators:[]}});
+    const fixture=(start,limit,expression)=>({start,limit,read:{expression,next:limit,operators:[],provenance:[]}});
     const none={tag:'None'};
     for(const source of ['match: 1','match: {x: 1}','match: 1, {some: {| 2}}','match (1) {some: {| 2}}','"match": 1 {some: {| 2}}']) assert.deepEqual(open(env(source)),none,source);
     for(const source of ['match: 1 {some: {x | x}, none: {| 0}}','match: (1 + 2) {some: {x | x + 1}, none: {| 0}}','match: 1 {some value: {x | x}, "other Value": {| 0}}']){
@@ -4592,14 +4592,14 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
     const starts=(ctx,start=0)=>read(ctx,start,'validationStarts');
     const parse=(ctx,start,operands)=>read(ctx,{start,operands},'validationPrefix');
-    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[]}});
+    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[],provenance:[]}});
     const number={tag:'AstNumeric',value:'1'};
     for(const source of ['validate','validate (1)','"validate": (1)','other: (1)']) assert.equal(starts(env(source)),false,source);
     for(const [suffix,longForm] of [['',false],[', then: {n | n}, else: {e | 0}',true],[', other: 2',false],[', then 2',false]]){
       const ctx=env('validate: (1), as: (Integer)'+suffix);
       assert.equal(starts(ctx),true);
       assert.deepEqual(parse(ctx,0,[operand(3,4,number)]),{tag:'Ok',value:{
-        input:{expression:number,next:4,operators:[]},
+        input:{expression:number,next:4,operators:[],provenance:[]},
         typeSpan:{start:9,limit:10,anchor:ctx.tokens[8]},next:11,longForm
       }});
     }
@@ -4633,7 +4633,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   // C4/C6.12o2: the required type uses the real annotation reader.
   {
     const number={tag:'AstNumeric',value:'1'};
-    const operand=(start,next)=>({start,read:{expression:number,next,operators:[]}});
+    const operand=(start,next)=>({start,read:{expression:number,next,operators:[],provenance:[]}});
     const parse=(source,types=[],aliases=[])=>{
       const tokens=tokensOf(source), start=tokens.findIndex(t=>t.value==='validate');
       const env={tokens,fallback:tokens[0],types,aliases};
@@ -4680,7 +4680,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const parse=(source,types=[],key='instance:1',aliases=[])=>{
       const tokens=tokensOf(source),start=tokens.findIndex(t=>t.value==='validate');
       const env={tokens,fallback:tokens[0],types,aliases};
-      return read(env,{start,key,operands:[{start:start+3,read:{expression:number,next:start+4,operators:[]}}]},'validationResult');
+      return read(env,{start,key,operands:[{start:start+3,read:{expression:number,next:start+4,operators:[],provenance:[]}}]},'validationResult');
     };
     const source=annotation=>'result = validate: (1), as: ('+annotation+');';
     const entry=type=>({name:'Result',type});
@@ -4743,7 +4743,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const parse=(source,visible=scope)=>{
       const tokens=tokensOf(source),start=tokens.findIndex(t=>t.value==='validate');
       return {tokens,start,actual:read({tokens,fallback:tokens[0],types:[],aliases:[]},
-        {start,scope:visible,operands:[{start:start+3,read:{expression:number,next:start+4,operators:[]}}]},'validationHandlers')};
+        {start,scope:visible,operands:[{start:start+3,read:{expression:number,next:start+4,operators:[],provenance:[]}}]},'validationHandlers')};
     };
     const source=(handlers,annotation='Integer')=>'result = validate: (1), as: ('+annotation+'), '+handlers+';';
     for(const handlers of [
@@ -5141,6 +5141,42 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     }
     const remapped=parse('result = add: (1 + 2), and: (3 * 4);',[add],empty,2);
     assert.deepEqual(remapped.actual.value.operators.map(s=>[s.first,s.next]),[[5,8],[13,16],[2,17]]);
+    // C4/C6.13f2: atom/reference/selector provenance follows all reader boundaries.
+    const source='result = {x | add: (x + 2), and: (take: [3, {value: 4}])};';
+    const {tokens,actual}=parse(source,[add,apply,take],empty,2);
+    assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+    assert.deepEqual(actual.value.expression,legacy(source.slice(9,-1)));
+    const provenance=actual.value.provenance;
+    assert.deepEqual(provenance.map(s=>[s.role,s.anchor.value]),[
+      ['localReference','x'],['atom','2'],['atom','3'],['atom','4'],['selector','take'],['selector','add']
+    ]);
+    for(const site of provenance){
+      assert.ok(site.first>=2 && site.first<site.next && site.next<=actual.value.next);
+      assert.ok(tokens.slice(site.first,site.next).some(t=>JSON.stringify(t)===JSON.stringify(site.anchor)));
+      for(const label of site.labels) assert.ok(tokens.slice(site.first,site.next).some(t=>JSON.stringify(t)===JSON.stringify(label)));
+    }
+    assert.deepEqual(provenance.at(-1).labels.map(t=>t.value),['add',':','and',':']);
+    assert.deepEqual(provenance.at(-2).labels.map(t=>t.value),['take',':']);
+    const holes=parse('add: _, and: (2 + 3)',[add]).actual.value.provenance;
+    assert.deepEqual(holes.map(s=>[s.role,s.anchor.value]),[['placeholder','_'],['atom','2'],['atom','3'],['selector','add']]);
+    const globals={...empty,globals:[{name:'total hours',canonical:'Math / total hours'}],hostValues:['outside']};
+    const references=parse('[total hours, outside, true, "text"]',[],globals).actual.value.provenance;
+    assert.deepEqual(references.map(s=>s.role),['globalReference','hostReference','atom','atom']);
+    assert.equal(references[0].next-references[0].first,2);
+    const hostSite=parse('add 1 and 2',[host]).actual.value.provenance.at(-1);
+    assert.equal(hostSite.role,'hostSelector');
+    for(const [text,expected] of [
+      ['if (true) then (1 + 2) else 3',['true','1','2','3']],
+      ['match: 1 {some: {x | x}, none: {| 0}}',['1','x','0']],
+      ['validate: (1), as: (Integer), then: {n | n}, else: {e | 0}',['1','n','0']],
+      ['{| local = 1; local}',['1','local']],
+      ['(_ + 2)',['_','2']],
+      ['take: (+)',['+','take']]
+    ]){
+      const value=parse(text,[add,apply,take]).actual;
+      assert.equal(value.tag,'Ok',JSON.stringify(value));
+      assert.deepEqual(value.value.provenance.map(s=>s.anchor.value),expected,text);
+    }
     const ambiguous='result = take: x b c: y;';
     const a=entry(['take','c']),b=entry(['take','b c']);
     const errors=plain(bridge.parseBodies(ambiguous,{values:[],callables:[],selectors:[a.candidate.selector,b.candidate.selector]}).errors);

@@ -24,7 +24,7 @@ import Compiler / Validation Prefix { Validation Prefix Read; read validation pr
 import Compiler / Validation Type { read validation required: in: ; };
 import Compiler / Validation Result { specialize validation result: in: at: key: ; };
 import Compiler / Validation Handlers { read validation handlers: from: scope: with: ; };
-import Compiler / Expression Precedence { Expression Operator Site; combine operator sites: right: ; operator result: first: next: anchor: sites: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; combine operator sites: right: ; operator result: first: next: anchor: sites: provenance: ; append provenance: to: ; };
 import Compiler / Type Expression { type token at: in: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
@@ -42,7 +42,7 @@ finish validation expression: env (Type Read Environment), options: options (Val
         initial = combine operator sites: input, right: success;
         sites = fold: (failure ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: initial;
         expression = AstValidate: {input: input ~ expression, required: required, success: success ~ expression, failure: failure ~ expression};
-        read = operator result: expression, first: start, next: (handlers ~ next), anchor: anchor, sites: sites;
+        read = operator result: expression, first: start, next: (handlers ~ next), anchor: anchor, sites: sites, provenance: (append provenance: (failure ~ provenance), to: (append provenance: (success ~ provenance), to: (input ~ provenance)));
         Ok: {read: read, typeSpan: prefix ~ typeSpan, registry: None, handlers: (Some: handlers)}
       }}
     })
@@ -50,7 +50,7 @@ finish validation expression: env (Type Read Environment), options: options (Val
       err: {issue | Err: issue},
       ok: {specialized | () >> {|
         expression = AstValidateResult: {input: input ~ expression, required: required, result: specialized ~ type};
-        read = operator result: expression, first: start, next: (prefix ~ next), anchor: anchor, sites: (input ~ operators);
+        read = operator result: expression, first: start, next: (prefix ~ next), anchor: anchor, sites: (input ~ operators), provenance: (input ~ provenance);
         Ok: {read: read, typeSpan: prefix ~ typeSpan, registry: (Some: (specialized ~ registry)), handlers: None}
       }}
     })
