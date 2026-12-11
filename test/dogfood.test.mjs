@@ -4935,8 +4935,20 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     for(const source of ['missing','_','()','(1 2)','(_)','(_ ~ hours + 1)']){
       const full='result = '+source+';',errors=plain(bridge.parseBodies(full).errors);
       assert.equal(errors.length,1,source);
-      assert.deepEqual(parse(full,empty,2).actual,{tag:'Err',value:errors[0]},source);
+      // parseBodies passes the definition body without its semicolon to
+      // ExpressionParser, which appends End at the final token's start.
+      const body=tokensOf(full).slice(2,-2),last=body.at(-1);
+      const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
+      assert.deepEqual(read({tokens,fallback:tokens[0],types:[],aliases:[]},
+        {start:0,scope:empty,allowPlaceholder:false},'expressionParser'),{tag:'Err',value:errors[0]},source);
     }
+    // A cursor reader embedded in the whole stream sees the actual next
+    // token instead of a synthetic End. Preserve that diagnostic anchor.
+    const embedded=parse('result = (_);',empty,2);
+    const delimiter=embedded.tokens.find(t=>t.value===';');
+    assert.deepEqual(embedded.actual,{tag:'Err',value:{code:'source_error',
+      message:"Placeholder '_' requires an operator section",
+      locations:[{line:delimiter.line,column:delimiter.column,endLine:delimiter.endLine,endColumn:delimiter.endColumn}]}});
     for(const source of ['[1]','{x: 1}','{x | x}']) assert.equal(parse(source).actual.value.code,'unsupported_expression');
   }
   // The token start is explicit; the shared grammar also serves implements.
