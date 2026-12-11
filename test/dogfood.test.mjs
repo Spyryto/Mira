@@ -4500,6 +4500,52 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     }
     assert.equal(body(env('1')).value.code,'invalid_token_stream');
   }
+  // C4/C6.12m: conditional syntax, bounded then and cursor-based else.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const starts=(ctx,start=0)=>read(ctx,start,'conditionalStarts');
+    const parse=(ctx,start,operands,branches)=>read(ctx,{start,operands,branches},'conditionalOperands');
+    const legacy=source=>{
+      const result=bridge.parseBodies('result = '+source+';');
+      assert.deepEqual(plain(result.errors),[],source);
+      return plain(result.projection.bodies[0].body);
+    };
+    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[]}});
+    const branch=(start,limit,expression)=>({start,limit,read:{expression,next:limit,operators:[]}});
+    const boolean=value=>({tag:'AstBoolean',value});
+    const number=value=>({tag:'AstNumeric',value});
+    for(const source of ['if (true) then 1 else 2','if: (true), then: 1, else: 2','if (true), then (1), else (2)','if: (true) then: [1,2] else: 3','if (true) then (if (false) then 3 else 4) else 5']){
+      const ctx=env(source), tokens=ctx.tokens;
+      const predicate=tokens.findIndex(t=>t.value==='true');
+      const then=tokens.findIndex(t=>t.value==='then');
+      const lastElse=tokens.findLastIndex(t=>t.value==='else');
+      const yesStart=then+1+(tokens[then+1].value===':'?1:0);
+      const yesEnd=lastElse-(tokens[lastElse-1].value===','?1:0);
+      const noStart=lastElse+1+(tokens[lastElse+1].value===':'?1:0);
+      const end=tokens.length-1, ast=legacy(source);
+      const actual=parse(ctx,0,[operand(predicate,predicate+1,boolean(true)),operand(noStart,end,ast.value.whenFalse)],[branch(yesStart,yesEnd,ast.value.whenTrue)]);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,ast,source);
+      assert.equal(actual.value.next,end);
+      assert.deepEqual(actual.value.operators.at(-1),{anchor:tokens[0],first:0,next:end});
+      assert.equal(starts(ctx),true);
+    }
+    for(const source of ['if','if value','other (true)','"if" (true)']) assert.equal(starts(env(source)),false,source);
+    assert.equal(starts(env('before if (true)'),1),true);
+    for(const source of ['if: true','if (true) 1 else 2','if (true) then else 2','if (true) then 1','if (true) then 1 else']){
+      const full='result = '+source+';', ctx=env(full), tokens=ctx.tokens;
+      const predicate=tokens.findIndex(t=>t.value==='true'), then=tokens.findIndex(t=>t.value==='then');
+      const one=tokens.findIndex(t=>t.value==='1');
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      const branches=then>=0&&one>=0?[branch(then+1,one+1,number('1'))]:[];
+      assert.deepEqual(parse(ctx,2,[operand(predicate,predicate+1,boolean(true))],branches),{tag:'Err',value:errors[0]},source);
+    }
+    const ctx=env('if (true) then 1 else 2');
+    const bad=branch(5,6,number('1'));bad.read.next=5;
+    assert.equal(parse(ctx,0,[operand(2,3,boolean(true)),operand(7,8,number('2'))],[bad]).value.code,'invalid_token_stream');
+    assert.equal(parse(env('1'),0,[],[]).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

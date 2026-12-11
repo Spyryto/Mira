@@ -64,6 +64,7 @@ import Compiler / Variable Spelling { mangle source variable: ; };
 import Compiler / Block Parameters { read block parameters: from: visible: ; };
 import Compiler / Local Binding { Local Initializer Reader; read local binding: from: scope: with: ; };
 import Compiler / Block Body { read block body: from: scope: with: ; };
+import Compiler / Conditional Expression { conditional starts: from: ; read conditional expression: from: with: bounded: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -250,4 +251,9 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   variableSpelling: {name (Text) | mangle source variable: name},
   blockParameters: {env (Type Read Environment), options ({start: Integer, visible: [Text]}) | read block parameters: env, from: (options ~ start), visible: (options ~ visible)},
   localBinding: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read local binding: env, from: (options ~ start), scope: (options ~ scope), with: (scoped test reader: env)},
-  blockBody: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read block body: env, from: (options ~ start), scope: (options ~ scope), with: (scoped test reader: env)}};
+  blockBody: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read block body: env, from: (options ~ start), scope: (options ~ scope), with: (scoped test reader: env)},
+  conditionalStarts: {env (Type Read Environment), start (Integer) | conditional starts: env, from: start},
+  conditionalOperands: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}], branches: [{start: Integer, limit: Integer, read: Expression Read}]}) |
+    read conditional expression: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands)),
+      bounded: {request ({start: Integer, limit: Integer}) | fold: (options ~ branches), with: {acc (Result (Expression Read, Parser Diagnostic)), item ({start: Integer, limit: Integer, read: Expression Read}) |
+        if (((item ~ start) == (request ~ start)) AND ((item ~ limit) == (request ~ limit))) then (Ok: (item ~ read)) else acc}, from: (Err: {code: "unsupported_test_operand", message: "No test branch", locations: []})}}};
