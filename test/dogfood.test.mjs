@@ -4463,6 +4463,43 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(local(env('1'),0,scope()).value.code,'invalid_token_stream');
     assert.equal(local(ctx,start,shadowed).value.message,'Duplicate or shadowed local name first');
   }
+  // C4/C6.12l: complete block bodies and immutable nested scope.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const scope=(extra={})=>({locals:[],globals:[],hostValues:[],hostCallables:[],pending:[],...extra});
+    const body=(context,start=0,visible=scope())=>read(context,{start,scope:visible},'blockBody');
+    for(const source of [
+      '{| 1}','{| 1;}','{x (Number) | x + 2}','{_ | _}',
+      '{| x (Number) = 2; y = x + 3; y}',
+      '{| x = 1; x; x + 2;}','{x | {y | x + y}}',
+      '{| x = 1; {| y = x + 2; y}; x}',
+      '{x | {x | x}}'
+    ]){
+      const ctx=env(source), actual=body(ctx);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      const parsed=bridge.parseBodies('result = '+source+';');
+      assert.deepEqual(plain(parsed.errors),[],source);
+      assert.deepEqual(actual.value.read.expression,plain(parsed.projection.bodies[0].body),source);
+      assert.equal(actual.value.read.next,ctx.tokens.length-1,source);
+      assert.deepEqual(actual.value.read.operators.at(-1),{anchor:ctx.tokens[0],first:0,next:ctx.tokens.length-1});
+    }
+    const ctx=env('{x (Number) | x; first (Number) = x; second = first + 2; second}');
+    const readBody=body(ctx).value;
+    assert.equal(readBody.parameters[0].name,'x');
+    assert.deepEqual(readBody.parameters[0].annotation,{tag:'Some',value:{tag:'CtNumber'}});
+    assert.deepEqual(readBody.locals.map(site=>[site.step,site.binding.name,site.binding.annotation]),[[1,'first',{tag:'Some',value:{tag:'CtNumber'}}],[2,'second',{tag:'None'}]]);
+    assert.deepEqual(readBody.locals[0].anchor,readBody.locals[0].binding.typeOrigin.value);
+    const outer=scope({locals:['outside']});
+    assert.equal(body(env('{| inside = outside; inside}'),0,outer).tag,'Ok');
+    assert.deepEqual(outer.locals,['outside']);
+    for(const source of ['{|}','{| x = 1;}','{| x = x; x}','{| later; later = 1; later}','{| x = 1; x = 2; x}','{| {| child = 1; child}; child}','{| {| later}; later = 1; later}','{x | x = 2; x}','{| 1 2}','{| 1;;}']){
+      const full='result = '+source+';', ctx=env(full), start=ctx.tokens.findIndex(t=>t.value==='{');
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      assert.deepEqual(body(ctx,start),{tag:'Err',value:errors[0]},source);
+    }
+    assert.equal(body(env('1')).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

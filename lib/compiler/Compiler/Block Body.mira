@@ -1,0 +1,100 @@
+module Compiler / Block Body;
+
+interface
+# A full block owns its scope; it never publishes locals to the caller.
+# The reader receives a cursor and lexical scope for each expression.
+Block Local Site := {step: Integer, binding: Block Parameter, anchor: Compiler Token};
+Block Body Read := {read: Expression Read, parameters: [Block Parameter], locals: [Block Local Site]};
+read block body: from: scope: with: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression Precedence { Expression Read; };
+import Compiler / Block Parameters { Block Parameter; };
+import Compiler / Local Binding { Local Initializer Reader; };
+import Compiler / Name Resolution { Name Scope; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Expression { Compiler Expression; AstBlock: ; AstSteps: ; };
+import Compiler / Expression Precedence { Expression Operator Site; checked operand: in: with: ; operator result: first: next: anchor: sites: ; };
+import Compiler / Block Parameters { read block parameters: from: visible: ; };
+import Compiler / Local Binding { read local binding: from: scope: with: ; extend local scope: name: ; };
+import Compiler / Block Syntax { local assignment: from: ; upcoming local names: from: ; };
+import Compiler / Name Resolution { Global Name; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+Block State := {scope: Name Scope, next: Integer, items: [Compiler Expression], sites: [Expression Operator Site], locals: [Block Local Site]};
+Block Context := {first: Integer, anchor: Compiler Token, parameters: [Block Parameter]};
+
+block visible names: scope (Name Scope) -> [Text] =
+  fold: (scope ~ globals), with: {acc ([Text]), entry (Global Name) | append: (entry ~ name), to: acc}, from: (scope ~ locals);
+
+enter block scope: scope (Name Scope), parameters: parameters ([Block Parameter]), pending: pending ([Text]) -> Name Scope =
+  () >> {|
+    with pending = update: scope, with: {pending: (fold: pending, with: {acc ([Text]), name (Text) | append: name, to: acc}, from: (scope ~ pending))};
+    fold: parameters, with: {acc (Name Scope), parameter (Block Parameter) | extend local scope: acc, name: (parameter ~ name)}, from: with pending
+  };
+
+block add expression: state (Block State), expression: expression (Expression Read) -> Block State =
+  update: state, with: {next: expression ~ next, items: (append: (expression ~ expression), to: (state ~ items)),
+    sites: (fold: (expression ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites))};
+
+finish block body: state (Block State), context: context (Block Context), in: env (Type Read Environment) -> Result (Block Body Read, Parser Diagnostic) =
+  if ((type symbol at: (state ~ next), value: "}", in: env) == false)
+  then (Err: (type expression issue: "Expected }", at: (state ~ next), in: env))
+  else (() >> {|
+    body = if ((length of: (state ~ items)) == 1)
+      then (fold: (state ~ items), with: {acc (Compiler Expression), item (Compiler Expression) | item}, from: (AstSteps: []))
+      else (AstSteps: (state ~ items));
+    expression = AstBlock: {parameters: (collect: (context ~ parameters), with: {parameter (Block Parameter) | parameter ~ name}), body: body};
+    read = operator result: expression, first: (context ~ first), next: (type index: (state ~ next)), anchor: (context ~ anchor), sites: (state ~ sites);
+    Ok: {read: read, parameters: context ~ parameters, locals: state ~ locals}
+  });
+
+block body step: env (Type Read Environment), state: state (Block State), context: context (Block Context), with: reader (Local Initializer Reader) -> Result (Block Body Read, Parser Diagnostic) =
+  match: (local assignment: env, from: (state ~ next)) {
+    some: {span | match: (read local binding: env, from: (state ~ next), scope: (state ~ scope), with: reader) {
+      err: {issue | Err: issue},
+      ok: {local | (() >> {|
+        added = block add expression: state, expression: (local ~ initializer);
+        step (Integer) = length of: (state ~ items);
+        next state = update: added, with: {scope: local ~ scope, next: local ~ next,
+          items: (append: (local ~ expression), to: (state ~ items)),
+          locals: (append: {step: step, binding: local ~ binding, anchor: local ~ anchor}, to: (state ~ locals))};
+        block body step: env, state: next state, context: context, with: reader
+      })}
+    }},
+    none: {| match: (checked operand: (state ~ next), in: env, with: {index (Integer) | {start: index, scope: state ~ scope} >> reader}) {
+      err: {issue | Err: issue},
+      ok: {expression | (() >> {|
+        added = block add expression: state, expression: expression;
+        if (type symbol at: (added ~ next), value: ";", in: env)
+        then (() >> {|
+          next state = update: added, with: {next: (type index: (added ~ next))};
+          if (type symbol at: (next state ~ next), value: "}", in: env)
+          then (finish block body: next state, context: context, in: env)
+          else (block body step: env, state: next state, context: context, with: reader)
+        })
+        else (finish block body: added, context: context, in: env)
+      })}
+    }}
+  };
+
+read block body: env (Type Read Environment), from: start (Integer), scope: scope (Name Scope), with: reader (Local Initializer Reader) -> Result (Block Body Read, Parser Diagnostic) =
+  match: (read block parameters: env, from: start, visible: (block visible names: scope)) {
+    err: {issue | Err: issue},
+    ok: {header | (() >> {|
+      next = header ~ next;
+      if (type symbol at: next, value: "}", in: env)
+      then (Err: (type expression issue: "A block needs at least one expression", at: next, in: env))
+      else (() >> {|
+        pending = upcoming local names: env, from: next;
+        entered = enter block scope: scope, parameters: (header ~ parameters), pending: pending;
+        anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
+        state (Block State) = {scope: entered, next: next, items: [], sites: [], locals: []};
+        block body step: env, state: state, context: {first: start, anchor: anchor, parameters: header ~ parameters}, with: reader
+      })
+    })}
+  };

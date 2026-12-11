@@ -62,7 +62,8 @@ import Compiler / Aggregate Expression { read sequence expression: from: with: ;
 import Compiler / Block Syntax { scan binding span: from: ; block starts: from: ; local assignment: from: ; upcoming local names: from: ; };
 import Compiler / Variable Spelling { mangle source variable: ; };
 import Compiler / Block Parameters { read block parameters: from: visible: ; };
-import Compiler / Local Binding { read local binding: from: scope: with: ; };
+import Compiler / Local Binding { Local Initializer Reader; read local binding: from: scope: with: ; };
+import Compiler / Block Body { read block body: from: scope: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -119,6 +120,31 @@ precedence atom: env (Type Read Environment), from: start (Integer) -> Result (E
       primaryBrace: {| Err: {code: "unsupported_test_operand", message: "Brace requires recursive parser", locations: []}},
       primaryWord: {| Err: {code: "unsupported_test_operand", message: "Word requires name resolution", locations: []}}
     }}
+  };
+
+# Transitional test reader: real name resolution, precedence and nested blocks.
+# Other primary forms will be integrated by the full expression parser.
+scoped test primary: env (Type Read Environment), from: start (Integer), scope: scope (Name Scope) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {name | name == "_"}), allowPlaceholder: false}) {
+    err: {issue | Err: issue},
+    ok: {primary | match: primary {
+      primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: []}},
+      primaryWord: {| match: (resolve expression name: scope, from: start, in: env) {
+        err: {issue | Err: issue},
+        ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: []}}
+      }},
+      primaryGroup: {| Err: {code: "unsupported_test_operand", message: "Group requires recursive parser", locations: []}},
+      primarySequence: {| Err: {code: "unsupported_test_operand", message: "Sequence requires recursive parser", locations: []}},
+      primaryBrace: {| match: (read block body: env, from: start, scope: scope, with: (scoped test reader: env)) {
+        err: {issue | Err: issue},
+        ok: {block | Ok: (block ~ read)}
+      }}
+    }}
+  };
+
+scoped test reader: env (Type Read Environment) -> Local Initializer Reader =
+  {request ({start: Integer, scope: Name Scope}) |
+    read expression precedence: env, from: (request ~ start), with: {index (Integer) | scoped test primary: env, from: index, scope: (request ~ scope)}
   };
 
 result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start},
@@ -223,18 +249,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   upcomingLocals: {env (Type Read Environment), start (Integer) | upcoming local names: env, from: start},
   variableSpelling: {name (Text) | mangle source variable: name},
   blockParameters: {env (Type Read Environment), options ({start: Integer, visible: [Text]}) | read block parameters: env, from: (options ~ start), visible: (options ~ visible)},
-  localBinding: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read local binding: env, from: (options ~ start), scope: (options ~ scope), with: {request ({start: Integer, scope: Name Scope}) |
-    match: (read primary expression: env, with: {start: request ~ start, localPlaceholder: (any: ((request ~ scope) ~ locals), satisfies: {name | name == "_"}), allowPlaceholder: false}) {
-      err: {issue | Err: issue},
-      ok: {primary | match: primary {
-        primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: []}},
-        primaryWord: {| match: (resolve expression name: (request ~ scope), from: (request ~ start), in: env) {
-          err: {issue | Err: issue},
-          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: []}}
-        }},
-        primaryGroup: {| Err: {code: "unsupported_test_operand", message: "Group requires recursive parser", locations: []}},
-        primarySequence: {| Err: {code: "unsupported_test_operand", message: "Sequence requires recursive parser", locations: []}},
-        primaryBrace: {| Err: {code: "unsupported_test_operand", message: "Brace requires recursive parser", locations: []}}
-      }}
-    }
-  }}};
+  localBinding: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read local binding: env, from: (options ~ start), scope: (options ~ scope), with: (scoped test reader: env)},
+  blockBody: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read block body: env, from: (options ~ start), scope: (options ~ scope), with: (scoped test reader: env)}};

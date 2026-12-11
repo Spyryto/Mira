@@ -6,6 +6,7 @@ interface
 Local Initializer Reader := ({start: Integer, scope: Name Scope}) -> Result (Expression Read, Parser Diagnostic);
 Local Binding Read := {binding: Block Parameter, expression: Compiler Expression, initializer: Expression Read, scope: Name Scope, next: Integer, anchor: Compiler Token};
 read local binding: from: scope: with: ;
+extend local scope: name: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Expression Precedence { Expression Read; };
