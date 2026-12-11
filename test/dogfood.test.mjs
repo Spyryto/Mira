@@ -4551,6 +4551,41 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(parse(ctx,0,[operand(2,3,boolean(true)),operand(7,8,number('2'))],[bad]).value.code,'invalid_token_stream');
     assert.equal(parse(env('1'),0,[],[]).value.code,'invalid_token_stream');
   }
+  // C4/C6.12n: contextual match and ordered handler blocks.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const scope={locals:[],globals:[],hostValues:[],hostCallables:[],pending:[]};
+    const open=(ctx,start=0)=>read(ctx,start,'matchOpening');
+    const parse=(ctx,start,input,visible=scope)=>read(ctx,{start,scope:visible,input},'matchExpression');
+    const numeric=value=>({tag:'AstNumeric',value});
+    const fixture=(start,limit,expression)=>({start,limit,read:{expression,next:limit,operators:[]}});
+    const none={tag:'None'};
+    for(const source of ['match: 1','match: {x: 1}','match: 1, {some: {| 2}}','match (1) {some: {| 2}}','"match": 1 {some: {| 2}}']) assert.deepEqual(open(env(source)),none,source);
+    for(const source of ['match: 1 {some: {x | x}, none: {| 0}}','match: (1 + 2) {some: {x | x + 1}, none: {| 0}}','match: 1 {some value: {x | x}, "other Value": {| 0}}']){
+      const ctx=env(source), opening=open(ctx).value;
+      assert.equal(ctx.tokens[opening].value,'{',source);
+      const legacy=bridge.parseBodies('result = '+source+';');
+      assert.deepEqual(plain(legacy.errors),[],source);
+      const ast=plain(legacy.projection.bodies[0].body);
+      const actual=parse(ctx,0,fixture(2,opening,ast.value.input));
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,ast,source);
+      assert.equal(actual.value.next,ctx.tokens.length-1);
+      assert.deepEqual(actual.value.operators.at(-1),{anchor:ctx.tokens[0],first:0,next:ctx.tokens.length-1});
+    }
+    const offset=env('before match: {x: 1} {some: {x | x}}');
+    assert.deepEqual(open(offset,1),{tag:'Some',value:8});
+    for(const source of ['match: 1 {}','match: 1 {Some: {| 1}}','match: 1 {"bad  key": {| 1}}','match: 1 {some: {| 1}, some: {| 2}}','match: 1 {some 2}','match: 1 {some: 2}','match: 1 {some: {x: 2}}','match: 1 {some: {| 1},}']){
+      const full='result = '+source+';', ctx=env(full), start=2, opening=open(ctx,start).value;
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      assert.deepEqual(parse(ctx,start,fixture(start+2,opening,numeric('1'))),{tag:'Err',value:errors[0]},source);
+    }
+    const bad=env('match: 1 {some: {| 2}}'), opening=open(bad).value;
+    const input=fixture(2,opening,numeric('1'));input.read.next=2;
+    assert.equal(parse(bad,0,input).value.code,'invalid_token_stream');
+    assert.equal(parse(env('1'),0,fixture(0,1,numeric('1'))).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

@@ -1,0 +1,127 @@
+module Compiler / Match Expression;
+
+interface
+# Contextual match: followed by a nonempty input and a top-level brace.
+# The bounded input reader uses ordinary expression mode (no holes).
+# Handler reader parses a block on the original token slice.
+match expression opening: from: ;
+read match expression: from: input: handler: ;
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; };
+import Compiler / Conditional Expression { Conditional Branch Reader; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; AstMatch: ; };
+import Compiler / Expression Precedence { Expression Operator Site; checked operand: in: with: ; operator result: first: next: anchor: sites: ; };
+import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
+import Compiler / Block Syntax { block starts: from: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Compiler / Variable Spelling { upper source initial: ; };
+import Services / Text { characters of: ; ascii span: in: ; join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+match depth: token (Compiler Token), from: depth (Number) -> Number =
+  if ((token ~ kind) != "Symbol") then depth
+  else (if (any: ["(", "[", "{"], satisfies: {item | item == (token ~ value)}) then depth + 1
+    else (if (any: [")", "]", "}"], satisfies: {item | item == (token ~ value)}) then depth - 1 else depth));
+
+find match opening: env (Type Read Environment), from: start (Integer), first: first (Integer), depth: depth (Number) -> Option (Integer) =
+  match: (type token at: start, in: env) {
+    none: {| None},
+    some: {token | if ((token ~ kind) == "End") then None
+      else (if ((depth == 0) AND (type symbol at: start, value: "{", in: env) AND (start > first))
+        then (Some: start)
+        else (if ((depth == 0) AND ((token ~ kind) == "Symbol") AND (any: [",", ";", ")", "]", "}"], satisfies: {item | item == (token ~ value)}))
+          then None
+          else (find match opening: env, from: (type index: start), first: first, depth: (match depth: token, from: depth))))}
+  };
+
+match expression opening: env (Type Read Environment), from: start (Integer) -> Option (Integer) =
+  match: (type token at: start, in: env) {
+    none: {| None},
+    some: {token | if (((token ~ kind) == "Word") AND ((token ~ value) == "match") AND (type symbol at: (type index: start), value: ":", in: env))
+      then (() >> {|
+        first = type index: (type index: start);
+        find match opening: env, from: first, first: first, depth: 0
+      })
+      else None}
+  };
+
+# The bootstrap accepts ASCII identifiers with exactly one space between
+# words, even if the source key was quoted. Capitalize only the first letter.
+Match Label State := {valid: Boolean, first: Boolean, wordStart: Boolean, parts: [Text]};
+match label step: state (Match Label State), character: character (Text) -> Match Label State =
+  if ((state ~ valid) == false) then state
+  else (if (character == " ")
+    then (if (state ~ wordStart) then (update: state, with: {valid: false})
+      else (update: state, with: {wordStart: true, parts: (append: character, to: (state ~ parts))}))
+    else (() >> {|
+      alphabet = if (state ~ first) then "abcdefghijklmnopqrstuvwxyz"
+        else (if (state ~ wordStart) then "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_" else "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789");
+      if ((ascii span: character, in: alphabet) == 1)
+      then {valid: true, first: false, wordStart: false, parts: (append: (if (state ~ first) then (upper source initial: character) else character), to: (state ~ parts))}
+      else (update: state, with: {valid: false})
+    }));
+
+match alternative tag: label (Text) -> Option (Text) =
+  () >> {|
+    initial (Match Label State) = {valid: true, first: true, wordStart: true, parts: []};
+    state = fold: (characters of: label), with: {acc (Match Label State), character (Text) | match label step: acc, character: character}, from: initial;
+    if ((state ~ valid) AND ((state ~ wordStart) == false))
+    then (Some: (join text: (state ~ parts), with: ""))
+    else None
+  };
+
+Match Alternative := {tag: Text, handler: Compiler Expression};
+Match State := {input: Expression Read, alternatives: [Match Alternative], sites: [Expression Operator Site], first: Integer, anchor: Compiler Token};
+
+match invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Match expression requires a contextual opening", locations: []};
+match bounded invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Bounded match reader must consume its complete input", locations: []};
+
+read match alternatives: env (Type Read Environment), from: start (Integer), state: state (Match State), handler: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read literal key: env, from: start, diagnostic: "Expected match alternative") {
+    err: {issue | Err: issue},
+    ok: {key | match: (match alternative tag: (key ~ key)) {
+      none: {| Err: (type expression issue: "Match alternative must start with a lowercase letter", at: start, in: env)},
+      some: {tag | if (any: (state ~ alternatives), satisfies: {alternative (Match Alternative) | (alternative ~ tag) == tag})
+        then (Err: (type expression issue: (join text: ["Duplicate match alternative ", key ~ key], with: ""), at: start, in: env))
+        else (if ((type symbol at: (key ~ next), value: ":", in: env) == false)
+          then (Err: (type expression issue: "Expected :", at: (key ~ next), in: env))
+          else (() >> {|
+            begin = type index: (key ~ next);
+            if ((block starts: env, from: begin) == false)
+            then (Err: (type expression issue: "Match alternative requires a block", at: begin, in: env))
+            else (match: (checked operand: begin, in: env, with: reader) {
+              err: {issue | Err: issue},
+              ok: {handler | (() >> {|
+                alternatives = append: {tag: tag, handler: handler ~ expression}, to: (state ~ alternatives);
+                sites = fold: (handler ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites);
+                next = handler ~ next;
+                if (type symbol at: next, value: "}", in: env)
+                then (Ok: (operator result: (AstMatch: {input: (state ~ input) ~ expression, alternatives: alternatives}), first: (state ~ first), next: (type index: next), anchor: (state ~ anchor), sites: sites))
+                else (if (type symbol at: next, value: ",", in: env)
+                  then (read match alternatives: env, from: (type index: next), state: (update: state, with: {alternatives: alternatives, sites: sites}), handler: reader)
+                  else (Err: (type expression issue: "Expected ,", at: next, in: env)))
+              })}
+            })
+          }))}
+    }}
+  };
+
+read match expression: env (Type Read Environment), from: start (Integer), input: reader (Conditional Branch Reader), handler: handler (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (match expression opening: env, from: start) {
+    none: {| Err: match invalid},
+    some: {opening | match: ({start: (type index: (type index: start)), limit: opening} >> reader) {
+      err: {issue | Err: issue},
+      ok: {input | if ((input ~ next) != opening)
+        then (Err: match bounded invalid)
+        else (() >> {|
+          anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
+          state (Match State) = {input: input, alternatives: [], sites: input ~ operators, first: start, anchor: anchor};
+          read match alternatives: env, from: (type index: opening), state: state, handler: handler
+        })}
+    }}
+  };

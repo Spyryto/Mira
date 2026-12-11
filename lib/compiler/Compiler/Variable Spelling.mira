@@ -5,6 +5,7 @@ interface
 # Canonical module identities and selector spellings are separate.
 protected variable spelling: ;
 mangle source variable: ;
+upper source initial: ;
 
 implementation
 import Services / Text { characters of: ; join text: with: ; starts with: in: ; };
