@@ -1,0 +1,134 @@
+module Compiler / Expression Precedence;
+
+interface
+# An operand reader supplies the tighter field/application level.
+# All offsets refer to the same token slice; next is exclusive.
+# Operator sites are in construction order, not resolved AST paths.
+Expression Operator Site := {anchor: Compiler Token, first: Integer, next: Integer};
+Expression Read := {expression: Compiler Expression, next: Integer, operators: [Expression Operator Site]};
+Expression Operand Reader := (Integer) -> Result (Expression Read, Parser Diagnostic);
+read expression precedence: from: with: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Expression { AstBinary: ; AstApply: ; AstApplyNullary: ; AstConditional: ; AstBoolean: ; };
+import Compiler / Expression Operators { expression token facts: ; validate pipeline target: arity: at: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+precedence invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Expression precedence requires an advancing operand reader", locations: []};
+
+checked operand: start (Integer), in: env (Type Read Environment), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (start >> reader) {
+    err: {issue | Err: issue},
+    ok: {item | if (((item ~ next) <= start) OR ((item ~ next) > (length of: (env ~ tokens))))
+      then (Err: precedence invalid) else (Ok: item)}
+  };
+
+operator result: expression (Compiler Expression), first: first (Integer), next: next (Integer), anchor: anchor (Compiler Token), sites: sites ([Expression Operator Site]) -> Expression Read =
+  {expression: expression, next: next, operators: (append: {anchor: anchor, first: first, next: next}, to: sites)};
+
+combine operator sites: left (Expression Read), right: right (Expression Read) -> [Expression Operator Site] =
+  fold: (right ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (left ~ operators);
+
+combine binary expression: left (Expression Read), right: right (Expression Read), operator: operator (Compiler Token), first: first (Integer) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    sites = combine operator sites: left, right: right;
+    if ((operator ~ value) == ">>")
+    then (() >> {|
+      one (Integer) = 1;
+      match: (validate pipeline target: (right ~ expression), arity: one, at: operator) {
+        some: {issue | Err: issue},
+        none: {| Ok: (operator result: (AstApply: {callee: right ~ expression, argument: left ~ expression}), first: first, next: (right ~ next), anchor: operator, sites: sites)}
+      }
+    })
+    else (Ok: (operator result: (AstBinary: {symbol: operator ~ value, left: left ~ expression, right: right ~ expression}), first: first, next: (right ~ next), anchor: operator, sites: sites))
+  };
+
+# All arithmetic, comparison and unary pipeline operators share one
+# left-associative level. AND and OR reuse the same loop independently.
+operator at level: token (Compiler Token), level: level (Text) -> Boolean =
+  if (level == "binary")
+  then ((expression token facts: token) ~ binary)
+  else (((token ~ kind) == "Symbol") AND ((token ~ value) == level));
+
+continue precedence: left (Expression Read), first: first (Integer), level: level (Text), in: env (Type Read Environment), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (type token at: (left ~ next), in: env) {
+    none: {| Ok: left},
+    some: {operator | if (operator at level: operator, level: level)
+      then (match: (checked operand: (type index: (left ~ next)), in: env, with: reader) {
+        err: {issue | Err: issue},
+        ok: {right | match: (combine binary expression: left, right: right, operator: operator, first: first) {
+          err: {issue | Err: issue},
+          ok: {combined | continue precedence: combined, first: first, level: level, in: env, with: reader}
+        }}
+      })
+      else (Ok: left)}
+  };
+
+read nullary pipeline: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    pipe index = type index: (type index: start);
+    if ((type symbol at: pipe index, value: ">>", in: env) == false)
+    then (Err: (type expression issue: "Expected expression: Empty () is only allowed before >>", at: start, in: env))
+    else (match: (type token at: pipe index, in: env) {
+      none: {| Err: precedence invalid},
+      some: {operator | match: (checked operand: (type index: pipe index), in: env, with: reader) {
+        err: {issue | Err: issue},
+        ok: {callee | (() >> {|
+          zero (Integer) = 0;
+          match: (validate pipeline target: (callee ~ expression), arity: zero, at: operator) {
+            some: {issue | Err: issue},
+            none: {| Ok: (operator result: (AstApplyNullary: (callee ~ expression)), first: start, next: (callee ~ next), anchor: operator, sites: (callee ~ operators))}
+          }
+        })}
+      }}
+    })
+  };
+
+read binary precedence: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    initial = if ((type symbol at: start, value: "(", in: env) AND (type symbol at: (type index: start), value: ")", in: env))
+      then (read nullary pipeline: env, from: start, with: reader)
+      else (checked operand: start, in: env, with: reader);
+    match: initial {
+      err: {issue | Err: issue},
+      ok: {left | continue precedence: left, first: start, level: "binary", in: env, with: reader}
+    }
+  };
+
+read negation precedence: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  if (type symbol at: start, value: "NOT", in: env)
+  then (match: (type token at: start, in: env) {
+    none: {| Err: precedence invalid},
+    some: {operator | match: (read negation precedence: env, from: (type index: start), with: reader) {
+      err: {issue | Err: issue},
+      ok: {inner | Ok: (operator result: (AstConditional: {condition: inner ~ expression, whenTrue: (AstBoolean: false), whenFalse: (AstBoolean: true)}),
+        first: start, next: (inner ~ next), anchor: operator, sites: (inner ~ operators))}
+    }}
+  })
+  else (read binary precedence: env, from: start, with: reader);
+
+read conjunction precedence: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    lower (Expression Operand Reader) = {index (Integer) | read negation precedence: env, from: index, with: reader};
+    match: (start >> lower) {
+      err: {issue | Err: issue},
+      ok: {left | continue precedence: left, first: start, level: "AND", in: env, with: lower}
+    }
+  };
+
+read expression precedence: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  if ((start < 0) OR (start >= (length of: (env ~ tokens))))
+  then (Err: precedence invalid)
+  else (() >> {|
+    lower (Expression Operand Reader) = {index (Integer) | read conjunction precedence: env, from: index, with: reader};
+    match: (start >> lower) {
+      err: {issue | Err: issue},
+      ok: {left | continue precedence: left, first: start, level: "OR", in: env, with: lower}
+    }
+  });

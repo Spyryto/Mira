@@ -53,6 +53,7 @@ import Compiler / Sum Constructors { synthesize sum constructors: ; };
 import Compiler / Compilation Unit { read compilation unit: with: ; };
 import Compiler / Expression Operators { expression token facts: ; read operator value: ; section expression: at: ; validate pipeline target: arity: at: ; potential callable: ; };
 import Compiler / Primary Expression { Primary Options; read primary expression: with: ; read literal key: from: diagnostic: ; };
+import Compiler / Expression Precedence { Expression Read; read expression precedence: from: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -78,6 +79,19 @@ snapshot grammar resolver: prefix (Option (Result (Grammar Prefix, Parser Diagno
   match: prefix {
     none: {| None},
     some: {snapshot | Some: (grammar resolver for: snapshot)}
+  };
+
+# Temporary atom-only reader used to exercise the precedence layers.
+precedence atom: env (Type Read Environment), from: start (Integer) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read primary expression: env, with: {start: start, localPlaceholder: false, allowPlaceholder: false}) {
+    err: {issue | Err: issue},
+    ok: {primary | match: primary {
+      primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: []}},
+      primaryGroup: {| Err: {code: "unsupported_test_operand", message: "Group requires recursive parser", locations: []}},
+      primarySequence: {| Err: {code: "unsupported_test_operand", message: "Sequence requires recursive parser", locations: []}},
+      primaryBrace: {| Err: {code: "unsupported_test_operand", message: "Brace requires recursive parser", locations: []}},
+      primaryWord: {| Err: {code: "unsupported_test_operand", message: "Word requires name resolution", locations: []}}
+    }}
   };
 
 result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start},
@@ -154,4 +168,6 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   pipelineIssue: {expr (Compiler Expression), options ({arity: Integer, token: Compiler Token}) | validate pipeline target: expr, arity: (options ~ arity), at: (options ~ token)},
   potentialCallable: {expr (Compiler Expression) | potential callable: expr},
   primaryExpression: {env (Type Read Environment), options (Primary Options) | read primary expression: env, with: options},
-  literalKey: {env (Type Read Environment), options ({start: Integer, diagnostic: Text}) | read literal key: env, from: (options ~ start), diagnostic: (options ~ diagnostic)}};
+  literalKey: {env (Type Read Environment), options ({start: Integer, diagnostic: Text}) | read literal key: env, from: (options ~ start), diagnostic: (options ~ diagnostic)},
+  expressionPrecedence: {env (Type Read Environment), start (Integer) | read expression precedence: env, from: start, with: {index (Integer) | precedence atom: env, from: index}},
+  precedenceOperands: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) | read expression precedence: env, from: (options ~ start), with: {index (Integer) | fold: (options ~ operands), with: {acc (Result (Expression Read, Parser Diagnostic)), item ({start: Integer, read: Expression Read}) | if ((item ~ start) == index) then (Ok: (item ~ read)) else acc}, from: (Err: {code: "unsupported_test_operand", message: "No test operand", locations: []})}}};

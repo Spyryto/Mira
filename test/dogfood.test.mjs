@@ -4047,6 +4047,57 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(key(end,1).value.message,'Expected key');
     assert.equal(key(end,99).value.code,'invalid_token_stream');
   }
+  // C4/C6.12c: precedence layers consume the explicit operand reader.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const parse=(context,start=0)=>read(context,start,'expressionPrecedence');
+    const withOperands=(context,operands,start=0)=>read(context,{start,operands},'precedenceOperands');
+    const legacy=source=>{
+      const parsed=bridge.parseBodies('result = '+source+';');
+      assert.deepEqual(plain(parsed.errors),[],source);
+      return plain(parsed.projection.bodies[0].body);
+    };
+    for(const source of [
+      '1 + 2 * 3','8 - 3 - 1','2 + 3 == 5','true OR false AND true',
+      'NOT true AND false OR true','NOT NOT false','NOT 2 == 3',
+      '4 >> (_ + 2)' // grouped section is covered with an explicit operand below
+    ].slice(0,-1)){
+      const context=env(source), result=parse(context);
+      assert.equal(result.tag,'Ok',JSON.stringify(result));
+      assert.deepEqual(result.value.expression,legacy(source),source);
+      assert.equal(result.value.next,context.tokens.length-1,source);
+    }
+    const mixed=env('1 + 2 * 3');
+    const result=parse(mixed).value;
+    assert.deepEqual(result.operators,[{anchor:mixed.tokens[1],first:0,next:3},{anchor:mixed.tokens[3],first:0,next:5}]);
+    const bool=env('NOT true AND false OR true');
+    assert.deepEqual(parse(bool).value.operators,[{anchor:bool.tokens[0],first:0,next:2},{anchor:bool.tokens[2],first:0,next:4},{anchor:bool.tokens[4],first:0,next:6}]);
+    const prefix=env('prefix 1 + 2, next');
+    assert.equal(parse(prefix,1).value.next,4);
+    assert.deepEqual(parse(prefix,1).value.expression,legacy('1 + 2'));
+    for(const source of ['1 >> 2','1 >> (+)','() >> (+)','() + 1','1 + +']){
+      const full='result = '+source+';', context=env(full);
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      assert.deepEqual(parse(context,2),{tag:'Err',value:errors[0]},source);
+    }
+    for(const [source,operands] of [
+      ['4 >> (_ + 2)',[[0,1,'4'],[2,7,'(_ + 2)']]],
+      ['() >> {| 42}',[[3,7,'{| 42}']]],
+      ['(1 + 2) * 3',[[0,5,'1 + 2'],[6,7,'3']]],
+      ['{value: 1} ~ value + 2',[[0,7,'{value: 1} ~ value'],[8,9,'2']]]
+    ]){
+      const context=env(source);
+      const supplied=operands.map(([start,next,expr])=>({start,read:{expression:legacy(expr),next,operators:[]}}));
+      const actual=withOperands(context,supplied);
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.expression,legacy(source),source);
+      assert.equal(actual.value.next,context.tokens.length-1,source);
+    }
+    const invalid=env('1');
+    assert.equal(withOperands(invalid,[{start:0,read:{expression:legacy('1'),next:0,operators:[]}}]).value.code,'invalid_token_stream');
+    assert.equal(parse(invalid,-1).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
