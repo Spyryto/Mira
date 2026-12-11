@@ -1,0 +1,126 @@
+module Compiler / Block Syntax;
+
+interface
+# Lookahead only: a parenthesized annotation is not interpreted here.
+# Binding ends are exclusive, immediately before =, comma or pipe.
+Binding Span := {name: Text, origin: Compiler Token, nameEnd: Integer, next: Integer};
+scan binding span: from: ;
+block starts: from: ;
+local assignment: from: ;
+upcoming local names: from: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type Expression { Type Read Environment; };
+import Data / Outcome { Option; };
+
+implementation
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Some: ; None; };
+
+# A balanced parenthesized suffix is sufficient for lookahead, even if
+# its contents would later fail annotation validation.
+binding annotation end: env (Type Read Environment), from: start (Integer), depth: depth (Number) -> Option (Integer) =
+  match: (type token at: start, in: env) {
+    none: {| None},
+    some: {token | if ((token ~ kind) == "End")
+      then None
+      else (() >> {|
+        next = type index: start;
+        next depth = if ((token ~ kind) != "Symbol") then depth
+          else (if ((token ~ value) == "(") then depth + 1
+            else (if ((token ~ value) == ")") then depth - 1 else depth));
+        if (next depth == 0)
+        then (match: (type token at: next, in: env) {none: {| None}, some: {following | Some: next}})
+        else (binding annotation end: env, from: next, depth: next depth)
+      })}
+  };
+
+finish binding words: env (Type Read Environment), from: start (Integer), words: words ([Text]), origin: origin (Compiler Token) -> Option (Binding Span) =
+  () >> {|
+    name = join text: words, with: " ";
+    if (type symbol at: start, value: "(", in: env)
+    then (match: (binding annotation end: env, from: start, depth: 0) {
+      none: {| None},
+      some: {next | Some: {name: name, origin: origin, nameEnd: start, next: next}}
+    })
+    else (Some: {name: name, origin: origin, nameEnd: start, next: start})
+  };
+
+scan binding words: env (Type Read Environment), from: start (Integer), words: words ([Text]), origin: origin (Compiler Token) -> Option (Binding Span) =
+  match: (type token at: start, in: env) {
+    none: {| finish binding words: env, from: start, words: words, origin: origin},
+    some: {token | if ((token ~ kind) == "Word")
+      then (scan binding words: env, from: (type index: start), words: (append: (token ~ value), to: words), origin: origin)
+      else (finish binding words: env, from: start, words: words, origin: origin)}
+  };
+
+scan binding span: env (Type Read Environment), from: start (Integer) -> Option (Binding Span) =
+  match: (type token at: start, in: env) {
+    none: {| None},
+    some: {token | if ((token ~ kind) == "Word")
+      then (scan binding words: env, from: (type index: start), words: [token ~ value], origin: token)
+      else None}
+  };
+
+block parameter starts: env (Type Read Environment), from: start (Integer) -> Boolean =
+  match: (scan binding span: env, from: start) {
+    none: {| false},
+    some: {span | if (type symbol at: (span ~ next), value: "|", in: env)
+      then true
+      else (if (type symbol at: (span ~ next), value: ",", in: env)
+        then (block parameter starts: env, from: (type index: (span ~ next)))
+        else false)}
+  };
+
+block starts: env (Type Read Environment), from: start (Integer) -> Boolean =
+  if (type symbol at: start, value: "{", in: env)
+  then (() >> {|
+    next = type index: start;
+    if (type symbol at: next, value: "|", in: env) then true
+    else (block parameter starts: env, from: next)
+  })
+  else false;
+
+local assignment: env (Type Read Environment), from: start (Integer) -> Option (Binding Span) =
+  match: (scan binding span: env, from: start) {
+    none: {| None},
+    some: {span | if (type symbol at: (span ~ next), value: "=", in: env) then (Some: span) else None}
+  };
+
+# A pending name is collected only at the start of a top-level step.
+# Nested parentheses, sequences and braces share the bootstrap depth.
+Pending Scan := {next: Integer, depth: Number, step: Boolean, done: Boolean, names: [Text]};
+
+pending depth: token (Compiler Token), depth: depth (Number) -> Number =
+  if ((token ~ kind) != "Symbol") then depth
+  else (if (any: ["(", "[", "{"], satisfies: {symbol | symbol == (token ~ value)}) then depth + 1
+    else (if (any: [")", "]", "}"], satisfies: {symbol | symbol == (token ~ value)}) then depth - 1 else depth));
+
+pending names step: state (Pending Scan), token: token (Compiler Token), in: env (Type Read Environment) -> Pending Scan =
+  if (state ~ done) then state
+  else (if (((token ~ kind) == "End") OR (((state ~ depth) == 0) AND ((token ~ kind) == "Symbol") AND ((token ~ value) == "}")))
+    then (update: state, with: {done: true})
+    else (() >> {|
+      names = if (((state ~ depth) == 0) AND (state ~ step) AND ((token ~ kind) == "Word"))
+        then (match: (local assignment: env, from: (state ~ next)) {
+          none: {| state ~ names},
+          some: {span | append: (span ~ name), to: (state ~ names)}
+        })
+        else (state ~ names);
+      depth = pending depth: token, depth: (state ~ depth);
+      step = if (depth == 0) then (((token ~ kind) == "Symbol") AND ((token ~ value) == ";")) else (state ~ step);
+      {next: (type index: (state ~ next)), depth: depth, step: step, done: false, names: names}
+    }));
+
+upcoming local names: env (Type Read Environment), from: start (Integer) -> [Text] =
+  if (start < 0) then []
+  else (() >> {|
+    zero (Integer) = 0;
+    initial (Pending Scan) = {next: zero, depth: 0, step: true, done: false, names: []};
+    state = fold: (env ~ tokens), with: {acc (Pending Scan), token (Compiler Token) |
+      if ((acc ~ next) < start)
+      then (update: acc, with: {next: (type index: (acc ~ next))})
+      else (pending names step: acc, token: token, in: env)
+    }, from: initial;
+    state ~ names
+  });

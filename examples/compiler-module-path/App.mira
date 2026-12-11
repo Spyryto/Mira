@@ -59,6 +59,7 @@ import Compiler / Name Resolution { Name Scope; match name words: from: in: ; re
 import Compiler / Selector Resolution { Selector Candidate; Selector Match; match selector candidate: from: in: ; resolve selector: from: in: ; };
 import Compiler / Selector Application { Selector Target; read selector application: target: with: ; };
 import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
+import Compiler / Block Syntax { scan binding span: from: ; block starts: from: ; local assignment: from: ; upcoming local names: from: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -212,4 +213,8 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
     if (options ~ record)
     then (read record expression: env, from: (options ~ start), with: reader)
     else (read sequence expression: env, from: (options ~ start), with: reader)
-  }}};
+  }},
+  bindingSpan: {env (Type Read Environment), start (Integer) | scan binding span: env, from: start},
+  blockStarts: {env (Type Read Environment), start (Integer) | block starts: env, from: start},
+  localAssignment: {env (Type Read Environment), start (Integer) | local assignment: env, from: start},
+  upcomingLocals: {env (Type Read Environment), start (Integer) | upcoming local names: env, from: start}};

@@ -4346,6 +4346,47 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(atoms(env('1')).value.code,'invalid_token_stream');
     assert.equal(atoms(env('{}'),-1,true).value.code,'invalid_token_stream');
   }
+  // C4/C6.12i: binding lookahead, brace classification and pending locals.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const span=(ctx,start=0)=>read(ctx,start,'bindingSpan');
+    const block=(ctx,start=0)=>read(ctx,start,'blockStarts');
+    const local=(ctx,start=0)=>read(ctx,start,'localAssignment');
+    const pending=(ctx,start=0)=>read(ctx,start,'upcomingLocals');
+    const none={tag:'None'}, some=value=>({tag:'Some',value});
+    const annotated=env('total hours (Number) = 2');
+    assert.deepEqual(span(annotated),some({name:'total hours',origin:annotated.tokens[0],nameEnd:2,next:5}));
+    assert.deepEqual(local(annotated),span(annotated));
+    const nested=env('before f ((Number) -> Number) |');
+    const pipe=nested.tokens.findIndex(t=>t.value==='|');
+    assert.deepEqual(span(nested,1),some({name:'f',origin:nested.tokens[1],nameEnd:2,next:pipe}));
+    for(const source of ['1','"x"','x (Number','x (']) assert.deepEqual(span(env(source)),none,source);
+    for(const source of ['x == 2','x (2)','f: 2','x + 1']) assert.deepEqual(local(env(source)),none,source);
+    assert.deepEqual(span(annotated,-1),none);
+    for(const [source,expected] of [
+      ['{| 1}',true],['{x | x}',true],['{total hours (Number), rate (Number) | total hours * rate}',true],
+      ['{_ | _}',true],['{x (Unknown) | x}',true],['{x (|',false],['{x, | x}',false],
+      ['{}',false],['{x: 1}',false],['{"x": 1}',false],['{x (2)}',false],['{x, y: 1}',false]
+    ]) assert.equal(block(env(source)),expected,source);
+    const offset=env('before {| 1}');
+    assert.equal(block(offset,1),true);
+    assert.equal(block(offset,0),false);
+    const scoped=env('first = 1; child = {| inner = 2; inner}; [1, {| hidden = 3; hidden}]; later value (Number) = 4; later value} outside = 8;');
+    assert.deepEqual(pending(scoped),['first','child','later value']);
+    const steps=env('before first = 1; call: (x = 2); other = 3; other}');
+    assert.deepEqual(pending(steps,1),['first','other']);
+    assert.deepEqual(pending(env('x == 1; x; y = 2; y}')),['y']);
+    assert.deepEqual(pending(env('a = 1; a = 2; a}')),['a','a']);
+    assert.deepEqual(pending(env('x (Unknown) = 1; x}')),['x']);
+    assert.deepEqual(pending(env('} x = 1;')),[]);
+    assert.deepEqual(pending(env('x = 1'),-1),[]);
+    for(const source of ['{| 1}','{x | x}','{x (Number), y (Number) | x + y}','{_ | _}','{}','{x: 1}','{"long key": 2}']){
+      const parsed=bridge.parseBodies('result = '+source+';');
+      assert.deepEqual(plain(parsed.errors),[],source);
+      const body=plain(parsed.projection.bodies[0].body);
+      assert.equal(block(env(source)),body.tag==='AstBlock',source);
+    }
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
