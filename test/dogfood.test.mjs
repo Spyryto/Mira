@@ -3876,7 +3876,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const tokens=tokensOf(source);
       return read({tokens,fallback:tokens[0],types,aliases},opts,'compilationUnit');
     };
-    const source='Count := Number; Box :: {value: Count}; Choice :: Left (Count) | Right; double: :: (Count) -> Count; double: x = x + x; result (Box) = {value: 1}; log result;';
+    const source='Count := Number; Box :: {value: Count}; Choice :: Left (Count) | Right; double: :: (Count) -> Count; double: x = x + x; result (Box) = {value: 1}; double: 1;';
     const parsed=unit(source);
     assert.equal(parsed.tag,'Ok',JSON.stringify(parsed));
     const {context,definitions,signatures,sumMaps}=parsed.value;
@@ -3884,6 +3884,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(context.types.map(t=>t.name),['Box','Choice']);
     assert.deepEqual(definitions.map(d=>d.header.tag==='Some'?d.header.value.name:'<expression>'),['Left:','Right','double:','result','<expression>']);
     assert.deepEqual(definitions.map(d=>d.body.tag),['UnitSynthesized','UnitSynthesized','UnitTokens','UnitTokens','UnitTokens']);
+    assert.deepEqual(definitions[4].body.value.map(t=>t.value),['double',':','1']);
     assert.equal(sumMaps[0].key,'local:Choice');
     assert.deepEqual(definitions[2].header.value.parameters[0].annotation,some(cn));
     assert.deepEqual(definitions[2].header.value.result,some(cn));
