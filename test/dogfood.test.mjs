@@ -4586,6 +4586,49 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(parse(bad,0,input).value.code,'invalid_token_stream');
     assert.equal(parse(env('1'),0,fixture(0,1,numeric('1'))).value.code,'invalid_token_stream');
   }
+  // C4/C6.12o1: validation prefix; type/handler semantics are a later pass.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const starts=(ctx,start=0)=>read(ctx,start,'validationStarts');
+    const parse=(ctx,start,operands)=>read(ctx,{start,operands},'validationPrefix');
+    const operand=(start,next,expression)=>({start,read:{expression,next,operators:[]}});
+    const number={tag:'AstNumeric',value:'1'};
+    for(const source of ['validate','validate (1)','"validate": (1)','other: (1)']) assert.equal(starts(env(source)),false,source);
+    for(const [suffix,longForm] of [['',false],[', then: {n | n}, else: {e | 0}',true],[', other: 2',false],[', then 2',false]]){
+      const ctx=env('validate: (1), as: (Integer)'+suffix);
+      assert.equal(starts(ctx),true);
+      assert.deepEqual(parse(ctx,0,[operand(3,4,number)]),{tag:'Ok',value:{
+        input:{expression:number,next:4,operators:[]},
+        typeSpan:{start:9,limit:10,anchor:ctx.tokens[8]},next:11,longForm
+      }});
+    }
+    const nested=env('before validate: (1), as: (Outer (Inner (Integer)))');
+    assert.equal(starts(nested,1),true);
+    const actual=parse(nested,1,[operand(4,5,number)]);
+    assert.equal(actual.tag,'Ok');
+    assert.equal(actual.value.typeSpan.start,10);
+    assert.deepEqual(nested.tokens.slice(actual.value.typeSpan.start,actual.value.typeSpan.limit).map(t=>t.value),['Outer','(','Inner','(','Integer',')',')']);
+    assert.equal(actual.value.next,nested.tokens.length-1);
+    // Compare the parsed input with a real bootstrap AST for the long form.
+    const source='validate: (1), as: (Integer), then: {n | n}, else: {e | 0}';
+    const legacy=bridge.parseBodies('result = '+source+';');
+    assert.deepEqual(plain(legacy.errors),[]);
+    assert.deepEqual(parse(env(source),0,[operand(3,4,number)]).value.input.expression,plain(legacy.projection.bodies[0].body).value.input);
+    for(const [source,message] of [
+      ['validate: 1','validate requires a parenthesized expression'],
+      ['validate: (1) as: (Integer)','Expected ,'],
+      ['validate: (1), wrong: (Integer)','Expected as branch'],
+      ['validate: (1), as (Integer)','Expected :'],
+      ['validate: (1), as: Integer','Expected ('],
+      ['validate: (1), as: (Integer','Unclosed validation type']
+    ]){
+      const actual=parse(env(source),0,[operand(3,4,number)]);
+      assert.equal(actual.tag,'Err',source);
+      assert.equal(actual.value.message,message,source);
+    }
+    assert.equal(parse(env('1'),0,[]).value.code,'invalid_token_stream');
+    assert.equal(parse(env('validate: (1), as: (Integer)'),0,[operand(3,3,number)]).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

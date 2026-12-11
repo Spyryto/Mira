@@ -1,0 +1,92 @@
+module Compiler / Validation Prefix;
+
+interface
+# Syntax only: the type span excludes both parentheses and shares the
+# original cursor. Type checking must precede consumption of handlers.
+Validation Type Span := {start: Integer, limit: Integer, anchor: Compiler Token};
+Validation Prefix Read := {input: Expression Read, typeSpan: Validation Type Span, next: Integer, longForm: Boolean};
+validation starts: from: ;
+read validation prefix: from: with: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Expression Precedence { checked operand: in: with: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+validation word: word (Text), at: index (Integer), in: env (Type Read Environment) -> Boolean =
+  match: (type token at: index, in: env) {
+    none: {| false},
+    some: {token | ((token ~ kind) == "Word") AND ((token ~ value) == word)}
+  };
+
+validation starts: env (Type Read Environment), from: start (Integer) -> Boolean =
+  (validation word: "validate", at: start, in: env) AND
+  (type symbol at: (type index: start), value: ":", in: env);
+
+validation invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Validation prefix requires validate followed by :", locations: []};
+
+# Scan only parentheses, as in the bootstrap. End never belongs to the span.
+validation type end: env (Type Read Environment), from: index (Integer), depth: depth (Number), opening: opening (Integer) -> Result (Integer, Parser Diagnostic) =
+  match: (type token at: index, in: env) {
+    none: {| Err: (type expression issue: "Unclosed validation type", at: opening, in: env)},
+    some: {token | if ((token ~ kind) == "End")
+      then (Err: (type expression issue: "Unclosed validation type", at: opening, in: env))
+      else (if ((type symbol at: index, value: ")", in: env) AND (depth == 1))
+        then (Ok: index)
+        else (validation type end: env, from: (type index: index),
+          depth: (if (type symbol at: index, value: "(", in: env) then depth + 1
+            else (if (type symbol at: index, value: ")", in: env) then depth - 1 else depth)),
+          opening: opening))}
+  };
+
+validation long form: env (Type Read Environment), from: index (Integer) -> Boolean =
+  (type symbol at: index, value: ",", in: env) AND
+  (validation word: "then", at: (type index: index), in: env) AND
+  (type symbol at: (type index: (type index: index)), value: ":", in: env);
+
+read validation type span: env (Type Read Environment), from: opening (Integer), input: input (Expression Read) -> Result (Validation Prefix Read, Parser Diagnostic) =
+  if ((type symbol at: opening, value: "(", in: env) == false)
+  then (Err: (type expression issue: "Expected (", at: opening, in: env))
+  else (match: (validation type end: env, from: (type index: opening), depth: 1, opening: opening) {
+    err: {issue | Err: issue},
+    ok: {limit | (() >> {|
+      next = type index: limit;
+      anchor = match: (type token at: opening, in: env) {some: {token | token}, none: {| env ~ fallback}};
+      Ok: {input: input, typeSpan: {start: (type index: opening), limit: limit, anchor: anchor}, next: next, longForm: (validation long form: env, from: next)}
+    })}
+  });
+
+read validation as: env (Type Read Environment), input: input (Expression Read) -> Result (Validation Prefix Read, Parser Diagnostic) =
+  () >> {|
+    closing = input ~ next;
+    comma = type index: closing;
+    label = type index: comma;
+    colon = type index: label;
+    if ((type symbol at: closing, value: ")", in: env) == false)
+    then (Err: (type expression issue: "Expected )", at: closing, in: env))
+    else (if ((type symbol at: comma, value: ",", in: env) == false)
+      then (Err: (type expression issue: "Expected ,", at: comma, in: env))
+      else (if ((validation word: "as", at: label, in: env) == false)
+        then (Err: (type expression issue: "Expected as branch", at: label, in: env))
+        else (if ((type symbol at: colon, value: ":", in: env) == false)
+          then (Err: (type expression issue: "Expected :", at: colon, in: env))
+          else (read validation type span: env, from: (type index: colon), input: input))))
+  };
+
+read validation prefix: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Validation Prefix Read, Parser Diagnostic) =
+  if ((validation starts: env, from: start) == false)
+  then (Err: validation invalid)
+  else (() >> {|
+    opening = type index: (type index: start);
+    if ((type symbol at: opening, value: "(", in: env) == false)
+    then (Err: (type expression issue: "validate requires a parenthesized expression", at: opening, in: env))
+    else (match: (checked operand: (type index: opening), in: env, with: reader) {
+      err: {issue | Err: issue},
+      ok: {input | read validation as: env, input: input}
+    })
+  });
