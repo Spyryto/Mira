@@ -3843,7 +3843,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         const d=actual[i], alt=registered.alternatives[i], origin=alt.origin;
         const unary=alt.payload.tag==='Some';
         assert.deepEqual(d,{
-          header:{name:alt.tag+(unary?':':''),origin,parameters:unary?[{name:'payload',origin,annotation:alt.payload}]:[],
+          header:{name:alt.tag+(unary?':':''),origin,parameters:unary?[{name:'payload',origin,annotation:alt.payload,typeOrigin:none}]:[],
             typeParameters:[],result:some(sum),resultOrigin:some(origin),publicSignature:false},
           labels:unary?[alt.tag]:[],
           body:unary?{tag:'AstVariant',value:{sum,tag:alt.tag,payload:{tag:'AstName',value:'payload'}}}:{tag:'AstVariantNullary',value:{sum,tag:alt.tag}},
