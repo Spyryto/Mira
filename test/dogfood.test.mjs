@@ -4851,8 +4851,17 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(actual.tag,'Ok',JSON.stringify(actual));
       const projection=legacy(full), ast=projection.bodies.find(b=>b.name==='result').body;
       const result=actual.value, oldMap=projection.sumMaps.find(m=>m.key===ast.value.result.value.declaration);
-      assert.deepEqual(result.read.expression,{...ast,value:{...ast.value,result:{...ast.value.result,value:{...ast.value.result.value,declaration:key}}}});
-      assert.deepEqual(result.registry,some({...oldMap,key}));
+      // Mira keeps source order; the bootstrap projection sorts map keys.
+      // Compare both orders explicitly, without changing the compiler representation.
+      const sourceOrder=types.find(t=>t.name==='Result').type.value.payloads.map(p=>p.tag);
+      const payloads=result.read.expression.value.result.value.payloads;
+      assert.deepEqual(sourceOrder,['Ok','Err']);
+      assert.deepEqual(payloads.map(p=>p.tag),sourceOrder);
+      assert.deepEqual(result.registry.value.payloads,payloads);
+      const canonicalPayloads=items=>[...items].sort((a,b)=>a.tag<b.tag?-1:a.tag>b.tag?1:0);
+      assert.deepEqual({...result.read.expression,value:{...result.read.expression.value,result:{...result.read.expression.value.result,value:{...result.read.expression.value.result.value,payloads:canonicalPayloads(payloads)}}}},
+        {...ast,value:{...ast.value,result:{...ast.value.result,value:{...ast.value.result.value,declaration:key}}}});
+      assert.deepEqual(some({...result.registry.value,payloads:canonicalPayloads(result.registry.value.payloads)}),some({...oldMap,key}));
       assert.deepEqual(result.handlers,none);
       assert.equal(result.read.next,tokens.length-2);
       assert.deepEqual(result.read.operators.map(s=>s.anchor.value),['+','validate']);
