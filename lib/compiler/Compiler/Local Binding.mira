@@ -1,0 +1,75 @@
+module Compiler / Local Binding;
+
+interface
+# Scope is immutable. The initializer reader receives the original scope;
+# the new name is visible only in the successful returned scope.
+Local Initializer Reader := ({start: Integer, scope: Name Scope}) -> Result (Expression Read, Parser Diagnostic);
+Local Binding Read := {binding: Block Parameter, expression: Compiler Expression, initializer: Expression Read, scope: Name Scope, next: Integer, anchor: Compiler Token};
+read local binding: from: scope: with: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Expression Precedence { Expression Read; };
+import Compiler / Block Parameters { Block Parameter; };
+import Compiler / Name Resolution { Name Scope; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Expression { AstLocal: ; };
+import Compiler / Block Syntax { local assignment: from: ; };
+import Compiler / Block Parameters { read block binding: from: span: ; };
+import Compiler / Variable Spelling { mangle source variable: ; };
+import Compiler / Name Resolution { Global Name; };
+import Compiler / Expression Precedence { checked operand: in: with: ; };
+import Compiler / Type Expression { type index: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+local name taken: generated (Text), in: scope (Name Scope) -> Boolean =
+  (any: (scope ~ locals), satisfies: {name (Text) | (mangle source variable: name) == generated}) OR
+  (any: (scope ~ globals), satisfies: {entry (Global Name) | (mangle source variable: (entry ~ name)) == generated});
+
+# Match bootstrap unshift: the newly declared local precedes older names.
+extend local scope: scope (Name Scope), name: name (Text) -> Name Scope =
+  update: scope, with: {locals: (fold: (scope ~ locals), with: {acc ([Text]), item (Text) | append: item, to: acc}, from: [name])};
+
+finish local binding: binding (Block Parameter), initializer: initializer (Expression Read), scope: scope (Name Scope), in: env (Type Read Environment) -> Result (Local Binding Read, Parser Diagnostic) =
+  () >> {|
+    next = initializer ~ next;
+    if (type symbol at: next, value: "}", in: env)
+    then (Err: (type expression issue: "A block must end with a value expression", at: next, in: env))
+    else (if ((type symbol at: next, value: ";", in: env) == false)
+      then (Err: (type expression issue: (join text: ["Expected ; after local ", binding ~ name], with: ""), at: next, in: env))
+      else (() >> {|
+        following = type index: next;
+        if (type symbol at: following, value: "}", in: env)
+        then (Err: (type expression issue: "A block must end with a value expression", at: following, in: env))
+        else (() >> {|
+          anchor = match: (binding ~ typeOrigin) {none: {| binding ~ origin}, some: {token | token}};
+          Ok: {binding: binding, expression: (AstLocal: {name: binding ~ name, value: initializer ~ expression}),
+            initializer: initializer, scope: (extend local scope: scope, name: (binding ~ name)), next: following, anchor: anchor}
+        })
+      }))
+  };
+
+read local initializer: binding (Block Parameter), env: env (Type Read Environment), from: start (Integer), scope: scope (Name Scope), with: reader (Local Initializer Reader) -> Result (Local Binding Read, Parser Diagnostic) =
+  if ((type symbol at: start, value: ";", in: env) OR (type symbol at: start, value: "}", in: env))
+  then (Err: (type expression issue: (join text: ["Expected value for local ", binding ~ name], with: ""), at: start, in: env))
+  else (match: (checked operand: start, in: env, with: {index (Integer) | {start: index, scope: scope} >> reader}) {
+    err: {issue | Err: issue},
+    ok: {initializer | finish local binding: binding, initializer: initializer, scope: scope, in: env}
+  });
+
+read local binding: env (Type Read Environment), from: start (Integer), scope: scope (Name Scope), with: reader (Local Initializer Reader) -> Result (Local Binding Read, Parser Diagnostic) =
+  match: (local assignment: env, from: start) {
+    none: {| Err: {code: "invalid_token_stream", message: "Local binding requires an assignment header", locations: []}},
+    some: {span | match: (read block binding: env, from: start, span: span) {
+      err: {issue | Err: issue},
+      ok: {binding | if ((binding ~ generated) == "__miraHost")
+        then (Err: (type expression issue: "Reserved local name __miraHost", at: start, in: env))
+        else (if (local name taken: (binding ~ generated), in: scope)
+          then (Err: (type expression issue: (join text: ["Duplicate or shadowed local name ", binding ~ name], with: ""), at: start, in: env))
+          else (read local initializer: binding, env: env, from: (type index: (span ~ next)), scope: scope, with: reader))}
+    }}
+  };

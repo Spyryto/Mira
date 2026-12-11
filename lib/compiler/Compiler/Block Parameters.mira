@@ -6,6 +6,9 @@ interface
 Block Parameter := {name: Text, generated: Text, annotation: Option (Compiler Type), typeOrigin: Option (Compiler Token), origin: Compiler Token, nameTokens: [Compiler Token]};
 Block Parameters Read := {parameters: [Block Parameter], next: Integer};
 read block parameters: from: visible: ;
+# Shared annotated binding header; validation depends on binding kind.
+read block binding: from: span: ;
+import Compiler / Block Syntax { Binding Span; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Type Expression { Type Read Environment; };
@@ -35,6 +38,16 @@ parameter slice: env (Type Read Environment), from: start (Integer), until: limi
     state ~ tokens
   };
 
+read block binding: env (Type Read Environment), from: start (Integer), span: span (Binding Span) -> Result (Block Parameter, Parser Diagnostic) =
+  () >> {|
+    context = update: env, with: {tokens: (parameter slice: env, from: start, until: (span ~ next)), fallback: span ~ origin};
+    match: (read annotated name: context) {
+      err: {issue | Err: issue},
+      ok: {binding | Ok: {name: binding ~ name, generated: (mangle source variable: (binding ~ name)), annotation: binding ~ type,
+        typeOrigin: binding ~ typeOrigin, origin: span ~ origin, nameTokens: (parameter slice: env, from: start, until: (span ~ nameEnd))}}
+    }
+  };
+
 parameter conflict: name (Text), generated: generated (Text), visible: visible ([Text]) -> Option (Text) =
   fold: visible, with: {acc (Option (Text)), outer (Text) | match: acc {
     some: {previous | acc},
@@ -59,12 +72,9 @@ read block parameter items: env (Type Read Environment), from: start (Integer), 
   match: (scan binding span: env, from: start) {
     none: {| Err: (type expression issue: "Expected block parameter", at: start, in: env)},
     some: {span | (() >> {|
-      context = update: env, with: {tokens: (parameter slice: env, from: start, until: (span ~ next)), fallback: span ~ origin};
-      match: (read annotated name: context) {
+      match: (read block binding: env, from: start, span: span) {
         err: {issue | Err: issue},
-        ok: {binding | (() >> {|
-          parameter (Block Parameter) = {name: binding ~ name, generated: (mangle source variable: (binding ~ name)), annotation: binding ~ type,
-            typeOrigin: binding ~ typeOrigin, origin: span ~ origin, nameTokens: (parameter slice: env, from: start, until: (span ~ nameEnd))};
+        ok: {parameter | (() >> {|
           match: (validate block parameter: parameter, previous: previous, visible: visible, at: start, in: env) {
             err: {issue | Err: issue},
             ok: {valid | (() >> {|

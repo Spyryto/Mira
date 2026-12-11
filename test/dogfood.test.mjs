@@ -4418,6 +4418,51 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(params(offset,1).value.next,4);
     assert.equal(params(offset,0).value.code,'invalid_token_stream');
   }
+  // C4/C6.12k: local declarations publish their bindings after the initializer.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const scope=(extra={})=>({locals:[],globals:[],hostValues:[],hostCallables:[],pending:[],...extra});
+    const local=(context,start,visible)=>read(context,{start,scope:visible},'localBinding');
+    const ast=(tag,value)=>({tag,value});
+    const full='result = {| first (Number) = 2; second = first; second};';
+    const ctx=env(full), start=ctx.tokens.findIndex(t=>t.value==='first');
+    const visible=scope({pending:['first','second']});
+    const first=local(ctx,start,visible);
+    assert.equal(first.tag,'Ok',JSON.stringify(first));
+    assert.deepEqual(first.value.scope,{...visible,locals:['first']});
+    assert.deepEqual(first.value.binding.annotation,{tag:'Some',value:{tag:'CtNumber'}});
+    assert.deepEqual(first.value.binding.nameTokens,[ctx.tokens[start]]);
+    assert.deepEqual(first.value.anchor,first.value.binding.typeOrigin.value);
+    const second=local(ctx,first.value.next,first.value.scope);
+    assert.equal(second.tag,'Ok',JSON.stringify(second));
+    assert.deepEqual(second.value.scope,{...visible,locals:['second','first']});
+    assert.deepEqual(second.value.anchor,second.value.binding.origin);
+    assert.deepEqual(second.value.initializer.expression,ast('AstName','first'));
+    const parsed=bridge.parseBodies(full);
+    assert.deepEqual(plain(parsed.errors),[]);
+    assert.deepEqual([first.value.expression,second.value.expression],plain(parsed.projection.bodies[0].body).value.body.value.slice(0,2));
+    assert.deepEqual(visible.locals,[]);
+    const shadowed=scope({locals:['first'],pending:['first','second']});
+    for(const [source,visible,prefix] of [
+      ['{| x = x; x}',scope({pending:['x']}),''],
+      ['{| x = ; x}',scope({pending:['x']}),''],
+      ['{| x = 1}',scope({pending:['x']}),''],
+      ['{| x = 1;}',scope({pending:['x']}),''],
+      ['{| x = 1, x}',scope({pending:['x']}),''],
+      ['{| __miraHost = 1; 2}',scope({pending:['__miraHost']}),''],
+      ['{| x (Unknown) = 1; 2}',scope({pending:['x']}),''],
+      ['{x | x = 1; x}',scope({locals:['x'],pending:['x']}),''],
+      ['{| totalHours = 1; 2}',scope({globals:[{name:'total hours',canonical:'total hours'}],pending:['totalHours']}),'total hours = 2; ']
+    ]){
+      const full=prefix+'result = '+source+';', ctx=env(full);
+      const pipe=ctx.tokens.findIndex(t=>t.value==='|');
+      const errors=plain(bridge.parseBodies(full).errors);
+      assert.equal(errors.length,1,source);
+      assert.deepEqual(local(ctx,pipe+1,visible),{tag:'Err',value:errors[0]},source);
+    }
+    assert.equal(local(env('1'),0,scope()).value.code,'invalid_token_stream');
+    assert.equal(local(ctx,start,shadowed).value.message,'Duplicate or shadowed local name first');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

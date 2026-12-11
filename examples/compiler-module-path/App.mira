@@ -62,6 +62,7 @@ import Compiler / Aggregate Expression { read sequence expression: from: with: ;
 import Compiler / Block Syntax { scan binding span: from: ; block starts: from: ; local assignment: from: ; upcoming local names: from: ; };
 import Compiler / Variable Spelling { mangle source variable: ; };
 import Compiler / Block Parameters { read block parameters: from: visible: ; };
+import Compiler / Local Binding { read local binding: from: scope: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -221,4 +222,19 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   localAssignment: {env (Type Read Environment), start (Integer) | local assignment: env, from: start},
   upcomingLocals: {env (Type Read Environment), start (Integer) | upcoming local names: env, from: start},
   variableSpelling: {name (Text) | mangle source variable: name},
-  blockParameters: {env (Type Read Environment), options ({start: Integer, visible: [Text]}) | read block parameters: env, from: (options ~ start), visible: (options ~ visible)}};
+  blockParameters: {env (Type Read Environment), options ({start: Integer, visible: [Text]}) | read block parameters: env, from: (options ~ start), visible: (options ~ visible)},
+  localBinding: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read local binding: env, from: (options ~ start), scope: (options ~ scope), with: {request ({start: Integer, scope: Name Scope}) |
+    match: (read primary expression: env, with: {start: request ~ start, localPlaceholder: (any: ((request ~ scope) ~ locals), satisfies: {name | name == "_"}), allowPlaceholder: false}) {
+      err: {issue | Err: issue},
+      ok: {primary | match: primary {
+        primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: []}},
+        primaryWord: {| match: (resolve expression name: (request ~ scope), from: (request ~ start), in: env) {
+          err: {issue | Err: issue},
+          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: []}}
+        }},
+        primaryGroup: {| Err: {code: "unsupported_test_operand", message: "Group requires recursive parser", locations: []}},
+        primarySequence: {| Err: {code: "unsupported_test_operand", message: "Sequence requires recursive parser", locations: []}},
+        primaryBrace: {| Err: {code: "unsupported_test_operand", message: "Brace requires recursive parser", locations: []}}
+      }}
+    }
+  }}};
