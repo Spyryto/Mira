@@ -12,7 +12,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Expression { Compiler Expression; AstApply: ; AstFieldGet: ; AstOptionalFieldGet: ; };
 import Compiler / Expression Operators { expression token facts: ; potential callable: ; };
-import Compiler / Expression Precedence { checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; combine operator sites: right: ; };
+import Compiler / Expression Precedence { checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; first child slot; second child slot; third child slot; combine operator sites: right: ; };
 import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type expression issue: at: in: ; };
 import Compiler / Type Name { find declared type: in: ; };
@@ -62,7 +62,7 @@ continue application: left (Expression Read), first: first (Integer), in: env (T
         else (match: (checked operand: (left ~ next), in: env, with: reader) {
           err: {issue | Err: issue},
           ok: {right | continue application: (operator result: (AstApply: {callee: left ~ expression, argument: right ~ expression}),
-            first: first, next: (right ~ next), anchor: token, sites: (combine operator sites: (place expression sites: left, at: 0), right: (place expression sites: right, at: 1)), provenance: (append provenance: (place source sites: (right ~ provenance), at: 1), to: (place source sites: (left ~ provenance), at: 0)), sum maps: (append sum maps: (right ~ sumMaps), to: (left ~ sumMaps))), first: first, in: env, with: reader}
+            first: first, next: (right ~ next), anchor: token, sites: (combine operator sites: (place expression sites: left, at: first child slot), right: (place expression sites: right, at: second child slot)), provenance: (append provenance: (place source sites: (right ~ provenance), at: second child slot), to: (place source sites: (left ~ provenance), at: first child slot)), sum maps: (append sum maps: (right ~ sumMaps), to: (left ~ sumMaps))), first: first, in: env, with: reader}
         }))
       else (Ok: left)}
   };
@@ -159,11 +159,11 @@ continue fields: left (Expression Read), first: first (Integer), in: env (Type R
                 none: {| Err: (type expression issue: "Safe field access requires Option (T) :: Some (T) | None", at: (left ~ next), in: env)},
                 some: {template | if (option template: template)
                   then (continue fields: (operator result: (AstOptionalFieldGet: {record: left ~ expression, key: key ~ key, option: template}),
-                    first: first, next: (key ~ next), anchor: anchor, sites: (place operator sites: (left ~ operators), at: 0), provenance: (place source sites: (left ~ provenance), at: 0), sum maps: (left ~ sumMaps)), first: first, in: env)
+                    first: first, next: (key ~ next), anchor: anchor, sites: (place operator sites: (left ~ operators), at: first child slot), provenance: (place source sites: (left ~ provenance), at: first child slot), sum maps: (left ~ sumMaps)), first: first, in: env)
                   else (Err: (type expression issue: "Safe field access requires Option (T) :: Some (T) | None", at: (left ~ next), in: env))}
               })
               else (continue fields: (operator result: (AstFieldGet: {record: left ~ expression, key: key ~ key}),
-                first: first, next: (key ~ next), anchor: anchor, sites: (place operator sites: (left ~ operators), at: 0), provenance: (place source sites: (left ~ provenance), at: 0), sum maps: (left ~ sumMaps)), first: first, in: env)}
+                first: first, next: (key ~ next), anchor: anchor, sites: (place operator sites: (left ~ operators), at: first child slot), provenance: (place source sites: (left ~ provenance), at: first child slot), sum maps: (left ~ sumMaps)), first: first, in: env)}
           }}
         }
       })

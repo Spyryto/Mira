@@ -14,7 +14,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { AstConditional: ; };
-import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; combine operator sites: right: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; first child slot; second child slot; third child slot; combine operator sites: right: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -75,10 +75,10 @@ finish conditional: env (Type Read Environment), context: context (Conditional C
         err: {issue | Err: issue},
         ok: {no | (() >> {|
           predicate = context ~ predicate;
-          first sites = combine operator sites: (place expression sites: predicate, at: 0), right: (place expression sites: yes, at: 1);
-          sites = fold: (place operator sites: (no ~ operators), at: 2), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: first sites;
+          first sites = combine operator sites: (place expression sites: predicate, at: first child slot), right: (place expression sites: yes, at: second child slot);
+          sites = fold: (place operator sites: (no ~ operators), at: third child slot), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: first sites;
           Ok: (operator result: (AstConditional: {condition: predicate ~ expression, whenTrue: yes ~ expression, whenFalse: no ~ expression}),
-            first: (context ~ first), next: (no ~ next), anchor: (context ~ anchor), sites: sites, provenance: (append provenance: (place source sites: (no ~ provenance), at: 2), to: (append provenance: (place source sites: (yes ~ provenance), at: 1), to: (place source sites: (predicate ~ provenance), at: 0))), sum maps: (append sum maps: (no ~ sumMaps), to: (append sum maps: (yes ~ sumMaps), to: (predicate ~ sumMaps))))
+            first: (context ~ first), next: (no ~ next), anchor: (context ~ anchor), sites: sites, provenance: (append provenance: (place source sites: (no ~ provenance), at: third child slot), to: (append provenance: (place source sites: (yes ~ provenance), at: second child slot), to: (place source sites: (predicate ~ provenance), at: first child slot))), sum maps: (append sum maps: (no ~ sumMaps), to: (append sum maps: (yes ~ sumMaps), to: (predicate ~ sumMaps))))
         })}
       })
     })

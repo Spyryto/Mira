@@ -67,7 +67,8 @@ sequence item: env (Type Read Environment), state: state (Aggregate State), item
             err: {issue | Err: issue},
             ok: {step | (() >> {|
               next items = append: (item ~ expression), to: items;
-              next state = aggregate add sites: state, item: (place expression sites: item, at: (length of: items)), next: (step ~ next);
+              slot (Integer) = length of: items;
+              next state = aggregate add sites: state, item: (place expression sites: item, at: slot), next: (step ~ next);
               if (step ~ closed)
               then (aggregate finish: (AstSequence: next items), state: next state, next: (step ~ next))
               else (sequence item: env, state: next state, items: next items, with: reader)
@@ -90,7 +91,8 @@ record value: env (Type Read Environment), state: state (Aggregate State), items
       err: {issue | Err: issue},
       ok: {step | (() >> {|
         next items = append: {key: key, value: item ~ expression}, to: items;
-        next state = aggregate add sites: state, item: (place expression sites: item, at: (length of: items)), next: (step ~ next);
+        slot (Integer) = length of: items;
+        next state = aggregate add sites: state, item: (place expression sites: item, at: slot), next: (step ~ next);
         if (step ~ closed)
         then (aggregate finish: (AstRecord: next items), state: next state, next: (step ~ next))
         else (record item: env, state: next state, items: next items, with: reader)

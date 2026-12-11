@@ -5023,7 +5023,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(blockOffset.actual.tag,'Ok',JSON.stringify(blockOffset.actual));
     const blockSites=blockOffset.actual.value.operators;
     assert.deepEqual(blockSites.map(s=>s.anchor.value),['+','+','{','[','{']);
-    assert.deepEqual(blockSites.at(-1),{anchor:blockOffset.tokens[2],first:2,next:blockOffset.actual.value.next});
+    assert.deepEqual(blockSites.at(-1),{anchor:blockOffset.tokens[2],first:2,next:blockOffset.actual.value.next,path:[]});
     assert.equal(blockOffset.tokens[blockOffset.actual.value.next].value,';');
     for(const source of [
       '{|}','{| x = 1;}','{| x = x; x}',

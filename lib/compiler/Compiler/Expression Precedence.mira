@@ -18,6 +18,9 @@ combine operator sites: right: ;
 place expression sites: at: ;
 place source sites: at: ;
 place operator sites: at: ;
+first child slot;
+second child slot;
+third child slot;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Type Expression { Type Read Environment; };
@@ -31,6 +34,11 @@ import Compiler / Expression { AstBinary: ; AstApply: ; AstApplyNullary: ; AstCo
 import Compiler / Expression Operators { expression token facts: ; validate pipeline target: arity: at: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
 import Data / Outcome { Ok: ; Err: ; };
+
+# Child indices are Integer, rather than unconstrained Number literals.
+first child slot (Integer) = 0;
+second child slot (Integer) = 1;
+third child slot (Integer) = 2;
 
 precedence invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Expression precedence requires an advancing operand reader", locations: []};
 
@@ -122,7 +130,7 @@ read nullary pipeline: env (Type Read Environment), from: start (Integer), with:
           zero (Integer) = 0;
           match: (validate pipeline target: (callee ~ expression), arity: zero, at: operator) {
             some: {issue | Err: issue},
-            none: {| Ok: (operator result: (AstApplyNullary: (callee ~ expression)), first: start, next: (callee ~ next), anchor: operator, sites: (place operator sites: (callee ~ operators), at: 0), provenance: (place source sites: (callee ~ provenance), at: 0), sum maps: (callee ~ sumMaps))}
+            none: {| Ok: (operator result: (AstApplyNullary: (callee ~ expression)), first: start, next: (callee ~ next), anchor: operator, sites: (place operator sites: (callee ~ operators), at: first child slot), provenance: (place source sites: (callee ~ provenance), at: first child slot), sum maps: (callee ~ sumMaps))}
           }
         })}
       }}
@@ -147,7 +155,7 @@ read negation precedence: env (Type Read Environment), from: start (Integer), wi
     some: {operator | match: (read negation precedence: env, from: (type index: start), with: reader) {
       err: {issue | Err: issue},
       ok: {inner | Ok: (operator result: (AstConditional: {condition: inner ~ expression, whenTrue: (AstBoolean: false), whenFalse: (AstBoolean: true)}),
-        first: start, next: (inner ~ next), anchor: operator, sites: (place operator sites: (inner ~ operators), at: 0), provenance: (place source sites: (inner ~ provenance), at: 0), sum maps: (inner ~ sumMaps))}
+        first: start, next: (inner ~ next), anchor: operator, sites: (place operator sites: (inner ~ operators), at: first child slot), provenance: (place source sites: (inner ~ provenance), at: first child slot), sum maps: (inner ~ sumMaps))}
     }}
   })
   else (read binary precedence: env, from: start, with: reader);
