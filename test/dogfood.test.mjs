@@ -968,7 +968,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
-    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment','sumConstructors','operatorFacts','operatorValue','potentialCallable'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment','sumConstructors','operatorFacts','operatorValue','potentialCallable','variableSpelling'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
     assert.ifError(native.error);
@@ -4386,6 +4386,37 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const body=plain(parsed.projection.bodies[0].body);
       assert.equal(block(env(source)),body.tag==='AstBlock',source);
     }
+  }
+  // C4/C6.12j: portable source spellings and annotated block parameters.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const spell=name=>read(name,0,'variableSpelling');
+    for(const [name,generated] of [['total hours','totalHours'],['totalHours','totalHours'],['_','_'],['a _b','a_b'],['a Z','aZ'],['class','__miraEsc_class'],['GLOBALS','__miraEsc_GLOBALS'],['__miraHost','__miraHost'],['__MIRAthing','__miraEsc___MIRAthing'],['__miraEsc_Error','__miraEsc___miraEsc_Error'],['Error','__miraEsc_Error']]) assert.equal(spell(name),generated,name);
+    const params=(ctx,start=0,visible=[])=>read(ctx,{start,visible},'blockParameters');
+    const empty=env('{| 1}');
+    assert.deepEqual(params(empty),{tag:'Ok',value:{parameters:[],next:2}});
+    const ctx=env('{total hours (Number), rate (Text), _ | 1}');
+    const actual=params(ctx);
+    assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+    assert.deepEqual(actual.value.parameters.map(p=>[p.name,p.generated,p.annotation]),[['total hours','totalHours',{tag:'Some',value:{tag:'CtNumber'}}],['rate','rate',{tag:'Some',value:{tag:'CtText'}}],['_','_',{tag:'None'}]]);
+    assert.deepEqual(actual.value.parameters[0].nameTokens,ctx.tokens.slice(1,3));
+    assert.deepEqual(actual.value.parameters[0].origin,ctx.tokens[1]);
+    assert.equal(actual.value.next,ctx.tokens.findIndex(t=>t.value==='|')+1);
+    const shadow=env('{total hours | total hours}');
+    assert.equal(params(shadow,0,['total hours']).tag,'Ok');
+    for(const [source,visible] of [
+      ['{x, x | 1}',[]],['{total hours, totalHours | 1}',[]],['{__miraHost | 1}',[]],['{x (Unknown) | 1}',[]],
+      ['{totalHours | 1}',['total hours']]
+    ]){
+      const prefix=visible.length?'total hours = 2; ':'';
+      const full=prefix+'result = '+source+';', context=env(full), start=context.tokens.findIndex(t=>t.value==='{');
+      const legacy=plain(bridge.parseBodies(full).errors);
+      assert.equal(legacy.length,1,source);
+      assert.deepEqual(params(context,start,visible),{tag:'Err',value:legacy[0]},source);
+    }
+    const offset=env('before {x | x}');
+    assert.equal(params(offset,1).value.next,4);
+    assert.equal(params(offset,0).value.code,'invalid_token_stream');
   }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});

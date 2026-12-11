@@ -1,0 +1,93 @@
+module Compiler / Block Parameters;
+
+interface
+# Scope contains visible source spellings, not canonical module identities.
+# The opening brace is at start; next is immediately after the pipe.
+Block Parameter := {name: Text, generated: Text, annotation: Option (Compiler Type), typeOrigin: Option (Compiler Token), origin: Compiler Token, nameTokens: [Compiler Token]};
+Block Parameters Read := {parameters: [Block Parameter], next: Integer};
+read block parameters: from: visible: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Option; Result; };
+
+implementation
+import Compiler / Block Syntax { scan binding span: from: ; };
+import Compiler / Public Signature { read annotated name: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Compiler / Variable Spelling { mangle source variable: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+Parameter Slice := {position: Integer, tokens: [Compiler Token]};
+
+parameter slice: env (Type Read Environment), from: start (Integer), until: limit (Integer) -> [Compiler Token] =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: (env ~ tokens), with: {acc (Parameter Slice), token (Compiler Token) |
+      position = acc ~ position;
+      next = type index: position;
+      if ((position >= start) AND (position < limit))
+      then {position: next, tokens: (append: token, to: (acc ~ tokens))}
+      else (update: acc, with: {position: next})
+    }, from: {position: zero, tokens: []};
+    state ~ tokens
+  };
+
+parameter conflict: name (Text), generated: generated (Text), visible: visible ([Text]) -> Option (Text) =
+  fold: visible, with: {acc (Option (Text)), outer (Text) | match: acc {
+    some: {previous | acc},
+    none: {| if ((outer != name) AND ((mangle source variable: outer) == generated)) then (Some: outer) else None}
+  }}, from: None;
+
+validate block parameter: parameter (Block Parameter), previous: previous ([Block Parameter]), visible: visible ([Text]), at: start (Integer), in: env (Type Read Environment) -> Result (Block Parameter, Parser Diagnostic) =
+  () >> {|
+    name = parameter ~ name;
+    generated = parameter ~ generated;
+    if (generated == "__miraHost")
+    then (Err: (type expression issue: "Reserved block parameter __miraHost", at: start, in: env))
+    else (if (any: previous, satisfies: {entry (Block Parameter) | ((entry ~ name) == name) OR ((entry ~ generated) == generated)})
+      then (Err: (type expression issue: (join text: ["Duplicate or conflicting block parameter ", name], with: ""), at: start, in: env))
+      else (match: (parameter conflict: name, generated: generated, visible: visible) {
+        none: {| Ok: parameter},
+        some: {outer | Err: (type expression issue: (join text: ["Generated-name collision for block parameter ", name, " with visible name ", outer], with: ""), at: start, in: env)}
+      }))
+  };
+
+read block parameter items: env (Type Read Environment), from: start (Integer), previous: previous ([Block Parameter]), visible: visible ([Text]) -> Result (Block Parameters Read, Parser Diagnostic) =
+  match: (scan binding span: env, from: start) {
+    none: {| Err: (type expression issue: "Expected block parameter", at: start, in: env)},
+    some: {span | (() >> {|
+      context = update: env, with: {tokens: (parameter slice: env, from: start, until: (span ~ next)), fallback: span ~ origin};
+      match: (read annotated name: context) {
+        err: {issue | Err: issue},
+        ok: {binding | (() >> {|
+          parameter (Block Parameter) = {name: binding ~ name, generated: (mangle source variable: (binding ~ name)), annotation: binding ~ type,
+            typeOrigin: binding ~ typeOrigin, origin: span ~ origin, nameTokens: (parameter slice: env, from: start, until: (span ~ nameEnd))};
+          match: (validate block parameter: parameter, previous: previous, visible: visible, at: start, in: env) {
+            err: {issue | Err: issue},
+            ok: {valid | (() >> {|
+              items = append: valid, to: previous;
+              next = span ~ next;
+              if (type symbol at: next, value: ",", in: env)
+              then (read block parameter items: env, from: (type index: next), previous: items, visible: visible)
+              else (if (type symbol at: next, value: "|", in: env)
+                then (Ok: {parameters: items, next: (type index: next)})
+                else (Err: (type expression issue: "Expected |", at: next, in: env)))
+            })}
+          }
+        })}
+      }
+    })}
+  };
+
+read block parameters: env (Type Read Environment), from: start (Integer), visible: visible ([Text]) -> Result (Block Parameters Read, Parser Diagnostic) =
+  if ((type symbol at: start, value: "{", in: env) == false)
+  then (Err: {code: "invalid_token_stream", message: "Block parameters require an opening brace", locations: []})
+  else (() >> {|
+    next = type index: start;
+    if (type symbol at: next, value: "|", in: env)
+    then (Ok: {parameters: [], next: (type index: next)})
+    else (read block parameter items: env, from: next, previous: [], visible: visible)
+  });

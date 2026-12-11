@@ -60,6 +60,8 @@ import Compiler / Selector Resolution { Selector Candidate; Selector Match; matc
 import Compiler / Selector Application { Selector Target; read selector application: target: with: ; };
 import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
 import Compiler / Block Syntax { scan binding span: from: ; block starts: from: ; local assignment: from: ; upcoming local names: from: ; };
+import Compiler / Variable Spelling { mangle source variable: ; };
+import Compiler / Block Parameters { read block parameters: from: visible: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -217,4 +219,6 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   bindingSpan: {env (Type Read Environment), start (Integer) | scan binding span: env, from: start},
   blockStarts: {env (Type Read Environment), start (Integer) | block starts: env, from: start},
   localAssignment: {env (Type Read Environment), start (Integer) | local assignment: env, from: start},
-  upcomingLocals: {env (Type Read Environment), start (Integer) | upcoming local names: env, from: start}};
+  upcomingLocals: {env (Type Read Environment), start (Integer) | upcoming local names: env, from: start},
+  variableSpelling: {name (Text) | mangle source variable: name},
+  blockParameters: {env (Type Read Environment), options ({start: Integer, visible: [Text]}) | read block parameters: env, from: (options ~ start), visible: (options ~ visible)}};

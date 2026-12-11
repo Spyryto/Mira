@@ -19,7 +19,8 @@ import Compiler / Signature Application { Signature Parameter; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Type Header { split selector parts: ; };
 import Compiler / Type Expression { Type Read Environment; type token at: in: ; type index: ; };
-import Services / Text { ascii span: in: ; code points: ; starts with: in: ; };
+import Services / Text { ascii span: in: ; code points: ; };
+import Compiler / Variable Spelling { protected variable spelling: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
 Extern Slice := {position: Integer, entries: [Compiler Token]};
@@ -44,18 +45,14 @@ extern signature valid: header (Signature Implementation) -> Boolean =
   ((length of: (header ~ parameters)) > 0) AND ((length of: (header ~ typeParameters)) == 0) AND
   (extern annotated: (header ~ result)) AND (all: (header ~ parameters), satisfy: {p (Signature Parameter) | extern annotated: (p ~ annotation)});
 
-# Portable variable-name subset of Mangle.name (not selector protection).
-# Keep in sync with bootstrap until the mangler is migrated.
-extern protected names ([Text]) = ["await","break","case","catch","class","const","continue","debugger","default","delete","do","else","enum","export","extends","false","finally","for","function","if","implements","import","in","instanceof","interface","let","new","null","package","private","protected","public","return","static","super","switch","this","throw","true","try","typeof","var","void","while","with","yield","eval","arguments","Array","Object","Error","EvalError","RangeError","ReferenceError","SyntaxError","TypeError","URIError","AggregateError","JSON","Math","Number","String","Boolean","Symbol","BigInt","Function","Date","RegExp","Map","Set","WeakMap","WeakSet","Promise","Proxy","Reflect","ArrayBuffer","DataView","globalThis","undefined","NaN","Infinity","console","this","GLOBALS","_SERVER","_GET","_POST","_FILES","_COOKIE","_SESSION","_REQUEST","_ENV","__miraHost"];
-extern protected prefixes ([Text]) = ["__mira","__Mira","__mIra","__MIra","__miRa","__MiRa","__mIRa","__MIRa","__mirA","__MirA","__mIrA","__MIrA","__miRA","__MiRA","__mIRA","__MIRA"];
+# Extern parameters must already have portable, unescaped spellings.
 extern first alphabet (Text) = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_";
 extern all alphabet (Text) = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789";
 
 extern safe name: name (Text) -> Boolean =
   ((ascii span: name, in: extern first alphabet) > 0) AND
   ((ascii span: name, in: extern all alphabet) == (code points: name)) AND
-  ((any: extern protected names, satisfies: {item | item == name}) == false) AND
-  ((any: extern protected prefixes, satisfies: {prefix | starts with: prefix, in: name}) == false);
+  ((protected variable spelling: name) == false);
 
 extern parameters valid: parameters ([Signature Parameter]) -> Boolean =
   () >> {|
