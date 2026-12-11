@@ -1,0 +1,105 @@
+module Compiler / Name Resolution;
+
+interface
+# Scope is supplied by the consumer after collecting visible declarations.
+# Canonical global identity is distinct from its source spelling.
+Global Name := {name: Text, canonical: Text};
+Name Scope := {locals: [Text], globals: [Global Name], hostValues: [Text], hostCallables: [Text], pending: [Text]};
+Name Reference :: LocalReference | GlobalReference | HostReference;
+Resolved Name := {name: Text, expression: Compiler Expression, reference: Name Reference, next: Integer, anchor: Compiler Token};
+# Match whole Word tokens, never substrings or Text tokens.
+match name words: from: in: ;
+resolve expression name: from: in: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Expression { AstName: ; AstHostRef: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type expression issue: at: in: ; };
+import Services / Text { join text: with: ; starts with: in: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+# Compare the next whole word against the candidate's exact spelling.
+# The lexer has already normalized whitespace between source tokens.
+continue name words: name (Text), from: start (Integer), prefix: prefix (Text), in: env (Type Read Environment) -> Option (Integer) =
+  match: (type token at: start, in: env) {
+    none: {| None},
+    some: {token | if ((token ~ kind) != "Word")
+      then None
+      else (() >> {|
+        combined = if (prefix == "") then (token ~ value) else (join text: [prefix, token ~ value], with: " ");
+        if (combined == name)
+        then (Some: (type index: start))
+        else (if (starts with: (join text: [combined, " "], with: ""), in: name)
+          then (continue name words: name, from: (type index: start), prefix: combined, in: env)
+          else None)
+      })}
+  };
+
+match name words: name (Text), from: start (Integer), in: env (Type Read Environment) -> Option (Integer) =
+  if ((start < 0) OR (name == "")) then None
+  else (continue name words: name, from: start, prefix: "", in: env);
+
+Name Candidate := {name: Text, canonical: Text, reference: Name Reference};
+Matched Name := {candidate: Name Candidate, next: Integer};
+
+# Longest token match wins across *all* scopes. Scope priority breaks
+# identical spelling ties: locals, globals, host values, host callables.
+prefer name: candidate (Name Candidate), current: current (Option (Matched Name)), from: start (Integer), in: env (Type Read Environment) -> Option (Matched Name) =
+  match: (match name words: (candidate ~ name), from: start, in: env) {
+    none: {| current},
+    some: {next | match: current {
+      none: {| Some: {candidate: candidate, next: next}},
+      some: {best | if (next > (best ~ next)) then (Some: {candidate: candidate, next: next}) else current}
+    }}
+  };
+
+scope candidates: scope (Name Scope) -> [Name Candidate] =
+  () >> {|
+    locals = collect: (scope ~ locals), with: {name (Text) | {name: name, canonical: name, reference: LocalReference}};
+    globals = fold: (scope ~ globals), with: {acc ([Name Candidate]), entry (Global Name) |
+      append: {name: entry ~ name, canonical: entry ~ canonical, reference: GlobalReference}, to: acc}, from: locals;
+    hosts = fold: (scope ~ hostValues), with: {acc ([Name Candidate]), name (Text) |
+      append: {name: name, canonical: name, reference: HostReference}, to: acc}, from: globals;
+    fold: (scope ~ hostCallables), with: {acc ([Name Candidate]), name (Text) |
+      append: {name: name, canonical: name, reference: HostReference}, to: acc}, from: hosts
+  };
+
+pending name: scope (Name Scope), from: start (Integer), in: env (Type Read Environment) -> Option (Text) =
+  fold: (scope ~ pending), with: {acc (Option (Text)), name (Text) |
+    match: acc {
+      some: {found | acc},
+      none: {| match: (match name words: name, from: start, in: env) {some: {next | Some: name}, none: {| None}}}
+    }
+  }, from: None;
+
+resolved expression: candidate (Name Candidate) -> Compiler Expression =
+  match: (candidate ~ reference) {
+    localReference: {| AstName: (candidate ~ name)},
+    globalReference: {| AstName: (candidate ~ canonical)},
+    hostReference: {| AstHostRef: (candidate ~ name)}
+  };
+
+# A valid scope excludes global/host name conflicts, as Symbols does.
+# Pending locals are consulted only when no visible name matches.
+resolve expression name: scope (Name Scope), from: start (Integer), in: env (Type Read Environment) -> Result (Resolved Name, Parser Diagnostic) =
+  match: (type token at: start, in: env) {
+    none: {| Err: {code: "invalid_token_stream", message: "Name resolution requires a valid start index", locations: []}},
+    some: {anchor | (() >> {|
+      best = fold: (scope candidates: scope), with: {acc (Option (Matched Name)), candidate (Name Candidate) |
+        prefer name: candidate, current: acc, from: start, in: env}, from: None;
+      match: best {
+        some: {found | (() >> {|
+          candidate = found ~ candidate;
+          Ok: {name: candidate ~ name, expression: (resolved expression: candidate), reference: candidate ~ reference, next: found ~ next, anchor: anchor}
+        })},
+        none: {| match: (pending name: scope, from: start, in: env) {
+          some: {name | Err: (type expression issue: (join text: ["Local value '", name, "' used before its declaration"], with: ""), at: start, in: env)},
+          none: {| Err: (type expression issue: "Unknown identifier or incomplete selector; register host names explicitly", at: start, in: env)}
+        }}
+      }
+    })}
+  };

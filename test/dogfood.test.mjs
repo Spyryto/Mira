@@ -4156,6 +4156,52 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const noAdvance=env('1');
     assert.equal(readFields(noAdvance,[operand(0,0,number('1'))]).value.code,'invalid_token_stream');
   }
+  // C4/C6.12e: longest word match, lexical shadowing and canonical references.
+  {
+    const env=source=>{const tokens=tokensOf(source);return {tokens,fallback:tokens[0],types:[],aliases:[]};};
+    const empty={locals:[],globals:[],hostValues:[],hostCallables:[],pending:[]};
+    const match=(context,name,start=0)=>read(context,{name,start},'matchedName');
+    const resolve=(context,scope,start=0)=>read(context,{scope,start},'resolvedName');
+    const name=value=>({tag:'AstName',value}), host=value=>({tag:'AstHostRef',value});
+    const none={tag:'None'}, some=value=>({tag:'Some',value});
+    const ok=(context,spelling,expression,reference,next,start=0)=>({tag:'Ok',value:{name:spelling,expression,reference:{tag:reference},next,anchor:context.tokens[start]}});
+    const context=env('before total   hours + 1');
+    assert.deepEqual(match(context,'total hours',1),some(3));
+    assert.deepEqual(match(context,'total',1),some(2));
+    for(const spelling of ['total hour','total hours extra','total  hours','total hours +','']) assert.deepEqual(match(context,spelling,1),none,spelling);
+    assert.deepEqual(match(env('"total" hours'),'total hours'),none);
+    assert.deepEqual(match(context,'total',-1),none);
+    const scope={...empty,locals:['total'],globals:[{name:'total hours',canonical:'Billing / total hours'}],hostValues:['total']};
+    assert.deepEqual(resolve(context,scope,1),ok(context,'total hours',name('Billing / total hours'),'GlobalReference',3,1));
+    const exact=env('total hours');
+    const shadow={...scope,locals:['total hours','total']};
+    assert.deepEqual(resolve(exact,shadow),ok(exact,'total hours',name('total hours'),'LocalReference',2));
+    const external=env('external value');
+    assert.deepEqual(resolve(external,{...empty,hostValues:['external value']}),ok(external,'external value',host('external value'),'HostReference',2));
+    const probe=env('probe 2.50');
+    assert.deepEqual(resolve(probe,{...empty,hostCallables:['probe']}),ok(probe,'probe',host('probe'),'HostReference',1));
+    const legacy=(source,names={values:[],callables:[],selectors:[]})=>{
+      const parsed=bridge.parseBodies(source,names);
+      assert.deepEqual(plain(parsed.errors),[],source);
+      return plain(parsed.projection.bodies.at(-1).body);
+    };
+    assert.deepEqual(resolve(exact,{...empty,globals:[{name:'total hours',canonical:'total hours'}]}).value.expression,legacy('total hours = 2; result = total hours;'));
+    assert.deepEqual(resolve(exact,{...empty,locals:['total hours']}).value.expression,legacy('result = {total hours | total hours};').value.body);
+    assert.deepEqual(resolve(external,{...empty,hostValues:['external value']}).value.expression,legacy('result = external value;',{values:['external value'],callables:[],selectors:[]}));
+    const longest=env('total hours');
+    assert.deepEqual(resolve(longest,{...empty,locals:['total'],globals:[{name:'total hours',canonical:'total hours'}]}).value.expression,legacy('total hours = 1; result = {total | total hours};').value.body);
+    const forwardSource='result = {| future value; future value = 2; future value};';
+    const forward=env(forwardSource), start=forward.tokens.findIndex(t=>t.value==='future');
+    const forwardErrors=plain(bridge.parseBodies(forwardSource).errors);
+    assert.equal(forwardErrors.length,1,forwardSource);
+    assert.deepEqual(resolve(forward,{...empty,pending:['future value']},start),{tag:'Err',value:forwardErrors[0]});
+    const pending=env('future value');
+    assert.deepEqual(resolve(pending,{...empty,pending:['future value'],globals:[{name:'future',canonical:'future'}]}),ok(pending,'future',name('future'),'GlobalReference',1));
+    const unknown=env('result = missing;');
+    assert.deepEqual(resolve(unknown,empty,2),{tag:'Err',value:plain(bridge.parseBodies('result = missing;').errors)[0]});
+    assert.equal(resolve(context,empty,-1).value.code,'invalid_token_stream');
+    assert.equal(resolve(context,empty,99).value.code,'invalid_token_stream');
+  }
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});
