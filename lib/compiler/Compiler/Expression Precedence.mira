@@ -80,7 +80,6 @@ combine binary expression: left (Expression Read), right: right (Expression Read
     maps = append sum maps: (right ~ sumMaps), to: (left ~ sumMaps);
     if ((operator ~ value) == ">>")
     then (() >> {|
-      one (Integer) = 1;
       match: (validate pipeline target: (right ~ expression), arity: one, at: operator) {
         some: {issue | Err: issue},
         none: {| Ok: (operator result: (AstApply: {callee: right ~ expression, argument: left ~ expression}), first: first, next: (right ~ next), anchor: operator, sites: sites, provenance: provenance, sum maps: maps)}
