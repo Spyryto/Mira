@@ -4533,13 +4533,18 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     for(const source of ['if','if value','other (true)','"if" (true)']) assert.equal(starts(env(source)),false,source);
     assert.equal(starts(env('before if (true)'),1),true);
     for(const source of ['if: true','if (true) 1 else 2','if (true) then else 2','if (true) then 1','if (true) then 1 else']){
-      const full='result = '+source+';', ctx=env(full), tokens=ctx.tokens;
+      const full='result = '+source+';';
+      // ExpressionParser receives definition.bodyTokens, without the
+      // declaration terminator, and appends an End at the last token's start.
+      const body=tokensOf(full).slice(2,-2), last=body.at(-1);
+      const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
+      const ctx={tokens,fallback:tokens[0],types:[],aliases:[]};
       const predicate=tokens.findIndex(t=>t.value==='true'), then=tokens.findIndex(t=>t.value==='then');
       const one=tokens.findIndex(t=>t.value==='1');
       const errors=plain(bridge.parseBodies(full).errors);
       assert.equal(errors.length,1,source);
       const branches=then>=0&&one>=0?[branch(then+1,one+1,number('1'))]:[];
-      assert.deepEqual(parse(ctx,2,[operand(predicate,predicate+1,boolean(true))],branches),{tag:'Err',value:errors[0]},source);
+      assert.deepEqual(parse(ctx,0,[operand(predicate,predicate+1,boolean(true))],branches),{tag:'Err',value:errors[0]},source);
     }
     const ctx=env('if (true) then 1 else 2');
     const bad=branch(5,6,number('1'));bad.read.next=5;
