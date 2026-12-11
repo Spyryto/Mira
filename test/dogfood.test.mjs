@@ -5394,11 +5394,12 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   // projection, not to handcrafted AST or reader fixtures.
   {
     const prefix='Result (T, E) :: Ok (T) | Err (E); add: x, and: y = x + y; take: x = x; global value = 2; ';
-    const scope={locals:[],globals:[{name:'global value',canonical:'global value'}],hostValues:[],hostCallables:[],pending:[]};
+    const hostNames={values:['external value'],callables:['probe'],selectors:['emit:with:']};
+    const scope={locals:[],globals:[{name:'global value',canonical:'global value'}],hostValues:hostNames.values,hostCallables:hostNames.callables,pending:[]};
     const selectors=[['add','and'],['take']].map(labels=>{
       const selector=labels.join(':')+':';
       return {candidate:{selector,labels},target:{canonical:selector,host:false}};
-    });
+    }).concat([{candidate:{selector:'emit:with:',labels:['emit','with']},target:{canonical:'emit:with:',host:true}}]);
     const types=[{name:'Result',type:{tag:'CtSum',value:{name:'Result',declaration:'template:Result',
       arguments:[{tag:'CtVariable',value:-1},{tag:'CtVariable',value:-2}],nullary:[],
       payloads:[{tag:'Err',type:{tag:'CtVariable',value:-2}},{tag:'Ok',type:{tag:'CtVariable',value:-1}}]}}}];
@@ -5413,7 +5414,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const tokens=[...body,{kind:'End',value:'',line:last.line,column:last.column,endLine:last.line,endColumn:last.column}];
       const actual=read({tokens,fallback:tokens[0],types,aliases:[]},
         {start:0,scope,allowPlaceholder:false,operatorArgument:false,selectors,keyPrefix:'differential'},'expressionParser');
-      return {full,tokens,actual,bootstrap:plain(bridge.parseBodies(full))};
+      return {full,tokens,actual,bootstrap:plain(bridge.parseBodies(full,hostNames))};
     };
     // Only keys belonging to concrete short validation nodes are normalized.
     // The independently parsed bootstrap also contains the Result template.
@@ -5437,6 +5438,43 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       });
       return {ast,registry};
     };
+    // C4/C6.13g2: the old projection stores a distinct extent only
+    // when rememberRange differs from the anchor. Handler roots use
+    // remember instead. Mira deliberately retains their full token range.
+    const expectedExtent=(tokens,site)=>{
+      const first=tokens[site.first],last=tokens[site.next-1],a=site.anchor;
+      assert.ok(first&&last&&site.first<site.next,JSON.stringify(site));
+      const range={line:first.line,column:first.column,endLine:last.endLine,endColumn:last.endColumn};
+      return JSON.stringify(range)===JSON.stringify(anchor(a))?[]:[range];
+    };
+    const handlerRoots=(root,path=[],out=new Set())=>{
+      const v=root.value;
+      let children=[];
+      switch(root.tag){
+        case 'AstMatch':
+          children=[v.input,...v.alternatives.map(a=>a.handler)];
+          for(let i=1;i<children.length;i++)out.add(keyOf([...path,i]));
+          break;
+        case 'AstValidate':
+          children=[v.input,v.success,v.failure];
+          out.add(keyOf([...path,1]));out.add(keyOf([...path,2]));
+          break;
+        case 'AstValidateResult': children=[v.input];break;
+        case 'AstBinary':case 'AstOperatorSection':children=[v.left,v.right];break;
+        case 'AstApply':children=[v.callee,v.argument];break;
+        case 'AstBlock':children=[v.body];break;
+        case 'AstLocal':children=[v.value];break;
+        case 'AstSequence':case 'AstSteps':children=v;break;
+        case 'AstRecord':children=v.map(f=>f.value);break;
+        case 'AstCall':case 'AstSection':case 'AstHostCall':case 'AstHostSection':children=v.arguments;break;
+        case 'AstConditional':children=[v.condition,v.whenTrue,v.whenFalse];break;
+        case 'AstApplyNullary':children=[v];break;
+        case 'AstFieldGet':case 'AstOptionalFieldGet':children=[v.record];break;
+        case 'AstVariant':children=[v.payload];break;
+      }
+      children.forEach((child,i)=>handlerRoots(child,[...path,i],out));
+      return out;
+    };
     const positives=[
       '1 + 2 * 3',
       'NOT true AND false OR true',
@@ -5458,7 +5496,24 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       'validate: (1), as: (Integer), then: {n (Integer) | n}, else: {e (Text) | 0}',
       '[validate: (1), as: (Integer), validate: (2), as: (Number)]',
       'take: (validate: (validate: (1), as: (Integer)), as: (Number))',
-      '{| saved = validate: (1), as: (Integer); if (true) then saved else (validate: (2), as: (Integer))}'
+      '{| saved = validate: (1), as: (Integer); if (true) then saved else (validate: (2), as: (Integer))}',
+      // New g2 cases: source extent, repeated spellings, synthetic nodes,
+      // omitted label punctuation and host references.
+      'field "hours"',
+      '(+)',
+      '(NOT)',
+      'take: (+)',
+      'take: (NOT)',
+      'add 2 and 3',
+      'add: (_), and: _',
+      '{_ | add: _, and: (_ + 2)}',
+      '[[7,7],\n # repeated\n [7,7]]',
+      '{x (Number) |\n saved (Number) = x;\n saved + x;}',
+      'take: (match: 1 {some: {x | x + 1}, none: {| 0}})',
+      'probe external value',
+      'emit: external value, with: (probe 2)',
+      'emit: _, with: (2 + 3)',
+      '{external value | emit: external value, with: (probe 2)}'
     ];
     for(const source of positives){
       const {tokens,actual,bootstrap}=readBody(source);
@@ -5475,6 +5530,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       same(left.registry,right.registry,source,'sum maps');
       same(item.sumMaps.length,left.registry.length,source,'no orphan sum maps');
       const origins=new Map(projection.origins.filter(o=>o.bodyIndex===bodyIndex).map(o=>[keyOf(o.path),o]));
+      const handlerPaths=handlerRoots(reference);
       const oldSites=projection.bindingSites.filter(s=>s.bodyIndex===bodyIndex);
       const oldIds=new Set(oldSites.map(s=>s.bindingId));
       const oldBindings=projection.bindings.filter(b=>oldIds.has(b.id));
@@ -5495,6 +5551,12 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           const site=oldSites.find(o=>o.bindingId===binding.id);
           same(s.path,site.path,source,'binding declaration path');
           same(site.kind,s.role==='parameterDeclaration'?'BlockParameter':'Local',source,'binding kind');
+          if(s.role==='localDeclaration'){
+            const origin=origins.get(keyOf(s.path));
+            const typeOrigin=s.binding.value.typeOrigin;
+            same(origin.anchor,[anchor(typeOrigin.tag==='Some'?typeOrigin.value:s.anchor)],source,'local declaration diagnostic anchor');
+            same(origin.extent,[],source,'bootstrap local declaration extent');
+          }
         }else{
           const origin=origins.get(keyOf(s.path));
           assert.ok(origin,source+' missing reference origin');
@@ -5515,19 +5577,46 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         .map(([path,types])=>({path:JSON.parse(path),types}));
       same(ordered(annotations),ordered(projection.expressionAnnotations.filter(a=>a.bodyIndex===bodyIndex)
         .map(({path,types})=>({path,types}))),source,'written annotations');
-      // The bootstrap omits synthetic holes and uses different extent policy.
-      // Compare real anchors and labels, not guessed extents or fabricated origins.
+      // Compare range policy explicitly, including the deliberate exceptions.
+      const covered=new Set();
       for(const s of item.provenance){
-        if(!['atom','localReference','globalReference','selector'].includes(s.role))continue;
-        const origin=origins.get(keyOf(s.path));
+        assert.ok(s.first>=0&&s.first<s.next&&s.next<=item.next,source);
+        assert.ok(tokens.slice(s.first,s.next).some(t=>JSON.stringify(t)===JSON.stringify(s.anchor)),source);
+        if(s.role==='parameterDeclaration')continue;
+        const path=keyOf(s.path),origin=origins.get(path);
         assert.ok(origin,source+' missing origin '+JSON.stringify(s));
+        if(s.role==='placeholder'){
+          // A complete explicit hole has no bootstrap anchor; a field
+          // section instead preserves the field operator at the same path.
+          same(s.anchor.value,'_',source,'explicit hole token');
+          if(!item.operators.some(op=>keyOf(op.path)===path)){
+            same(origin.anchor,[],source,'bootstrap hole anchor');
+            same(origin.extent,[],source,'bootstrap hole extent');
+          }
+          same(s.binding,{tag:'None'},source,'hole is not a lexical binding');
+          continue;
+        }
+        covered.add(path);
+        if(s.role==='localDeclaration')continue;
         same(origin.anchor,[anchor(s.anchor)],source,'source anchor');
-        if(s.role==='selector')same(origin.selectorLabels,s.labels.map(anchor),source,'selector labels');
+        same(origin.extent,s.role==='operatorValue'?[]:expectedExtent(tokens,s),source,'source extent');
+        if(s.role==='selector'||s.role==='hostSelector')same(origin.selectorLabels,s.labels.map(anchor),source,'selector labels');
       }
       for(const s of item.operators){
-        const origin=origins.get(keyOf(s.path));
+        const path=keyOf(s.path),origin=origins.get(path);
         assert.ok(origin,source+' missing operator origin');
+        covered.add(path);
         same(origin.anchor,[anchor(s.anchor)],source,'operator anchor');
+        same(origin.extent,handlerPaths.has(path)?[]:expectedExtent(tokens,s),source,'operator extent');
+      }
+      // Reverse coverage: every explicitly anchored bootstrap node must
+      // have a real Mira source/operator site, not just the other way round.
+      for(const [path,origin] of origins){
+        if(origin.anchor.length)assert.ok(covered.has(path),source+' unrepresented origin '+path);
+        else {
+          same(origin.extent,[],source,'unanchored extent');
+          assert.ok(!covered.has(path),source+' fabricated anchor '+path);
+        }
       }
       const globals=item.provenance.filter(s=>s.role==='globalReference').map(s=>({
         name:tokens.slice(s.first,s.next).map(t=>t.value).join(' '),tokens:tokens.slice(s.first,s.next).map(anchor)}));
@@ -5538,7 +5627,13 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       '[1,]','{x: 1, x: 2}','{| x = x; x}',
       '{x, x | x}','{| x = 1; x = 2; x}',
       'if (true) then 1','match: 1 {some: 2}',
-      'validate: (1), as: (Integer), then: {| 0}, else: {e | 0}'
+      'validate: (1), as: (Integer), then: {| 0}, else: {e | 0}',
+      'take: (1 2)',
+      'add: 1',
+      '{x | x = 1; x}',
+      'match: 1 {some: {x | x}, some: {y | y}}',
+      'validate: (1), as: (Boolean), then: {x | x}, else: {e | 0}',
+      'emit: missing, with: 2'
     ];
     for(const source of negatives){
       const {actual,bootstrap}=readBody(source);
