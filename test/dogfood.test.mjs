@@ -6392,6 +6392,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(mixed.value.environment.types.map(e=>e.name),['Key','Private Box']);
       assert.deepEqual(mixed.value.symbols.globals.map(e=>[e.name,e.canonical]),[['example','Provider / sample'],['private answer','Provider / result']]);
       assert.deepEqual(mixed.value.symbols.selectors.map(e=>[e.candidate.selector,e.target.canonical]),[['wrap:','Provider / pack:']]);
+      assert.deepEqual(mixed.value.imports.map(e=>[e.requested.alias,e.body]),[['Key',false],['Amount',false],['example',true],['wrap:',true],['Private Box',false],['private answer',true]]);
       const relay=linkMixed('module Relay; interface export Mixed {*;}; implementation','Relay',mixed.value.typeExports,mixed.value.bodyExports);
       assert.equal(relay.tag,'Ok',JSON.stringify(relay));
       assert.deepEqual(relay.value.typeExports.map(e=>e.canonical),['Contract / Secret','Contract / Count']);
@@ -6474,10 +6475,28 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(output.parsed.bodies[1].read.value.expression.value.arguments[0],{tag:'AstName',value:'Client / local'});
       for(const [invalid,message] of [
         ['module Client; interface result (Amount); implementation import Contract {Count => Amount;}; result = 1;','Unknown annotation type Amount'],
-        ['module Client; interface result; implementation import Math {rate => price;}; price = 2; result = 1;','Duplicate or conflicting declaration price'],
+        ['module Client; interface result; implementation import Math {rate => price;}; price = 2; result = 1;','Imported name conflicts with local declaration price'],
         ['module Client; interface result; implementation import Math {rate => Local;}; Local :: Number; result = 1;','Imported name conflicts with local type Local'],
         ['module Client; interface result; implementation result = missing;','Unknown identifier or incomplete selector; register host names explicitly']
       ])registryError(front(invalid),message);
+      // g6e.3b: source-anchored declaration and type collisions. The
+      // bootstrap reports a declaration before an imported-body/type conflict.
+      const collisionModules=JSON.stringify({Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;'});
+      for(const [invalid,message] of [
+        ['module Client; interface result; implementation\nimport Math {rate => price;};\nprice = 2; result = 1;','Imported name conflicts with local declaration price'],
+        ['module Client; interface result; implementation\nimport Math {rate => Local;};\nLocal :: Number; result = 1;','Imported name conflicts with local type Local'],
+        ['module Client; interface result; implementation\nimport Math {rate => Local;};\nLocal := Number; result = 1;','Imported name conflicts with local type Local'],
+        ['module Client; interface result; implementation\nimport Math {rate => Local; add: and: => sum: with:;};\nLocal :: Number; sum: x, with: y = x; result = 1;','Imported name conflicts with local declaration sum:with:']
+      ]){
+        const candidate=front(invalid);
+        registryError(candidate,message);
+        for(const target of ['js','php']){
+          const bootstrap=bridge.compile(invalid,target,'{}',false,collisionModules,true,false);
+          assert.equal(bootstrap.ok,false,invalid);
+          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
+        }
+      }
       // g6e.2b: local nominal types, transparent aliases and opaque
       // representations share canonical identities across the boundary.
       const opaqueOnly=front('module Client; interface Secret; implementation Secret :: Number;');
@@ -6563,6 +6582,29 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         assert.deepEqual(candidate,read(tokensOf(source),'A / B','contract'),source);
         for(const target of ['js','php']){
           const bootstrap=bridge.compile(contractConsumer,target,'{}',false,JSON.stringify({'A / B':source,Types:contractTypes}),true,false);
+          assert.equal(bootstrap.ok,false,source);
+          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+        }
+      }
+      // g6e.3b: category restriction precedes alias collisions, and a
+      // missing name in a known nonempty module is also not a type.
+      const categorySource='module Types; interface Count := Number; amount; implementation amount = 7;';
+      const categoryCatalog=front(categorySource,[],[]);
+      assert.equal(categoryCatalog.tag,'Ok',JSON.stringify(categoryCatalog));
+      const categoryOptions={...contractOptions,types:categoryCatalog.value.links.typeExports,bodies:categoryCatalog.value.links.bodyExports};
+      for(const [spec,message] of [
+        ['amount;','Independent contract imports types only: amount'],
+        ['Missing;','Independent contract imports types only: Missing'],
+        ['Count => Key; amount => Key;','Independent contract imports types only: amount'],
+        ['Count => Key; Missing => Key;','Independent contract imports types only: Missing'],
+        ['Count => Key; Count => Key;','Duplicate imported name Key']
+      ]){
+        const source='module A / B;\ninterface result (Number);\nimport Types {'+spec+'};';
+        const candidate=read(tokensOf(source),{owner:'Provider',settings:categoryOptions},'independentFrontend');
+        registryError(candidate,message);
+        for(const target of ['js','php']){
+          const bootstrap=bridge.compile(contractConsumer,target,'{}',false,JSON.stringify({'A / B':source,Types:categorySource}),true,false);
           assert.equal(bootstrap.ok,false,source);
           const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
           assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
