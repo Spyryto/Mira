@@ -32,7 +32,7 @@ import Compiler / Public Type Environment { read classified public environment: 
 import Compiler / Contract Implementation { complete contract reservation: unit: owner: registry: ; contract signature environment: unit: ; };
 import Compiler / Type Identity { type declaration identity: in: ; };
 import Compiler / Type Exports { collect public type exports: from: with: ; };
-import Compiler / Type Visibility { Opaque Representation; require public nominal base: owner: in: at: ; };
+import Compiler / Type Visibility { require public nominal base: owner: in: at: ; merge public visibility: with: ; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
@@ -161,14 +161,6 @@ read concrete public types: sections (Module Sections Read), body: body ([Compil
     }}
   };
 
-concrete visibility: registry (Type Registry), prior: prior (Public Type Context) -> Public Type Context =
-  () >> {|
-    current = registry public context: registry;
-    private names = fold: (current ~ privateNames), with: {acc ([Text]), item (Text) | append: item, to: acc}, from: (prior ~ privateNames);
-    opaque = fold: (current ~ opaque), with: {acc ([Opaque Representation]), item (Opaque Representation) | append: item, to: acc}, from: (prior ~ opaque);
-    {privateNames: private names, opaque: opaque}
-  };
-
 finish concrete registry: public (Concrete Public Read), unit: unit (Compilation Unit Read), path: path (Text) -> Result (Type Registry, Parser Diagnostic) =
   () >> {|
     snapshot = public ~ snapshot;
@@ -198,7 +190,7 @@ finish concrete public types: public (Concrete Public Read), unit: unit (Compila
   match: (finish concrete registry: public, unit: unit, path: (options ~ path)) {
     err: {issue | Err: issue},
     ok: {registry | () >> {|
-      visibility = concrete visibility: registry, prior: (options ~ visibility);
+      visibility = merge public visibility: (options ~ visibility), with: (registry public context: registry);
       owner = contract signature environment: (public ~ snapshot), unit: unit;
       checked = fold: (public ~ snapshot ~ unit ~ context ~ types), with: {acc (Result (Boolean, Parser Diagnostic)), entry (Type Name Entry) |
         match: acc {err: {issue | acc}, ok: {valid | require public nominal base: (entry ~ type), owner: (options ~ path), in: visibility, at: (unit ~ context ~ fallback)}}

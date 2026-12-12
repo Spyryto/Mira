@@ -6452,9 +6452,9 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     {
       // g6e.2a: integrate syntax, mixed links, declarations, public
       // signatures and bodies from one token stream, without relinking.
-      const front=(source,typeEntries=contractCatalog.value,bodyEntries=catalog)=>{
+      const front=(source,typeEntries=contractCatalog.value,bodyEntries=catalog,visibility=publicVisibility)=>{
         const tokens=tokensOf(source);
-        const options={environment:{...emptyEnv,fallback:tokens[0]},types:typeEntries,bodies:bodyEntries,visibility:publicVisibility,settings:{keyPrefix:'integrated',host:{values:[],callables:[],selectors:[]},priorMaps:[]}};
+        const options={environment:{...emptyEnv,fallback:tokens[0]},types:typeEntries,bodies:bodyEntries,visibility,settings:{keyPrefix:'integrated',host:{values:[],callables:[],selectors:[]},priorMaps:[]}};
         const before=JSON.stringify(options);
         const result=read(tokens,options,'moduleFrontend');
         assert.equal(JSON.stringify(options),before);
@@ -6495,6 +6495,17 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(typedFrontend.value.visibility.privateNames.includes('Client / Hidden'),true);
       assert.equal(typedFrontend.value.links.publicEnvironment.types.some(e=>e.name==='Hidden'),false);
       assert.equal(typedFrontend.value.visibility.opaque.find(e=>e.name==='Client / Secret').representation.tag,'Some');
+      // g6e.3a: the concrete path shares the same visibility merge as providers.
+      // An existing forward reservation is replaced, not duplicated.
+      const priorVisibility={privateNames:['Client / Hidden'],opaque:typedFrontend.value.visibility.opaque.map(entry=>entry.name.startsWith('Client / ')?{...entry,representation:none}:entry)};
+      const completedVisibility=front(typedSource,contractCatalog.value,catalog,priorVisibility);
+      assert.equal(completedVisibility.tag,'Ok',JSON.stringify(completedVisibility));
+      assert.equal(completedVisibility.value.visibility.privateNames.filter(name=>name==='Client / Hidden').length,1);
+      for(const identity of ['Client / Secret','Client / Box']){
+        const entries=completedVisibility.value.visibility.opaque.filter(entry=>entry.name===identity);
+        assert.equal(entries.length,1,identity);
+        assert.equal(entries[0].representation.tag,'Some',identity);
+      }
       registryError(front('module Client; interface Box (T); implementation Box :: Number;'),'Opaque type identity or parameter count mismatch for Box');
       registryError(front('module Client; interface Count := Number; implementation import Contract {Count;};'),'Imported type conflicts with public type Count');
       for(const target of ['js','php']){
@@ -6536,6 +6547,27 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       // g6e.2c.1: selected provider and immutable independent snapshot.
       const contractOptions={environment:emptyEnv,types:contractCatalog.value,bodies:catalog,visibility:{privateNames:[],opaque:[]},settings:{keyPrefix:'contract-frontend',host:{values:[],callables:[],selectors:[]},priorMaps:[]}};
       const independent=(source,owner='Provider')=>read(tokensOf(source),{owner,settings:contractOptions},'independentFrontend');
+      // g6e.3a: compare complete diagnostics (including original coordinates)
+      // of the integrated and standalone contract readers against bootstrap.
+      for(const source of [
+        'module A / B;\ninterface',
+        'module A / B;\ninterface add: and:;',
+        'module A / B;\ninterface result (Number); import Types { *; };',
+        'module A / B;\ninterface result (Number); export Types { Count; };',
+        'module A / B;\ninterface result (Number); import "legacy.mira";',
+        'module A / B;\ninterface add: and:; import Types { *; };',
+        'module A / B;\ninterface import Types { Count; };'
+      ]){
+        const candidate=independent(source);
+        assert.equal(candidate.tag,'Err',source);
+        assert.deepEqual(candidate,read(tokensOf(source),'A / B','contract'),source);
+        for(const target of ['js','php']){
+          const bootstrap=bridge.compile(contractConsumer,target,'{}',false,JSON.stringify({'A / B':source,Types:contractTypes}),true,false);
+          assert.equal(bootstrap.ok,false,source);
+          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+        }
+      }
       const snapshotResult=independent(contractSource);
       assert.equal(snapshotResult.tag,'Ok',JSON.stringify(snapshotResult));
       const snapshot=snapshotResult.value;
