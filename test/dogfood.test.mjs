@@ -6145,6 +6145,61 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(rejected.diagnostic.code,'type_error');
       assert.equal(rejected.diagnostic.message,privateError.value.message);
     }
+    // C4/C6.13g6d3: construct visibility metadata, instead of supplying
+    // the entries by hand. A forward declaration precedes its real body.
+    const emptyRegistry=read(0,0,'emptyTypeRegistry');
+    assert.deepEqual(emptyRegistry,{privateNames:[],declarations:[]});
+    const reserve=(registry,name,arity,path,owner)=>read(registry,{header:{name,arity,origin},identity:{modulePath:some(path),overrides:[]},owner},'reserveOpaque');
+    const define=(registry,name,root,owner)=>read(registry,{name,root,owner,origin},'defineOpaque');
+    const finish=(registry,owner)=>read(registry,owner,'finishOpaque');
+    const registryView=(registry,observer)=>read(registry,observer===null?none:some(observer),'registryView');
+    const registryError=(result,message)=>{
+      assert.equal(result.tag,'Err',JSON.stringify(result));
+      assert.equal(result.value.message,message);
+      assert.equal(result.value.code,'source_error');
+    };
+    const forward=reserve(emptyRegistry,'Secret',0,'Vault','Vault');
+    assert.equal(forward.tag,'Ok',JSON.stringify(forward));
+    assert.deepEqual(emptyRegistry,{privateNames:[],declarations:[]});
+    const forwardState=forward.value;
+    assert.deepEqual(read(forwardState.declarations[0],0,'opaqueBinding'),{name:'Secret',type:opaqueSecret});
+    assert.deepEqual(read(opaqueSecret,registryView(forwardState,'Vault'),'revealType'),{tag:'Ok',value:opaqueSecret});
+    registryError(finish(forwardState,'Vault'),'Missing opaque type implementation Secret');
+    assert.deepEqual(finish(forwardState,'Other'),{tag:'Ok',value:forwardState});
+    registryError(reserve(forwardState,'Secret',0,'Vault','Vault'),'Duplicate or conflicting opaque type Secret');
+    registryError(reserve(forwardState,'Secret',0,'Vault','Other'),'Conflicting representation owner for Vault / Secret');
+    registryError(define(forwardState,'Vault / Secret',secret,'Other'),'Conflicting representation owner for Vault / Secret');
+    registryError(define(forwardState,'Vault / Secret',opaqueSecret,'Vault'),'Expected nominal opaque type implementation Secret');
+    registryError(define(forwardState,'Vault / Secret',hiddenType,'Vault'),'Opaque type identity or parameter count mismatch for Secret');
+    const defined=define(forwardState,'Vault / Secret',secret,'Vault');
+    assert.equal(defined.tag,'Ok',JSON.stringify(defined));
+    assert.deepEqual(forwardState.declarations[0].entry.representation,none);
+    assert.deepEqual(finish(defined.value,'Vault'),defined);
+    assert.deepEqual(read(opaqueSecret,registryView(defined.value,'Vault'),'revealType'),{tag:'Ok',value:secret});
+    assert.deepEqual(read(secret,registryView(defined.value,'Client'),'typeView'),opaqueSecret);
+    registryError(define(defined.value,'Vault / Secret',secret,'Vault'),'Duplicate opaque type implementation Secret');
+    const generic=reserve(defined.value,'Box',1,'Contract','Provider');
+    assert.equal(generic.tag,'Ok',JSON.stringify(generic));
+    assert.deepEqual(read(generic.value.declarations[1],0,'opaqueBinding'),{name:'Box',type:{tag:'CtOpaque',value:{name:'Contract / Box',arguments:[{tag:'CtVariable',value:-1}]}}});
+    registryError(define(generic.value,'Contract / Box',box,'Provider'),'Opaque type identity or parameter count mismatch for Box');
+    const genericDefined=define(generic.value,'Contract / Box',boxTemplate,'Provider');
+    assert.equal(genericDefined.tag,'Ok',JSON.stringify(genericDefined));
+    assert.deepEqual(read(opaqueBox,registryView(genericDefined.value,'Provider'),'revealType'),reveal(opaqueBox,'Provider'));
+    assert.deepEqual(read(opaqueBox,registryView(genericDefined.value,'Contract'),'revealType'),{tag:'Ok',value:opaqueBox});
+    const registeredPrivate=read(genericDefined.value,{name:'Vault / Hidden',origin},'registerPrivateType');
+    assert.equal(registeredPrivate.tag,'Ok',JSON.stringify(registeredPrivate));
+    assert.deepEqual(read(hiddenType,{context:read(registeredPrivate.value,0,'registryPublic'),origin},'requirePublicType'),privateError);
+    registryError(read(registeredPrivate.value,{name:'Vault / Secret',origin},'registerPrivateType'),'Public opaque type cannot be private Vault / Secret');
+    registryError(reserve(registeredPrivate.value,'Hidden',0,'Vault','Vault'),'Duplicate or conflicting opaque type Hidden');
+    assert.deepEqual(read(registeredPrivate.value,{name:'Vault / Hidden',origin},'registerPrivateType'),registeredPrivate);
+    // Compare the bootstrap's source-level arity rejection on both targets.
+    // The existing Vault sentinel is the corresponding real success case.
+    const badArity='module Vault; interface Secret; implementation Secret (T) :: {value: T};';
+    for(const target of ['js','php']){
+      const rejected=bridge.compile(badArity,target,'{}',false,undefined,true,false);
+      assert.equal(rejected.ok,false,badArity);
+      assert.equal(rejected.diagnostic.message,'Opaque type parameter count mismatch for Secret');
+    }
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
