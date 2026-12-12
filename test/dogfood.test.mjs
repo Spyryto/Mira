@@ -6424,6 +6424,70 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         assert.deepEqual(profile.result,expected);
         t.diagnostic(JSON.stringify({scope:'wildcard ordering only, ms/call, exploratory',size,repeats,jsMs,phpMs:profile.ms}));
       }
+      // g6e.3g: compare the production sorter and a reusable indexed
+      // candidate, preserving the production linker unchanged.
+      {
+        const profile=(member,args,expected,repeats,meta)=>{
+          const before=JSON.stringify(args);
+          assert.deepEqual(plain(app[member](...args)),expected,member+' warmup');
+          const start=performance.now();
+          let result;
+          for(let i=0;i<repeats;i++)result=app[member](...args);
+          const jsMs=(performance.now()-start)/repeats;
+          assert.deepEqual(plain(result),expected,member);
+          assert.equal(JSON.stringify(args),before,member+' input immutable');
+          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats})});
+          assert.ifError(native.error);
+          assert.equal(native.status,0,native.stderr);
+          const measured=JSON.parse(native.stdout);
+          assert.deepEqual(measured.result,expected,member+' PHP');
+          t.diagnostic(JSON.stringify({scope:'g6e.3g comparative, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
+        };
+        // Same input size and callback count for the scalar fold and
+        // repeated append. collect: identity is the list-building control.
+        for(const size of [64,256,1024,4096]){
+          const items=Array.from({length:size},(_,i)=>i);
+          const args=[items,0], meta={size,corpus:'numbers'};
+          profile('profileSelect',args,items,20,meta);
+          profile('profileFold',args,size*(size-1)/2,20,meta);
+          profile('profileAppend',args,[...items,0],20,meta);
+          profile('profileFoldAppend',args,items,20,meta);
+          profile('profileCollect',args,items,20,meta);
+        }
+        // Prefix relationships, exact duplicate keys with different aliases,
+        // case, digits and selectors. Oracle uses ASCII code-unit order.
+        const entry=(name,alias=name)=>({name,alias,origin});
+        const corpus=[entry('A:'),entry('A'),entry('a'),entry('A B'),entry('A1'),entry('A_'),entry('a:', 'first'),entry('a:', 'second'),entry(''),entry('B')];
+        for(const items of [[],[entry('Z')],corpus,[...corpus].reverse()]){
+          const baseline=read(items,origin,'wildcardOrder');
+          const expected=[...items].sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+          assert.deepEqual(baseline,{tag:'Ok',value:expected});
+          assert.deepEqual(read(items,origin,'wildcardIndexed'),some(expected));
+        }
+        for(const invalid of ['é','A/','A-']){
+          assert.equal(read([entry(invalid)],origin,'wildcardOrder').tag,'Err');
+          assert.deepEqual(read([entry(invalid)],origin,'wildcardIndexed'),none);
+        }
+        const keys=[{key:['b'],id:1},{key:[],id:2},{key:['a','b'],id:3},{key:['a'],id:4},{key:['b'],id:5}];
+        assert.deepEqual(read(keys,['b','a'],'alphabetOrder'),some([keys[1],keys[0],keys[4],keys[3],keys[2]]));
+        for(const alphabet of [['a'],['a','b','a'],['','a','b']]){
+          assert.deepEqual(read(keys,alphabet,'alphabetOrder'),none);
+        }
+        for(const size of [16,64,256]){
+          for(const [label,prefix] of [['shared','Entry '],['long','A very long shared name ']]){
+            const items=Array.from({length:size},(_,i)=>entry(prefix+String(size-i).padStart(4,'0')));
+            const expected=[...items].reverse();
+            profile('wildcardOrder',[items,origin],{tag:'Ok',value:expected},3,{size,corpus:label});
+            profile('wildcardIndexed',[items,origin],some(expected),3,{size,corpus:label});
+          }
+        }
+        // Distinct leading symbols and deterministic permuted suffixes.
+        const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+        const diverse=Array.from({length:256},(_,i)=>entry(alphabet[i%alphabet.length]+String((i*73)%256).padStart(4,'0')));
+        const expected=[...diverse].sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+        profile('wildcardOrder',[diverse,origin],{tag:'Ok',value:expected},3,{size:diverse.length,corpus:'diverse'});
+        profile('wildcardIndexed',[diverse,origin],some(expected),3,{size:diverse.length,corpus:'diverse'});
+      }
       const wildcardDeps='module Wild; interface Zed := Number; Alpha; implementation Alpha = 1;';
       const wildcardClient='module Client; interface result; implementation import Wild {Zed; Alpha;}; import Wild {*;}; result = 1;';
       const wildcardCatalog=[{...contractCatalog.value.find(e=>e.name==='Count'),path:'Wild',name:'Zed'}];

@@ -8,7 +8,8 @@ import Compiler / Interface Declaration { read interface declaration: from: ; };
 import Compiler / Interface Item { read interface item: from: after import: ; };
 import Compiler / Module Sections { Section Reference; Module Sections Read; read module sections: from: standalone: allow missing implementation: ; };
 import Compiler / Import Name { Imported Name; read import name: ; };
-import Compiler / Catalog Selection { catalog requested names: wildcard: at: ; };
+import Compiler / Catalog Selection { catalog requested names: wildcard: at: ; catalog alphabet; };
+import Data / Lists { order by symbols: key: alphabet: ; };
 import Compiler / Module Import { read module import: from: ; };
 import Compiler / Module Syntax { Logical Directive; Module Syntax Read; read module syntax: ; };
 import Compiler / Body Exports { collect local body exports: from: ; elaborate local body exports: from: public environment: ; elaborate linked body exports: from: public environment: dependencies: ; };
@@ -86,7 +87,7 @@ import Compiler / Expression Parser { Expression Parser Options; read expression
 import Compiler / Lexical Data { Compiler Token; };
 implementation
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
-import Services / Text { join text: with: ; };
+import Services / Text { join text: with: ; characters of: ; };
 
 Grammar Fixture Binding := {name: Text, resolution: Result (Compiler Grammar Machine, Parser Diagnostic)};
 
@@ -201,6 +202,13 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   providerFrontend: {tokens ([Compiler Token]), options ({contract: Contract Frontend Read, settings: Module Frontend Options}) | read provider frontend: tokens, contract: (options ~ contract), with: (options ~ settings)},
   sourcedProviderFrontend: {tokens ([Compiler Token]), options ({contract: Contract Frontend Read, settings: Module Frontend Options}) | read sourced provider frontend: tokens, contract: (options ~ contract), with: (options ~ settings)},
   wildcardOrder: {names ([Imported Name]), origin (Compiler Token) | catalog requested names: names, wildcard: true, at: origin},
+  wildcardIndexed: {names ([Imported Name]), origin (Compiler Token) | order by symbols: names, key: {item (Imported Name) | characters of: (item ~ name)}, alphabet: (characters of: catalog alphabet)},
+  alphabetOrder: {keys ([{key: [Text], id: Number}]), alphabet ([Text]) | order by symbols: keys, key: {item | item ~ key}, alphabet: alphabet},
+  profileSelect: {items ([Number]), ignored (Number) | select: items, with: {item | true}},
+  profileFold: {items ([Number]), ignored (Number) | fold: items, with: {acc, item | acc + item}, from: 0},
+  profileAppend: {items ([Number]), item (Number) | append: item, to: items},
+  profileFoldAppend: {items ([Number]), ignored (Number) | fold: items, with: {acc ([Number]), item (Number) | append: item, to: acc}, from: []},
+  profileCollect: {items ([Number]), ignored (Number) | collect: items, with: {item | item}},
   providerServiceCatalog: {provider (Module Frontend Read), ignored (Number) | provider service catalog: provider},
   publicTypeEnvironment: {sections (Module Sections Read), options (Public Environment Options) | read public type environment: sections, with: options},
   contractImplementation: {public (Public Environment Read), options (Contract Implementation Options) | read contract implementation: public, with: options},

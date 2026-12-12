@@ -15,6 +15,12 @@
       ]
     },
     {
+      "root": "../../lib/collections",
+      "include": [
+        "Data"
+      ]
+    },
+    {
       "root": "../../lib/text",
       "include": [
         "Services",
