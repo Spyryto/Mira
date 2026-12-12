@@ -967,6 +967,9 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   const phpFile=join(directory,'program.php');
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
+  // Profile generated Mira in-process; exclude PHP startup.
+  const profileFile=join(directory,'profile.php');
+  writeFileSync(profileFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); $fn = $'+name+'[$input["member"]]; $fn(...$input["args"]); $start = hrtime(true); for ($i=0; $i<$input["repeats"]; $i++) $result=$fn(...$input["args"]); echo json_encode(["ms"=>(hrtime(true)-$start)/1000000/$input["repeats"],"result"=>$result], JSON_THROW_ON_ERROR);');
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
     const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment','sumConstructors','operatorFacts','operatorValue','potentialCallable','variableSpelling'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
     const actual=plain(app[member](...args));
@@ -6403,6 +6406,24 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const reverseRelay=linkMixed('module Relay; interface export Mixed {*;}; implementation','Relay',[...mixed.value.typeExports].reverse(),[...mixed.value.bodyExports].reverse());
       assert.deepEqual(reverseRelay,relay);
       assert.deepEqual(relay.value.imports.map(site=>site.requested.alias),['Amount','Key','example','wrap:']);
+      // g6e.3f: isolated ordering, informational timings, no time threshold.
+      for(const size of [16,64,256]){
+        const entries=Array.from({length:size},(_,i)=>({name:'Entry '+String(size-i).padStart(4,'0'),alias:'Entry '+String(size-i).padStart(4,'0'),origin}));
+        const args=[entries,origin], repeats=3;
+        const expected={tag:'Ok',value:[...entries].reverse()};
+        assert.deepEqual(plain(app.wildcardOrder(...args)),expected);
+        const start=performance.now();
+        let ordered;
+        for(let i=0;i<repeats;i++)ordered=app.wildcardOrder(...args);
+        const jsMs=(performance.now()-start)/repeats;
+        assert.deepEqual(plain(ordered),expected);
+        const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member:'wildcardOrder',args,repeats})});
+        assert.ifError(native.error);
+        assert.equal(native.status,0,native.stderr);
+        const profile=JSON.parse(native.stdout);
+        assert.deepEqual(profile.result,expected);
+        t.diagnostic(JSON.stringify({scope:'wildcard ordering only, ms/call, exploratory',size,repeats,jsMs,phpMs:profile.ms}));
+      }
       const wildcardDeps='module Wild; interface Zed := Number; Alpha; implementation Alpha = 1;';
       const wildcardClient='module Client; interface result; implementation import Wild {Zed; Alpha;}; import Wild {*;}; result = 1;';
       const wildcardCatalog=[{...contractCatalog.value.find(e=>e.name==='Count'),path:'Wild',name:'Zed'}];
@@ -6793,6 +6814,41 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
         }
       }
+      // g6e.3f: closed diagnostic companion leaves earlier Result ABI intact.
+      const collisionContract='module Public Service; interface Count := Number; Envelope :: {value: Number}; result (Count);';
+      const collisionSnapshot=independent(collisionContract);
+      assert.equal(collisionSnapshot.tag,'Ok',JSON.stringify(collisionSnapshot));
+      const collisionDeps='module Types; interface Count := Number; Box :: Number; implementation';
+      const collisionCatalog=front(collisionDeps,[],[]);
+      assert.equal(collisionCatalog.tag,'Ok',JSON.stringify(collisionCatalog));
+      const collisionSettings={...providerOptions,types:collisionCatalog.value.links.typeExports};
+      const collisionModules=JSON.stringify({'Public Service':collisionContract,Types:collisionDeps});
+      for(const [spec,message] of [
+        ['Box => Count;','Imported type conflicts with local type Count'],
+        ['Count => Envelope;','Imported type alias conflicts with local type Envelope']
+      ]){
+        const invalid='module Provider; implements Public Service; implementation import Types {'+spec+'};\nresult = 7;';
+        const args={contract:collisionSnapshot.value,settings:collisionSettings};
+        const candidate=read(tokensOf(invalid),args,'providerFrontend');
+        registryError(candidate,message);
+        const sourced=read(tokensOf(invalid),args,'sourcedProviderFrontend');
+        assert.deepEqual(sourced,{tag:'Err',value:{diagnostic:candidate.value,source:some('Provider')}});
+        for(const target of ['js','php']){
+          const bootstrap=bridge.compile(invalid,target,'{}',false,collisionModules,true,false);
+          assert.equal(bootstrap.ok,false,invalid);
+          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
+        }
+      }
+      const noSecret='module Provider; implements Opaque Service; implementation Box (T) :: {value: T}; result = 7; pack: n = {value: n};';
+      const missing=provider(noSecret,opaqueSnapshot.value);
+      assert.deepEqual(read(tokensOf(noSecret),{contract:opaqueSnapshot.value,settings:providerOptions},'sourcedProviderFrontend'),
+        {tag:'Err',value:{diagnostic:missing.value,source:some('Opaque Service')}});
+      const goodPublicProvider='module Provider; implements Public Service; implementation import Types {Count => Private Count;}; result (Count) = 7;';
+      const goodPublic=read(tokensOf(goodPublicProvider),{contract:collisionSnapshot.value,settings:collisionSettings},'providerFrontend');
+      assert.equal(goodPublic.tag,'Ok',JSON.stringify(goodPublic));
+      assert.deepEqual(goodPublic.value.unit.context.aliases.map(entry=>entry.name).sort(),['Count','Private Count']);
+      assert.deepEqual(read(tokensOf(goodPublicProvider),{contract:collisionSnapshot.value,settings:collisionSettings},'sourcedProviderFrontend'),goodPublic);
       // The completed representation is visible only to the selected owner.
       const representationView={opaque:concreteProvider.value.visibility.opaque,observer:some('Client')};
       assert.deepEqual(read(concreteSecret,representationView,'typeView'),contractSecret);

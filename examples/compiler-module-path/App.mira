@@ -7,7 +7,8 @@ import Compiler / Export Reference { read export reference: ; };
 import Compiler / Interface Declaration { read interface declaration: from: ; };
 import Compiler / Interface Item { read interface item: from: after import: ; };
 import Compiler / Module Sections { Section Reference; Module Sections Read; read module sections: from: standalone: allow missing implementation: ; };
-import Compiler / Import Name { read import name: ; };
+import Compiler / Import Name { Imported Name; read import name: ; };
+import Compiler / Catalog Selection { catalog requested names: wildcard: at: ; };
 import Compiler / Module Import { read module import: from: ; };
 import Compiler / Module Syntax { Logical Directive; Module Syntax Read; read module syntax: ; };
 import Compiler / Body Exports { collect local body exports: from: ; elaborate local body exports: from: public environment: ; elaborate linked body exports: from: public environment: dependencies: ; };
@@ -21,7 +22,7 @@ import Compiler / Type Visibility { Type View Context; Public Type Context; view
 import Compiler / Type Registry { Type Registry; Opaque Reservation; empty type registry; reserve opaque type: in: owner: registry: ; define opaque type: as: owner: in: at: ; register private type: in: at: ; finish opaque types: in: ; opaque type binding: ; registry type view: observer: ; registry public context: ; };
 import Compiler / Type Exports { Type Export; Type Export Options; Type Import Options; collect public type exports: from: with: ; resolve type import: at: from: in: with: ; };
 import Compiler / Module Links { Module Link Options; resolve module links: in: with: ; };
-import Compiler / Module Frontend { Module Frontend Options; Contract Frontend Read; Module Frontend Read; read module frontend: with: ; read independent frontend: owner: with: ; read provider frontend: contract: with: ; provider service catalog: ; };
+import Compiler / Module Frontend { Module Frontend Options; Contract Frontend Read; Module Frontend Read; read module frontend: with: ; read independent frontend: owner: with: ; read provider frontend: contract: with: ; read sourced provider frontend: contract: with: ; provider service catalog: ; };
 import Compiler / Public Type Environment { Public Environment Options; Public Environment Read; read public type environment: with: ; };
 import Compiler / Contract Implementation { Contract Implementation Options; read contract implementation: with: ; };
 import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
@@ -198,6 +199,8 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   moduleFrontend: {tokens ([Compiler Token]), options (Module Frontend Options) | read module frontend: tokens, with: options},
   independentFrontend: {tokens ([Compiler Token]), options ({owner: Text, settings: Module Frontend Options}) | read independent frontend: tokens, owner: (options ~ owner), with: (options ~ settings)},
   providerFrontend: {tokens ([Compiler Token]), options ({contract: Contract Frontend Read, settings: Module Frontend Options}) | read provider frontend: tokens, contract: (options ~ contract), with: (options ~ settings)},
+  sourcedProviderFrontend: {tokens ([Compiler Token]), options ({contract: Contract Frontend Read, settings: Module Frontend Options}) | read sourced provider frontend: tokens, contract: (options ~ contract), with: (options ~ settings)},
+  wildcardOrder: {names ([Imported Name]), origin (Compiler Token) | catalog requested names: names, wildcard: true, at: origin},
   providerServiceCatalog: {provider (Module Frontend Read), ignored (Number) | provider service catalog: provider},
   publicTypeEnvironment: {sections (Module Sections Read), options (Public Environment Options) | read public type environment: sections, with: options},
   contractImplementation: {public (Public Environment Read), options (Contract Implementation Options) | read contract implementation: public, with: options},

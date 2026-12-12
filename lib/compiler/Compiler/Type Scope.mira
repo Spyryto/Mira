@@ -3,6 +3,7 @@ module Compiler / Type Scope;
 interface
 # Explicit lexical scope; declaration-local template slots are negative.
 known type names: ;
+without type names: in: ;
 bind type parameters: in: ;
 type parameter entries: ;
 import Compiler / Type Name { Type Name Entry; };
@@ -18,6 +19,13 @@ known type names: env (Type Read Environment) -> [Text] =
   () >> {|
     names = collect: (env ~ types), with: {entry (Type Name Entry) | entry ~ name};
     fold: (env ~ aliases), with: {acc ([Text]), entry (Type Alias Entry) | append: (entry ~ name), to: acc}, from: names
+  };
+
+# Both namespaces share the same lexical exclusion rule.
+without type names: names ([Text]), in: env (Type Read Environment) -> Type Read Environment =
+  update: env, with: {
+    types: (select: (env ~ types), with: {entry (Type Name Entry) | (any: names, satisfies: {name | name == (entry ~ name)}) == false}),
+    aliases: (select: (env ~ aliases), with: {entry (Type Alias Entry) | (any: names, satisfies: {name | name == (entry ~ name)}) == false})
   };
 
 previous generic slot: slot (Integer) -> Integer = slot - 1;

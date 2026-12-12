@@ -11,6 +11,7 @@ read module frontend: with: ;
 Contract Frontend Read := {path: Text, owner: Text, syntax: Module Syntax Read, snapshot: Public Environment Read, links: Module Link Read, visibility: Public Type Context};
 read independent frontend: owner: with: ;
 read provider frontend: contract: with: ;
+read sourced provider frontend: contract: with: ;
 # Project an already completed provider under its implemented service path.
 Provider Service Catalog := {types: [Type Export], bodies: [Body Export]};
 provider service catalog: ;
@@ -24,7 +25,7 @@ import Compiler / Compilation Unit { Compilation Unit Read; };
 import Compiler / Module Syntax { Module Syntax Read; };
 import Compiler / Module Links { Module Link Read; };
 import Compiler / Lexical Data { Compiler Token; };
-import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Compiler / Parsed Bodies { Parser Diagnostic; Sourced Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
@@ -39,10 +40,11 @@ import Compiler / Type Expression { type index: ; type token at: in: ; };
 import Compiler / Module Path { read module path: from: ; };
 import Compiler / Contract Module { validate contract import: wildcard: at: ; validate contract contents: at: ; };
 import Compiler / Public Type Environment { read public type environment: with: ; };
-import Compiler / Contract Implementation { Contract Import Scope; read scoped contract implementation: with: environment: imports: ; contract unreserved environment: from: ; };
+import Compiler / Contract Implementation { Contract Import Scope; read sourced contract implementation: with: environment: imports: contract: ; };
+import Compiler / Parsed Bodies { source diagnostic: in: ; };
 import Compiler / Type Registry { empty type registry; registry public context: ; };
 import Compiler / Type Visibility { merge public visibility: with: ; require public nominal base: owner: in: at: ; };
-import Compiler / Type Scope { known type names: ; };
+import Compiler / Type Scope { known type names: ; without type names: in: ; };
 import Compiler / Type Name { Type Name Entry; };
 import Compiler / Public Signature { Public Signature Read; };
 import Services / Text { join text: with: ; };
@@ -258,21 +260,22 @@ read independent frontend: tokens ([Compiler Token]), owner: owner (Text), with:
 
 # A provider inherits the resolved public scope, not source directives.
 # Its private imports are bound exactly once.
-read selected provider: syntax (Module Syntax Read), path: path (Text), service: service (Text), tokens: tokens ([Compiler Token]), contract: contract (Contract Frontend Read), with: options (Module Frontend Options) -> Result (Module Frontend Read, Parser Diagnostic) =
+read selected provider: syntax (Module Syntax Read), path: path (Text), service: service (Text), tokens: tokens ([Compiler Token]), contract: contract (Contract Frontend Read), with: options (Module Frontend Options) -> Result (Module Frontend Read, Sourced Diagnostic) =
   if ((path != (contract ~ owner)) OR (service != (contract ~ path)))
-  then (Err: (frontend issue: "Provider does not match selected contract and owner", at: (options ~ environment ~ fallback)))
+  then (Err: (source diagnostic: (frontend issue: "Provider does not match selected contract and owner", at: (options ~ environment ~ fallback)), in: None))
   else (() >> {|
     settings = options ~ settings;
     snapshot = contract ~ snapshot;
     visibility = merge public visibility: (options ~ visibility), with: (contract ~ visibility);
     link options (Module Link Options) = {path: path, syntax: syntax, types: options ~ types, bodies: options ~ bodies, host: settings ~ host, visibility: visibility};
-    inherited = contract unreserved environment: (snapshot ~ unit ~ context), from: snapshot;
+    local types = collect: (contract ~ links ~ typeExports), with: {entry (Type Export) | entry ~ name};
+    inherited = without type names: local types, in: (snapshot ~ unit ~ context);
     match: (resolve module links: [], in: inherited, with: link options) {
-      err: {issue | Err: issue},
+      err: {issue | Err: (source diagnostic: issue, in: (Some: path))},
       ok: {linked | () >> {|
         private types = select: (linked ~ imports), with: {site (Module Import Site) | (site ~ body) == false};
-        scope (Contract Import Scope) = {privateTypes: (collect: private types, with: {site (Module Import Site) | site ~ requested ~ alias})};
-        match: (read scoped contract implementation: snapshot, with: {owner: path, tokens: (frontend body tokens: tokens, from: (syntax ~ bodyOffset)), keyPrefix: settings ~ keyPrefix}, environment: (linked ~ environment), imports: scope) {
+        scope (Contract Import Scope) = {privateTypes: (collect: private types, with: {site (Module Import Site) | site ~ requested ~ alias}), localTypes: local types};
+        match: (read sourced contract implementation: snapshot, with: {owner: path, tokens: (frontend body tokens: tokens, from: (syntax ~ bodyOffset)), keyPrefix: settings ~ keyPrefix}, environment: (linked ~ environment), imports: scope, contract: service) {
         err: {issue | Err: issue},
         ok: {implemented | () >> {|
           completed = merge public visibility: visibility, with: (registry public context: (implemented ~ registry));
@@ -282,22 +285,31 @@ read selected provider: syntax (Module Syntax Read), path: path (Text), service:
           # so there is no second catalog selection.
           imports = fold: (linked ~ imports), with: {acc ([Module Import Site]), site (Module Import Site) | append: site, to: acc}, from: (contract ~ links ~ imports);
           public links = update: linked, with: {publicEnvironment: snapshot ~ unit ~ context, typeExports: exports, imports: imports};
-          finish module frontend: (implemented ~ body), syntax: syntax, linked: public links, with: (update: link options, with: {visibility: completed}), settings: settings
+          match: (finish module frontend: (implemented ~ body), syntax: syntax, linked: public links, with: (update: link options, with: {visibility: completed}), settings: settings) {
+            err: {issue | Err: (source diagnostic: issue, in: None)},
+            ok: {finished | Ok: finished}
+          }
         }}
         }
       }}
     }
   });
 
-read provider frontend: tokens ([Compiler Token]), contract: contract (Contract Frontend Read), with: options (Module Frontend Options) -> Result (Module Frontend Read, Parser Diagnostic) =
+read sourced provider frontend: tokens ([Compiler Token]), contract: contract (Contract Frontend Read), with: options (Module Frontend Options) -> Result (Module Frontend Read, Sourced Diagnostic) =
   match: (read module syntax: tokens) {
-    err: {issue | Err: issue},
+    err: {issue | Err: (source diagnostic: issue, in: None)},
     ok: {syntax | match: (syntax ~ form) {
       inheritedInterface: {node | read selected provider: syntax, path: (node ~ path), service: (node ~ contract), tokens: tokens, contract: contract, with: options},
-      flatSource: {| Err: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback))},
-      namedSource: {path | Err: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback))},
-      explicitInterface: {node | Err: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback))}
+      flatSource: {| Err: (source diagnostic: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback)), in: None)},
+      namedSource: {path | Err: (source diagnostic: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback)), in: None)},
+      explicitInterface: {node | Err: (source diagnostic: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback)), in: None)}
     }}
+  };
+
+read provider frontend: tokens ([Compiler Token]), contract: contract (Contract Frontend Read), with: options (Module Frontend Options) -> Result (Module Frontend Read, Parser Diagnostic) =
+  match: (read sourced provider frontend: tokens, contract: contract, with: options) {
+    err: {issue | Err: (issue ~ diagnostic)},
+    ok: {provider | Ok: provider}
   };
 
 # Mount a validated provider's catalog under the service without changing

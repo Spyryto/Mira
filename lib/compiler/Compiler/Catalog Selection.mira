@@ -7,6 +7,7 @@ Catalog Entry (T) := {path: Text, name: Text, payload: T};
 Catalog Selection (T) := {entry: T, requested: Imported Name};
 Catalog Messages := {emptyPrefix: Text, missingPrefix: Text, missingIncludesPath: Boolean, ambiguousPrefix: Text, ambiguousIncludesPath: Boolean};
 fold catalog selection: at: from: messages: with: initial: ;
+catalog requested names: wildcard: at: ;
 import Compiler / Import Name { Imported Name; };
 import Compiler / Module Syntax { Logical Directive; };
 import Compiler / Lexical Data { Compiler Token; };

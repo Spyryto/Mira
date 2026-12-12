@@ -28,13 +28,20 @@ Parsed Projection := {bodies: [Parsed Body], sumMaps: [Compiler Sum Map], origin
   bindingSites: [Binding Site],
   declarationAnnotations: [Declaration Annotation], expressionAnnotations: [Expression Annotation]};
 Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor]};
+# Closed companion record, not an extension of the shared diagnostic ABI.
+Sourced Diagnostic := {diagnostic: Parser Diagnostic, source: Option (Text)};
+source diagnostic: in: ;
 references to binding: in: ;
 expression references to binding: in: ;
 declaration sites of binding: in: ;
 import Compiler / Expression { Compiler Expression; };
 import Compiler / Type { Compiler Sum Map; Compiler Type; };
+import Data / Outcome { Option; };
 
 implementation
+
+source diagnostic: diagnostic (Parser Diagnostic), in: source (Option (Text)) -> Sourced Diagnostic =
+  {diagnostic: diagnostic, source: source};
 
 # Source reference query, not a reconstruction of lexical scoping.
 references to binding: id (Integer), in: projection (Parsed Projection) -> [Binding Occurrence] =
