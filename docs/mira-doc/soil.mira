@@ -277,7 +277,83 @@ document ([Doc Block]) = [
       ["256", "111,602", "548,018", "4,91"]
     ]},
     Paragraph: "Misure originali dal job https://github.com/Spyryto/Mira/actions/runs/49003184780/job/150724524324, PHP 8.3.37. Nomi Entry con suffisso numerico di quattro cifre, ordine inverso; una esecuzione di riscaldamento e media aritmetica di tre ripetizioni per target e dimensione. Esclusi avvio PHP, serializzazione del risultato, lookup del catalogo e binding. Parita del risultato ordinato verificata su entrambi i target. Aumento 16x del carico: 14,38x JS, 14,90x PHP; andamento quasi lineare osservato su questo corpus, non prova asintotica generale. Costo per nome a 256 elementi: circa 0,436 ms JS e 2,141 ms PHP. Oltre mezzo secondo PHP per 256 nomi: costo assoluto da ridurre prima di attribuire al frontend prestazioni produttive. La partizione attuale ripete select per ciascuno dei 65 caratteri dell'alfabeto a ogni prefisso non vuoto di elementi, e ricompone liste immutabili; sono possibili fattori di costo, non un profilo causale misurato. Raccomandazione: isolare la contribuzione di scansioni e append; confrontare partizione a passaggio unico con primitive Data / Dictionary e algoritmi di ordinamento riutilizzabili in Mira, senza introdurre nuovi extern per eludere il costo. Verificare anche cataloghi con prefissi lunghi, distribuzioni diverse, duplicati e ordine selettivo invariato; misurare separatamente linker completo. Nessuna soglia temporale nei test, nessuna conclusione sulla complessita generale da sole tre dimensioni. Questo incremento documenta le misure senza modificare il compilatore.",
-    Paragraph: "C4/C6.13g6e.3g candidato: baseline 10dc1e8 verificata 5/5 workflow, 11/11 job applicabili, 19/19 dogfood (Studio 49004346386). Seconda misura storica del baseline: 16 nomi JS 8,695 ms / PHP 42,557 ms; 64 JS 30,499 / PHP 158,527; 256 JS 118,711 / PHP 625,595; variabilita fra run, percio confronto solo nello stesso job. Audit SourceEmitter: JS append usa spread e copia la lista, PHP append riceve array per valore e modifica una copia secondo copy-on-write; fold usa reduce / array_reduce, select filter / array_filter e array_values; collect map / array_map. Ripetere append su liste crescenti implica fino a n(n-1)/2 riferimenti ricopiati, non una misura di memoria fisica. index:by: costruisce bucket in un passaggio con ordine di inserimento, Map JS e array PHP indicizzato con prefisso k:, senza mutazione osservabile dall'API Mira. Data / Lists aggiunge order by symbols generico, ordinamento stabile su alfabeto esplicito, chiavi preproiettate a sequenze, index per livello, fine chiave prima dei figli, duplicati conservati; None per alfabeto ambiguo o simboli non ammessi. Mantiene fold/append per ricomposizione e scansione chiave per offset; non promette complessita o vantaggio prima delle misure. Catalog Selection originale resta produzione e conserva ogni diagnostica; esperimento usa lo stesso alfabeto ed e chiamato solo dal progetto dogfood. Profilo in-process JS/PHP: select, fold scalare, append singolo, fold-append, collect identita su 64/256/1024/4096 elementi (20 ripetizioni), confronto ordinamenti su 16/64/256 nomi a prefisso condiviso/corpus lungo e 256 nomi distribuiti (3 ripetizioni), warmup, verifica risultati e nessuna soglia temporale. Test parita con baseline, duplicati, prefissi, case, alfabeto personalizzato, errori e input non mutato. CI 0a3a22f: 3/5 workflow verdi; Studio build/verify-static e full-stack falliscono durante Native API Data / Lists, Integer not statically proven a 39:44, prima del benchmark. Correzione: offset e profondita interni Number, inizializzati a zero e incrementati di uno, usati solo in confronti di posizione; nessuna conversione o modifica alla semantica dell'ordinamento o al suo API. CI 8809f01: 4/5 workflow verdi; compilazione Native API e full-stack ripristinati. Studio verify-static 150735354989 fallisce nel test dell'indice Data / Lists (4 simboli effettivi contro 3 attesi). Allineato il test all'insieme esatto dei quattro selettori e alla loro natura Function, non attenuata la verifica. Dogfood e benchmark non raggiunti. Tempi da estrarre dai log dopo CI verde; non ancora misurati. Nessun nuovo Haxe, extern o provider, nessun cambio al linker di produzione, nessun merge."
+    Paragraph: "C4/C6.13g6e.3g candidato: baseline 10dc1e8 verificata 5/5 workflow, 11/11 job applicabili, 19/19 dogfood (Studio 49004346386). Seconda misura storica del baseline: 16 nomi JS 8,695 ms / PHP 42,557 ms; 64 JS 30,499 / PHP 158,527; 256 JS 118,711 / PHP 625,595; variabilita fra run, percio confronto solo nello stesso job. Audit SourceEmitter: JS append usa spread e copia la lista, PHP append riceve array per valore e modifica una copia secondo copy-on-write; fold usa reduce / array_reduce, select filter / array_filter e array_values; collect map / array_map. Ripetere append su liste crescenti implica fino a n(n-1)/2 riferimenti ricopiati, non una misura di memoria fisica. index:by: costruisce bucket in un passaggio con ordine di inserimento, Map JS e array PHP indicizzato con prefisso k:, senza mutazione osservabile dall'API Mira. Data / Lists aggiunge order by symbols generico, ordinamento stabile su alfabeto esplicito, chiavi preproiettate a sequenze, index per livello, fine chiave prima dei figli, duplicati conservati; None per alfabeto ambiguo o simboli non ammessi. Mantiene fold/append per ricomposizione e scansione chiave per offset; non promette complessita o vantaggio prima delle misure. Catalog Selection originale resta produzione e conserva ogni diagnostica; esperimento usa lo stesso alfabeto ed e chiamato solo dal progetto dogfood. Profilo in-process JS/PHP: select, fold scalare, append singolo, fold-append, collect identita su 64/256/1024/4096 elementi (20 ripetizioni), confronto ordinamenti su 16/64/256 nomi a prefisso condiviso/corpus lungo e 256 nomi distribuiti (3 ripetizioni), warmup, verifica risultati e nessuna soglia temporale. Test parita con baseline, duplicati, prefissi, case, alfabeto personalizzato, errori e input non mutato. CI 0a3a22f: 3/5 workflow verdi; Studio build/verify-static e full-stack falliscono durante Native API Data / Lists, Integer not statically proven a 39:44, prima del benchmark. Correzione: offset e profondita interni Number, inizializzati a zero e incrementati di uno, usati solo in confronti di posizione; nessuna conversione o modifica alla semantica dell'ordinamento o al suo API. CI 8809f01: 4/5 workflow verdi; compilazione Native API e full-stack ripristinati. Studio verify-static 150735354989 fallisce nel test dell'indice Data / Lists (4 simboli effettivi contro 3 attesi). Allineato il test all'insieme esatto dei quattro selettori e alla loro natura Function, non attenuata la verifica. Dogfood e benchmark non raggiunti. CI c54e677 verificata 5/5 workflow, 11/11 job applicabili, 323/323 suite principale verify-static e 19/19 dogfood (Studio 49007768355, job 150739302225). Nessun nuovo Haxe, extern o provider, nessun cambio al linker di produzione, nessun merge.",
+    RichParagraph: [ExternalLink: {label: "Log originali delle 34 misure comparative e dei tre controlli storici", url: "https://github.com/Spyryto/Mira/actions/runs/49007768355/job/150739302225"}],
+    Paragraph: "g6e.3g misurato: PHP 8.3.37, una chiamata di warmup per gruppo; 20 ripetizioni per primitive e tre per ordinamenti, media per chiamata, avvio PHP e serializzazione esclusi. Risultati verificati per target, immutabilita input JS verificata dal runner. Nessuna soglia temporale, un solo job, niente stima statistica della dispersione o memoria fisica. select conserva tutti gli elementi, collect identita, fold somma; append singolo aggiunge zero, fold-append costruisce da vuoto. Le differenze nei callback fanno parte del costo osservato.",
+    TableBlock: {caption: "Primitive su liste numeriche — ms/chiamata, c54e677", headers: ["Elementi", "Operazione", "JS", "PHP"], rows: [
+      ["64", "select", "0,007015", "0,037469"],
+      ["64", "fold scalare", "0,002304", "0,016534"],
+      ["64", "append singolo", "0,002949", "0,001129"],
+      ["64", "fold + append", "0,021187", "0,066866"],
+      ["64", "collect identita", "0,003255", "0,014551"],
+      ["256", "select", "0,010306", "0,143414"],
+      ["256", "fold scalare", "0,010289", "0,059559"],
+      ["256", "append singolo", "0,006144", "0,001352"],
+      ["256", "fold + append", "0,234959", "0,219584"],
+      ["256", "collect identita", "0,011323", "0,056154"],
+      ["1024", "select", "0,010054", "0,557944"],
+      ["1024", "fold scalare", "0,007033", "0,232192"],
+      ["1024", "append singolo", "0,023216", "0,002118"],
+      ["1024", "fold + append", "1,160641", "1,130565"],
+      ["1024", "collect identita", "0,007091", "0,216823"],
+      ["4096", "select", "0,041662", "2,237260"],
+      ["4096", "fold scalare", "0,022204", "0,920715"],
+      ["4096", "append singolo", "0,190312", "0,006252"],
+      ["4096", "fold + append", "12,955634", "10,486053"],
+      ["4096", "collect identita", "0,029168", "0,866810"]
+    ]},
+    ChartBlock: {caption: "Costruzione lista immutabile — JS", unit: "µs", points: [
+      {label: "64 fold + append", value: 21},
+      {label: "64 collect", value: 3},
+      {label: "256 fold + append", value: 235},
+      {label: "256 collect", value: 11},
+      {label: "1024 fold + append", value: 1161},
+      {label: "1024 collect", value: 7},
+      {label: "4096 fold + append", value: 12956},
+      {label: "4096 collect", value: 29}
+    ], note: "Microsecondi arrotondati, scala comune a zero; i valori minori possono risultare quasi invisibili. Tabella con precisione originale arrotondata a sei decimali in ms.", source: "CI c54e677, Studio 49007768355, job 150739302225 (12 dicembre 2026)."},
+    ChartBlock: {caption: "Costruzione lista immutabile — PHP", unit: "µs", points: [
+      {label: "64 fold + append", value: 67},
+      {label: "64 collect", value: 15},
+      {label: "256 fold + append", value: 220},
+      {label: "256 collect", value: 56},
+      {label: "1024 fold + append", value: 1131},
+      {label: "1024 collect", value: 217},
+      {label: "4096 fold + append", value: 10486},
+      {label: "4096 collect", value: 867}
+    ], note: "Microsecondi arrotondati, scala comune a zero; i valori minori possono risultare quasi invisibili. Tabella con precisione originale arrotondata a sei decimali in ms.", source: "CI c54e677, Studio 49007768355, job 150739302225 (12 dicembre 2026)."},
+    Paragraph: "A 4096 elementi fold-append costa 12,955634 ms JS e 10,486053 ms PHP, contro collect 0,029168 e 0,866810: circa 444x e 12,1x. Da 64 a 4096 elementi (64x), fold-append cresce circa 611x JS e 157x PHP, contro collect circa 9x e 60x. Non e una prova di complessita asintotica, ma indica un costo sovralineare nel carico misurato. PHP select, fold scalare e collect crescono circa 60x, 56x e 60x. JS su input piccoli mostra rumore e possibili effetti JIT: non dedurre esponenti dai singoli rapporti. Append isolato su 4096 elementi: JS 0,190312 ms, PHP 0,006252 ms, ma il test non isola allocazioni, GC o condivisione fisica. Il copy-on-write e il modello delle copie non dimostrano costi di memoria effettivi.",
+    TableBlock: {caption: "Ordinamento wildcard — confronto nello stesso job, ms/chiamata e accelerazione", headers: ["Corpus", "Nomi", "JS originale", "JS indicizzato", "JS x", "PHP originale", "PHP indicizzato", "PHP x"], rows: [
+      ["Comune", "16", "6,482081", "1,457730", "4.45", "32,051992", "4,737556", "6.77"],
+      ["Lungo", "16", "15,335757", "6,338738", "2.42", "77,837446", "26,299698", "2.96"],
+      ["Comune", "64", "22,442858", "3,390624", "6.62", "119,825657", "15,640497", "7.66"],
+      ["Lungo", "64", "54,815598", "21,895900", "2.50", "284,881223", "96,611986", "2.95"],
+      ["Comune", "256", "86,494638", "14,324805", "6.04", "475,802005", "59,302655", "8.02"],
+      ["Lungo", "256", "213,440560", "87,837327", "2.43", "1112,719209", "372,338716", "2.99"],
+      ["Diversificato", "256", "67,818704", "6,220921", "10.90", "437,836816", "35,475359", "12.34"]
+    ]},
+    ChartBlock: {caption: "Ordinamento wildcard, 256 simboli — JS", unit: "µs", points: [
+      {label: "Comune originale", value: 86495},
+      {label: "Comune indicizzato", value: 14325},
+      {label: "Lungo originale", value: 213441},
+      {label: "Lungo indicizzato", value: 87837},
+      {label: "Diversificato originale", value: 67819},
+      {label: "Diversificato indicizzato", value: 6221}
+    ], note: "Microsecondi arrotondati, stesso corpus e job. Minore e meglio.", source: "CI c54e677, Studio 49007768355, job 150739302225 (12 dicembre 2026)."},
+    ChartBlock: {caption: "Ordinamento wildcard, 256 simboli — PHP", unit: "µs", points: [
+      {label: "Comune originale", value: 475802},
+      {label: "Comune indicizzato", value: 59303},
+      {label: "Lungo originale", value: 1112719},
+      {label: "Lungo indicizzato", value: 372339},
+      {label: "Diversificato originale", value: 437837},
+      {label: "Diversificato indicizzato", value: 35475}
+    ], note: "Microsecondi arrotondati, stesso corpus e job. Minore e meglio.", source: "CI c54e677, Studio 49007768355, job 150739302225 (12 dicembre 2026)."},
+    TableBlock: {caption: "Controllo baseline precedente alla serie comparativa (stesso job)", headers: ["Nomi", "JS ms", "PHP ms"], rows: [
+      ["16", "5,434166", "32,468703"],
+      ["64", "22,049109", "119,820996"],
+      ["256", "85,003378", "472,780915"]
+    ]},
+    Paragraph: "L'indicizzato vince in tutti e sette i confronti su entrambi i target, da circa 2,42x a 10,90x JS e da 2,95x a 12,34x PHP. A 256 simboli comuni, 6,04x JS e 8,02x PHP; prefisso lungo 2,43x e 2,99x; diversificati 10,90x e 12,34x. Il corpus lungo evidenzia ancora scansioni delle sequenze per offset e ricomposizione dei bucket: ipotesi da isolare, non attribuzione causale misurata. Raccomandazione: mantenere Catalog Selection in produzione invariato fino a review e confronto del linker completo; sperimentare riduzione delle copie con primitive esistenti, preservare stabilita, validazione, diagnostica e ordine selettivo. Risultati su una sola macchina CI, non generalizzare a dispositivi o distribuzioni non provati. Nessun merge."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
