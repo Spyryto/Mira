@@ -6153,10 +6153,10 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const define=(registry,name,root,owner)=>read(registry,{name,root,owner,origin},'defineOpaque');
     const finish=(registry,owner)=>read(registry,owner,'finishOpaque');
     const registryView=(registry,observer)=>read(registry,observer===null?none:some(observer),'registryView');
-    const registryError=(result,message)=>{
+    const registryError=(result,message,code='source_error')=>{
       assert.equal(result.tag,'Err',JSON.stringify(result));
       assert.equal(result.value.message,message);
-      assert.equal(result.value.code,'source_error');
+      assert.equal(result.value.code,code);
     };
     const forward=reserve(emptyRegistry,'Secret',0,'Vault','Vault');
     assert.equal(forward.tag,'Ok',JSON.stringify(forward));
@@ -6515,11 +6515,13 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const hiddenSum=front(opaqueSum);
       assert.equal(hiddenSum.tag,'Ok',JSON.stringify(hiddenSum));
       assert.deepEqual(hiddenSum.value.links.bodyExports.map(e=>e.name),['sample']);
-      for(const [invalid,message] of [
-        ['module Client; interface Secret; Hidden Left:; implementation Secret :: Hidden Left (Number) | Hidden Right;','Cannot export constructor of opaque type Client / Secret'],
-        ['module Client; interface result; implementation Hidden :: Number; result (Hidden) = 7;','Public signature exposes private type Client / Hidden'],
-        ['module Client; interface get:; implementation Hidden :: Number; get: x (Hidden) = x;','Public signature exposes private type Client / Hidden']
-      ])registryError(front(invalid),message);
+      // Keep structural export errors and type-visibility errors distinct,
+      // as in the existing Type Visibility differential fixtures.
+      for(const [invalid,message,code] of [
+        ['module Client; interface Secret; Hidden Left:; implementation Secret :: Hidden Left (Number) | Hidden Right;','Cannot export constructor of opaque type Client / Secret','source_error'],
+        ['module Client; interface result; implementation Hidden :: Number; result (Hidden) = 7;','Public signature exposes private type Client / Hidden','type_error'],
+        ['module Client; interface get:; implementation Hidden :: Number; get: x (Hidden) = x;','Public signature exposes private type Client / Hidden','type_error']
+      ])registryError(front(invalid),message,code);
       const directAlias='module Client; interface Secret; Public Alias :: Secret; implementation Secret :: Number;';
       assert.equal(front(directAlias).tag,'Err');
       for(const target of ['js','php']){
