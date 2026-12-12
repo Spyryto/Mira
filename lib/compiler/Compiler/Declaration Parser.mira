@@ -41,7 +41,7 @@ read definition declaration: parts (Declaration Parts), origin: origin (Compiler
         err: {issue | Err: issue},
         ok: {ordinary | match: ordinary {
           valueHead: {value | if (native)
-            then (Err: (parser declaration issue: "Extern requires a fully annotated non-generic selector", at: origin))
+            then (Err: (parser declaration issue: "Extern requires a fully annotated selector", at: origin))
             else (Ok: (ValueDecl: {header: value, body: body}))},
           functionHead: {function | if (native)
             then (match: (read extern declaration: (function ~ header), body: body) {
