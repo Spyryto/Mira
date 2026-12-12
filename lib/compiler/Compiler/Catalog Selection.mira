@@ -23,7 +23,7 @@ catalog selection issue: message (Text), at: origin (Compiler Token) -> Parser D
   ]};
 
 catalog selection message: prefix (Text), name: name (Text), path: path (Text), include path: includePath (Boolean) -> Text =
-  if includePath then (join text: [prefix, path, ": ", name], with: "")
+  if (includePath) then (join text: [prefix, path, ": ", name], with: "")
   else (join text: [prefix, name], with: "");
 
 select catalog name (T, S): name (Imported Name), available: available ([Catalog Entry (T)]), path: path (Text), messages: messages (Catalog Messages), with: bind (({state: S, selection: Catalog Selection (T)}) -> Result (S, Parser Diagnostic)), state: state (S) -> Result (S, Parser Diagnostic) =
