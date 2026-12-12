@@ -9,6 +9,9 @@ interface
 # Return the updated unit atomically with its export contribution.
 Local Body Exports := {unit: Compilation Unit Read, exports: [Body Export]};
 elaborate local body exports: from: public environment: ;
+# Apply already resolved public signatures to a local contribution.
+apply body export signatures: to: path: ;
+import Compiler / Public Signature { Public Signature Read; };
 # Dependencies are already collected; the graph is not traversed here.
 elaborate linked body exports: from: public environment: dependencies: ;
 # Convenience projection for interfaces using primitive types only.
@@ -29,7 +32,7 @@ import Compiler / Expression Parser { Parser Selector; };
 import Compiler / Parsed Bodies { Parser Host Names; };
 import Compiler / Module Sections { Section Reference; Module Sections Read; };
 import Compiler / Lexical Data { Compiler Token; };
-import Compiler / Public Signature { Public Signature Read; read public signature: ; };
+import Compiler / Public Signature { read public signature: ; };
 import Compiler / Signature Application { apply public signature: to: as public: ; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
 import Compiler / Type Identity { type declaration identity: in: ; };
@@ -118,6 +121,11 @@ apply export signature: signature (Public Signature Read), to: state (Local Body
     })
   };
 
+apply body export signatures: signatures ([Public Signature Read]), to: state (Local Body Exports), path: path (Text) -> Result (Local Body Exports, Parser Diagnostic) =
+  fold: signatures, with: {acc (Result (Local Body Exports, Parser Diagnostic)), signature (Public Signature Read) |
+    match: acc {err: {issue | Err: issue}, ok: {current | apply export signature: signature, to: current, path: path}}
+  }, from: (Ok: state);
+
 collect concrete body exports: sections (Module Sections Read), path: path (Text), unit: unit (Compilation Unit Read), public environment: env (Type Read Environment) -> Result (Local Body Exports, Parser Diagnostic) =
   if ((sections ~ isAbstract) OR
       (any: (sections ~ typeTokens), satisfies: {token (Compiler Token) | (token ~ kind) != "End"}))
@@ -133,9 +141,7 @@ collect concrete body exports: sections (Module Sections Read), path: path (Text
       err: {issue | Err: issue},
       ok: {entries | match: (read export signatures: sections, in: env) {
         err: {issue | Err: issue},
-        ok: {signatures | fold: signatures, with: {acc (Result (Local Body Exports, Parser Diagnostic)), signature (Public Signature Read) |
-          match: acc {err: {issue | Err: issue}, ok: {state | apply export signature: signature, to: state, path: path}}
-        }, from: (Ok: {unit: unit, exports: entries})}
+        ok: {signatures | apply body export signatures: signatures, to: {unit: unit, exports: entries}, path: path}
       }}
     }
   });

@@ -5,11 +5,12 @@ interface
 # type bindings; implementation/provider selection belongs to the collector.
 # No private implementation environment enters this phase.
 Public Environment Options := {environment: Type Read Environment, identity: Type Identity Context, owner: Text, keyPrefix: Text, registry: Type Registry};
-Public Environment Read := {unit: Compilation Unit Read, registry: Type Registry, signatures: [Public Signature Read]};
+Public Environment Read := {unit: Compilation Unit Read, registry: Type Registry, reservations: [Opaque Reservation], signatures: [Public Signature Read], signatureTokens: [[Compiler Token]]};
 read public type environment: with: ;
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Identity { Type Identity Context; };
-import Compiler / Type Registry { Type Registry; };
+import Compiler / Type Registry { Type Registry; Opaque Reservation; };
+import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Compilation Unit { Compilation Unit Read; };
 import Compiler / Module Sections { Module Sections Read; };
 import Compiler / Public Signature { Public Signature Read; };
@@ -18,7 +19,7 @@ import Data / Outcome { Result; };
 
 implementation
 import Compiler / Contract Classification { Abstract Header; classify contract sections: ; };
-import Compiler / Type Registry { Opaque Reservation; reserve opaque type: in: owner: registry: ; opaque type binding: ; registry public context: ; };
+import Compiler / Type Registry { reserve opaque type: in: owner: registry: ; opaque type binding: ; registry public context: ; };
 import Compiler / Type Identity { type declaration identity: in: ; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
 import Compiler / Type Scope { known type names: ; };
@@ -26,11 +27,10 @@ import Compiler / Type Visibility { Public Type Context; require public type: in
 import Compiler / Compilation Unit { read compilation unit: with: ; };
 import Compiler / Public Signature { read public signature: ; };
 import Compiler / Type { Compiler Type; };
-import Compiler / Lexical Data { Compiler Token; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; None; };
 
-Public Reservation State := {environment: Type Read Environment, registry: Type Registry};
+Public Reservation State := {environment: Type Read Environment, registry: Type Registry, reservations: [Opaque Reservation]};
 
 public environment issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
   {code: "source_error", message: message, locations: [
@@ -52,7 +52,8 @@ reserve public header: header (Abstract Header), state: state (Public Reservatio
         found = select: (registry ~ declarations), with: {entry (Opaque Reservation) | (entry ~ entry ~ name) == canonical};
         bindings = collect: found, with: {entry (Opaque Reservation) | opaque type binding: entry};
         types = fold: bindings, with: {acc ([Type Name Entry]), entry (Type Name Entry) | append: entry, to: acc}, from: (env ~ types);
-        Ok: {environment: (update: env, with: {types: types}), registry: registry}
+        reservations = fold: found, with: {acc ([Opaque Reservation]), item (Opaque Reservation) | append: item, to: acc}, from: (state ~ reservations);
+        Ok: {environment: (update: env, with: {types: types}), registry: registry, reservations: reservations}
       })}
     })
   };
@@ -97,7 +98,7 @@ finish public environment: state (Public Reservation State), sections: sections 
             }, from: (Ok: []);
             match: parsed {
               err: {issue | Err: issue},
-              ok: {items | Ok: {unit: unit, registry: state ~ registry, signatures: items}}
+              ok: {items | Ok: {unit: unit, registry: state ~ registry, reservations: state ~ reservations, signatures: items, signatureTokens: signatures}}
             }
           })}
         }
@@ -111,7 +112,7 @@ read public type environment: sections (Module Sections Read), with: options (Pu
   else (match: (classify contract sections: sections) {
     err: {issue | Err: issue},
     ok: {classified | (() >> {|
-      initial (Public Reservation State) = {environment: options ~ environment, registry: options ~ registry};
+      initial (Public Reservation State) = {environment: options ~ environment, registry: options ~ registry, reservations: []};
       reserved = fold: (classified ~ headers), with: {acc (Result (Public Reservation State, Parser Diagnostic)), header (Abstract Header) |
         match: acc {err: {issue | Err: issue}, ok: {state | reserve public header: header, state: state, with: options}}
       }, from: (Ok: initial);

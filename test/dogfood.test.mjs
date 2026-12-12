@@ -6241,6 +6241,63 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(rejected.diagnostic.message,invalid.value.message);
     }
     assert.equal(buildPublic('module Contract; interface result (Hidden);',[{name:'Hidden',type:hiddenType}],[],registeredPrivate.value).value.message,privateError.value.message);
+    // C4/C6.13g6d4b: finish the actual provider's representations,
+    // re-read the signatures against its completed public-only scope,
+    // and apply them to its local definitions.
+    const buildImplementation=(snapshot,source,owner='Provider')=>{
+      const tokens=tokensOf(source);
+      const syntax=read(tokens,0,'syntax');
+      assert.equal(syntax.tag,'Ok',JSON.stringify(syntax));
+      const options={owner,tokens:tokens.slice(syntax.value.bodyOffset),keyPrefix:'provider'};
+      const saved=JSON.stringify(snapshot);
+      const result=read(snapshot,options,'contractImplementation');
+      assert.equal(JSON.stringify(snapshot),saved);
+      return result;
+    };
+    const implemented=buildImplementation(publicBuilt.value,implementation);
+    assert.equal(implemented.tag,'Ok',JSON.stringify(implemented));
+    const completed=implemented.value;
+    assert.deepEqual(completed.publicEnvironment,publicBuilt.value);
+    const concreteSecret={tag:'CtNamed',value:{name:'Contract / Secret',base:{tag:'CtClosedRecord',value:[{key:'value',type:{tag:'CtNumber'}}]}}};
+    assert.deepEqual(completed.registry.declarations[0].entry.representation,some(concreteSecret));
+    assert.deepEqual(completed.registry.declarations[1].entry.representation.value.value.name,'Contract / Box');
+    assert.deepEqual(read(concreteSecret,registryView(completed.registry,'Client'),'typeView'),contractSecret);
+    assert.deepEqual(read(contractSecret,registryView(completed.registry,'Provider'),'revealType'),{tag:'Ok',value:concreteSecret});
+    assert.deepEqual(completed.body.exports.map(e=>[e.name,e.canonical]),[['sample','Provider / sample'],['pack:','Provider / pack:'],['result','Provider / result']]);
+    const completedHeaders=completed.body.unit.definitions.map(d=>d.header.value);
+    assert.deepEqual(completedHeaders.map(h=>h.publicSignature),[true,true,true]);
+    assert.deepEqual(completedHeaders[0].result,some(concreteSecret));
+    assert.deepEqual(completedHeaders[1].result.value.value.name,'Contract / Box');
+    const withPrivate=buildImplementation(publicBuilt.value,implementation+' Hidden :: Number; hidden (Hidden) = 2;');
+    assert.equal(withPrivate.tag,'Ok',JSON.stringify(withPrivate));
+    assert.deepEqual(withPrivate.value.registry.privateNames,['Provider / Hidden']);
+    assert.equal(withPrivate.value.body.exports.length,3);
+    const providerConsumer='module Client; interface result; implementation import Provider {result => answer;}; result = answer;';
+    assert.equal(run(providerConsumer,completed.body.exports).tag,'Ok');
+    for(const target of ['js','php']){
+      const modules=JSON.stringify({Contract:contractSource,Provider:implementation});
+      const compiled=bridge.compile(providerConsumer,target,'{}',false,modules,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+      if(target==='js'){
+        assert.equal(runInNewContext(compiled.output+'\n'+resultBinding,{}),7);
+      } else {
+        const native=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+        assert.ifError(native.error);
+        assert.equal(native.status,0,native.stderr);
+        assert.equal(JSON.parse(native.stdout),7);
+      }
+      for(const invalid of [
+        implementation.replace('Box (T) :: {value: T};',''),
+        implementation.replace('Box (T) :: {value: T};','Box :: {value: Number};'),
+        implementation.replace('result = 7;',''),
+        implementation.replace('result = 7;','result (Text) = "bad";')
+      ]){
+        const candidate=buildImplementation(publicBuilt.value,invalid);
+        assert.equal(candidate.tag,'Err',invalid);
+        assert.equal(bridge.compile(invalid,target,'{}',false,JSON.stringify({Contract:contractSource}),true,false).ok,false,invalid);
+      }
+    }
+    registryError(buildImplementation(publicBuilt.value,implementation,'Other'),'Contract representation owner mismatch');
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
