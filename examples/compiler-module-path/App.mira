@@ -209,6 +209,43 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   profileAppend: {items ([Number]), item (Number) | append: item, to: items},
   profileFoldAppend: {items ([Number]), ignored (Number) | fold: items, with: {acc ([Number]), item (Number) | append: item, to: acc}, from: []},
   profileCollect: {items ([Number]), ignored (Number) | collect: items, with: {item | item}},
+  # g6e.3h: pure projection, selection and filtered projection. These
+  # are experimental pairs, not changes to production parser or linker.
+  profileProjectFold: {items ([Number]), ignored (Number) |
+    fold: items, with: {acc ([Number]), item (Number) | append: (item * 2 + 1), to: acc}, from: []},
+  profileProjectCollect: {items ([Number]), ignored (Number) |
+    collect: items, with: {item | item * 2 + 1}},
+  profileFilterFold: {items ([Number]), threshold (Number) |
+    fold: items, with: {acc ([Number]), item (Number) | if (item >= threshold) then (append: item, to: acc) else acc}, from: []},
+  profileFilterSelect: {items ([Number]), threshold (Number) |
+    select: items, with: {item | item >= threshold}},
+  profileFilterProjectFold: {items ([Number]), threshold (Number) |
+    fold: items, with: {acc ([Number]), item (Number) | if (item >= threshold) then (append: (item * 2 + 1), to: acc) else acc}, from: []},
+  profileFilterProjectSelect: {items ([Number]), threshold (Number) |
+    collect: (select: items, with: {item | item >= threshold}), with: {item | item * 2 + 1}},
+  profileSeededAppend: {left ([Number]), right ([Number]) |
+    fold: right, with: {acc ([Number]), item (Number) | append: item, to: acc}, from: left},
+  profileMergeThenFold: {left ([Number]), right ([Number]) |
+    () >> {|
+      merged = fold: right, with: {acc ([Number]), item (Number) | append: item, to: acc}, from: left;
+      fold: merged, with: {acc, item | acc + item}, from: 0
+    }},
+  profileFoldChunks: {left ([Number]), right ([Number]) |
+    () >> {|
+      seed = fold: left, with: {acc, item | acc + item}, from: 0;
+      fold: right, with: {acc, item | acc + item}, from: seed
+    }},
+  # A non-commutative, order-sensitive consumer: no reassociation.
+  profileMergeThenTrace: {left ([Number]), right ([Number]) |
+    () >> {|
+      merged = fold: right, with: {acc ([Number]), item (Number) | append: item, to: acc}, from: left;
+      fold: merged, with: {acc, item | acc * 10 + item}, from: 0
+    }},
+  profileTraceChunks: {left ([Number]), right ([Number]) |
+    () >> {|
+      seed = fold: left, with: {acc, item | acc * 10 + item}, from: 0;
+      fold: right, with: {acc, item | acc * 10 + item}, from: seed
+    }},
   providerServiceCatalog: {provider (Module Frontend Read), ignored (Number) | provider service catalog: provider},
   publicTypeEnvironment: {sections (Module Sections Read), options (Public Environment Options) | read public type environment: sections, with: options},
   contractImplementation: {public (Public Environment Read), options (Contract Implementation Options) | read contract implementation: public, with: options},

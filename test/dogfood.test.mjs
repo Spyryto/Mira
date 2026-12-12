@@ -6488,6 +6488,69 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         profile('wildcardOrder',[diverse,origin],{tag:'Ok',value:expected},3,{size:diverse.length,corpus:'diverse'});
         profile('wildcardIndexed',[diverse,origin],some(expected),3,{size:diverse.length,corpus:'diverse'});
       }
+      // g6e.3h: explicit source-level equivalences on pure callbacks;
+      // keep old sorter, parser and emitter unchanged.
+      {
+        const profile=(member,args,expected,repeats,meta)=>{
+          const before=JSON.stringify(args);
+          assert.deepEqual(plain(app[member](...args)),expected,member+' warmup');
+          const start=performance.now();
+          let result;
+          for(let i=0;i<repeats;i++)result=app[member](...args);
+          const jsMs=(performance.now()-start)/repeats;
+          assert.deepEqual(plain(result),expected,member);
+          assert.equal(JSON.stringify(args),before,member+' input immutable');
+          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats})});
+          assert.ifError(native.error);
+          assert.equal(native.status,0,native.stderr);
+          const measured=JSON.parse(native.stdout);
+          assert.deepEqual(measured.result,expected,member+' PHP');
+          t.diagnostic(JSON.stringify({scope:'g6e.3h composition, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
+        };
+        // Exact JS/PHP parity: empty, singleton, duplicates, negatives,
+        // select none/all/partial. Retain the original order of each list.
+        for(const items of [[],[5],[-3,0,2,2,-1,8,2]]){
+          const expected=items.map(x=>x*2+1);
+          for(const member of ['profileProjectFold','profileProjectCollect'])
+            assert.deepEqual(read(items,0,member),expected);
+          for(const threshold of [-100,2,100]){
+            const kept=items.filter(x=>x>=threshold);
+            for(const member of ['profileFilterFold','profileFilterSelect'])
+              assert.deepEqual(read(items,threshold,member),kept);
+            for(const member of ['profileFilterProjectFold','profileFilterProjectSelect'])
+              assert.deepEqual(read(items,threshold,member),kept.map(x=>x*2+1));
+          }
+        }
+        // Fold chunks must use the final left accumulator as right seed;
+        // folding both chunks independently would change this trace.
+        for(const [left,right] of [[[],[]],[[1,2],[]],[[],[3,4]],[[1,0,2],[3,4]]]){
+          const merged=[...left,...right];
+          assert.deepEqual(read(left,right,'profileSeededAppend'),merged);
+          for(const member of ['profileMergeThenTrace','profileTraceChunks'])
+            assert.equal(read(left,right,member),merged.reduce((acc,item)=>acc*10+item,0));
+        }
+        for(const size of [64,256,1024,4096]){
+          const items=Array.from({length:size},(_,i)=>i);
+          const threshold=size/2, args=[items,threshold], meta={size,corpus:'numeric projection'};
+          const expected=items.map(x=>x*2+1);
+          for(const member of ['profileProjectFold','profileProjectCollect'])
+            profile(member,args,expected,20,meta);
+          const kept=items.filter(x=>x>=threshold);
+          for(const member of ['profileFilterFold','profileFilterSelect'])
+            profile(member,args,kept,20,{size,corpus:'numeric filter 50%'});
+          for(const member of ['profileFilterProjectFold','profileFilterProjectSelect'])
+            profile(member,args,kept.map(x=>x*2+1),20,{size,corpus:'numeric filter-project 50%'});
+          const left=items.slice(0,threshold),right=items.slice(threshold);
+          const total=size*(size-1)/2;
+          for(const member of ['profileMergeThenFold','profileFoldChunks'])
+            profile(member,[left,right],total,20,{size,corpus:'two equal chunks'});
+          // Isolate how a nonempty seed increases the append work.
+          for(const leftSize of [0,size/2,size]){
+            const seed=items.slice(0,leftSize);
+            profile('profileSeededAppend',[seed,items],[...seed,...items],20,{size,leftSize,corpus:'seeded append'});
+          }
+        }
+      }
       const wildcardDeps='module Wild; interface Zed := Number; Alpha; implementation Alpha = 1;';
       const wildcardClient='module Client; interface result; implementation import Wild {Zed; Alpha;}; import Wild {*;}; result = 1;';
       const wildcardCatalog=[{...contractCatalog.value.find(e=>e.name==='Count'),path:'Wild',name:'Zed'}];
