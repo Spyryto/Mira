@@ -20,7 +20,7 @@ import Data / Outcome { Result; };
 
 implementation
 import Compiler / Compilation Segments { scan compilation segments: ; };
-import Compiler / Compilation Unit { Unit Definition; };
+import Compiler / Body Exports { constructor references: into: ; };
 import Compiler / Declaration Classification { Type Declaration Parts; classify declaration segment: ; };
 import Compiler / Contract Classification { Abstract Header; split top: at: ; };
 import Compiler / Type Header { read type header: known names: ; read header words: ; };
@@ -153,10 +153,8 @@ read concrete public types: sections (Module Sections Read), body: body ([Compil
               known = known type names: (options ~ environment);
               names = select: (known type names: (snapshot ~ unit ~ context)), with: {name | (concrete known: name, in: known) == false};
               references = collect: names, with: {name | {name: name, origin: options ~ environment ~ fallback}};
-              constructor references = fold: (snapshot ~ unit ~ definitions), with: {acc ([Section Reference]), definition (Unit Definition) |
-                match: (definition ~ header) {none: {| acc}, some: {header | append: {name: header ~ name, origin: definition ~ origin}, to: acc}}
-              }, from: (classified ~ references);
-              Ok: {snapshot: snapshot, sections: (update: sections, with: {references: constructor references, signatures: classified ~ signatures, typeTokens: []}), environment: env, names: references}
+              public references = constructor references: (snapshot ~ unit), into: (classified ~ references);
+              Ok: {snapshot: snapshot, sections: (update: sections, with: {references: public references, signatures: classified ~ signatures, typeTokens: []}), environment: env, names: references}
             }}
           }}
       }}

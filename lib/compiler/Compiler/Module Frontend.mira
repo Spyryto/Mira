@@ -11,6 +11,9 @@ read module frontend: with: ;
 Contract Frontend Read := {path: Text, owner: Text, syntax: Module Syntax Read, snapshot: Public Environment Read, links: Module Link Read, visibility: Public Type Context};
 read independent frontend: owner: with: ;
 read provider frontend: contract: with: ;
+# Project an already completed provider under its implemented service path.
+Provider Service Catalog := {types: [Type Export], bodies: [Body Export]};
+provider service catalog: ;
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Public Type Environment { Public Environment Read; };
 import Compiler / Type Exports { Type Export; };
@@ -25,21 +28,23 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
-import Compiler / Module Syntax { read module syntax: ; };
-import Compiler / Module Sections { Module Sections Read; };
+import Compiler / Module Syntax { Module Directive Site; read module syntax: ; };
+import Compiler / Module Sections { Module Sections Read; Section Reference; };
 import Compiler / Concrete Public Types { Concrete Public Options; read concrete public types: body: with: ; finish concrete public types: unit: with: ; };
 import Compiler / Module Syntax { ExplicitInterface: ; };
 import Compiler / Module Links { Module Link Options; resolve module links: in: with: ; complete module links: from: with: ; };
-import Compiler / Compilation Unit { Unit Definition; read compilation unit: with: ; };
-import Compiler / Type { Compiler Sum Map; };
-import Compiler / Body Exports { Local Body Exports; elaborate local body exports: from: public environment: ; validate local body exports: visibility: ; };
+import Compiler / Compilation Unit { read compilation unit: with: ; merge public unit: into: ; };
+import Compiler / Body Exports { Local Body Exports; elaborate local body exports: from: public environment: ; validate local body exports: visibility: ; constructor references: into: ; };
 import Compiler / Compilation Bodies { read resolved compilation bodies: with: symbols: ; };
 import Compiler / Type Expression { type index: ; };
 import Compiler / Public Type Environment { read public type environment: with: ; };
 import Compiler / Contract Implementation { read linked contract implementation: with: environment: ; };
 import Compiler / Type Registry { empty type registry; registry public context: ; };
-import Compiler / Type Visibility { merge public visibility: with: ; };
+import Compiler / Type Visibility { merge public visibility: with: ; require public nominal base: owner: in: at: ; };
 import Compiler / Type Scope { known type names: ; };
+import Compiler / Type Name { Type Name Entry; };
+import Compiler / Public Signature { Public Signature Read; };
+import Services / Text { characters of: ; join text: with: ; };
 import Compiler / Type Exports { collect public type exports: from: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
@@ -56,15 +61,6 @@ frontend body tokens: tokens ([Compiler Token]), from: offset (Integer) -> [Comp
       {index: (type index: (acc ~ index)), tokens: (if ((acc ~ index) >= offset) then (append: token, to: (acc ~ tokens)) else (acc ~ tokens))}
     }, from: {index: zero, tokens: []};
     state ~ tokens
-  };
-
-# Public constructors already have a synthesized AST and a sum map.
-# Preserve their order and original anchors; never synthesize them again.
-merge public unit: public (Compilation Unit Read), into: unit (Compilation Unit Read) -> Compilation Unit Read =
-  () >> {|
-    definitions = fold: (unit ~ definitions), with: {acc ([Unit Definition]), definition (Unit Definition) | append: definition, to: acc}, from: (public ~ definitions);
-    maps = fold: (unit ~ sumMaps), with: {acc ([Compiler Sum Map]), entry (Compiler Sum Map) | append: entry, to: acc}, from: (public ~ sumMaps);
-    update: unit, with: {definitions: definitions, sumMaps: maps}
   };
 
 finish module frontend: local (Local Body Exports), syntax: syntax (Module Syntax Read), linked: linked (Module Link Read), with: options (Module Link Options), settings: settings (Unit Body Options) -> Result (Module Frontend Read, Parser Diagnostic) =
@@ -141,7 +137,80 @@ read module frontend: tokens ([Compiler Token]), with: options (Module Frontend 
     }}
   };
 
+
+independent issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  update: (frontend issue: message, at: origin), with: {code: "source_error"};
+
+check independent directive: site (Module Directive Site) -> Result (Boolean, Parser Diagnostic) =
+  match: (site ~ directive) {
+    logicalImport: {directive | if (directive ~ wildcard)
+      then (Err: (independent issue: "Independent contract requires explicit type names", at: (site ~ origin)))
+      else (Ok: true)},
+    logicalExport: {directive | Err: (independent issue: "Independent contract requires selective logical type imports", at: (site ~ origin))},
+    legacyImport: {path | Err: (independent issue: "Independent contract requires selective logical type imports", at: (site ~ origin))}
+  };
+
+check independent sections: sections (Module Sections Read), syntax: syntax (Module Syntax Read), at: origin (Compiler Token) -> Result (Boolean, Parser Diagnostic) =
+  () >> {|
+    directives = fold: (syntax ~ publicDirectives), with: {acc (Result (Boolean, Parser Diagnostic)), site (Module Directive Site) |
+      match: acc {err: {issue | acc}, ok: {valid | check independent directive: site}}
+    }, from: (Ok: true);
+    match: directives {
+      err: {issue | Err: issue},
+      ok: {valid | () >> {|
+        references = fold: (sections ~ references), with: {acc (Result (Boolean, Parser Diagnostic)), reference (Section Reference) |
+          match: acc {
+            err: {issue | acc},
+            ok: {checked | if (any: (characters of: (reference ~ name)), satisfies: {character | character == ":"})
+              then (Err: (independent issue: (join text: ["Independent contract requires explicit selector signature ", reference ~ name], with: ""), at: (reference ~ origin)))
+              else acc}
+          }
+        }, from: (Ok: true);
+        match: references {
+          err: {issue | Err: issue},
+          ok: {checked | if ((((length of: (sections ~ references)) == 0) AND ((length of: (sections ~ signatures)) == 0)) AND ((length of: (sections ~ typeTokens)) == 1))
+            then (Err: (independent issue: "Empty independent contract", at: origin))
+            else (Ok: true)}
+        }
+      }}
+    }
+  };
+
+check contract symbol: reference (Section Reference), names: names ([Text]) -> Result ([Text], Parser Diagnostic) =
+  if (any: names, satisfies: {name | name == (reference ~ name)})
+  then (Err: (independent issue: (join text: ["Duplicate or ambiguous contract symbol ", reference ~ name], with: ""), at: (reference ~ origin)))
+  else (Ok: (append: (reference ~ name), to: names));
+
+check independent snapshot: snapshot (Public Environment Read), owner: owner (Text), visibility: visibility (Public Type Context) -> Result (Boolean, Parser Diagnostic) =
+  () >> {|
+    env = snapshot ~ unit ~ context;
+    bases = fold: (env ~ types), with: {acc (Result (Boolean, Parser Diagnostic)), entry (Type Name Entry) |
+      match: acc {err: {issue | acc}, ok: {valid | require public nominal base: (entry ~ type), owner: owner, in: visibility, at: (env ~ fallback)}}
+    }, from: (Ok: true);
+    match: bases {
+      err: {issue | Err: issue},
+      ok: {valid | () >> {|
+        references = fold: (snapshot ~ signatures), with: {acc ([Section Reference]), signature (Public Signature Read) |
+          append: {name: signature ~ name, origin: signature ~ origin}, to: acc
+        }, from: (constructor references: (snapshot ~ unit), into: []);
+        names = fold: references, with: {acc (Result ([Text], Parser Diagnostic)), reference (Section Reference) |
+          match: acc {err: {issue | acc}, ok: {seen | check contract symbol: reference, names: seen}}
+        }, from: (Ok: (known type names: env));
+        match: names {err: {issue | Err: issue}, ok: {seen | Ok: true}}
+      }}
+    }
+  };
+
 finish independent frontend: syntax (Module Syntax Read), path: path (Text), owner: owner (Text), linked: linked (Module Link Read), snapshot: snapshot (Public Environment Read), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
+  () >> {|
+    visibility = merge public visibility: (options ~ visibility), with: (registry public context: (snapshot ~ registry));
+    match: (check independent snapshot: snapshot, owner: owner, visibility: visibility) {
+      err: {issue | Err: issue},
+      ok: {valid | publish independent types: syntax, path: path, owner: owner, linked: linked, snapshot: snapshot, with: options}
+    }
+  };
+
+publish independent types: syntax (Module Syntax Read), path: path (Text), owner: owner (Text), linked: linked (Module Link Read), snapshot: snapshot (Public Environment Read), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
   () >> {|
     visibility = merge public visibility: (options ~ visibility), with: (registry public context: (snapshot ~ registry));
     env = snapshot ~ unit ~ context;
@@ -161,7 +230,13 @@ finish independent frontend: syntax (Module Syntax Read), path: path (Text), own
 read independent interface: syntax (Module Syntax Read), path: path (Text), sections: sections (Module Sections Read), owner: owner (Text), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
   if (((sections ~ isAbstract) == false) OR (owner == ""))
   then (Err: (frontend issue: "Independent frontend requires an abstract interface and selected owner", at: (options ~ environment ~ fallback)))
-  else (() >> {|
+  else (match: (check independent sections: sections, syntax: syntax, at: (options ~ environment ~ fallback)) {
+    err: {issue | Err: issue},
+    ok: {valid | read validated independent interface: syntax, path: path, sections: sections, owner: owner, with: options}
+  });
+
+read validated independent interface: syntax (Module Syntax Read), path: path (Text), sections: sections (Module Sections Read), owner: owner (Text), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
+  () >> {|
     link options (Module Link Options) = {path: path, syntax: syntax, types: options ~ types, bodies: options ~ bodies, host: options ~ settings ~ host, visibility: options ~ visibility};
     match: (resolve module links: [], in: (options ~ environment), with: link options) {
       err: {issue | Err: issue},
@@ -170,7 +245,7 @@ read independent interface: syntax (Module Syntax Read), path: path (Text), sect
         ok: {snapshot | finish independent frontend: syntax, path: path, owner: owner, linked: linked, snapshot: snapshot, with: options}
       }}
     }
-  });
+  };
 
 read independent frontend: tokens ([Compiler Token]), owner: owner (Text), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
   match: (read module syntax: tokens) {
@@ -216,4 +291,19 @@ read provider frontend: tokens ([Compiler Token]), contract: contract (Contract 
       namedSource: {path | Err: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback))},
       explicitInterface: {node | Err: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback))}
     }}
+  };
+
+# Mount a validated provider's catalog under the service without changing
+# canonical identities. No provider is selected or loaded here.
+provider service catalog: provider (Module Frontend Read) -> Result (Provider Service Catalog, Parser Diagnostic) =
+  match: (provider ~ syntax ~ form) {
+    inheritedInterface: {node | () >> {|
+      service = node ~ contract;
+      types = collect: (provider ~ links ~ typeExports), with: {entry (Type Export) | update: entry, with: {path: service}};
+      bodies = collect: (provider ~ links ~ bodyExports), with: {entry (Body Export) | update: entry, with: {path: service}};
+      Ok: {types: types, bodies: bodies}
+    }},
+    explicitInterface: {node | Err: (frontend issue: "Expected completed provider for service catalog", at: (provider ~ unit ~ context ~ fallback))},
+    flatSource: {| Err: (frontend issue: "Expected completed provider for service catalog", at: (provider ~ unit ~ context ~ fallback))},
+    namedSource: {path | Err: (frontend issue: "Expected completed provider for service catalog", at: (provider ~ unit ~ context ~ fallback))}
   };

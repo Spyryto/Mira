@@ -6559,6 +6559,47 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(concreteProvider.value.visibility.opaque.length,2);
       assert.equal(concreteProvider.value.visibility.opaque.every(e=>e.representation.tag==='Some'),true);
       assert.equal(concreteProvider.value.parsed.bodies.length,3);
+      // g6e.2c.2: constructors come from the public unit exactly once.
+      const sumContractSource='module Choices; interface Choice :: Left (Number) | Right; result (Number);';
+      const sumContract=independent(sumContractSource);
+      assert.equal(sumContract.tag,'Ok',JSON.stringify(sumContract));
+      assert.equal(sumContract.value.snapshot.unit.definitions.length,2);
+      assert.deepEqual(sumContract.value.links.bodyExports,[]);
+      const sumProviderSource='module Provider; implements Choices; implementation choice (Choice) = Left: 7; result = match: choice {left: {n | n}, right: {| 0}};';
+      const sumProvider=provider(sumProviderSource,sumContract.value);
+      assert.equal(sumProvider.tag,'Ok',JSON.stringify(sumProvider));
+      assert.deepEqual(sumProvider.value.links.bodyExports.map(e=>e.canonical),['Provider / Left:','Provider / Right','Provider / result']);
+      assert.deepEqual(sumProvider.value.unit.definitions.slice(0,2),sumContract.value.snapshot.unit.definitions);
+      assert.deepEqual(sumProvider.value.unit.sumMaps,sumContract.value.snapshot.unit.sumMaps);
+      assert.equal(sumProvider.value.parsed.sumMaps.length,1);
+      const serviceCatalog=read(sumProvider.value,0,'providerServiceCatalog');
+      assert.equal(serviceCatalog.tag,'Ok',JSON.stringify(serviceCatalog));
+      assert.deepEqual(serviceCatalog.value.types.map(e=>[e.path,e.canonical]),[['Choices','Choices / Choice']]);
+      assert.deepEqual(serviceCatalog.value.bodies.map(e=>[e.path,e.canonical]),[['Choices','Provider / Left:'],['Choices','Provider / Right'],['Choices','Provider / result']]);
+      const byService=front('module Client; interface result (Choice); import Choices {Choice;}; implementation import Choices {Left:;}; result = Left: 4;',serviceCatalog.value.types,serviceCatalog.value.bodies);
+      assert.equal(byService.tag,'Ok',JSON.stringify(byService));
+      assert.equal(byService.value.parsed.bodies[0].read.value.expression.value.selector,'Provider / Left:');
+      const byProvider='module Client; interface result; implementation import Provider {result => answer;}; result = answer;';
+      for(const target of ['js','php']){
+        const compiled=bridge.compile(byProvider,target,'{}',false,JSON.stringify({Choices:sumContractSource,Provider:sumProviderSource}),true,false);
+        assert.equal(compiled.ok,true,compiled.message);
+        if(target==='js'){
+          assert.equal(runInNewContext(compiled.output+'\n'+resultBinding,{}),7);
+        } else {
+          const native=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+          assert.ifError(native.error);
+          assert.equal(native.status,0,native.stderr);
+          assert.equal(JSON.parse(native.stdout),7);
+        }
+      }
+      for(const [invalid,message] of [
+        ['module Bad; interface','Empty independent contract'],
+        ['module Bad; interface foo:;','Independent contract requires explicit selector signature foo:'],
+        ['module Bad; interface result (Number); import Contract {*};','Independent contract requires explicit type names'],
+        ['module Bad; interface result (Number); export Contract {Count;};','Independent contract requires selective logical type imports'],
+        ['module Bad; interface Choice :: Left (Number) | Right; Right (Choice);','Duplicate or ambiguous contract symbol Right']
+      ])registryError(independent(invalid),message);
+      assert.equal(provider(sumProviderSource+' Right = 2;',sumContract.value).tag,'Err');
       const linkedContractSource='module Service; interface result (Amount); import Contract {Count => Amount;};';
       const linkedContract=independent(linkedContractSource);
       assert.equal(linkedContract.tag,'Ok',JSON.stringify(linkedContract));

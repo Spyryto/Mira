@@ -12,6 +12,8 @@ elaborate local body exports: from: public environment: ;
 # Apply already resolved public signatures to a local contribution.
 apply body export signatures: to: path: ;
 validate local body exports: visibility: ;
+constructor references: into: ;
+collect body export references: path: unit: ;
 # Dependencies are already collected; the graph is not traversed here.
 elaborate linked body exports: from: public environment: dependencies: ;
 # Convenience projection for interfaces using primitive types only.
@@ -23,6 +25,7 @@ import Compiler / Body Symbols { Body Export; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Visibility { Public Type Context; };
+import Compiler / Module Sections { Section Reference; };
 import Data / Outcome { Result; };
 
 implementation
@@ -32,7 +35,7 @@ import Compiler / Module Syntax { Module Directive Site; };
 import Compiler / Name Resolution { Global Name; };
 import Compiler / Expression Parser { Parser Selector; };
 import Compiler / Parsed Bodies { Parser Host Names; };
-import Compiler / Module Sections { Section Reference; Module Sections Read; };
+import Compiler / Module Sections { Module Sections Read; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Public Signature { read public signature: ; };
 import Compiler / Signature Application { Signature Implementation; Signature Parameter; apply public signature: to: as public: ; };
@@ -136,12 +139,7 @@ collect concrete body exports: sections (Module Sections Read), path: path (Text
       (any: (sections ~ typeTokens), satisfies: {token (Compiler Token) | (token ~ kind) != "End"}))
   then (Err: (unsupported body export catalog: (unit ~ context ~ fallback)))
   else (() >> {|
-    references = fold: (sections ~ references), with: {acc (Result ([Body Export], Parser Diagnostic)), reference (Section Reference) |
-      match: acc {
-        err: {issue | Err: issue},
-        ok: {entries | append local body export: reference, path: path, unit: unit, to: entries}
-      }
-    }, from: (Ok: []);
+    references = collect body export references: (sections ~ references), path: path, unit: unit;
     match: references {
       err: {issue | Err: issue},
       ok: {entries | match: (read export signatures: sections, in: env) {
@@ -265,3 +263,17 @@ validate local body exports: state (Local Body Exports), visibility: visibility 
     }, from: (Ok: true);
     match: checked {err: {issue | Err: issue}, ok: {valid | Ok: state}}
   };
+
+# Public type declarations supply these definitions exactly once.
+constructor references: unit (Compilation Unit Read), into: references ([Section Reference]) -> [Section Reference] =
+  fold: (unit ~ definitions), with: {acc ([Section Reference]), definition (Unit Definition) |
+    match: (definition ~ header) {none: {| acc}, some: {header | append: {name: header ~ name, origin: definition ~ origin}, to: acc}}
+  }, from: references;
+
+collect body export references: references ([Section Reference]), path: path (Text), unit: unit (Compilation Unit Read) -> Result ([Body Export], Parser Diagnostic) =
+  fold: references, with: {acc (Result ([Body Export], Parser Diagnostic)), reference (Section Reference) |
+    match: acc {
+      err: {issue | Err: issue},
+      ok: {entries | append local body export: reference, path: path, unit: unit, to: entries}
+    }
+  }, from: (Ok: []);

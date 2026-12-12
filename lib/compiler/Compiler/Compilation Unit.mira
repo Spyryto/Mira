@@ -16,6 +16,7 @@ Unit Grammar Resolver := (Unit Grammar Request) -> Result (Compiler Grammar Mach
 Unit Options := {identity: Type Identity Context, keyPrefix: Text, grammar: Option (Unit Grammar Resolver)};
 Compilation Unit Read := {context: Type Read Environment, definitions: [Unit Definition], signatures: [Public Signature Read], sumMaps: [Compiler Sum Map]};
 read compilation unit: with: ;
+merge public unit: into: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Signature Application { Signature Implementation; };
 import Compiler / Extern Declaration { Native Extern Body; };
@@ -172,3 +173,13 @@ read compilation unit: env (Type Read Environment), with: options (Unit Options)
       }}
     }
   };
+
+# Public constructors already have a synthesized AST and a sum map.
+# Preserve their order and original anchors; never synthesize them again.
+merge public unit: public (Compilation Unit Read), into: unit (Compilation Unit Read) -> Compilation Unit Read =
+  () >> {|
+    definitions = fold: (unit ~ definitions), with: {acc ([Unit Definition]), definition (Unit Definition) | append: definition, to: acc}, from: (public ~ definitions);
+    maps = fold: (unit ~ sumMaps), with: {acc ([Compiler Sum Map]), entry (Compiler Sum Map) | append: entry, to: acc}, from: (public ~ sumMaps);
+    update: unit, with: {definitions: definitions, sumMaps: maps}
+  };
+

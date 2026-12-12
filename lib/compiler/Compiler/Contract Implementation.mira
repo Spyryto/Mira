@@ -24,9 +24,9 @@ implementation
 import Compiler / Type Registry { define opaque type: as: owner: in: at: ; finish opaque types: in: ; register private type: in: at: ; registry public context: ; };
 import Compiler / Type Name { Type Name Entry; find declared type: in: ; };
 import Compiler / Type Identity { Type Identity Entry; type declaration identity: in: ; };
-import Compiler / Compilation Unit { Unit Definition; read compilation unit: with: ; };
+import Compiler / Compilation Unit { Unit Definition; read compilation unit: with: ; merge public unit: into: ; };
 import Compiler / Public Signature { Public Signature Read; read public signature: ; };
-import Compiler / Body Exports { apply body export signatures: to: path: ; };
+import Compiler / Body Exports { apply body export signatures: to: path: ; constructor references: into: ; collect body export references: path: unit: ; };
 import Compiler / Type Visibility { require public type: in: at: ; };
 import Compiler / Type { Compiler Type; };
 import Services / Text { join text: with: ; };
@@ -118,9 +118,12 @@ finish contract implementation: public (Public Environment Read), unit: unit (Co
     err: {issue | Err: issue},
     ok: {registry | match: (read implementation signatures: public, unit: unit, registry: registry) {
       err: {issue | Err: issue},
-      ok: {signatures | match: (apply body export signatures: signatures, to: {unit: unit, exports: []}, path: owner) {
+      ok: {signatures | match: (collect body export references: (constructor references: (public ~ unit), into: []), path: owner, unit: unit) {
         err: {issue | Err: issue},
-        ok: {body | Ok: {body: body, registry: registry, publicEnvironment: public}}
+        ok: {exports | match: (apply body export signatures: signatures, to: {unit: unit, exports: exports}, path: owner) {
+          err: {issue | Err: issue},
+          ok: {body | Ok: {body: body, registry: registry, publicEnvironment: public}}
+        }}
       }}
     }}
   };
@@ -128,11 +131,7 @@ finish contract implementation: public (Public Environment Read), unit: unit (Co
 read linked contract implementation: public (Public Environment Read), with: options (Contract Implementation Options), environment: env (Type Read Environment) -> Result (Contract Implementation Read, Parser Diagnostic) =
   () >> {|
     owner = options ~ owner;
-    # A public sum's synthesized constructors require separate catalog
-    # handling. Do not silently drop them in this first vertical slice.
-    if ((length of: (public ~ unit ~ definitions)) > 0)
-    then (Err: (contract implementation issue: "Public contract constructors require export collection", at: (env ~ fallback)))
-    else (if (any: (public ~ reservations), satisfies: {item (Opaque Reservation) | (item ~ entry ~ owner) != owner})
+    if (any: (public ~ reservations), satisfies: {item (Opaque Reservation) | (item ~ entry ~ owner) != owner})
       then (Err: (contract implementation issue: "Contract representation owner mismatch", at: (env ~ fallback)))
       else (() >> {|
         types = select: (env ~ types), with: {entry (Type Name Entry) | (reserved local type: (entry ~ name), in: (public ~ reservations)) == false};
@@ -140,9 +139,9 @@ read linked contract implementation: public (Public Environment Read), with: opt
         context = update: env, with: {types: types, tokens: options ~ tokens};
         match: (read compilation unit: context, with: {identity: {modulePath: (Some: owner), overrides: overrides}, keyPrefix: options ~ keyPrefix, grammar: None}) {
           err: {issue | Err: issue},
-          ok: {unit | finish contract implementation: public, unit: unit, owner: owner, environment: env}
+          ok: {unit | finish contract implementation: public, unit: (merge public unit: (public ~ unit), into: unit), owner: owner, environment: env}
         }
-      }))
+      })
   };
 
 read contract implementation: public (Public Environment Read), with: options (Contract Implementation Options) -> Result (Contract Implementation Read, Parser Diagnostic) =
