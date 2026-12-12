@@ -10,7 +10,8 @@ Unit Parsed Body := {definition: Unit Definition, namespace: Text, read: Option 
 Unit Bodies Read := {bodies: [Unit Parsed Body], sumMaps: [Compiler Sum Map]};
 read compilation bodies: with: ;
 read linked compilation bodies: with: links: ;
-import Compiler / Body Symbols { Body Links; };
+read resolved compilation bodies: with: symbols: ;
+import Compiler / Body Symbols { Body Links; Unit Symbols; };
 import Compiler / Compilation Unit { Compilation Unit Read; Unit Definition; };
 import Compiler / Expression Precedence { Expression Read; };
 import Compiler / Type { Compiler Sum Map; };
@@ -19,7 +20,7 @@ import Data / Outcome { Result; Option; };
 
 implementation
 import Compiler / Name Resolution { Name Scope; Scope Local; };
-import Compiler / Body Symbols { Unit Symbols; resolve body symbols: with: host: at: ; };
+import Compiler / Body Symbols { resolve body symbols: with: host: at: ; };
 import Compiler / Expression Parser { Parser Selector; read complete body: with: ; };
 import Compiler / Signature Application { Signature Parameter; Signature Implementation; };
 import Compiler / Lexical Data { Compiler Token; };
@@ -89,14 +90,12 @@ read unit body: definition (Unit Definition), namespace: namespace (Text), conte
     }}
   };
 
-read linked compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options), links: links (Body Links) -> Result (Unit Bodies Read, Parser Diagnostic) =
+read resolved compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options), symbols: symbols (Unit Symbols) -> Result (Unit Bodies Read, Parser Diagnostic) =
   () >> {|
     context = unit ~ context;
     if ((options ~ keyPrefix) == "")
     then (Err: (body issue: "Compilation body namespace must not be empty", at: (context ~ fallback)))
-    else (match: (resolve body symbols: (unit ~ definitions), with: links, host: (options ~ host), at: (context ~ fallback)) {
-      err: {issue | Err: issue},
-      ok: {symbols | match: (merge body maps: (options ~ priorMaps), into: [], at: (context ~ fallback)) {
+    else (match: (merge body maps: (options ~ priorMaps), into: [], at: (context ~ fallback)) {
       err: {issue | Err: issue},
       ok: {prior | match: (merge body maps: (unit ~ sumMaps), into: prior, at: (context ~ fallback)) {
         err: {issue | Err: issue},
@@ -120,8 +119,16 @@ read linked compilation bodies: unit (Compilation Unit Read), with: options (Uni
           }
         }, from: (Ok: {bodies: [], sumMaps: initial})}
       }}
-    }}})
+    }})
   };
+
+read linked compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options), links: links (Body Links) -> Result (Unit Bodies Read, Parser Diagnostic) =
+  if ((options ~ keyPrefix) == "")
+  then (Err: (body issue: "Compilation body namespace must not be empty", at: (unit ~ context ~ fallback)))
+  else (match: (resolve body symbols: (unit ~ definitions), with: links, host: (options ~ host), at: (unit ~ context ~ fallback)) {
+    err: {issue | Err: issue},
+    ok: {symbols | read resolved compilation bodies: unit, with: options, symbols: symbols}
+  });
 
 read compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options) -> Result (Unit Bodies Read, Parser Diagnostic) =
   read linked compilation bodies: unit, with: options, links: {modulePath: None, directives: [], exports: []};

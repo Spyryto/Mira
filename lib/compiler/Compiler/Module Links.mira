@@ -7,12 +7,15 @@ interface
 Module Link Options := {path: Text, syntax: Module Syntax Read, types: [Type Export], bodies: [Body Export], host: Parser Host Names, visibility: Public Type Context};
 Module Link Read := {publicEnvironment: Type Read Environment, environment: Type Read Environment, symbols: Unit Symbols, typeExports: [Type Export], bodyExports: [Body Export]};
 resolve module links: in: with: ;
+# Complete a prelinked environment after declaration parsing, without
+# resolving any import a second time.
+complete module links: from: with: ;
 import Compiler / Module Syntax { Module Syntax Read; };
 import Compiler / Type Exports { Type Export; };
 import Compiler / Body Symbols { Body Export; Unit Symbols; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Visibility { Public Type Context; };
-import Compiler / Compilation Unit { Unit Definition; };
+import Compiler / Compilation Unit { Unit Definition; Compilation Unit Read; };
 import Compiler / Parsed Bodies { Parser Host Names; Parser Diagnostic; };
 import Data / Outcome { Result; };
 
@@ -20,7 +23,7 @@ implementation
 import Compiler / Module Syntax { Module Directive Site; Logical Directive; };
 import Compiler / Import Name { Imported Name; };
 import Compiler / Catalog Selection { Catalog Entry; Catalog Selection; Catalog Messages; fold catalog selection: at: from: messages: with: initial: ; };
-import Compiler / Body Symbols { add exported body name: alias: to: host: at: ; resolve body symbols: with: host: at: ; };
+import Compiler / Body Symbols { Body Links; add exported body name: alias: to: host: at: ; add local body symbol: to: links: host: ; resolve body symbols: with: host: at: ; };
 import Compiler / Type Exports { bind imported type: alias: state: with: at: ; };
 import Compiler / Type Scope { known type names: ; };
 import Compiler / Name Resolution { Global Name; };
@@ -119,4 +122,33 @@ resolve module links: definitions ([Unit Definition]), in: env (Type Read Enviro
         }
       }}
     }
+  };
+
+# All imported names are already bound. Detect declarations that would
+# shadow a linked symbol, then reuse the existing local-symbol binder.
+complete one module definition: definition (Unit Definition), state: state (Module Link Read), with: options (Module Link Options) -> Result (Module Link Read, Parser Diagnostic) =
+  match: (definition ~ header) {
+    none: {| Ok: state},
+    some: {header | if (module link name exists: (header ~ name), in: state, host: (options ~ host))
+      then (Err: (module link issue: (join text: ["Duplicate or conflicting declaration ", header ~ name], with: ""), at: (definition ~ origin)))
+      else (match: (add local body symbol: definition, to: (state ~ symbols), links: {modulePath: (Some: (options ~ path)), directives: [], exports: []}, host: (options ~ host)) {
+        err: {issue | Err: issue}, ok: {symbols | Ok: (update: state, with: {symbols: symbols})}
+      })}
+  };
+
+complete module links: unit (Compilation Unit Read), from: state (Module Link Read), with: options (Module Link Options) -> Result (Module Link Read, Parser Diagnostic) =
+  () >> {|
+    known = known type names: (state ~ environment);
+    added = select: (known type names: (unit ~ context)), with: {name | (any: known, satisfies: {item | item == name}) == false};
+    conflicts = select: added, with: {name | body link name exists: name, in: (state ~ symbols), host: (options ~ host)};
+    if ((length of: conflicts) > 0)
+    then (fold: conflicts, with: {acc (Result (Module Link Read, Parser Diagnostic)), name (Text) |
+      match: acc {err: {issue | acc}, ok: {current | Err: (module link issue: (join text: ["Imported name conflicts with local type ", name], with: ""), at: (unit ~ context ~ fallback))}}
+    }, from: (Ok: state))
+    else (match: (fold: (unit ~ definitions), with: {acc (Result (Module Link Read, Parser Diagnostic)), definition (Unit Definition) |
+      match: acc {err: {issue | acc}, ok: {current | complete one module definition: definition, state: current, with: options}}
+    }, from: (Ok: state)) {
+      err: {issue | Err: issue},
+      ok: {completed | Ok: (update: completed, with: {environment: unit ~ context})}
+    })
   };

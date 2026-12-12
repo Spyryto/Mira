@@ -6449,6 +6449,51 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         assert.equal(rejected.diagnostic.message,'Duplicate imported name Key');
       }
     }
+    {
+      // g6e.2a: integrate syntax, mixed links, declarations, public
+      // signatures and bodies from one token stream, without relinking.
+      const front=(source,typeEntries=contractCatalog.value,bodyEntries=catalog)=>{
+        const tokens=tokensOf(source);
+        const options={environment:{...emptyEnv,fallback:tokens[0]},types:typeEntries,bodies:bodyEntries,visibility:publicVisibility,settings:{keyPrefix:'integrated',host:{values:[],callables:[],selectors:[]},priorMaps:[]}};
+        const before=JSON.stringify(options);
+        const result=read(tokens,options,'moduleFrontend');
+        assert.equal(JSON.stringify(options),before);
+        return result;
+      };
+      const source='module Client; interface result (Amount); export Contract {Count => Amount;}; import Math {rate => price;}; implementation import Math {add: and: => sum: with:;}; local (Amount) = price; result = sum: local, with: 2;';
+      const integrated=front(source);
+      assert.equal(integrated.tag,'Ok',JSON.stringify(integrated));
+      const output=integrated.value;
+      assert.deepEqual(output.links.typeExports.map(e=>[e.name,e.canonical]),[['Amount','Contract / Count']]);
+      assert.deepEqual(output.links.bodyExports.map(e=>[e.name,e.canonical]),[['result','Client / result']]);
+      assert.deepEqual(output.links.publicEnvironment.aliases.map(e=>e.name),['Amount']);
+      assert.deepEqual(output.unit.definitions[1].header.value.result,some({tag:'CtNumber'}));
+      assert.equal(output.unit.definitions[1].header.value.publicSignature,true);
+      assert.deepEqual(output.parsed.bodies[0].read.value.expression,{tag:'AstName',value:'Math / rate'});
+      assert.equal(output.parsed.bodies[1].read.value.expression.value.selector,'Math / add:and:');
+      assert.deepEqual(output.parsed.bodies[1].read.value.expression.value.arguments[0],{tag:'AstName',value:'Client / local'});
+      for(const [invalid,message] of [
+        ['module Client; interface result (Amount); implementation import Contract {Count => Amount;}; result = 1;','Unknown annotation type Amount'],
+        ['module Client; interface result; implementation import Math {rate => price;}; price = 2; result = 1;','Duplicate or conflicting declaration price'],
+        ['module Client; interface result; implementation import Math {rate => Local;}; Local :: Number; result = 1;','Imported name conflicts with local type Local'],
+        ['module Client; interface result; implementation result = missing;','Unknown identifier or incomplete selector; register host names explicitly']
+      ])registryError(front(invalid),message);
+      assert.equal(front('module Client; interface Secret; implementation Secret :: Number;').tag,'Err');
+      assert.equal(front('module Client; implements Contract; implementation result = 1;').value.code,'unsupported_module_frontend');
+      const modules=JSON.stringify({Contract:'module Contract; interface Count := Number; implementation',Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;'});
+      for(const target of ['js','php']){
+        const compiled=bridge.compile(source,target,'{}',false,modules,true,false);
+        assert.equal(compiled.ok,true,compiled.message);
+        if(target==='js'){
+          assert.equal(runInNewContext(compiled.output+'\n'+resultBinding,{}),9);
+        } else {
+          const native=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+          assert.ifError(native.error);
+          assert.equal(native.status,0,native.stderr);
+          assert.equal(JSON.parse(native.stdout),9);
+        }
+      }
+    }
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
