@@ -20,7 +20,7 @@ import Data / Outcome { Result; Option; };
 
 implementation
 import Compiler / Module Syntax { Logical Directive; };
-import Compiler / Import Name { Imported Name; };
+import Compiler / Catalog Selection { Catalog Entry; Catalog Selection; Catalog Messages; fold catalog selection: at: from: messages: with: initial: ; };
 import Compiler / Type Identity { type declaration identity: in: ; };
 import Services / Text { characters of: ; join text: with: ; starts with: in: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -84,28 +84,14 @@ add exported body name: item (Body Export), alias: alias (Text), to: symbols (Un
     }}
   };
 
+body catalog messages (Catalog Messages) = {emptyPrefix: "No value or selector exports for module ", missingPrefix: "Missing or ambiguous exported name ", missingIncludesPath: false, ambiguousPrefix: "Missing or ambiguous exported name ", ambiguousIncludesPath: false};
+
 read linked import: directive (Logical Directive), to: symbols (Unit Symbols), links: links (Body Links), host: host (Parser Host Names), at: origin (Compiler Token) -> Result (Unit Symbols, Parser Diagnostic) =
   () >> {|
-    available = select: (links ~ exports), with: {item (Body Export) | (item ~ path) == (directive ~ path)};
-    if ((length of: available) == 0)
-    then (Err: (link issue: (join text: ["No value or selector exports for module ", directive ~ path], with: ""), at: origin))
-    else (if (directive ~ wildcard)
-      then (fold: available, with: {acc (Result (Unit Symbols, Parser Diagnostic)), item (Body Export) |
-        match: acc {err: {issue | Err: issue}, ok: {state | add exported body name: item, alias: (item ~ name), to: state, host: host, at: origin}}
-      }, from: (Ok: symbols))
-      else (fold: (directive ~ names), with: {acc (Result (Unit Symbols, Parser Diagnostic)), name (Imported Name) |
-        match: acc {
-          err: {issue | Err: issue},
-          ok: {state | () >> {|
-            found = select: available, with: {item (Body Export) | (item ~ name) == (name ~ name)};
-            if ((length of: found) == 1)
-            then (fold: found, with: {result (Result (Unit Symbols, Parser Diagnostic)), item (Body Export) |
-              add exported body name: item, alias: (name ~ alias), to: state, host: host, at: (name ~ origin)
-            }, from: (Ok: state))
-            else (Err: (link issue: (join text: ["Missing or ambiguous exported name ", name ~ name], with: ""), at: (name ~ origin)))
-          }}
-        }
-      }, from: (Ok: symbols)))
+    catalog = collect: (links ~ exports), with: {item (Body Export) | {path: item ~ path, name: item ~ name, payload: item}};
+    fold catalog selection: directive, at: origin, from: catalog, messages: body catalog messages, with: {step ({state: Unit Symbols, selection: Catalog Selection (Body Export)}) |
+      add exported body name: (step ~ selection ~ entry), alias: (step ~ selection ~ requested ~ alias), to: (step ~ state), host: host, at: (step ~ selection ~ requested ~ origin)
+    }, initial: symbols
   };
 
 resolve body symbols: definitions ([Unit Definition]), with: links (Body Links), host: host (Parser Host Names), at: origin (Compiler Token) -> Result (Unit Symbols, Parser Diagnostic) =

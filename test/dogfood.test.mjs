@@ -6407,6 +6407,27 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       registryError(read(tokensOf('module Client; interface result; implementation import Contract {pack: => value;}; result = 1;'),0,'syntax'),'Import alias must preserve selector arity');
       registryError(linkMixed('module Client; interface result; implementation import Contract {Secret;}; result = 1;','Client',contractCatalog.value,[...mixedBodies,{path:'Contract',name:'Secret',canonical:'Contract / Secret'}]),'Ambiguous imported symbol Secret');
       registryError(linkMixed('module Client; interface result (Number); import Contract {sample;};','Client',contractCatalog.value,mixedBodies),'Independent contract imports types only: sample');
+      // g6e.1: all three adapters use the same selection algorithm;
+      // retain their binder diagnostics, origins and first-failure order.
+      const sharedTypeOnly='module Client; interface result; implementation import Contract {Secret => Key; Count => Amount;}; result = 1;';
+      const typed=linkTypes(sharedTypeOnly,'Client',contractCatalog.value);
+      const unified=linkMixed(sharedTypeOnly,'Client',contractCatalog.value,[]);
+      assert.equal(typed.tag,'Ok');
+      assert.equal(unified.tag,'Ok');
+      assert.deepEqual(unified.value.environment,typed.value.environment);
+      const sharedBodyOnly='module Client; interface result; implementation import Math {rate => price; add: and: => sum: with:;}; result = sum: price, with: 2;';
+      const bodyUnified=linkMixed(sharedBodyOnly,'Client',[],catalog);
+      assert.equal(bodyUnified.tag,'Ok',JSON.stringify(bodyUnified));
+      assert.deepEqual(bodyUnified.value.symbols.globals.map(e=>[e.name,e.canonical]),[['price','Math / rate']]);
+      assert.deepEqual(bodyUnified.value.symbols.selectors.map(e=>[e.candidate.selector,e.target.canonical]),[['sum:with:','Math / add:and:']]);
+      assert.equal(run(sharedBodyOnly,catalog).tag,'Ok');
+      const earlyFailure='module Client; interface result; implementation import Contract {Secret => Number; Missing;}; result = 1;';
+      registryError(linkTypes(earlyFailure,'Client',contractCatalog.value),'Reserved imported type name Number');
+      registryError(linkMixed(earlyFailure,'Client',contractCatalog.value,[]),'Reserved imported type name Number');
+      const ambiguousCatalog=[...contractCatalog.value,contractCatalog.value[0]];
+      const ambiguousWildcard='module Client; interface result; implementation import Contract {*;}; result = 1;';
+      registryError(linkTypes(ambiguousWildcard,'Client',ambiguousCatalog),'Symbol not exported by Contract: Secret');
+      registryError(linkMixed(ambiguousWildcard,'Client',ambiguousCatalog,[]),'Ambiguous imported symbol Secret');
       const concreteMixedSource='module Mixed Source; interface Count := Number; Secret; amount; add:; implementation Secret :: {value: Number}; amount = 5; add: n = n + 2;';
       const concreteMixedFacade='module Mixed Facade; interface export Mixed Source {Count => Amount; Secret => Key; amount => base; add: => plus:;}; implementation';
       const concreteMixedClient='module Client; interface result; implementation import Mixed Facade {*;}; result (Amount) = plus: base;';

@@ -27,7 +27,7 @@ import Compiler / Type Visibility { require public type: in: at: ; view compiler
 import Compiler / Type Identity { type declaration identity: in: ; };
 import Compiler / Type Scope { known type names: ; };
 import Compiler / Type { Compiler Type; };
-import Compiler / Import Name { Imported Name; };
+import Compiler / Catalog Selection { Catalog Entry; Catalog Selection; Catalog Messages; fold catalog selection: at: from: messages: with: initial: ; };
 import Services / Text { join text: with: ; characters of: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; Option; };
 
@@ -136,27 +136,13 @@ bind imported type: entry (Type Export), alias: alias (Text), state: state (Type
         })))
   };
 
-resolve one type import: item (Imported Name), available: available ([Type Export]), path: path (Text), state: state (Type Import Read), with: options (Type Import Options) -> Result (Type Import Read, Parser Diagnostic) =
-  () >> {|
-    found = select: available, with: {entry (Type Export) | (entry ~ name) == (item ~ name)};
-    if ((length of: found) == 1)
-    then (fold: found, with: {acc (Result (Type Import Read, Parser Diagnostic)), entry (Type Export) |
-      bind imported type: entry, alias: (item ~ alias), state: state, with: options, at: (item ~ origin)}, from: (Ok: state))
-    else (Err: (type export issue: (join text: ["Symbol not exported by ", path, ": ", item ~ name], with: ""), at: (item ~ origin)))
-  };
+type catalog messages (Catalog Messages) = {emptyPrefix: "No type exports for module ", missingPrefix: "Symbol not exported by ", missingIncludesPath: true, ambiguousPrefix: "Symbol not exported by ", ambiguousIncludesPath: true};
 
 resolve type import: directive (Logical Directive), at: origin (Compiler Token), from: catalog ([Type Export]), in: env (Type Read Environment), with: options (Type Import Options) -> Result (Type Import Read, Parser Diagnostic) =
   () >> {|
-    available = select: catalog, with: {entry (Type Export) | (entry ~ path) == (directive ~ path)};
-    if ((length of: available) == 0)
-    then (Err: (type export issue: (join text: ["No type exports for module ", directive ~ path], with: ""), at: origin))
-    else (() >> {|
-      requested = if (directive ~ wildcard)
-        then (collect: available, with: {entry (Type Export) | {name: entry ~ name, alias: entry ~ name, origin: origin}})
-        else (directive ~ names);
-      initial (Type Import Read) = {environment: env, exports: []};
-      fold: requested, with: {acc (Result (Type Import Read, Parser Diagnostic)), item (Imported Name) |
-        match: acc {err: {issue | acc}, ok: {state | resolve one type import: item, available: available, path: (directive ~ path), state: state, with: options}}
-      }, from: (Ok: initial)
-    })
+    entries = collect: catalog, with: {item (Type Export) | {path: item ~ path, name: item ~ name, payload: item}};
+    initial (Type Import Read) = {environment: env, exports: []};
+    fold catalog selection: directive, at: origin, from: entries, messages: type catalog messages, with: {step ({state: Type Import Read, selection: Catalog Selection (Type Export)}) |
+      bind imported type: (step ~ selection ~ entry), alias: (step ~ selection ~ requested ~ alias), state: (step ~ state), with: options, at: (step ~ selection ~ requested ~ origin)
+    }, initial: initial
   };

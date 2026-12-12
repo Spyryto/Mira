@@ -19,6 +19,7 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Module Syntax { Module Directive Site; Logical Directive; };
 import Compiler / Import Name { Imported Name; };
+import Compiler / Catalog Selection { Catalog Entry; Catalog Selection; Catalog Messages; fold catalog selection: at: from: messages: with: initial: ; };
 import Compiler / Body Symbols { add exported body name: alias: to: host: at: ; resolve body symbols: with: host: at: ; };
 import Compiler / Type Exports { bind imported type: alias: state: with: at: ; };
 import Compiler / Type Scope { known type names: ; };
@@ -29,7 +30,6 @@ import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; };
 
 Linked Entry :: LinkedType (Type Export) | LinkedBody (Body Export);
-Named Link := {name: Text, entry: Linked Entry};
 Link Pass := {options: Module Link Options, forwarding: Boolean, typesOnly: Boolean};
 
 module link issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
@@ -37,11 +37,11 @@ module link issue: message (Text), at: origin (Compiler Token) -> Parser Diagnos
     {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
   ]};
 
-available module links: path (Text), with: options (Module Link Options) -> [Named Link] =
+module catalog: options (Module Link Options) -> [Catalog Entry (Linked Entry)] =
   () >> {|
-    types = collect: (select: (options ~ types), with: {entry (Type Export) | (entry ~ path) == path}), with: {entry (Type Export) | {name: entry ~ name, entry: (LinkedType: entry)}};
-    fold: (select: (options ~ bodies), with: {entry (Body Export) | (entry ~ path) == path}), with: {acc ([Named Link]), entry (Body Export) |
-      append: {name: entry ~ name, entry: (LinkedBody: entry)}, to: acc}, from: types
+    types = collect: (options ~ types), with: {entry (Type Export) | {path: entry ~ path, name: entry ~ name, payload: (LinkedType: entry)}};
+    fold: (options ~ bodies), with: {acc ([Catalog Entry (Linked Entry)]), entry (Body Export) |
+      append: {path: entry ~ path, name: entry ~ name, payload: (LinkedBody: entry)}, to: acc}, from: types
   };
 
 body link name exists: name (Text), in: symbols (Unit Symbols), host: host (Parser Host Names) -> Boolean =
@@ -80,31 +80,12 @@ bind module link: entry (Linked Entry), name: name (Imported Name), state: state
     })
   };
 
-select module link: name (Imported Name), available: available ([Named Link]), path: path (Text), state: state (Module Link Read), with: pass (Link Pass) -> Result (Module Link Read, Parser Diagnostic) =
-  () >> {|
-    found = select: available, with: {item (Named Link) | (item ~ name) == (name ~ name)};
-    if ((length of: found) == 0)
-    then (Err: (module link issue: (join text: ["Symbol not exported by ", path, ": ", name ~ name], with: ""), at: (name ~ origin)))
-    else (if ((length of: found) != 1)
-      then (Err: (module link issue: (join text: ["Ambiguous imported symbol ", name ~ name], with: ""), at: (name ~ origin)))
-      else (fold: found, with: {acc (Result (Module Link Read, Parser Diagnostic)), item (Named Link) |
-        bind module link: (item ~ entry), name: name, state: state, with: pass}, from: (Ok: state)))
-  };
+mixed catalog messages (Catalog Messages) = {emptyPrefix: "No exports for module ", missingPrefix: "Symbol not exported by ", missingIncludesPath: true, ambiguousPrefix: "Ambiguous imported symbol ", ambiguousIncludesPath: false};
 
 resolve logical module links: directive (Logical Directive), at: origin (Compiler Token), state: state (Module Link Read), with: pass (Link Pass) -> Result (Module Link Read, Parser Diagnostic) =
-  () >> {|
-    available = available module links: (directive ~ path), with: (pass ~ options);
-    if ((length of: available) == 0)
-    then (Err: (module link issue: (join text: ["No exports for module ", directive ~ path], with: ""), at: origin))
-    else (() >> {|
-      names = if (directive ~ wildcard)
-        then (collect: available, with: {item (Named Link) | {name: item ~ name, alias: item ~ name, origin: origin}})
-        else (directive ~ names);
-      fold: names, with: {acc (Result (Module Link Read, Parser Diagnostic)), name (Imported Name) |
-        match: acc {err: {issue | acc}, ok: {current | select module link: name, available: available, path: (directive ~ path), state: current, with: pass}}
-      }, from: (Ok: state)
-    })
-  };
+  fold catalog selection: directive, at: origin, from: (module catalog: (pass ~ options)), messages: mixed catalog messages, with: {step ({state: Module Link Read, selection: Catalog Selection (Linked Entry)}) |
+    bind module link: (step ~ selection ~ entry), name: (step ~ selection ~ requested), state: (step ~ state), with: pass
+  }, initial: state;
 
 resolve module link sites: sites ([Module Directive Site]), state: state (Module Link Read), with: options (Module Link Options), types only: typesOnly (Boolean) -> Result (Module Link Read, Parser Diagnostic) =
   fold: sites, with: {acc (Result (Module Link Read, Parser Diagnostic)), site (Module Directive Site) |
