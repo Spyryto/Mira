@@ -369,7 +369,73 @@ document ([Doc Block]) = [
     ]},
     Paragraph: "Leggi di trasformazione candidate a livello sorgente, non pass del compilatore. fold su lista vuota con append di f(item) equivale a collect se acc non compare in f e il callback non osserva la lista in costruzione. Fold con append condizionale dell'item equivale a select con predicato indipendente da acc. Fold con append condizionale di f(item) puo essere select seguito da collect se predicato e proiezione sono puri, totali sul dominio e senza dipendenze/effetti fra chiamate: la separazione cambia l'interleaving p(x), f(x), p(y) in p(x), p(y), f(x), quindi non e valida in generale per extern, errori o callback osservabili. Non duplicare la valutazione di input, seed o callback. Non sostituire fold che usano acc per deduplicare, stato numerico, scope o errori. Nessun riordino di diagnostiche.",
     Paragraph: "Strategia alternativa per collezioni immutabili: evitare materializzazione se il consumatore e una riduzione. Fold di concat(left,right) con seed z equivale a fold(right, seed=fold(left,z)) per lo stesso reducer, nello stesso ordine; non equivale a due riduzioni indipendenti combinate dopo, che richiedono associativita. Applicabile quando la lista concatenata non e osservata altrimenti, e valutazione dei due input/seed/callback e dei confini di errore e preservata. La prova in dogfood usa valori gia valutati e callback aritmetici puri, con trace non commutativa oltre alla somma. Non risolve il caso di API che devono restituire la lista piatta. Una concatenazione efficiente o un builder con mutazione privata e ownership provata restano temi di studio, non nuovi extern; non si promette struttura persistente o eliminazione copie dal solo modello.",
-    Paragraph: "Benchmark g6e.3h in App.mira del progetto compiler-module-path, senza nuove API pubbliche Soil: projection fold/collect, filter fold/select, filter-project fold/select-collect, merge-then-fold/fold-chunks, seeded append con seed 0, n/2, n. 64/256/1024/4096 elementi, filtro 50%, 20 ripetizioni in-process dopo warmup, ms/chiamata, medie JS/PHP, input JS invariato e risultato entrambi i target. Casi vuoti, singoli, duplicati, negativi, filtro all/none/partial e trace di ordine. 44 misure comparative attese; nessuna soglia temporale, niente numeri nuovi fino a CI verde. Limiti: microbenchmark sintetici, niente misura diretta di allocazioni/GC, niente profilo end-to-end del linker. Riutilizzate solo primitive esistenti; nessun Haxe, extern, provider o sorter di produzione modificato. Nessun merge."
+    Paragraph: "Benchmark g6e.3h in App.mira del progetto compiler-module-path, senza nuove API pubbliche Soil: projection fold/collect, filter fold/select, filter-project fold/select-collect, merge-then-fold/fold-chunks, seeded append con seed 0, n/2, n. 64/256/1024/4096 elementi, filtro 50%, 20 ripetizioni in-process dopo warmup, ms/chiamata, medie JS/PHP, input JS invariato e risultato entrambi i target. Casi vuoti, singoli, duplicati, negativi, filtro all/none/partial e trace di ordine. 44 misure comparative effettive per target; nessuna soglia temporale. CI 95a227c verificata 5/5 workflow, 11/11 job applicabili, 323/323 suite principale verify-static, 19/19 dogfood (Studio 49012731327, job 150755629934). Limiti: microbenchmark sintetici, niente misura diretta di allocazioni/GC, niente profilo end-to-end del linker. Riutilizzate solo primitive esistenti; nessun Haxe, extern, provider o sorter di produzione modificato. Nessun merge.",
+    RichParagraph: [ExternalLink: {label: "Log originali g6e.3h — 44 record con misure JS e PHP", url: "https://github.com/Spyryto/Mira/actions/runs/49012731327/job/150755629934"}],
+    TableBlock: {caption: "g6e.3h — Trasformazioni equivalenti, ms/chiamata e accelerazione", headers: ["Operazione", "Elementi", "JS originale", "JS alternativa", "JS x", "PHP originale", "PHP alternativa", "PHP x"], rows: [
+      ["Proiezione", "64", "0,017061", "0,002463", "6,93", "0,052723", "0,015615", "3,38"],
+      ["Filtro 50%", "64", "0,007480", "0,007465", "1,00", "0,037017", "0,037614", "0,98"],
+      ["Filtro-proiezione 50%", "64", "0,007541", "0,002125", "3,55", "0,035066", "0,047194", "0,74"],
+      ["Riduzione chunk", "64", "0,011332", "0,002547", "4,45", "0,042984", "0,016530", "2,60"],
+      ["Proiezione", "256", "0,155883", "0,011881", "13,12", "0,225303", "0,060562", "3,72"],
+      ["Filtro 50%", "256", "0,084640", "0,009360", "9,04", "0,140303", "0,147136", "0,95"],
+      ["Filtro-proiezione 50%", "256", "0,056800", "0,015882", "3,58", "0,145049", "0,176278", "0,82"],
+      ["Riduzione chunk", "256", "0,093851", "0,012097", "7,76", "0,181561", "0,061268", "2,96"],
+      ["Proiezione", "1024", "0,748999", "0,007289", "102,76", "1,157654", "0,236234", "4,90"],
+      ["Filtro 50%", "1024", "0,277425", "0,008203", "33,82", "0,638505", "0,586759", "1,09"],
+      ["Filtro-proiezione 50%", "1024", "0,311329", "0,011905", "26,15", "0,653396", "0,710356", "0,92"],
+      ["Riduzione chunk", "1024", "0,562469", "0,006039", "93,13", "0,895478", "0,235335", "3,81"],
+      ["Proiezione", "4096", "8,374976", "0,028339", "295,53", "9,294077", "0,937117", "9,92"],
+      ["Filtro 50%", "4096", "2,283448", "0,032020", "71,31", "3,678208", "2,333672", "1,58"],
+      ["Filtro-proiezione 50%", "4096", "2,268516", "0,046414", "48,88", "3,723604", "2,786073", "1,34"],
+      ["Riduzione chunk", "4096", "6,148857", "0,022633", "271,68", "6,963446", "0,922307", "7,55"]
+    ]},
+    ChartBlock: {caption: "g6e.3h — Trasformazioni su 4096 elementi, JS", unit: "µs", points: [
+      {label: "Proiezione originale", value: 8375},
+      {label: "Proiezione alternativa", value: 28},
+      {label: "Filtro 50% originale", value: 2283},
+      {label: "Filtro 50% alternativa", value: 32},
+      {label: "Filtro-proiezione 50% originale", value: 2269},
+      {label: "Filtro-proiezione 50% alternativa", value: 46},
+      {label: "Riduzione chunk originale", value: 6149},
+      {label: "Riduzione chunk alternativa", value: 23}
+    ], note: "Microsecondi arrotondati, scala comune a zero. Minore e meglio. Le misure molto piccole possono risultare quasi invisibili; usare la tabella per i valori precisi.", source: "CI 95a227c, Studio 49012731327, job 150755629934, 12 dicembre 2026."},
+    ChartBlock: {caption: "g6e.3h — Trasformazioni su 4096 elementi, PHP", unit: "µs", points: [
+      {label: "Proiezione originale", value: 9294},
+      {label: "Proiezione alternativa", value: 937},
+      {label: "Filtro 50% originale", value: 3678},
+      {label: "Filtro 50% alternativa", value: 2334},
+      {label: "Filtro-proiezione 50% originale", value: 3724},
+      {label: "Filtro-proiezione 50% alternativa", value: 2786},
+      {label: "Riduzione chunk originale", value: 6963},
+      {label: "Riduzione chunk alternativa", value: 922}
+    ], note: "Microsecondi arrotondati, scala comune a zero. Minore e meglio. Le misure molto piccole possono risultare quasi invisibili; usare la tabella per i valori precisi.", source: "CI 95a227c, Studio 49012731327, job 150755629934, 12 dicembre 2026."},
+    Paragraph: "Tutte le 16 coppie JS favoriscono nominalmente l'alternativa, ma filtro su 64 elementi e praticamente pari (1,002x). A 4096 elementi: proiezione 295,53x JS e 9,92x PHP; filtro 71,31x e 1,58x; filtro-proiezione 48,88x e 1,34x; riduzione senza concatenazione 271,68x e 7,55x. PHP: filtro a 64/256 elementi leggermente piu lento (0,98x e 0,95x), filtro-proiezione a 64/256/1024 piu lento (0,74x/0,82x/0,92x). Non fissare una soglia di convenienza universale: selettivita, costi callback, JIT, runtime e dimensioni possono cambiare il risultato. Proiezione e fold sequenziali vincono su tutte le dimensioni misurate per entrambi i target. Il caso filtro-proiezione non autorizza fusione o riordino per callback con effetti o errori; mantenere le precondizioni semantiche documentate.",
+    TableBlock: {caption: "g6e.3h — Concatenazione tramite append con seed, ms/chiamata", headers: ["Aggiunti n", "Seed m", "Output m+n", "JS", "PHP"], rows: [
+      ["64", "0", "64", "0,016671", "0,050883"],
+      ["64", "32", "96", "0,017808", "0,052357"],
+      ["64", "64", "128", "0,038570", "0,053789"],
+      ["256", "0", "256", "0,092886", "0,220033"],
+      ["256", "128", "384", "0,174576", "0,247409"],
+      ["256", "256", "512", "0,258864", "0,267616"],
+      ["1024", "0", "1024", "0,698318", "1,141597"],
+      ["1024", "512", "1536", "1,131938", "1,527011"],
+      ["1024", "1024", "2048", "1,650939", "1,930707"],
+      ["4096", "0", "4096", "8,095146", "9,088332"],
+      ["4096", "2048", "6144", "15,862426", "14,890713"],
+      ["4096", "4096", "8192", "23,942097", "20,534525"]
+    ]},
+    ChartBlock: {caption: "g6e.3h — Append di 4096 elementi, seed crescente, JS", unit: "µs", points: [
+      {label: "Seed 0", value: 8095},
+      {label: "Seed 2048", value: 15862},
+      {label: "Seed 4096", value: 23942}
+    ], note: "Microsecondi arrotondati. Aggiunti sempre 4096 elementi; dimensione finale 4096, 6144, 8192.", source: "CI 95a227c, Studio 49012731327, job 150755629934, 12 dicembre 2026."},
+    ChartBlock: {caption: "g6e.3h — Append di 4096 elementi, seed crescente, PHP", unit: "µs", points: [
+      {label: "Seed 0", value: 9088},
+      {label: "Seed 2048", value: 14891},
+      {label: "Seed 4096", value: 20535}
+    ], note: "Microsecondi arrotondati. Aggiunti sempre 4096 elementi; dimensione finale 4096, 6144, 8192.", source: "CI 95a227c, Studio 49012731327, job 150755629934, 12 dicembre 2026."},
+    Paragraph: "A 4096 elementi aggiunti, seed vuoto 8,095146 ms JS e 9,088332 ms PHP; seed 2048 15,862426 e 14,890713; seed 4096 23,942097 e 20,534525. Seed pieno vs vuoto: 2,96x JS, 2,26x PHP. Nel modello di copia integrale il numero di riferimenti preesistenti ricopiati e n*m+n*(n-1)/2; con m=n e n grande e circa triplo rispetto a seed vuoto. Il rapporto JS osservato e vicino al modello, quello PHP inferiore; nessuna misura di copie fisiche, allocazioni o GC, nessuna attribuzione causale definitiva. Crescita 64x degli elementi aggiunti, seed vuoto: circa 486x JS e 179x PHP, comportamento sovralineare nel corpus; non una prova asintotica generale. Il caso fold-chunks elimina la lista intermedia quando non serve, senza richiedere associativita; non risolve la concatenazione quando il risultato piatto deve essere restituito.",
+    Paragraph: "Metodo: PHP 8.3.37, 20 ripetizioni dopo warmup, media in-process, esclusi avvio PHP e serializzazione; 32 record di confronto (16 coppie) e 12 record seeded append per target. Filtro conserva il 50% dei numeri. Riduzione con due chunk di uguale lunghezza e n elementi totali; seed append invece aggiunge n elementi a un seed di m. Risultati e ordine verificati su entrambi i target; immutabilita degli input JS controllata dal runner. Un solo job, niente distribuzione statistica, microbenchmark sintetici, non prestazioni end-to-end del frontend. Decisione: prioritari audit e riscritture locali provate di proiezioni pure e consumatori fold su concatenazioni; filtro-proiezione da valutare caso per caso. Per API che restituiscono liste piatte, studiare concatenazione/builder efficiente con ownership e semantica immutabile senza introdurre nuove implementazioni native prima di audit. Nessun cambio a produzione, nessun pass automatico, nessun merge."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
