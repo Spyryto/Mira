@@ -1,0 +1,160 @@
+module Compiler / Type Exports;
+
+interface
+# Explicitly selected public names only. A type keeps its canonical
+# identity in AnnotationDeclared; aliases keep their transparent template.
+# canonical records declaration provenance, not a new nominal alias type.
+Type Export := {path: Text, name: Text, canonical: Text, binding: Annotation Binding};
+Type Export Options := {path: Text, visibility: Public Type Context};
+Type Import Options := {path: Text, forwarding: Boolean, visibility: Public Type Context};
+Type Import Read := {environment: Type Read Environment, exports: [Type Export]};
+collect public type exports: from: with: ;
+resolve type import: at: from: in: with: ;
+import Compiler / Type Name { Annotation Binding; };
+import Compiler / Type Visibility { Public Type Context; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Module Sections { Section Reference; };
+import Compiler / Module Syntax { Logical Directive; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; AnnotationDeclared: ; AnnotationAlias: ; };
+import Compiler / Type Visibility { require public type: in: at: ; view compiler type: in: ; };
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Compiler / Type Scope { known type names: ; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Import Name { Imported Name; };
+import Services / Text { join text: with: ; characters of: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; Option; };
+
+type export issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+nominal export identity: root (Compiler Type) -> Option (Text) =
+  match: root {
+    ctNamed: {node | Some: (node ~ name)}, ctOpaque: {node | Some: (node ~ name)},
+    ctParametricNamed: {node | Some: (node ~ name)}, ctSum: {node | Some: (node ~ name)},
+    ctSumReference: {node | Some: (node ~ name)},
+    ctNumber: {| None}, ctInteger: {| None}, ctText: {| None}, ctBoolean: {| None},
+    ctVariable: {id | None}, ctRefined: {node | None}, ctTextRefined: {node | None},
+    ctGrammarRefined: {node | None}, ctStructural: {node | None}, ctList: {item | None},
+    ctListRefined: {node | None}, ctFunction: {node | None}, ctClosedRecord: {fields | None},
+    ctOpenRecord: {node | None}, ctOptionalRecord: {node | None}
+  };
+
+checked public export type: root (Compiler Type), visibility: visibility (Public Type Context), at: origin (Compiler Token) -> Result (Compiler Type, Parser Diagnostic) =
+  match: (require public type: root, in: visibility, at: origin) {
+    err: {issue | Err: issue},
+    ok: {valid | Ok: (view compiler type: root, in: {observer: None, opaque: visibility ~ opaque})}
+  };
+
+declared type export: entry (Type Name Entry), options: options (Type Export Options), at: origin (Compiler Token) -> Result (Type Export, Parser Diagnostic) =
+  match: (nominal export identity: (entry ~ type)) {
+    none: {| Err: (type export issue: "Expected nominal exported type", at: origin)},
+    some: {canonical | match: (checked public export type: (entry ~ type), visibility: (options ~ visibility), at: origin) {
+      err: {issue | Err: issue},
+      ok: {type | Ok: {path: options ~ path, name: entry ~ name, canonical: canonical, binding: (AnnotationDeclared: type)}}
+    }}
+  };
+
+alias type export: entry (Type Alias Entry), options: options (Type Export Options), at: origin (Compiler Token) -> Result (Type Export, Parser Diagnostic) =
+  match: (checked public export type: (entry ~ body), visibility: (options ~ visibility), at: origin) {
+    err: {issue | Err: issue},
+    ok: {type | Ok: {path: options ~ path, name: entry ~ name,
+      canonical: (type declaration identity: (entry ~ name), in: {modulePath: (Some: (options ~ path)), overrides: []}),
+      binding: (AnnotationAlias: {arity: entry ~ arity, body: type})}}
+  };
+
+collect one type export: reference (Section Reference), env: env (Type Read Environment), options: options (Type Export Options) -> Result (Type Export, Parser Diagnostic) =
+  () >> {|
+    name = reference ~ name;
+    origin = reference ~ origin;
+    types = select: (env ~ types), with: {entry (Type Name Entry) | (entry ~ name) == name};
+    aliases = select: (env ~ aliases), with: {entry (Type Alias Entry) | (entry ~ name) == name};
+    if (((length of: types) + (length of: aliases)) != 1)
+    then (Err: (type export issue: (join text: ["Missing or ambiguous public type ", name], with: ""), at: origin))
+    else (() >> {|
+      initial (Result (Type Export, Parser Diagnostic)) = Err: (type export issue: "Missing public type", at: origin);
+      declared = fold: types, with: {acc (Result (Type Export, Parser Diagnostic)), entry (Type Name Entry) |
+        declared type export: entry, options: options, at: origin}, from: initial;
+      fold: aliases, with: {acc (Result (Type Export, Parser Diagnostic)), entry (Type Alias Entry) |
+        alias type export: entry, options: options, at: origin}, from: declared
+    })
+  };
+
+collect public type exports: names ([Section Reference]), from: env (Type Read Environment), with: options (Type Export Options) -> Result ([Type Export], Parser Diagnostic) =
+  fold: names, with: {acc (Result ([Type Export], Parser Diagnostic)), reference (Section Reference) |
+    match: acc {
+      err: {issue | acc},
+      ok: {entries | if (any: entries, satisfies: {entry (Type Export) | (entry ~ name) == (reference ~ name)})
+        then (Err: (type export issue: (join text: ["Duplicate interface export ", reference ~ name], with: ""), at: (reference ~ origin)))
+        else (match: (collect one type export: reference, env: env, options: options) {
+          err: {issue | Err: issue}, ok: {entry | Ok: (append: entry, to: entries)}
+        })}
+    }
+  }, from: (Ok: []);
+
+# Project defensively even for caller-supplied catalogs. Do not reveal an
+# opaque representation in an importing module, including a re-export.
+checked import binding: binding (Annotation Binding), visibility: visibility (Public Type Context), at: origin (Compiler Token) -> Result (Annotation Binding, Parser Diagnostic) =
+  match: binding {
+    annotationDeclared: {type | match: (checked public export type: type, visibility: visibility, at: origin) {
+      err: {issue | Err: issue}, ok: {projected | Ok: (AnnotationDeclared: projected)}
+    }},
+    annotationAlias: {alias | match: (checked public export type: (alias ~ body), visibility: visibility, at: origin) {
+      err: {issue | Err: issue}, ok: {projected | Ok: (AnnotationAlias: {arity: alias ~ arity, body: projected})}
+    }}
+  };
+
+bind imported type: entry (Type Export), alias: alias (Text), state: state (Type Import Read), with: options (Type Import Options), at: origin (Compiler Token) -> Result (Type Import Read, Parser Diagnostic) =
+  () >> {|
+    env = state ~ environment;
+    if (any: ["Number", "Integer", "Text", "Boolean"], satisfies: {item | item == alias})
+    then (Err: (type export issue: (join text: ["Reserved imported type name ", alias], with: ""), at: origin))
+    else (if (any: (characters of: alias), satisfies: {item | item == ":"})
+      then (Err: (type export issue: "Type import alias must be a type name", at: origin))
+      else (if (any: (known type names: env), satisfies: {item | item == alias})
+        then (Err: (type export issue: (join text: ["Duplicate imported name ", alias], with: ""), at: origin))
+        else (match: (checked import binding: (entry ~ binding), visibility: (options ~ visibility), at: origin) {
+          err: {issue | Err: issue},
+          ok: {binding | () >> {|
+            next = match: binding {
+              annotationDeclared: {type | update: env, with: {types: (append: {name: alias, type: type}, to: (env ~ types))}},
+              annotationAlias: {template | update: env, with: {aliases: (append: {name: alias, arity: template ~ arity, body: template ~ body}, to: (env ~ aliases))}}
+            };
+            exports = if (options ~ forwarding)
+              then (append: {path: options ~ path, name: alias, canonical: entry ~ canonical, binding: binding}, to: (state ~ exports))
+              else (state ~ exports);
+            Ok: {environment: next, exports: exports}
+          }}
+        })))
+  };
+
+resolve one type import: item (Imported Name), available: available ([Type Export]), path: path (Text), state: state (Type Import Read), with: options (Type Import Options) -> Result (Type Import Read, Parser Diagnostic) =
+  () >> {|
+    found = select: available, with: {entry (Type Export) | (entry ~ name) == (item ~ name)};
+    if ((length of: found) == 1)
+    then (fold: found, with: {acc (Result (Type Import Read, Parser Diagnostic)), entry (Type Export) |
+      bind imported type: entry, alias: (item ~ alias), state: state, with: options, at: (item ~ origin)}, from: (Ok: state))
+    else (Err: (type export issue: (join text: ["Symbol not exported by ", path, ": ", item ~ name], with: ""), at: (item ~ origin)))
+  };
+
+resolve type import: directive (Logical Directive), at: origin (Compiler Token), from: catalog ([Type Export]), in: env (Type Read Environment), with: options (Type Import Options) -> Result (Type Import Read, Parser Diagnostic) =
+  () >> {|
+    available = select: catalog, with: {entry (Type Export) | (entry ~ path) == (directive ~ path)};
+    if ((length of: available) == 0)
+    then (Err: (type export issue: (join text: ["No type exports for module ", directive ~ path], with: ""), at: origin))
+    else (() >> {|
+      requested = if (directive ~ wildcard)
+        then (collect: available, with: {entry (Type Export) | {name: entry ~ name, alias: entry ~ name, origin: origin}})
+        else (directive ~ names);
+      initial (Type Import Read) = {environment: env, exports: []};
+      fold: requested, with: {acc (Result (Type Import Read, Parser Diagnostic)), item (Imported Name) |
+        match: acc {err: {issue | acc}, ok: {state | resolve one type import: item, available: available, path: (directive ~ path), state: state, with: options}}
+      }, from: (Ok: initial)
+    })
+  };

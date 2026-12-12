@@ -6,10 +6,10 @@ import Compiler / Module Header { read module header: ; read implements header: 
 import Compiler / Export Reference { read export reference: ; };
 import Compiler / Interface Declaration { read interface declaration: from: ; };
 import Compiler / Interface Item { read interface item: from: after import: ; };
-import Compiler / Module Sections { Module Sections Read; read module sections: from: standalone: allow missing implementation: ; };
+import Compiler / Module Sections { Section Reference; Module Sections Read; read module sections: from: standalone: allow missing implementation: ; };
 import Compiler / Import Name { read import name: ; };
 import Compiler / Module Import { read module import: from: ; };
-import Compiler / Module Syntax { Module Syntax Read; read module syntax: ; };
+import Compiler / Module Syntax { Logical Directive; Module Syntax Read; read module syntax: ; };
 import Compiler / Body Exports { collect local body exports: from: ; elaborate local body exports: from: public environment: ; elaborate linked body exports: from: public environment: dependencies: ; };
 import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Type Header { read type header: known names: ; };
@@ -19,6 +19,7 @@ import Compiler / Type { Compiler Type; Compiler Interval; Compiler Grammar Mach
 import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply type template: arguments: ; instantiate type alias: arguments: ; };
 import Compiler / Type Visibility { Type View Context; Public Type Context; view compiler type: in: ; reveal compiler type: in: ; require public type: in: at: ; };
 import Compiler / Type Registry { Type Registry; Opaque Reservation; empty type registry; reserve opaque type: in: owner: registry: ; define opaque type: as: owner: in: at: ; register private type: in: at: ; finish opaque types: in: ; opaque type binding: ; registry type view: observer: ; registry public context: ; };
+import Compiler / Type Exports { Type Export; Type Export Options; Type Import Options; collect public type exports: from: with: ; resolve type import: at: from: in: with: ; };
 import Compiler / Public Type Environment { Public Environment Options; Public Environment Read; read public type environment: with: ; };
 import Compiler / Contract Implementation { Contract Implementation Options; read contract implementation: with: ; };
 import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
@@ -189,6 +190,8 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   opaqueBinding: {reservation (Opaque Reservation) | opaque type binding: reservation},
   registryView: {registry (Type Registry), observer (Option (Text)) | registry type view: registry, observer: observer},
   registryPublic: {registry (Type Registry) | registry public context: registry},
+  collectTypeExports: {names ([Section Reference]), options ({environment: Type Read Environment, settings: Type Export Options}) | collect public type exports: names, from: (options ~ environment), with: (options ~ settings)},
+  resolveTypeImport: {directive (Logical Directive), options ({origin: Compiler Token, catalog: [Type Export], environment: Type Read Environment, settings: Type Import Options}) | resolve type import: directive, at: (options ~ origin), from: (options ~ catalog), in: (options ~ environment), with: (options ~ settings)},
   publicTypeEnvironment: {sections (Module Sections Read), options (Public Environment Options) | read public type environment: sections, with: options},
   contractImplementation: {public (Public Environment Read), options (Contract Implementation Options) | read contract implementation: public, with: options},
   instantiateAlias: {root (Compiler Type), arguments ([Compiler Type]) | instantiate type alias: root, arguments: arguments},

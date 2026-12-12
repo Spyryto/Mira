@@ -6298,6 +6298,76 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       }
     }
     registryError(buildImplementation(publicBuilt.value,implementation,'Other'),'Contract representation owner mismatch');
+    // C4/C6.13g6d4c1: typed-only catalogs and selective/wildcard links.
+    // The exported names are explicit collector input; the types are real
+    // parsed declarations, not fabricated catalog entries.
+    const typeCatalog=(path,names,environment,visibility)=>read(names.map(name=>({name,origin})),{environment,settings:{path,visibility}},'collectTypeExports');
+    const publicVisibility=read(publicBuilt.value.registry,0,'registryPublic');
+    const contractCatalog=typeCatalog('Contract',['Secret','Box','Count','Envelope'],scope,publicVisibility);
+    assert.equal(contractCatalog.tag,'Ok',JSON.stringify(contractCatalog));
+    assert.deepEqual(contractCatalog.value.map(e=>[e.name,e.canonical,e.binding.tag]),[
+      ['Secret','Contract / Secret','AnnotationDeclared'],['Box','Contract / Box','AnnotationDeclared'],
+      ['Count','Contract / Count','AnnotationAlias'],['Envelope','Contract / Envelope','AnnotationDeclared']
+    ]);
+    const emptyEnv={tokens:[],fallback:origin,types:[],aliases:[]};
+    const linkTypes=(source,path,catalog,environment=emptyEnv,visibility=publicVisibility)=>{
+      const syntax=read(tokensOf(source),0,'syntax');
+      assert.equal(syntax.tag,'Ok',JSON.stringify(syntax));
+      const site=[...syntax.value.publicDirectives,...syntax.value.privateDirectives][0];
+      const options={origin:site.origin,catalog,environment,settings:{path,forwarding:site.directive.tag==='LogicalExport',visibility}};
+      const before=JSON.stringify(options);
+      const result=read(site.directive.value,options,'resolveTypeImport');
+      assert.equal(JSON.stringify(options),before);
+      return result;
+    };
+    const forwardingTypes=linkTypes('module Facade; interface export Contract {Secret => Key; Box => Container; Count => Amount; Envelope;}; implementation','Facade',contractCatalog.value);
+    assert.equal(forwardingTypes.tag,'Ok',JSON.stringify(forwardingTypes));
+    assert.deepEqual(forwardingTypes.value.exports.map(e=>[e.path,e.name,e.canonical]),[
+      ['Facade','Key','Contract / Secret'],['Facade','Container','Contract / Box'],['Facade','Amount','Contract / Count'],['Facade','Envelope','Contract / Envelope']
+    ]);
+    const importedTypes=linkTypes('module Client; interface result; implementation import Facade {*;}; result = 1;','Client',forwardingTypes.value.exports);
+    assert.equal(importedTypes.tag,'Ok',JSON.stringify(importedTypes));
+    assert.deepEqual(importedTypes.value.exports,[]);
+    const importedEnv=importedTypes.value.environment;
+    assert.deepEqual(importedEnv.types.find(e=>e.name==='Key').type,contractSecret);
+    assert.deepEqual(importedEnv.aliases,[{name:'Amount',arity:0,body:{tag:'CtNumber'}}]);
+    const clientTypeTokens=tokensOf('result (Amount) = 7;');
+    const clientTypeUnit=read({...importedEnv,tokens:clientTypeTokens,fallback:clientTypeTokens[0]},{identity:{modulePath:some('Client'),overrides:[]},keyPrefix:'typed-client'},'compilationUnit');
+    assert.equal(clientTypeUnit.tag,'Ok',JSON.stringify(clientTypeUnit));
+    assert.deepEqual(clientTypeUnit.value.definitions[0].header.value.result,some({tag:'CtNumber'}));
+    assert.equal(typeCatalog('Contract',['Missing'],scope,publicVisibility).tag,'Err');
+    assert.equal(typeCatalog('Contract',['Secret','Secret'],scope,publicVisibility).tag,'Err');
+    assert.equal(typeCatalog('Vault',['Hidden'],{...emptyEnv,types:[{name:'Hidden',type:hiddenType}]},publicContext).tag,'Err');
+    for(const [spec,message] of [
+      ['Secret => Number;','Reserved imported type name Number'],
+      ['Secret => Key; Box => Key;','Duplicate imported name Key'],
+      ['Missing;','Symbol not exported by Contract: Missing']
+    ]){
+      const invalid='module Client; interface result; implementation import Contract {'+spec+'}; result = 1;';
+      registryError(linkTypes(invalid,'Client',contractCatalog.value),message);
+    }
+    // Real bootstrap fixture with a transparent alias, public nominal and
+    // opaque type, forwarding across a concrete facade.
+    const sourceTypes='module Types; interface Count := Number; Public Box :: {value: Count}; Secret; implementation Secret :: {value: Count}; Hidden :: Number;';
+    const typeFacade='module Type Facade; interface export Types {Count => Amount; Public Box => Box; Secret => Key;}; implementation';
+    const typeClient='module Client; interface result; implementation import Type Facade {*;}; box (Box) = {value: 7}; result (Amount) = box ~ value;';
+    for(const target of ['js','php']){
+      const modules=JSON.stringify({Types:sourceTypes,'Type Facade':typeFacade});
+      const compiled=bridge.compile(typeClient,target,'{}',false,modules,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+      if(target==='js'){
+        assert.equal(runInNewContext(compiled.output+'\n'+resultBinding,{}),7);
+      } else {
+        const native=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+        assert.ifError(native.error);
+        assert.equal(native.status,0,native.stderr);
+        assert.equal(JSON.parse(native.stdout),7);
+      }
+      const invalid='module Client; interface result; implementation import Types {Hidden;}; result = 1;';
+      const rejected=bridge.compile(invalid,target,'{}',false,modules,true,false);
+      assert.equal(rejected.ok,false,invalid);
+      assert.equal(rejected.diagnostic.message,'Symbol not exported by Types: Hidden');
+    }
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
