@@ -6094,6 +6094,57 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const foreign='module Client; interface result; implementation import Vault {sample;}; result = sample ~ value;';
       assert.equal(bridge.compile(foreign,target,'{}',false,vaultModules,true,false).ok,false);
     }
+    // C4/C6.13g6d2: validate already-resolved public contracts. Do not
+    // expand the representation hidden behind a public opaque identity.
+    const hiddenType={tag:'CtNamed',value:{name:'Vault / Hidden',base:{tag:'CtNumber'}}};
+    const hiddenOpaque={tag:'CtOpaque',value:{name:'Vault / Hidden',arguments:[]}};
+    const privateSecret={...secret,value:{...secret.value,base:{tag:'CtClosedRecord',value:[{key:'value',type:hiddenType}]}}};
+    const publicContext={privateNames:['Vault / Hidden'],opaque:entries};
+    const origin=vt.find(t=>t.value==='Secret');
+    const checkPublic=(root,context=publicContext)=>read(root,{context,origin},'requirePublicType');
+    const accepted={tag:'Ok',value:true};
+    const diagnostic=(prefix,name)=>({tag:'Err',value:{code:'type_error',message:prefix+name,locations:[{line:origin.line,column:origin.column,endLine:origin.endLine,endColumn:origin.endColumn}]}});
+    const privateError=diagnostic('Public signature exposes private type ','Vault / Hidden');
+    assert.deepEqual(checkPublic(privateSecret),accepted);
+    assert.deepEqual(checkPublic(opaqueSecret),accepted);
+    assert.deepEqual(checkPublic(hiddenType),privateError);
+    assert.deepEqual(checkPublic(hiddenOpaque),privateError);
+    assert.deepEqual(checkPublic({...box,value:{...box.value,base:hiddenType}}),accepted);
+    assert.deepEqual(checkPublic({...box,value:{...box.value,arguments:[hiddenType]}}),privateError);
+    assert.deepEqual(checkPublic({...opaqueBox,value:{...opaqueBox.value,arguments:[hiddenType]}}),privateError);
+    const recursive={tag:'CtSum',value:{name:'Vault / Tree',declaration:'vault:tree',arguments:[],nullary:['Empty'],payloads:[{tag:'Branch',type:refType},{tag:'Hidden',type:hiddenType}]}};
+    assert.deepEqual(checkPublic(recursive),accepted);
+    assert.deepEqual(checkPublic({...recursive,value:{...recursive.value,name:'Public / Tree'}}),privateError);
+    assert.deepEqual(checkPublic({...refType,value:{...refType.value,arguments:[hiddenType]}}),privateError);
+    assert.deepEqual(checkPublic({tag:'CtStructural',value:{name:'Vault / Secret',fields:[]}}),diagnostic('Public signature exposes opaque representation ','Vault / Secret'));
+    const interval={low:{tag:'FiniteBound',value:0},high:{tag:'AboveAll'},lowClosed:true,highClosed:false};
+    for(const refinement of [{tag:'CtRefined',value:{base:secret,range:interval}},{tag:'CtTextRefined',value:{base:opaqueSecret,choices:['x']}}]){
+      assert.deepEqual(checkPublic(refinement),diagnostic('Public signature exposes opaque refinement ','Vault / Secret'));
+    }
+    const field={key:'hidden',type:hiddenType};
+    for(const aggregate of [
+      {tag:'CtList',value:hiddenType},
+      {tag:'CtListRefined',value:{base:{tag:'CtList',value:hiddenType},length:interval}},
+      {tag:'CtFunction',value:{parameters:[opaqueSecret],result:hiddenType}},
+      {tag:'CtClosedRecord',value:[field]},
+      {tag:'CtOpenRecord',value:{fields:[],tail:hiddenType}},
+      {tag:'CtOptionalRecord',value:{required:[],optional:[field]}},
+      {tag:'CtStructural',value:{name:'Public / Record',fields:[field]}}
+    ])assert.deepEqual(checkPublic(aggregate),privateError);
+    const beforePublic=JSON.stringify(publicContext);
+    assert.deepEqual(checkPublic({tag:'CtFunction',value:{parameters:[hiddenType],result:{tag:'CtStructural',value:{name:'Vault / Secret',fields:[]}}}}),privateError);
+    assert.deepEqual(checkPublic(hiddenType,{privateNames:[],opaque:[]}),accepted);
+    assert.equal(JSON.stringify(publicContext),beforePublic);
+    // Compare real module contracts against the bootstrap on both targets.
+    // The existing Vault sentinel exercises legal opaque use. An inferred
+    // public value carrying a private nominal type must not escape.
+    const leaking='module Vault; interface sample; implementation Hidden :: {value: Number}; sample (Hidden) = {value: 7};';
+    for(const target of ['js','php']){
+      const rejected=bridge.compile(leaking,target,'{}',false,undefined,true,false);
+      assert.equal(rejected.ok,false,leaking);
+      assert.equal(rejected.diagnostic.code,'type_error');
+      assert.equal(rejected.diagnostic.message,privateError.value.message);
+    }
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');

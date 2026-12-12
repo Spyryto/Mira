@@ -9,7 +9,11 @@ Opaque Representation := {name: Text, owner: Text, representation: Option (Compi
 Type View Context := {observer: Option (Text), opaque: [Opaque Representation]};
 view compiler type: in: ;
 reveal compiler type: in: ;
+# Public validation is independent of the observer's right to reveal.
+Public Type Context := {privateNames: [Text], opaque: [Opaque Representation]};
+require public type: in: at: ;
 import Compiler / Type { Compiler Type; };
+import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Option; Result; };
 
@@ -17,10 +21,11 @@ implementation
 import Compiler / Type {
   CtNamed: ; CtOpaque: ; CtParametricNamed: ; CtSum: ; CtSumReference: ;
   CtRefined: ; CtTextRefined: ; CtStructural: ; CtList: ; CtListRefined: ;
-  CtFunction: ; CtClosedRecord: ; CtOpenRecord: ; CtOptionalRecord: ;
+  CtFunction: ; CtClosedRecord: ; CtOpenRecord: ; CtOptionalRecord: ; type children: ;
 };
 import Compiler / Type Templates { apply type template: arguments: ; };
-import Data / Outcome { Some: ; None; Ok: ; };
+import Data / Outcome { Some: ; None; Ok: ; Err: ; };
+import Services / Text { join text: with: ; };
 
 opaque entry: name (Text), in: context (Type View Context) -> Option (Opaque Representation) =
   fold: (context ~ opaque), with: {acc (Option (Opaque Representation)), entry (Opaque Representation) |
@@ -52,8 +57,8 @@ view sum payloads: payloads ([{tag: Text, type: Compiler Type}]), in: context (T
 
 # Mirrors the resolved-type branch of TypeVisibility.view. No inference
 # callback and no expansion of a sum reference or an opaque representation.
-# Public-contract validation (including structural/refinement exposure)
-# is a separate pass; this view alone is not a public-safety check.
+# Public-contract validation is a separate pass (require public type:);
+# this view alone is not a public-safety check.
 view compiler type: root (Compiler Type), in: context (Type View Context) -> Compiler Type =
   if ((length of: (context ~ opaque)) == 0)
   then root
@@ -106,4 +111,123 @@ reveal compiler type: root (Compiler Type), in: context (Type View Context) -> R
     ctTextRefined: {node | Ok: root}, ctGrammarRefined: {node | Ok: root}, ctStructural: {node | Ok: root},
     ctList: {item | Ok: root}, ctListRefined: {node | Ok: root}, ctFunction: {node | Ok: root},
     ctClosedRecord: {fields | Ok: root}, ctOpenRecord: {node | Ok: root}, ctOptionalRecord: {node | Ok: root}
+  };
+
+# Carry the bootstrap's nominal seen set and first diagnostic in immutable
+# state. Only non-parametric named types use the seen set; arguments of
+# generic types must always be checked, even when identities repeat.
+Public Type Walk := {seen: [Text], issue: Option (Parser Diagnostic)};
+Public Type Check := {visibility: Public Type Context, origin: Compiler Token};
+
+public type issue: prefix (Text), name: name (Text), state: state (Public Type Walk), with: check (Public Type Check) -> Public Type Walk =
+  () >> {|
+    origin = check ~ origin;
+    update: state, with: {issue: (Some: {code: "type_error", message: (join text: [prefix, name], with: ""), locations: [
+      {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+    ]})}
+  };
+
+public opaque name: name (Text), with: check (Public Type Check) -> Boolean =
+  any: (check ~ visibility ~ opaque), satisfies: {entry (Opaque Representation) | (entry ~ name) == name};
+
+check public name: name (Text), state: state (Public Type Walk), with: check (Public Type Check) -> Public Type Walk =
+  match: (state ~ issue) {
+    some: {issue | state},
+    none: {| if (any: (check ~ visibility ~ privateNames), satisfies: {item (Text) | item == name})
+      then (public type issue: "Public signature exposes private type ", name: name, state: state, with: check)
+      else state}
+  };
+
+walk public children: children ([Compiler Type]), state: state (Public Type Walk), with: check (Public Type Check) -> Public Type Walk =
+  fold: children, with: {acc (Public Type Walk), child (Compiler Type) |
+    walk public type: child, state: acc, with: check}, from: state;
+
+walk public named: name (Text), base: base (Compiler Type), state: state (Public Type Walk), with: check (Public Type Check) -> Public Type Walk =
+  () >> {|
+    named = check public name: name, state: state, with: check;
+    if ((public opaque name: name, with: check) OR (any: (named ~ seen), satisfies: {item (Text) | item == name}))
+    then named
+    else (walk public type: base, state: (update: named, with: {seen: (append: name, to: (named ~ seen))}), with: check)
+  };
+
+walk public nominal arguments: name (Text), arguments: arguments ([Compiler Type]), state: state (Public Type Walk), with: check (Public Type Check) -> Public Type Walk =
+  walk public children: arguments, state: (check public name: name, state: state, with: check), with: check;
+
+walk public refinement: base (Compiler Type), state: state (Public Type Walk), with: check (Public Type Check) -> Public Type Walk =
+  () >> {|
+    public view = view compiler type: base, in: {observer: None, opaque: check ~ visibility ~ opaque};
+    match: public view {
+      ctOpaque: {node | public type issue: "Public signature exposes opaque refinement ", name: (node ~ name), state: state, with: check},
+      ctNumber: {| walk public type: base, state: state, with: check},
+      ctInteger: {| walk public type: base, state: state, with: check},
+      ctText: {| walk public type: base, state: state, with: check},
+      ctBoolean: {| walk public type: base, state: state, with: check},
+      ctVariable: {id | walk public type: base, state: state, with: check},
+      ctNamed: {node | walk public type: base, state: state, with: check},
+      ctParametricNamed: {node | walk public type: base, state: state, with: check},
+      ctSum: {node | walk public type: base, state: state, with: check},
+      ctSumReference: {node | walk public type: base, state: state, with: check},
+      ctRefined: {node | walk public type: base, state: state, with: check},
+      ctTextRefined: {node | walk public type: base, state: state, with: check},
+      ctGrammarRefined: {node | walk public type: base, state: state, with: check},
+      ctStructural: {node | walk public type: base, state: state, with: check},
+      ctList: {item | walk public type: base, state: state, with: check},
+      ctListRefined: {node | walk public type: base, state: state, with: check},
+      ctFunction: {node | walk public type: base, state: state, with: check},
+      ctClosedRecord: {fields | walk public type: base, state: state, with: check},
+      ctOpenRecord: {node | walk public type: base, state: state, with: check},
+      ctOptionalRecord: {node | walk public type: base, state: state, with: check}
+    }
+  };
+
+walk public type: root (Compiler Type), state: state (Public Type Walk), with: check (Public Type Check) -> Public Type Walk =
+  match: (state ~ issue) {
+    some: {issue | state},
+    none: {| match: root {
+      ctNumber: {| state}, ctInteger: {| state}, ctText: {| state}, ctBoolean: {| state},
+      ctVariable: {id | state}, ctGrammarRefined: {node | state},
+      ctNamed: {node | walk public named: (node ~ name), base: (node ~ base), state: state, with: check},
+      ctOpaque: {node | walk public nominal arguments: (node ~ name), arguments: (node ~ arguments), state: state, with: check},
+      ctParametricNamed: {node | () >> {|
+        arguments checked = walk public nominal arguments: (node ~ name), arguments: (node ~ arguments), state: state, with: check;
+        if (public opaque name: (node ~ name), with: check)
+        then arguments checked
+        else (walk public type: (node ~ base), state: arguments checked, with: check)
+      }},
+      ctSum: {node | () >> {|
+        arguments checked = walk public nominal arguments: (node ~ name), arguments: (node ~ arguments), state: state, with: check;
+        if (public opaque name: (node ~ name), with: check)
+        then arguments checked
+        else (fold: (node ~ payloads), with: {acc (Public Type Walk), payload ({tag: Text, type: Compiler Type}) |
+          walk public type: (payload ~ type), state: acc, with: check}, from: arguments checked)
+      }},
+      ctSumReference: {node | walk public nominal arguments: (node ~ name), arguments: (node ~ arguments), state: state, with: check},
+      ctStructural: {node | () >> {|
+        named = check public name: (node ~ name), state: state, with: check;
+        match: (named ~ issue) {
+          some: {issue | named},
+          none: {| if (public opaque name: (node ~ name), with: check)
+            then (public type issue: "Public signature exposes opaque representation ", name: (node ~ name), state: named, with: check)
+            else (walk public children: (type children: root), state: named, with: check)}
+        }
+      }},
+      ctRefined: {node | walk public refinement: (node ~ base), state: state, with: check},
+      ctTextRefined: {node | walk public refinement: (node ~ base), state: state, with: check},
+      ctList: {item | walk public children: (type children: root), state: state, with: check},
+      ctListRefined: {node | walk public children: (type children: root), state: state, with: check},
+      ctFunction: {node | walk public children: (type children: root), state: state, with: check},
+      ctClosedRecord: {fields | walk public children: (type children: root), state: state, with: check},
+      ctOpenRecord: {node | walk public children: (type children: root), state: state, with: check},
+      ctOptionalRecord: {node | walk public children: (type children: root), state: state, with: check}
+    }}
+  };
+
+require public type: root (Compiler Type), in: context (Public Type Context), at: origin (Compiler Token) -> Result (Boolean, Parser Diagnostic) =
+  () >> {|
+    initial (Public Type Walk) = {seen: [], issue: None};
+    checked = walk public type: root, state: initial, with: {visibility: context, origin: origin};
+    match: (checked ~ issue) {
+      none: {| Ok: true},
+      some: {issue | Err: issue}
+    }
   };
