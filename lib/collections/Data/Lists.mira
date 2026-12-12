@@ -34,13 +34,16 @@ count matching: items, satisfying: predicate =
 # symbol. The native index preserves insertion order within each bucket.
 # Empty Text is a sentinel for end-of-key and precedes every alphabet symbol.
 Symbol Key (T) := {item: T, symbols: [Text]};
-Symbol Cursor := {offset: Integer, symbol: Text};
+# Position is an internal counter used only in equality comparisons.
+# Starting at zero and adding one preserves integral positions without
+# requiring the bootstrap to prove an unbounded Integer refinement.
+Symbol Cursor := {offset: Number, symbol: Text};
 
-advance symbol offset: offset (Integer) -> Integer = offset + 1;
+advance symbol offset: offset (Number) -> Number = offset + 1;
 
-symbol at offset: offset (Integer), in: symbols ([Text]) -> Text =
+symbol at offset: offset (Number), in: symbols ([Text]) -> Text =
   () >> {|
-    zero (Integer) = 0;
+    zero (Number) = 0;
     seed (Symbol Cursor) = {offset: zero, symbol: ""};
     found = fold: symbols, with: {acc (Symbol Cursor), symbol (Text) |
       {offset: (advance symbol offset: (acc ~ offset)), symbol: (if ((acc ~ offset) == offset) then symbol else (acc ~ symbol))}
@@ -61,7 +64,7 @@ symbol key item (T): entry (Symbol Key (T)) -> T = entry ~ item;
 append symbol bucket (T): items ([Symbol Key (T)]), to: acc ([Symbol Key (T)]) -> [Symbol Key (T)] =
   fold: items, with: {ordered, item | append: item, to: ordered}, from: acc;
 
-order symbol buckets (T): items ([Symbol Key (T)]), alphabet: alphabet ([Text]), depth: depth (Integer) -> [Symbol Key (T)] =
+order symbol buckets (T): items ([Symbol Key (T)]), alphabet: alphabet ([Text]), depth: depth (Number) -> [Symbol Key (T)] =
   if ((length of: items) <= 1)
   then items
   else (() >> {|
@@ -81,7 +84,7 @@ order by symbols (T): items ([T]), key: project ((T) -> [Text]), alphabet: alpha
     valid alphabet = all: alphabet, satisfy: {symbol | (symbol != "") AND ((length of: (symbol >> membership)) == 1)};
     keyed = collect: items, with: {item | symbol key: item, using: project};
     valid keys = all: keyed, satisfy: {entry | valid symbol key: entry, membership: membership};
-    zero (Integer) = 0;
+    zero (Number) = 0;
     if (valid alphabet AND valid keys)
     then (Some: (collect: (order symbol buckets: keyed, alphabet: alphabet, depth: zero), with: {entry | symbol key item: entry}))
     else None
