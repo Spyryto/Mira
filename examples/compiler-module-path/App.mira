@@ -19,6 +19,7 @@ import Compiler / Type { Compiler Type; Compiler Interval; Compiler Grammar Mach
 import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply type template: arguments: ; instantiate type alias: arguments: ; };
 import Compiler / Type Visibility { Type View Context; Public Type Context; view compiler type: in: ; reveal compiler type: in: ; require public type: in: at: ; };
 import Compiler / Type Registry { Type Registry; Opaque Reservation; empty type registry; reserve opaque type: in: owner: registry: ; define opaque type: as: owner: in: at: ; register private type: in: at: ; finish opaque types: in: ; opaque type binding: ; registry type view: observer: ; registry public context: ; };
+import Compiler / Public Type Environment { Public Environment Options; read public type environment: with: ; };
 import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
 import Compiler / Numeric Interval { any numeric interval; integer numeric interval; list cardinality interval; interval comparison: value: ; intersect intervals: and: ; empty interval: ; interval contains: value: ; interval implies: required: ; interval proof: required: ; equal intervals: and: ; integer hull: ; integer representation: ; numeric interval of: ; };
 import Compiler / Numeric Refinement { read decimal magnitude: ; read numeric predicate: from: cardinality: ; read numeric refinement: base: from: ; };
@@ -187,6 +188,7 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   opaqueBinding: {reservation (Opaque Reservation) | opaque type binding: reservation},
   registryView: {registry (Type Registry), observer (Option (Text)) | registry type view: registry, observer: observer},
   registryPublic: {registry (Type Registry) | registry public context: registry},
+  publicTypeEnvironment: {sections (Module Sections Read), options (Public Environment Options) | read public type environment: sections, with: options},
   instantiateAlias: {root (Compiler Type), arguments ([Compiler Type]) | instantiate type alias: root, arguments: arguments},
   typeExpression: {env (Type Read Environment), start (Integer) | read type expression: env, from: start},
   intervalDomains: {| {any: any numeric interval, integers: integer numeric interval, cardinality: list cardinality interval}},

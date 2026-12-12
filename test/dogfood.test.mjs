@@ -6200,6 +6200,47 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(rejected.ok,false,badArity);
       assert.equal(rejected.diagnostic.message,'Opaque type parameter count mismatch for Secret');
     }
+    // C4/C6.13g6d4a: build the public scope from a real independent
+    // contract, reserve opaque types before parsing declared public types.
+    const buildPublic=(source,types=[],aliases=[],registry=emptyRegistry)=>{
+      const tokens=tokensOf(source);
+      const contract=read(tokens,'Contract','contract');
+      assert.equal(contract.tag,'Ok',JSON.stringify(contract));
+      const options={environment:{tokens:[],fallback:tokens[0],types,aliases},identity:{modulePath:some('Contract'),overrides:[]},owner:'Provider',keyPrefix:'contract',registry};
+      const saved=JSON.stringify(options);
+      const result=read(contract.value,options,'publicTypeEnvironment');
+      assert.equal(JSON.stringify(options),saved);
+      return result;
+    };
+    const contractSource='module Contract; interface Secret; Box (T); Count := Number; Envelope :: {secret: Secret}; sample (Secret); pack: :: (Number) -> Box (Number); result (Count);';
+    const publicBuilt=buildPublic(contractSource);
+    assert.equal(publicBuilt.tag,'Ok',JSON.stringify(publicBuilt));
+    const contractSecret={tag:'CtOpaque',value:{name:'Contract / Secret',arguments:[]}};
+    const contractBox={tag:'CtOpaque',value:{name:'Contract / Box',arguments:[{tag:'CtNumber'}]}};
+    const scope=publicBuilt.value.unit.context;
+    assert.deepEqual(scope.types.find(t=>t.name==='Secret').type,contractSecret);
+    assert.deepEqual(scope.types.find(t=>t.name==='Envelope').type,{tag:'CtNamed',value:{name:'Contract / Envelope',base:{tag:'CtClosedRecord',value:[{key:'secret',type:contractSecret}]}}});
+    assert.deepEqual(scope.aliases,[{name:'Count',arity:0,body:{tag:'CtNumber'}}]);
+    assert.deepEqual(publicBuilt.value.signatures.map(s=>[s.name,s.result]),[['sample',contractSecret],['pack:',contractBox],['result',{tag:'CtNumber'}]]);
+    assert.deepEqual(publicBuilt.value.registry.declarations.map(d=>[d.entry.name,d.entry.owner,d.arity,d.entry.representation]),[['Contract / Secret','Provider',0,none],['Contract / Box','Provider',1,none]]);
+    assert.deepEqual(read(contractSecret,registryView(publicBuilt.value.registry,'Provider'),'revealType'),{tag:'Ok',value:contractSecret});
+    const implementation='module Provider; implements Contract; implementation Secret :: {value: Number}; Box (T) :: {value: T}; sample (Secret) = {value: 7}; pack: x = {value: x}; result = 7;';
+    for(const target of ['js','php']){
+      const compiled=bridge.compile(implementation,target,'{}',false,JSON.stringify({Contract:contractSource}),true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+    }
+    const clash=buildPublic(contractSource,[{name:'Secret',type:{tag:'CtNumber'}}]);
+    registryError(clash,'Duplicate or conflicting opaque type Secret');
+    const invalidContract='module Contract; interface result (Hidden);';
+    const invalid=buildPublic(invalidContract);
+    assert.equal(invalid.tag,'Err',JSON.stringify(invalid));
+    assert.equal(invalid.value.message,'Unknown annotation type Hidden');
+    for(const target of ['js','php']){
+      const rejected=bridge.compile('module Provider; implements Contract; implementation result = 7;',target,'{}',false,JSON.stringify({Contract:invalidContract}),true,false);
+      assert.equal(rejected.ok,false,invalidContract);
+      assert.equal(rejected.diagnostic.message,invalid.value.message);
+    }
+    assert.equal(buildPublic('module Contract; interface result (Hidden);',[{name:'Hidden',type:hiddenType}],[],registeredPrivate.value).value.message,privateError.value.message);
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');

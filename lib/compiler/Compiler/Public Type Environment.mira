@@ -1,0 +1,123 @@
+module Compiler / Public Type Environment;
+
+interface
+# Independent contracts only. Dependencies are already resolved public
+# type bindings; implementation/provider selection belongs to the collector.
+# No private implementation environment enters this phase.
+Public Environment Options := {environment: Type Read Environment, identity: Type Identity Context, owner: Text, keyPrefix: Text, registry: Type Registry};
+Public Environment Read := {unit: Compilation Unit Read, registry: Type Registry, signatures: [Public Signature Read]};
+read public type environment: with: ;
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Identity { Type Identity Context; };
+import Compiler / Type Registry { Type Registry; };
+import Compiler / Compilation Unit { Compilation Unit Read; };
+import Compiler / Module Sections { Module Sections Read; };
+import Compiler / Public Signature { Public Signature Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Contract Classification { Abstract Header; classify contract sections: ; };
+import Compiler / Type Registry { Opaque Reservation; reserve opaque type: in: owner: registry: ; opaque type binding: ; registry public context: ; };
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Type Scope { known type names: ; };
+import Compiler / Type Visibility { Public Type Context; require public type: in: at: ; };
+import Compiler / Compilation Unit { read compilation unit: with: ; };
+import Compiler / Public Signature { read public signature: ; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Lexical Data { Compiler Token; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; None; };
+
+Public Reservation State := {environment: Type Read Environment, registry: Type Registry};
+
+public environment issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+reserve public header: header (Abstract Header), state: state (Public Reservation State), with: options (Public Environment Options) -> Result (Public Reservation State, Parser Diagnostic) =
+  () >> {|
+    name = header ~ name;
+    env = state ~ environment;
+    origin = header ~ origin;
+    if ((any: (known type names: env), satisfies: {item | item == name}) OR
+        (any: ["Number", "Integer", "Text", "Boolean"], satisfies: {item | item == name}))
+    then (Err: (public environment issue: (join text: ["Duplicate or conflicting opaque type ", name], with: ""), at: origin))
+    else (match: (reserve opaque type: header, in: (options ~ identity), owner: (options ~ owner), registry: (state ~ registry)) {
+      err: {issue | Err: issue},
+      ok: {registry | (() >> {|
+        canonical = type declaration identity: name, in: (options ~ identity);
+        found = select: (registry ~ declarations), with: {entry (Opaque Reservation) | (entry ~ entry ~ name) == canonical};
+        bindings = collect: found, with: {entry (Opaque Reservation) | opaque type binding: entry};
+        types = fold: bindings, with: {acc ([Type Name Entry]), entry (Type Name Entry) | append: entry, to: acc}, from: (env ~ types);
+        Ok: {environment: (update: env, with: {types: types}), registry: registry}
+      })}
+    })
+  };
+
+read checked contract signature: tokens ([Compiler Token]), in: env (Type Read Environment), visibility: visibility (Public Type Context) -> Result (Public Signature Read, Parser Diagnostic) =
+  match: (read public signature: (update: env, with: {tokens: tokens})) {
+    err: {issue | Err: issue},
+    ok: {signature | (() >> {|
+      checked = fold: (append: (signature ~ result), to: (signature ~ parameters)), with: {acc (Result (Boolean, Parser Diagnostic)), type (Compiler Type) |
+        match: acc {err: {issue | acc}, ok: {valid | require public type: type, in: visibility, at: (signature ~ origin)}}
+      }, from: (Ok: true);
+      match: checked {err: {issue | Err: issue}, ok: {valid | Ok: signature}}
+    })}
+  };
+
+check public environment: env (Type Read Environment), visibility: visibility (Public Type Context) -> Result (Boolean, Parser Diagnostic) =
+  () >> {|
+    types = collect: (env ~ types), with: {entry (Type Name Entry) | entry ~ type};
+    all types = fold: (env ~ aliases), with: {acc ([Compiler Type]), entry (Type Alias Entry) | append: (entry ~ body), to: acc}, from: types;
+    fold: all types, with: {acc (Result (Boolean, Parser Diagnostic)), type (Compiler Type) |
+      match: acc {err: {issue | acc}, ok: {valid | require public type: type, in: visibility, at: (env ~ fallback)}}
+    }, from: (Ok: true)
+  };
+
+finish public environment: state (Public Reservation State), sections: sections (Module Sections Read), signatures: signatures ([[Compiler Token]]), with: options (Public Environment Options) -> Result (Public Environment Read, Parser Diagnostic) =
+  () >> {|
+    env = update: (state ~ environment), with: {tokens: sections ~ typeTokens};
+    match: (read compilation unit: env, with: {identity: options ~ identity, keyPrefix: options ~ keyPrefix, grammar: None}) {
+      err: {issue | Err: issue},
+      ok: {unit | (() >> {|
+        visibility = registry public context: (state ~ registry);
+        match: (check public environment: (unit ~ context), visibility: visibility) {
+          err: {issue | Err: issue},
+          ok: {valid | (() >> {|
+            parsed = fold: signatures, with: {acc (Result ([Public Signature Read], Parser Diagnostic)), tokens ([Compiler Token]) |
+              match: acc {
+                err: {issue | Err: issue},
+                ok: {items | match: (read checked contract signature: tokens, in: (unit ~ context), visibility: visibility) {
+                  err: {issue | Err: issue}, ok: {signature | Ok: (append: signature, to: items)}
+                }}
+              }
+            }, from: (Ok: []);
+            match: parsed {
+              err: {issue | Err: issue},
+              ok: {items | Ok: {unit: unit, registry: state ~ registry, signatures: items}}
+            }
+          })}
+        }
+      })}
+    }
+  };
+
+read public type environment: sections (Module Sections Read), with: options (Public Environment Options) -> Result (Public Environment Read, Parser Diagnostic) =
+  if ((sections ~ isAbstract) == false)
+  then (Err: (public environment issue: "Public type environment requires an independent contract", at: (options ~ environment ~ fallback)))
+  else (match: (classify contract sections: sections) {
+    err: {issue | Err: issue},
+    ok: {classified | (() >> {|
+      initial (Public Reservation State) = {environment: options ~ environment, registry: options ~ registry};
+      reserved = fold: (classified ~ headers), with: {acc (Result (Public Reservation State, Parser Diagnostic)), header (Abstract Header) |
+        match: acc {err: {issue | Err: issue}, ok: {state | reserve public header: header, state: state, with: options}}
+      }, from: (Ok: initial);
+      match: reserved {
+        err: {issue | Err: issue},
+        ok: {state | finish public environment: state, sections: sections, signatures: (classified ~ signatures), with: options}
+      }
+    })}
+  });
