@@ -571,7 +571,68 @@ document ([Doc Block]) = [
     Code: "concat (T): with: :: ([T], [T]) -> [T];\nflatten (T): :: ([[T]]) -> [T];",
     Paragraph: "Semantica: liste dense tipizzate, concatenazione superficiale stabile, flatten di un solo livello, ordine/duplicati/elementi annidati conservati; vuoto identita per concatenazione e flatten di zero chunk vuoto. Nessuna mutazione osservabile in Mira; nessuna promessa di copia profonda o di difesa da host ostili. Il contratto generico assume valori Mira validi, le primitive fold/append esistenti non certificano la densita di array JS arbitrari. Esempio soil-lists usa Number, Text, record, liste annidate e vuoti; test statici negativi JS/PHP, indice API aggiornato all'insieme esatto di sei selettori. Il caso concat con lista destra vuota puo riusare left, quindi non e garanzia di identita fisica distinta.",
     Paragraph: "Controllo nativo privato Number: riutilizza i due binding g6e.3i, aggiunge guardie ABI specifiche per liste dense ordinarie JS (stesso realm, niente constructor proprio, override spreadability, buchi o accessor sugli indici) e array_is_list PHP. Number finito controllato alla frontiera; outer list di chunk validata e ogni inner list controllata prima di chiamare flatten. Queste guardie sono codice di fiducia minimo in extern Mira, non algoritmi di concatenazione; orchestrazione collect e chiamate native in Mira. Non supporta Proxy ostili o mutazioni arbitrarie del runtime; non e una validazione generica di T. Non modifica il contratto pubblico Data / Lists. Test malformed host JS/PHP, immutabilita e riuso. Nessun nuovo Haxe, nessun provider pubblico, nessuna migrazione sorter.",
-    Paragraph: "Benchmark g6e.3j: 36 record per target (9 concat e 27 flatten), tre varianti: reference Soil, nativo Number non guardato storico, nativo Number con guardie; 256/1024/4096 elementi, 2/16/64 chunk, 20 ripetizioni dopo warmup, ms/chiamata in-process e parita output. Il costo delle guardie va misurato esplicitamente; nessun confronto di tipi arbitrari o memoria. Prossimo gate per consolidamento nativo: supporto generico extern con controllo di firme complete e type parameters, verifica della sicurezza e parita del bootstrap e parser Mira, solo dopo review del cambiamento di linguaggio. Non modificare la produzione prima di quel gate. CI e42a92d: 4/5 workflow verdi, verify-static 150789843414 fallisce nella suite principale (322/323), Expected expression at 16:45 nell'esempio soil-lists: letterale negativo espresso con meno unario non ammesso. Correzione: (0 - 3) in entrambi i casi, aspettative invariate. Audit preventivo dei nuovi extern PHP: rimosso backslash duplicato davanti a InvalidArgumentException nei blocchi Text raw, allineato al provider Text Extern; non era ancora stato raggiunto dal runner. CI e52648c: suite principale 323/323, dogfood 18/19, verify-static 150793104331 fallito al primo profileCheckedConcat valido (6627): VM isolata riceve array del realm del runner, guardia confronta il prototipo con Array.prototype del realm VM. Correzione del solo harness g6e.3j: confronto di tutte e tre le varianti nello stesso realm del chiamante con New Function; test differenziali PHP invariati, aggiunti due test espliciti del rifiuto cross-realm nel VM originario. Nessuna modifica alle guardie o ai contratti, nessuna attenuazione delle asserzioni; realm differenti restano fuori dal contratto privato. Tempi da estrarre dopo CI verde, nessun merge."
+    Paragraph: "Benchmark g6e.3j: 36 record per target (9 concat e 27 flatten), tre varianti: reference Soil, nativo Number non guardato storico, nativo Number con guardie; 256/1024/4096 elementi, 2/16/64 chunk, 20 ripetizioni dopo warmup, ms/chiamata in-process e parita output. Il costo delle guardie va misurato esplicitamente; nessun confronto di tipi arbitrari o memoria. Prossimo gate per consolidamento nativo: supporto generico extern con controllo di firme complete e type parameters, verifica della sicurezza e parita del bootstrap e parser Mira, solo dopo review del cambiamento di linguaggio. Non modificare la produzione prima di quel gate. CI e42a92d: 4/5 workflow verdi, verify-static 150789843414 fallisce nella suite principale (322/323), Expected expression at 16:45 nell'esempio soil-lists: letterale negativo espresso con meno unario non ammesso. Correzione: (0 - 3) in entrambi i casi, aspettative invariate. Audit preventivo dei nuovi extern PHP: rimosso backslash duplicato davanti a InvalidArgumentException nei blocchi Text raw, allineato al provider Text Extern; non era ancora stato raggiunto dal runner. CI e52648c: suite principale 323/323, dogfood 18/19, verify-static 150793104331 fallito al primo profileCheckedConcat valido (6627): VM isolata riceve array del realm del runner, guardia confronta il prototipo con Array.prototype del realm VM. Correzione del solo harness g6e.3j: confronto di tutte e tre le varianti nello stesso realm del chiamante con New Function; test differenziali PHP invariati, aggiunti due test espliciti del rifiuto cross-realm nel VM originario. Nessuna modifica alle guardie o ai contratti, nessuna attenuazione delle asserzioni; realm differenti restano fuori dal contratto privato. CI 68939e3 verificata 5/5 workflow, 11/11 job applicabili, 323/323 suite principale, 19/19 dogfood. Tutte le 36 misure per target recuperate, nessun merge.",
+    RichParagraph: [ExternalLink: {label: "Log g6e.3j verificati", url: "https://github.com/Spyryto/Mira/actions/runs/49026421507/job/150799889507"}],
+    TableBlock: {caption: "g6e.3j — Reference, nativo diretto e guardato, ms/chiamata", headers: ["Operazione","Elementi","Chunk","Variante","JS","PHP"], rows: [
+      ["Concat", "256", "2", "Soil reference", "0,170928", "0,186380"],
+      ["Concat", "256", "2", "Nativo diretto", "0,019080", "0,001690"],
+      ["Concat", "256", "2", "Nativo guardato", "0,057710", "0,070699"],
+      ["Flatten", "256", "2", "Soil reference", "0,217928", "0,352195"],
+      ["Flatten", "256", "2", "Nativo diretto", "0,006371", "0,001696"],
+      ["Flatten", "256", "2", "Nativo guardato", "0,052153", "0,073115"],
+      ["Flatten", "256", "16", "Soil reference", "0,185681", "0,375254"],
+      ["Flatten", "256", "16", "Nativo diretto", "0,003930", "0,001866"],
+      ["Flatten", "256", "16", "Nativo guardato", "0,034888", "0,090630"],
+      ["Flatten", "256", "64", "Soil reference", "0,194329", "0,464242"],
+      ["Flatten", "256", "64", "Nativo diretto", "0,004532", "0,002484"],
+      ["Flatten", "256", "64", "Nativo guardato", "0,045015", "0,144968"],
+      ["Concat", "1024", "2", "Soil reference", "0,959662", "1,048562"],
+      ["Concat", "1024", "2", "Nativo diretto", "0,055746", "0,003249"],
+      ["Concat", "1024", "2", "Nativo guardato", "0,155308", "0,272079"],
+      ["Flatten", "1024", "2", "Soil reference", "1,369748", "1,795596"],
+      ["Flatten", "1024", "2", "Nativo diretto", "0,018863", "0,003136"],
+      ["Flatten", "1024", "2", "Nativo guardato", "0,113566", "0,276178"],
+      ["Flatten", "1024", "16", "Soil reference", "1,384497", "1,837897"],
+      ["Flatten", "1024", "16", "Nativo diretto", "0,017796", "0,003227"],
+      ["Flatten", "1024", "16", "Nativo guardato", "0,201324", "0,291564"],
+      ["Flatten", "1024", "64", "Soil reference", "1,319487", "1,936428"],
+      ["Flatten", "1024", "64", "Nativo diretto", "0,020151", "0,003746"],
+      ["Flatten", "1024", "64", "Nativo guardato", "0,263259", "0,351649"],
+      ["Concat", "4096", "2", "Soil reference", "10,865778", "8,860706"],
+      ["Concat", "4096", "2", "Nativo diretto", "0,312353", "0,009252"],
+      ["Concat", "4096", "2", "Nativo guardato", "0,684456", "1,109327"],
+      ["Flatten", "4096", "2", "Soil reference", "15,097622", "13,749747"],
+      ["Flatten", "4096", "2", "Nativo diretto", "0,059059", "0,010525"],
+      ["Flatten", "4096", "2", "Nativo guardato", "0,506699", "1,106708"],
+      ["Flatten", "4096", "16", "Soil reference", "15,528524", "13,612564"],
+      ["Flatten", "4096", "16", "Nativo diretto", "0,062660", "0,010060"],
+      ["Flatten", "4096", "16", "Nativo guardato", "0,438437", "1,101791"],
+      ["Flatten", "4096", "64", "Soil reference", "14,954558", "13,800812"],
+      ["Flatten", "4096", "64", "Nativo diretto", "0,074307", "0,011000"],
+      ["Flatten", "4096", "64", "Nativo guardato", "0,543011", "1,186202"]
+    ]},
+    ChartBlock: {caption: "g6e.3j — Concat 4096, JS", unit: "µs", points: [
+      {label: "Soil reference", value: 10866},
+      {label: "Nativo diretto", value: 312},
+      {label: "Nativo guardato", value: 684}
+    ], note: "Microsecondi arrotondati; stesso realm JS per tutte le varianti, guardie incluse ove dichiarate.", source: "CI 68939e3, job 150799889507"},
+    ChartBlock: {caption: "g6e.3j — Flatten 4096/64 chunk, JS", unit: "µs", points: [
+      {label: "Soil reference", value: 14955},
+      {label: "Nativo diretto", value: 74},
+      {label: "Nativo guardato", value: 543}
+    ], note: "Microsecondi arrotondati; stesso realm JS per tutte le varianti, guardie incluse ove dichiarate.", source: "CI 68939e3, job 150799889507"},
+    ChartBlock: {caption: "g6e.3j — Concat 4096, PHP", unit: "µs", points: [
+      {label: "Soil reference", value: 8861},
+      {label: "Nativo diretto", value: 9},
+      {label: "Nativo guardato", value: 1109}
+    ], note: "Microsecondi arrotondati; stesso realm JS per tutte le varianti, guardie incluse ove dichiarate.", source: "CI 68939e3, job 150799889507"},
+    ChartBlock: {caption: "g6e.3j — Flatten 4096/64 chunk, PHP", unit: "µs", points: [
+      {label: "Soil reference", value: 13801},
+      {label: "Nativo diretto", value: 11},
+      {label: "Nativo guardato", value: 1186}
+    ], note: "Microsecondi arrotondati; stesso realm JS per tutte le varianti, guardie incluse ove dichiarate.", source: "CI 68939e3, job 150799889507"},
+    Paragraph: "A 4096 elementi concat reference 10,865778/8,860706 ms JS/PHP, diretto 0,312353/0,009252, guardato 0,684456/1,109327. Flatten 64 chunk reference 14,954558/13,800812, diretto 0,074307/0,011000, guardato 0,543011/1,186202. Il costo della validazione numerica non e trascurabile ma il guardato rimane molto piu rapido della reference su questo carico. Non generalizzare il dato JS di concat diretto, sensibile a JIT/rumore; stesso realm nel confronto g6e.3j, non confrontare direttamente con i rapporti di g6e.3i eseguiti in VM. Numero di ripetizioni 20, media dopo warmup, avvio PHP e serializzazione esclusi; nessun costo memoria o profilo linker. I binding guardati restano privati e monomorfi.",
+    Paragraph: "Incremento extern generici candidato, autorizzato dopo g6e.3j verde: si rimuove soltanto il divieto esplicito nei due parser (Compiler / Extern Declaration.mira fonte Mira e adeguamento minimo del bootstrap DefinitionParser.hx). Le firme esplicite complete, nomi nativi sicuri, permessi checked e target mancanti rimangono verificati. Il checker esistente usa instantiate(signature) per extern e contratti astratti, poi istanzia a ogni riferimento; non analizza il corpo nativo. Emissione JS/PHP esistente per selector, senza specializzazione obbligatoria. Test diretti, provider con contratto, type mismatch, firme incomplete, target mancanti, permesso, tree shaking e parita di frontend. Codice nativo fidato non e una prova di parametricita, non implica validazione host generica. Nessuna migrazione di Soil o sorter in questo commit; CI da verificare prima del consolidamento. Nessun merge."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [

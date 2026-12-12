@@ -173,3 +173,58 @@ test('PHP Text builtins inline reversed arguments without reversing effects or d
   const js=bridge.compile(src,'js',host,false,modules,true,true);
   assert.equal(js.ok,true,js.message);for(const selector of ['has','starts','ends','chars'])assert.ok(js.output.includes(symbol(selector)));
 });
+
+test('generic extern: static instantiation, native emission, permissions and provider contracts on JS/PHP',()=>{
+  const declaration='native identity (T): x (T) -> T = extern {JS expression: "x", PHP expression: "$x"}; '
+    +'native concat (T): left ([T]), with: right ([T]) -> [T] = extern {JS expression: "left.concat(right)", PHP expression: "array_merge($left,$right)"}; '
+    +'native flatten (T): chunks ([[T]]) -> [T] = extern {JS expression: "chunks.flat()", PHP expression: "array_merge(...$chunks)"}; ';
+  const body='result = {number: (native identity: 7), text: (native identity: "é"), records: (native concat: [{name:"Ada"}], with: [{name:"Mira"},{name:"Ada"}]), numbers: (native concat: [1,2], with: [2,3]), texts: (native concat: ["a"], with: ["b"]), nested: (native concat: [[1],[]], with: [[2]]), flattened: (native flatten: [[[1],[]],[[2]]]), empty: (native flatten: [[],[]])};';
+  const expected={number:7,text:'é',records:[{name:'Ada'},{name:'Mira'},{name:'Ada'}],numbers:[1,2,2,3],texts:['a','b'],nested:[[1],[],[2]],flattened:[[1],[],[2]],empty:[]};
+  const contract='module Services / Native Lists; interface native identity (T): :: (T) -> T; native concat (T): with: :: ([T], [T]) -> [T]; native flatten (T): :: ([[T]]) -> [T];';
+  const provider='module Providers / Native Lists; implements Services / Native Lists; implementation '+declaration;
+  const modules=JSON.stringify({'Services / Native Lists':contract,'Providers / Native Lists':provider});
+  const bindings=JSON.stringify({'Services / Native Lists':{provider:'Providers / Native Lists'}});
+  const entry='module App; interface result; import Services / Native Lists {native identity: ; native concat: with: ; native flatten: ;}; implementation '+body;
+  const name='__miraModule_v_417070202F20726573756C74';
+  const execute=(out,target,resultName)=>{
+    assert.equal(out.ok,true,out.message);
+    assert.ok(!out.output.includes('__miraHost'));
+    if(target==='js')return JSON.parse(JSON.stringify(runInNewContext(out.output+'\n'+resultName,{})));
+    const native=spawnSync('php',['-r',out.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultName+',JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+    assert.equal(native.status,0,native.stderr);
+    return JSON.parse(native.stdout);
+  };
+  for(const target of ['js','php']){
+    for(const shake of [false,true]){
+      const direct=bridge.compile(declaration+body,target,permission,false,null,true,shake);
+      assert.deepEqual(execute(direct,target,'result'),expected);
+      const bound=bridge.compile(entry,target,permission,false,modules,true,shake,bindings);
+      assert.deepEqual(execute(bound,target,name),expected);
+      // The same declared implementation serves Number, Text, records and
+      // nested lists. No host table, specialization or dynamic type dispatch.
+      assert.equal((direct.output.match(target==='js'?/left\.concat\(right\)/g:/array_merge\(\$left,\$right\)/g)||[]).length,1);
+    }
+    for(const invalid of [
+      'bad = native concat: [1], with: ["a"];',
+      'bad ([Text]) = native concat: [1], with: [2];',
+      'bad = native flatten: [1,2];',
+      'bad ([Number]) = native flatten: [[[1]]];',
+      'bad (Text) = native identity: 1;'
+    ])assert.equal(bridge.compile(declaration+invalid,target,permission,false,null,true,false).ok,false,invalid);
+    for(const invalid of [
+      'native (T): x -> T = extern {JS expression: "x", PHP expression: "$x"};',
+      'native (T): x (T) = extern {JS expression: "x", PHP expression: "$x"};',
+      'native (T,T): x (T) -> T = extern {JS expression: "x", PHP expression: "$x"};',
+      'native: x (T) -> T = extern {JS expression: "x", PHP expression: "$x"};',
+      'native (T): long name (T) -> T = extern {JS expression: "1", PHP expression: "1"};'
+    ])assert.equal(bridge.compile(invalid,target,permission,false,null,true,false).ok,false,invalid);
+    assert.equal(bridge.compile(declaration+body,target,null,false,null,true,false).ok,false);
+    assert.equal(bridge.compile(declaration+body,target,permission,false,null,false,false).ok,false);
+    assert.equal(bridge.compile(entry,target,null,false,modules,true,true,bindings).ok,false);
+    const incompatible=JSON.stringify({'Services / Native Lists':contract,'Providers / Native Lists':provider.replace('x (T) -> T = extern','x (T) -> [T] = extern')});
+    assert.equal(bridge.compile(entry,target,permission,false,incompatible,true,true,bindings).ok,false);
+  }
+  const only='native (T): x (T) -> T = extern {JS expression: "x"}; result = native: 1;';
+  assert.equal(bridge.compile(only,'php',permission,false,null,true,false).ok,false);
+  assert.equal(bridge.compile(only,'js',permission,false,null,true,false).ok,true);
+});

@@ -100,3 +100,7 @@ CI e52648c: suite principale 323/323, dogfood 18/19 per mismatch
 realm JS. Il confronto g6e.3j usa ora tutte le varianti nello stesso
 realm del chiamante; rifiuto cross-realm verificato esplicitamente.
 Guardie e contratti invariati, nuova CI da verificare.
+
+CI 68939e3 verde (5/5 workflow, 11/11 job): 36 misure per target
+in Mira Docs. Extern generici: candidato minimo nei due parser,
+validazione CI ancora necessaria prima di migrare Data / Lists.

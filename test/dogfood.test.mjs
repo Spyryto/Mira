@@ -3427,11 +3427,24 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const item=inspect('native: x (Number) -> Number',body);
       assert.deepEqual(item.actual,{tag:'Ok',value:{header:item.header,js,php}},item.source);
     }
+    for(const [header,types,body] of [
+      ['native (T): x (T) -> T',['T'],'extern {JS expression: "x", PHP expression: "$x"}'],
+      ['native (A, B): x (A), with: y (B) -> A',['A','B'],'extern {JS expression: "x", PHP expression: "$x"}'],
+      ['native (T): x ([T]), with: y ([T]) -> [T]',['T'],'extern {JS expression: "x.concat(y)", PHP expression: "array_merge($x,$y)"}']
+    ]){
+      const item=inspect(header,body);
+      assert.equal(item.actual.tag,'Ok',item.source);
+      assert.deepEqual(item.actual.value.header.typeParameters,types);
+      assert.deepEqual(item.actual.value.header,item.header);
+      for(const target of ['js','php']){
+        const compiled=bridge.compile(item.source,target,JSON.stringify({allowExterns:true}),false,undefined,true,false);
+        assert.equal(compiled.ok,true,item.source+' '+compiled.message);
+      }
+    }
     for(const [header,body] of [
       ['native: x (Number) -> Number','extern {}'],
       ['native: x -> Number','extern {JS expression: "x"}'],
       ['native: x (Number)','extern {JS expression: "x"}'],
-      ['native (T): x (T) -> T','extern {JS expression: "x"}'],
       ['native (Number)','extern {JS expression: "1"}'],
       ['native: long name (Number) -> Number','extern {JS expression: "1"}'],
       ['native: Error (Number) -> Number','extern {JS expression: "1"}'],
@@ -3467,7 +3480,8 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       ['long value (Number) = 1','ValueDecl','valueHeader'],
       ['add: x, to: y = x + y','FunctionDecl','functionHeader'],
       ['identity (T): value (T) -> T = value','FunctionDecl','functionHeader'],
-      ['native: x (Number) -> Number = extern {JS expression: "x", PHP body: "return $x;"}','ExternDecl','functionHeader']
+      ['native: x (Number) -> Number = extern {JS expression: "x", PHP body: "return $x;"}','ExternDecl','functionHeader'],
+      ['native (T): x (T) -> T = extern {JS expression: "x", PHP body: "return $x;"}','ExternDecl','functionHeader']
     ]){
       const tokens=tokensOf(source).slice(0,-1);
       const parts=read(tokens,0,'declarationParts').value;

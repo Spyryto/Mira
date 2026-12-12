@@ -42,7 +42,7 @@ extern annotated: annotation (Option (Compiler Type)) -> Boolean =
   match: annotation {some: {type | true}, none: {| false}};
 
 extern signature valid: header (Signature Implementation) -> Boolean =
-  ((length of: (header ~ parameters)) > 0) AND ((length of: (header ~ typeParameters)) == 0) AND
+  ((length of: (header ~ parameters)) > 0) AND
   (extern annotated: (header ~ result)) AND (all: (header ~ parameters), satisfy: {p (Signature Parameter) | extern annotated: (p ~ annotation)});
 
 # Extern parameters must already have portable, unescaped spellings.
@@ -156,7 +156,7 @@ read extern declaration: header (Signature Implementation), body: body ([Compile
     if ((extern body shape valid: body) == false)
     then (Err: (extern issue: "Expected signature = extern {JS expression: Text, PHP body: Text}", at: origin))
     else (if ((extern signature valid: header) == false)
-      then (Err: (extern issue: "Extern requires a fully annotated non-generic selector", at: origin))
+      then (Err: (extern issue: "Extern requires a fully annotated selector", at: origin))
       else (if ((extern parameters valid: (header ~ parameters)) == false)
         then (Err: (extern issue: "Extern parameter must be a unique native-safe identifier", at: origin))
         else (read extern entries: (extern entries: body), header: header)))
