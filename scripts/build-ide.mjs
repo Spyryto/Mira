@@ -24,7 +24,7 @@ const layout=readFileSync('lib/gui-components.mira','utf8')+'\n'+read('ide-layou
 const layoutJs=context.MiraStudioCompiler.compile(layout,'js',layoutHost,false,null,true);
 const layoutPhp=context.MiraStudioCompiler.compile(layout,'php',layoutHost,false,null,true);
 if(!layoutJs.ok||!layoutPhp.ok)throw Error(layoutJs.message||layoutPhp.message);
-writeFileSync('dist/ide/ide-layout.js','const __miraHost=Object.freeze({"native slot:":slot=>({type:"native",slot})});\n'+layoutJs.output+'\nexport {ideLayout,ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command,ide_ast_stats};\n');
+writeFileSync('dist/ide/ide-layout.js','const __miraHost=Object.freeze({"native slot:":slot=>({type:"native",slot})});\n'+layoutJs.output+'\nexport {editorShellLayout,editor_shell_navigation,editor_shell_primary__command,editor_shell_more,ideLayout,ide_panel_layout,ide_editor_toolbar,ide_editing_toolbar,ide_build_toolbar__command,ide_example_picker__open_example,ide_source_import__command,ide_token_inspector__command,ide_ast_stats};\n');
 writeFileSync('dist/ide/ide-layout.php',layoutPhp.output);
 const bundled=await build({metafile:true,entryPoints:[resolve(source,'editor-host.js')],outfile:resolve(site,'ide-bundle.js'),bundle:true,minify:true,format:'esm',target:'es2020',legalComments:'linked'});
 // A CodeMirror extension must share the same package instances as the editor.
@@ -56,7 +56,7 @@ if(!kitchenJs.ok||!kitchenPhp.ok)throw Error(kitchenJs.message||kitchenPhp.messa
 writeFileSync('dist/ide/kitchen-view.js',kitchenJs.output+'\nexport {kitchen_view,kitchenInitial};\n');
 writeFileSync('dist/ide/kitchen-view.php',kitchenPhp.output);
 await build({entryPoints:[resolve(source,'ide-theme-lab.js')],outfile:resolve(site,'ide-theme-lab.js'),bundle:true,minify:true,format:'esm',target:'es2020'});
-for(const name of ['ide.html','ide-analysis-worker.js','ide-theme-lab.html'])copyFileSync(resolve(source,name),resolve(site,name));
+for(const name of ['ide.html','editor.html','editor-shell.css','ide-analysis-worker.js','ide-theme-lab.html'])copyFileSync(resolve(source,name),resolve(site,name));
 writeFileSync(resolve(site,'ide.css'),read('ide.css')+'\n'+ideCozyCss(readFileSync(resolve('studio/mira-theme.css'),'utf8'))+'\n'+read('ide-cozy.css')+'\n'+read('ide-lichen.css'));
 let index=readFileSync(resolve(site,'index.html'),'utf8');
 index=index.replace('<div class="editor-toolbar">', '<div class="editor-toolbar"><a class="icon-button" href="./ide.html">IDE</a>');
@@ -71,9 +71,9 @@ let lab=readFileSync(resolve(site,'theme-lab.html'),'utf8');
 lab=lab.replace('Renderer nativo (sperimentale)</a>','Renderer nativo (sperimentale)</a> · <a href="./ide-theme-lab.html">Widget IDE</a>');
 writeFileSync(resolve(site,'theme-lab.html'),lab);
 let sw=readFileSync(resolve(site,'sw.js'),'utf8');
-sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./ide.html", "./ide.css", "./ide-bundle.js", "./ide-analysis-worker.js", "./ast-stats.js", "./ide-theme-lab.html", "./ide-theme-lab.js",');
+sw=sw.replace('const ASSETS = [','const ASSETS = [\n  "./ide.html", "./editor.html", "./editor-shell.css", "./ide.css", "./ide-bundle.js", "./ide-analysis-worker.js", "./ast-stats.js", "./ide-theme-lab.html", "./ide-theme-lab.js",');
 const routeMarker="const page = url.pathname.endsWith('/guide.html')";
 if(!sw.includes(routeMarker))throw Error('Missing service worker navigation route marker');
-sw=sw.replace(routeMarker,"const page = url.pathname.endsWith('/ide-theme-lab.html') ? './ide-theme-lab.html' : url.pathname.endsWith('/ide.html') ? './ide.html' : url.pathname.endsWith('/guide.html')");
+sw=sw.replace(routeMarker,"const page = url.pathname.endsWith('/ide-theme-lab.html') ? './ide-theme-lab.html' : url.pathname.endsWith('/editor.html') ? './editor.html' : url.pathname.endsWith('/ide.html') ? './ide.html' : url.pathname.endsWith('/guide.html')");
 writeFileSync(resolve(site,'sw.js'),sw);
 console.log('IDE bundle bytes: '+statSync(resolve(site,'ide-bundle.js')).size);
