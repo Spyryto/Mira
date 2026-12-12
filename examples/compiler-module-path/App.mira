@@ -187,14 +187,14 @@ flatten number chunks: chunks ([[Number]]) -> [Number] =
 
 # A persistent logical concatenation: no element-by-element copy at join.
 # The representation stays private; actual heap sharing is target dependent.
-Chunk Tree :: Chunk Leaf ([Number]) | Chunk Branch ({left: Chunk Tree, right: Chunk Tree});
+Chunk Tree :: ChunkLeaf ([Number]) | ChunkBranch ({left: Chunk Tree, right: Chunk Tree});
 
 join chunk trees: left (Chunk Tree), with: right (Chunk Tree) -> Chunk Tree =
-  Chunk Branch: {left: left, right: right};
+  ChunkBranch: {left: left, right: right};
 
 chunk tree from: chunks ([[Number]]) -> Chunk Tree =
   fold: chunks, with: {acc (Chunk Tree), items ([Number]) |
-    join chunk trees: acc, with: (Chunk Leaf: items)}, from: (Chunk Leaf: []);
+    join chunk trees: acc, with: (ChunkLeaf: items)}, from: (ChunkLeaf: []);
 
 # Left-to-right traversal without materializing a flat intermediate list.
 fold chunk tree: tree (Chunk Tree), from: seed (Number) -> Number =
@@ -316,8 +316,8 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   profileTreeTrace: {chunks ([[Number]]), ignored (Number) | trace chunk tree: (chunk tree from: chunks), from: 0},
   profileTreeReuse: {left ([Number]), right ([Number]) |
     () >> {|
-      base = Chunk Leaf: left;
-      extended = join chunk trees: base, with: (Chunk Leaf: right);
+      base = ChunkLeaf: left;
+      extended = join chunk trees: base, with: (ChunkLeaf: right);
       {before: (flatten chunk tree: base, from: []), after: (flatten chunk tree: extended, from: []), again: (flatten chunk tree: base, from: [])}
     }},
   providerServiceCatalog: {provider (Module Frontend Read), ignored (Number) | provider service catalog: provider},
