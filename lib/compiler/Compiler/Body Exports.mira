@@ -47,6 +47,7 @@ import Data / Outcome { Option; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
 import Compiler / Type Identity { type declaration identity: in: ; };
 import Services / Text { join text: with: ; };
+import Services / Lists { concat: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
 body export issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
@@ -225,7 +226,7 @@ link export contribution: state (Local Body Exports), from: syntax (Module Synta
   () >> {|
     unit = state ~ unit;
     origin = unit ~ context ~ fallback;
-    all directives = fold: (syntax ~ privateDirectives), with: {acc ([Module Directive Site]), site (Module Directive Site) | append: site, to: acc}, from: (syntax ~ publicDirectives);
+    all directives = concat: (syntax ~ publicDirectives), with: (syntax ~ privateDirectives);
     links (Body Links) = {modulePath: (Some: path), directives: all directives, exports: dependencies};
     # Validate against ALL local definitions (including private ones) and
     # imports before publishing any forwarding aliases.

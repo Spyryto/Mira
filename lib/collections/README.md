@@ -129,3 +129,14 @@ medesimo modulo nel realm JS del chiamante, con fixture e golden
 indipendenti. Misure mediane delle primitive reali e del caso wildcard,
 JS/PHP, byte emessi, nessuna soglia instabile. CI e risultati da
 verificare prima della selezione nativa predefinita. Nessun merge.
+
+## Risultati e consolidamento — g6e.3m
+
+5cfef55 verificato 5/5 workflow, dogfood 19/19. Tutte le 84 misure
+del pilot e i byte emessi sono in Mira Docs, con quattro grafici.
+Reference resta il binding del frontend JS/PHP: wildcard JS favorisce
+Reference, PHP ha esito misto. Extern rimane opt-in per grandi liste
+fidate; nessuna soglia runtime o nuovo profiling. Body Exports e Module
+Links riusano concat e collect senza modificare ordine o diagnostiche.
+Due golden per direttive pubbliche/private con un lato vuoto. CI nuova
+da verificare; bootstrap invariato, nessun merge.

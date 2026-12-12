@@ -5998,6 +5998,14 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const math=linkedCatalog('Math',signedSource,[]);
     assert.equal(math.tag,'Ok',JSON.stringify(math));
     assert.deepEqual(math.value.exports,signed.value.exports);
+    // g6e.3m: concatenating public/private directives must keep empty
+    // sides neutral; private imports are never published by forwarding.
+    const onlyPublic=linkedCatalog('Facade','module Facade; interface export Math {rate => price;}; implementation hidden = 1;',math.value.exports);
+    assert.equal(onlyPublic.tag,'Ok',JSON.stringify(onlyPublic));
+    assert.deepEqual(onlyPublic.value.exports,[{path:'Facade',name:'price',canonical:'Math / rate'}]);
+    const onlyPrivate=linkedCatalog('Facade','module Facade; interface shown; implementation import Math {rate;}; shown = rate;',math.value.exports);
+    assert.equal(onlyPrivate.tag,'Ok',JSON.stringify(onlyPrivate));
+    assert.deepEqual(onlyPrivate.value.exports,[{path:'Facade',name:'shown',canonical:'Facade / shown'}]);
     const facadeSource='module Facade; interface shown; export Math {rate => price; add: and: => sum: with:;}; '+
       'implementation import Math {identity:;}; shown = identity: price; hidden = 8;';
     const facade=linkedCatalog('Facade',facadeSource,math.value.exports);

@@ -34,6 +34,7 @@ import Compiler / Name Resolution { Global Name; };
 import Compiler / Expression Parser { Parser Selector; };
 import Compiler / Lexical Data { Compiler Token; };
 import Services / Text { join text: with: ; };
+import Services / Lists { concat: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; };
 
 Linked Entry :: LinkedType (Type Export) | LinkedBody (Body Export);
@@ -46,9 +47,9 @@ module link issue: message (Text), at: origin (Compiler Token) -> Parser Diagnos
 
 module catalog: options (Module Link Options) -> [Catalog Entry (Linked Entry)] =
   () >> {|
-    types = collect: (options ~ types), with: {entry (Type Export) | {path: entry ~ path, name: entry ~ name, payload: (LinkedType: entry)}};
-    fold: (options ~ bodies), with: {acc ([Catalog Entry (Linked Entry)]), entry (Body Export) |
-      append: {path: entry ~ path, name: entry ~ name, payload: (LinkedBody: entry)}, to: acc}, from: types
+    types ([Catalog Entry (Linked Entry)]) = collect: (options ~ types), with: {entry (Type Export) | {path: entry ~ path, name: entry ~ name, payload: (LinkedType: entry)}};
+    bodies ([Catalog Entry (Linked Entry)]) = collect: (options ~ bodies), with: {entry (Body Export) | {path: entry ~ path, name: entry ~ name, payload: (LinkedBody: entry)}};
+    concat: types, with: bodies
   };
 
 body link name exists: name (Text), in: symbols (Unit Symbols), host: host (Parser Host Names) -> Boolean =
