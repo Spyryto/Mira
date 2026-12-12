@@ -6551,6 +6551,58 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           }
         }
       }
+      // g6e.3i: native API controls and immutable logical chunk trees.
+      {
+        const profile=(member,args,expected,repeats,meta)=>{
+          const before=JSON.stringify(args);
+          assert.deepEqual(plain(app[member](...args)),expected,member+' warmup');
+          const start=performance.now();
+          let result;
+          for(let i=0;i<repeats;i++)result=app[member](...args);
+          const jsMs=(performance.now()-start)/repeats;
+          assert.deepEqual(plain(result),expected,member);
+          assert.equal(JSON.stringify(args),before,member+' input immutable');
+          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats})});
+          assert.ifError(native.error);
+          assert.equal(native.status,0,native.stderr);
+          const measured=JSON.parse(native.stdout);
+          assert.deepEqual(measured.result,expected,member+' PHP');
+          t.diagnostic(JSON.stringify({scope:'g6e.3i concatenation, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
+        };
+        for(const chunks of [[],[[]],[[1]],[[1,0],[],[2,2],[-3,4]]]){
+          const expected=chunks.flat();
+          for(const member of ['profileChunkFlatFold','profileChunkFlatNative','profileTreeFlatFold','profileTreeFlatNative'])
+            assert.deepEqual(read(chunks,0,member),expected);
+          for(const member of ['profileChunkFlatSum','profileNativeFlatSum','profileChunkSum','profileTreeSum'])
+            assert.equal(read(chunks,0,member),expected.reduce((a,b)=>a+b,0));
+          assert.equal(read(chunks,0,'profileTreeTrace'),expected.reduce((a,b)=>a*10+b,0));
+        }
+        for(const [left,right] of [[[],[]],[[1],[]],[[],[2]],[[1,2,2],[0,-3]],[[1,2],[1,2]]]){
+          assert.deepEqual(read(left,right,'profileNativeConcat'),[...left,...right]);
+          assert.deepEqual(read(left,right,'profileTreeReuse'),{before:left,after:[...left,...right],again:left});
+        }
+        // Check alias preservation on the same JS input references. The
+        // native results are not allowed to mutate either source array.
+        const shared=[1,2,2], before=JSON.stringify(shared);
+        assert.deepEqual(plain(app.profileNativeConcat(shared,shared)),[1,2,2,1,2,2]);
+        assert.deepEqual(plain(app.profileTreeReuse(shared,shared)),{before:shared,after:[...shared,...shared],again:shared});
+        assert.equal(JSON.stringify(shared),before);
+        for(const size of [256,1024,4096]){
+          const items=Array.from({length:size},(_,i)=>i);
+          const left=items.slice(0,size/2),right=items.slice(size/2);
+          for(const member of ['profileSeededAppend','profileNativeConcat'])
+            profile(member,[left,right],items,10,{size,corpus:'two equal lists'});
+          for(const count of [2,16,64]){
+            const chunks=Array.from({length:count},(_,i)=>items.slice(i*size/count,(i+1)*size/count));
+            const meta={size,count,corpus:'equal chunks'};
+            for(const member of ['profileChunkFlatFold','profileChunkFlatNative','profileTreeFlatFold','profileTreeFlatNative'])
+              profile(member,[chunks,0],items,10,meta);
+            const sum=size*(size-1)/2;
+            for(const member of ['profileChunkFlatSum','profileNativeFlatSum','profileChunkSum','profileTreeSum'])
+              profile(member,[chunks,0],sum,10,meta);
+          }
+        }
+      }
       const wildcardDeps='module Wild; interface Zed := Number; Alpha; implementation Alpha = 1;';
       const wildcardClient='module Client; interface result; implementation import Wild {Zed; Alpha;}; import Wild {*;}; result = 1;';
       const wildcardCatalog=[{...contractCatalog.value.find(e=>e.name==='Count'),path:'Wild',name:'Zed'}];

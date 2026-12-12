@@ -167,6 +167,62 @@ scoped test reader: env (Type Read Environment) -> Local Initializer Reader =
     read expression precedence: env, from: (request ~ start), with: {index (Integer) | scoped test primary: env, from: index, scope: (request ~ scope)}
   };
 
+# g6e.3i: private experimental bindings to existing native APIs only.
+# Domain: checked dense lists of Number; no public Soil or Core contract.
+native concat numbers: left ([Number]), with: right ([Number]) -> [Number] = extern {
+  JS expression: "left.concat(right)",
+  PHP expression: "array_merge($left, $right)"
+};
+
+native flatten numbers: chunks ([[Number]]) -> [Number] = extern {
+  JS expression: "chunks.flat()",
+  PHP expression: "array_merge(...$chunks)"
+};
+
+append number chunk: items ([Number]), to: seed ([Number]) -> [Number] =
+  fold: items, with: {acc ([Number]), item (Number) | append: item, to: acc}, from: seed;
+
+flatten number chunks: chunks ([[Number]]) -> [Number] =
+  fold: chunks, with: {acc ([Number]), items ([Number]) | append number chunk: items, to: acc}, from: [];
+
+# A persistent logical concatenation: no element-by-element copy at join.
+# The representation stays private; actual heap sharing is target dependent.
+Chunk Tree :: Chunk Leaf ([Number]) | Chunk Branch ({left: Chunk Tree, right: Chunk Tree});
+
+join chunk trees: left (Chunk Tree), with: right (Chunk Tree) -> Chunk Tree =
+  Chunk Branch: {left: left, right: right};
+
+chunk tree from: chunks ([[Number]]) -> Chunk Tree =
+  fold: chunks, with: {acc (Chunk Tree), items ([Number]) |
+    join chunk trees: acc, with: (Chunk Leaf: items)}, from: (Chunk Leaf: []);
+
+# Left-to-right traversal without materializing a flat intermediate list.
+fold chunk tree: tree (Chunk Tree), from: seed (Number) -> Number =
+  match: tree {
+    chunkLeaf: {items | fold: items, with: {acc, item | acc + item}, from: seed},
+    chunkBranch: {node | fold chunk tree: (node ~ right), from: (fold chunk tree: (node ~ left), from: seed)}
+  };
+
+trace chunk tree: tree (Chunk Tree), from: seed (Number) -> Number =
+  match: tree {
+    chunkLeaf: {items | fold: items, with: {acc, item | acc * 10 + item}, from: seed},
+    chunkBranch: {node | trace chunk tree: (node ~ right), from: (trace chunk tree: (node ~ left), from: seed)}
+  };
+
+flatten chunk tree: tree (Chunk Tree), from: seed ([Number]) -> [Number] =
+  match: tree {
+    chunkLeaf: {items | append number chunk: items, to: seed},
+    chunkBranch: {node | flatten chunk tree: (node ~ right), from: (flatten chunk tree: (node ~ left), from: seed)}
+  };
+
+# A deliberately skewed tree makes the materialization tradeoff visible.
+# Native concat per branch still copies intermediate flat results.
+native materialize tree: tree (Chunk Tree) -> [Number] =
+  match: tree {
+    chunkLeaf: {items | items},
+    chunkBranch: {node | native concat numbers: (native materialize tree: (node ~ left)), with: (native materialize tree: (node ~ right))}
+  };
+
 result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start},
   header: {tokens ([Compiler Token]) | read module header: tokens},
   inherited: {tokens ([Compiler Token]), start (Integer) | read implements header: tokens, from: start},
@@ -245,6 +301,24 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
     () >> {|
       seed = fold: left, with: {acc, item | acc * 10 + item}, from: 0;
       fold: right, with: {acc, item | acc * 10 + item}, from: seed
+    }},
+  # g6e.3i benchmark entry points, no change to production sorter.
+  profileNativeConcat: {left ([Number]), right ([Number]) | native concat numbers: left, with: right},
+  profileChunkFlatFold: {chunks ([[Number]]), ignored (Number) | flatten number chunks: chunks},
+  profileChunkFlatNative: {chunks ([[Number]]), ignored (Number) | native flatten numbers: chunks},
+  profileTreeFlatFold: {chunks ([[Number]]), ignored (Number) | flatten chunk tree: (chunk tree from: chunks), from: []},
+  profileTreeFlatNative: {chunks ([[Number]]), ignored (Number) | native materialize tree: (chunk tree from: chunks)},
+  profileChunkFlatSum: {chunks ([[Number]]), ignored (Number) | fold: (flatten number chunks: chunks), with: {acc, item | acc + item}, from: 0},
+  profileNativeFlatSum: {chunks ([[Number]]), ignored (Number) | fold: (native flatten numbers: chunks), with: {acc, item | acc + item}, from: 0},
+  profileChunkSum: {chunks ([[Number]]), ignored (Number) |
+    fold: chunks, with: {seed (Number), items ([Number]) | fold: items, with: {acc, item | acc + item}, from: seed}, from: 0},
+  profileTreeSum: {chunks ([[Number]]), ignored (Number) | fold chunk tree: (chunk tree from: chunks), from: 0},
+  profileTreeTrace: {chunks ([[Number]]), ignored (Number) | trace chunk tree: (chunk tree from: chunks), from: 0},
+  profileTreeReuse: {left ([Number]), right ([Number]) |
+    () >> {|
+      base = Chunk Leaf: left;
+      extended = join chunk trees: base, with: (Chunk Leaf: right);
+      {before: (flatten chunk tree: base, from: []), after: (flatten chunk tree: extended, from: []), again: (flatten chunk tree: base, from: [])}
     }},
   providerServiceCatalog: {provider (Module Frontend Read), ignored (Number) | provider service catalog: provider},
   publicTypeEnvironment: {sections (Module Sections Read), options (Public Environment Options) | read public type environment: sections, with: options},
