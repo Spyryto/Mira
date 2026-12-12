@@ -6368,6 +6368,64 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(rejected.ok,false,invalid);
       assert.equal(rejected.diagnostic.message,'Symbol not exported by Types: Hidden');
     }
+    // C4/C6.13g6d4c2: a mixed namespace, one selection, specialized
+    // binders. Exercise the same parsed directives on JS and PHP.
+    const mixedSource='module Mixed; interface export Contract {Secret => Key; Count => Amount; sample => example; pack: => wrap:;}; implementation import Contract {Box => Private Box; result => private answer;};';
+    const mixedBodies=completed.body.exports.map(e=>({...e,path:'Contract'}));
+    const emptyUnit={context:emptyEnv,definitions:[],signatures:[],sumMaps:[]};
+    const mixedHost={values:[],callables:[],selectors:[]};
+    const linkMixed=(source,path,typeEntries,bodyEntries,unit=emptyUnit)=>{
+      const syntax=read(tokensOf(source),0,'syntax');
+      assert.equal(syntax.tag,'Ok',JSON.stringify(syntax));
+      const options={path,syntax:syntax.value,types:typeEntries,bodies:bodyEntries,host:mixedHost,visibility:publicVisibility};
+      const saved=JSON.stringify([unit,options]);
+      const result=read(unit,options,'resolveModuleLinks');
+      assert.equal(JSON.stringify([unit,options]),saved);
+      return result;
+    };
+    const mixed=linkMixed(mixedSource,'Mixed',contractCatalog.value,mixedBodies);
+    assert.equal(mixed.tag,'Ok',JSON.stringify(mixed));
+    assert.deepEqual(mixed.value.typeExports.map(e=>[e.name,e.canonical]),[['Key','Contract / Secret'],['Amount','Contract / Count']]);
+    assert.deepEqual(mixed.value.bodyExports.map(e=>[e.name,e.canonical]),[['example','Provider / sample'],['wrap:','Provider / pack:']]);
+    assert.deepEqual(mixed.value.publicEnvironment.types.map(e=>e.name),['Key']);
+    assert.deepEqual(mixed.value.environment.types.map(e=>e.name),['Key','Private Box']);
+    assert.deepEqual(mixed.value.symbols.globals.map(e=>[e.name,e.canonical]),[['example','Provider / sample'],['private answer','Provider / result']]);
+    assert.deepEqual(mixed.value.symbols.selectors.map(e=>[e.candidate.selector,e.target.canonical]),[['wrap:','Provider / pack:']]);
+    const relay=linkMixed('module Relay; interface export Mixed {*;}; implementation','Relay',mixed.value.typeExports,mixed.value.bodyExports);
+    assert.equal(relay.tag,'Ok',JSON.stringify(relay));
+    assert.deepEqual(relay.value.typeExports.map(e=>e.canonical),['Contract / Secret','Contract / Count']);
+    assert.deepEqual(relay.value.bodyExports.map(e=>e.canonical),['Provider / sample','Provider / pack:']);
+    assert.deepEqual(relay.value.environment.types[0].type,contractSecret);
+    for(const [spec,message] of [
+      ['Secret => Key; sample => Key;','Duplicate imported name Key'],
+      ['sample => Key; Secret => Key;','Duplicate imported name Key'],
+      ['pack: => value;','Import alias must preserve selector arity'],
+      ['Missing;','Symbol not exported by Contract: Missing']
+    ]){
+      registryError(linkMixed('module Client; interface result; implementation import Contract {'+spec+'}; result = 1;','Client',contractCatalog.value,mixedBodies),message);
+    }
+    registryError(linkMixed('module Client; interface result; implementation import Contract {Secret;}; result = 1;','Client',contractCatalog.value,[...mixedBodies,{path:'Contract',name:'Secret',canonical:'Contract / Secret'}]),'Ambiguous imported symbol Secret');
+    registryError(linkMixed('module Client; interface import Contract {sample;}; result (Number);','Client',contractCatalog.value,mixedBodies),'Independent contract imports types only: sample');
+    const concreteMixedSource='module Mixed Source; interface Count := Number; Secret; amount; add:; implementation Secret :: {value: Number}; amount = 5; add: n = n + 2;';
+    const concreteMixedFacade='module Mixed Facade; interface export Mixed Source {Count => Amount; Secret => Key; amount => base; add: => plus:;}; implementation';
+    const concreteMixedClient='module Client; interface result; implementation import Mixed Facade {*;}; result (Amount) = plus: base;';
+    for(const target of ['js','php']){
+      const modules=JSON.stringify({'Mixed Source':concreteMixedSource,'Mixed Facade':concreteMixedFacade});
+      const compiled=bridge.compile(concreteMixedClient,target,'{}',false,modules,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+      if(target==='js'){
+        assert.equal(runInNewContext(compiled.output+'\n'+resultBinding,{}),7);
+      } else {
+        const native=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+        assert.ifError(native.error);
+        assert.equal(native.status,0,native.stderr);
+        assert.equal(JSON.parse(native.stdout),7);
+      }
+      const invalid='module Client; interface result; implementation import Mixed Source {Count => Key; amount => Key;}; result = 1;';
+      const rejected=bridge.compile(invalid,target,'{}',false,modules,true,false);
+      assert.equal(rejected.ok,false,invalid);
+      assert.equal(rejected.diagnostic.message,'Duplicate imported name Key');
+    }
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');

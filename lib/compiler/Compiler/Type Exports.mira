@@ -10,6 +10,8 @@ Type Import Options := {path: Text, forwarding: Boolean, visibility: Public Type
 Type Import Read := {environment: Type Read Environment, exports: [Type Export]};
 collect public type exports: from: with: ;
 resolve type import: at: from: in: with: ;
+# Shared primitive for an already selected type or alias.
+bind imported type: alias: state: with: at: ;
 import Compiler / Type Name { Annotation Binding; };
 import Compiler / Type Visibility { Public Type Context; };
 import Compiler / Type Expression { Type Read Environment; };

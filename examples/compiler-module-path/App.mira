@@ -20,6 +20,7 @@ import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply ty
 import Compiler / Type Visibility { Type View Context; Public Type Context; view compiler type: in: ; reveal compiler type: in: ; require public type: in: at: ; };
 import Compiler / Type Registry { Type Registry; Opaque Reservation; empty type registry; reserve opaque type: in: owner: registry: ; define opaque type: as: owner: in: at: ; register private type: in: at: ; finish opaque types: in: ; opaque type binding: ; registry type view: observer: ; registry public context: ; };
 import Compiler / Type Exports { Type Export; Type Export Options; Type Import Options; collect public type exports: from: with: ; resolve type import: at: from: in: with: ; };
+import Compiler / Module Links { Module Link Options; resolve module links: in: with: ; };
 import Compiler / Public Type Environment { Public Environment Options; Public Environment Read; read public type environment: with: ; };
 import Compiler / Contract Implementation { Contract Implementation Options; read contract implementation: with: ; };
 import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
@@ -192,6 +193,7 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   registryPublic: {registry (Type Registry) | registry public context: registry},
   collectTypeExports: {names ([Section Reference]), options ({environment: Type Read Environment, settings: Type Export Options}) | collect public type exports: names, from: (options ~ environment), with: (options ~ settings)},
   resolveTypeImport: {directive (Logical Directive), options ({origin: Compiler Token, catalog: [Type Export], environment: Type Read Environment, settings: Type Import Options}) | resolve type import: directive, at: (options ~ origin), from: (options ~ catalog), in: (options ~ environment), with: (options ~ settings)},
+  resolveModuleLinks: {unit (Compilation Unit Read), options (Module Link Options) | resolve module links: (unit ~ definitions), in: (unit ~ context), with: options},
   publicTypeEnvironment: {sections (Module Sections Read), options (Public Environment Options) | read public type environment: sections, with: options},
   contractImplementation: {public (Public Environment Read), options (Contract Implementation Options) | read contract implementation: public, with: options},
   instantiateAlias: {root (Compiler Type), arguments ([Compiler Type]) | instantiate type alias: root, arguments: arguments},

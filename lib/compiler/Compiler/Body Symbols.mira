@@ -8,6 +8,8 @@ Body Export := {path: Text, name: Text, canonical: Text};
 Body Links := {modulePath: Option (Text), directives: [Module Directive Site], exports: [Body Export]};
 Unit Symbols := {globals: [Global Name], selectors: [Parser Selector]};
 resolve body symbols: with: host: at: ;
+# Shared primitive for a selected catalog entry; no module lookup here.
+add exported body name: alias: to: host: at: ;
 import Compiler / Compilation Unit { Unit Definition; };
 import Compiler / Module Syntax { Module Directive Site; };
 import Compiler / Name Resolution { Global Name; };
