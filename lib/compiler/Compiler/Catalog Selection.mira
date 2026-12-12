@@ -37,6 +37,17 @@ select catalog name (T, S): name (Imported Name), available: available ([Catalog
         {state: state, selection: {entry: item ~ payload, requested: name}} >> bind}, from: (Ok: state)))
   };
 
+# Move the Result match to a declaration with explicit generic parameter
+# types: the bootstrap cannot always infer a sum scrutinee in a fold block.
+advance catalog selection (T, S): acc (Result (S, Parser Diagnostic)), name: name (Imported Name), available: available ([Catalog Entry (T)]), path: path (Text), messages: messages (Catalog Messages), with: bind (({state: S, selection: Catalog Selection (T)}) -> Result (S, Parser Diagnostic)) -> Result (S, Parser Diagnostic) =
+  match: acc {
+    err: {issue | acc},
+    ok: {state | select catalog name: name, available: available, path: path, messages: messages, with: bind, state: state}
+  };
+
+catalog selection seed (S): state (S) -> Result (S, Parser Diagnostic) =
+  Ok: state;
+
 # Callback parameter types are inferred from the generic inputs. The
 # bootstrap does not resolve declaration-local type parameters in block annotations.
 # Keep request order and stop at the first selection OR binding failure.
@@ -51,7 +62,7 @@ fold catalog selection (T, S): directive (Logical Directive), at: origin (Compil
         then (collect: available, with: {entry | {name: entry ~ name, alias: entry ~ name, origin: origin}})
         else (directive ~ names);
       fold: names, with: {acc, name |
-        match: acc {err: {issue | acc}, ok: {state | select catalog name: name, available: available, path: (directive ~ path), messages: messages, with: bind, state: state}}
-      }, from: (Ok: initial)
+        advance catalog selection: acc, name: name, available: available, path: (directive ~ path), messages: messages, with: bind
+      }, from: (catalog selection seed: initial)
     })
   };
