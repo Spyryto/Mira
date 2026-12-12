@@ -27,9 +27,7 @@ Parsed Projection := {bodies: [Parsed Body], sumMaps: [Compiler Sum Map], origin
   bindings: [Lexical Binding], bindingOccurrences: [Binding Occurrence], globalReferences: [Global Reference],
   bindingSites: [Binding Site],
   declarationAnnotations: [Declaration Annotation], expressionAnnotations: [Expression Annotation]};
-# file is available only when the collector knows the original source.
-# Legacy single-stream readers retain their coordinate-only diagnostics.
-Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor], file?: Text};
+Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor]};
 references to binding: in: ;
 expression references to binding: in: ;
 declaration sites of binding: in: ;

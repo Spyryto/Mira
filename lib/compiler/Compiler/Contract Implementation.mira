@@ -11,7 +11,7 @@ read contract implementation: with: ;
 read linked contract implementation: with: environment: ;
 # Resolve private import collisions against reservations at the contract
 # origin, after checking existence of the implementation header.
-Contract Import Scope := {privateTypes: [Text], source: Option (Text)};
+Contract Import Scope := {privateTypes: [Text]};
 read scoped contract implementation: with: environment: imports: ;
 contract unreserved environment: from: ;
 complete contract reservation: unit: owner: registry: ;
@@ -23,7 +23,7 @@ import Compiler / Compilation Unit { Compilation Unit Read; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
-import Data / Outcome { Result; Option; };
+import Data / Outcome { Result; };
 
 implementation
 import Compiler / Type Registry { define opaque type: as: owner: in: at: ; finish opaque types: in: ; register private type: in: at: ; registry public context: ; };
@@ -138,27 +138,18 @@ finish contract implementation: public (Public Environment Read), unit: unit (Co
 # The bootstrap reserves inherited abstract types from implementation
 # headers before parsing implementation annotations or expressions.
 # Keep the diagnostic on the original contract reservation.
-abstract implementation issue: message (Text), at: origin (Compiler Token), source: source (Option (Text)) -> Parser Diagnostic =
-  () >> {|
-    issue = contract implementation issue: message, at: origin;
-    match: source {
-      none: {| issue},
-      some: {file | {code: issue ~ code, message: issue ~ message, locations: issue ~ locations, file: file}}
-    }
-  };
-
 check abstract implementation header: reservation (Opaque Reservation), headers: headers ([Abstract Header]), imports: imports (Contract Import Scope) -> Result (Boolean, Parser Diagnostic) =
   () >> {|
     name = reservation ~ localName;
     origin = reservation ~ origin;
     found = select: headers, with: {header (Abstract Header) | (header ~ name) == name};
     if ((length of: found) == 0)
-    then (Err: (abstract implementation issue: (join text: ["Missing abstract type implementation ", name], with: ""), at: origin, source: (imports ~ source)))
+    then (Err: (contract implementation issue: (join text: ["Missing abstract type implementation ", name], with: ""), at: origin))
     else (if (any: (imports ~ privateTypes), satisfies: {item | item == name})
-      then (Err: (abstract implementation issue: (join text: ["Duplicate or conflicting opaque type ", name], with: ""), at: origin, source: (imports ~ source)))
+      then (Err: (contract implementation issue: (join text: ["Duplicate or conflicting opaque type ", name], with: ""), at: origin))
       else (if (any: found, satisfies: {header (Abstract Header) | (header ~ arity) == (reservation ~ arity)})
         then (Ok: true)
-        else (Err: (abstract implementation issue: (join text: ["Opaque type parameter count mismatch for ", name], with: ""), at: origin, source: (imports ~ source)))))
+        else (Err: (contract implementation issue: (join text: ["Opaque type parameter count mismatch for ", name], with: ""), at: origin))))
   };
 
 check abstract implementation headers: public (Public Environment Read), tokens: tokens ([Compiler Token]), imports: imports (Contract Import Scope) -> Result (Boolean, Parser Diagnostic) =
@@ -196,7 +187,7 @@ read scoped contract implementation: public (Public Environment Read), with: opt
   };
 
 read linked contract implementation: public (Public Environment Read), with: options (Contract Implementation Options), environment: env (Type Read Environment) -> Result (Contract Implementation Read, Parser Diagnostic) =
-  read scoped contract implementation: public, with: options, environment: env, imports: {privateTypes: [], source: None};
+  read scoped contract implementation: public, with: options, environment: env, imports: {privateTypes: []};
 
 read contract implementation: public (Public Environment Read), with: options (Contract Implementation Options) -> Result (Contract Implementation Read, Parser Diagnostic) =
   read linked contract implementation: public, with: options, environment: (public ~ unit ~ context);

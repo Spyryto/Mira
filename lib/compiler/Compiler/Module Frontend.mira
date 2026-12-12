@@ -271,7 +271,7 @@ read selected provider: syntax (Module Syntax Read), path: path (Text), service:
       err: {issue | Err: issue},
       ok: {linked | () >> {|
         private types = select: (linked ~ imports), with: {site (Module Import Site) | (site ~ body) == false};
-        scope (Contract Import Scope) = {privateTypes: (collect: private types, with: {site (Module Import Site) | site ~ requested ~ alias}), source: (Some: (contract ~ path))};
+        scope (Contract Import Scope) = {privateTypes: (collect: private types, with: {site (Module Import Site) | site ~ requested ~ alias})};
         match: (read scoped contract implementation: snapshot, with: {owner: path, tokens: (frontend body tokens: tokens, from: (syntax ~ bodyOffset)), keyPrefix: settings ~ keyPrefix}, environment: (linked ~ environment), imports: scope) {
         err: {issue | Err: issue},
         ok: {implemented | () >> {|
