@@ -5961,6 +5961,77 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(elaborate(privateType).tag,'Err');
       assert.equal(bridge.compile(privateType,target,'{}',false,undefined,true,false).ok,false);
     }
+    // C4/C6.13g6c: generate a multi-hop forwarding catalog without
+    // constructing forwarding entries by hand. Only dependency order is
+    // supplied by the transitional comparison harness.
+    const linkedCatalog=(path,source,dependencies)=>{
+      const tokens=tokensOf(source);
+      const syntax=read(tokens,0,'syntax');
+      assert.equal(syntax.tag,'Ok',JSON.stringify(syntax));
+      const body=tokens.slice(syntax.value.bodyOffset);
+      const env={tokens:body,fallback:body[0],types:[],aliases:[]};
+      const unit=read(env,{identity:{modulePath:some(path),overrides:[]},keyPrefix:path},'compilationUnit');
+      assert.equal(unit.tag,'Ok',JSON.stringify(unit));
+      const options={syntax:syntax.value,env:{...env,tokens:[]},dependencies};
+      const before=JSON.stringify([unit,options]);
+      const result=read(unit.value,options,'linkedBodyExports');
+      assert.equal(JSON.stringify([unit,options]),before);
+      return result;
+    };
+    const math=linkedCatalog('Math',signedSource,[]);
+    assert.equal(math.tag,'Ok',JSON.stringify(math));
+    assert.deepEqual(math.value.exports,signed.value.exports);
+    const facadeSource='module Facade; interface shown; export Math {rate => price; add: and: => sum: with:;}; '+
+      'implementation import Math {identity:;}; shown = identity: price; hidden = 8;';
+    const facade=linkedCatalog('Facade',facadeSource,math.value.exports);
+    assert.deepEqual(facade.tag,'Ok',JSON.stringify(facade));
+    assert.deepEqual(facade.value.exports,[
+      {path:'Facade',name:'shown',canonical:'Facade / shown'},
+      {path:'Facade',name:'price',canonical:'Math / rate'},
+      {path:'Facade',name:'sum:with:',canonical:'Math / add:and:'}
+    ]);
+    const relaySource='module Relay; interface export Facade {*;}; implementation hidden = 1;';
+    const relay=linkedCatalog('Relay',relaySource,[...math.value.exports,...facade.value.exports]);
+    assert.equal(relay.tag,'Ok',JSON.stringify(relay));
+    assert.deepEqual(relay.value.exports,facade.value.exports.map(item=>({...item,path:'Relay'})));
+    const consumerSource='module Client; interface result; implementation import Relay {price => cost; sum: with: => plus: and:; shown;}; result = plus: cost, and: shown;';
+    const all=[...math.value.exports,...facade.value.exports,...relay.value.exports];
+    const resolved=run(consumerSource,all);
+    assert.equal(resolved.tag,'Ok',JSON.stringify(resolved));
+    assert.deepEqual(resolved.value.bodies[0].read.value.expression,{tag:'AstCall',value:{
+      selector:'Math / add:and:',arguments:[{tag:'AstName',value:'Math / rate'},{tag:'AstName',value:'Facade / shown'}]
+    }});
+    const chainModules=JSON.stringify({Math:signedSource,Facade:facadeSource,Relay:relaySource});
+    for(const target of ['js','php']){
+      const compiled=bridge.compile(consumerSource,target,'{}',false,chainModules,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+      if(target==='js'){
+        assert.equal(runInNewContext(compiled.output+'\n'+resultBinding,{}),14);
+      } else {
+        const native=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+        assert.ifError(native.error);
+        assert.equal(native.status,0,native.stderr);
+        assert.equal(JSON.parse(native.stdout),14);
+      }
+      for(const [invalid,message] of [
+        ['export Math {missing;}; implementation hidden = 1;','Missing or ambiguous exported name missing'],
+        ['export Math {rate => price;}; implementation price = 1;','Duplicate or conflicting imported value price'],
+        ['export Math {rate => price;}; implementation import Math {rate => price;}; hidden = 1;','Duplicate or conflicting imported value price'],
+        ['export Math {add: and: => sum: with:;}; implementation sum: x, with: y = x;','Duplicate or conflicting imported selector sum:with:']
+      ]){
+        const source='module Facade; interface '+invalid;
+        const candidate=linkedCatalog('Facade',source,math.value.exports);
+        assert.equal(candidate.tag,'Err',source);
+        assert.equal(candidate.value.message,message,source);
+        const rejected=bridge.compile(source,target,'{}',false,JSON.stringify({Math:signedSource}),true,false);
+        assert.equal(rejected.ok,false,source);
+      }
+      for(const name of ['identity:','hidden']){
+        const privateConsumer='module Client; interface result; implementation import Relay {'+name+';}; result = 1;';
+        assert.equal(run(privateConsumer,all).tag,'Err');
+        assert.equal(bridge.compile(privateConsumer,target,'{}',false,chainModules,true,false).ok,false);
+      }
+    }
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
