@@ -118,3 +118,14 @@ o override constructor/spreadability; PHP: array_is_list. Non valida T,
 non difende da Proxy ostili o mutazioni host arbitrarie. Fixture Mira,
 runner transitorio JS/PHP, tipi incompatibili e permesso. Nuova CI da
 verificare; misure del provider reale e migrazione consumer ancora separate.
+
+## Migrazione pilota — g6e.3l candidato
+
+5638b11: tutti e cinque i workflow verdi, dogfood 19/19.
+Compiler / Catalog Selection usa concat del contratto Services / Lists
+al posto di un fold/append, senza modificare l'algoritmo. Il manifest
+dogfood seleziona Reference; List Pilot confronta anche Extern sul
+medesimo modulo nel realm JS del chiamante, con fixture e golden
+indipendenti. Misure mediane delle primitive reali e del caso wildcard,
+JS/PHP, byte emessi, nessuna soglia instabile. CI e risultati da
+verificare prima della selezione nativa predefinita. Nessun merge.

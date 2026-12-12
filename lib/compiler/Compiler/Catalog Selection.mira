@@ -18,6 +18,7 @@ import Data / Outcome { Result; };
 implementation
 import Services / Text { join text: with: ; characters of: ; starts with: in: ; ascii span: in: ; code points: ; };
 import Data / Outcome { Ok: ; Err: ; };
+import Services / Lists { concat: with: ; };
 
 catalog selection issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
   {code: "source_error", message: message, locations: [
@@ -63,7 +64,7 @@ order catalog names: names ([Imported Name]), prefix: prefix (Text), alphabet: a
       children = select: names, with: {item (Imported Name) | starts with: next, in: (item ~ name)};
       if ((length of: children) == 0)
       then acc
-      else (fold: (order catalog names: children, prefix: next, alphabet: alphabet), with: {ordered ([Imported Name]), item (Imported Name) | append: item, to: ordered}, from: acc)
+      else (concat: acc, with: (order catalog names: children, prefix: next, alphabet: alphabet))
     }}, from: exact
   };
 

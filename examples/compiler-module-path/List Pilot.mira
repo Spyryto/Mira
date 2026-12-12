@@ -1,0 +1,15 @@
+module App;
+interface
+result;
+import Services / Lists { concat: with: ; flatten: ; };
+import Compiler / Catalog Selection { catalog requested names: wildcard: at: ; };
+import Compiler / Import Name { Imported Name; };
+import Compiler / Lexical Data { Compiler Token; };
+implementation
+result = {
+  joinNumbers: {left ([Number]), right ([Number]) | concat: left, with: right},
+  flattenNumbers: {chunks ([[Number]]) | flatten: chunks},
+  joinNames: {left ([Imported Name]), right ([Imported Name]) | concat: left, with: right},
+  flattenNames: {chunks ([[Imported Name]]) | flatten: chunks},
+  wildcardOrder: {names ([Imported Name]), origin (Compiler Token) | catalog requested names: names, wildcard: true, at: origin}
+};

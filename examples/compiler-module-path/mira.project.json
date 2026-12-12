@@ -17,7 +17,9 @@
     {
       "root": "../../lib/collections",
       "include": [
-        "Data"
+        "Data",
+        "Services",
+        "Providers"
       ]
     },
     {
@@ -48,6 +50,11 @@
           "Services / Number": {
             "provider": "Providers / Number Extern"
           }
+        },
+        {
+          "Services / Lists": {
+            "provider": "Providers / Lists Reference"
+          }
         }
       ]
     },
@@ -61,6 +68,11 @@
         {
           "Services / Number": {
             "provider": "Providers / Number Extern"
+          }
+        },
+        {
+          "Services / Lists": {
+            "provider": "Providers / Lists Reference"
           }
         }
       ]
