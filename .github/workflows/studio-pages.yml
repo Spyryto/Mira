@@ -129,8 +129,11 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
           node scripts/ci-install-browser.mjs
-      - name: Capture UI framework comparison and measure actual updates
+      - name: Verify UI comparison interactions (measure only on dispatch)
         if: needs.build.outputs.ui_comparison == 'true'
+        env:
+          MIRA_CAPTURE_SCREENSHOTS: ${{ needs.build.outputs.screenshots }}
+          MIRA_MEASURE_UI_COMPARISON: ${{ github.event_name == 'workflow_dispatch' }}
         run: node scripts/ui-comparison-check.mjs
       - name: Upload UI comparison report and screenshots
         if: always() && needs.build.outputs.ui_comparison == 'true'
@@ -213,6 +216,8 @@ jobs:
           npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
           node scripts/ci-install-browser.mjs
       - name: Verify packaged launcher, real disk persistence and imports
+        env:
+          MIRA_CAPTURE_SCREENSHOTS: ${{ needs.build.outputs.screenshots }}
         run: node scripts/test-studio-windows-package.mjs
       - name: Upload verified Windows distribution
         uses: actions/upload-artifact@v4

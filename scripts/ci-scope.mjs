@@ -8,7 +8,9 @@ const studioOnlyScripts=new Set(['scripts/studio-ide-check.mjs','scripts/test-id
 const sdkIndependent=p=>p.startsWith('docs/')||
   (p.startsWith('studio/')&&p!=='studio/ui-host.js')||
   studioOnlyScripts.has(p);
-const comparisonIndependent=p=>p.startsWith('docs/')||
+const comparisonIndependent=p=>p.startsWith('docs/')||p.startsWith('lib/compiler/')||
+  p.startsWith('examples/compiler-')||p.startsWith('lib/collections/')||p.startsWith('examples/soil-lists/')||
+  (p.startsWith('test/')&&!p.startsWith('test/fixtures/'))||
   (p.startsWith('studio/ide/')&&p!=='studio/ide/kitchen-view.mira')||
   p==='studio/app.js'||p==='studio/examples.js'||studioOnlyScripts.has(p);
 const nonVisual=p=>p.startsWith('src/')||p==='build.hxml'||p==='build-php.hxml'||
@@ -38,7 +40,8 @@ export function needsKnowledgeProfiling(paths,event='pull_request'){
 export function needsWindowsPackage(paths,event='pull_request'){
   if(event!=='pull_request'||!Array.isArray(paths)||!paths.length)return true;
   return !paths.every(p=>p.startsWith('lib/compiler/')||p.startsWith('examples/compiler-')||
-    p==='test/dogfood.test.mjs'||p.startsWith('docs/')||p.startsWith('src/')||p==='build.hxml'||p==='build-php.hxml');
+    p.startsWith('lib/collections/')||p.startsWith('examples/soil-lists/')||
+    (p.startsWith('test/')&&!p.startsWith('test/fixtures/'))||p.startsWith('docs/')||p.startsWith('src/')||p==='build.hxml'||p==='build-php.hxml');
 }
 export function changedPaths(){
   // Actions checks out the synthetic PR merge, with base as its first parent.

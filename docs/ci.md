@@ -147,16 +147,27 @@ mandatory and is not shortened or skipped.
 - SDK verification is limited to SDK changes, tags and manual requests;
   releases are explicitly dispatched on main. The experimental SDK is
   not deleted. Windows portable is required on main, manual runs and
-  PRs outside the conservative compiler/documentation-only scope.
+  PRs outside the conservative compiler/documentation/test-only scope.
+  The actual #384 frontend and list library path mix does not need a
+  Windows package; desktop, runtime, shared storage and unknown changes do.
   Publication tolerates only an intentionally skipped Windows check.
 - Routine Studio/IDE screenshots are disabled except on manual runs;
   functional browser assertions are retained. The comparison assets
   and pinned historical editions remain part of the complete PWA;
-  no unmeasured claim of archive-cache savings. The comparison browser
-  check retains its scope. Graph profiling uses a narrower PR scope
+  no unmeasured claim of archive-cache savings. Comparison browser
+  interactions remain on relevant changes; screenshots and the timed
+  500-update workload run only on manual Studio dispatch. Windows screenshot
+  capture also follows that policy. Graph profiling uses a narrower PR scope
   and remains available weekly or manually.
 
 The trade-off is that ordinary documentation previews no longer claim new
 performance measurements. Use the measured artifact for fresh results.
 This change does not restructure the large differential dogfood test;
 that is a separate correctness-preserving optimization.
+
+The completed #384 verify-static log measured 329.3 s for dogfood, of
+which 324.9 s was the single C4/C6.1 test. This is now the next critical
+path, not Haxe or packaging. Do not remove differential cases: profile
+compilation, target subprocesses and repeated fixture construction before
+partitioning or reusing their results. Initial #385 ordinary build log:
+5.2 s versus #384 101.3 s (different revisions and runners).

@@ -37,7 +37,7 @@ test('additive self-hosting changes avoid graph and Windows distribution work',(
  const paths=['lib/compiler/Compiler/Block Body.mira','examples/compiler-module-path/App.mira','docs/self-hosting.md','test/dogfood.test.mjs'];
  assert.equal(needsKnowledgeProfiling(paths),false);
  assert.equal(needsWindowsPackage(paths),false);
- for(const extra of ['desktop/windows/launcher.mjs','scripts/package-studio-windows.ps1','runtime/php/TypedData.php','lib/collections/Data/Lists.mira','unknown'])assert.equal(needsWindowsPackage([...paths,extra]),true);
+ for(const extra of ['desktop/windows/launcher.mjs','scripts/package-studio-windows.ps1','runtime/php/TypedData.php','lib/storage/Providers/Soil Storage Files.mira','unknown'])assert.equal(needsWindowsPackage([...paths,extra]),true);
  assert.equal(needsKnowledgeProfiling([...paths,'lib/graph/graph.mira']),true);
  assert.equal(needsWindowsPackage(null),true);
  assert.equal(needsWindowsPackage(paths,'push'),true);
@@ -46,6 +46,9 @@ test('additive self-hosting changes avoid graph and Windows distribution work',(
 test('PR #384 collection and frontend sources are not graph benchmark inputs',()=>{
  const paths=['src/mira/syntax/DefinitionParser.hx','lib/compiler/Compiler/Match Expression.mira','lib/collections/Data/Lists.mira','examples/soil-lists/App.mira','test/extern.test.mjs','test/native-api-reference.test.mjs','docs/mira-doc/soil.mira'];
  assert.equal(needsKnowledgeProfiling(paths),false);
+ assert.equal(needsWindowsPackage(paths),false);
+ assert.equal(classify(paths.filter(p=>!p.startsWith('src/'))).ui_comparison,false);
+ assert.equal(classify(paths).ui_comparison,true); // shared bootstrap change
  assert.equal(needsKnowledgeProfiling([...paths,'test/fixtures/graph-membership-fold.mira']),true);
 });
 
