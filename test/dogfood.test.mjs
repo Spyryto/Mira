@@ -6533,6 +6533,65 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.equal(bridge.compile(invalid,target,'{}',false,'{}',true,false).ok,false,invalid);
         }
       }
+      // g6e.2c.1: selected provider and immutable independent snapshot.
+      const contractOptions={environment:emptyEnv,types:contractCatalog.value,bodies:catalog,visibility:{privateNames:[],opaque:[]},settings:{keyPrefix:'contract-frontend',host:{values:[],callables:[],selectors:[]},priorMaps:[]}};
+      const independent=(source,owner='Provider')=>read(tokensOf(source),{owner,settings:contractOptions},'independentFrontend');
+      const snapshotResult=independent(contractSource);
+      assert.equal(snapshotResult.tag,'Ok',JSON.stringify(snapshotResult));
+      const snapshot=snapshotResult.value;
+      assert.deepEqual(snapshot.snapshot.signatures.map(s=>s.name),['sample','pack:','result']);
+      assert.deepEqual(snapshot.links.typeExports.map(e=>e.name).sort(),['Box','Count','Envelope','Secret']);
+      assert.deepEqual(snapshot.links.bodyExports,[]);
+      assert.equal(snapshot.visibility.opaque.every(e=>e.representation.tag==='None'),true);
+      const providerOptions={...contractOptions,settings:{...contractOptions.settings,keyPrefix:'provider-frontend'}};
+      const provider=(source,selected=snapshot)=>{
+        const before=JSON.stringify(selected);
+        const result=read(tokensOf(source),{contract:selected,settings:providerOptions},'providerFrontend');
+        assert.equal(JSON.stringify(selected),before);
+        return result;
+      };
+      const concreteProvider=provider(implementation);
+      assert.equal(concreteProvider.tag,'Ok',JSON.stringify(concreteProvider));
+      assert.deepEqual(concreteProvider.value.links.typeExports.map(e=>[e.path,e.canonical]),snapshot.links.typeExports.map(e=>['Provider',e.canonical]));
+      assert.deepEqual(concreteProvider.value.links.bodyExports.map(e=>e.canonical),['Provider / sample','Provider / pack:','Provider / result']);
+      assert.deepEqual(concreteProvider.value.links.publicEnvironment.types.find(e=>e.name==='Secret').type,contractSecret);
+      assert.deepEqual(concreteProvider.value.unit.context.types.find(e=>e.name==='Secret').type,concreteSecret);
+      assert.equal(concreteProvider.value.visibility.opaque.length,2);
+      assert.equal(concreteProvider.value.visibility.opaque.every(e=>e.representation.tag==='Some'),true);
+      assert.equal(concreteProvider.value.parsed.bodies.length,3);
+      const linkedContractSource='module Service; interface result (Amount); import Contract {Count => Amount;};';
+      const linkedContract=independent(linkedContractSource);
+      assert.equal(linkedContract.tag,'Ok',JSON.stringify(linkedContract));
+      const linkedProviderSource='module Provider; implements Service; implementation import Math {rate => price;}; result = price;';
+      const linkedProvider=provider(linkedProviderSource,linkedContract.value);
+      assert.equal(linkedProvider.tag,'Ok',JSON.stringify(linkedProvider));
+      assert.deepEqual(linkedProvider.value.parsed.bodies[0].read.value.expression,{tag:'AstName',value:'Math / rate'});
+      assert.deepEqual(linkedProvider.value.unit.definitions[0].header.value.result,some({tag:'CtNumber'}));
+      assert.deepEqual(linkedProvider.value.links.typeExports,[]);
+      const clientSource='module Client; interface result; implementation import Provider {result => answer;}; result = answer;';
+      assert.equal(front(clientSource,concreteProvider.value.links.typeExports,concreteProvider.value.links.bodyExports).tag,'Ok');
+      assert.equal(provider(implementation.replace('module Provider;','module Other;')).value.code,'unsupported_module_frontend');
+      assert.equal(provider(implementation.replace('implements Contract;','implements Other;')).value.code,'unsupported_module_frontend');
+      registryError(provider(implementation.replace('Secret :: {value: Number};','').replace('sample (Secret) =','sample =')),'Missing opaque type implementation Secret');
+      assert.equal(provider(implementation.replace('result = 7;','')).tag,'Err');
+      for(const target of ['js','php']){
+        const modules=JSON.stringify({Contract:contractSource,Provider:implementation});
+        const compiled=bridge.compile(clientSource,target,'{}',false,modules,true,false);
+        assert.equal(compiled.ok,true,compiled.message);
+        const linkedModules=JSON.stringify({Service:linkedContractSource,Provider:linkedProviderSource,Contract:'module Contract; interface Count := Number; implementation',Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;'});
+        const linkedCompiled=bridge.compile(clientSource,target,'{}',false,linkedModules,true,false);
+        assert.equal(linkedCompiled.ok,true,linkedCompiled.message);
+        for(const candidate of [compiled,linkedCompiled]){
+          if(target==='js'){
+            assert.equal(runInNewContext(candidate.output+'\n'+resultBinding,{}),7);
+          } else {
+            const native=spawnSync('php',['-r',candidate.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+            assert.ifError(native.error);
+            assert.equal(native.status,0,native.stderr);
+            assert.equal(JSON.parse(native.stdout),7);
+          }
+        }
+      }
       assert.equal(front('module Client; implements Contract; implementation result = 1;').value.code,'unsupported_module_frontend');
       const modules=JSON.stringify({Contract:'module Contract; interface Count := Number; implementation',Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;'});
       for(const target of ['js','php']){

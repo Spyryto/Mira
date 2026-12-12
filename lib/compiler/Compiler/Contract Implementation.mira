@@ -7,6 +7,8 @@ interface
 Contract Implementation Options := {owner: Text, tokens: [Compiler Token], keyPrefix: Text};
 Contract Implementation Read := {body: Local Body Exports, registry: Type Registry, publicEnvironment: Public Environment Read};
 read contract implementation: with: ;
+# Private imports enter the body environment, never the public signatures.
+read linked contract implementation: with: environment: ;
 complete contract reservation: unit: owner: registry: ;
 contract signature environment: unit: ;
 import Compiler / Public Type Environment { Public Environment Read; };
@@ -54,7 +56,7 @@ complete contract reservation: item (Opaque Reservation), unit: unit (Compilatio
     })
   };
 
-complete contract registry: public (Public Environment Read), unit: unit (Compilation Unit Read), owner: owner (Text) -> Result (Type Registry, Parser Diagnostic) =
+complete contract registry: public (Public Environment Read), unit: unit (Compilation Unit Read), owner: owner (Text), environment: env (Type Read Environment) -> Result (Type Registry, Parser Diagnostic) =
   () >> {|
     completed = fold: (public ~ reservations), with: {acc (Result (Type Registry, Parser Diagnostic)), item (Opaque Reservation) |
       match: acc {err: {issue | Err: issue}, ok: {registry | complete contract reservation: item, unit: unit, owner: owner, registry: registry}}
@@ -66,7 +68,7 @@ complete contract registry: public (Public Environment Read), unit: unit (Compil
         ok: {finished | fold: (unit ~ context ~ types), with: {acc (Result (Type Registry, Parser Diagnostic)), entry (Type Name Entry) |
           match: acc {
             err: {issue | Err: issue},
-            ok: {current | if (any: (public ~ unit ~ context ~ types), satisfies: {known (Type Name Entry) | (known ~ name) == (entry ~ name)})
+            ok: {current | if (any: (env ~ types), satisfies: {known (Type Name Entry) | (known ~ name) == (entry ~ name)})
               then acc
               else (register private type: (type declaration identity: (entry ~ name), in: {modulePath: (Some: owner), overrides: []}), in: current, at: (unit ~ context ~ fallback))}
           }
@@ -111,8 +113,8 @@ read implementation signatures: public (Public Environment Read), unit: unit (Co
     }, from: (Ok: [])
   };
 
-finish contract implementation: public (Public Environment Read), unit: unit (Compilation Unit Read), owner: owner (Text) -> Result (Contract Implementation Read, Parser Diagnostic) =
-  match: (complete contract registry: public, unit: unit, owner: owner) {
+finish contract implementation: public (Public Environment Read), unit: unit (Compilation Unit Read), owner: owner (Text), environment: env (Type Read Environment) -> Result (Contract Implementation Read, Parser Diagnostic) =
+  match: (complete contract registry: public, unit: unit, owner: owner, environment: env) {
     err: {issue | Err: issue},
     ok: {registry | match: (read implementation signatures: public, unit: unit, registry: registry) {
       err: {issue | Err: issue},
@@ -123,9 +125,8 @@ finish contract implementation: public (Public Environment Read), unit: unit (Co
     }}
   };
 
-read contract implementation: public (Public Environment Read), with: options (Contract Implementation Options) -> Result (Contract Implementation Read, Parser Diagnostic) =
+read linked contract implementation: public (Public Environment Read), with: options (Contract Implementation Options), environment: env (Type Read Environment) -> Result (Contract Implementation Read, Parser Diagnostic) =
   () >> {|
-    env = public ~ unit ~ context;
     owner = options ~ owner;
     # A public sum's synthesized constructors require separate catalog
     # handling. Do not silently drop them in this first vertical slice.
@@ -139,7 +140,10 @@ read contract implementation: public (Public Environment Read), with: options (C
         context = update: env, with: {types: types, tokens: options ~ tokens};
         match: (read compilation unit: context, with: {identity: {modulePath: (Some: owner), overrides: overrides}, keyPrefix: options ~ keyPrefix, grammar: None}) {
           err: {issue | Err: issue},
-          ok: {unit | finish contract implementation: public, unit: unit, owner: owner}
+          ok: {unit | finish contract implementation: public, unit: unit, owner: owner, environment: env}
         }
       }))
   };
+
+read contract implementation: public (Public Environment Read), with: options (Contract Implementation Options) -> Result (Contract Implementation Read, Parser Diagnostic) =
+  read linked contract implementation: public, with: options, environment: (public ~ unit ~ context);

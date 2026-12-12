@@ -14,6 +14,7 @@ Public Type Context := {privateNames: [Text], opaque: [Opaque Representation]};
 require public type: in: at: ;
 opaque root identity: ;
 require public nominal base: owner: in: at: ;
+merge public visibility: with: ;
 import Compiler / Type { Compiler Type; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
@@ -268,4 +269,16 @@ require public nominal base: root (Compiler Type), owner: owner (Text), in: cont
     ctGrammarRefined: {node | Ok: true}, ctStructural: {node | Ok: true}, ctList: {item | Ok: true},
     ctListRefined: {node | Ok: true}, ctFunction: {node | Ok: true}, ctClosedRecord: {fields | Ok: true},
     ctOpenRecord: {node | Ok: true}, ctOptionalRecord: {node | Ok: true}
+  };
+
+# Completed reservations supersede forward entries by canonical name.
+# The caller selects a single effective representation owner.
+merge public visibility: prior (Public Type Context), with: current (Public Type Context) -> Public Type Context =
+  () >> {|
+    private names = fold: (current ~ privateNames), with: {acc ([Text]), name (Text) |
+      if (any: acc, satisfies: {item | item == name}) then acc else (append: name, to: acc)}, from: (prior ~ privateNames);
+    retained = select: (prior ~ opaque), with: {entry (Opaque Representation) |
+      (any: (current ~ opaque), satisfies: {item (Opaque Representation) | (item ~ name) == (entry ~ name)}) == false};
+    opaque = fold: (current ~ opaque), with: {acc ([Opaque Representation]), entry (Opaque Representation) | append: entry, to: acc}, from: retained;
+    {privateNames: private names, opaque: opaque}
   };

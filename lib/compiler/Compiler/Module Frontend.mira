@@ -7,7 +7,12 @@ interface
 Module Frontend Options := {environment: Type Read Environment, types: [Type Export], bodies: [Body Export], visibility: Public Type Context, settings: Unit Body Options};
 Module Frontend Read := {syntax: Module Syntax Read, unit: Compilation Unit Read, links: Module Link Read, parsed: Unit Bodies Read, visibility: Public Type Context};
 read module frontend: with: ;
+# A contract is not an executable module; its signatures are obligations.
+Contract Frontend Read := {path: Text, owner: Text, syntax: Module Syntax Read, snapshot: Public Environment Read, links: Module Link Read, visibility: Public Type Context};
+read independent frontend: owner: with: ;
+read provider frontend: contract: with: ;
 import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Public Type Environment { Public Environment Read; };
 import Compiler / Type Exports { Type Export; };
 import Compiler / Body Symbols { Body Export; };
 import Compiler / Type Visibility { Public Type Context; };
@@ -30,6 +35,12 @@ import Compiler / Type { Compiler Sum Map; };
 import Compiler / Body Exports { Local Body Exports; elaborate local body exports: from: public environment: ; validate local body exports: visibility: ; };
 import Compiler / Compilation Bodies { read resolved compilation bodies: with: symbols: ; };
 import Compiler / Type Expression { type index: ; };
+import Compiler / Public Type Environment { read public type environment: with: ; };
+import Compiler / Contract Implementation { read linked contract implementation: with: environment: ; };
+import Compiler / Type Registry { empty type registry; registry public context: ; };
+import Compiler / Type Visibility { merge public visibility: with: ; };
+import Compiler / Type Scope { known type names: ; };
+import Compiler / Type Exports { collect public type exports: from: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
 frontend issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
@@ -127,5 +138,82 @@ read module frontend: tokens ([Compiler Token]), with: options (Module Frontend 
       flatSource: {| Err: (frontend issue: "Module frontend requires an explicit concrete interface", at: (options ~ environment ~ fallback))},
       namedSource: {path | Err: (frontend issue: "Module frontend requires an explicit concrete interface", at: (options ~ environment ~ fallback))},
       inheritedInterface: {node | Err: (frontend issue: "Independent contract frontend requires provider collection", at: (options ~ environment ~ fallback))}
+    }}
+  };
+
+finish independent frontend: syntax (Module Syntax Read), path: path (Text), owner: owner (Text), linked: linked (Module Link Read), snapshot: snapshot (Public Environment Read), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
+  () >> {|
+    visibility = merge public visibility: (options ~ visibility), with: (registry public context: (snapshot ~ registry));
+    env = snapshot ~ unit ~ context;
+    known = known type names: (linked ~ publicEnvironment);
+    names = select: (known type names: env), with: {name | (any: known, satisfies: {item | item == name}) == false};
+    references = collect: names, with: {name | {name: name, origin: env ~ fallback}};
+    match: (collect public type exports: references, from: env, with: {path: path, visibility: visibility}) {
+      err: {issue | Err: issue},
+      ok: {local | () >> {|
+        exports = fold: local, with: {acc ([Type Export]), entry (Type Export) | append: entry, to: acc}, from: (linked ~ typeExports);
+        links = update: linked, with: {publicEnvironment: env, environment: env, typeExports: exports};
+        Ok: {path: path, owner: owner, syntax: syntax, snapshot: snapshot, links: links, visibility: visibility}
+      }}
+    }
+  };
+
+read independent interface: syntax (Module Syntax Read), path: path (Text), sections: sections (Module Sections Read), owner: owner (Text), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
+  if (((sections ~ isAbstract) == false) OR (owner == ""))
+  then (Err: (frontend issue: "Independent frontend requires an abstract interface and selected owner", at: (options ~ environment ~ fallback)))
+  else (() >> {|
+    link options (Module Link Options) = {path: path, syntax: syntax, types: options ~ types, bodies: options ~ bodies, host: options ~ settings ~ host, visibility: options ~ visibility};
+    match: (resolve module links: [], in: (options ~ environment), with: link options) {
+      err: {issue | Err: issue},
+      ok: {linked | match: (read public type environment: sections, with: {environment: linked ~ publicEnvironment, identity: {modulePath: (Some: path), overrides: []}, owner: owner, keyPrefix: options ~ settings ~ keyPrefix, registry: empty type registry}) {
+        err: {issue | Err: issue},
+        ok: {snapshot | finish independent frontend: syntax, path: path, owner: owner, linked: linked, snapshot: snapshot, with: options}
+      }}
+    }
+  });
+
+read independent frontend: tokens ([Compiler Token]), owner: owner (Text), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
+  match: (read module syntax: tokens) {
+    err: {issue | Err: issue},
+    ok: {syntax | match: (syntax ~ form) {
+      explicitInterface: {node | read independent interface: syntax, path: (node ~ path), sections: (node ~ sections), owner: owner, with: options},
+      flatSource: {| Err: (frontend issue: "Expected independent contract", at: (options ~ environment ~ fallback))},
+      namedSource: {path | Err: (frontend issue: "Expected independent contract", at: (options ~ environment ~ fallback))},
+      inheritedInterface: {node | Err: (frontend issue: "Expected independent contract", at: (options ~ environment ~ fallback))}
+    }}
+  };
+
+# A provider inherits the resolved public scope, not source directives.
+# Its private imports are bound exactly once.
+read selected provider: syntax (Module Syntax Read), path: path (Text), service: service (Text), tokens: tokens ([Compiler Token]), contract: contract (Contract Frontend Read), with: options (Module Frontend Options) -> Result (Module Frontend Read, Parser Diagnostic) =
+  if ((path != (contract ~ owner)) OR (service != (contract ~ path)))
+  then (Err: (frontend issue: "Provider does not match selected contract and owner", at: (options ~ environment ~ fallback)))
+  else (() >> {|
+    settings = options ~ settings;
+    snapshot = contract ~ snapshot;
+    visibility = merge public visibility: (options ~ visibility), with: (contract ~ visibility);
+    link options (Module Link Options) = {path: path, syntax: syntax, types: options ~ types, bodies: options ~ bodies, host: settings ~ host, visibility: visibility};
+    match: (resolve module links: [], in: (snapshot ~ unit ~ context), with: link options) {
+      err: {issue | Err: issue},
+      ok: {linked | match: (read linked contract implementation: snapshot, with: {owner: path, tokens: (frontend body tokens: tokens, from: (syntax ~ bodyOffset)), keyPrefix: settings ~ keyPrefix}, environment: (linked ~ environment)) {
+        err: {issue | Err: issue},
+        ok: {implemented | () >> {|
+          completed = merge public visibility: visibility, with: (registry public context: (implemented ~ registry));
+          exports = collect: (contract ~ links ~ typeExports), with: {entry (Type Export) | update: entry, with: {path: path}};
+          public links = update: linked, with: {publicEnvironment: snapshot ~ unit ~ context, typeExports: exports};
+          finish module frontend: (implemented ~ body), syntax: syntax, linked: public links, with: (update: link options, with: {visibility: completed}), settings: settings
+        }}
+      }}
+    }
+  });
+
+read provider frontend: tokens ([Compiler Token]), contract: contract (Contract Frontend Read), with: options (Module Frontend Options) -> Result (Module Frontend Read, Parser Diagnostic) =
+  match: (read module syntax: tokens) {
+    err: {issue | Err: issue},
+    ok: {syntax | match: (syntax ~ form) {
+      inheritedInterface: {node | read selected provider: syntax, path: (node ~ path), service: (node ~ contract), tokens: tokens, contract: contract, with: options},
+      flatSource: {| Err: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback))},
+      namedSource: {path | Err: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback))},
+      explicitInterface: {node | Err: (frontend issue: "Expected provider with implements header", at: (options ~ environment ~ fallback))}
     }}
   };
