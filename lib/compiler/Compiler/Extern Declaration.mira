@@ -1,0 +1,163 @@
+module Compiler / Extern Declaration;
+
+interface
+# Header already parsed as an ordinary declaration. Body is the original
+# balanced token slice beginning with extern {, without End or semicolon.
+# Native source is opaque data: never evaluate or transform it here.
+Native Extern Body := {code: Text, expression: Boolean};
+Extern Declaration Read := {header: Signature Implementation, js: Option (Native Extern Body), php: Option (Native Extern Body)};
+read extern declaration: body: ;
+extern body starts: ;
+extern body shape valid: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Signature Application { Signature Implementation; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Signature Application { Signature Parameter; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Header { split selector parts: ; };
+import Compiler / Type Expression { Type Read Environment; type token at: in: ; type index: ; };
+import Services / Text { ascii span: in: ; code points: ; };
+import Compiler / Variable Spelling { protected variable spelling: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+Extern Slice := {position: Integer, entries: [Compiler Token]};
+extern issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+extern token: index (Integer), in: env (Type Read Environment) -> Compiler Token =
+  match: (type token at: index, in: env) {some: {token | token}, none: {| env ~ fallback}};
+
+extern context: tokens ([Compiler Token]), origin: origin (Compiler Token) -> Type Read Environment =
+  {tokens: tokens, fallback: origin, types: [], aliases: []};
+
+extern symbol: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
+
+extern annotated: annotation (Option (Compiler Type)) -> Boolean =
+  match: annotation {some: {type | true}, none: {| false}};
+
+extern signature valid: header (Signature Implementation) -> Boolean =
+  ((length of: (header ~ parameters)) > 0) AND ((length of: (header ~ typeParameters)) == 0) AND
+  (extern annotated: (header ~ result)) AND (all: (header ~ parameters), satisfy: {p (Signature Parameter) | extern annotated: (p ~ annotation)});
+
+# Extern parameters must already have portable, unescaped spellings.
+extern first alphabet (Text) = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_";
+extern all alphabet (Text) = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789";
+
+extern safe name: name (Text) -> Boolean =
+  ((ascii span: name, in: extern first alphabet) > 0) AND
+  ((ascii span: name, in: extern all alphabet) == (code points: name)) AND
+  ((protected variable spelling: name) == false);
+
+extern parameters valid: parameters ([Signature Parameter]) -> Boolean =
+  () >> {|
+    initial (Result ([Text], Text)) = Ok: [];
+    checked = fold: parameters, with: {acc (Result ([Text], Text)), p (Signature Parameter) |
+      match: acc {
+        err: {name | acc},
+        ok: {seen | (() >> {|
+          name = p ~ name;
+          if ((extern safe name: name) AND ((any: seen, satisfies: {prior | prior == name}) == false))
+          then (Ok: (append: name, to: seen))
+          else (Err: name)
+        })}
+      }
+    }, from: initial;
+    match: checked {ok: {seen | true}, err: {name | false}}
+  };
+
+extern entry issue: origin (Compiler Token) -> Parser Diagnostic =
+  extern issue: "Expected JS expression: Text or PHP body: Text (target and form before colon)", at: origin;
+
+extern read target: entry ([Compiler Token]), current: current (Extern Declaration Read) -> Result (Extern Declaration Read, Parser Diagnostic) =
+  () >> {|
+    origin = (current ~ header) ~ origin;
+    if ((length of: entry) != 4)
+    then (Err: (extern entry issue: origin))
+    else (() >> {|
+      env = extern context: entry, origin: origin;
+      zero (Integer) = 0;
+      one (Integer) = 1;
+      two (Integer) = 2;
+      three (Integer) = 3;
+      target = extern token: zero, in: env;
+      form = extern token: one, in: env;
+      colon = extern token: two, in: env;
+      source = extern token: three, in: env;
+      code = source ~ value;
+      expression = (form ~ value) == "expression";
+      nonblank = (ascii span: code, in: " \t\n\r\u000b\u000c") != (code points: code);
+      if (((target ~ kind) != "Word") OR ((form ~ kind) != "Word") OR ((extern symbol: colon, value: ":") == false)
+        OR ((source ~ kind) != "Text") OR ((expression == false) AND ((form ~ value) != "body")) OR (nonblank == false))
+      then (Err: (extern entry issue: origin))
+      else (() >> {|
+        native (Native Extern Body) = {code: code, expression: expression};
+        issue = extern issue: "Unknown or duplicate extern target", at: target;
+        if ((target ~ value) == "JS")
+        then (match: (current ~ js) {none: {| Ok: (update: current, with: {js: (Some: native)})}, some: {previous | Err: issue}})
+        else (if ((target ~ value) == "PHP")
+          then (match: (current ~ php) {none: {| Ok: (update: current, with: {php: (Some: native)})}, some: {previous | Err: issue}})
+          else (Err: issue))
+      })
+    })
+  };
+
+read extern entries: entries ([Compiler Token]), header: header (Signature Implementation) -> Result (Extern Declaration Read, Parser Diagnostic) =
+  match: (split selector parts: entries) {
+    err: {issue | Err: issue},
+    ok: {parts | (() >> {|
+      empty (Extern Declaration Read) = {header: header, js: None, php: None};
+      initial (Result (Extern Declaration Read, Parser Diagnostic)) = Ok: empty;
+      fold: parts, with: {acc (Result (Extern Declaration Read, Parser Diagnostic)), entry ([Compiler Token]) |
+        match: acc {err: {issue | Err: issue}, ok: {current | extern read target: entry, current: current}}
+      }, from: initial
+    })}
+  };
+
+extern entries: tokens ([Compiler Token]) -> [Compiler Token] =
+  () >> {|
+    zero (Integer) = 0;
+    last (Integer) = (length of: tokens) - 1;
+    initial (Extern Slice) = {position: zero, entries: []};
+    scan = fold: tokens, with: {acc (Extern Slice), token (Compiler Token) |
+      {position: (type index: (acc ~ position)), entries: (if (((acc ~ position) >= 2) AND ((acc ~ position) < last))
+        then (append: token, to: (acc ~ entries)) else (acc ~ entries))}
+    }, from: initial;
+    scan ~ entries
+  };
+
+# The bootstrap dispatches only on the leading extern and opening brace.
+extern body starts: body ([Compiler Token]) -> Boolean =
+  () >> {|
+    zero (Integer) = 0;
+    one (Integer) = 1;
+    env (Type Read Environment) = {tokens: body, fallback: {kind: "", value: "", line: zero, column: zero, endLine: zero, endColumn: zero}, types: [], aliases: []};
+    keyword = extern token: zero, in: env;
+    opening = extern token: one, in: env;
+    ((length of: body) >= 2) AND ((keyword ~ kind) == "Word") AND ((keyword ~ value) == "extern") AND (extern symbol: opening, value: "{")
+  };
+
+extern body shape valid: body ([Compiler Token]) -> Boolean =
+  () >> {|
+    zero (Integer) = 0;
+    last (Integer) = (length of: body) - 1;
+    env (Type Read Environment) = {tokens: body, fallback: {kind: "", value: "", line: zero, column: zero, endLine: zero, endColumn: zero}, types: [], aliases: []};
+    ((length of: body) >= 4) AND (extern body starts: body) AND (extern symbol: (extern token: last, in: env), value: "}")
+  };
+
+read extern declaration: header (Signature Implementation), body: body ([Compiler Token]) -> Result (Extern Declaration Read, Parser Diagnostic) =
+  () >> {|
+    origin = header ~ origin;
+    if ((extern body shape valid: body) == false)
+    then (Err: (extern issue: "Expected signature = extern {JS expression: Text, PHP body: Text}", at: origin))
+    else (if ((extern signature valid: header) == false)
+      then (Err: (extern issue: "Extern requires a fully annotated non-generic selector", at: origin))
+      else (if ((extern parameters valid: (header ~ parameters)) == false)
+        then (Err: (extern issue: "Extern parameter must be a unique native-safe identifier", at: origin))
+        else (read extern entries: (extern entries: body), header: header)))
+  };

@@ -1,0 +1,58 @@
+module Compiler / Sum Constructors;
+
+interface
+# Synthesized local declarations, not source-spelled definitions.
+# The validated sum declaration supplies the logical result type and
+# original alternative anchors. No parameter source tokens are invented.
+# Native scalar metadata is separate from the logical Variant body.
+Sum Constructor := {header: Signature Implementation, labels: [Text], body: Compiler Expression, scalar: Option (Compiler Expression)};
+synthesize sum constructors: ;
+import Compiler / Sum Type Declaration { Sum Declaration Read; };
+import Compiler / Signature Application { Signature Implementation; };
+import Compiler / Expression { Compiler Expression; };
+import Data / Outcome { Option; };
+
+implementation
+import Compiler / Sum Type Declaration { Sum Alternative; };
+import Compiler / Sum Encoding { Sum Encoding; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Expression { AstVariant: ; AstVariantNullary: ; AstName: ; AstText: ; AstNumeric: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Some: ; None; };
+
+constructor scalar: encoding (Option (Sum Encoding)) -> Option (Compiler Expression) =
+  match: encoding {
+    none: {| None},
+    some: {encoded | match: encoded {
+      nativeText: {value | Some: (AstText: value)},
+      nativeInteger: {value | Some: (AstNumeric: value)},
+      nativePayload: {domain | Some: (AstName: "payload")}
+    }}
+  };
+
+# Negative template slots belong to the result/payload types. The
+# constructor itself has no explicit generic parameter declaration,
+# matching the bootstrap's synthesized Definition.
+synthesize sum constructor: alternative (Sum Alternative), result: sum (Compiler Type) -> Sum Constructor =
+  () >> {|
+    tag = alternative ~ tag;
+    origin = alternative ~ origin;
+    scalar = constructor scalar: (alternative ~ encoding);
+    match: (alternative ~ payload) {
+      none: {| (() >> {|
+        header (Signature Implementation) = {name: tag, origin: origin, parameters: [], typeParameters: [],
+          result: (Some: sum), resultOrigin: (Some: origin), publicSignature: false};
+        {header: header, labels: [], body: (AstVariantNullary: {sum: sum, tag: tag}), scalar: scalar}
+      })},
+      some: {type | (() >> {|
+        header (Signature Implementation) = {name: (join text: [tag, ":"], with: ""), origin: origin,
+          parameters: [{name: "payload", origin: origin, annotation: (Some: type), typeOrigin: None}], typeParameters: [],
+          result: (Some: sum), resultOrigin: (Some: origin), publicSignature: false};
+        {header: header, labels: [tag], body: (AstVariant: {sum: sum, tag: tag, payload: (AstName: "payload")}), scalar: scalar}
+      })}
+    }
+  };
+
+synthesize sum constructors: declaration (Sum Declaration Read) -> [Sum Constructor] =
+  collect: (declaration ~ alternatives), with: {alternative (Sum Alternative) |
+    synthesize sum constructor: alternative, result: (declaration ~ entry ~ type)};

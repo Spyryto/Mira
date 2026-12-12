@@ -1,0 +1,68 @@
+module Compiler / Declaration Parser;
+
+interface
+# A single balanced segment, without its final semicolon or End.
+# Ordinary bodies remain token slices; native bodies are opaque text.
+Declaration Read ::
+  ExpressionDecl ({origin: Compiler Token, body: [Compiler Token]}) |
+  ValueDecl ({header: Value Header Read, body: [Compiler Token]}) |
+  FunctionDecl ({header: Function Header Read, body: [Compiler Token]}) |
+  ExternDecl ({header: Function Header Read, body: [Compiler Token], js: Option (Native Extern Body), php: Option (Native Extern Body)});
+read declaration: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Value Header { Value Header Read; };
+import Compiler / Function Header { Function Header Read; };
+import Compiler / Extern Declaration { Native Extern Body; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Declaration Split { Declaration Parts; read declaration parts: ; };
+import Compiler / Function Header { read ordinary header: ; };
+import Compiler / Extern Declaration { extern body starts: ; extern body shape valid: ; read extern declaration: body: ; };
+import Compiler / Type Expression { type token at: in: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+parser declaration issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+read definition declaration: parts (Declaration Parts), origin: origin (Compiler Token), in: env (Type Read Environment) -> Result (Declaration Read, Parser Diagnostic) =
+  () >> {|
+    body = parts ~ body;
+    native = extern body starts: body;
+    if (native AND ((extern body shape valid: body) == false))
+    then (Err: (parser declaration issue: "Expected signature = extern {JS expression: Text, PHP body: Text}", at: origin))
+    else (() >> {|
+      context = update: env, with: {tokens: parts ~ header, fallback: origin};
+      match: (read ordinary header: context) {
+        err: {issue | Err: issue},
+        ok: {ordinary | match: ordinary {
+          valueHead: {value | if (native)
+            then (Err: (parser declaration issue: "Extern requires a fully annotated non-generic selector", at: origin))
+            else (Ok: (ValueDecl: {header: value, body: body}))},
+          functionHead: {function | if (native)
+            then (match: (read extern declaration: (function ~ header), body: body) {
+              err: {issue | Err: issue},
+              ok: {entry | Ok: (ExternDecl: {header: function, body: body, js: entry ~ js, php: entry ~ php})}
+            })
+            else (Ok: (FunctionDecl: {header: function, body: body}))}
+        }}
+      }
+    })
+  };
+
+read declaration: env (Type Read Environment) -> Result (Declaration Read, Parser Diagnostic) =
+  match: (read declaration parts: (env ~ tokens)) {
+    err: {issue | Err: issue},
+    ok: {parts | (() >> {|
+      zero (Integer) = 0;
+      origin = match: (type token at: zero, in: env) {some: {token | token}, none: {| env ~ fallback}};
+      match: (parts ~ separator) {
+        none: {| Ok: (ExpressionDecl: {origin: origin, body: parts ~ body})},
+        some: {separator | read definition declaration: parts, origin: origin, in: env}
+      }
+    })}
+  };

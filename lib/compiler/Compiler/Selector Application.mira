@@ -1,0 +1,89 @@
+module Compiler / Selector Application;
+
+interface
+# A resolved selector's local spelling remains in Selector Match.
+# The consumer supplies canonical module identity and host classification.
+Selector Target := {canonical: Text, host: Boolean};
+# The reader parses the whole argument slice in operator-argument mode.
+# Only complete underscore arguments bypass this reader.
+Selector Argument Reader := ([Compiler Token]) -> Result (Compiler Expression, Parser Diagnostic);
+Selector Application Read := {expression: Compiler Expression, next: Integer, labels: [Compiler Token], holes: Integer};
+read selector application: target: with: ;
+# Detailed reader returns sites already expressed in the caller's stream.
+Selector Detailed Reader := (Selector Argument Slice) -> Result (Expression Read, Parser Diagnostic);
+Selector Application Detail := {application: Selector Application Read, sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
+read detailed selector application: target: with: ;
+import Compiler / Selector Resolution { Selector Match; Selector Argument Slice; };
+import Compiler / Expression Precedence { Expression Read; Expression Operator Site; Expression Source Site; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Type { Compiler Sum Map; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Expression { AstCall: ; AstSection: ; AstHostCall: ; AstHostSection: ; AstPlaceholder; };
+import Compiler / Type Expression { type index: ; };
+import Compiler / Expression Precedence { append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; };
+import Data / Outcome { Ok: ; Err: ; None; };
+
+Selector Arguments Read := {arguments: [Compiler Expression], holes: Integer, sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
+
+complete selector hole: tokens ([Compiler Token]) -> Boolean =
+  ((length of: tokens) == 1) AND (any: tokens, satisfies: {token (Compiler Token) |
+    ((token ~ kind) == "Word") AND ((token ~ value) == "_")});
+
+read selector argument: argument (Selector Argument Slice), state: state (Selector Arguments Read), with: reader (Selector Detailed Reader) -> Result (Selector Arguments Read, Parser Diagnostic) =
+  () >> {|
+    slot (Integer) = length of: (state ~ arguments);
+    if (complete selector hole: (argument ~ tokens))
+  then (Ok: (update: state, with: {arguments: (append: AstPlaceholder, to: (state ~ arguments)), holes: (type index: (state ~ holes)),
+    provenance: (fold: (argument ~ tokens), with: {acc ([Expression Source Site]), token (Compiler Token) | append: {role: "placeholder", anchor: token, first: argument ~ start, next: (type index: (argument ~ start)), labels: [], binding: None, path: [slot]}, to: acc}, from: (state ~ provenance))}))
+  else (match: (argument >> reader) {
+    err: {issue | Err: issue},
+    ok: {item | () >> {|
+      placed = place expression sites: item, at: slot;
+      Ok: (update: state, with: {arguments: (append: (item ~ expression), to: (state ~ arguments)),
+      sites: (fold: (placed ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (placed ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (item ~ sumMaps), to: (state ~ sumMaps))})
+    }}
+  })
+  };
+
+selector application expression: matched (Selector Match), target: target (Selector Target), arguments: state (Selector Arguments Read) -> Compiler Expression =
+  () >> {|
+    section = (state ~ holes) > 0;
+    arguments = state ~ arguments;
+    if (target ~ host)
+    then (if (section)
+      then (AstHostSection: {selector: matched ~ selector, arguments: arguments})
+      else (AstHostCall: {selector: matched ~ selector, arguments: arguments}))
+    else (if (section)
+      then (AstSection: {selector: target ~ canonical, arguments: arguments})
+      else (AstCall: {selector: target ~ canonical, arguments: arguments}))
+  };
+
+read detailed selector application: matched (Selector Match), target: target (Selector Target), with: reader (Selector Detailed Reader) -> Result (Selector Application Detail, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Selector Arguments Read) = {arguments: [], holes: zero, sites: [], provenance: [], sumMaps: []};
+    parsed = fold: (matched ~ arguments), with: {acc (Result (Selector Arguments Read, Parser Diagnostic)), argument (Selector Argument Slice) |
+      match: acc {err: {issue | Err: issue}, ok: {state | read selector argument: argument, state: state, with: reader}}
+    }, from: (Ok: initial);
+    match: parsed {
+      err: {issue | Err: issue},
+      ok: {state | Ok: {application: {expression: (selector application expression: matched, target: target, arguments: state),
+        next: matched ~ next, labels: matched ~ labels, holes: state ~ holes}, sites: state ~ sites, provenance: state ~ provenance, sumMaps: state ~ sumMaps}}
+    }
+  };
+
+# Compatibility adapter: callers that only construct AST still use the
+# same hole handling and application construction, without extra parsing.
+read selector application: matched (Selector Match), target: target (Selector Target), with: reader (Selector Argument Reader) -> Result (Selector Application Read, Parser Diagnostic) =
+  match: (read detailed selector application: matched, target: target, with: {argument (Selector Argument Slice) |
+    match: ((argument ~ tokens) >> reader) {
+      err: {issue | Err: issue},
+      ok: {expression | Ok: {expression: expression, next: argument ~ start, operators: [], provenance: [], sumMaps: []}}
+    }}) {
+    err: {issue | Err: issue},
+    ok: {detail | Ok: (detail ~ application)}
+  };

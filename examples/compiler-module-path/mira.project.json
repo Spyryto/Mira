@@ -20,6 +20,13 @@
         "Services",
         "Providers"
       ]
+    },
+    {
+      "root": "../../lib/number",
+      "include": [
+        "Services",
+        "Providers"
+      ]
     }
   ],
   "allowExterns": true,
@@ -30,6 +37,11 @@
           "Services / Text": {
             "provider": "Providers / Text Extern"
           }
+        },
+        {
+          "Services / Number": {
+            "provider": "Providers / Number Extern"
+          }
         }
       ]
     },
@@ -38,6 +50,11 @@
         {
           "Services / Text": {
             "provider": "Providers / Text Extern"
+          }
+        },
+        {
+          "Services / Number": {
+            "provider": "Providers / Number Extern"
           }
         }
       ]

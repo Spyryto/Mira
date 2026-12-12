@@ -1,0 +1,95 @@
+module Compiler / Signature Application;
+
+interface
+# Annotation-bearing header only. Caller has already matched declaration
+# identity and owns body tokens, resolution and all other declaration data.
+# Each parameter carries its own origin rather than parallel arrays.
+Signature Parameter := {name: Text, origin: Compiler Token, annotation: Option (Compiler Type), typeOrigin: Option (Compiler Token)};
+Signature Implementation := {name: Text, origin: Compiler Token, parameters: [Signature Parameter],
+  typeParameters: [Text], result: Option (Compiler Type), resultOrigin: Option (Compiler Token), publicSignature: Boolean};
+apply public signature: to: as public: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Public Signature { Public Signature Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Annotation Equality { equal annotation types: and: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Application Scan := {position: Integer, parameters: [Signature Parameter]};
+Parameter Lookup := {position: Integer, found: Option (Compiler Type)};
+
+application zero (Integer) = 0;
+application next: index (Integer) -> Integer = index + 1;
+
+application issue: message (Text), at: origin (Option (Compiler Token)) -> Parser Diagnostic =
+  match: origin {
+    none: {| {code: "source_error", message: message, locations: []}},
+    some: {token | {code: "source_error", message: message, locations: [
+      {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+    ]}}
+  };
+
+signature kind: public (Boolean) -> Text =
+  if (public) then "public signature" else "separate signature";
+
+conflict issue: prefix (Text), signature: signature (Public Signature Read), as public: public (Boolean), at: origin (Option (Compiler Token)) -> Parser Diagnostic =
+  application issue: (join text: [prefix, " conflicts with ", (signature kind: public), " ", signature ~ name], with: ""), at: origin;
+
+written annotation matches: written (Option (Compiler Type)), required: required (Compiler Type) -> Boolean =
+  match: written {
+    none: {| true},
+    some: {type | equal annotation types: type, and: required}
+  };
+
+expected parameter type: index (Integer), in: types ([Compiler Type]) -> Option (Compiler Type) =
+  () >> {|
+    initial (Parameter Lookup) = {position: application zero, found: None};
+    scan = fold: types, with: {acc (Parameter Lookup), type (Compiler Type) |
+      {position: (application next: (acc ~ position)), found: (if ((acc ~ position) == index) then (Some: type) else (acc ~ found))}
+    }, from: initial;
+    scan ~ found
+  };
+
+arity mismatch: signature (Public Signature Read) -> Parser Diagnostic =
+  application issue: (join text: ["Signature arity mismatch for ", signature ~ name], with: ""), at: (Some: (signature ~ origin));
+
+apply signature parameter: state (Application Scan), parameter: parameter (Signature Parameter), signature: signature (Public Signature Read), as public: public (Boolean) -> Result (Application Scan, Parser Diagnostic) =
+  match: (expected parameter type: (state ~ position), in: (signature ~ parameters)) {
+    none: {| Err: (arity mismatch: signature)},
+    some: {required | if (written annotation matches: (parameter ~ annotation), required: required)
+      then (Ok: {position: (application next: (state ~ position)), parameters: (append: (update: parameter, with: {annotation: (Some: required)}), to: (state ~ parameters))})
+      else (Err: (conflict issue: "Implementation parameter annotation", signature: signature, as public: public, at: (Some: (parameter ~ origin))))}
+  };
+
+apply signature parameters: signature (Public Signature Read), to: implementation (Signature Implementation), as public: public (Boolean) -> Result (Application Scan, Parser Diagnostic) =
+  () >> {|
+    initial (Result (Application Scan, Parser Diagnostic)) = Ok: {position: application zero, parameters: []};
+    fold: (implementation ~ parameters), with: {acc (Result (Application Scan, Parser Diagnostic)), parameter (Signature Parameter) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {state | apply signature parameter: state, parameter: parameter, signature: signature, as public: public}
+      }
+    }, from: initial
+  };
+
+finish signature application: signature (Public Signature Read), to: implementation (Signature Implementation), parameters: parameters ([Signature Parameter]), as public: public (Boolean) -> Result (Signature Implementation, Parser Diagnostic) =
+  if (written annotation matches: (implementation ~ result), required: (signature ~ result))
+  then (Ok: (update: implementation, with: {parameters: parameters, typeParameters: signature ~ typeParameters,
+    result: (Some: (signature ~ result)), resultOrigin: (Some: (signature ~ origin)), publicSignature: (public OR (implementation ~ publicSignature))}))
+  else (Err: (conflict issue: "Implementation result annotation", signature: signature, as public: public, at: (implementation ~ resultOrigin)));
+
+# Preserve the bootstrap's first-error ordering and diagnostic origins.
+# No input is mutated: only a complete successful application is returned.
+apply public signature: signature (Public Signature Read), to: implementation (Signature Implementation), as public: public (Boolean) -> Result (Signature Implementation, Parser Diagnostic) =
+  if ((length of: (implementation ~ parameters)) != (length of: (signature ~ parameters)))
+  then (Err: (arity mismatch: signature))
+  else (if (((length of: (implementation ~ typeParameters)) > 0) AND ((length of: (implementation ~ typeParameters)) != (length of: (signature ~ typeParameters))))
+    then (Err: (conflict issue: "Implementation type parameter count", signature: signature, as public: public, at: (Some: (implementation ~ origin))))
+    else (match: (apply signature parameters: signature, to: implementation, as public: public) {
+      err: {issue | Err: issue},
+      ok: {state | finish signature application: signature, to: implementation, parameters: (state ~ parameters), as public: public}
+    }));

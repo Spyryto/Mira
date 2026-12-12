@@ -1,0 +1,72 @@
+module Compiler / Declaration Split;
+
+interface
+# One nonempty, balanced source segment without its terminating ; or End.
+# No top-level = means an expression statement (empty header, original body).
+Declaration Parts := {header: [Compiler Token], body: [Compiler Token], separator: Option (Compiler Token)};
+read declaration parts: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+Declaration Scan := {header: [Compiler Token], body: [Compiler Token], separator: Option (Compiler Token), duplicate: Option (Compiler Token), depth: Number};
+
+declaration issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+declaration symbol: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
+
+declaration depth: depth (Number), token: token (Compiler Token) -> Number =
+  if (((token ~ kind) == "Symbol") AND (any: ["(", "[", "{"], satisfies: {value | value == (token ~ value)}))
+  then depth + 1
+  else (if (((token ~ kind) == "Symbol") AND (any: [")", "]", "}"], satisfies: {value | value == (token ~ value)}))
+    then depth - 1 else depth);
+
+record declaration token: state (Declaration Scan), token: token (Compiler Token) -> Declaration Scan =
+  if (((state ~ depth) == 0) AND (declaration symbol: token, value: "="))
+  then (match: (state ~ separator) {
+    none: {| update: state, with: {separator: (Some: token)}},
+    some: {first | update: state, with: {duplicate: (Some: token)}}
+  })
+  else (() >> {|
+    advanced = update: state, with: {depth: (declaration depth: (state ~ depth), token: token)};
+    match: (state ~ separator) {
+      none: {| update: advanced, with: {header: (append: token, to: (state ~ header))}},
+      some: {first | update: advanced, with: {body: (append: token, to: (state ~ body))}}
+    }
+  });
+
+first declaration token: tokens ([Compiler Token]) -> Option (Compiler Token) =
+  fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) |
+    match: acc {some: {first | acc}, none: {| Some: token}}
+  }, from: None;
+
+read declaration parts: tokens ([Compiler Token]) -> Result (Declaration Parts, Parser Diagnostic) =
+  match: (first declaration token: tokens) {
+    none: {| Err: {code: "invalid_token_stream", message: "Declaration split requires a nonempty segment", locations: []}},
+    some: {origin | (() >> {|
+      zero (Number) = 0;
+      initial (Declaration Scan) = {header: [], body: [], separator: None, duplicate: None, depth: zero};
+      state = fold: tokens, with: {acc (Declaration Scan), token (Compiler Token) |
+        match: (acc ~ duplicate) {
+          some: {first | acc},
+          none: {| record declaration token: acc, token: token}
+        }
+      }, from: initial;
+      match: (state ~ duplicate) {
+        some: {token | Err: (declaration issue: "Unexpected second =", at: token)},
+        none: {| match: (state ~ separator) {
+          none: {| Ok: {header: [], body: tokens, separator: None}},
+          some: {token | if (((length of: (state ~ header)) == 0) OR ((length of: (state ~ body)) == 0))
+            then (Err: (declaration issue: "A definition needs a name, = and a body", at: origin))
+            else (Ok: {header: state ~ header, body: state ~ body, separator: (Some: token)})}
+        }}
+      }
+    })}
+  };

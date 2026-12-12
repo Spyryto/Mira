@@ -1,0 +1,154 @@
+module Compiler / Type Registry;
+
+interface
+# Explicit persistent registry. A reservation fixes the public identity,
+# arity and effective representation owner before a body is parsed.
+# Lexical name collisions against imports/aliases remain collector checks.
+Opaque Reservation := {localName: Text, arity: Integer, origin: Compiler Token, entry: Opaque Representation};
+Type Registry := {privateNames: [Text], declarations: [Opaque Reservation]};
+empty type registry;
+reserve opaque type: in: owner: registry: ;
+define opaque type: as: owner: in: at: ;
+register private type: in: at: ;
+finish opaque types: in: ;
+opaque type binding: ;
+registry type view: observer: ;
+registry public context: ;
+import Compiler / Type Visibility { Opaque Representation; Type View Context; Public Type Context; };
+import Compiler / Contract Classification { Abstract Header; };
+import Compiler / Type Identity { Type Identity Context; };
+import Compiler / Type Name { Type Name Entry; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Option; Result; };
+
+implementation
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Compiler / Type { CtOpaque: ; CtVariable: ; };
+import Compiler / Annotation Equality { equal annotation types: and: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+empty type registry (Type Registry) = {privateNames: [], declarations: []};
+
+registry issue: prefix (Text), name: name (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: (join text: [prefix, name], with: ""), locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+registry reservation: name (Text), in: registry (Type Registry) -> Option (Opaque Reservation) =
+  fold: (registry ~ declarations), with: {acc (Option (Opaque Reservation)), item (Opaque Reservation) |
+    match: acc {some: {existing | acc}, none: {| if ((item ~ entry ~ name) == name) then (Some: item) else None}}
+  }, from: None;
+
+registry private name: name (Text), in: registry (Type Registry) -> Boolean =
+  any: (registry ~ privateNames), satisfies: {item (Text) | item == name};
+
+# Same negative, declaration-local slot convention as Type Scope.
+previous opaque slot: slot (Integer) -> Integer = slot - 1;
+
+opaque template slots: remaining (Integer), from: slot (Integer), into: items ([Compiler Type]) -> [Compiler Type] =
+  if (remaining <= 0)
+  then items
+  else (opaque template slots: (previous opaque slot: remaining), from: (previous opaque slot: slot), into: (append: (CtVariable: slot), to: items));
+
+opaque reservation type: reservation (Opaque Reservation) -> Compiler Type =
+  () >> {|
+    first (Integer) = 0 - 1;
+    CtOpaque: {name: reservation ~ entry ~ name, arguments: (opaque template slots: (reservation ~ arity), from: first, into: [])}
+  };
+
+opaque type binding: reservation (Opaque Reservation) -> Type Name Entry =
+  {name: reservation ~ localName, type: (opaque reservation type: reservation)};
+
+reserve opaque type: header (Abstract Header), in: identity (Type Identity Context), owner: owner (Text), registry: registry (Type Registry) -> Result (Type Registry, Parser Diagnostic) =
+  () >> {|
+    name = type declaration identity: (header ~ name), in: identity;
+    origin = header ~ origin;
+    if (((header ~ arity) < 0) OR (owner == ""))
+    then (Err: (registry issue: "Invalid opaque declaration ", name: (header ~ name), at: origin))
+    else (match: (registry reservation: name, in: registry) {
+      some: {previous | if ((previous ~ entry ~ owner) != owner)
+        then (Err: (registry issue: "Conflicting representation owner for ", name: name, at: origin))
+        else (Err: (registry issue: "Duplicate or conflicting opaque type ", name: (header ~ name), at: origin))},
+      none: {| if (registry private name: name, in: registry)
+        then (Err: (registry issue: "Duplicate or conflicting opaque type ", name: (header ~ name), at: origin))
+        else (() >> {|
+          entry (Opaque Representation) = {name: name, owner: owner, representation: None};
+          reservation (Opaque Reservation) = {localName: header ~ name, arity: header ~ arity, origin: origin, entry: entry};
+          Ok: (update: registry, with: {declarations: (append: reservation, to: (registry ~ declarations))})
+        })}
+    })
+  };
+
+# A representation must be a real nominal declaration, not an alias or
+# an opaque reference. Compare the exact template identity and slots.
+representation identity: root (Compiler Type) -> Option (Compiler Type) =
+  match: root {
+    ctNamed: {node | Some: (CtOpaque: {name: node ~ name, arguments: []})},
+    ctParametricNamed: {node | Some: (CtOpaque: {name: node ~ name, arguments: node ~ arguments})},
+    ctSum: {node | Some: (CtOpaque: {name: node ~ name, arguments: node ~ arguments})},
+    ctNumber: {| None}, ctInteger: {| None}, ctText: {| None}, ctBoolean: {| None},
+    ctVariable: {id | None}, ctOpaque: {node | None}, ctSumReference: {node | None},
+    ctRefined: {node | None}, ctTextRefined: {node | None}, ctGrammarRefined: {node | None},
+    ctStructural: {node | None}, ctList: {item | None}, ctListRefined: {node | None},
+    ctFunction: {node | None}, ctClosedRecord: {fields | None}, ctOpenRecord: {node | None}, ctOptionalRecord: {node | None}
+  };
+
+set opaque representation: root (Compiler Type), reservation: reservation (Opaque Reservation), in: registry (Type Registry), at: origin (Compiler Token) -> Result (Type Registry, Parser Diagnostic) =
+  match: (reservation ~ entry ~ representation) {
+    some: {previous | Err: (registry issue: "Duplicate opaque type implementation ", name: (reservation ~ localName), at: origin)},
+    none: {| match: (representation identity: root) {
+      none: {| Err: (registry issue: "Expected nominal opaque type implementation ", name: (reservation ~ localName), at: origin)},
+      some: {identity | if (equal annotation types: identity, and: (opaque reservation type: reservation))
+        then (() >> {|
+          name = reservation ~ entry ~ name;
+          entry = update: (reservation ~ entry), with: {representation: (Some: root)};
+          declarations = collect: (registry ~ declarations), with: {item (Opaque Reservation) |
+            if ((item ~ entry ~ name) == name) then (update: item, with: {entry: entry}) else item};
+          Ok: (update: registry, with: {declarations: declarations})
+        })
+        else (Err: (registry issue: "Opaque type identity or parameter count mismatch for ", name: (reservation ~ localName), at: origin))}
+    }}
+  };
+
+define opaque type: name (Text), as: root (Compiler Type), owner: owner (Text), in: registry (Type Registry), at: origin (Compiler Token) -> Result (Type Registry, Parser Diagnostic) =
+  match: (registry reservation: name, in: registry) {
+    none: {| Err: (registry issue: "Unknown opaque type ", name: name, at: origin)},
+    some: {reservation | if ((reservation ~ entry ~ owner) != owner)
+      then (Err: (registry issue: "Conflicting representation owner for ", name: name, at: origin))
+      else (set opaque representation: root, reservation: reservation, in: registry, at: origin)}
+  };
+
+register private type: name (Text), in: registry (Type Registry), at: origin (Compiler Token) -> Result (Type Registry, Parser Diagnostic) =
+  match: (registry reservation: name, in: registry) {
+    some: {reservation | Err: (registry issue: "Public opaque type cannot be private ", name: name, at: origin)},
+    none: {| if (registry private name: name, in: registry)
+      then (Ok: registry)
+      else (Ok: (update: registry, with: {privateNames: (append: name, to: (registry ~ privateNames))}))}
+  };
+
+# Only the module being completed must have fulfilled its reservations.
+# Other modules may still hold unresolved forward declarations.
+finish opaque types: owner (Text), in: registry (Type Registry) -> Result (Type Registry, Parser Diagnostic) =
+  fold: (registry ~ declarations), with: {acc (Result (Type Registry, Parser Diagnostic)), item (Opaque Reservation) |
+    match: acc {
+      err: {issue | acc},
+      ok: {state | if ((item ~ entry ~ owner) == owner)
+        then (match: (item ~ entry ~ representation) {
+          some: {root | acc},
+          none: {| Err: (registry issue: "Missing opaque type implementation ", name: (item ~ localName), at: (item ~ origin))}
+        })
+        else acc}
+    }
+  }, from: (Ok: registry);
+
+registry opaque entries: registry (Type Registry) -> [Opaque Representation] =
+  collect: (registry ~ declarations), with: {item (Opaque Reservation) | item ~ entry};
+
+registry type view: registry (Type Registry), observer: observer (Option (Text)) -> Type View Context =
+  {observer: observer, opaque: (registry opaque entries: registry)};
+
+registry public context: registry (Type Registry) -> Public Type Context =
+  {privateNames: registry ~ privateNames, opaque: (registry opaque entries: registry)};

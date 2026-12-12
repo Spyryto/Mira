@@ -1,0 +1,174 @@
+module Compiler / Compilation Unit;
+
+interface
+# Declaration-level frontend. Ordinary expression bodies remain tokens;
+# synthesized constructors already have their trusted AST.
+Unit Body ::
+  UnitTokens ([Compiler Token]) |
+  UnitExtern ({tokens: [Compiler Token], js: Option (Native Extern Body), php: Option (Native Extern Body)}) |
+  UnitSynthesized ({expression: Compiler Expression, scalar: Option (Compiler Expression)});
+Unit Definition := {origin: Compiler Token, header: Option (Signature Implementation), labels: [Text],
+  nameTokens: [Compiler Token], labelTokens: [Compiler Token], parameterTokens: [[Compiler Token]], body: Unit Body};
+# The consumer supplies a namespace disjoint from imported sum keys and,
+# optionally, a resolver of grammar constants in the actual preceding prefix.
+Unit Grammar Request := {name: Text, definitions: [Unit Definition], context: Type Read Environment};
+Unit Grammar Resolver := (Unit Grammar Request) -> Result (Compiler Grammar Machine, Parser Diagnostic);
+Unit Options := {identity: Type Identity Context, keyPrefix: Text, grammar: Option (Unit Grammar Resolver)};
+Compilation Unit Read := {context: Type Read Environment, definitions: [Unit Definition], signatures: [Public Signature Read], sumMaps: [Compiler Sum Map]};
+read compilation unit: with: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Signature Application { Signature Implementation; };
+import Compiler / Extern Declaration { Native Extern Body; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Identity { Type Identity Context; };
+import Compiler / Type { Compiler Grammar Machine; Compiler Sum Map; };
+import Compiler / Public Signature { Public Signature Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Compilation Segments { scan compilation segments: ; };
+import Compiler / Declaration Classification { Type Declaration Parts; classify declaration segment: ; };
+import Compiler / Declaration Parser { Declaration Read; read declaration: ; };
+import Compiler / Type Alias Declaration { read type alias declaration: in: ; };
+import Compiler / Nominal Type Declaration { read nominal type declaration: in: with: ; };
+import Compiler / Sum Type Declaration { read sum type declaration: in: with: ; };
+import Compiler / Sum Constructors { Sum Constructor; synthesize sum constructors: ; };
+import Compiler / Function Header { Function Header Read; };
+import Compiler / Grammar Refinement { Grammar Resolver; };
+import Compiler / Public Signature { read public signature: ; };
+import Compiler / Separate Signatures { Signature Declaration; apply separate signatures: to: ; };
+import Compiler / Type Expression { type token at: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+unit issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+unit segment environment: tokens ([Compiler Token]), in: env (Type Read Environment) -> Type Read Environment =
+  () >> {|
+    zero (Integer) = 0;
+    context = update: env, with: {tokens: tokens};
+    origin = match: (type token at: zero, in: context) {some: {token | token}, none: {| env ~ fallback}};
+    update: context, with: {fallback: origin}
+  };
+
+unit function definition: function (Function Header Read), body: body (Unit Body) -> Unit Definition =
+  {origin: function ~ header ~ origin, header: (Some: (function ~ header)), labels: function ~ labels,
+    nameTokens: [], labelTokens: function ~ labelTokens, parameterTokens: function ~ parameterTokens, body: body};
+
+unit source definition: declaration (Declaration Read) -> Unit Definition =
+  match: declaration {
+    expressionDecl: {node | {origin: node ~ origin, header: None, labels: [], nameTokens: [], labelTokens: [], parameterTokens: [], body: (UnitTokens: (node ~ body))}},
+    valueDecl: {node | {origin: node ~ header ~ header ~ origin, header: (Some: (node ~ header ~ header)), labels: [],
+      nameTokens: node ~ header ~ nameTokens, labelTokens: [], parameterTokens: [], body: (UnitTokens: (node ~ body))}},
+    functionDecl: {node | unit function definition: (node ~ header), body: (UnitTokens: (node ~ body))},
+    externDecl: {node | unit function definition: (node ~ header), body: (UnitExtern: {tokens: node ~ body, js: node ~ js, php: node ~ php})}
+  };
+
+unit constructor definition: constructor (Sum Constructor) -> Unit Definition =
+  {origin: constructor ~ header ~ origin, header: (Some: (constructor ~ header)), labels: constructor ~ labels,
+    nameTokens: [], labelTokens: [], parameterTokens: [],
+    body: (UnitSynthesized: {expression: constructor ~ body, scalar: constructor ~ scalar})};
+
+unit add definition: definition (Unit Definition), to: state (Compilation Unit Read) -> Compilation Unit Read =
+  update: state, with: {definitions: (append: definition, to: (state ~ definitions))};
+
+unit register signature: signature (Public Signature Read), in: state (Compilation Unit Read) -> Result (Compilation Unit Read, Parser Diagnostic) =
+  if (any: (state ~ signatures), satisfies: {entry | (entry ~ name) == (signature ~ name)})
+  then (Err: (unit issue: (join text: ["Duplicate separate signature ", signature ~ name], with: ""), at: (signature ~ origin)))
+  else (Ok: (update: state, with: {signatures: (append: signature, to: (state ~ signatures))}));
+
+unit grammar resolver: state (Compilation Unit Read), options: options (Unit Options) -> Option (Grammar Resolver) =
+  match: (options ~ grammar) {
+    none: {| None},
+    some: {resolve | Some: {name (Text) | {name: name, definitions: state ~ definitions, context: state ~ context} >> resolve}}
+  };
+
+# A sum key depends on the local declared name, not the public identity.
+# The consumer owns the namespace, so imported keys cannot collide.
+unit sum key: parts (Type Declaration Parts), state: state (Compilation Unit Read), options: options (Unit Options) -> Text =
+  () >> {|
+    # The origin coordinates are unique within a valid token stream,
+    # but the full header spelling is sufficient after duplicate-name checks.
+    words = collect: (parts ~ header), with: {token (Compiler Token) | token ~ value};
+    join text: [options ~ keyPrefix, (join text: words, with: " ")], with: ":"
+  };
+
+unit read sum: parts (Type Declaration Parts), state: state (Compilation Unit Read), options: options (Unit Options) -> Result (Compilation Unit Read, Parser Diagnostic) =
+  match: (read sum type declaration: parts, in: (state ~ context), with: {identity: options ~ identity, key: (unit sum key: parts, state: state, options: options)}) {
+    err: {issue | Err: issue},
+    ok: {sum | (() >> {|
+      definitions = fold: (synthesize sum constructors: sum), with: {acc ([Unit Definition]), constructor (Sum Constructor) |
+        append: (unit constructor definition: constructor), to: acc}, from: (state ~ definitions);
+      Ok: (update: state, with: {context: sum ~ context, definitions: definitions, sumMaps: (append: (sum ~ registry), to: (state ~ sumMaps))})
+    })}
+  };
+
+unit read segment: tokens ([Compiler Token]), state: state (Compilation Unit Read), options: options (Unit Options) -> Result (Compilation Unit Read, Parser Diagnostic) =
+  match: (classify declaration segment: tokens) {
+    err: {issue | Err: issue},
+    ok: {classified | match: classified {
+      aliasSegment: {parts | match: (read type alias declaration: parts, in: (state ~ context)) {
+        err: {issue | Err: issue}, ok: {alias | Ok: (update: state, with: {context: alias ~ context})}
+      }},
+      nominalSegment: {parts | match: (read nominal type declaration: parts, in: (state ~ context), with: {identity: options ~ identity, resolver: (unit grammar resolver: state, options: options)}) {
+        err: {issue | Err: issue}, ok: {nominal | Ok: (update: state, with: {context: nominal ~ context})}
+      }},
+      sumSegment: {parts | unit read sum: parts, state: state, options: options},
+      signatureSegment: {item | match: (read public signature: (unit segment environment: item, in: (state ~ context))) {
+        err: {issue | Err: issue}, ok: {signature | unit register signature: signature, in: state}
+      }},
+      ordinarySegment: {item | match: (read declaration: (unit segment environment: item, in: (state ~ context))) {
+        err: {issue | Err: issue}, ok: {declaration | Ok: (unit add definition: (unit source definition: declaration), to: state)}
+      }}
+    }}
+  };
+
+unit has parsed body: body (Unit Body) -> Boolean =
+  match: body {unitTokens: {tokens | false}, unitExtern: {node | true}, unitSynthesized: {node | true}};
+
+unit signature declarations: definitions ([Unit Definition]) -> [Signature Declaration] =
+  fold: definitions, with: {acc ([Signature Declaration]), definition (Unit Definition) |
+    match: (definition ~ header) {
+      none: {| acc},
+      some: {header | append: {header: header, isFunction: ((length of: (definition ~ labels)) > 0),
+        hasBody: (unit has parsed body: (definition ~ body))}, to: acc}
+    }
+  }, from: [];
+
+unit replace signed header: definition (Unit Definition), signatures: signatures ([Public Signature Read]), applied: applied ([Signature Declaration]) -> Unit Definition =
+  match: (definition ~ header) {
+    none: {| definition},
+    some: {header | if (((length of: (definition ~ labels)) > 0) AND (any: signatures, satisfies: {signature | (signature ~ name) == (header ~ name)}))
+      then (fold: applied, with: {acc (Unit Definition), entry (Signature Declaration) |
+        if ((entry ~ isFunction) AND ((entry ~ header ~ name) == (header ~ name)))
+        then (update: acc, with: {header: (Some: (entry ~ header))}) else acc}, from: definition)
+      else definition}
+  };
+
+unit finish signatures: state (Compilation Unit Read) -> Result (Compilation Unit Read, Parser Diagnostic) =
+  match: (apply separate signatures: (state ~ signatures), to: (unit signature declarations: (state ~ definitions))) {
+    err: {issue | Err: issue},
+    ok: {applied | Ok: (update: state, with: {definitions: (collect: (state ~ definitions), with: {definition (Unit Definition) |
+      unit replace signed header: definition, signatures: (state ~ signatures), applied: applied})})}
+  };
+
+read compilation unit: env (Type Read Environment), with: options (Unit Options) -> Result (Compilation Unit Read, Parser Diagnostic) =
+  () >> {|
+    scan = scan compilation segments: (env ~ tokens);
+    initial (Compilation Unit Read) = {context: env, definitions: [], signatures: [], sumMaps: []};
+    parsed = fold: (scan ~ segments), with: {acc (Result (Compilation Unit Read, Parser Diagnostic)), segment ([Compiler Token]) |
+      match: acc {err: {issue | Err: issue}, ok: {state | unit read segment: segment, state: state, options: options}}
+    }, from: (Ok: initial);
+    match: parsed {
+      err: {issue | Err: issue},
+      ok: {state | match: (scan ~ issue) {
+        some: {issue | Err: issue},
+        none: {| unit finish signatures: state}
+      }}
+    }
+  };

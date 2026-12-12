@@ -1,0 +1,41 @@
+module Compiler / Variable Spelling;
+
+interface
+# Source names are unqualified, ASCII Word tokens joined by single spaces.
+# Canonical module identities and selector spellings are separate.
+protected variable spelling: ;
+mangle source variable: ;
+upper source initial: ;
+
+implementation
+import Services / Text { characters of: ; join text: with: ; starts with: in: ; };
+
+protected variable names ([Text]) = ["await","break","case","catch","class","const","continue","debugger","default","delete","do","else","enum","export","extends","false","finally","for","function","if","implements","import","in","instanceof","interface","let","new","null","package","private","protected","public","return","static","super","switch","this","throw","true","try","typeof","var","void","while","with","yield","eval","arguments","Array","Object","Error","EvalError","RangeError","ReferenceError","SyntaxError","TypeError","URIError","AggregateError","JSON","Math","Number","String","Boolean","Symbol","BigInt","Function","Date","RegExp","Map","Set","WeakMap","WeakSet","Promise","Proxy","Reflect","ArrayBuffer","DataView","globalThis","undefined","NaN","Infinity","console","this","GLOBALS","_SERVER","_GET","_POST","_FILES","_COOKIE","_SESSION","_REQUEST","_ENV","__miraHost"];
+protected variable prefixes ([Text]) = ["__mira","__Mira","__mIra","__MIra","__miRa","__MiRa","__mIRa","__MIRa","__mirA","__MirA","__mIrA","__MIrA","__miRA","__MiRA","__mIRA","__MIRA"];
+
+# Also recognizes the reserved host sentinel; callers needing a native
+# identifier reject it, while the mangler leaves it unchanged.
+protected variable spelling: name (Text) -> Boolean =
+  (any: protected variable names, satisfies: {item | item == name}) OR
+  (any: protected variable prefixes, satisfies: {prefix | starts with: prefix, in: name});
+
+Ascii Case := {lower: Text, upper: Text};
+ascii cases ([Ascii Case]) = [{lower: "a", upper: "A"}, {lower: "b", upper: "B"}, {lower: "c", upper: "C"}, {lower: "d", upper: "D"}, {lower: "e", upper: "E"}, {lower: "f", upper: "F"}, {lower: "g", upper: "G"}, {lower: "h", upper: "H"}, {lower: "i", upper: "I"}, {lower: "j", upper: "J"}, {lower: "k", upper: "K"}, {lower: "l", upper: "L"}, {lower: "m", upper: "M"}, {lower: "n", upper: "N"}, {lower: "o", upper: "O"}, {lower: "p", upper: "P"}, {lower: "q", upper: "Q"}, {lower: "r", upper: "R"}, {lower: "s", upper: "S"}, {lower: "t", upper: "T"}, {lower: "u", upper: "U"}, {lower: "v", upper: "V"}, {lower: "w", upper: "W"}, {lower: "x", upper: "X"}, {lower: "y", upper: "Y"}, {lower: "z", upper: "Z"}];
+
+upper source initial: character (Text) -> Text =
+  fold: ascii cases, with: {acc (Text), entry (Ascii Case) |
+    if ((entry ~ lower) == character) then (entry ~ upper) else acc}, from: character;
+
+Spelling State := {parts: [Text], upper: Boolean};
+
+mangle source variable: name (Text) -> Text =
+  () >> {|
+    state = fold: (characters of: name), with: {acc (Spelling State), character (Text) |
+      if (character == " ") then (update: acc, with: {upper: true})
+      else {parts: (append: (if (acc ~ upper) then (upper source initial: character) else character), to: (acc ~ parts)), upper: false}
+    }, from: {parts: [], upper: false};
+    generated = join text: (state ~ parts), with: "";
+    if (generated == "__miraHost") then generated
+    else (if (protected variable spelling: generated)
+      then (join text: ["__miraEsc_", generated], with: "") else generated)
+  };

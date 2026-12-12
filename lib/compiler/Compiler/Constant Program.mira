@@ -1,0 +1,242 @@
+module Compiler / Constant Program;
+
+interface
+# Explicit projection of checked, flat, non-extern declarations.
+# The caller owns resolution/type checking and scalar constructor metadata.
+Constant Declaration := {name: Text, kind: Text, parameters: [Text], body: Compiler Expression, scalar: Option (Compiler Expression), origin: [Source Anchor]};
+Constant Program := {declarations: [Constant Declaration], pureCalls: Boolean};
+evaluate constant program: name: budget: ;
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Constant Evaluation { Constant Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; Source Anchor; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Expression { AstName: ; };
+import Compiler / Constant Evaluation { Constant Value; Constant Reader; Constant Request; CvVariant: ; evaluate constant node: remaining: with: ; evaluate constant list: remaining: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Constant Binding := {name: Text, value: Constant Value};
+Constant Frame := [Constant Binding];
+Scoped Request := {expression: Compiler Expression, remaining: Integer, locals: Constant Frame};
+Scoped Reader := (Scoped Request) -> Result (Constant Read, Parser Diagnostic);
+Frame Scan := {index: Integer, frame: Constant Frame};
+Parameter Scan := {index: Integer, name: Text};
+
+program issue: message (Text), locations: locations ([Source Anchor]) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: locations};
+
+program limit (Parser Diagnostic) = program issue: "Constant data evaluation limit", locations: [];
+unsupported constant (Parser Diagnostic) = program issue: "Unsupported constant data expression", locations: [];
+constructor only (Text) = "Constant data permits only sum constructors";
+next frame index: index (Integer) -> Integer = index + 1;
+spend program step: budget (Integer) -> Integer = budget - 1;
+
+find declaration: name (Text), in: program (Constant Program) -> Option (Constant Declaration) =
+  () >> {|
+    initial (Option (Constant Declaration)) = None;
+    fold: (program ~ declarations), with: {found (Option (Constant Declaration)), item (Constant Declaration) |
+      if ((item ~ name) == name) then (Some: item) else found}, from: initial
+  };
+
+find binding: name (Text), in: frame (Constant Frame) -> Option (Constant Value) =
+  () >> {|
+    initial (Option (Constant Value)) = None;
+    fold: frame, with: {found (Option (Constant Value)), item (Constant Binding) |
+      if ((item ~ name) == name) then (Some: (item ~ value)) else found}, from: initial
+  };
+
+# Recognize the bootstrap's constructor shortcut exactly.
+constructor declaration: declaration (Constant Declaration) -> Boolean =
+  match: (declaration ~ body) {
+    astVariant: {node | true},
+    astVariantNullary: {node | true},
+    astName: {node | false}, astNumeric: {node | false}, astText: {node | false},
+    astBoolean: {node | false}, astFieldGet: {node | false}, astConditional: {node | false},
+    astSequence: {node | false}, astBlock: {node | false}, astBinary: {node | false},
+    astCall: {node | false}, astApply: {node | false}, astApplyNullary: {node | false},
+    astRecord: {node | false}, astSteps: {node | false}, astLocal: {node | false},
+    astFieldAccessor: {node | false}, astFieldSection: {node | false}, astOperatorSection: {node | false},
+    astSection: {node | false}, astPlaceholder: {| false}, astHostRef: {node | false},
+    astHostCall: {node | false}, astHostSection: {node | false}, astMatch: {node | false},
+    astValidate: {node | false}, astOptionalFieldGet: {node | false}, astValidateResult: {node | false}
+  };
+
+declaration issue: declaration (Constant Declaration), pure calls: pure (Boolean) -> Option (Parser Diagnostic) =
+  if (((declaration ~ kind) != "Value") AND ((declaration ~ kind) != "Function"))
+  then (Some: (program issue: "Constant data requires plain declarations", locations: (declaration ~ origin)))
+  else (if (((declaration ~ kind) == "Function") AND (pure == false) AND ((constructor declaration: declaration) == false))
+    then (Some: (program issue: "Constant data does not execute functions", locations: (declaration ~ origin)))
+    else None);
+
+program declarations issue: program (Constant Program) -> Option (Parser Diagnostic) =
+  () >> {|
+    initial (Option (Parser Diagnostic)) = None;
+    fold: (program ~ declarations), with: {found (Option (Parser Diagnostic)), item (Constant Declaration) |
+      match: found {
+        some: {issue | found},
+        none: {| declaration issue: item, pure calls: (program ~ pureCalls)}
+      }}, from: initial
+  };
+
+read scoped: expression (Compiler Expression), remaining: remaining (Integer), locals: locals (Constant Frame), with: reader (Scoped Reader) -> Result (Constant Read, Parser Diagnostic) =
+  () >> {|
+    request (Scoped Request) = {expression: expression, remaining: remaining, locals: locals};
+    request >> reader
+  };
+
+constant declaration body: declaration (Constant Declaration) -> Compiler Expression =
+  match: (declaration ~ scalar) {
+    none: {| declaration ~ body},
+    some: {scalar | scalar}
+  };
+
+unknown constant: name (Text) -> Parser Diagnostic =
+  program issue: (join text: ["Unknown constant ", name], with: ""), locations: [];
+
+read global constant: name (Text), program: program (Constant Program), remaining: remaining (Integer), with: reader (Scoped Reader) -> Result (Constant Read, Parser Diagnostic) =
+  match: (find declaration: name, in: program) {
+    none: {| Err: (unknown constant: name)},
+    some: {declaration | if ((declaration ~ kind) == "Function")
+      then (Err: (unknown constant: name))
+      else (read scoped: (constant declaration body: declaration), remaining: remaining, locals: [], with: reader)}
+  };
+
+read constant name: name (Text), program: program (Constant Program), remaining: remaining (Integer), locals: locals (Constant Frame), with: reader (Scoped Reader) -> Result (Constant Read, Parser Diagnostic) =
+  match: (find binding: name, in: locals) {
+    some: {value | Ok: {value: value, remaining: remaining}},
+    none: {| read global constant: name, program: program, remaining: remaining, with: reader}
+  };
+
+parameter name at: position (Integer), in: parameters ([Text]) -> Text =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Parameter Scan) = {index: zero, name: ""};
+    scan = fold: parameters, with: {acc (Parameter Scan), name (Text) |
+      {index: (next frame index: (acc ~ index)), name: (if ((acc ~ index) == position) then name else (acc ~ name))}}, from: initial;
+    scan ~ name
+  };
+
+# Arity checked before evaluation. New frames never inherit caller locals.
+bind constant arguments: values ([Constant Value]), parameters: parameters ([Text]) -> Constant Frame =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Frame Scan) = {index: zero, frame: []};
+    scan = fold: values, with: {acc (Frame Scan), value (Constant Value) |
+      {index: (next frame index: (acc ~ index)), frame: (append: {name: (parameter name at: (acc ~ index), in: parameters), value: value}, to: (acc ~ frame))}}, from: initial;
+    scan ~ frame
+  };
+
+# A direct constructor has exactly one parameter and an AstName payload
+# referring to it. Keep scalar erasure and avoid charging a body visit.
+constructor payload tag: declaration (Constant Declaration) -> Option (Text) =
+  if ((length of: (declaration ~ parameters)) != 1)
+  then None
+  else (match: (declaration ~ body) {
+    astVariant: {node | match: (node ~ payload) {
+      astName: {name | if (any: (declaration ~ parameters), satisfies: {parameter (Text) | parameter == name}) then (Some: (node ~ tag)) else None},
+      astNumeric: {v | None}, astText: {v | None}, astBoolean: {v | None},
+      astFieldGet: {v | None}, astConditional: {v | None}, astSequence: {v | None}, astBlock: {v | None},
+      astBinary: {v | None}, astCall: {v | None}, astApply: {v | None}, astApplyNullary: {v | None},
+      astRecord: {v | None}, astSteps: {v | None}, astLocal: {v | None}, astFieldAccessor: {v | None},
+      astFieldSection: {v | None}, astOperatorSection: {v | None}, astSection: {v | None}, astPlaceholder: {| None},
+      astHostRef: {v | None}, astHostCall: {v | None}, astHostSection: {v | None}, astMatch: {v | None},
+      astValidate: {v | None}, astOptionalFieldGet: {v | None}, astValidateResult: {v | None},
+      astVariant: {v | None}, astVariantNullary: {v | None}
+    }},
+    astVariantNullary: {v | None}, astName: {v | None}, astNumeric: {v | None}, astText: {v | None}, astBoolean: {v | None},
+    astFieldGet: {v | None}, astConditional: {v | None}, astSequence: {v | None}, astBlock: {v | None},
+    astBinary: {v | None}, astCall: {v | None}, astApply: {v | None}, astApplyNullary: {v | None},
+    astRecord: {v | None}, astSteps: {v | None}, astLocal: {v | None}, astFieldAccessor: {v | None},
+    astFieldSection: {v | None}, astOperatorSection: {v | None}, astSection: {v | None}, astPlaceholder: {| None},
+    astHostRef: {v | None}, astHostCall: {v | None}, astHostSection: {v | None}, astMatch: {v | None},
+    astValidate: {v | None}, astOptionalFieldGet: {v | None}, astValidateResult: {v | None}
+  });
+
+constructor constant value: value (Constant Value), declaration: declaration (Constant Declaration), tag: tag (Text) -> Constant Value =
+  match: (declaration ~ scalar) {
+    none: {| CvVariant: {tag: tag, payload: value}},
+    some: {scalar | value}
+  };
+
+read constructor argument: arguments ([Compiler Expression]), declaration: declaration (Constant Declaration), tag: tag (Text), remaining: remaining (Integer), with: reader (Constant Reader) -> Result (Constant Read, Parser Diagnostic) =
+  () >> {|
+    initial (Result (Constant Read, Parser Diagnostic)) = Err: unsupported constant;
+    fold: arguments, with: {previous (Result (Constant Read, Parser Diagnostic)), expression (Compiler Expression) |
+      match: ({expression: expression, remaining: remaining} >> reader) {
+        err: {issue | Err: issue},
+        ok: {child | Ok: {value: (constructor constant value: (child ~ value), declaration: declaration, tag: tag), remaining: child ~ remaining}}
+      }}, from: initial
+  };
+
+read ordinary call: declaration (Constant Declaration), arguments: arguments ([Compiler Expression]), remaining: remaining (Integer), with: reader (Constant Reader), scoped: scoped (Scoped Reader) -> Result (Constant Read, Parser Diagnostic) =
+  match: (evaluate constant list: arguments, remaining: remaining, with: reader) {
+    err: {issue | Err: issue},
+    ok: {child | match: (child ~ value) {
+      cvList: {values | read scoped: (declaration ~ body), remaining: (child ~ remaining), locals: (bind constant arguments: values, parameters: (declaration ~ parameters)), with: scoped},
+      cvNumber: {v | Err: unsupported constant}, cvText: {v | Err: unsupported constant},
+      cvBoolean: {v | Err: unsupported constant}, cvRecord: {v | Err: unsupported constant},
+      cvVariant: {v | Err: unsupported constant}, cvVariantNullary: {v | Err: unsupported constant}
+    }}
+  };
+
+read known call: declaration (Constant Declaration), arguments: arguments ([Compiler Expression]), pure calls: pure (Boolean), remaining: remaining (Integer), with: reader (Constant Reader), scoped: scoped (Scoped Reader) -> Result (Constant Read, Parser Diagnostic) =
+  if (((declaration ~ kind) != "Function") OR ((length of: arguments) != (length of: (declaration ~ parameters))) OR ((pure == false) AND ((length of: arguments) != 1)))
+  then (Err: (program issue: constructor only, locations: []))
+  else (match: (constructor payload tag: declaration) {
+    some: {tag | read constructor argument: arguments, declaration: declaration, tag: tag, remaining: remaining, with: reader},
+    none: {| if (pure)
+      then (read ordinary call: declaration, arguments: arguments, remaining: remaining, with: reader, scoped: scoped)
+      else (Err: (program issue: constructor only, locations: (declaration ~ origin)))}
+  });
+
+read constant call: selector (Text), arguments: arguments ([Compiler Expression]), program: program (Constant Program), remaining: remaining (Integer), with: reader (Constant Reader), scoped: scoped (Scoped Reader) -> Result (Constant Read, Parser Diagnostic) =
+  match: (find declaration: selector, in: program) {
+    none: {| Err: (program issue: constructor only, locations: [])},
+    some: {declaration | read known call: declaration, arguments: arguments, pure calls: (program ~ pureCalls), remaining: remaining, with: reader, scoped: scoped}
+  };
+
+# Delegate all existing closed data forms; the same reader and budget
+# flow through list/record/variant children and call arguments.
+read program node: expression (Compiler Expression), program: program (Constant Program), remaining: remaining (Integer), locals: locals (Constant Frame), scoped: scoped (Scoped Reader) -> Result (Constant Read, Parser Diagnostic) =
+  () >> {|
+    reader (Constant Reader) = {request (Constant Request) | read scoped: (request ~ expression), remaining: (request ~ remaining), locals: locals, with: scoped};
+    match: expression {
+      astName: {name | read constant name: name, program: program, remaining: remaining, locals: locals, with: scoped},
+      astCall: {node | read constant call: (node ~ selector), arguments: (node ~ arguments), program: program, remaining: remaining, with: reader, scoped: scoped},
+      astVariant: {node | if (program ~ pureCalls) then (evaluate constant node: expression, remaining: remaining, with: reader) else (Err: unsupported constant)},
+      astNumeric: {v | evaluate constant node: expression, remaining: remaining, with: reader},
+      astText: {v | evaluate constant node: expression, remaining: remaining, with: reader},
+      astBoolean: {v | evaluate constant node: expression, remaining: remaining, with: reader},
+      astSequence: {v | evaluate constant node: expression, remaining: remaining, with: reader},
+      astRecord: {v | evaluate constant node: expression, remaining: remaining, with: reader},
+      astVariantNullary: {v | evaluate constant node: expression, remaining: remaining, with: reader},
+      astFieldGet: {v | Err: unsupported constant}, astConditional: {v | Err: unsupported constant},
+      astBlock: {v | Err: unsupported constant}, astBinary: {v | Err: unsupported constant},
+      astApply: {v | Err: unsupported constant}, astApplyNullary: {v | Err: unsupported constant},
+      astSteps: {v | Err: unsupported constant}, astLocal: {v | Err: unsupported constant},
+      astFieldAccessor: {v | Err: unsupported constant}, astFieldSection: {v | Err: unsupported constant},
+      astOperatorSection: {v | Err: unsupported constant}, astSection: {v | Err: unsupported constant}, astPlaceholder: {| Err: unsupported constant},
+      astHostRef: {v | Err: unsupported constant}, astHostCall: {v | Err: unsupported constant}, astHostSection: {v | Err: unsupported constant},
+      astMatch: {v | Err: unsupported constant}, astValidate: {v | Err: unsupported constant},
+      astOptionalFieldGet: {v | Err: unsupported constant}, astValidateResult: {v | Err: unsupported constant}
+    }
+  };
+
+read program at depth: expression (Compiler Expression), program: program (Constant Program), remaining: remaining (Integer), locals: locals (Constant Frame), depth: depth (Number) -> Result (Constant Read, Parser Diagnostic) =
+  if ((remaining <= 0) OR (depth > 64))
+  then (Err: program limit)
+  else (() >> {|
+    scoped (Scoped Reader) = {request (Scoped Request) |
+      read program at depth: (request ~ expression), program: program, remaining: (request ~ remaining), locals: (request ~ locals), depth: (depth + 1)};
+    read program node: expression, program: program, remaining: (spend program step: remaining), locals: locals, scoped: scoped
+  });
+
+evaluate constant program: program (Constant Program), name: name (Text), budget: budget (Integer) -> Result (Constant Read, Parser Diagnostic) =
+  if ((budget < 0) OR (budget > 10000))
+  then (Err: program limit)
+  else (match: (program declarations issue: program) {
+    some: {issue | Err: issue},
+    none: {| read program at depth: (AstName: name), program: program, remaining: budget, locals: [], depth: 0}
+  });

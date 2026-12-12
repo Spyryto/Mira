@@ -1,0 +1,56 @@
+module Compiler / Type Declaration Header;
+
+interface
+# Common checked header and local body environment for alias, nominal
+# and sum declarations. No registration until the body succeeds.
+Type Declaration Header Read := {name: Text, parameters: [Text], origin: Compiler Token, context: Type Read Environment};
+read type declaration header: in: ;
+import Compiler / Declaration Classification { Type Declaration Parts; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type Scope { known type names: ; bind type parameters: in: ; };
+import Compiler / Type Header { read type header: known names: ; };
+import Compiler / Type Expression { type token at: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+type declaration issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+type declaration first: tokens ([Compiler Token]), fallback: fallback (Compiler Token), in: env (Type Read Environment) -> Compiler Token =
+  () >> {|
+    zero (Integer) = 0;
+    context = update: env, with: {tokens: tokens};
+    match: (type token at: zero, in: context) {some: {token | token}, none: {| fallback}}
+  };
+
+read type declaration header: parts (Type Declaration Parts), in: env (Type Read Environment) -> Result (Type Declaration Header Read, Parser Diagnostic) =
+  () >> {|
+    known = known type names: env;
+    origin = type declaration first: (parts ~ header), fallback: (parts ~ marker), in: env;
+    if (((length of: (parts ~ header)) == 0) OR ((length of: (parts ~ body)) == 0))
+    then (Err: {code: "invalid_token_stream", message: "Type declaration header requires classified nonempty sides", locations: []})
+    else (match: (read type header: (parts ~ header), known names: known) {
+      err: {issue | Err: issue},
+      ok: {header | (() >> {|
+        name = header ~ name;
+        reserved = any: ["Number", "Integer", "Text", "Boolean"], satisfies: {item | item == name};
+        duplicate = any: known, satisfies: {item | item == name};
+        if (reserved OR duplicate)
+        then (Err: (type declaration issue: (join text: ["Duplicate or reserved type ", name], with: ""), at: origin))
+        else (() >> {|
+          parameters = header ~ parameters;
+          scoped = bind type parameters: parameters, in: env;
+          fallback = type declaration first: (parts ~ body), fallback: (parts ~ marker), in: env;
+          context = update: scoped, with: {tokens: parts ~ body, fallback: fallback};
+          Ok: {name: name, parameters: parameters, origin: origin, context: context}
+        })
+      })}
+    })
+  };

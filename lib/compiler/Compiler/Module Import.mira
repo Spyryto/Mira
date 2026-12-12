@@ -1,0 +1,194 @@
+module Compiler / Module Import;
+
+interface
+# Syntax only. Both import and export use the same logical directive grammar.
+Module Import Read := {path: Text, names: [Imported Name], wildcard: Boolean, next: Integer};
+read module import: from: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Import Name { Imported Name; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Import Name { read import name: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Import Scan := {position: Integer, phase: Text, origin: [Compiler Token], segments: [[Compiler Token]],
+  part: [Compiler Token], path: Text, names: [Imported Name], wildcard: Boolean, issues: [Parser Diagnostic]};
+
+import index: index (Integer) -> Integer = index + 1;
+
+import symbol: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
+
+import keyword: token (Compiler Token) -> Boolean =
+  ((token ~ kind) == "Word") AND (((token ~ value) == "import") OR ((token ~ value) == "export"));
+
+invalid import stream (Parser Diagnostic) = {code: "invalid_token_stream", message: "Module import requires a directive and a valid token stream", locations: []};
+
+import issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+reject import: state (Import Scan), issue: issue (Parser Diagnostic) -> Import Scan =
+  update: state, with: {issues: [issue]};
+
+reject import: state (Import Scan), message: message (Text), at: token (Compiler Token) -> Import Scan =
+  reject import: state, issue: (import issue: message, at: token);
+
+first import token: tokens ([Compiler Token]) -> Option (Compiler Token) =
+  fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) |
+    match: acc {some: {existing | acc}, none: {| Some: token}}
+  }, from: None;
+
+reject import: state (Import Scan), message: message (Text), first of: tokens ([Compiler Token]), fallback: token (Compiler Token) -> Import Scan =
+  match: (first import token: tokens) {
+    some: {anchor | reject import: state, message: message, at: anchor},
+    none: {| reject import: state, message: message, at: token}
+  };
+
+# A logical path component is only discursive words, unlike the last
+# component in a short import, which can be a selector or alias.
+path words: words (Result ([Text], Parser Diagnostic)), token: token (Compiler Token) -> Result ([Text], Parser Diagnostic) =
+  match: words {
+    ok: {items | if (((token ~ kind) == "Word") AND ((token ~ value) != "_"))
+      then (Ok: (append: (token ~ value), to: items))
+      else (Err: (import issue: "Expected discursive module path segment", at: token))},
+    err: {issue | Err: issue}
+  };
+
+read import segment: tokens ([Compiler Token]) -> Result (Text, Parser Diagnostic) =
+  () >> {|
+    initial (Result ([Text], Parser Diagnostic)) = Ok: [];
+    words = fold: tokens, with: {acc (Result ([Text], Parser Diagnostic)), token (Compiler Token) | path words: acc, token: token}, from: initial;
+    match: words {
+      ok: {items | Ok: (join text: items, with: " ")},
+      err: {issue | Err: issue}
+    }
+  };
+
+read import segments: segments ([[Compiler Token]]) -> Result (Text, Parser Diagnostic) =
+  () >> {|
+    initial (Result ([Text], Parser Diagnostic)) = Ok: [];
+    names = fold: segments, with: {acc (Result ([Text], Parser Diagnostic)), tokens ([Compiler Token]) |
+      match: acc {
+        ok: {items | match: (read import segment: tokens) {
+          ok: {name | Ok: (append: name, to: items)},
+          err: {issue | Err: issue}
+        }},
+        err: {issue | Err: issue}
+      }
+    }, from: initial;
+    match: names {
+      ok: {items | Ok: (join text: items, with: " / ")},
+      err: {issue | Err: issue}
+    }
+  };
+
+finish import terminator: state (Import Scan), token: token (Compiler Token) -> Import Scan =
+  if (import symbol: token, value: ";")
+  then (update: state, with: {phase: "done"})
+  else (reject import: state, message: "Expected ; after import", at: token);
+
+finish short import: state (Import Scan), token: token (Compiler Token) -> Import Scan =
+  if ((length of: (state ~ segments)) == 0)
+  then (reject import: state, message: "Expected selective import group or module / symbol", first of: (state ~ origin), fallback: token)
+  else (match: (read import name: (state ~ part)) {
+    ok: {name | match: (read import segments: (state ~ segments)) {
+      ok: {path | finish import terminator: (update: state, with: {path: path, names: [name]}), token: token},
+      err: {issue | reject import: state, issue: issue}
+    }},
+    err: {issue | reject import: state, issue: issue}
+  });
+
+finish import path: state (Import Scan), token: token (Compiler Token) -> Import Scan =
+  if ((length of: (state ~ part)) == 0)
+  then (reject import: state, message: "Expected module path", at: token)
+  else (if (import symbol: token, value: "{")
+    then (match: (read import segments: (append: (state ~ part), to: (state ~ segments))) {
+      ok: {path | update: state, with: {path: path, part: [], phase: "group first"}},
+      err: {issue | reject import: state, issue: issue}
+    })
+    else (finish short import: state, token: token));
+
+scan import path: state (Import Scan), token: token (Compiler Token) -> Import Scan =
+  if (((token ~ kind) == "End") OR ((import symbol: token, value: "{") OR (import symbol: token, value: ";")))
+  then (finish import path: state, token: token)
+  else (if (import symbol: token, value: "/")
+    then (if ((length of: (state ~ part)) == 0)
+      then (reject import: state, message: "Empty module path segment", at: token)
+      else (update: state, with: {segments: (append: (state ~ part), to: (state ~ segments)), part: []}))
+    else (update: state, with: {part: (append: token, to: (state ~ part))}));
+
+close import group: state (Import Scan), token: token (Compiler Token) -> Import Scan =
+  if (((state ~ wildcard) == false) AND ((length of: (state ~ names)) == 0))
+  then (reject import: state, message: "Empty import group", first of: (state ~ origin), fallback: token)
+  else (update: state, with: {phase: "terminator"});
+
+close wildcard group: state (Import Scan), token: token (Compiler Token) -> Import Scan =
+  if (import symbol: token, value: "}")
+  then (close import group: state, token: token)
+  else (reject import: state, message: "Expected } after imports", at: token);
+
+scan import group: state (Import Scan), token: token (Compiler Token) -> Import Scan =
+  if (import symbol: token, value: ";")
+  then (if ((length of: (state ~ part)) == 0)
+    then (reject import: state, message: "Expected imported symbol followed by ;", at: token)
+    else (match: (read import name: (state ~ part)) {
+      ok: {name | update: state, with: {names: (append: name, to: (state ~ names)), part: [], phase: "group item"}},
+      err: {issue | reject import: state, issue: issue}
+    }))
+  else (if (((token ~ kind) == "End") OR (import symbol: token, value: "}"))
+    then (if ((length of: (state ~ part)) > 0)
+      then (reject import: state, message: "Expected imported symbol followed by ;", first of: (state ~ part), fallback: token)
+      else (close wildcard group: state, token: token))
+    else (update: state, with: {part: (append: token, to: (state ~ part)), phase: "group item"}));
+
+advance import phase: state (Import Scan), token: token (Compiler Token) -> Import Scan =
+  if ((state ~ phase) == "path")
+  then (scan import path: state, token: token)
+  else (if ((state ~ phase) == "group first")
+    then (if (import symbol: token, value: "*")
+      then (update: state, with: {wildcard: true, phase: "wildcard optional"})
+      else (scan import group: state, token: token))
+    else (if ((state ~ phase) == "group item")
+      then (scan import group: state, token: token)
+      else (if ((state ~ phase) == "wildcard optional")
+        then (if (import symbol: token, value: ";")
+          then (update: state, with: {phase: "wildcard close"})
+          else (close wildcard group: state, token: token))
+        else (if ((state ~ phase) == "wildcard close")
+          then (close wildcard group: state, token: token)
+          else (finish import terminator: state, token: token)))));
+
+advance import: state (Import Scan), token: token (Compiler Token), from: start (Integer) -> Import Scan =
+  if (((state ~ phase) == "done") OR ((length of: (state ~ issues)) > 0))
+  then state
+  else (() >> {|
+    position = state ~ position;
+    advanced = if (position < start)
+      then state
+      else (if (position == start)
+        then (if (import keyword: token)
+          then (update: state, with: {origin: [token], phase: "path"})
+          else (reject import: state, issue: invalid import stream))
+        else (advance import phase: state, token: token));
+    update: advanced, with: {position: (import index: position)}
+  });
+
+finish import: state (Import Scan) -> Result (Module Import Read, Parser Diagnostic) =
+  if ((state ~ phase) == "done")
+  then (Ok: {path: state ~ path, names: state ~ names, wildcard: state ~ wildcard, next: state ~ position})
+  else (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: invalid import stream));
+
+read module import: tokens ([Compiler Token]), from: start (Integer) -> Result (Module Import Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start < (length of: tokens)))
+  then (() >> {|
+    zero (Integer) = 0;
+    initial (Import Scan) = {position: zero, phase: "start", origin: [], segments: [], part: [], path: "", names: [], wildcard: false, issues: []};
+    state = fold: tokens, with: {acc (Import Scan), token (Compiler Token) | advance import: acc, token: token, from: start}, from: initial;
+    finish import: state
+  })
+  else (Err: invalid import stream);

@@ -1,0 +1,142 @@
+module Compiler / Contract Implementation;
+
+interface
+# A single independent contract/provider, no unresolved import directives.
+# The public snapshot remains intact; internal annotations can use the
+# concrete local representation. No expression inference is performed.
+Contract Implementation Options := {owner: Text, tokens: [Compiler Token], keyPrefix: Text};
+Contract Implementation Read := {body: Local Body Exports, registry: Type Registry, publicEnvironment: Public Environment Read};
+read contract implementation: with: ;
+import Compiler / Public Type Environment { Public Environment Read; };
+import Compiler / Body Exports { Local Body Exports; };
+import Compiler / Type Registry { Type Registry; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type Registry { Opaque Reservation; define opaque type: as: owner: in: at: ; finish opaque types: in: ; register private type: in: at: ; registry public context: ; };
+import Compiler / Type Name { Type Name Entry; find declared type: in: ; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Identity { Type Identity Entry; type declaration identity: in: ; };
+import Compiler / Compilation Unit { Compilation Unit Read; Unit Definition; read compilation unit: with: ; };
+import Compiler / Public Signature { Public Signature Read; read public signature: ; };
+import Compiler / Body Exports { apply body export signatures: to: path: ; };
+import Compiler / Type Visibility { require public type: in: at: ; };
+import Compiler / Type { Compiler Type; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+contract implementation issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+reserved local type: name (Text), in: reservations ([Opaque Reservation]) -> Boolean =
+  any: reservations, satisfies: {item (Opaque Reservation) | (item ~ localName) == name};
+
+contract has local value: name (Text), in: unit (Compilation Unit Read) -> Boolean =
+  any: (unit ~ definitions), satisfies: {definition (Unit Definition) |
+    match: (definition ~ header) {none: {| false}, some: {header | (header ~ name) == name}}};
+
+complete contract reservation: item (Opaque Reservation), unit: unit (Compilation Unit Read), owner: owner (Text), registry: registry (Type Registry) -> Result (Type Registry, Parser Diagnostic) =
+  () >> {|
+    name = item ~ localName;
+    origin = item ~ origin;
+    if (contract has local value: name, in: unit)
+    then (Err: (contract implementation issue: (join text: ["Ambiguous value or type export ", name], with: ""), at: origin))
+    else (match: (find declared type: name, in: (unit ~ context ~ types)) {
+      none: {| Err: (contract implementation issue: (join text: ["Missing opaque type implementation ", name], with: ""), at: origin)},
+      some: {type | define opaque type: (item ~ entry ~ name), as: type, owner: owner, in: registry, at: origin}
+    })
+  };
+
+complete contract registry: public (Public Environment Read), unit: unit (Compilation Unit Read), owner: owner (Text) -> Result (Type Registry, Parser Diagnostic) =
+  () >> {|
+    completed = fold: (public ~ reservations), with: {acc (Result (Type Registry, Parser Diagnostic)), item (Opaque Reservation) |
+      match: acc {err: {issue | Err: issue}, ok: {registry | complete contract reservation: item, unit: unit, owner: owner, registry: registry}}
+    }, from: (Ok: (public ~ registry));
+    match: completed {
+      err: {issue | Err: issue},
+      ok: {registry | match: (finish opaque types: owner, in: registry) {
+        err: {issue | Err: issue},
+        ok: {finished | fold: (unit ~ context ~ types), with: {acc (Result (Type Registry, Parser Diagnostic)), entry (Type Name Entry) |
+          match: acc {
+            err: {issue | Err: issue},
+            ok: {current | if (any: (public ~ unit ~ context ~ types), satisfies: {known (Type Name Entry) | (known ~ name) == (entry ~ name)})
+              then acc
+              else (register private type: (type declaration identity: (entry ~ name), in: {modulePath: (Some: owner), overrides: []}), in: current, at: (unit ~ context ~ fallback))}
+          }
+        }, from: (Ok: finished)}
+      }}
+    }
+  };
+
+# Re-read the original signatures with only public names. Replace the
+# locally reserved bindings by their completed representation as the
+# bootstrap does; aliases and nested forward references remain finite.
+contract signature environment: public (Public Environment Read), unit: unit (Compilation Unit Read) -> Type Read Environment =
+  () >> {|
+    env = public ~ unit ~ context;
+    types = collect: (env ~ types), with: {entry (Type Name Entry) |
+      if (reserved local type: (entry ~ name), in: (public ~ reservations))
+      then (match: (find declared type: (entry ~ name), in: (unit ~ context ~ types)) {
+        some: {type | update: entry, with: {type: type}},
+        none: {| entry}
+      })
+      else entry};
+    update: env, with: {types: types}
+  };
+
+read implementation signatures: public (Public Environment Read), unit: unit (Compilation Unit Read), registry: registry (Type Registry) -> Result ([Public Signature Read], Parser Diagnostic) =
+  () >> {|
+    env = contract signature environment: public, unit: unit;
+    visibility = registry public context: registry;
+    fold: (public ~ signatureTokens), with: {acc (Result ([Public Signature Read], Parser Diagnostic)), tokens ([Compiler Token]) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {signatures | match: (read public signature: (update: env, with: {tokens: tokens})) {
+          err: {issue | Err: issue},
+          ok: {signature | () >> {|
+            checked = fold: (append: (signature ~ result), to: (signature ~ parameters)), with: {current (Result (Boolean, Parser Diagnostic)), type (Compiler Type) |
+              match: current {err: {issue | current}, ok: {valid | require public type: type, in: visibility, at: (signature ~ origin)}}
+            }, from: (Ok: true);
+            match: checked {err: {issue | Err: issue}, ok: {valid | Ok: (append: signature, to: signatures)}}
+          }}
+        }}
+      }
+    }, from: (Ok: [])
+  };
+
+finish contract implementation: public (Public Environment Read), unit: unit (Compilation Unit Read), owner: owner (Text) -> Result (Contract Implementation Read, Parser Diagnostic) =
+  match: (complete contract registry: public, unit: unit, owner: owner) {
+    err: {issue | Err: issue},
+    ok: {registry | match: (read implementation signatures: public, unit: unit, registry: registry) {
+      err: {issue | Err: issue},
+      ok: {signatures | match: (apply body export signatures: signatures, to: {unit: unit, exports: []}, path: owner) {
+        err: {issue | Err: issue},
+        ok: {body | Ok: {body: body, registry: registry, publicEnvironment: public}}
+      }}
+    }}
+  };
+
+read contract implementation: public (Public Environment Read), with: options (Contract Implementation Options) -> Result (Contract Implementation Read, Parser Diagnostic) =
+  () >> {|
+    env = public ~ unit ~ context;
+    owner = options ~ owner;
+    # A public sum's synthesized constructors require separate catalog
+    # handling. Do not silently drop them in this first vertical slice.
+    if ((length of: (public ~ unit ~ definitions)) > 0)
+    then (Err: (contract implementation issue: "Public contract constructors require export collection", at: (env ~ fallback)))
+    else (if (any: (public ~ reservations), satisfies: {item (Opaque Reservation) | (item ~ entry ~ owner) != owner})
+      then (Err: (contract implementation issue: "Contract representation owner mismatch", at: (env ~ fallback)))
+      else (() >> {|
+        types = select: (env ~ types), with: {entry (Type Name Entry) | (reserved local type: (entry ~ name), in: (public ~ reservations)) == false};
+        overrides = collect: (public ~ reservations), with: {item (Opaque Reservation) | {name: item ~ localName, identity: item ~ entry ~ name}};
+        context = update: env, with: {types: types, tokens: options ~ tokens};
+        match: (read compilation unit: context, with: {identity: {modulePath: (Some: owner), overrides: overrides}, keyPrefix: options ~ keyPrefix, grammar: None}) {
+          err: {issue | Err: issue},
+          ok: {unit | finish contract implementation: public, unit: unit, owner: owner}
+        }
+      }))
+  };

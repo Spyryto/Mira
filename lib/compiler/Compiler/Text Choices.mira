@@ -1,0 +1,154 @@
+module Compiler / Text Choices;
+
+interface
+# Canonical finite choices in bootstrap JS (UTF-16 code unit) order.
+# Inputs are valid scalar Text, not malformed host strings.
+canonical text choices: ;
+intersect text choices: and: ;
+union text choices: and: ;
+text choices imply: required: ;
+equal text choices: and: ;
+text choices proof: required: ;
+text representation: ;
+text choices of: ;
+grammar representation: ;
+import Compiler / Type { Compiler Type; };
+import Compiler / Numeric Interval { Numeric Proof; };
+import Data / Outcome { Option; };
+
+implementation
+import Compiler / Numeric Interval { RangeProven; RangeViolated; RangeUnknown; };
+import Compiler / Grammar Machine { grammar machine of: ; };
+import Data / Outcome { Some: ; None; };
+import Services / Text { characters of: ; utf8 bytes: ; };
+
+# A native comparison of single Unicode scalars, using the sign only.
+# UTF-8 byte order agrees with Unicode scalar order for valid Text.
+native scalar order: left (Text), and: right (Text) -> Number = extern {
+  JS expression: """left.codePointAt(0) - right.codePointAt(0)""",
+  PHP expression: """strcmp($left, $right)"""
+};
+
+# UTF-16 surrogate pairs sort before BMP U+E000..U+FFFF.
+# U+E000 (private-use start) is the literal below.
+late bmp: character (Text) -> Boolean =
+  ((utf8 bytes: character) < 4) AND ((native scalar order: character, and: "") >= 0);
+
+scalar order: left (Text), and: right (Text) -> Number =
+  if (((utf8 bytes: left) == 4) AND (late bmp: right))
+  then (0 - 1)
+  else (if (((utf8 bytes: right) == 4) AND (late bmp: left))
+    then 1
+    else (native scalar order: left, and: right));
+
+Text Position := {position: Integer, found: Option (Text)};
+Text Order Scan := {position: Integer, order: Number};
+
+next text position: position (Integer) -> Integer = position + 1;
+
+character at choice index: position (Integer), in: items ([Text]) -> Option (Text) =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Text Position) = {position: zero, found: None};
+    state = fold: items, with: {acc (Text Position), character (Text) |
+      if ((acc ~ position) == position)
+      then (update: acc, with: {position: (next text position: (acc ~ position)), found: (Some: character)})
+      else (update: acc, with: {position: (next text position: (acc ~ position))})
+    }, from: initial;
+    state ~ found
+  };
+
+compare choice text: left (Text), and: right (Text) -> Number =
+  () >> {|
+    right characters = characters of: right;
+    zero (Integer) = 0;
+    initial (Text Order Scan) = {position: zero, order: 0};
+    state = fold: (characters of: left), with: {acc (Text Order Scan), character (Text) |
+      if ((acc ~ order) != 0)
+      then acc
+      else (match: (character at choice index: (acc ~ position), in: right characters) {
+        none: {| update: acc, with: {order: 1}},
+        some: {other | {position: (next text position: (acc ~ position)), order: (scalar order: character, and: other)}}
+      })
+    }, from: initial;
+    if ((state ~ order) != 0)
+    then (state ~ order)
+    else (if ((state ~ position) < (length of: right characters)) then (0 - 1) else 0)
+  };
+
+Choice Insert := {items: [Text], inserted: Boolean};
+
+insert text choice: value (Text), into: items ([Text]) -> [Text] =
+  () >> {|
+    initial (Choice Insert) = {items: [], inserted: false};
+    state = fold: items, with: {acc (Choice Insert), item (Text) |
+      if (acc ~ inserted)
+      then (update: acc, with: {items: (append: item, to: (acc ~ items))})
+      else (if (value == item)
+        then {items: (append: item, to: (acc ~ items)), inserted: true}
+        else (if ((compare choice text: value, and: item) < 0)
+          then {items: (append: item, to: (append: value, to: (acc ~ items))), inserted: true}
+          else (update: acc, with: {items: (append: item, to: (acc ~ items))})))
+    }, from: initial;
+    if (state ~ inserted) then (state ~ items) else (append: value, to: (state ~ items))
+  };
+
+canonical text choices: items ([Text]) -> [Text] =
+  fold: items, with: {acc ([Text]), item (Text) | insert text choice: item, into: acc}, from: [];
+
+text choice member: value (Text), in: items ([Text]) -> Boolean =
+  any: items, satisfies: {item | item == value};
+
+intersect text choices: left ([Text]), and: right ([Text]) -> [Text] =
+  canonical text choices: (select: left, with: {item | text choice member: item, in: right});
+
+union text choices: left ([Text]), and: right ([Text]) -> [Text] =
+  fold: right, with: {acc ([Text]), item (Text) | insert text choice: item, into: acc}, from: (canonical text choices: left);
+
+text choices imply: left ([Text]), required: right ([Text]) -> Boolean =
+  all: left, satisfy: {item | text choice member: item, in: right};
+
+equal text choices: left ([Text]), and: right ([Text]) -> Boolean =
+  (text choices imply: left, required: right) AND (text choices imply: right, required: left);
+
+text choices proof: left ([Text]), required: right ([Text]) -> Numeric Proof =
+  if (text choices imply: left, required: right)
+  then RangeProven
+  else (if ((length of: (intersect text choices: left, and: right)) == 0)
+    then RangeViolated else RangeUnknown);
+
+text representation: root (Compiler Type) -> Boolean =
+  match: root {
+    ctText: {| true},
+    ctGrammarRefined: {node | true},
+    ctNamed: {node | text representation: (node ~ base)},
+    ctTextRefined: {node | text representation: (node ~ base)},
+    ctNumber: {| false}, ctInteger: {| false}, ctBoolean: {| false},
+    ctVariable: {id | false}, ctOpaque: {node | false}, ctParametricNamed: {node | false},
+    ctSum: {node | false}, ctSumReference: {node | false}, ctRefined: {node | false},
+    ctStructural: {node | false}, ctList: {node | false}, ctListRefined: {node | false},
+    ctFunction: {node | false}, ctClosedRecord: {node | false},
+    ctOpenRecord: {node | false}, ctOptionalRecord: {node | false}
+  };
+
+text choices of: root (Compiler Type) -> Option ([Text]) =
+  match: root {
+    ctNamed: {node | text choices of: (node ~ base)},
+    ctTextRefined: {node | match: (text choices of: (node ~ base)) {
+      none: {| Some: (canonical text choices: (node ~ choices))},
+      some: {parent | Some: (intersect text choices: parent, and: (node ~ choices))}
+    }},
+    ctNumber: {| None}, ctInteger: {| None}, ctText: {| None}, ctBoolean: {| None},
+    ctVariable: {id | None}, ctOpaque: {node | None}, ctParametricNamed: {node | None},
+    ctSum: {node | None}, ctSumReference: {node | None}, ctRefined: {node | None},
+    ctGrammarRefined: {node | None}, ctStructural: {node | None},
+    ctList: {node | None}, ctListRefined: {node | None}, ctFunction: {node | None},
+    ctClosedRecord: {node | None}, ctOpenRecord: {node | None}, ctOptionalRecord: {node | None}
+  };
+
+# Reuse the canonical extraction from nominal wrappers.
+grammar representation: root (Compiler Type) -> Boolean =
+  match: (grammar machine of: root) {
+    none: {| false},
+    some: {machine | true}
+  };

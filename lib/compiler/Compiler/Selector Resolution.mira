@@ -1,0 +1,177 @@
+module Compiler / Selector Resolution;
+
+interface
+# Candidates are already collected, validated local selector spellings.
+Selector Candidate := {selector: Text, labels: [Text]};
+Selector Argument Slice := {tokens: [Compiler Token], start: Integer};
+Selector Match := {selector: Text, arguments: [Selector Argument Slice], next: Integer, labels: [Compiler Token]};
+match selector candidate: from: in: ;
+resolve selector: from: in: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Name Resolution { match name words: from: in: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+Selector Argument := {tokens: [Compiler Token], start: Integer, next: Integer};
+Selector Slice := {position: Integer, tokens: [Compiler Token]};
+Label Cursor := {position: Integer, found: Option (Text)};
+Selector Progress := {position: Integer, next: Integer, arguments: [Selector Argument Slice], labels: [Compiler Token]};
+
+selector slice: env (Type Read Environment), from: start (Integer), until: limit (Integer) -> [Compiler Token] =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: (env ~ tokens), with: {acc (Selector Slice), token (Compiler Token) |
+      position = acc ~ position;
+      next = type index: position;
+      if ((position >= start) AND (position < limit))
+      then {position: next, tokens: (append: token, to: (acc ~ tokens))}
+      else (update: acc, with: {position: next})
+    }, from: {position: zero, tokens: []};
+    state ~ tokens
+  };
+
+selector label at: index (Integer), in: labels ([Text]) -> Option (Text) =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: labels, with: {acc (Label Cursor), label (Text) |
+      if ((acc ~ position) == index)
+      then {position: (type index: (acc ~ position)), found: (Some: label)}
+      else (update: acc, with: {position: (type index: (acc ~ position))})
+    }, from: {position: zero, found: None};
+    state ~ found
+  };
+
+# Count only the matching delimiter kind, as the bootstrap does.
+selector closing: opening (Text) -> Text =
+  if (opening == "(") then ")" else (if (opening == "{") then "}" else "]");
+
+find argument close: opening (Text), depth: depth (Number), from: start (Integer), in: env (Type Read Environment) -> Option (Integer) =
+  match: (type token at: start, in: env) {
+    none: {| None},
+    some: {token | if ((token ~ kind) == "End")
+      then None
+      else (() >> {|
+        next depth = if ((token ~ kind) != "Symbol") then depth
+          else (if ((token ~ value) == opening) then depth + 1
+            else (if ((token ~ value) == (selector closing: opening)) then depth - 1 else depth));
+        if (next depth == 0) then (Some: start)
+        else (find argument close: opening, depth: next depth, from: (type index: start), in: env)
+      })}
+  };
+
+delimited argument: opening (Text), from: start (Integer), in: env (Type Read Environment) -> Option (Selector Argument) =
+  match: (find argument close: opening, depth: 1, from: (type index: start), in: env) {
+    none: {| None},
+    some: {closing | (() >> {|
+      grouping = opening == "(";
+      begin = if (grouping) then (type index: start) else start;
+      next = type index: closing;
+      limit = if (grouping) then closing else next;
+      if (begin == limit) then None
+      else (Some: {tokens: (selector slice: env, from: begin, until: limit), start: begin, next: next})
+    })}
+  };
+
+next label boundary: label (Option (Text)), at: index (Integer), in: env (Type Read Environment) -> Boolean =
+  match: label {
+    none: {| false},
+    some: {name | match: (match name words: name, from: index, in: env) {
+      none: {| false},
+      some: {next | type symbol at: next, value: ":", in: env}
+    }}
+  };
+
+word argument end: env (Type Read Environment), from: start (Integer), begin: begin (Integer), label: label (Option (Text)) -> Integer =
+  match: (type token at: start, in: env) {
+    none: {| start},
+    some: {token | if (((token ~ kind) != "Word") OR ((start > begin) AND (next label boundary: label, at: start, in: env)))
+      then start
+      else (word argument end: env, from: (type index: start), begin: begin, label: label)}
+  };
+
+selector argument: env (Type Read Environment), from: start (Integer), punctuated: punctuated (Boolean), label: label (Option (Text)) -> Option (Selector Argument) =
+  match: (type token at: start, in: env) {
+    none: {| None},
+    some: {token | if (((token ~ kind) == "Symbol") AND (any: ["(", "{", "["], satisfies: {item | item == (token ~ value)}))
+      then (delimited argument: (token ~ value), from: start, in: env)
+      else (if (((token ~ kind) == "Number") OR ((token ~ kind) == "Text"))
+        then (Some: {tokens: [token], start: start, next: (type index: start)})
+        else (if (punctuated AND ((token ~ kind) == "Word"))
+          then (() >> {|
+            next = word argument end: env, from: start, begin: start, label: label;
+            Some: {tokens: (selector slice: env, from: start, until: next), start: start, next: next}
+          })
+          else None))}
+  };
+
+match selector label: label (Text), state: state (Selector Progress), candidate: candidate (Selector Candidate), in: env (Type Read Environment) -> Option (Selector Progress) =
+  match: (match name words: label, from: (state ~ next), in: env) {
+    none: {| None},
+    some: {label end | (() >> {|
+      punctuated = type symbol at: label end, value: ":", in: env;
+      begin = if (punctuated) then (type index: label end) else label end;
+      next position = type index: (state ~ position);
+      next label = selector label at: next position, in: (candidate ~ labels);
+      match: (selector argument: env, from: begin, punctuated: punctuated, label: next label) {
+        none: {| None},
+        some: {argument | (() >> {|
+          labels = fold: (selector slice: env, from: (state ~ next), until: begin),
+            with: {acc ([Compiler Token]), item (Compiler Token) | append: item, to: acc}, from: (state ~ labels);
+          next = if ((next position < (length of: (candidate ~ labels))) AND (type symbol at: (argument ~ next), value: ",", in: env))
+            then (type index: (argument ~ next)) else (argument ~ next);
+          Some: {position: next position, next: next, arguments: (append: {tokens: argument ~ tokens, start: argument ~ start}, to: (state ~ arguments)), labels: labels}
+        })}
+      }
+    })}
+  };
+
+match selector candidate: candidate (Selector Candidate), from: start (Integer), in: env (Type Read Environment) -> Option (Selector Match) =
+  if ((start < 0) OR ((length of: (candidate ~ labels)) == 0)) then None
+  else (() >> {|
+    zero (Integer) = 0;
+    initial (Selector Progress) = {position: zero, next: start, arguments: [], labels: []};
+    state = fold: (candidate ~ labels), with: {acc (Option (Selector Progress)), label (Text) |
+      match: acc {none: {| None}, some: {progress | match selector label: label, state: progress, candidate: candidate, in: env}}
+    }, from: (Some: initial);
+    match: state {
+      none: {| None},
+      some: {progress | Some: {selector: candidate ~ selector, arguments: progress ~ arguments, next: progress ~ next, labels: progress ~ labels}}
+    }
+  });
+
+# Keep only the first two maximal matches, in candidate order.
+# A later longer candidate clears any earlier ambiguity.
+Selector Choice := {first: Option (Selector Match), second: Option (Selector Match)};
+
+prefer selector: candidate (Selector Candidate), current: current (Selector Choice), from: start (Integer), in: env (Type Read Environment) -> Selector Choice =
+  match: (match selector candidate: candidate, from: start, in: env) {
+    none: {| current},
+    some: {found | match: (current ~ first) {
+      none: {| {first: (Some: found), second: None}},
+      some: {previous | if ((found ~ next) > (previous ~ next))
+        then {first: (Some: found), second: None}
+        else (if ((found ~ next) == (previous ~ next))
+          then (match: (current ~ second) {none: {| update: current, with: {second: (Some: found)}}, some: {other | current}})
+          else current)}
+    }}
+  };
+
+resolve selector: candidates ([Selector Candidate]), from: start (Integer), in: env (Type Read Environment) -> Result (Option (Selector Match), Parser Diagnostic) =
+  if ((start < 0) OR (start >= (length of: (env ~ tokens))))
+  then (Err: {code: "invalid_token_stream", message: "Selector resolution requires a valid start index", locations: []})
+  else (() >> {|
+    choice = fold: candidates, with: {acc (Selector Choice), candidate (Selector Candidate) | prefer selector: candidate, current: acc, from: start, in: env}, from: {first: None, second: None};
+    match: (choice ~ first) {
+      none: {| Ok: None},
+      some: {first | match: (choice ~ second) {
+        none: {| Ok: (Some: first)},
+        some: {second | Err: (type expression issue: (join text: ["Ambiguous selector call: ", first ~ selector, " or ", second ~ selector], with: ""), at: start, in: env)}
+      }}
+    }
+  });

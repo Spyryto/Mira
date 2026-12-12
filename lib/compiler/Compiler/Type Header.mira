@@ -1,0 +1,183 @@
+module Compiler / Type Header;
+
+interface
+# A declaration header without ::, := or the function selector.
+# known names is the caller's lexical type/alias environment.
+Type Header Read := {name: Text, parameters: [Text]};
+read type header: known names: ;
+# Shared delimiter scan for declaration and annotated-name headers.
+Header Scan := {nameTokens: [Compiler Token], opening: Option (Compiler Token), arguments: [Compiler Token], last: Option (Compiler Token), depth: Number};
+scan header tokens: ;
+read header words: ;
+# Split a nonempty tuple body; opening anchors the empty-body error.
+split parameter parts: opening: ;
+# Same nonempty top-level comma split for ordinary selector headers.
+split selector parts: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Parameter Scan := {parts: [[Compiler Token]], part: [Compiler Token], depth: Number, separator: Option (Compiler Token), issues: [Parser Diagnostic]};
+
+header issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+empty identifier (Parser Diagnostic) = {code: "source_error", message: "Expected an identifier", locations: []};
+
+header symbol: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
+
+header depth: depth (Number), token: token (Compiler Token) -> Number =
+  if (((token ~ kind) == "Symbol") AND (any: ["(", "[", "{"], satisfies: {value | value == (token ~ value)}))
+  then depth + 1
+  else (if (((token ~ kind) == "Symbol") AND (any: [")", "]", "}"], satisfies: {value | value == (token ~ value)}))
+    then depth - 1 else depth);
+
+first header token: tokens ([Compiler Token]) -> Option (Compiler Token) =
+  fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) |
+    match: acc {some: {existing | acc}, none: {| Some: token}}
+  }, from: None;
+
+read header words: tokens ([Compiler Token]) -> Result (Text, Parser Diagnostic) =
+  if ((length of: tokens) == 0)
+  then (Err: empty identifier)
+  else (() >> {|
+    initial (Result ([Text], Parser Diagnostic)) = Ok: [];
+    words = fold: tokens, with: {acc (Result ([Text], Parser Diagnostic)), token (Compiler Token) |
+      match: acc {
+        ok: {items | if ((token ~ kind) == "Word")
+          then (Ok: (append: (token ~ value), to: items))
+          else (Err: (header issue: "Expected an identifier word", at: token))},
+        err: {issue | Err: issue}
+      }
+    }, from: initial;
+    match: words {
+      ok: {items | Ok: (join text: items, with: " ")},
+      err: {issue | Err: issue}
+    }
+  });
+
+# Hold back the final token of the parenthesized suffix. This avoids
+# inventing a closing delimiter or losing its original coordinates.
+scan type header: state (Header Scan), token: token (Compiler Token) -> Header Scan =
+  match: (state ~ opening) {
+    none: {| if (((state ~ depth) == 0) AND (header symbol: token, value: "("))
+      then (update: state, with: {opening: (Some: token)})
+      else (update: state, with: {nameTokens: (append: token, to: (state ~ nameTokens)), depth: (header depth: (state ~ depth), token: token)})},
+    some: {opening | match: (state ~ last) {
+      none: {| update: state, with: {last: (Some: token)}},
+      some: {previous | update: state, with: {arguments: (append: previous, to: (state ~ arguments)), last: (Some: token)}}
+    }}
+  };
+
+scan parameter part: state (Parameter Scan), token: token (Compiler Token) -> Parameter Scan =
+  if ((length of: (state ~ issues)) > 0)
+  then state
+  else (() >> {|
+    depth = header depth: (state ~ depth), token: token;
+    if ((depth == 0) AND (header symbol: token, value: ","))
+    then (if ((length of: (state ~ part)) == 0)
+      then (update: state, with: {issues: [(header issue: "Empty selector segment", at: token)]})
+      else (update: state, with: {parts: (append: (state ~ part), to: (state ~ parts)), part: [], separator: (Some: token), depth: depth}))
+    else (update: state, with: {part: (append: token, to: (state ~ part)), depth: depth})
+  });
+
+split parameter parts: tokens ([Compiler Token]), opening: opening (Compiler Token) -> Result ([[Compiler Token]], Parser Diagnostic) =
+  if ((length of: tokens) == 0)
+  then (Err: (header issue: "Expected type parameter", at: opening))
+  else (split selector parts: tokens);
+
+split selector parts: tokens ([Compiler Token]) -> Result ([[Compiler Token]], Parser Diagnostic) =
+  if ((length of: tokens) == 0)
+  then (Err: empty identifier)
+  else (() >> {|
+    depth (Number) = 0;
+    initial (Parameter Scan) = {parts: [], part: [], depth: depth, separator: None, issues: []};
+    state = fold: tokens, with: {acc (Parameter Scan), token (Compiler Token) | scan parameter part: acc, token: token}, from: initial;
+    if ((length of: (state ~ issues)) > 0)
+    then (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: empty identifier))
+    else (if ((length of: (state ~ part)) == 0)
+      then (match: (state ~ separator) {
+        some: {token | Err: (header issue: "Empty final selector segment", at: token)},
+        none: {| Err: empty identifier}
+      })
+      else (Ok: (append: (state ~ part), to: (state ~ parts))))
+  });
+
+parameter issue: name (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  header issue: (join text: ["Invalid or duplicate type parameter ", name], with: ""), at: token;
+
+validate header parameter: name (Text), tokens: tokens ([Compiler Token]), type name: owner (Text), known names: known ([Text]), previous: previous ([Text]) -> Result (Text, Parser Diagnostic) =
+  () >> {|
+    where words = select: tokens, with: {token | (token ~ value) == "where"};
+    match: (first header token: where words) {
+      some: {token | Err: (parameter issue: name, at: token)},
+      none: {| (() >> {|
+        reserved = any: ["_", "Number", "Integer", "Text", "Boolean"], satisfies: {value | value == name};
+        already known = any: known, satisfies: {value | value == name};
+        repeated = any: previous, satisfies: {value | value == name};
+        if (reserved OR already known OR repeated OR (name == owner))
+        then (match: (first header token: tokens) {
+          some: {token | Err: (parameter issue: name, at: token)},
+          none: {| Err: empty identifier}
+        })
+        else (Ok: name)
+      })}
+    }
+  };
+
+read header parameters: parts ([[Compiler Token]]), type name: owner (Text), known names: known ([Text]) -> Result ([Text], Parser Diagnostic) =
+  () >> {|
+    initial (Result ([Text], Parser Diagnostic)) = Ok: [];
+    fold: parts, with: {acc (Result ([Text], Parser Diagnostic)), part ([Compiler Token]) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {previous | match: (read header words: part) {
+          err: {issue | Err: issue},
+          ok: {name | match: (validate header parameter: name, tokens: part, type name: owner, known names: known, previous: previous) {
+            err: {issue | Err: issue},
+            ok: {parameter | Ok: (append: parameter, to: previous)}
+          }}
+        }}
+      }
+    }, from: initial
+  };
+
+finish generic header: name (Text), state: state (Header Scan), opening: opening (Compiler Token), known names: known ([Text]) -> Result (Type Header Read, Parser Diagnostic) =
+  match: (state ~ last) {
+    none: {| Err: (header issue: "Expected closing ) in type declaration", at: opening)},
+    some: {token | if (header symbol: token, value: ")")
+      then (match: (split parameter parts: (state ~ arguments), opening: opening) {
+        err: {issue | Err: issue},
+        ok: {parts | match: (read header parameters: parts, type name: name, known names: known) {
+          err: {issue | Err: issue},
+          ok: {parameters | Ok: {name: name, parameters: parameters}}
+        }}
+      })
+      else (Err: (header issue: "Expected closing ) in type declaration", at: opening))}
+  };
+
+scan header tokens: tokens ([Compiler Token]) -> Header Scan =
+  () >> {|
+    depth (Number) = 0;
+    initial (Header Scan) = {nameTokens: [], opening: None, arguments: [], last: None, depth: depth};
+    fold: tokens, with: {acc (Header Scan), token (Compiler Token) | scan type header: acc, token: token}, from: initial
+  };
+
+read type header: tokens ([Compiler Token]), known names: known ([Text]) -> Result (Type Header Read, Parser Diagnostic) =
+  () >> {|
+    state = scan header tokens: tokens;
+    match: (read header words: (state ~ nameTokens)) {
+      err: {issue | Err: issue},
+      ok: {name | match: (state ~ opening) {
+        none: {| Ok: {name: name, parameters: []}},
+        some: {opening | finish generic header: name, state: state, opening: opening, known names: known}
+      }}
+    }
+  };

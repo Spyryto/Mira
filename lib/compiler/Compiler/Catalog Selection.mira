@@ -1,0 +1,55 @@
+module Compiler / Catalog Selection;
+
+interface
+# Generic catalog entries retain their payload, without inspecting its
+# category. The caller owns binding, visibility and collision policy.
+Catalog Entry (T) := {path: Text, name: Text, payload: T};
+Catalog Selection (T) := {entry: T, requested: Imported Name};
+Catalog Messages := {emptyPrefix: Text, missingPrefix: Text, missingIncludesPath: Boolean, ambiguousPrefix: Text, ambiguousIncludesPath: Boolean};
+fold catalog selection: at: from: messages: with: initial: ;
+import Compiler / Import Name { Imported Name; };
+import Compiler / Module Syntax { Logical Directive; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+catalog selection issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+catalog selection message: prefix (Text), name: name (Text), path: path (Text), include path: includePath (Boolean) -> Text =
+  if (includePath) then (join text: [prefix, path, ": ", name], with: "")
+  else (join text: [prefix, name], with: "");
+
+select catalog name (T, S): name (Imported Name), available: available ([Catalog Entry (T)]), path: path (Text), messages: messages (Catalog Messages), with: bind (({state: S, selection: Catalog Selection (T)}) -> Result (S, Parser Diagnostic)), state: state (S) -> Result (S, Parser Diagnostic) =
+  () >> {|
+    found = select: available, with: {entry (Catalog Entry (T)) | (entry ~ name) == (name ~ name)};
+    if ((length of: found) == 0)
+    then (Err: (catalog selection issue: (catalog selection message: (messages ~ missingPrefix), name: (name ~ name), path: path, include path: (messages ~ missingIncludesPath)), at: (name ~ origin)))
+    else (if ((length of: found) != 1)
+      then (Err: (catalog selection issue: (catalog selection message: (messages ~ ambiguousPrefix), name: (name ~ name), path: path, include path: (messages ~ ambiguousIncludesPath)), at: (name ~ origin)))
+      else (fold: found, with: {acc (Result (S, Parser Diagnostic)), item (Catalog Entry (T)) |
+        {state: state, selection: {entry: item ~ payload, requested: name}} >> bind}, from: (Ok: state)))
+  };
+
+# Keep request order and stop at the first selection OR binding failure.
+# Wildcards deliberately retain catalog order, as in the candidate.
+fold catalog selection (T, S): directive (Logical Directive), at: origin (Compiler Token), from: catalog ([Catalog Entry (T)]), messages: messages (Catalog Messages), with: bind (({state: S, selection: Catalog Selection (T)}) -> Result (S, Parser Diagnostic)), initial: initial (S) -> Result (S, Parser Diagnostic) =
+  () >> {|
+    available = select: catalog, with: {entry (Catalog Entry (T)) | (entry ~ path) == (directive ~ path)};
+    if ((length of: available) == 0)
+    then (Err: (catalog selection issue: (join text: [messages ~ emptyPrefix, directive ~ path], with: ""), at: origin))
+    else (() >> {|
+      names = if (directive ~ wildcard)
+        then (collect: available, with: {entry (Catalog Entry (T)) | {name: entry ~ name, alias: entry ~ name, origin: origin}})
+        else (directive ~ names);
+      fold: names, with: {acc (Result (S, Parser Diagnostic)), name (Imported Name) |
+        match: acc {err: {issue | acc}, ok: {state | select catalog name: name, available: available, path: (directive ~ path), messages: messages, with: bind, state: state}}
+      }, from: (Ok: initial)
+    })
+  };

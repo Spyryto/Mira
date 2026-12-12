@@ -1,0 +1,82 @@
+module Compiler / Declaration Classification;
+
+interface
+# Classify one balanced nonempty segment, excluding ; and End.
+# No type resolution here: declarations must be interpreted in source order.
+Type Declaration Parts := {header: [Compiler Token], marker: Compiler Token, body: [Compiler Token]};
+Declaration Classification ::
+  AliasSegment (Type Declaration Parts) |
+  NominalSegment (Type Declaration Parts) |
+  SumSegment (Type Declaration Parts) |
+  SignatureSegment ([Compiler Token]) |
+  OrdinarySegment ([Compiler Token]);
+classify declaration segment: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Contract Classification { Top Split; split top: at: ; };
+import Compiler / Type Expression { Type Read Environment; type token at: in: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+classification issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+invalid declaration segment (Parser Diagnostic) =
+  {code: "invalid_token_stream", message: "Declaration classification requires a nonempty segment", locations: []};
+
+declaration marker: split (Top Split), in: env (Type Read Environment) -> Compiler Token =
+  () >> {|
+    position (Integer) = length of: (split ~ before);
+    match: (type token at: position, in: env) {some: {token | token}, none: {| env ~ fallback}}
+  };
+
+type declaration parts: split (Top Split), in: env (Type Read Environment) -> Type Declaration Parts =
+  {header: split ~ before, marker: (declaration marker: split, in: env), body: split ~ after};
+
+empty declaration side: split (Top Split) -> Boolean =
+  ((length of: (split ~ before)) == 0) OR ((length of: (split ~ after)) == 0);
+
+classify alias segment: alias (Top Split), nominal: nominal (Top Split), in: env (Type Read Environment) -> Result (Declaration Classification, Parser Diagnostic) =
+  if ((empty declaration side: alias) OR (nominal ~ found))
+  then (Err: (classification issue: "Expected name := Type", at: (declaration marker: alias, in: env)))
+  else (Ok: (AliasSegment: (type declaration parts: alias, in: env)));
+
+classify nominal segment: nominal (Top Split), in: env (Type Read Environment) -> Result (Declaration Classification, Parser Diagnostic) =
+  () >> {|
+    selector = split top: (nominal ~ before), at: ":";
+    if (((length of: (nominal ~ before)) > 0) AND (selector ~ found))
+    then (Ok: (SignatureSegment: (env ~ tokens)))
+    else (if (empty declaration side: nominal)
+      then (Err: (classification issue: "Expected name :: Type", at: (declaration marker: nominal, in: env)))
+      else (() >> {|
+        parts = type declaration parts: nominal, in: env;
+        alternative = split top: (nominal ~ after), at: "|";
+        if (alternative ~ found)
+        then (Ok: (SumSegment: parts))
+        else (Ok: (NominalSegment: parts))
+      }))
+  };
+
+classify declaration segment: tokens ([Compiler Token]) -> Result (Declaration Classification, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    empty (Compiler Token) = {kind: "", value: "", line: zero, column: zero, endLine: zero, endColumn: zero};
+    context (Type Read Environment) = {tokens: tokens, fallback: empty, types: [], aliases: []};
+    match: (type token at: zero, in: context) {
+      none: {| Err: invalid declaration segment},
+      some: {origin | (() >> {|
+        env = update: context, with: {fallback: origin};
+        alias = split top: tokens, at: ":=";
+        nominal = split top: tokens, at: "::";
+        if (alias ~ found)
+        then (classify alias segment: alias, nominal: nominal, in: env)
+        else (if (nominal ~ found)
+          then (classify nominal segment: nominal, in: env)
+          else (Ok: (OrdinarySegment: tokens)))
+      })}
+    }
+  };

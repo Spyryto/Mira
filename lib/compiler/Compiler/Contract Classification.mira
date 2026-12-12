@@ -1,0 +1,216 @@
+module Compiler / Contract Classification;
+
+interface
+# Classify validated interface sections without resolving types or
+# constructing opaque identities. Preserve the bootstrap's contextual rule.
+Abstract Header := {name: Text, arity: Integer, origin: Compiler Token};
+Contract Classification Read := {headers: [Abstract Header], signatures: [[Compiler Token]]};
+classify contract sections: ;
+# Shared top-level delimiter split.
+Top Split := {before: [Compiler Token], after: [Compiler Token], depth: Number, found: Boolean};
+split top: at: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Module Sections { Module Sections Read; Section Reference; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type Header { read type header: known names: ; };
+import Compiler / Interface Declaration { read interface declaration: from: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Type Items Scan := {position: Integer, next: Integer, items: [[Compiler Token]], issues: [Parser Diagnostic]};
+Signature Use Scan := {position: Integer, uses: [[Compiler Token]]};
+Application Scan := {words: [Text], previousWord: Boolean, found: Boolean};
+Classification Scan := {position: Integer, headers: [Abstract Header], signatures: [[Compiler Token]]};
+
+classification index: index (Integer) -> Integer = index + 1;
+
+classification symbol: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
+
+classification depth: depth (Number), token: token (Compiler Token) -> Number =
+  if (((token ~ kind) == "Symbol") AND (any: ["(", "[", "{"], satisfies: {value | value == (token ~ value)}))
+  then depth + 1
+  else (if (((token ~ kind) == "Symbol") AND (any: [")", "]", "}"], satisfies: {value | value == (token ~ value)}))
+    then depth - 1 else depth);
+
+# Equivalent to the bootstrap's first top-level delimiter and its slices.
+split top token: state (Top Split), token: token (Compiler Token), symbol: symbol (Text) -> Top Split =
+  if (state ~ found)
+  then (update: state, with: {after: (append: token, to: (state ~ after))})
+  else (if (((state ~ depth) == 0) AND (classification symbol: token, value: symbol))
+    then (update: state, with: {found: true})
+    else (update: state, with: {before: (append: token, to: (state ~ before)), depth: (classification depth: (state ~ depth), token: token)}));
+
+split top: tokens ([Compiler Token]), at: symbol (Text) -> Top Split =
+  () >> {|
+    depth (Number) = 0;
+    initial (Top Split) = {before: [], after: [], depth: depth, found: false};
+    fold: tokens, with: {acc (Top Split), token (Compiler Token) | split top token: acc, token: token, symbol: symbol}, from: initial
+  };
+
+first classification token: tokens ([Compiler Token]) -> Option (Compiler Token) =
+  fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) |
+    match: acc {some: {existing | acc}, none: {| Some: token}}
+  }, from: None;
+
+invalid classification (Parser Diagnostic) = {code: "invalid_token_stream", message: "Contract classification requires validated module sections", locations: []};
+
+# Module Sections already preserves semicolons and End. Reuse its
+# declaration scanner to split the type stream; no second grammar.
+advance type items: state (Type Items Scan), token: token (Compiler Token), tokens: tokens ([Compiler Token]) -> Type Items Scan =
+  if ((length of: (state ~ issues)) > 0)
+  then state
+  else (() >> {|
+    position = state ~ position;
+    advanced = update: state, with: {position: (classification index: position)};
+    if ((position < (state ~ next)) OR ((token ~ kind) == "End"))
+    then advanced
+    else (match: (read interface declaration: tokens, from: position) {
+      err: {issue | update: advanced, with: {issues: [issue]}},
+      ok: {item | update: advanced, with: {next: item ~ next, items: (append: (item ~ item), to: (advanced ~ items))}}
+    })
+  });
+
+classification type items: tokens ([Compiler Token]) -> Result ([[Compiler Token]], Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Type Items Scan) = {position: zero, next: zero, items: [], issues: []};
+    state = fold: tokens, with: {acc (Type Items Scan), token (Compiler Token) | advance type items: acc, token: token, tokens: tokens}, from: initial;
+    if ((length of: (state ~ issues)) == 0)
+    then (Ok: (state ~ items))
+    else (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: invalid classification))
+  };
+
+# DefinitionParser.typeHeaders collects :: declarations, not := aliases.
+# Its temporary name environment is empty for each header.
+collect declared name: state (Result ([Text], Parser Diagnostic)), item: item ([Compiler Token]) -> Result ([Text], Parser Diagnostic) =
+  match: state {
+    err: {issue | Err: issue},
+    ok: {names | (() >> {|
+      marker = split top: item, at: "::";
+      selector = split top: (marker ~ before), at: ":";
+      if ((marker ~ found) AND ((length of: (marker ~ before)) > 0) AND ((selector ~ found) == false))
+      then (match: (read type header: (marker ~ before), known names: []) {
+        err: {issue | Err: issue},
+        ok: {header | Ok: (append: (header ~ name), to: names)}
+      })
+      else (Ok: names)
+    })}
+  };
+
+known classification names: references ([Section Reference]), items: items ([[Compiler Token]]) -> Result ([Text], Parser Diagnostic) =
+  () >> {|
+    names = collect: references, with: {reference | reference ~ name};
+    initial (Result ([Text], Parser Diagnostic)) = Ok: names;
+    fold: items, with: {acc (Result ([Text], Parser Diagnostic)), item ([Compiler Token]) | collect declared name: acc, item: item}, from: initial
+  };
+
+# Only the type suffix is searched. A selector label or declaration name
+# before the marker is not evidence that a generic type is used.
+signature type use: tokens ([Compiler Token]) -> [Compiler Token] =
+  () >> {|
+    marker = split top: tokens, at: "::";
+    if (marker ~ found)
+    then (marker ~ after)
+    else (() >> {|
+      opening = split top: tokens, at: "(";
+      if (opening ~ found) then (opening ~ after) else []
+    })
+  };
+
+declaration type use: tokens ([Compiler Token]) -> [Compiler Token] =
+  () >> {|
+    marker = split top: tokens, at: "::";
+    if (marker ~ found)
+    then (marker ~ after)
+    else (() >> {|
+      alias = split top: tokens, at: ":=";
+      if (alias ~ found) then (alias ~ after) else []
+    })
+  };
+
+# Compare complete adjacent Word runs at an opening parenthesis. This
+# preserves both word boundaries and discursive names (no suffix match).
+advance application: state (Application Scan), token: token (Compiler Token), name: name (Text) -> Application Scan =
+  if (state ~ found)
+  then state
+  else (if ((token ~ kind) == "Word")
+    then (update: state, with: {words: (append: (token ~ value), to: (state ~ words)), previousWord: true})
+    else (() >> {|
+      matches = (state ~ previousWord) AND (classification symbol: token, value: "(") AND ((join text: (state ~ words), with: " ") == name);
+      update: state, with: {words: [], previousWord: false, found: matches}
+    }));
+
+contains application: tokens ([Compiler Token]), name: name (Text) -> Boolean =
+  () >> {|
+    initial (Application Scan) = {words: [], previousWord: false, found: false};
+    state = fold: tokens, with: {acc (Application Scan), token (Compiler Token) | advance application: acc, token: token, name: name}, from: initial;
+    state ~ found
+  };
+
+other signature uses: signatures ([[Compiler Token]]), except: excluded (Integer) -> [[Compiler Token]] =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Signature Use Scan) = {position: zero, uses: []};
+    state = fold: signatures, with: {acc (Signature Use Scan), item ([Compiler Token]) |
+      if ((acc ~ position) == excluded)
+      then (update: acc, with: {position: (classification index: (acc ~ position))})
+      else (update: acc, with: {position: (classification index: (acc ~ position)), uses: (append: (signature type use: item), to: (acc ~ uses))})
+    }, from: initial;
+    state ~ uses
+  };
+
+used as application: name (Text), except: excluded (Integer), signatures: signatures ([[Compiler Token]]), type uses: type uses ([[Compiler Token]]) -> Boolean =
+  (any: (other signature uses: signatures, except: excluded), satisfies: {tokens | contains application: tokens, name: name}) OR
+  (any: type uses, satisfies: {tokens | contains application: tokens, name: name});
+
+retain signature: state (Classification Scan), item: item ([Compiler Token]) -> Classification Scan =
+  update: state, with: {signatures: (append: item, to: (state ~ signatures))};
+
+classify signature: state (Classification Scan), item: item ([Compiler Token]), known: known ([Text]), signatures: signatures ([[Compiler Token]]), type uses: type uses ([[Compiler Token]]) -> Classification Scan =
+  () >> {|
+    marker = split top: item, at: "::";
+    opening = split top: item, at: "(";
+    if (((marker ~ found) == false) AND (opening ~ found) AND ((length of: (opening ~ before)) > 0))
+    then (match: (read type header: item, known names: known) {
+      err: {issue | retain signature: state, item: item},
+      ok: {header | if (used as application: (header ~ name), except: (state ~ position), signatures: signatures, type uses: type uses)
+        then (match: (first classification token: item) {
+          some: {origin | (() >> {|
+            arity (Integer) = length of: (header ~ parameters);
+            abstract header (Abstract Header) = {name: header ~ name, arity: arity, origin: origin};
+            update: state, with: {headers: (append: abstract header, to: (state ~ headers))}
+          })},
+          none: {| retain signature: state, item: item}
+        })
+        else (retain signature: state, item: item)}
+    })
+    else (retain signature: state, item: item)
+  };
+
+classify with names: sections (Module Sections Read), items: items ([[Compiler Token]]), known: known ([Text]) -> Contract Classification Read =
+  () >> {|
+    zero (Integer) = 0;
+    headers = collect: (sections ~ references), with: {reference (Section Reference) |
+      {name: reference ~ name, arity: zero, origin: reference ~ origin}};
+    type uses = collect: items, with: {item | declaration type use: item};
+    signatures = sections ~ signatures;
+    initial (Classification Scan) = {position: zero, headers: headers, signatures: []};
+    state = fold: signatures, with: {acc (Classification Scan), item ([Compiler Token]) | () >> {|
+      classified = classify signature: acc, item: item, known: known, signatures: signatures, type uses: type uses;
+      update: classified, with: {position: (classification index: (acc ~ position))}
+    }}, from: initial;
+    {headers: state ~ headers, signatures: state ~ signatures}
+  };
+
+classify contract sections: sections (Module Sections Read) -> Result (Contract Classification Read, Parser Diagnostic) =
+  match: (classification type items: (sections ~ typeTokens)) {
+    err: {issue | Err: issue},
+    ok: {items | match: (known classification names: (sections ~ references), items: items) {
+      err: {issue | Err: issue},
+      ok: {names | Ok: (classify with names: sections, items: items, known: names)}
+    }}
+  };

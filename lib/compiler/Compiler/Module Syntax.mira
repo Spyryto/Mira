@@ -1,0 +1,213 @@
+module Compiler / Module Syntax;
+
+interface
+# Syntax projection, not a resolved module graph. All offsets are relative
+# to the input token stream (no synthetic concatenation of sections).
+Module Form ::
+  FlatSource |
+  NamedSource (Text) |
+  ExplicitInterface ({path: Text, sections: Module Sections Read}) |
+  InheritedInterface ({path: Text, contract: Text});
+Logical Directive := {path: Text, names: [Imported Name], wildcard: Boolean};
+Module Directive ::
+  LogicalImport (Logical Directive) |
+  LogicalExport (Logical Directive) |
+  LegacyImport (Text);
+Module Directive Site := {directive: Module Directive, origin: Compiler Token};
+Module Syntax Read := {form: Module Form, publicDirectives: [Module Directive Site], privateDirectives: [Module Directive Site], bodyOffset: Integer};
+read module syntax: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Module Sections { Module Sections Read; };
+import Compiler / Import Name { Imported Name; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Module Header { read module header: ; read implements header: from: ; };
+import Compiler / Module Sections { read module sections: from: standalone: allow missing implementation: ; };
+import Compiler / Module Import { read module import: from: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+
+Syntax Prefix := {form: Module Form, privateStart: Integer, named: Boolean};
+Syntax Lookup := {position: Integer, found: Option (Compiler Token)};
+Directive Read := {entry: Module Directive Site, next: Integer};
+Directive Scan := {position: Integer, next: Integer, done: Boolean, entries: [Module Directive Site], issues: [Parser Diagnostic]};
+
+syntax index: index (Integer) -> Integer = index + 1;
+
+syntax issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+invalid syntax stream (Parser Diagnostic) = {code: "invalid_token_stream", message: "Module syntax requires a complete token stream", locations: []};
+
+syntax keyword: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Word") AND ((token ~ value) == value);
+
+# Bounds-safe token lookup; the bootstrap lexer supplies one final End.
+token at syntax index: index (Integer), in: tokens ([Compiler Token]) -> Option (Compiler Token) =
+  () >> {|
+    zero (Integer) = 0;
+    seed (Option (Compiler Token)) = None;
+    initial (Syntax Lookup) = {position: zero, found: seed};
+    state = fold: tokens, with: {acc (Syntax Lookup), token (Compiler Token) |
+      if ((acc ~ position) == index)
+      then (update: acc, with: {position: (syntax index: (acc ~ position)), found: (Some: token)})
+      else (update: acc, with: {position: (syntax index: (acc ~ position))})
+    }, from: initial;
+    state ~ found
+  };
+
+plain prefix: form (Module Form), from: start (Integer), named: named (Boolean) -> Syntax Prefix =
+  {form: form, privateStart: start, named: named};
+
+# Public directives were separated by Module Sections. Their token stream
+# is contiguous in the projection, not necessarily in the original source.
+explicit prefix: path (Text), sections: sections (Module Sections Read) -> Syntax Prefix =
+  {form: (ExplicitInterface: {path: path, sections: sections}),
+    privateStart: sections ~ bodyOffset, named: true};
+
+read named prefix: path (Text), from: start (Integer), tokens: tokens ([Compiler Token]) -> Result (Syntax Prefix, Parser Diagnostic) =
+  match: (read implements header: tokens, from: start) {
+    err: {issue | Err: issue},
+    ok: {inherited | match: inherited {
+      some: {declaration | Ok: (plain prefix: (InheritedInterface: {path: path, contract: declaration ~ contract}), from: (declaration ~ next), named: true)},
+      none: {| match: (token at syntax index: start, in: tokens) {
+        none: {| Err: invalid syntax stream},
+        some: {token | if (syntax keyword: token, value: "interface")
+          then (match: (read module sections: tokens, from: start, standalone: false, allow missing implementation: true) {
+            ok: {sections | Ok: (explicit prefix: path, sections: sections)},
+            err: {issue | Err: issue}
+          })
+          else (Ok: (plain prefix: (NamedSource: path), from: start, named: true))}
+      }}
+    }}
+  };
+
+read syntax prefix: tokens ([Compiler Token]) -> Result (Syntax Prefix, Parser Diagnostic) =
+  match: (read module header: tokens) {
+    err: {issue | Err: issue},
+    ok: {header | match: header {
+      some: {declaration | read named prefix: (declaration ~ path), from: (declaration ~ next), tokens: tokens},
+      none: {| (() >> {|
+        zero (Integer) = 0;
+        Ok: (plain prefix: FlatSource, from: zero, named: false)
+      })}
+    }}
+  };
+
+read legacy directive: origin (Compiler Token), path: path (Compiler Token), from: start (Integer), tokens: tokens ([Compiler Token]) -> Result (Directive Read, Parser Diagnostic) =
+  () >> {|
+    second = syntax index: start;
+    third = syntax index: second;
+    match: (token at syntax index: third, in: tokens) {
+      none: {| Err: invalid syntax stream},
+      some: {token | if (((token ~ kind) == "Symbol") AND ((token ~ value) == ";"))
+        then (Ok: {entry: {directive: (LegacyImport: (path ~ value)), origin: origin}, next: (syntax index: third)})
+        else (Err: (syntax issue: "Expected ; after import", at: origin))}
+    }
+  };
+
+read logical directive: origin (Compiler Token), from: start (Integer), tokens: tokens ([Compiler Token]) -> Result (Directive Read, Parser Diagnostic) =
+  match: (read module import: tokens, from: start) {
+    err: {issue | Err: issue},
+    ok: {declaration | (() >> {|
+      logical (Logical Directive) = {path: declaration ~ path, names: declaration ~ names, wildcard: declaration ~ wildcard};
+      directive (Module Directive) = if (syntax keyword: origin, value: "export")
+        then (LogicalExport: logical) else (LogicalImport: logical);
+      Ok: {entry: {directive: directive, origin: origin}, next: declaration ~ next}
+    })}
+  };
+
+read syntax directive: origin (Compiler Token), from: start (Integer), tokens: tokens ([Compiler Token]), named: named (Boolean), public phase: public phase (Boolean) -> Result (Option (Directive Read), Parser Diagnostic) =
+  if ((syntax keyword: origin, value: "import") OR (public phase AND (syntax keyword: origin, value: "export")))
+  then (match: (token at syntax index: (syntax index: start), in: tokens) {
+    none: {| Ok: None},
+    some: {next token | if ((next token ~ kind) == "Text")
+      then (if (syntax keyword: origin, value: "export")
+        then (Err: (syntax issue: "Re-export requires a logical module path", at: origin))
+        else (match: (read legacy directive: origin, path: next token, from: start, tokens: tokens) {
+          ok: {entry | Ok: (Some: entry)}, err: {issue | Err: issue}
+        }))
+      else (if (named AND ((next token ~ kind) == "Word"))
+        then (match: (read logical directive: origin, from: start, tokens: tokens) {
+          ok: {entry | Ok: (Some: entry)}, err: {issue | Err: issue}
+        })
+        else (Ok: None))}
+  })
+  else (Ok: None);
+
+advance syntax directives: state (Directive Scan), token: token (Compiler Token), tokens: tokens ([Compiler Token]), named: named (Boolean), public phase: public phase (Boolean) -> Directive Scan =
+  if ((state ~ done) OR ((length of: (state ~ issues)) > 0))
+  then state
+  else (() >> {|
+    position = state ~ position;
+    advanced = update: state, with: {position: (syntax index: position)};
+    if (position < (state ~ next))
+    then advanced
+    else (match: (read syntax directive: token, from: position, tokens: tokens, named: named, public phase: public phase) {
+      err: {issue | update: advanced, with: {issues: [issue]}},
+      ok: {entry | match: entry {
+        none: {| update: advanced, with: {done: true}},
+        some: {item | update: advanced, with: {next: item ~ next, entries: (append: (item ~ entry), to: (advanced ~ entries))}}
+      }}
+    })
+  });
+
+scan syntax directives: tokens ([Compiler Token]), from: start (Integer), named: named (Boolean), public phase: public phase (Boolean) -> Result (Directive Scan, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Directive Scan) = {position: zero, next: start, done: false, entries: [], issues: []};
+    state = fold: tokens, with: {acc (Directive Scan), token (Compiler Token) |
+      advance syntax directives: acc, token: token, tokens: tokens, named: named, public phase: public phase}, from: initial;
+    if ((length of: (state ~ issues)) == 0)
+    then (Ok: state)
+    else (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: invalid syntax stream))
+  };
+
+# A logical directive in the public projection has local offsets. Keep
+# these internal; the exposed bodyOffset is always in the original stream.
+read public directives: form (Module Form) -> Result ([Module Directive Site], Parser Diagnostic) =
+  match: form {
+    flatSource: {| Ok: []},
+    namedSource: {path | Ok: []},
+    inheritedInterface: {declaration | Ok: []},
+    explicitInterface: {declaration | (() >> {|
+      zero (Integer) = 0;
+      sections = declaration ~ sections;
+      match: (scan syntax directives: (sections ~ imports), from: zero, named: true, public phase: true) {
+        ok: {state | if ((state ~ next) == (length of: (sections ~ imports)))
+          then (Ok: (state ~ entries))
+          else (match: (token at syntax index: (state ~ next), in: (sections ~ imports)) {
+            some: {token | Err: (syntax issue: "Expected logical or legacy module directive", at: token)},
+            none: {| Err: invalid syntax stream}
+          })}, err: {issue | Err: issue}
+      }
+    })}
+  };
+
+read syntax structure: tokens ([Compiler Token]) -> Result (Module Syntax Read, Parser Diagnostic) =
+  match: (read syntax prefix: tokens) {
+    err: {issue | Err: issue},
+    ok: {prefix | match: (read public directives: (prefix ~ form)) {
+      err: {issue | Err: issue},
+      ok: {public entries | match: (scan syntax directives: tokens, from: (prefix ~ privateStart), named: (prefix ~ named), public phase: false) {
+        err: {issue | Err: issue},
+        ok: {state | Ok: {form: prefix ~ form, publicDirectives: public entries, privateDirectives: state ~ entries, bodyOffset: state ~ next}}
+      }}
+    }}
+  };
+
+# Reject incomplete input rather than silently treating it as a body.
+read module syntax: tokens ([Compiler Token]) -> Result (Module Syntax Read, Parser Diagnostic) =
+  () >> {|
+    seed (Option (Compiler Token)) = None;
+    last = fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) | Some: token}, from: seed;
+    match: last {
+      none: {| Err: invalid syntax stream},
+      some: {token | if ((token ~ kind) == "End")
+        then (read syntax structure: tokens)
+        else (Err: invalid syntax stream)}
+    }
+  };

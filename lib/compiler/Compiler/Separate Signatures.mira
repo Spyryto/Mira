@@ -1,0 +1,122 @@
+module Compiler / Separate Signatures;
+
+interface
+# Source-unit-local declarations in source order. The caller supplies
+# canonical local selectors and flags from the declaration parser.
+Signature Declaration := {header: Signature Implementation, isFunction: Boolean, hasBody: Boolean};
+apply separate signatures: to: ;
+import Compiler / Public Signature { Public Signature Read; };
+import Compiler / Signature Application { Signature Implementation; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Signature Application { apply public signature: to: as public: ; };
+import Compiler / Lexical Data { Compiler Token; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Signature Names := {names: [Text], issue: Option (Parser Diagnostic)};
+
+separate issue: prefix (Text), name: name (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: (join text: [prefix, name], with: ""), locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+empty signature names (Signature Names) = {names: [], issue: None};
+
+signature name present: name (Text), in: names ([Text]) -> Boolean =
+  any: names, satisfies: {item (Text) | item == name};
+
+record signature name: state (Signature Names), signature: signature (Public Signature Read) -> Signature Names =
+  match: (state ~ issue) {
+    some: {issue | state},
+    none: {| if (signature name present: (signature ~ name), in: (state ~ names))
+      then (update: state, with: {issue: (Some: (separate issue: "Duplicate separate signature ", name: (signature ~ name), at: (signature ~ origin)))})
+      else (update: state, with: {names: (append: (signature ~ name), to: (state ~ names))})}
+  };
+
+record implementation name: state (Signature Names), declaration: declaration (Signature Declaration), signed: signed ([Text]) -> Signature Names =
+  match: (state ~ issue) {
+    some: {issue | state},
+    none: {| if (declaration ~ isFunction)
+      then (() >> {|
+        header = declaration ~ header;
+        name = header ~ name;
+        if ((signature name present: name, in: signed) AND (signature name present: name, in: (state ~ names)))
+        then (update: state, with: {issue: (Some: (separate issue: "Duplicate implementation for separate signature ", name: name, at: (header ~ origin)))})
+        else (update: state, with: {names: (append: name, to: (state ~ names))})
+      })
+      else state}
+  };
+
+matches separate signature: declaration (Signature Declaration), name: name (Text) -> Boolean =
+  (declaration ~ isFunction) AND (((declaration ~ header) ~ name) == name);
+
+find separate implementation: name (Text), in: declarations ([Signature Declaration]) -> Option (Signature Declaration) =
+  () >> {|
+    initial (Option (Signature Declaration)) = None;
+    fold: declarations, with: {found (Option (Signature Declaration)), declaration (Signature Declaration) |
+      if (matches separate signature: declaration, name: name) then (Some: declaration) else found
+    }, from: initial
+  };
+
+missing separate implementation: signature (Public Signature Read) -> Parser Diagnostic =
+  separate issue: "Missing implementation for separate signature ", name: (signature ~ name), at: (signature ~ origin);
+
+replace separate header: header (Signature Implementation), in: declarations ([Signature Declaration]) -> [Signature Declaration] =
+  collect: declarations, with: {declaration (Signature Declaration) |
+    if (matches separate signature: declaration, name: (header ~ name))
+    then (update: declaration, with: {header: header})
+    else declaration};
+
+apply separate declaration: signature (Public Signature Read), declaration: declaration (Signature Declaration), in: declarations ([Signature Declaration]) -> Result ([Signature Declaration], Parser Diagnostic) =
+  if (declaration ~ hasBody)
+  then (Err: (missing separate implementation: signature))
+  else (() >> {|
+    public (Boolean) = false;
+    match: (apply public signature: signature, to: (declaration ~ header), as public: public) {
+      err: {issue | Err: issue},
+      ok: {header | Ok: (replace separate header: header, in: declarations)}
+    }
+  });
+
+apply one separate signature: signature (Public Signature Read), to: declarations ([Signature Declaration]) -> Result ([Signature Declaration], Parser Diagnostic) =
+  match: (find separate implementation: (signature ~ name), in: declarations) {
+    none: {| Err: (missing separate implementation: signature)},
+    some: {declaration | apply separate declaration: signature, declaration: declaration, in: declarations}
+  };
+
+apply separate sequence: signatures ([Public Signature Read]), to: declarations ([Signature Declaration]) -> Result ([Signature Declaration], Parser Diagnostic) =
+  () >> {|
+    initial (Result ([Signature Declaration], Parser Diagnostic)) = Ok: declarations;
+    fold: signatures, with: {acc (Result ([Signature Declaration], Parser Diagnostic)), signature (Public Signature Read) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {current | apply one separate signature: signature, to: current}
+      }
+    }, from: initial
+  };
+
+# After individual headers have been parsed, preserve bootstrap order:
+# duplicate signature names, duplicate signed implementations, then
+# missing implementations and conflicts in signature declaration order.
+# Unrelated declarations remain untouched; no imported body is eligible.
+apply separate signatures: signatures ([Public Signature Read]), to: declarations ([Signature Declaration]) -> Result ([Signature Declaration], Parser Diagnostic) =
+  if ((length of: signatures) == 0)
+  then (Ok: declarations)
+  else (() >> {|
+    signed = fold: signatures, with: {state (Signature Names), signature (Public Signature Read) | record signature name: state, signature: signature}, from: empty signature names;
+    match: (signed ~ issue) {
+      some: {issue | Err: issue},
+      none: {| (() >> {|
+        implementations = fold: declarations, with: {state (Signature Names), declaration (Signature Declaration) |
+          record implementation name: state, declaration: declaration, signed: (signed ~ names)
+        }, from: empty signature names;
+        match: (implementations ~ issue) {
+          some: {issue | Err: issue},
+          none: {| apply separate sequence: signatures, to: declarations}
+        }
+      })}
+    }
+  });

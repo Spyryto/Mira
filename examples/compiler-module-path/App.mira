@@ -6,9 +6,163 @@ import Compiler / Module Header { read module header: ; read implements header: 
 import Compiler / Export Reference { read export reference: ; };
 import Compiler / Interface Declaration { read interface declaration: from: ; };
 import Compiler / Interface Item { read interface item: from: after import: ; };
-import Compiler / Module Sections { read module sections: from: standalone: allow missing implementation: ; };
+import Compiler / Module Sections { Section Reference; Module Sections Read; read module sections: from: standalone: allow missing implementation: ; };
+import Compiler / Import Name { read import name: ; };
+import Compiler / Module Import { read module import: from: ; };
+import Compiler / Module Syntax { Logical Directive; Module Syntax Read; read module syntax: ; };
+import Compiler / Body Exports { collect local body exports: from: ; elaborate local body exports: from: public environment: ; elaborate linked body exports: from: public environment: dependencies: ; };
+import Compiler / Contract Module { read contract module: expected path: ; };
+import Compiler / Type Header { read type header: known names: ; };
+import Compiler / Contract Classification { Abstract Header; classify contract sections: ; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; read named annotation: from: fallback: types: aliases: ; };
+import Compiler / Type { Compiler Type; Compiler Interval; Compiler Grammar Machine; };
+import Compiler / Type Templates { Type Slot; substitute type: slots: ; apply type template: arguments: ; instantiate type alias: arguments: ; };
+import Compiler / Type Visibility { Type View Context; Public Type Context; view compiler type: in: ; reveal compiler type: in: ; require public type: in: at: ; };
+import Compiler / Type Registry { Type Registry; Opaque Reservation; empty type registry; reserve opaque type: in: owner: registry: ; define opaque type: as: owner: in: at: ; register private type: in: at: ; finish opaque types: in: ; opaque type binding: ; registry type view: observer: ; registry public context: ; };
+import Compiler / Type Exports { Type Export; Type Export Options; Type Import Options; collect public type exports: from: with: ; resolve type import: at: from: in: with: ; };
+import Compiler / Module Links { Module Link Options; resolve module links: in: with: ; };
+import Compiler / Public Type Environment { Public Environment Options; Public Environment Read; read public type environment: with: ; };
+import Compiler / Contract Implementation { Contract Implementation Options; read contract implementation: with: ; };
+import Compiler / Type Expression { Type Read Environment; read type expression: from: ; };
+import Compiler / Numeric Interval { any numeric interval; integer numeric interval; list cardinality interval; interval comparison: value: ; intersect intervals: and: ; empty interval: ; interval contains: value: ; interval implies: required: ; interval proof: required: ; equal intervals: and: ; integer hull: ; integer representation: ; numeric interval of: ; };
+import Compiler / Numeric Refinement { read decimal magnitude: ; read numeric predicate: from: cardinality: ; read numeric refinement: base: from: ; };
+import Compiler / Text Choices { canonical text choices: ; intersect text choices: and: ; union text choices: and: ; text choices imply: required: ; equal text choices: and: ; text choices proof: required: ; text representation: ; text choices of: ; grammar representation: ; };
+import Compiler / Text Refinement { read text predicate: from: ; read text refinement: base: from: ; };
+import Compiler / Grammar Refinement { Grammar Resolver; read grammar refinement: base: from: resolver: ; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+import Compiler / Grammar Machine { valid grammar machine: ; grammar matches: input: ; grammar trace: input: ; equal grammar machines: and: ; grammar machine of: ; };
+import Compiler / Grammar NFA { Compiler Grammar; Compiler Grammar NFA; Nfa Graph; build grammar nfa: ; };
+import Compiler / Grammar Closure { epsilon closure: seeds: ; nfa move: states: code: ; };
+import Compiler / Grammar Determinization { determinize grammar nfa: ; compile grammar machine: ; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Constant Evaluation { Constant Value; evaluate constant expression: budget: ; };
+import Compiler / Constant Program { Constant Program; evaluate constant program: name: budget: ; };
+import Compiler / Constant Grammar { read constant grammar: ; compile constant grammar: ; };
+import Compiler / Grammar Resolver { Grammar Prefix; resolve preceding grammar: in: ; grammar resolver for: ; };
+import Compiler / Type Annotation { read type annotation: with: ; };
+import Compiler / Public Signature { Public Signature Read; read annotated name: ; read public value signature: ; read public signature: ; };
+import Compiler / Annotation Equality { equal annotation types: and: ; };
+import Compiler / Signature Application { Signature Implementation; apply public signature: to: as public: ; };
+import Compiler / Separate Signatures { Signature Declaration; apply separate signatures: to: ; };
+import Compiler / Declaration Split { read declaration parts: ; };
+import Compiler / Value Header { read value header: ; };
+import Compiler / Function Header { read function header: ; };
+import Compiler / Extern Declaration { read extern declaration: body: ; };
+import Compiler / Declaration Parser { read declaration: ; };
+import Compiler / Compilation Segments { scan compilation segments: ; };
+import Compiler / Declaration Classification { Type Declaration Parts; classify declaration segment: ; };
+import Compiler / Type Alias Declaration { read type alias declaration: in: ; };
+import Compiler / Nominal Type Declaration { read nominal type declaration: in: with: ; };
+import Compiler / Type Identity { Type Identity Context; };
+import Compiler / Sum Type Declaration { Sum Declaration Options; Sum Declaration Read; read sum type declaration: in: with: ; };
+import Compiler / Sum Constructors { synthesize sum constructors: ; };
+import Compiler / Compilation Unit { Compilation Unit Read; read compilation unit: with: ; };
+import Compiler / Compilation Bodies { Unit Body Options; read compilation bodies: with: ; read linked compilation bodies: with: links: ; };
+import Compiler / Body Symbols { Body Links; Body Export; };
+import Compiler / Expression Operators { expression token facts: ; read operator value: ; section expression: at: ; validate pipeline target: arity: at: ; potential callable: ; };
+import Compiler / Primary Expression { Primary Options; read primary expression: with: ; read literal key: from: diagnostic: ; };
+import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; read expression precedence: from: with: ; };
+import Compiler / Field Application { read field application: from: with: ; };
+import Compiler / Name Resolution { Name Scope; Scope Local; match name words: from: in: ; resolve expression name: from: in: ; };
+import Compiler / Selector Resolution { Selector Candidate; Selector Match; match selector candidate: from: in: ; resolve selector: from: in: ; };
+import Compiler / Selector Application { Selector Target; read selector application: target: with: ; };
+import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
+import Compiler / Block Syntax { scan binding span: from: ; block starts: from: ; local assignment: from: ; upcoming local names: from: ; };
+import Compiler / Variable Spelling { mangle source variable: ; };
+import Compiler / Block Parameters { read block parameters: from: visible: ; };
+import Compiler / Local Binding { Local Initializer Reader; read local binding: from: scope: with: ; };
+import Compiler / Block Body { read block body: from: scope: with: ; };
+import Compiler / Conditional Expression { conditional starts: from: ; read conditional expression: from: with: bounded: ; };
+import Compiler / Match Expression { match expression opening: from: ; read match expression: from: input: handler: ; };
+import Compiler / Validation Prefix { validation starts: from: ; read validation prefix: from: with: ; };
+import Compiler / Validation Type { read validation required: in: ; };
+import Compiler / Validation Result { specialize validation result: in: at: key: ; };
+import Compiler / Validation Handlers { read validation handlers: from: scope: with: ; };
+import Compiler / Validation Expression { Validation Expression Options; read validation expression: with: reader: ; };
+import Compiler / Expression Parser { Expression Parser Options; read expression: with: ; };
 import Compiler / Lexical Data { Compiler Token; };
 implementation
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Grammar Fixture Binding := {name: Text, resolution: Result (Compiler Grammar Machine, Parser Diagnostic)};
+
+resolve fixture grammar: name (Text), in: entries ([Grammar Fixture Binding]) -> Result (Compiler Grammar Machine, Parser Diagnostic) =
+  () >> {|
+    missing (Parser Diagnostic) = {code: "source_error", message: (join text: ["Expected preceding constant ", name, " of type Grammar"], with: ""), locations: []};
+    initial (Result (Compiler Grammar Machine, Parser Diagnostic)) = Err: missing;
+    fold: entries, with: {acc (Result (Compiler Grammar Machine, Parser Diagnostic)), entry (Grammar Fixture Binding) |
+      if ((entry ~ name) == name) then (entry ~ resolution) else acc}, from: initial
+  };
+
+fixture grammar resolver: entries (Option ([Grammar Fixture Binding])) -> Option (Grammar Resolver) =
+  match: entries {
+    none: {| None},
+    some: {bindings | Some: {name (Text) | resolve fixture grammar: name, in: bindings}}
+  };
+
+snapshot grammar resolver: prefix (Option (Result (Grammar Prefix, Parser Diagnostic))) -> Option (Grammar Resolver) =
+  match: prefix {
+    none: {| None},
+    some: {snapshot | Some: (grammar resolver for: snapshot)}
+  };
+
+# Explicit argument results exercise the callback without a host parser.
+Selector Argument Fixture := {line: Integer, column: Integer, outcome: Result (Compiler Expression, Parser Diagnostic)};
+selector fixture argument: tokens ([Compiler Token]), with: fixtures ([Selector Argument Fixture]) -> Result (Compiler Expression, Parser Diagnostic) =
+  () >> {|
+    first = fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) | match: acc {none: {| Some: token}, some: {previous | acc}}}, from: None;
+    missing = Err: {code: "unsupported_test_operand", message: "No test argument", locations: []};
+    match: first {
+      none: {| missing},
+      some: {token | fold: fixtures, with: {acc (Result (Compiler Expression, Parser Diagnostic)), fixture (Selector Argument Fixture) |
+        if (((fixture ~ line) == (token ~ line)) AND ((fixture ~ column) == (token ~ column))) then (fixture ~ outcome) else acc}, from: missing}
+    }
+  };
+
+# Explicit primary operands are test fixtures, not a compiler service.
+supplied operand reader: operands ([{start: Integer, read: Expression Read}]) -> Expression Operand Reader =
+  {index (Integer) | fold: operands, with: {acc (Result (Expression Read, Parser Diagnostic)), item ({start: Integer, read: Expression Read}) |
+    if ((item ~ start) == index) then (Ok: (item ~ read)) else acc}, from: (Err: {code: "unsupported_test_operand", message: "No test operand", locations: []})};
+
+# Temporary atom-only reader used to exercise the precedence layers.
+precedence atom: env (Type Read Environment), from: start (Integer) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read primary expression: env, with: {start: start, localPlaceholder: false, allowPlaceholder: false}) {
+    err: {issue | Err: issue},
+    ok: {primary | match: primary {
+      primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: [], sumMaps: []}},
+      primaryGroup: {| Err: {code: "unsupported_test_operand", message: "Group requires recursive parser", locations: []}},
+      primarySequence: {| Err: {code: "unsupported_test_operand", message: "Sequence requires recursive parser", locations: []}},
+      primaryBrace: {| Err: {code: "unsupported_test_operand", message: "Brace requires recursive parser", locations: []}},
+      primaryWord: {| Err: {code: "unsupported_test_operand", message: "Word requires name resolution", locations: []}}
+    }}
+  };
+
+# Transitional test reader: real name resolution, precedence and nested blocks.
+# Other primary forms will be integrated by the full expression parser.
+scoped test primary: env (Type Read Environment), from: start (Integer), scope: scope (Name Scope) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {entry (Scope Local) | (entry ~ name) == "_"}), allowPlaceholder: false}) {
+    err: {issue | Err: issue},
+    ok: {primary | match: primary {
+      primaryAtom: {atom | Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], provenance: [], sumMaps: []}},
+      primaryWord: {| match: (resolve expression name: scope, from: start, in: env) {
+        err: {issue | Err: issue},
+        ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: [], provenance: [], sumMaps: []}}
+      }},
+      primaryGroup: {| Err: {code: "unsupported_test_operand", message: "Group requires recursive parser", locations: []}},
+      primarySequence: {| Err: {code: "unsupported_test_operand", message: "Sequence requires recursive parser", locations: []}},
+      primaryBrace: {| match: (read block body: env, from: start, scope: scope, with: (scoped test reader: env)) {
+        err: {issue | Err: issue},
+        ok: {block | Ok: (block ~ read)}
+      }}
+    }}
+  };
+
+scoped test reader: env (Type Read Environment) -> Local Initializer Reader =
+  {request ({start: Integer, scope: Name Scope}) |
+    read expression precedence: env, from: (request ~ start), with: {index (Integer) | scoped test primary: env, from: index, scope: (request ~ scope)}
+  };
 
 result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start},
   header: {tokens ([Compiler Token]) | read module header: tokens},
@@ -16,4 +170,159 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   reference: {tokens ([Compiler Token]) | read export reference: tokens},
   declaration: {tokens ([Compiler Token]), start (Integer) | read interface declaration: tokens, from: start},
   item: {tokens ([Compiler Token]), start (Integer), importing (Boolean) | read interface item: tokens, from: start, after import: importing},
-  sections: {tokens ([Compiler Token]), start (Integer), standalone (Boolean), missing (Boolean) | read module sections: tokens, from: start, standalone: standalone, allow missing implementation: missing}};
+  sections: {tokens ([Compiler Token]), start (Integer), standalone (Boolean), missing (Boolean) | read module sections: tokens, from: start, standalone: standalone, allow missing implementation: missing},
+  importName: {tokens ([Compiler Token]) | read import name: tokens},
+  moduleImport: {tokens ([Compiler Token]), start (Integer) | read module import: tokens, from: start},
+  syntax: {tokens ([Compiler Token]) | read module syntax: tokens},
+  contract: {tokens ([Compiler Token]), path (Text) | read contract module: tokens, expected path: path},
+  typeHeader: {tokens ([Compiler Token]), known ([Text]) | read type header: tokens, known names: known},
+  classifyContract: {sections (Module Sections Read) | classify contract sections: sections},
+  namedAnnotation: {tokens ([Compiler Token]), options ({start: Integer, fallback: Compiler Token, types: [Type Name Entry], aliases: [Type Alias Entry]}) | read named annotation: tokens, from: (options ~ start), fallback: (options ~ fallback), types: (options ~ types), aliases: (options ~ aliases)},
+  substituteType: {root (Compiler Type), slots ([Type Slot]) | substitute type: root, slots: slots},
+  applyTemplate: {root (Compiler Type), arguments ([Compiler Type]) | apply type template: root, arguments: arguments},
+  typeView: {root (Compiler Type), context (Type View Context) | view compiler type: root, in: context},
+  revealType: {root (Compiler Type), context (Type View Context) | reveal compiler type: root, in: context},
+  requirePublicType: {root (Compiler Type), options ({context: Public Type Context, origin: Compiler Token}) | require public type: root, in: (options ~ context), at: (options ~ origin)},
+  emptyTypeRegistry: {unused (Integer) | empty type registry},
+  reserveOpaque: {registry (Type Registry), options ({header: Abstract Header, identity: Type Identity Context, owner: Text}) | reserve opaque type: (options ~ header), in: (options ~ identity), owner: (options ~ owner), registry: registry},
+  defineOpaque: {registry (Type Registry), options ({name: Text, root: Compiler Type, owner: Text, origin: Compiler Token}) | define opaque type: (options ~ name), as: (options ~ root), owner: (options ~ owner), in: registry, at: (options ~ origin)},
+  registerPrivateType: {registry (Type Registry), options ({name: Text, origin: Compiler Token}) | register private type: (options ~ name), in: registry, at: (options ~ origin)},
+  finishOpaque: {registry (Type Registry), owner (Text) | finish opaque types: owner, in: registry},
+  opaqueBinding: {reservation (Opaque Reservation) | opaque type binding: reservation},
+  registryView: {registry (Type Registry), observer (Option (Text)) | registry type view: registry, observer: observer},
+  registryPublic: {registry (Type Registry) | registry public context: registry},
+  collectTypeExports: {names ([Section Reference]), options ({environment: Type Read Environment, settings: Type Export Options}) | collect public type exports: names, from: (options ~ environment), with: (options ~ settings)},
+  resolveTypeImport: {directive (Logical Directive), options ({origin: Compiler Token, catalog: [Type Export], environment: Type Read Environment, settings: Type Import Options}) | resolve type import: directive, at: (options ~ origin), from: (options ~ catalog), in: (options ~ environment), with: (options ~ settings)},
+  resolveModuleLinks: {unit (Compilation Unit Read), options (Module Link Options) | resolve module links: (unit ~ definitions), in: (unit ~ context), with: options},
+  publicTypeEnvironment: {sections (Module Sections Read), options (Public Environment Options) | read public type environment: sections, with: options},
+  contractImplementation: {public (Public Environment Read), options (Contract Implementation Options) | read contract implementation: public, with: options},
+  instantiateAlias: {root (Compiler Type), arguments ([Compiler Type]) | instantiate type alias: root, arguments: arguments},
+  typeExpression: {env (Type Read Environment), start (Integer) | read type expression: env, from: start},
+  intervalDomains: {| {any: any numeric interval, integers: integer numeric interval, cardinality: list cardinality interval}},
+  intervalComparison: {op (Text), value (Number) | interval comparison: op, value: value},
+  intervalFacts: {left (Compiler Interval), right (Compiler Interval) | {intersection: (intersect intervals: left, and: right), empty: (empty interval: left), implies: (interval implies: left, required: right), equal: (equal intervals: left, and: right), proof: (interval proof: left, required: right)}},
+  intervalContains: {range (Compiler Interval), value (Number) | interval contains: range, value: value},
+  integerHull: {range (Compiler Interval) | integer hull: range},
+  numericType: {root (Compiler Type) | {integer: (integer representation: root), range: (numeric interval of: root)}},
+  decimalMagnitude: {value (Text) | read decimal magnitude: value},
+  numericPredicate: {env (Type Read Environment), options ({start: Integer, cardinality: Boolean}) | read numeric predicate: env, from: (options ~ start), cardinality: (options ~ cardinality)},
+  numericRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type}) | read numeric refinement: env, base: (options ~ base), from: (options ~ start)},
+  canonicalChoices: {items ([Text]) | canonical text choices: items},
+  choiceFacts: {left ([Text]), right ([Text]) | {intersection: (intersect text choices: left, and: right), union: (union text choices: left, and: right), implies: (text choices imply: left, required: right), equal: (equal text choices: left, and: right), proof: (text choices proof: left, required: right)}},
+  textType: {root (Compiler Type) | {text: (text representation: root), grammar: (grammar representation: root), choices: (text choices of: root)}},
+  textPredicate: {env (Type Read Environment), start (Integer) | read text predicate: env, from: start},
+  textRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type}) | read text refinement: env, base: (options ~ base), from: (options ~ start)},
+  grammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, bindings: Option ([Grammar Fixture Binding])}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (fixture grammar resolver: (options ~ bindings))},
+  grammarValid: {machine (Compiler Grammar Machine) | valid grammar machine: machine},
+  grammarMatches: {machine (Compiler Grammar Machine), input (Text) | grammar matches: machine, input: input},
+  grammarTrace: {machine (Compiler Grammar Machine), input (Text) | grammar trace: machine, input: input},
+  grammarEqual: {left (Compiler Grammar Machine), right (Compiler Grammar Machine) | equal grammar machines: left, and: right},
+  grammarType: {root (Compiler Type) | grammar machine of: root},
+  grammarNfa: {grammar (Compiler Grammar) | build grammar nfa: grammar},
+  epsilonClosure: {graph (Nfa Graph), seeds ([Integer]) | epsilon closure: graph, seeds: seeds},
+  nfaMove: {graph (Nfa Graph), request ({states: [Integer], code: Integer}) | nfa move: graph, states: (request ~ states), code: (request ~ code)},
+  grammarDfa: {nfa (Compiler Grammar NFA) | determinize grammar nfa: nfa},
+  compileGrammar: {grammar (Compiler Grammar) | compile grammar machine: grammar},
+  constantExpression: {expression (Compiler Expression), budget (Integer) | evaluate constant expression: expression, budget: budget},
+  constantProgram: {program (Constant Program), request ({name: Text, budget: Integer}) | evaluate constant program: program, name: (request ~ name), budget: (request ~ budget)},
+  constantGrammar: {value (Constant Value) | read constant grammar: value},
+  constantGrammarMachine: {value (Constant Value) | compile constant grammar: value},
+  resolveGrammar: {prefix (Grammar Prefix), name (Text) | resolve preceding grammar: name, in: prefix},
+  resolvedGrammarRefinement: {env (Type Read Environment), options ({start: Integer, base: Compiler Type, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read grammar refinement: env, base: (options ~ base), from: (options ~ start), resolver: (snapshot grammar resolver: (options ~ prefix))},
+  typeAnnotation: {env (Type Read Environment), options ({allowProjection: Boolean, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read type annotation: env, with: {allowProjection: options ~ allowProjection, resolver: (snapshot grammar resolver: (options ~ prefix))}},
+  annotatedName: {env (Type Read Environment) | read annotated name: env},
+  publicValueSignature: {env (Type Read Environment) | read public value signature: env},
+  publicSignature: {env (Type Read Environment) | read public signature: env},
+  annotationEqual: {left (Compiler Type), right (Compiler Type) | equal annotation types: left, and: right},
+  applySignature: {signature (Public Signature Read), options ({implementation: Signature Implementation, publicSignature: Boolean}) | apply public signature: signature, to: (options ~ implementation), as public: (options ~ publicSignature)},
+  separateSignatures: {signatures ([Public Signature Read]), declarations ([Signature Declaration]) | apply separate signatures: signatures, to: declarations},
+  declarationParts: {tokens ([Compiler Token]) | read declaration parts: tokens},
+  valueHeader: {env (Type Read Environment) | read value header: env},
+  functionHeader: {env (Type Read Environment) | read function header: env},
+  externDeclaration: {header (Signature Implementation), body ([Compiler Token]) | read extern declaration: header, body: body},
+  parsedDeclaration: {env (Type Read Environment) | read declaration: env},
+  compilationSegments: {tokens ([Compiler Token]) | scan compilation segments: tokens},
+  classifiedSegment: {tokens ([Compiler Token]) | classify declaration segment: tokens},
+  registeredAlias: {parts (Type Declaration Parts), env (Type Read Environment) | read type alias declaration: parts, in: env},
+  registeredNominal: {parts (Type Declaration Parts), options ({env: Type Read Environment, identity: Type Identity Context, prefix: Option (Result (Grammar Prefix, Parser Diagnostic))}) | read nominal type declaration: parts, in: (options ~ env), with: {identity: options ~ identity, resolver: (snapshot grammar resolver: (options ~ prefix))}},
+  registeredSum: {parts (Type Declaration Parts), options ({env: Type Read Environment, settings: Sum Declaration Options}) | read sum type declaration: parts, in: (options ~ env), with: (options ~ settings)},
+  sumConstructors: {declaration (Sum Declaration Read) | synthesize sum constructors: declaration},
+  compilationUnit: {env (Type Read Environment), options ({identity: Type Identity Context, keyPrefix: Text}) | read compilation unit: env, with: {identity: options ~ identity, keyPrefix: options ~ keyPrefix, grammar: None}},
+  operatorFacts: {token (Compiler Token) | expression token facts: token},
+  operatorValue: {token (Compiler Token) | read operator value: token},
+  expressionSection: {expr (Compiler Expression), token (Compiler Token) | section expression: expr, at: token},
+  pipelineIssue: {expr (Compiler Expression), options ({arity: Integer, token: Compiler Token}) | validate pipeline target: expr, arity: (options ~ arity), at: (options ~ token)},
+  potentialCallable: {expr (Compiler Expression) | potential callable: expr},
+  primaryExpression: {env (Type Read Environment), options (Primary Options) | read primary expression: env, with: options},
+  literalKey: {env (Type Read Environment), options ({start: Integer, diagnostic: Text}) | read literal key: env, from: (options ~ start), diagnostic: (options ~ diagnostic)},
+  expressionPrecedence: {env (Type Read Environment), start (Integer) | read expression precedence: env, from: start, with: {index (Integer) | precedence atom: env, from: index}},
+  precedenceOperands: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) | read expression precedence: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))},
+  fieldApplication: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) | read field application: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))},
+  composedPrecedence: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) | read expression precedence: env, from: (options ~ start), with: {index (Integer) | read field application: env, from: index, with: (supplied operand reader: (options ~ operands))}},
+  matchedName: {env (Type Read Environment), options ({name: Text, start: Integer}) | match name words: (options ~ name), from: (options ~ start), in: env},
+  resolvedName: {env (Type Read Environment), options ({scope: Name Scope, start: Integer}) | resolve expression name: (options ~ scope), from: (options ~ start), in: env},
+  matchedSelector: {env (Type Read Environment), options ({start: Integer, candidate: Selector Candidate}) | match selector candidate: (options ~ candidate), from: (options ~ start), in: env},
+  resolvedSelector: {env (Type Read Environment), options ({start: Integer, candidates: [Selector Candidate]}) | resolve selector: (options ~ candidates), from: (options ~ start), in: env},
+  selectorApplication: {matched (Selector Match), options ({target: Selector Target, fixtures: [Selector Argument Fixture]}) | read selector application: matched, target: (options ~ target), with: {tokens ([Compiler Token]) | selector fixture argument: tokens, with: (options ~ fixtures)}},
+  aggregateAtoms: {env (Type Read Environment), options ({start: Integer, record: Boolean}) | () >> {|
+    reader (Expression Operand Reader) = {index (Integer) | read expression precedence: env, from: index, with: {position (Integer) | precedence atom: env, from: position}};
+    if (options ~ record)
+    then (read record expression: env, from: (options ~ start), with: reader)
+    else (read sequence expression: env, from: (options ~ start), with: reader)
+  }},
+  aggregateOperands: {env (Type Read Environment), options ({start: Integer, record: Boolean, operands: [{start: Integer, read: Expression Read}]}) | () >> {|
+    reader = supplied operand reader: (options ~ operands);
+    if (options ~ record)
+    then (read record expression: env, from: (options ~ start), with: reader)
+    else (read sequence expression: env, from: (options ~ start), with: reader)
+  }},
+  bindingSpan: {env (Type Read Environment), start (Integer) | scan binding span: env, from: start},
+  blockStarts: {env (Type Read Environment), start (Integer) | block starts: env, from: start},
+  localAssignment: {env (Type Read Environment), start (Integer) | local assignment: env, from: start},
+  upcomingLocals: {env (Type Read Environment), start (Integer) | upcoming local names: env, from: start},
+  variableSpelling: {name (Text) | mangle source variable: name},
+  blockParameters: {env (Type Read Environment), options ({start: Integer, visible: [Text]}) | read block parameters: env, from: (options ~ start), visible: (options ~ visible)},
+  localBinding: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read local binding: env, from: (options ~ start), scope: (options ~ scope), with: (scoped test reader: env)},
+  blockBody: {env (Type Read Environment), options ({start: Integer, scope: Name Scope}) | read block body: env, from: (options ~ start), scope: (options ~ scope), with: (scoped test reader: env)},
+  conditionalStarts: {env (Type Read Environment), start (Integer) | conditional starts: env, from: start},
+  conditionalOperands: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}], branches: [{start: Integer, limit: Integer, read: Expression Read}]}) |
+    read conditional expression: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands)),
+      bounded: {request ({start: Integer, limit: Integer}) | fold: (options ~ branches), with: {acc (Result (Expression Read, Parser Diagnostic)), item ({start: Integer, limit: Integer, read: Expression Read}) |
+        if (((item ~ start) == (request ~ start)) AND ((item ~ limit) == (request ~ limit))) then (Ok: (item ~ read)) else acc}, from: (Err: {code: "unsupported_test_operand", message: "No test branch", locations: []})}},
+  matchOpening: {env (Type Read Environment), start (Integer) | match expression opening: env, from: start},
+  matchExpression: {env (Type Read Environment), options ({start: Integer, scope: Name Scope, input: {start: Integer, limit: Integer, read: Expression Read}}) |
+    read match expression: env, from: (options ~ start),
+      input: {request ({start: Integer, limit: Integer}) | if (((request ~ start) == ((options ~ input) ~ start)) AND ((request ~ limit) == ((options ~ input) ~ limit))) then (Ok: ((options ~ input) ~ read)) else (Err: {code: "unsupported_test_operand", message: "No test input", locations: []})},
+      handler: {index (Integer) | match: (read block body: env, from: index, scope: (options ~ scope), with: (scoped test reader: env)) {err: {issue | Err: issue}, ok: {block | Ok: (block ~ read)}}}},
+  validationStarts: {env (Type Read Environment), start (Integer) | validation starts: env, from: start},
+  validationPrefix: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) |
+    read validation prefix: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))},
+  validationRequired: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}]}) |
+    match: (read validation prefix: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))) {
+      err: {issue | Err: issue},
+      ok: {prefix | read validation required: (prefix ~ typeSpan), in: env}
+    }},
+  validationResult: {env (Type Read Environment), options ({start: Integer, operands: [{start: Integer, read: Expression Read}], key: Text}) |
+    match: (read validation prefix: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))) {
+      err: {issue | Err: issue},
+      ok: {prefix | match: (read validation required: (prefix ~ typeSpan), in: env) {
+        err: {issue | Err: issue},
+        ok: {required | specialize validation result: required, in: env, at: ((prefix ~ typeSpan) ~ anchor), key: (options ~ key)}
+      }}
+    }},
+  validationHandlers: {env (Type Read Environment), options ({start: Integer, scope: Name Scope, operands: [{start: Integer, read: Expression Read}]}) |
+    match: (read validation prefix: env, from: (options ~ start), with: (supplied operand reader: (options ~ operands))) {
+      err: {issue | Err: issue},
+      ok: {prefix | match: (read validation required: (prefix ~ typeSpan), in: env) {
+        err: {issue | Err: issue},
+        ok: {required | read validation handlers: env, from: (prefix ~ next), scope: (options ~ scope), with: (scoped test reader: env)}
+      }}
+    }},
+  validationExpression: {env (Type Read Environment), options (Validation Expression Options) |
+    read validation expression: env, with: options, reader: (scoped test reader: env)},
+  compilationBodies: {unit (Compilation Unit Read), options (Unit Body Options) | read compilation bodies: unit, with: options},
+  linkedBodies: {unit (Compilation Unit Read), options ({settings: Unit Body Options, links: Body Links}) | read linked compilation bodies: unit, with: (options ~ settings), links: (options ~ links)},
+  localBodyExports: {unit (Compilation Unit Read), syntax (Module Syntax Read) | collect local body exports: unit, from: syntax},
+  elaboratedBodyExports: {unit (Compilation Unit Read), options ({syntax: Module Syntax Read, env: Type Read Environment}) | elaborate local body exports: unit, from: (options ~ syntax), public environment: (options ~ env)},
+  linkedBodyExports: {unit (Compilation Unit Read), options ({syntax: Module Syntax Read, env: Type Read Environment, dependencies: [Body Export]}) | elaborate linked body exports: unit, from: (options ~ syntax), public environment: (options ~ env), dependencies: (options ~ dependencies)},
+  expressionParser: {env (Type Read Environment), options (Expression Parser Options) | read expression: env, with: options}};

@@ -1,0 +1,292 @@
+module Compiler / Expression Parser;
+
+interface
+# Recursive composition: atoms, names, grouping, fields, aggregates,
+# blocks, unary application and precedence. Selector arguments have bounded
+# slices as in the bootstrap. Contextual forms use the same recursive reader.
+# Nested metadata travels with the canonical expression, not inside it.
+Parser Selector := {candidate: Selector Candidate, target: Selector Target};
+Expression Parser Options := {start: Integer, scope: Name Scope, allowPlaceholder: Boolean, operatorArgument: Boolean, selectors: [Parser Selector], keyPrefix: Text};
+read expression: with: ;
+# A complete declaration body excludes End and the statement semicolon.
+read complete body: with: ;
+import Compiler / Name Resolution { Name Scope; };
+import Compiler / Selector Resolution { Selector Candidate; };
+import Compiler / Selector Application { Selector Target; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Expression Precedence { Expression Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Primary Expression { read primary expression: with: ; };
+import Compiler / Name Resolution { Name Reference; Scope Local; find lexical binding: in: ; resolve expression name: from: in: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; read expression precedence: from: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; };
+import Compiler / Field Application { read field application: from: with: ; };
+import Compiler / Aggregate Expression { read sequence expression: from: with: ; read record expression: from: with: ; };
+import Compiler / Block Syntax { block starts: from: ; };
+import Compiler / Block Body { read block body: from: scope: with: ; };
+import Compiler / Conditional Expression { conditional starts: from: ; read conditional expression: from: with: bounded: ; };
+import Compiler / Match Expression { match expression opening: from: ; read match expression: from: input: handler: ; };
+import Compiler / Validation Prefix { validation starts: from: ; };
+import Compiler / Validation Expression { read validation expression: with: reader: ; };
+import Compiler / Expression Operators { section expression: at: ; expression token facts: ; read operator value: ; };
+import Compiler / Selector Resolution { Selector Match; Selector Argument Slice; resolve selector: from: in: ; };
+import Compiler / Selector Application { read detailed selector application: target: with: ; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Services / Text { join text: with: ; };
+import Compiler / Type Expression { type index: ; arity text: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+
+# Field section desugaring removes the placeholder child. Its source
+# occurrence still belongs to the resulting section root.
+section provenance: expression (Compiler Expression), of: item (Expression Read) -> [Expression Source Site] =
+  match: expression {
+    astFieldSection: {key | collect: (item ~ provenance), with: {site (Expression Source Site) | update: site, with: {path: []}}},
+    astName: {node | item ~ provenance},
+    astNumeric: {node | item ~ provenance},
+    astText: {node | item ~ provenance},
+    astBoolean: {node | item ~ provenance},
+    astFieldGet: {node | item ~ provenance},
+    astConditional: {node | item ~ provenance},
+    astSequence: {node | item ~ provenance},
+    astBlock: {node | item ~ provenance},
+    astBinary: {node | item ~ provenance},
+    astCall: {node | item ~ provenance},
+    astApply: {node | item ~ provenance},
+    astApplyNullary: {node | item ~ provenance},
+    astRecord: {node | item ~ provenance},
+    astSteps: {node | item ~ provenance},
+    astLocal: {node | item ~ provenance},
+    astFieldAccessor: {node | item ~ provenance},
+    astOperatorSection: {node | item ~ provenance},
+    astSection: {node | item ~ provenance},
+    astPlaceholder: {| item ~ provenance},
+    astHostRef: {node | item ~ provenance},
+    astHostCall: {node | item ~ provenance},
+    astHostSection: {node | item ~ provenance},
+    astMatch: {node | item ~ provenance},
+    astValidate: {node | item ~ provenance},
+    astOptionalFieldGet: {node | item ~ provenance},
+    astValidateResult: {node | item ~ provenance},
+    astVariant: {node | item ~ provenance},
+    astVariantNullary: {node | item ~ provenance}
+  };
+
+# Grouping enables placeholders lexically, without changing the outer
+# mode or consuming any delimiter belonging to the enclosing expression.
+read expression group: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read expression: env, with: (update: options, with: {start: (type index: (options ~ start)), allowPlaceholder: true})) {
+    err: {issue | Err: issue},
+    ok: {inner | if ((type symbol at: (inner ~ next), value: ")", in: env) == false)
+      then (Err: (type expression issue: "Expected closing )", at: (inner ~ next), in: env))
+      else (() >> {|
+        next = type index: (inner ~ next);
+        anchor = match: (type token at: next, in: env) {some: {token | token}, none: {| env ~ fallback}};
+        match: (section expression: (inner ~ expression), at: anchor) {
+          err: {issue | Err: issue},
+          ok: {expression | Ok: (update: inner, with: {expression: expression, next: next, provenance: (section provenance: expression, of: inner)})}
+        }
+      })}
+  };
+
+# Match ExpressionParser's synthetic End at the start of the final token.
+selector argument environment: tokens ([Compiler Token]), in: env (Type Read Environment) -> Type Read Environment =
+  () >> {|
+    last = fold: tokens, with: {acc (Compiler Token), token (Compiler Token) | token}, from: (env ~ fallback);
+    terminal (Compiler Token) = {kind: "End", value: "", line: last ~ line, column: last ~ column, endLine: last ~ line, endColumn: last ~ column};
+    update: env, with: {tokens: (append: terminal, to: tokens), fallback: terminal}
+  };
+
+finish selector argument: item (Expression Read), in: env (Type Read Environment) -> Result (Compiler Expression, Parser Diagnostic) =
+  () >> {|
+    anchor = match: (type token at: (item ~ next), in: env) {some: {token | token}, none: {| env ~ fallback}};
+    match: (section expression: (item ~ expression), at: anchor) {
+      err: {issue | Err: issue},
+      ok: {expression | if ((anchor ~ kind) == "End")
+        then (Ok: expression)
+        else (Err: (type expression issue: (join text: ["Unexpected token ", anchor ~ value], with: ""), at: (item ~ next), in: env))}
+    }
+  };
+
+find parser selector target: name (Text), in: selectors ([Parser Selector]) -> Option (Selector Target) =
+  fold: selectors, with: {acc (Option (Selector Target)), entry (Parser Selector) |
+    match: acc {
+      some: {target | acc},
+      none: {| if ((entry ~ candidate ~ selector) == name) then (Some: (entry ~ target)) else None}
+    }
+  }, from: None;
+
+read parser selector: matched (Selector Match), in: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  match: (find parser selector target: (matched ~ selector), in: (options ~ selectors)) {
+    none: {| Err: {code: "invalid_token_stream", message: "Resolved selector requires a target", locations: []}},
+    some: {target | match: (read detailed selector application: matched, target: target, with: {argument (Selector Argument Slice) |
+      count (Integer) = length of: (argument ~ tokens);
+      bounds = {start: argument ~ start, limit: (parser offset: count, by: (argument ~ start))};
+      read bounded parser expression: env, bounds: bounds, with: options, operator mode: true}) {
+      err: {issue | Err: issue},
+      ok: {detail | () >> {|
+        item = detail ~ application;
+        start = options ~ start;
+        anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
+        source (Expression Source Site) = {role: (if (target ~ host) then "hostSelector" else "selector"), anchor: anchor, first: start, next: item ~ next, labels: item ~ labels, binding: None, path: []};
+        Ok: (operator result: (item ~ expression), first: start, next: (item ~ next), anchor: anchor, sites: (detail ~ sites), provenance: (append: source, to: (detail ~ provenance)), sum maps: (detail ~ sumMaps))
+      }}
+    }}
+  };
+
+reference role: reference (Name Reference) -> Text =
+  match: reference {localReference: {| "localReference"}, globalReference: {| "globalReference"}, hostReference: {| "hostReference"}};
+
+# A complete selector match precedes ordinary names; ambiguity is terminal.
+read parser word: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = options ~ start;
+    candidates = collect: (options ~ selectors), with: {entry (Parser Selector) | entry ~ candidate};
+    match: (resolve selector: candidates, from: start, in: env) {
+      err: {issue | Err: issue},
+      ok: {resolved | match: resolved {
+        some: {matched | read parser selector: matched, in: env, with: options},
+        none: {| match: (resolve expression name: (options ~ scope), from: start, in: env) {
+          err: {issue | Err: issue},
+          ok: {reference | Ok: {expression: reference ~ expression, next: reference ~ next, operators: [], sumMaps: [], provenance: [{role: (reference role: (reference ~ reference)), anchor: reference ~ anchor, first: start, next: reference ~ next, labels: [], binding: reference ~ binding, path: []}]}}
+        }}
+      }}
+    }
+  };
+
+# Bounded control operands use the bootstrap's body slice. Remap their
+# operator offsets to the caller's stream, preserving source anchors.
+Parser Slice := {position: Integer, tokens: [Compiler Token]};
+Parser Bounds := {start: Integer, limit: Integer};
+
+parser slice: bounds (Parser Bounds), in: env (Type Read Environment) -> [Compiler Token] =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: (env ~ tokens), with: {acc (Parser Slice), token (Compiler Token) |
+      position = acc ~ position;
+      next = type index: position;
+      if ((position >= (bounds ~ start)) AND (position < (bounds ~ limit)))
+      then {position: next, tokens: (append: token, to: (acc ~ tokens))}
+      else (update: acc, with: {position: next})
+    }, from: {position: zero, tokens: []};
+    state ~ tokens
+  };
+
+parser offset: index (Integer), by: start (Integer) -> Integer = index + start;
+
+finish bounded expression: item (Expression Read), bounds: bounds (Parser Bounds), in: context (Type Read Environment), operator mode: mode (Boolean) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    anchor = match: (type token at: (item ~ next), in: context) {some: {token | token}, none: {| context ~ fallback}};
+    result = if (mode) then (finish selector argument: item, in: context)
+      else (if ((anchor ~ kind) == "End") then (Ok: (item ~ expression))
+        else (Err: (type expression issue: (join text: ["Unexpected token ", anchor ~ value], with: ""), at: (item ~ next), in: context)));
+    match: result {
+      err: {issue | Err: issue},
+      ok: {expression | () >> {|
+        start = bounds ~ start;
+        sites = collect: (item ~ operators), with: {site (Expression Operator Site) |
+          update: site, with: {first: (parser offset: (site ~ first), by: start), next: (parser offset: (site ~ next), by: start)}};
+        provenance = collect: (section provenance: expression, of: item), with: {site (Expression Source Site) |
+          update: site, with: {first: (parser offset: (site ~ first), by: start), next: (parser offset: (site ~ next), by: start)}};
+        Ok: {expression: expression, next: bounds ~ limit, operators: sites, provenance: provenance, sumMaps: item ~ sumMaps}
+      }}
+    }
+  };
+
+read bounded parser expression: env (Type Read Environment), bounds: bounds (Parser Bounds), with: options (Expression Parser Options), operator mode: mode (Boolean) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    tokens = parser slice: bounds, in: env;
+    context = selector argument environment: tokens, in: env;
+    first = match: (type token at: zero, in: context) {some: {token | token}, none: {| context ~ fallback}};
+    if (mode AND ((length of: tokens) == 1) AND ((expression token facts: first) ~ value))
+    then (match: (read operator value: first) {
+      err: {issue | Err: issue},
+      ok: {expression | Ok: {expression: expression, next: bounds ~ limit, operators: [], sumMaps: [], provenance: [{role: "operatorValue", anchor: first, first: bounds ~ start, next: bounds ~ limit, labels: [], binding: None, path: []}]}}
+    })
+    else (match: (read expression: context, with: (update: options, with: {start: zero, allowPlaceholder: mode, operatorArgument: mode})) {
+      err: {issue | Err: issue},
+      ok: {item | finish bounded expression: item, bounds: bounds, in: context, operator mode: mode}
+    })
+  };
+
+read parser block: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  match: (read block body: env, from: (options ~ start), scope: (options ~ scope), with: {request ({start: Integer, scope: Name Scope}) |
+    read expression: env, with: (update: options, with: {start: request ~ start, scope: request ~ scope})}) {
+    err: {issue | Err: issue},
+    ok: {block | Ok: (block ~ read)}
+  };
+
+# A source-position key is independent of recursive slice offsets.
+# The consumer reserves a distinct prefix for each source context.
+validation instance key: env (Type Read Environment), with: options (Expression Parser Options) -> Text =
+  () >> {|
+    anchor = match: (type token at: (options ~ start), in: env) {some: {token | token}, none: {| env ~ fallback}};
+    join text: [options ~ keyPrefix, ":validate:", (arity text: (anchor ~ line)), ":", (arity text: (anchor ~ column))], with: ""
+  };
+
+read parser control: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = options ~ start;
+    match: (match expression opening: env, from: start) {
+      some: {opening | read match expression: env, from: start,
+        input: {bounds (Parser Bounds) | read bounded parser expression: env, bounds: bounds, with: options, operator mode: false},
+        handler: {index (Integer) | read parser block: env, with: (update: options, with: {start: index})}},
+      none: {| if (validation starts: env, from: start)
+        then (match: (read validation expression: env, with: {start: start, scope: options ~ scope, key: (validation instance key: env, with: options)},
+          reader: {request ({start: Integer, scope: Name Scope}) | read expression: env, with: (update: options, with: {start: request ~ start, scope: request ~ scope})}) {
+          err: {issue | Err: issue},
+          ok: {item | Ok: (item ~ read)}
+        })
+        else (if (conditional starts: env, from: start)
+          then (read conditional expression: env, from: start,
+            with: {index (Integer) | read expression: env, with: (update: options, with: {start: index})},
+            bounded: {bounds (Parser Bounds) | read bounded parser expression: env, bounds: bounds, with: options, operator mode: (options ~ operatorArgument)})
+          else (read parser word: env, with: options))}
+    }
+  };
+
+read parser primary: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    scope = options ~ scope;
+    start = options ~ start;
+    match: (read primary expression: env, with: {start: start, localPlaceholder: (any: (scope ~ locals), satisfies: {entry (Scope Local) | (entry ~ name) == "_"}), allowPlaceholder: options ~ allowPlaceholder}) {
+      err: {issue | Err: issue},
+      ok: {primary | match: primary {
+        primaryAtom: {atom | () >> {|
+          anchor = atom ~ anchor;
+          role = if (atom ~ lexicalReference) then "localReference"
+            else (if ((anchor ~ kind) == "Symbol") then "operatorValue"
+              else (if (((anchor ~ kind) == "Word") AND ((anchor ~ value) == "_")) then "placeholder" else "atom"));
+          Ok: {expression: atom ~ expression, next: atom ~ next, operators: [], sumMaps: [], provenance: [{role: role, anchor: anchor, first: start, next: atom ~ next, labels: [], binding: (if (atom ~ lexicalReference) then (find lexical binding: "_", in: scope) else None), path: []}]}
+        }},
+        primaryWord: {| read parser control: env, with: options},
+        primaryGroup: {| read expression group: env, with: options},
+        primarySequence: {| read sequence expression: env, from: start, with: {index (Integer) |
+          read expression: env, with: (update: options, with: {start: index})}},
+        primaryBrace: {| if (block starts: env, from: start)
+          then (read parser block: env, with: options)
+          else (read record expression: env, from: start, with: {index (Integer) |
+            read expression: env, with: (update: options, with: {start: index})})}
+      }}
+    }
+  };
+
+read parser operand: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  read field application: env, from: (options ~ start), with: {index (Integer) |
+    read parser primary: env, with: (update: options, with: {start: index})};
+
+read expression: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  read expression precedence: env, from: (options ~ start), with: {index (Integer) |
+    read parser operand: env, with: (update: options, with: {start: index})};
+
+# Reuse bounded reader policy, including bootstrap's synthetic End and
+# exclusive cursor. The caller supplies raw declaration body tokens.
+read complete body: env (Type Read Environment), with: options (Expression Parser Options) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    count (Integer) = length of: (env ~ tokens);
+    read bounded parser expression: env, bounds: {start: zero, limit: count}, with: options, operator mode: false
+  };

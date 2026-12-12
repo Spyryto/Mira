@@ -1,0 +1,122 @@
+module Compiler / Module Links;
+
+interface
+# One catalog selection across both namespaces. The specialized binders
+# own annotation projection, selector arity, and native name validation.
+# The caller supplies already collected dependencies, not a module loader.
+Module Link Options := {path: Text, syntax: Module Syntax Read, types: [Type Export], bodies: [Body Export], host: Parser Host Names, visibility: Public Type Context};
+Module Link Read := {publicEnvironment: Type Read Environment, environment: Type Read Environment, symbols: Unit Symbols, typeExports: [Type Export], bodyExports: [Body Export]};
+resolve module links: in: with: ;
+import Compiler / Module Syntax { Module Syntax Read; };
+import Compiler / Type Exports { Type Export; };
+import Compiler / Body Symbols { Body Export; Unit Symbols; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Visibility { Public Type Context; };
+import Compiler / Compilation Unit { Unit Definition; };
+import Compiler / Parsed Bodies { Parser Host Names; Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Module Syntax { Module Directive Site; Logical Directive; };
+import Compiler / Import Name { Imported Name; };
+import Compiler / Catalog Selection { Catalog Entry; Catalog Selection; Catalog Messages; fold catalog selection: at: from: messages: with: initial: ; };
+import Compiler / Body Symbols { add exported body name: alias: to: host: at: ; resolve body symbols: with: host: at: ; };
+import Compiler / Type Exports { bind imported type: alias: state: with: at: ; };
+import Compiler / Type Scope { known type names: ; };
+import Compiler / Name Resolution { Global Name; };
+import Compiler / Expression Parser { Parser Selector; };
+import Compiler / Lexical Data { Compiler Token; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; };
+
+Linked Entry :: LinkedType (Type Export) | LinkedBody (Body Export);
+Link Pass := {options: Module Link Options, forwarding: Boolean, typesOnly: Boolean};
+
+module link issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+module catalog: options (Module Link Options) -> [Catalog Entry (Linked Entry)] =
+  () >> {|
+    types = collect: (options ~ types), with: {entry (Type Export) | {path: entry ~ path, name: entry ~ name, payload: (LinkedType: entry)}};
+    fold: (options ~ bodies), with: {acc ([Catalog Entry (Linked Entry)]), entry (Body Export) |
+      append: {path: entry ~ path, name: entry ~ name, payload: (LinkedBody: entry)}, to: acc}, from: types
+  };
+
+body link name exists: name (Text), in: symbols (Unit Symbols), host: host (Parser Host Names) -> Boolean =
+  (any: (symbols ~ globals), satisfies: {item (Global Name) | (item ~ name) == name}) OR
+  (any: (symbols ~ selectors), satisfies: {item (Parser Selector) | (item ~ candidate ~ selector) == name}) OR
+  (any: (host ~ values), satisfies: {item | item == name}) OR
+  (any: (host ~ callables), satisfies: {item | item == name});
+
+module link name exists: name (Text), in: state (Module Link Read), host: host (Parser Host Names) -> Boolean =
+  (any: (known type names: (state ~ environment)), satisfies: {item | item == name}) OR
+  (body link name exists: name, in: (state ~ symbols), host: host);
+
+bind module link: entry (Linked Entry), name: name (Imported Name), state: state (Module Link Read), with: pass (Link Pass) -> Result (Module Link Read, Parser Diagnostic) =
+  () >> {|
+    options = pass ~ options;
+    alias = name ~ alias;
+    origin = name ~ origin;
+    if (module link name exists: alias, in: state, host: (options ~ host))
+    then (Err: (module link issue: (join text: ["Duplicate imported name ", alias], with: ""), at: origin))
+    else (match: entry {
+      linkedType: {type | match: (bind imported type: type, alias: alias, state: {environment: state ~ environment, exports: state ~ typeExports}, with: {path: options ~ path, forwarding: pass ~ forwarding, visibility: options ~ visibility}, at: origin) {
+        err: {issue | Err: issue},
+        ok: {bound | Ok: (update: state, with: {environment: bound ~ environment, typeExports: bound ~ exports})}
+      }},
+      linkedBody: {body | if (pass ~ typesOnly)
+        then (Err: (module link issue: (join text: ["Independent contract imports types only: ", name ~ name], with: ""), at: origin))
+        else (match: (add exported body name: body, alias: alias, to: (state ~ symbols), host: (options ~ host), at: origin) {
+          err: {issue | Err: issue},
+          ok: {symbols | () >> {|
+            exports = if (pass ~ forwarding)
+              then (append: {path: options ~ path, name: alias, canonical: body ~ canonical}, to: (state ~ bodyExports))
+              else (state ~ bodyExports);
+            Ok: (update: state, with: {symbols: symbols, bodyExports: exports})
+          }}
+        })}
+    })
+  };
+
+mixed catalog messages (Catalog Messages) = {emptyPrefix: "No exports for module ", missingPrefix: "Symbol not exported by ", missingIncludesPath: true, ambiguousPrefix: "Ambiguous imported symbol ", ambiguousIncludesPath: false};
+
+resolve logical module links: directive (Logical Directive), at: origin (Compiler Token), state: state (Module Link Read), with: pass (Link Pass) -> Result (Module Link Read, Parser Diagnostic) =
+  fold catalog selection: directive, at: origin, from: (module catalog: (pass ~ options)), messages: mixed catalog messages, with: {step ({state: Module Link Read, selection: Catalog Selection (Linked Entry)}) |
+    bind module link: (step ~ selection ~ entry), name: (step ~ selection ~ requested), state: (step ~ state), with: pass
+  }, initial: state;
+
+resolve module link sites: sites ([Module Directive Site]), state: state (Module Link Read), with: options (Module Link Options), types only: typesOnly (Boolean) -> Result (Module Link Read, Parser Diagnostic) =
+  fold: sites, with: {acc (Result (Module Link Read, Parser Diagnostic)), site (Module Directive Site) |
+    match: acc {
+      err: {issue | acc},
+      ok: {current | match: (site ~ directive) {
+        logicalImport: {directive | resolve logical module links: directive, at: (site ~ origin), state: current, with: {options: options, forwarding: false, typesOnly: typesOnly}},
+        logicalExport: {directive | resolve logical module links: directive, at: (site ~ origin), state: current, with: {options: options, forwarding: true, typesOnly: typesOnly}},
+        legacyImport: {path | Err: (module link issue: "Legacy import requires module collection", at: (site ~ origin))}
+      }}
+    }
+  }, from: (Ok: state);
+
+public links types only: syntax (Module Syntax Read) -> Boolean =
+  match: (syntax ~ form) {
+    flatSource: {| false}, namedSource: {path | false},
+    explicitInterface: {node | node ~ sections ~ isAbstract},
+    inheritedInterface: {node | true}
+  };
+
+resolve module links: definitions ([Unit Definition]), in: env (Type Read Environment), with: options (Module Link Options) -> Result (Module Link Read, Parser Diagnostic) =
+  () >> {|
+    syntax = options ~ syntax;
+    match: (resolve body symbols: definitions, with: {modulePath: (Some: (options ~ path)), directives: [], exports: []}, host: (options ~ host), at: (env ~ fallback)) {
+      err: {issue | Err: issue},
+      ok: {symbols | () >> {|
+        initial (Module Link Read) = {publicEnvironment: env, environment: env, symbols: symbols, typeExports: [], bodyExports: []};
+        match: (resolve module link sites: (syntax ~ publicDirectives), state: initial, with: options, types only: (public links types only: syntax)) {
+          err: {issue | Err: issue},
+          ok: {publicState | resolve module link sites: (syntax ~ privateDirectives), state: (update: publicState, with: {publicEnvironment: publicState ~ environment}), with: options, types only: false}
+        }
+      }}
+    }
+  };
