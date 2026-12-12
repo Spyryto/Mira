@@ -6497,6 +6497,35 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
         }
       }
+      // g6e.3c: the integrated reader knows type provenance and checks
+      // references before public signatures, including synthesized exports.
+      const exportDependency='module Export Types; interface Count :: Number; Amount := Number; implementation';
+      const exportCatalog=front(exportDependency,[],[]);
+      assert.equal(exportCatalog.tag,'Ok',JSON.stringify(exportCatalog));
+      const exportModules=JSON.stringify({'Export Types':exportDependency});
+      for(const [invalid,message] of [
+        ['module Client; interface\nCount;\nimplementation Count := Number;','Type alias must be declared in interface, not exported by reference: Count'],
+        ['module Client; interface\nCount;\nimport Export Types {Count;}; implementation','Cannot re-export imported type Count'],
+        ['module Client; interface\nAmount;\nimplementation import Export Types {Amount;};','Type alias must be declared in interface, not exported by reference: Amount'],
+        ['module Client; interface\nCount :: Number;\nCount; implementation','Duplicate interface export Count'],
+        ['module Client; interface\nChoice :: Left (Number) | Right;\nLeft:; implementation','Duplicate interface export Left:'],
+        ['module Client; interface\nCount :: Number;\nCount (Number); implementation','Ambiguous value or type export Count'],
+        ['module Client; interface\nmissing;\nresult (Unknown); implementation result = 1;','Unknown interface export missing'],
+        ['module Client; interface\nresult;\nresult (Number); implementation result = 1;','Duplicate interface export result']
+      ]){
+        const candidate=front(invalid,exportCatalog.value.links.typeExports,[]);
+        registryError(candidate,message);
+        for(const target of ['js','php']){
+          const bootstrap=bridge.compile(invalid,target,'{}',false,exportModules,true,false);
+          assert.equal(bootstrap.ok,false,invalid);
+          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
+        }
+      }
+      const exportValid='module Client; interface Choice :: Left (Number) | Right; result (Choice); implementation result = Left: 7;';
+      const validExport=front(exportValid,[],[]);
+      assert.equal(validExport.tag,'Ok',JSON.stringify(validExport));
+      assert.deepEqual(validExport.value.links.bodyExports.map(e=>e.name),['Left:','Right','result']);
       // g6e.2b: local nominal types, transparent aliases and opaque
       // representations share canonical identities across the boundary.
       const opaqueOnly=front('module Client; interface Secret; implementation Secret :: Number;');

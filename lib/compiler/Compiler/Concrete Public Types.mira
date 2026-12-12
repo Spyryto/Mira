@@ -145,18 +145,26 @@ read concrete public types: sections (Module Sections Read), body: body ([Compil
     err: {issue | Err: issue},
     ok: {headers | match: (classify concrete interface: sections, headers: headers, fallback: (options ~ environment ~ fallback)) {
       err: {issue | Err: issue},
-      ok: {classified | match: (read classified public environment: {headers: classified ~ headers, signatures: classified ~ signatures}, sections: sections, with: {environment: options ~ environment, identity: {modulePath: (Some: (options ~ path)), overrides: []}, owner: options ~ path, keyPrefix: options ~ keyPrefix, registry: empty type registry}) {
+      ok: {classified | match: (read classified public environment: {headers: classified ~ headers, signatures: []}, sections: sections, with: {environment: options ~ environment, identity: {modulePath: (Some: (options ~ path)), overrides: []}, owner: options ~ path, keyPrefix: options ~ keyPrefix, registry: empty type registry}) {
         err: {issue | Err: issue},
-        ok: {snapshot | match: (merge concrete public: snapshot, with: options) {
+        ok: {reserved | () >> {|
+          # Concrete signatures are obligations, not independent contract
+          # signatures. Read them once after the owner representation and
+          # reference exports have been checked.
+          snapshot = update: reserved, with: {signatureTokens: classified ~ signatures};
+          match: (merge concrete public: snapshot, with: options) {
             err: {issue | Err: issue},
             ok: {env | () >> {|
               known = known type names: (options ~ environment);
               names = select: (known type names: (snapshot ~ unit ~ context)), with: {name | (concrete known: name, in: known) == false};
               references = collect: names, with: {name | {name: name, origin: options ~ environment ~ fallback}};
-              public references = constructor references: (snapshot ~ unit), into: (classified ~ references);
+              # Constructors already belong to the public API before an
+              # explicit reference can attempt to export them again.
+              public references = fold: (classified ~ references), with: {acc ([Section Reference]), reference (Section Reference) | append: reference, to: acc}, from: (constructor references: (snapshot ~ unit), into: []);
               Ok: {snapshot: snapshot, sections: (update: sections, with: {references: public references, signatures: classified ~ signatures, typeTokens: []}), environment: env, names: references}
             }}
-          }}
+          }
+        }}
       }}
     }}
   };

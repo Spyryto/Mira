@@ -9,6 +9,9 @@ interface
 # Return the updated unit atomically with its export contribution.
 Local Body Exports := {unit: Compilation Unit Read, exports: [Body Export]};
 elaborate local body exports: from: public environment: ;
+# The integrated collector knows the provenance of the type namespace.
+Concrete Body Export Scope := {importedTypes: [Text], publicTypes: [Text]};
+elaborate concrete body exports: path: unit: public environment: scope: ;
 # Apply already resolved public signatures to a local contribution.
 apply body export signatures: to: path: ;
 validate local body exports: visibility: ;
@@ -25,7 +28,7 @@ import Compiler / Body Symbols { Body Export; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Visibility { Public Type Context; };
-import Compiler / Module Sections { Section Reference; };
+import Compiler / Module Sections { Section Reference; Module Sections Read; };
 import Data / Outcome { Result; };
 
 implementation
@@ -35,7 +38,6 @@ import Compiler / Module Syntax { Module Directive Site; };
 import Compiler / Name Resolution { Global Name; };
 import Compiler / Expression Parser { Parser Selector; };
 import Compiler / Parsed Bodies { Parser Host Names; };
-import Compiler / Module Sections { Module Sections Read; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Public Signature { read public signature: ; };
 import Compiler / Signature Application { Signature Implementation; Signature Parameter; apply public signature: to: as public: ; };
@@ -67,13 +69,42 @@ reference names a type: reference (Section Reference), in: env (Type Read Enviro
   (any: (env ~ types), satisfies: {entry (Type Name Entry) | (entry ~ name) == (reference ~ name)}) OR
   (any: (env ~ aliases), satisfies: {entry (Type Alias Entry) | (entry ~ name) == (reference ~ name)});
 
-append local body export: reference (Section Reference), path: path (Text), unit: unit (Compilation Unit Read), to: entries ([Body Export]) -> Result ([Body Export], Parser Diagnostic) =
+# Preserve the standalone reader's limited contract. Only the integrated
+# collector can distinguish an imported, public, and private declared type.
+concrete reference issue: reference (Section Reference), unit: unit (Compilation Unit Read), scope: scope (Concrete Body Export Scope) -> Option (Parser Diagnostic) =
   () >> {|
     name = reference ~ name;
     origin = reference ~ origin;
-    if (reference names a type: reference, in: (unit ~ context))
-    then (Err: (unsupported body export catalog: origin))
-    else (if (any: entries, satisfies: {entry (Body Export) | (entry ~ name) == name})
+    if (any: (unit ~ context ~ aliases), satisfies: {entry (Type Alias Entry) | (entry ~ name) == name})
+    then (Some: (body export issue: (join text: ["Type alias must be declared in interface, not exported by reference: ", name], with: ""), at: origin))
+    else (if (any: (unit ~ context ~ types), satisfies: {entry (Type Name Entry) | (entry ~ name) == name})
+      then (() >> {|
+        prefix = if (any: (unit ~ definitions), satisfies: {definition (Unit Definition) | has body export name: definition, name: name})
+          then "Ambiguous value or type export "
+          else (if (any: (scope ~ importedTypes), satisfies: {item | item == name})
+            then "Cannot re-export imported type "
+            else (if (any: (scope ~ publicTypes), satisfies: {item | item == name})
+              then "Duplicate interface export "
+              else "Missing opaque type declaration "));
+        Some: (body export issue: (join text: [prefix, name], with: ""), at: origin)
+      })
+      else None)
+  };
+
+reference export issue: reference (Section Reference), unit: unit (Compilation Unit Read), scope: scope (Option (Concrete Body Export Scope)) -> Option (Parser Diagnostic) =
+  match: scope {
+    none: {| if (reference names a type: reference, in: (unit ~ context))
+      then (Some: (unsupported body export catalog: (reference ~ origin))) else None},
+    some: {concrete | concrete reference issue: reference, unit: unit, scope: concrete}
+  };
+
+append local body export: reference (Section Reference), path: path (Text), unit: unit (Compilation Unit Read), to: entries ([Body Export]), scope: scope (Option (Concrete Body Export Scope)) -> Result ([Body Export], Parser Diagnostic) =
+  () >> {|
+    name = reference ~ name;
+    origin = reference ~ origin;
+    match: (reference export issue: reference, unit: unit, scope: scope) {
+      some: {issue | Err: issue},
+      none: {| if (any: entries, satisfies: {entry (Body Export) | (entry ~ name) == name})
       then (Err: (body export issue: (join text: ["Duplicate interface export ", name], with: ""), at: origin))
       else (() >> {|
         found = select: (unit ~ definitions), with: {definition (Unit Definition) | has body export name: definition, name: name};
@@ -82,7 +113,8 @@ append local body export: reference (Section Reference), path: path (Text), unit
         else (if ((length of: found) != 1)
           then (Err: (body export issue: (join text: ["Ambiguous local body export ", name], with: ""), at: origin))
           else (Ok: (append: {path: path, name: name, canonical: (type declaration identity: name, in: {modulePath: (Some: path), overrides: []})}, to: entries)))
-      }))
+      })}
+    }
   };
 
 # References are checked first, then all explicit signatures are parsed,
@@ -105,7 +137,7 @@ apply export signature: signature (Public Signature Read), to: state (Local Body
     origin = signature ~ origin;
     if (reference names a type: {name: name, origin: origin}, in: (unit ~ context))
     then (Err: (body export issue: (join text: ["Ambiguous value or type export ", name], with: ""), at: origin))
-    else (match: (append local body export: {name: name, origin: origin}, path: path, unit: unit, to: (state ~ exports)) {
+    else (match: (append local body export: {name: name, origin: origin}, path: path, unit: unit, to: (state ~ exports), scope: None) {
       err: {issue | Err: issue},
       ok: {entries | (() >> {|
         # The export lookup above guarantees exactly one named definition.
@@ -138,16 +170,20 @@ collect concrete body exports: sections (Module Sections Read), path: path (Text
   if ((sections ~ isAbstract) OR
       (any: (sections ~ typeTokens), satisfies: {token (Compiler Token) | (token ~ kind) != "End"}))
   then (Err: (unsupported body export catalog: (unit ~ context ~ fallback)))
-  else (() >> {|
-    references = collect body export references: (sections ~ references), path: path, unit: unit;
-    match: references {
+  else (finish body export sections: sections, path: path, unit: unit, public environment: env, scope: None);
+
+# Both readers share reference lookup, signature parsing and application.
+finish body export sections: sections (Module Sections Read), path: path (Text), unit: unit (Compilation Unit Read), public environment: env (Type Read Environment), scope: scope (Option (Concrete Body Export Scope)) -> Result (Local Body Exports, Parser Diagnostic) =
+  match: (collect scoped body references: (sections ~ references), path: path, unit: unit, scope: scope) {
+    err: {issue | Err: issue},
+    ok: {entries | match: (read export signatures: sections, in: env) {
       err: {issue | Err: issue},
-      ok: {entries | match: (read export signatures: sections, in: env) {
-        err: {issue | Err: issue},
-        ok: {signatures | apply body export signatures: signatures, to: {unit: unit, exports: entries}, path: path}
-      }}
-    }
-  });
+      ok: {signatures | apply body export signatures: signatures, to: {unit: unit, exports: entries}, path: path}
+    }}
+  };
+
+elaborate concrete body exports: sections (Module Sections Read), path: path (Text), unit: unit (Compilation Unit Read), public environment: env (Type Read Environment), scope: scope (Concrete Body Export Scope) -> Result (Local Body Exports, Parser Diagnostic) =
+  finish body export sections: sections, path: path, unit: unit, public environment: env, scope: (Some: scope);
 
 elaborate local body exports: unit (Compilation Unit Read), from: syntax (Module Syntax Read), public environment: env (Type Read Environment) -> Result (Local Body Exports, Parser Diagnostic) =
   match: (syntax ~ form) {
@@ -270,10 +306,13 @@ constructor references: unit (Compilation Unit Read), into: references ([Section
     match: (definition ~ header) {none: {| acc}, some: {header | append: {name: header ~ name, origin: definition ~ origin}, to: acc}}
   }, from: references;
 
-collect body export references: references ([Section Reference]), path: path (Text), unit: unit (Compilation Unit Read) -> Result ([Body Export], Parser Diagnostic) =
+collect scoped body references: references ([Section Reference]), path: path (Text), unit: unit (Compilation Unit Read), scope: scope (Option (Concrete Body Export Scope)) -> Result ([Body Export], Parser Diagnostic) =
   fold: references, with: {acc (Result ([Body Export], Parser Diagnostic)), reference (Section Reference) |
     match: acc {
       err: {issue | Err: issue},
-      ok: {entries | append local body export: reference, path: path, unit: unit, to: entries}
+      ok: {entries | append local body export: reference, path: path, unit: unit, to: entries, scope: scope}
     }
   }, from: (Ok: []);
+
+collect body export references: references ([Section Reference]), path: path (Text), unit: unit (Compilation Unit Read) -> Result ([Body Export], Parser Diagnostic) =
+  collect scoped body references: references, path: path, unit: unit, scope: None;

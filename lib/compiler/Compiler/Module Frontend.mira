@@ -31,10 +31,9 @@ implementation
 import Compiler / Module Syntax { Module Directive Site; read module syntax: ; };
 import Compiler / Module Sections { Module Sections Read; Section Reference; };
 import Compiler / Concrete Public Types { Concrete Public Options; read concrete public types: body: with: ; finish concrete public types: unit: with: ; };
-import Compiler / Module Syntax { ExplicitInterface: ; };
-import Compiler / Module Links { Module Link Options; resolve module links: in: with: ; complete module links: from: with: ; };
+import Compiler / Module Links { Module Link Options; Module Import Site; resolve module links: in: with: ; complete module links: from: with: ; };
 import Compiler / Compilation Unit { read compilation unit: with: ; merge public unit: into: ; };
-import Compiler / Body Exports { Local Body Exports; elaborate local body exports: from: public environment: ; validate local body exports: visibility: ; constructor references: into: ; };
+import Compiler / Body Exports { Local Body Exports; Concrete Body Export Scope; elaborate concrete body exports: path: unit: public environment: scope: ; validate local body exports: visibility: ; constructor references: into: ; };
 import Compiler / Compilation Bodies { read resolved compilation bodies: with: symbols: ; };
 import Compiler / Type Expression { type index: ; type token at: in: ; };
 import Compiler / Module Path { read module path: from: ; };
@@ -108,8 +107,9 @@ read concrete frontend: syntax (Module Syntax Read), path: path (Text), sections
                   match: (finish concrete public types: public, unit: unit, with: type options) {
                   err: {issue | Err: issue},
                   ok: {finished | () >> {|
-                    body syntax = update: syntax, with: {form: (ExplicitInterface: {path: path, sections: public ~ sections})};
-                    match: (elaborate local body exports: unit, from: body syntax, public environment: (finished ~ ownerEnvironment)) {
+                    imported = select: (linked ~ imports), with: {site (Module Import Site) | (site ~ body) == false};
+                    scope (Concrete Body Export Scope) = {importedTypes: (collect: imported, with: {site (Module Import Site) | site ~ requested ~ alias}), publicTypes: (collect: (public ~ names), with: {reference (Section Reference) | reference ~ name})};
+                    match: (elaborate concrete body exports: (public ~ sections), path: path, unit: unit, public environment: (finished ~ ownerEnvironment), scope: scope) {
                       err: {issue | Err: issue},
                       ok: {local | () >> {|
                         exports = fold: (finished ~ exports), with: {acc ([Type Export]), entry (Type Export) | append: entry, to: acc}, from: (linked ~ typeExports);
