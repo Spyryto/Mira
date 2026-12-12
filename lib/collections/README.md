@@ -78,3 +78,16 @@ introduce ancora hashing/uguaglianza arbitrari. Esempio di ruoli e test
 positivi/negativi JS/PHP; CI da verificare, nessuna misura temporale.
 
 La forma canonica scelta per la membership è member:is in:, coerente con all members:contained in: e any member:contained in:. Evitiamo alias equivalenti in questa prima API, non ancora integrata. Semantica, ordine dei parametri e rappresentazione invariati.
+
+
+## Concat e flatten — g6e.3j
+
+`concat (T): with: :: ([T], [T]) -> [T]` conserva ordine e duplicati,
+senza appiattire gli elementi annidati. `flatten (T): :: ([[T]]) -> [T]`
+elimina esattamente un livello. Input validi e immutabilità semantica;
+nessuna promessa di copia profonda o identità fisica. Implementazione
+portabile di riferimento in Mira via fold/append, non ancora ottimizzata:
+il bootstrap e il frontend Mira rifiutano esplicitamente extern generici.
+Il controllo nativo Number con guardie host rimane nel progetto dogfood,
+non fa parte dell'API Soil. Nessuna autorizzazione extern necessaria per
+Data / Lists, nessuna modifica al sorter. CI e benchmark da verificare.

@@ -15,7 +15,7 @@ test('Soil Lists: generic search and count, stable order, no host and JS/PHP par
   assert.ok(!d.js.includes('__miraHost')&&!d.php.includes('__miraHost'));
   const name='__miraModule_v_417070202F20726573756C74';
   const some=value=>({tag:'Some',value}),none={tag:'None'};
-  const expected={firstLesson:some({name:'Ada',hours:2}),countLessons:2,firstNumber:some(2),firstText:some('b'),absent:none,empty:true,nonempty:false,countEmpty:0};
+  const expected={firstLesson:some({name:'Ada',hours:2}),countLessons:2,firstNumber:some(2),firstText:some('b'),absent:none,empty:true,nonempty:false,countEmpty:0,concatNumbers:[1,2,2,0,-3],concatText:['a','','a','é'],concatRecords:[{name:'Ada',hours:2},{name:'Mira',hours:1},{name:'Ada',hours:3},{name:'Ada',hours:2}],concatNested:[[1,2],[],[3],[1,2]],flattenNumbers:[1,2,2,0,-3],flattenText:['a','','é'],flattenNested:[[1],[],[2,3]],concatEmpty:[1],flattenEmpty:[]};
   const p=new Function(d.js+'\nreturn '+name+';')();
   const {find,count,...values}=p;
   assert.deepEqual(values,expected);
@@ -36,10 +36,14 @@ test('Soil Lists: generic search and count, stable order, no host and JS/PHP par
   assert.deepEqual(JSON.parse(php.stdout),[expected,some(2),[1,2],2,items,items,none]);
   for(const invalid of [
     'bad = find first: [1,2], satisfying: {x | x+1};',
-    'bad (Option (Text)) = find first: [1,2], satisfying: (_ > 0);'
+    'bad (Option (Text)) = find first: [1,2], satisfying: (_ > 0);',
+    'bad = concat: [1], with: ["a"];',
+    'bad = flatten: [1,2];',
+    'bad ([Text]) = concat: [1], with: [2];',
+    'bad ([Number]) = flatten: [[[1]]];'
   ]){
     const source=project.source.replace('implementation','import Data / Outcome { Option; };\nimplementation')+'\n'+invalid;
-    assert.equal(ctx.MiraStudioCompiler.compile(source,'js',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+    for(const target of ['js','php'])assert.equal(ctx.MiraStudioCompiler.compile(source,target,d.host,false,d.modules,true,true,target==='js'?d.jsBindings:d.phpBindings).ok,false,invalid+' '+target);
   }
   assert.match(read('dist/studio/docs/soil/index.html'),/Soil Collections/);
 });

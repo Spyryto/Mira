@@ -9,7 +9,7 @@ import Compiler / Interface Item { read interface item: from: after import: ; };
 import Compiler / Module Sections { Section Reference; Module Sections Read; read module sections: from: standalone: allow missing implementation: ; };
 import Compiler / Import Name { Imported Name; read import name: ; };
 import Compiler / Catalog Selection { catalog requested names: wildcard: at: ; catalog alphabet; };
-import Data / Lists { order by symbols: key: alphabet: ; };
+import Data / Lists { order by symbols: key: alphabet: ; concat: with: ; flatten: ; };
 import Compiler / Module Import { read module import: from: ; };
 import Compiler / Module Syntax { Logical Directive; Module Syntax Read; read module syntax: ; };
 import Compiler / Body Exports { collect local body exports: from: ; elaborate local body exports: from: public environment: ; elaborate linked body exports: from: public environment: dependencies: ; };
@@ -179,6 +179,53 @@ native flatten numbers: chunks ([[Number]]) -> [Number] = extern {
   PHP expression: "array_merge(...$chunks)"
 };
 
+# g6e.3j: native Number reference with an explicit trusted host boundary.
+# Only validation is native glue; all orchestration is Mira. No generic
+# extern until the bootstrap and self-hosted frontend support that contract.
+checked number list: items ([Number]) -> [Number] = extern {
+  JS body: """
+    if (!Array.isArray(items) || Object.getPrototypeOf(items) !== Array.prototype || Object.hasOwn(items, "constructor") || Symbol.isConcatSpreadable in items)
+      throw new TypeError("Expected dense Number list");
+    for (let i = 0; i < items.length; i++) {
+      const field = Object.getOwnPropertyDescriptor(items, i);
+      if (!field || !Object.hasOwn(field, "value") || typeof field.value !== "number" || !Number.isFinite(field.value))
+        throw new TypeError("Expected dense Number list");
+    }
+    return items;
+  """,
+  PHP body: """
+    if (!is_array($items) || !array_is_list($items)) throw new \\InvalidArgumentException('Expected dense Number list');
+    foreach ($items as $item) if ((!is_int($item) && !is_float($item)) || !is_finite($item))
+      throw new \\InvalidArgumentException('Expected dense Number list');
+    return $items;
+  """
+};
+
+checked number chunks: chunks ([[Number]]) -> [[Number]] = extern {
+  JS body: """
+    if (!Array.isArray(chunks) || Object.getPrototypeOf(chunks) !== Array.prototype || Object.hasOwn(chunks, "constructor") || Symbol.isConcatSpreadable in chunks)
+      throw new TypeError("Expected dense list of Number lists");
+    for (let i = 0; i < chunks.length; i++) {
+      const field = Object.getOwnPropertyDescriptor(chunks, i);
+      if (!field || !Object.hasOwn(field, "value") || !Array.isArray(field.value))
+        throw new TypeError("Expected dense list of Number lists");
+    }
+    return chunks;
+  """,
+  PHP body: """
+    if (!is_array($chunks) || !array_is_list($chunks)) throw new \\InvalidArgumentException('Expected dense list of Number lists');
+    foreach ($chunks as $items) if (!is_array($items) || !array_is_list($items))
+      throw new \\InvalidArgumentException('Expected dense list of Number lists');
+    return $chunks;
+  """
+};
+
+checked native concat: left ([Number]), with: right ([Number]) -> [Number] =
+  native concat numbers: (checked number list: left), with: (checked number list: right);
+
+checked native flatten: chunks ([[Number]]) -> [Number] =
+  native flatten numbers: (collect: (checked number chunks: chunks), with: {items | checked number list: items});
+
 append number chunk: items ([Number]), to: seed ([Number]) -> [Number] =
   fold: items, with: {acc ([Number]), item (Number) | append: item, to: acc}, from: seed;
 
@@ -304,6 +351,15 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
     }},
   # g6e.3i benchmark entry points, no change to production sorter.
   profileNativeConcat: {left ([Number]), right ([Number]) | native concat numbers: left, with: right},
+  profileSoilConcat: {left ([Number]), right ([Number]) | concat: left, with: right},
+  profileSoilFlatten: {chunks ([[Number]]), ignored (Number) | flatten: chunks},
+  profileCheckedConcat: {left ([Number]), right ([Number]) | checked native concat: left, with: right},
+  profileCheckedFlatten: {chunks ([[Number]]), ignored (Number) | checked native flatten: chunks},
+  soilListReuse: {left ([Number]), right ([Number]) |
+    () >> {|
+      merged = concat: left, with: right;
+      {left: left, right: right, merged: merged, extended: (concat: merged, with: [9]), again: merged}
+    }},
   profileChunkFlatFold: {chunks ([[Number]]), ignored (Number) | flatten number chunks: chunks},
   profileChunkFlatNative: {chunks ([[Number]]), ignored (Number) | native flatten numbers: chunks},
   profileTreeFlatFold: {chunks ([[Number]]), ignored (Number) | flatten chunk tree: (chunk tree from: chunks), from: []},

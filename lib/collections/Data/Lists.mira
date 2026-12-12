@@ -3,6 +3,10 @@ interface
 empty list (T): :: ([T]) -> Boolean;
 find first (T): satisfying: :: ([T], (T) -> Boolean) -> Option (T);
 count matching (T): satisfying: :: ([T], (T) -> Boolean) -> Number;
+# Stable shallow concatenation, and flatten exactly one list level.
+# Portable reference implementations; no extern permission required.
+concat (T): with: :: ([T], [T]) -> [T];
+flatten (T): :: ([[T]]) -> [T];
 # Stable lexicographic order over an explicit alphabet of nonempty Text
 # symbols. Keys are sequences, not locale-dependent text comparisons.
 # None for duplicate/empty alphabet symbols or a key outside the alphabet.
@@ -29,6 +33,14 @@ count matching: items, satisfying: predicate =
   fold: items, with: {total, item |
     if (item >> predicate) then total + 1 else total
   }, from: 0;
+
+# Portable semantic reference. Native generic extern is not supported
+# by the bootstrap yet; do not erase T or introduce an unchecked cast.
+concat (T): left ([T]), with: right ([T]) -> [T] =
+  fold: right, with: {acc, item | append: item, to: acc}, from: left;
+
+flatten (T): chunks ([[T]]) -> [T] =
+  fold: chunks, with: {acc, items | concat: acc, with: items}, from: [];
 
 # Index buckets once per depth instead of scanning the full input for each
 # symbol. The native index preserves insertion order within each bucket.

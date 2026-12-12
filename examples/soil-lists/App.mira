@@ -1,7 +1,7 @@
 module App;
 interface
 result;
-import Data / Lists { empty list: ; find first: satisfying: ; count matching: satisfying: ; };
+import Data / Lists { empty list: ; find first: satisfying: ; count matching: satisfying: ; concat: with: ; flatten: ; };
 implementation
 lessons = [{name: "Ada", hours: 2}, {name: "Mira", hours: 1}, {name: "Ada", hours: 3}];
 result = {
@@ -13,6 +13,15 @@ result = {
   empty: (empty list: []),
   nonempty: (empty list: [0]),
   countEmpty: (count matching: [], satisfying: (_ > 0)),
+  concatNumbers: (concat: [1,2,2], with: [0,-3]),
+  concatText: (concat: ["a",""], with: ["a","é"]),
+  concatRecords: (concat: lessons, with: [{name:"Ada",hours:2}]),
+  concatNested: (concat: [[1,2],[]], with: [[3],[1,2]]),
+  flattenNumbers: (flatten: [[1,2],[],[2,0,-3]]),
+  flattenText: (flatten: [["a"],[],["","é"]]),
+  flattenNested: (flatten: [[[1],[]],[[2,3]]]),
+  concatEmpty: (concat: [], with: [1]),
+  flattenEmpty: (flatten: [[],[]]),
   find: {items, predicate | find first: items, satisfying: predicate},
   count: {items, predicate | count matching: items, satisfying: predicate}
 };

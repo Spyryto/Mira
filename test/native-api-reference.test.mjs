@@ -19,7 +19,7 @@ test('native API indexes actual contracts and legacy libraries',()=>{
  assert.ok(number.symbols.some(s=>s.name==='try clamp:between:and:'&&s.schema.kind==='Function'));
  const lists=groups.find(x=>x.name==='Data / Lists');
  assert.equal(lists.category,'Collections');
- assert.deepEqual(lists.symbols.map(s=>s.name).sort(),['count matching:satisfying:','empty list:','find first:satisfying:','order by symbols:key:alphabet:']);
+ assert.deepEqual(lists.symbols.map(s=>s.name).sort(),['concat:with:','count matching:satisfying:','empty list:','find first:satisfying:','flatten:','order by symbols:key:alphabet:']);
  assert.ok(lists.symbols.every(s=>s.schema.kind==='Function'));
  const dictionary=groups.find(x=>x.name==='Data / Dictionary');
  assert.equal(dictionary.category,'Collections');

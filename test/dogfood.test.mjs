@@ -6603,6 +6603,76 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           }
         }
       }
+      // g6e.3j: portable generic Soil reference vs native Number control.
+      {
+        const profile=(member,args,expected,meta)=>{
+          const before=JSON.stringify(args),repeats=20;
+          assert.deepEqual(plain(app[member](...args)),expected);
+          const start=performance.now();
+          let result;
+          for(let i=0;i<repeats;i++)result=app[member](...args);
+          const jsMs=(performance.now()-start)/repeats;
+          assert.deepEqual(plain(result),expected);
+          assert.equal(JSON.stringify(args),before);
+          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats})});
+          assert.ifError(native.error);
+          assert.equal(native.status,0,native.stderr);
+          const measured=JSON.parse(native.stdout);
+          assert.deepEqual(measured.result,expected);
+          t.diagnostic(JSON.stringify({scope:'g6e.3j soil lists, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
+        };
+        for(const [left,right] of [[[],[]],[[1],[]],[[],[2]],[[1,2,2],[0,-3]]]){
+          const merged=[...left,...right];
+          for(const member of ['profileSoilConcat','profileCheckedConcat'])
+            assert.deepEqual(read(left,right,member),merged);
+          assert.deepEqual(read(left,right,'soilListReuse'),{left,right,merged,extended:[...merged,9],again:merged});
+        }
+        for(const chunks of [[],[[]],[[1]],[[1,0],[],[2,2],[-3,4]]]){
+          for(const member of ['profileSoilFlatten','profileCheckedFlatten'])
+            assert.deepEqual(read(chunks,0,member),chunks.flat());
+        }
+        const same=[1,2,2], snapshot=JSON.stringify(same);
+        for(const member of ['profileSoilConcat','profileCheckedConcat']){
+          assert.deepEqual(plain(app[member](same,same)),[1,2,2,1,2,2]);
+          assert.equal(JSON.stringify(same),snapshot);
+        }
+        // Numeric controls explicitly reject malformed host arguments,
+        // even empty-right concat and malformed empty/inner chunks.
+        const sparse=Array(2);sparse[1]=1;
+        const spreadable=[1];spreadable[Symbol.isConcatSpreadable]=false;
+        const getter=[1];Object.defineProperty(getter,0,{get(){throw Error('getter executed')}});
+        for(const invalid of [{},'bad',sparse,[1,'a'],[Infinity],spreadable,getter]){
+          assert.throws(()=>app.profileCheckedConcat(invalid,[]),/Expected dense Number list/);
+          assert.throws(()=>app.profileCheckedConcat([],invalid),/Expected dense Number list/);
+          assert.throws(()=>app.profileCheckedFlatten([invalid],0),/Expected dense/);
+        }
+        assert.throws(()=>app.profileCheckedFlatten(sparse,0),/Expected dense list/);
+        // Existing PHP driver accepts JSON, including associative arrays
+        // via objects. PHP non-finite numbers are not JSON inputs.
+        for(const [member,args] of [
+          ['profileCheckedConcat',[{bad:1},[]]],
+          ['profileCheckedConcat',[[],[1,'a']]],
+          ['profileCheckedFlatten',[[{bad:1}],0]],
+          ['profileCheckedFlatten',[[[1,'a']],0]],
+          ['profileCheckedFlatten',[{bad:[1]},0]]
+        ]){
+          const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
+          assert.ifError(native.error);
+          assert.notEqual(native.status,0);
+          assert.match(native.stderr,/Expected dense/);
+        }
+        for(const size of [256,1024,4096]){
+          const items=Array.from({length:size},(_,i)=>i);
+          const left=items.slice(0,size/2),right=items.slice(size/2);
+          for(const member of ['profileSoilConcat','profileNativeConcat','profileCheckedConcat'])
+            profile(member,[left,right],items,{size,corpus:'two equal lists'});
+          for(const count of [2,16,64]){
+            const chunks=Array.from({length:count},(_,i)=>items.slice(i*size/count,(i+1)*size/count));
+            for(const member of ['profileSoilFlatten','profileChunkFlatNative','profileCheckedFlatten'])
+              profile(member,[chunks,0],items,{size,count,corpus:'equal chunks'});
+          }
+        }
+      }
       const wildcardDeps='module Wild; interface Zed := Number; Alpha; implementation Alpha = 1;';
       const wildcardClient='module Client; interface result; implementation import Wild {Zed; Alpha;}; import Wild {*;}; result = 1;';
       const wildcardCatalog=[{...contractCatalog.value.find(e=>e.name==='Count'),path:'Wild',name:'Zed'}];
