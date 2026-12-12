@@ -194,9 +194,9 @@ checked number list: items ([Number]) -> [Number] = extern {
     return items;
   """,
   PHP body: """
-    if (!is_array($items) || !array_is_list($items)) throw new \\InvalidArgumentException('Expected dense Number list');
+    if (!is_array($items) || !array_is_list($items)) throw new \InvalidArgumentException('Expected dense Number list');
     foreach ($items as $item) if ((!is_int($item) && !is_float($item)) || !is_finite($item))
-      throw new \\InvalidArgumentException('Expected dense Number list');
+      throw new \InvalidArgumentException('Expected dense Number list');
     return $items;
   """
 };
@@ -213,9 +213,9 @@ checked number chunks: chunks ([[Number]]) -> [[Number]] = extern {
     return chunks;
   """,
   PHP body: """
-    if (!is_array($chunks) || !array_is_list($chunks)) throw new \\InvalidArgumentException('Expected dense list of Number lists');
+    if (!is_array($chunks) || !array_is_list($chunks)) throw new \InvalidArgumentException('Expected dense list of Number lists');
     foreach ($chunks as $items) if (!is_array($items) || !array_is_list($items))
-      throw new \\InvalidArgumentException('Expected dense list of Number lists');
+      throw new \InvalidArgumentException('Expected dense list of Number lists');
     return $chunks;
   """
 };

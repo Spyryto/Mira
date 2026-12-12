@@ -91,3 +91,7 @@ il bootstrap e il frontend Mira rifiutano esplicitamente extern generici.
 Il controllo nativo Number con guardie host rimane nel progetto dogfood,
 non fa parte dell'API Soil. Nessuna autorizzazione extern necessaria per
 Data / Lists, nessuna modifica al sorter. CI e benchmark da verificare.
+
+CI e42a92d: 322/323 test statici; corretto l'esempio negativo con
+`(0 - 3)` e il separatore namespace PHP duplicato nelle guardie dogfood.
+Attese invariate, CI nuova da verificare.
