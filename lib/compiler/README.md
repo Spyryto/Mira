@@ -180,3 +180,18 @@ C3.2 verificato 5/5 su 8cba4d5 (Studio 48350041438). Il profiling C3.3 della PR 
 Primo port autonomo di una componente del frontend: `Compiler / Module Path` riproduce ModulePath.hx su token Compiler Token. Il contratto read module path:from: accetta token e indice Integer, restituisce Result (Module Path Read, Parser Diagnostic); path è il nome canonico, next l'indice zero-based dopo il punto e virgola. Stessa grammatica di module/implements, parole separate da spazio, segmenti da slash; underscore isolato non valido, End/terminatore e primo errore con coordinate reali. Input senza token sufficienti o indice fuori range ha diagnostica invalid_token_stream, nessuna posizione inventata. Il fold conserva stato immutabile e congela il risultato dopo errore/terminatore; attraversa comunque la coda della lista, non è un'ottimizzazione del parser. Riutilizza join text:with: di Services / Text e il provider Text Extern JS/PHP esistente: nessuna nuova implementazione Haxe, JS o PHP dell'algoritmo.
 
 Il consumer examples/compiler-module-path è compilabile su JS e PHP; il runner differenziale usa token reali, nomi canonici verificati contro il risultato del compilatore ordinario e diagnostiche confrontate con il riferimento, più casi di start offset/stream incompleto. Il runner JS e il bridge lexer preesistente sono debito transitorio. Nessun nuovo bridge. Haxe ModulePath.hx (circa 25 righe) rimane autorevole nel compilatore bootstrap; il port Mira è candidato a componente del frontend autonomo, non una sostituzione di produzione già effettuata. CI da verificare. Non avviare un nuovo ciclo di profilazione. SYN-10 resta aperto.
+
+## C4/C6.14a — richieste di dipendenza (candidato)
+
+688ab3c CI 5/5 verde. Audit: Module Frontend legge un singolo modulo
+con cataloghi pre-raccolti. Modules.collect Haxe mantiene ancora visita,
+resolver, limiti, cache, selezione provider, import ereditati e diagnostiche
+globali. Compiler / Module Dependencies proietta le richieste dirette
+con target selezionato, service originale, fase, nomi e token origine,
+riusando Module Syntax, Module Header, Data / Dictionary e Lists.
+Input di selezione gia validato; non e ancora un loader. Fixture
+differenziale JS/PHP contro Compiler.interfaces.dependencies, con
+import/export, alias, wildcard, implements, legacy, vuoto ed errore
+sintattico. La visita ricorsiva, validazione path, import ereditati e
+precedenza globale delle diagnostiche restano da portare. Nessun Haxe,
+extern o profiling nuovo. CI da verificare; nessun merge.

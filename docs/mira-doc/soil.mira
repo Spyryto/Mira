@@ -714,6 +714,20 @@ document ([Doc Block]) = [
     Paragraph: "Decisione: mantenere Reference come binding statico del frontend su entrambi i target. Il provider Extern resta disponibile esplicitamente per carichi grandi e fidati; niente soglie runtime, dispatch dinamico o indebolimento delle guardie. Non dichiarare una superiorita universale. Il riferimento JS in VM continua a funzionare anche con array cross-realm. Non aprire un nuovo ciclo di profiling: proseguire con il self-hosting.",
     Paragraph: "C4/C6.13g6e.3m candidato: Body Exports compone publicDirectives e privateDirectives con concat, nello stesso ordine; Module Links usa collect per la proiezione pura delle voci corpo e concat per accodarle alle voci tipo. Mantiene ordine, payload e precedenza delle diagnostiche. Riusa il binding gia selezionato, nessun nuovo Haxe, extern o runtime. Due casi golden aggiunti per lati vuoti e visibilita delle importazioni private; regressioni differenziali preesistenti di forwarding, cataloghi misti e primo errore mantenute. Nuova CI da verificare. Nessuna sostituzione del bootstrap produttivo o merge."
   ]},
+  Section: {id: "frontend-collection-audit", heading: "Frontend — dal modulo singolo alla raccolta del grafo", blocks: [
+    Paragraph: "CI 688ab3c: 5/5 workflow verdi, Studio 49035476307, verify-static 150829179179. Consolidamento Soil verificato; Reference rimane il binding del frontend. Si chiude il filone di profiling esplorativo.",
+    TableBlock: {caption: "Audit delle responsabilita rispetto al bootstrap", headers: ["Bootstrap", "Mira", "Residuo"], rows: [
+      ["ModulePath, ModuleSections, ModuleImport", "Module Path, Module Sections, Module Syntax", "Parita testata su fixture, non prova esaustiva"],
+      ["DefinitionParser, ExpressionParser, TypeParser", "Compilation Unit/Bodies, parser e lettori di tipo", "Audit delle forme non coperte e precedenza errori"],
+      ["Modules.collect: cataloghi e binding", "Module Links, Body Exports, Type Exports, Module Frontend", "Cataloghi gia raccolti dal chiamante; flat/named e legacy non integrati"],
+      ["Modules.collect: scelta provider e lettura dipendenze", "Module Dependencies (candidato)", "Visita ricorsiva, limiti, cache, errori resolver, import ereditati"],
+      ["ProviderBindings, ContractVerifier", "Contratto e provider frontend selezionati", "Validazione configurazione e contratti inline, verifica semantica"],
+      ["Lexer, Compiler.parse, TypeChecker, emitter", "Contratti, AST e pass parziali", "Lexer autonomo, orchestrazione globale, checker ed emissione"]
+    ]},
+    Paragraph: "C4/C6.14a candidato: Compiler / Module Dependencies proietta le richieste dirette da Module Syntax; conserva percorso sorgente opzionale, target risolto, service opzionale, fase, kind, wildcard, nomi/alias e token origine. Riusa Data / Dictionary per la selezione statica gia validata, collect e Services / Lists concat per l'ordine pubblico/privato, Module Header per l'ancora implements. Non apre file o rete, non rilegge sorgenti e non valida configurazioni. Nessun nuovo Haxe, extern o runtime.",
+    Code: "read dependency requests: tokens, with: selected;",
+    Paragraph: "Differenziale JS/PHP candidato contro dependencies di Compiler.interfaces: import selettivi, alias, re-export pubblico, import privato, provider selezionato, implements, legacy file, nessuna dipendenza e errore sintattico. Confronta gli archi diretti, non la visita DFS completa. Le importazioni ereditate del contratto non vengono aggiunte alla proiezione del provider; niente validazione dei path legacy, errori resolver, limiti o cicli in questa fase. La raccolta ricorsiva con ordine e diagnostiche bootstrap resta la prossima tappa. Audit strutturale, non dichiarazione di parita completa; nuova CI da verificare. Nessun merge."
+  ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
       ["valid scalar text:", "Validità Unicode scalare"],

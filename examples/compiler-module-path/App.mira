@@ -12,6 +12,7 @@ import Compiler / Catalog Selection { catalog requested names: wildcard: at: ; c
 import Data / Lists { order by symbols: key: alphabet: ; concat: with: ; flatten: ; };
 import Compiler / Module Import { read module import: from: ; };
 import Compiler / Module Syntax { Logical Directive; Module Syntax Read; read module syntax: ; };
+import Compiler / Module Dependencies { Dependency Selection; read dependency requests: with: ; };
 import Compiler / Body Exports { collect local body exports: from: ; elaborate local body exports: from: public environment: ; elaborate linked body exports: from: public environment: dependencies: ; };
 import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Type Header { read type header: known names: ; };
@@ -280,6 +281,7 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
   importName: {tokens ([Compiler Token]) | read import name: tokens},
   moduleImport: {tokens ([Compiler Token]), start (Integer) | read module import: tokens, from: start},
   syntax: {tokens ([Compiler Token]) | read module syntax: tokens},
+  dependencyRequests: {tokens ([Compiler Token]), selected ([Dependency Selection]) | read dependency requests: tokens, with: selected},
   contract: {tokens ([Compiler Token]), path (Text) | read contract module: tokens, expected path: path},
   typeHeader: {tokens ([Compiler Token]), known ([Text]) | read type header: tokens, known names: known},
   classifyContract: {sections (Module Sections Read) | classify contract sections: sections},

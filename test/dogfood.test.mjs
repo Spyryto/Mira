@@ -1315,6 +1315,42 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const form=value===undefined?{tag}:{tag,value};
     assert.deepEqual(read(tokensOf(source),0,'syntax'),{tag:'Ok',value:{form,publicDirectives:[],privateDirectives:[],bodyOffset}},source);
   }
+
+  // C4/C6.14a: compare direct requests with the actual bootstrap report.
+  // Reports include recursively visited children; filter only the source
+  // under test. Contract imports inherited by a provider are a later step.
+  {
+    const A='module A; interface value; implementation value = 7;';
+    const B='module B; interface other; implementation other = 3;';
+    const Service='module Service; interface value (Number);';
+    const Provider='module Provider; implements Service; implementation value = 7;';
+    const modules={A,B,Service,Provider,'legacy.mira':'value = 7;'};
+    const bindings={Service:{provider:'Provider'}};
+    const selections=[{service:'Service',provider:'Provider'}];
+    const option=value=>value.tag==='Some'?value.value:null;
+    const projectEdge=edge=>({from:edge.from??null,to:edge.to,kind:edge.kind,phase:edge.phase,contract:edge.contract??null,wildcard:edge.wildcard??false,names:edge.names??[],line:edge.line,column:edge.column});
+    for(const [source,owner] of [
+      ['module Client; interface result; implementation import A {value;}; import B {other => number;}; result = value + number;','Client'],
+      ['module Facade; interface export A {value => renamed;}; implementation import B {other;}; hidden = other;','Facade'],
+      ['module Client; interface result; implementation import Service {*;}; result = value;','Client'],
+      [Provider,'Provider'],
+      ['import "legacy.mira"; result = value;',null],
+      ['module Client; interface result; implementation result = 1;','Client']
+    ]){
+      const tokens=tokensOf(source);
+      const actual=read(tokens,selections,'dependencyRequests');
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      const report=bridge.interfaces(source,'{}',JSON.stringify(modules),JSON.stringify(bindings));
+      assert.equal(report.ok,true,report.message);
+      const expected=JSON.parse(report.output).dependencies.filter(edge=>(edge.from??null)===owner).map(projectEdge);
+      assert.deepEqual(actual.value.map(edge=>({from:option(edge.source),to:edge.target,kind:edge.kind,phase:edge.phase,contract:option(edge.contract),wildcard:edge.wildcard,names:edge.names.map(({name,alias})=>({name,alias})),line:edge.origin.line,column:edge.origin.column})),expected,source);
+      for(const edge of actual.value)assert.ok(tokens.some(token=>JSON.stringify(token)===JSON.stringify(edge.origin)),source);
+    }
+    const invalid='module Client; interface result; implementation import A / ; result = 1;';
+    const tokens=tokensOf(invalid);
+    assert.deepEqual(read(tokens,selections,'dependencyRequests'),read(tokens,0,'syntax'));
+  }
+
   const abstractSyntax=tokensOf('module A; interface result (Number);');
   const abstractResult=read(abstractSyntax,0,'syntax');
   assert.equal(abstractResult.value.form.tag,'ExplicitInterface');

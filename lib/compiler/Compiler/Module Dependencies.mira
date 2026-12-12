@@ -1,0 +1,77 @@
+module Compiler / Module Dependencies;
+
+interface
+# Direct requests, not a loaded graph. The selected paths are supplied by
+# validated build configuration; no source access, cache or signature check.
+Dependency Selection := {service: Text, provider: Text};
+Dependency Request := {source: Option (Text), target: Text, contract: Option (Text), kind: Text, phase: Text, wildcard: Boolean, names: [Imported Name], origin: Compiler Token};
+read dependency requests: with: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Import Name { Imported Name; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Option; Result; };
+
+implementation
+import Compiler / Module Syntax { Module Form; Module Directive Site; Logical Directive; read module syntax: ; };
+import Compiler / Module Header { read module header: ; };
+import Compiler / Type Expression { type token at: in: ; };
+import Data / Dictionary { Dictionary; dictionary from: ; lookup key: in: ; };
+import Services / Lists { concat: with: ; };
+import Data / Outcome { Some: ; None; Ok: ; Err: ; };
+
+dependency source: form (Module Form) -> Option (Text) =
+  match: form {
+    flatSource: {| None},
+    namedSource: {path | Some: path},
+    explicitInterface: {node | Some: (node ~ path)},
+    inheritedInterface: {node | Some: (node ~ path)}
+  };
+
+logical dependency: directive (Logical Directive), origin: origin (Compiler Token), source: source (Option (Text)), kind: kind (Text), phase: phase (Text), selections: selections (Dictionary (Text)) -> Dependency Request =
+  match: (lookup key: (directive ~ path), in: selections) {
+    none: {| {source: source, target: directive ~ path, contract: None, kind: kind, phase: phase, wildcard: directive ~ wildcard, names: directive ~ names, origin: origin}},
+    some: {provider | {source: source, target: provider, contract: (Some: (directive ~ path)), kind: kind, phase: phase, wildcard: directive ~ wildcard, names: directive ~ names, origin: origin}}
+  };
+
+directive dependency: site (Module Directive Site), source: source (Option (Text)), phase: phase (Text), selections: selections (Dictionary (Text)) -> Dependency Request =
+  match: (site ~ directive) {
+    logicalImport: {directive | logical dependency: directive, origin: (site ~ origin), source: source, kind: "import", phase: phase, selections: selections},
+    logicalExport: {directive | logical dependency: directive, origin: (site ~ origin), source: source, kind: "export", phase: phase, selections: selections},
+    legacyImport: {path | {source: source, target: path, contract: None, kind: "file", phase: phase, wildcard: false, names: [], origin: site ~ origin}}
+  };
+
+missing dependency anchor (Parser Diagnostic) = {code: "invalid_token_stream", message: "Dependency projection requires an implements anchor", locations: []};
+
+# Module Syntax keeps the implements path but not its token. Recover the
+# anchor from the already shared header reader, not a second grammar.
+implementation dependency: form (Module Form), tokens: tokens ([Compiler Token]) -> Result ([Dependency Request], Parser Diagnostic) =
+  match: form {
+    flatSource: {| Ok: []},
+    namedSource: {path | Ok: []},
+    explicitInterface: {node | Ok: []},
+    inheritedInterface: {node | match: (read module header: tokens) {
+      err: {issue | Err: issue},
+      ok: {header | match: header {
+        none: {| Err: missing dependency anchor},
+        some: {declaration | match: (type token at: (declaration ~ next), in: {tokens: tokens, fallback: {kind: "End", value: "", line: 1, column: 1, endLine: 1, endColumn: 1}, types: [], aliases: []}) {
+          none: {| Err: missing dependency anchor},
+          some: {origin | Ok: [{source: (Some: (node ~ path)), target: node ~ contract, contract: None, kind: "implements", phase: "interface", wildcard: false, names: [], origin: origin}]}
+        }}
+      }}
+    }}
+  };
+
+read dependency requests: tokens ([Compiler Token]), with: selected ([Dependency Selection]) -> Result ([Dependency Request], Parser Diagnostic) =
+  match: (read module syntax: tokens) {
+    err: {issue | Err: issue},
+    ok: {syntax | match: (implementation dependency: (syntax ~ form), tokens: tokens) {
+      err: {issue | Err: issue},
+      ok: {inherited | () >> {|
+        source = dependency source: (syntax ~ form);
+        selections = dictionary from: (collect: selected, with: {entry (Dependency Selection) | {key: entry ~ service, value: entry ~ provider}});
+        public requests = collect: (syntax ~ publicDirectives), with: {site (Module Directive Site) | directive dependency: site, source: source, phase: "interface", selections: selections};
+        private requests = collect: (syntax ~ privateDirectives), with: {site (Module Directive Site) | directive dependency: site, source: source, phase: "implementation", selections: selections};
+        Ok: (concat: inherited, with: (concat: public requests, with: private requests))
+      }}
+    }}
+  };
