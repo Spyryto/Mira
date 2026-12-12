@@ -6605,12 +6605,27 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       }
       // g6e.3j: portable generic Soil reference vs native Number control.
       {
+        // The checked numeric extern contract deliberately accepts ordinary
+        // arrays in its own realm. Keep the existing isolated VM for the
+        // compiler tests, but run this entire comparison in the caller realm.
+        const localApp=new Function(d.js+'\nreturn '+name+';')();
+        const readLocal=(left,right,member)=>{
+          const args=[left,right];
+          const actual=plain(localApp[member](...args));
+          const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
+          assert.ifError(native.error);
+          assert.equal(native.status,0,native.stderr);
+          assert.deepEqual(JSON.parse(native.stdout),actual);
+          return actual;
+        };
+        assert.throws(()=>app.profileCheckedConcat([1],[]),/Expected dense Number list/);
+        assert.throws(()=>app.profileCheckedFlatten([[1]],0),/Expected dense list/);
         const profile=(member,args,expected,meta)=>{
           const before=JSON.stringify(args),repeats=20;
-          assert.deepEqual(plain(app[member](...args)),expected);
+          assert.deepEqual(plain(localApp[member](...args)),expected);
           const start=performance.now();
           let result;
-          for(let i=0;i<repeats;i++)result=app[member](...args);
+          for(let i=0;i<repeats;i++)result=localApp[member](...args);
           const jsMs=(performance.now()-start)/repeats;
           assert.deepEqual(plain(result),expected);
           assert.equal(JSON.stringify(args),before);
@@ -6624,16 +6639,16 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         for(const [left,right] of [[[],[]],[[1],[]],[[],[2]],[[1,2,2],[0,-3]]]){
           const merged=[...left,...right];
           for(const member of ['profileSoilConcat','profileCheckedConcat'])
-            assert.deepEqual(read(left,right,member),merged);
-          assert.deepEqual(read(left,right,'soilListReuse'),{left,right,merged,extended:[...merged,9],again:merged});
+            assert.deepEqual(readLocal(left,right,member),merged);
+          assert.deepEqual(readLocal(left,right,'soilListReuse'),{left,right,merged,extended:[...merged,9],again:merged});
         }
         for(const chunks of [[],[[]],[[1]],[[1,0],[],[2,2],[-3,4]]]){
           for(const member of ['profileSoilFlatten','profileCheckedFlatten'])
-            assert.deepEqual(read(chunks,0,member),chunks.flat());
+            assert.deepEqual(readLocal(chunks,0,member),chunks.flat());
         }
         const same=[1,2,2], snapshot=JSON.stringify(same);
         for(const member of ['profileSoilConcat','profileCheckedConcat']){
-          assert.deepEqual(plain(app[member](same,same)),[1,2,2,1,2,2]);
+          assert.deepEqual(plain(localApp[member](same,same)),[1,2,2,1,2,2]);
           assert.equal(JSON.stringify(same),snapshot);
         }
         // Numeric controls explicitly reject malformed host arguments,
@@ -6642,11 +6657,11 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         const spreadable=[1];spreadable[Symbol.isConcatSpreadable]=false;
         const getter=[1];Object.defineProperty(getter,0,{get(){throw Error('getter executed')}});
         for(const invalid of [{},'bad',sparse,[1,'a'],[Infinity],spreadable,getter]){
-          assert.throws(()=>app.profileCheckedConcat(invalid,[]),/Expected dense Number list/);
-          assert.throws(()=>app.profileCheckedConcat([],invalid),/Expected dense Number list/);
-          assert.throws(()=>app.profileCheckedFlatten([invalid],0),/Expected dense/);
+          assert.throws(()=>localApp.profileCheckedConcat(invalid,[]),/Expected dense Number list/);
+          assert.throws(()=>localApp.profileCheckedConcat([],invalid),/Expected dense Number list/);
+          assert.throws(()=>localApp.profileCheckedFlatten([invalid],0),/Expected dense/);
         }
-        assert.throws(()=>app.profileCheckedFlatten(sparse,0),/Expected dense list/);
+        assert.throws(()=>localApp.profileCheckedFlatten(sparse,0),/Expected dense list/);
         // Existing PHP driver accepts JSON, including associative arrays
         // via objects. PHP non-finite numbers are not JSON inputs.
         for(const [member,args] of [
