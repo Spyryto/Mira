@@ -1,0 +1,109 @@
+module Compiler / Type Visibility;
+
+interface
+# Trusted collector metadata. Canonical name is independent of the actual
+# representation owner (e.g. a provider implementing an external contract).
+# Unique names and matching templates are a precondition. None represents
+# a forward opaque declaration whose representation is not yet available.
+Opaque Representation := {name: Text, owner: Text, representation: Option (Compiler Type)};
+Type View Context := {observer: Option (Text), opaque: [Opaque Representation]};
+view compiler type: in: ;
+reveal compiler type: in: ;
+import Compiler / Type { Compiler Type; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Option; Result; };
+
+implementation
+import Compiler / Type {
+  CtNamed: ; CtOpaque: ; CtParametricNamed: ; CtSum: ; CtSumReference: ;
+  CtRefined: ; CtTextRefined: ; CtStructural: ; CtList: ; CtListRefined: ;
+  CtFunction: ; CtClosedRecord: ; CtOpenRecord: ; CtOptionalRecord: ;
+};
+import Compiler / Type Templates { apply type template: arguments: ; };
+import Data / Outcome { Some: ; None; Ok: ; };
+
+opaque entry: name (Text), in: context (Type View Context) -> Option (Opaque Representation) =
+  fold: (context ~ opaque), with: {acc (Option (Opaque Representation)), entry (Opaque Representation) |
+    match: acc {some: {existing | acc}, none: {| if ((entry ~ name) == name) then (Some: entry) else None}}
+  }, from: None;
+
+owns opaque representation: entry (Opaque Representation), in: context (Type View Context) -> Boolean =
+  match: (context ~ observer) {
+    none: {| false},
+    some: {owner | owner == (entry ~ owner)}
+  };
+
+foreign opaque name: name (Text), in: context (Type View Context) -> Boolean =
+  match: (opaque entry: name, in: context) {
+    none: {| false},
+    some: {entry | (owns opaque representation: entry, in: context) == false}
+  };
+
+view type arguments: arguments ([Compiler Type]), in: context (Type View Context) -> [Compiler Type] =
+  collect: arguments, with: {item (Compiler Type) | view compiler type: item, in: context};
+
+view type fields: fields ([{key: Text, type: Compiler Type}]), in: context (Type View Context) -> [{key: Text, type: Compiler Type}] =
+  collect: fields, with: {field ({key: Text, type: Compiler Type}) |
+    {key: field ~ key, type: (view compiler type: (field ~ type), in: context)}};
+
+view sum payloads: payloads ([{tag: Text, type: Compiler Type}]), in: context (Type View Context) -> [{tag: Text, type: Compiler Type}] =
+  collect: payloads, with: {payload ({tag: Text, type: Compiler Type}) |
+    {tag: payload ~ tag, type: (view compiler type: (payload ~ type), in: context)}};
+
+# Mirrors the resolved-type branch of TypeVisibility.view. No inference
+# callback and no expansion of a sum reference or an opaque representation.
+# Public-contract validation (including structural/refinement exposure)
+# is a separate pass; this view alone is not a public-safety check.
+view compiler type: root (Compiler Type), in: context (Type View Context) -> Compiler Type =
+  if ((length of: (context ~ opaque)) == 0)
+  then root
+  else (match: root {
+    ctNumber: {| root}, ctInteger: {| root}, ctText: {| root}, ctBoolean: {| root},
+    ctVariable: {id | root}, ctGrammarRefined: {node | root},
+    ctNamed: {node | if (foreign opaque name: (node ~ name), in: context)
+      then (CtOpaque: {name: node ~ name, arguments: []})
+      else (CtNamed: {name: node ~ name, base: (view compiler type: (node ~ base), in: context)})},
+    ctOpaque: {node | CtOpaque: {name: node ~ name, arguments: (view type arguments: (node ~ arguments), in: context)}},
+    ctParametricNamed: {node | if (foreign opaque name: (node ~ name), in: context)
+      then (CtOpaque: {name: node ~ name, arguments: (view type arguments: (node ~ arguments), in: context)})
+      else (CtParametricNamed: {name: node ~ name, base: (view compiler type: (node ~ base), in: context), arguments: (view type arguments: (node ~ arguments), in: context)})},
+    ctSum: {node | if (foreign opaque name: (node ~ name), in: context)
+      then (CtOpaque: {name: node ~ name, arguments: (view type arguments: (node ~ arguments), in: context)})
+      else (CtSum: {name: node ~ name, declaration: node ~ declaration, nullary: node ~ nullary,
+        arguments: (view type arguments: (node ~ arguments), in: context), payloads: (view sum payloads: (node ~ payloads), in: context)})},
+    ctSumReference: {node | if (foreign opaque name: (node ~ name), in: context)
+      then (CtOpaque: {name: node ~ name, arguments: (view type arguments: (node ~ arguments), in: context)})
+      else (CtSumReference: {name: node ~ name, declaration: node ~ declaration, arguments: (view type arguments: (node ~ arguments), in: context)})},
+    ctRefined: {node | CtRefined: {base: (view compiler type: (node ~ base), in: context), range: node ~ range}},
+    ctTextRefined: {node | CtTextRefined: {base: (view compiler type: (node ~ base), in: context), choices: node ~ choices}},
+    ctStructural: {node | CtStructural: {name: node ~ name, fields: (view type fields: (node ~ fields), in: context)}},
+    ctList: {item | CtList: (view compiler type: item, in: context)},
+    ctListRefined: {node | CtListRefined: {base: (view compiler type: (node ~ base), in: context), length: node ~ length}},
+    ctFunction: {node | CtFunction: {parameters: (view type arguments: (node ~ parameters), in: context), result: (view compiler type: (node ~ result), in: context)}},
+    ctClosedRecord: {fields | CtClosedRecord: (view type fields: fields, in: context)},
+    ctOpenRecord: {node | CtOpenRecord: {fields: (view type fields: (node ~ fields), in: context), tail: (view compiler type: (node ~ tail), in: context)}},
+    ctOptionalRecord: {node | CtOptionalRecord: {required: (view type fields: (node ~ required), in: context), optional: (view type fields: (node ~ optional), in: context)}}
+  });
+
+# Reveal only a single opaque root for its representation owner. Reuse
+# template application for generics; do not recursively unfold.
+reveal compiler type: root (Compiler Type), in: context (Type View Context) -> Result (Compiler Type, Parser Diagnostic) =
+  match: root {
+    ctOpaque: {node | match: (opaque entry: (node ~ name), in: context) {
+      none: {| Ok: root},
+      some: {entry | if (owns opaque representation: entry, in: context)
+        then (match: (entry ~ representation) {
+          none: {| Ok: root},
+          some: {template | if ((length of: (node ~ arguments)) == 0)
+            then (Ok: template)
+            else (apply type template: template, arguments: (node ~ arguments))}
+        })
+        else (Ok: root)}
+    }},
+    ctNumber: {| Ok: root}, ctInteger: {| Ok: root}, ctText: {| Ok: root}, ctBoolean: {| Ok: root},
+    ctVariable: {id | Ok: root}, ctNamed: {node | Ok: root}, ctParametricNamed: {node | Ok: root},
+    ctSum: {node | Ok: root}, ctSumReference: {node | Ok: root}, ctRefined: {node | Ok: root},
+    ctTextRefined: {node | Ok: root}, ctGrammarRefined: {node | Ok: root}, ctStructural: {node | Ok: root},
+    ctList: {item | Ok: root}, ctListRefined: {node | Ok: root}, ctFunction: {node | Ok: root},
+    ctClosedRecord: {fields | Ok: root}, ctOpenRecord: {node | Ok: root}, ctOptionalRecord: {node | Ok: root}
+  };

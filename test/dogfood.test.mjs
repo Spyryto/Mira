@@ -6032,6 +6032,68 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         assert.equal(bridge.compile(privateConsumer,target,'{}',false,chainModules,true,false).ok,false);
       }
     }
+    // C4/C6.13g6d1: type views/reveal for resolved types, with a real
+    // opaque-module bootstrap sentinel. Metadata is still collector input.
+    const vaultSource='module Vault; interface Secret; sample (Secret); read: :: (Secret) -> Number; implementation '+
+      'Secret :: {value: Number}; sample (Secret) = {value: 7}; read: x = x ~ value;';
+    const vt=tokensOf(vaultSource);
+    const vs=read(vt,0,'syntax');
+    assert.equal(vs.tag,'Ok',JSON.stringify(vs));
+    const vb=vt.slice(vs.value.bodyOffset);
+    const vu=read({tokens:vb,fallback:vb[0],types:[],aliases:[]},
+      {identity:{modulePath:some('Vault'),overrides:[]},keyPrefix:'vault'},'compilationUnit');
+    assert.equal(vu.tag,'Ok',JSON.stringify(vu));
+    const secret=vu.value.context.types.find(t=>t.name==='Secret').type;
+    const opaqueSecret={tag:'CtOpaque',value:{name:'Vault / Secret',arguments:[]}};
+    const boxTemplate={tag:'CtParametricNamed',value:{name:'Contract / Box',base:{tag:'CtList',value:{tag:'CtVariable',value:-1}},arguments:[{tag:'CtVariable',value:-1}]}};
+    const box={tag:'CtParametricNamed',value:{name:'Contract / Box',base:{tag:'CtList',value:secret},arguments:[secret]}};
+    const opaqueBox={tag:'CtOpaque',value:{name:'Contract / Box',arguments:[opaqueSecret]}};
+    const refType={tag:'CtSumReference',value:{name:'Vault / Tree',declaration:'vault:tree',arguments:[secret]}};
+    const opaqueRef={tag:'CtOpaque',value:{name:'Vault / Tree',arguments:[opaqueSecret]}};
+    const entries=[
+      {name:'Vault / Secret',owner:'Vault',representation:some(secret)},
+      {name:'Contract / Box',owner:'Provider',representation:some(boxTemplate)},
+      {name:'Vault / Tree',owner:'Vault',representation:none}
+    ];
+    const ctx=observer=>({observer:observer===null?none:some(observer),opaque:entries});
+    const view=(type,observer)=>read(type,ctx(observer),'typeView');
+    const reveal=(type,observer)=>read(type,ctx(observer),'revealType');
+    const saved=JSON.stringify(entries);
+    assert.deepEqual(view(secret,'Vault'),secret);
+    assert.deepEqual(view(secret,'Client'),opaqueSecret);
+    assert.deepEqual(view(secret,null),opaqueSecret);
+    assert.deepEqual(view(box,'Client'),opaqueBox);
+    assert.deepEqual(view(box,'Contract'),opaqueBox);
+    assert.deepEqual(view(box,'Provider'),{...box,value:{...box.value,base:{tag:'CtList',value:opaqueSecret},arguments:[opaqueSecret]}});
+    assert.deepEqual(view(refType,'Client'),opaqueRef);
+    assert.deepEqual(view(refType,'Vault'),refType);
+    const nested={tag:'CtFunction',value:{parameters:[{tag:'CtList',value:secret}],result:{tag:'CtClosedRecord',value:[{key:'box',type:box},{key:'tree',type:refType}]}}};
+    const hiddenNested={tag:'CtFunction',value:{parameters:[{tag:'CtList',value:opaqueSecret}],result:{tag:'CtClosedRecord',value:[{key:'box',type:opaqueBox},{key:'tree',type:opaqueRef}]}}};
+    assert.deepEqual(view(nested,'Client'),hiddenNested);
+    assert.deepEqual(view(hiddenNested,'Client'),hiddenNested);
+    assert.deepEqual(reveal(opaqueSecret,'Vault'),{tag:'Ok',value:secret});
+    assert.deepEqual(reveal(opaqueSecret,'Client'),{tag:'Ok',value:opaqueSecret});
+    assert.deepEqual(reveal(opaqueBox,'Contract'),{tag:'Ok',value:opaqueBox});
+    assert.deepEqual(reveal(opaqueBox,'Provider'),{tag:'Ok',value:{...box,value:{...box.value,base:{tag:'CtList',value:opaqueSecret},arguments:[opaqueSecret]}}});
+    assert.deepEqual(reveal(opaqueRef,'Vault'),{tag:'Ok',value:opaqueRef});
+    assert.deepEqual(reveal(hiddenNested,'Vault'),{tag:'Ok',value:hiddenNested});
+    assert.equal(JSON.stringify(entries),saved);
+    const vaultModules=JSON.stringify({Vault:vaultSource});
+    const vaultClient='module Client; interface result; implementation import Vault {sample; read:;}; result = read: sample;';
+    for(const target of ['js','php']){
+      const compiled=bridge.compile(vaultClient,target,'{}',false,vaultModules,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+      if(target==='js'){
+        assert.equal(runInNewContext(compiled.output+'\n'+resultBinding,{}),7);
+      } else {
+        const native=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+        assert.ifError(native.error);
+        assert.equal(native.status,0,native.stderr);
+        assert.equal(JSON.parse(native.stdout),7);
+      }
+      const foreign='module Client; interface result; implementation import Vault {sample;}; result = sample ~ value;';
+      assert.equal(bridge.compile(foreign,target,'{}',false,vaultModules,true,false).ok,false);
+    }
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');
