@@ -9,7 +9,8 @@ import Compiler / Interface Item { read interface item: from: after import: ; };
 import Compiler / Module Sections { Module Sections Read; read module sections: from: standalone: allow missing implementation: ; };
 import Compiler / Import Name { read import name: ; };
 import Compiler / Module Import { read module import: from: ; };
-import Compiler / Module Syntax { read module syntax: ; };
+import Compiler / Module Syntax { Module Syntax Read; read module syntax: ; };
+import Compiler / Body Exports { collect local body exports: from: ; };
 import Compiler / Contract Module { read contract module: expected path: ; };
 import Compiler / Type Header { read type header: known names: ; };
 import Compiler / Contract Classification { classify contract sections: ; };
@@ -299,4 +300,5 @@ result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: 
     read validation expression: env, with: options, reader: (scoped test reader: env)},
   compilationBodies: {unit (Compilation Unit Read), options (Unit Body Options) | read compilation bodies: unit, with: options},
   linkedBodies: {unit (Compilation Unit Read), options ({settings: Unit Body Options, links: Body Links}) | read linked compilation bodies: unit, with: (options ~ settings), links: (options ~ links)},
+  localBodyExports: {unit (Compilation Unit Read), syntax (Module Syntax Read) | collect local body exports: unit, from: syntax},
   expressionParser: {env (Type Read Environment), options (Expression Parser Options) | read expression: env, with: options}};

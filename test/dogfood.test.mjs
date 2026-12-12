@@ -5845,6 +5845,64 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const missingForward=run('module Client; interface result; export Math {missing;}; implementation result = 1;');
     assert.equal(missingForward.tag,'Err');
     assert.equal(missingForward.value.message,'Missing or ambiguous exported name missing');
+    // C4/C6.13g6a: generate the local catalog from actual interface and
+    // declaration tokens, then consume it without a hand-authored catalog.
+    const localCatalog=source=>{
+      const tokens=tokensOf(source);
+      const syntax=read(tokens,0,'syntax');
+      assert.equal(syntax.tag,'Ok',JSON.stringify(syntax));
+      const body=tokens.slice(syntax.value.bodyOffset);
+      const unit=read({tokens:body,fallback:body[0],types:[],aliases:[]},
+        {identity:{modulePath:some('Math'),overrides:[]},keyPrefix:'math'},'compilationUnit');
+      assert.equal(unit.tag,'Ok',JSON.stringify(unit));
+      return read(unit.value,syntax.value,'localBodyExports');
+    };
+    const mathSource='module Math; interface rate; add: and:; implementation '+
+      'hidden = 7; rate = hidden; add: x, and: y = x + y; secret: x = x;';
+    const generated=localCatalog(mathSource);
+    assert.deepEqual(generated,{tag:'Ok',value:catalog.slice(0,2)});
+    const consumer='module Client; interface result; implementation import Math {*;}; result = add: rate, and: 2;';
+    const linked=run(consumer,generated.value);
+    assert.equal(linked.tag,'Ok',JSON.stringify(linked));
+    assert.deepEqual(linked.value.bodies[0].read.value.expression,{tag:'AstCall',value:{
+      selector:'Math / add:and:',arguments:[{tag:'AstName',value:'Math / rate'},{tag:'AstNumeric',value:'2'}]
+    }});
+    const modules=JSON.stringify({Math:mathSource});
+    for(const target of ['js','php']){
+      const compiled=bridge.compile(consumer,target,'{}',false,modules,true,false);
+      assert.equal(compiled.ok,true,compiled.message);
+      if(target==='js'){
+        assert.equal(runInNewContext(compiled.output+'\n'+resultBinding,{}),9);
+      } else {
+        const native=spawnSync('php',['-r',compiled.output.replace(/^<\?php/,'')+'\necho json_encode($'+resultBinding+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+        assert.ifError(native.error);
+        assert.equal(native.status,0,native.stderr);
+        assert.equal(JSON.parse(native.stdout),9);
+      }
+      for(const name of ['hidden','secret:']){
+        const privateConsumer='module Client; interface result; implementation import Math {'+name+';}; result = 1;';
+        assert.equal(run(privateConsumer,generated.value).tag,'Err');
+        const rejected=bridge.compile(privateConsumer,target,'{}',false,modules,true,false);
+        assert.equal(rejected.ok,false,privateConsumer);
+      }
+      const invalid='module Math; interface missing; implementation rate = 7;';
+      const rejected=bridge.compile(invalid,target,'{}',false,undefined,true,false);
+      assert.equal(rejected.ok,false,invalid);
+      const {code,message,line,column,endLine,endColumn}=rejected.diagnostic;
+      assert.deepEqual(localCatalog(invalid),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
+    }
+    const empty='module Math; interface implementation hidden = 7;';
+    assert.deepEqual(localCatalog(empty),{tag:'Ok',value:[]});
+    for(const unsupported of [
+      'module Math; interface rate (Number); implementation rate = 7;',
+      'module Math; interface Count :: Number; implementation rate = 7;',
+      'module Math; interface Count; implementation Count :: Number; rate = 7;',
+      'module Math; rate = 7;'
+    ]){
+      const rejected=localCatalog(unsupported);
+      assert.equal(rejected.tag,'Err',unsupported);
+      assert.equal(rejected.value.code,'unsupported_body_export_catalog',unsupported);
+    }
     const hostOnly=run('module Client; result = emit: _, with: (probe 2);');
     assert.equal(hostOnly.tag,'Ok',JSON.stringify(hostOnly));
     assert.equal(hostOnly.value.bodies[0].read.value.expression.tag,'AstHostSection');

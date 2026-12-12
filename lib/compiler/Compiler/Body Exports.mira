@@ -1,0 +1,80 @@
+module Compiler / Body Exports;
+
+interface
+# First local catalog slice: explicit value/selector references only.
+# Input unit is parsed in its actual module context. The caller still owns
+# import validation, public signatures, types and the forwarding catalog.
+# The result is a local contribution, not the complete module export table.
+collect local body exports: from: ;
+import Compiler / Compilation Unit { Compilation Unit Read; };
+import Compiler / Module Syntax { Module Syntax Read; };
+import Compiler / Body Symbols { Body Export; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Compilation Unit { Unit Definition; };
+import Compiler / Module Sections { Section Reference; Module Sections Read; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+body export issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+unsupported body export catalog: at (Compiler Token) -> Parser Diagnostic =
+  {code: "unsupported_body_export_catalog", message: "Local body export catalog requires concrete interface references without public type declarations or signatures", locations: [
+    {line: at ~ line, column: at ~ column, endLine: at ~ endLine, endColumn: at ~ endColumn}
+  ]};
+
+has body export name: definition (Unit Definition), name: name (Text) -> Boolean =
+  match: (definition ~ header) {
+    none: {| false},
+    some: {header | (header ~ name) == name}
+  };
+
+reference names a type: reference (Section Reference), in: env (Type Read Environment) -> Boolean =
+  (any: (env ~ types), satisfies: {entry (Type Name Entry) | (entry ~ name) == (reference ~ name)}) OR
+  (any: (env ~ aliases), satisfies: {entry (Type Alias Entry) | (entry ~ name) == (reference ~ name)});
+
+append local body export: reference (Section Reference), path: path (Text), unit: unit (Compilation Unit Read), to: entries ([Body Export]) -> Result ([Body Export], Parser Diagnostic) =
+  () >> {|
+    name = reference ~ name;
+    origin = reference ~ origin;
+    if (reference names a type: reference, in: (unit ~ context))
+    then (Err: (unsupported body export catalog: origin))
+    else (if (any: entries, satisfies: {entry (Body Export) | (entry ~ name) == name})
+      then (Err: (body export issue: (join text: ["Duplicate interface export ", name], with: ""), at: origin))
+      else (() >> {|
+        found = select: (unit ~ definitions), with: {definition (Unit Definition) | has body export name: definition, name: name};
+        if ((length of: found) == 0)
+        then (Err: (body export issue: (join text: ["Unknown interface export ", name], with: ""), at: origin))
+        else (if ((length of: found) != 1)
+          then (Err: (body export issue: (join text: ["Ambiguous local body export ", name], with: ""), at: origin))
+          else (Ok: (append: {path: path, name: name, canonical: (type declaration identity: name, in: {modulePath: (Some: path), overrides: []})}, to: entries)))
+      }))
+  };
+
+collect concrete body exports: sections (Module Sections Read), path: path (Text), unit: unit (Compilation Unit Read) -> Result ([Body Export], Parser Diagnostic) =
+  if ((sections ~ isAbstract) OR ((length of: (sections ~ signatures)) > 0) OR
+      (any: (sections ~ typeTokens), satisfies: {token (Compiler Token) | (token ~ kind) != "End"}))
+  then (Err: (unsupported body export catalog: (unit ~ context ~ fallback)))
+  else (fold: (sections ~ references), with: {acc (Result ([Body Export], Parser Diagnostic)), reference (Section Reference) |
+    match: acc {
+      err: {issue | Err: issue},
+      ok: {entries | append local body export: reference, path: path, unit: unit, to: entries}
+    }
+  }, from: (Ok: []));
+
+collect local body exports: unit (Compilation Unit Read), from: syntax (Module Syntax Read) -> Result ([Body Export], Parser Diagnostic) =
+  match: (syntax ~ form) {
+    explicitInterface: {declaration | collect concrete body exports: (declaration ~ sections), path: (declaration ~ path), unit: unit},
+    flatSource: {| Err: (unsupported body export catalog: (unit ~ context ~ fallback))},
+    namedSource: {path | Err: (unsupported body export catalog: (unit ~ context ~ fallback))},
+    inheritedInterface: {declaration | Err: (unsupported body export catalog: (unit ~ context ~ fallback))}
+  };
