@@ -14,7 +14,7 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
-import Services / Text { join text: with: ; };
+import Services / Text { join text: with: ; characters of: ; starts with: in: ; ascii span: in: ; code points: ; };
 import Data / Outcome { Ok: ; Err: ; };
 
 catalog selection issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
@@ -48,10 +48,35 @@ advance catalog selection (T, S): acc (Result (S, Parser Diagnostic)), name: nam
 catalog selection seed (S): state (S) -> Result (S, Parser Diagnostic) =
   Ok: state;
 
+# Module names consist of ASCII word characters, spaces and selector
+# colons (Lexer/Export Reference). Partition by prefix in byte order,
+# keeping exact matches before longer names and retaining duplicates.
+catalog alphabet (Text) = " 0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
+
+order catalog names: names ([Imported Name]), prefix: prefix (Text), alphabet: alphabet ([Text]) -> [Imported Name] =
+  () >> {|
+    exact = select: names, with: {item (Imported Name) | (item ~ name) == prefix};
+    fold: alphabet, with: {acc ([Imported Name]), character (Text) | () >> {|
+      next = join text: [prefix, character], with: "";
+      children = select: names, with: {item (Imported Name) | starts with: next, in: (item ~ name)};
+      if ((length of: children) == 0)
+      then acc
+      else (fold: (order catalog names: children, prefix: next, alphabet: alphabet), with: {ordered ([Imported Name]), item (Imported Name) | append: item, to: ordered}, from: acc)
+    }}, from: exact
+  };
+
+catalog requested names: names ([Imported Name]), wildcard: wildcard (Boolean), at: origin (Compiler Token) -> Result ([Imported Name], Parser Diagnostic) =
+  if (wildcard == false)
+  then (Ok: names)
+  else (if (any: names, satisfies: {item (Imported Name) | (ascii span: (item ~ name), in: catalog alphabet) != (code points: (item ~ name))})
+    then (Err: (catalog selection issue: "Invalid wildcard catalog name", at: origin))
+    else (Ok: (order catalog names: names, prefix: "", alphabet: (characters of: catalog alphabet))));
+
 # Callback parameter types are inferred from the generic inputs. The
 # bootstrap does not resolve declaration-local type parameters in block annotations.
 # Keep request order and stop at the first selection OR binding failure.
-# Wildcards deliberately retain catalog order, as in the candidate.
+# Wildcards use the bootstrap's lexicographic order, independent of
+# catalog insertion order. Selective requests retain source order.
 fold catalog selection (T, S): directive (Logical Directive), at: origin (Compiler Token), from: catalog ([Catalog Entry (T)]), messages: messages (Catalog Messages), with: bind (({state: S, selection: Catalog Selection (T)}) -> Result (S, Parser Diagnostic)), initial: initial (S) -> Result (S, Parser Diagnostic) =
   () >> {|
     available = select: catalog, with: {entry | (entry ~ path) == (directive ~ path)};
@@ -61,8 +86,11 @@ fold catalog selection (T, S): directive (Logical Directive), at: origin (Compil
       names = if (directive ~ wildcard)
         then (collect: available, with: {entry | {name: entry ~ name, alias: entry ~ name, origin: origin}})
         else (directive ~ names);
-      fold: names, with: {acc, name |
-        advance catalog selection: acc, name: name, available: available, path: (directive ~ path), messages: messages, with: bind
-      }, from: (catalog selection seed: initial)
+      match: (catalog requested names: names, wildcard: (directive ~ wildcard), at: origin) {
+        err: {issue | Err: issue},
+        ok: {ordered | fold: ordered, with: {acc, name |
+          advance catalog selection: acc, name: name, available: available, path: (directive ~ path), messages: messages, with: bind
+        }, from: (catalog selection seed: initial)}
+      }
     })
   };

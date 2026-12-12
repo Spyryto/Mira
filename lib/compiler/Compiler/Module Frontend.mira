@@ -39,7 +39,7 @@ import Compiler / Type Expression { type index: ; type token at: in: ; };
 import Compiler / Module Path { read module path: from: ; };
 import Compiler / Contract Module { validate contract import: wildcard: at: ; validate contract contents: at: ; };
 import Compiler / Public Type Environment { read public type environment: with: ; };
-import Compiler / Contract Implementation { read linked contract implementation: with: environment: ; };
+import Compiler / Contract Implementation { Contract Import Scope; read scoped contract implementation: with: environment: imports: ; contract unreserved environment: from: ; };
 import Compiler / Type Registry { empty type registry; registry public context: ; };
 import Compiler / Type Visibility { merge public visibility: with: ; require public nominal base: owner: in: at: ; };
 import Compiler / Type Scope { known type names: ; };
@@ -266,9 +266,13 @@ read selected provider: syntax (Module Syntax Read), path: path (Text), service:
     snapshot = contract ~ snapshot;
     visibility = merge public visibility: (options ~ visibility), with: (contract ~ visibility);
     link options (Module Link Options) = {path: path, syntax: syntax, types: options ~ types, bodies: options ~ bodies, host: settings ~ host, visibility: visibility};
-    match: (resolve module links: [], in: (snapshot ~ unit ~ context), with: link options) {
+    inherited = contract unreserved environment: (snapshot ~ unit ~ context), from: snapshot;
+    match: (resolve module links: [], in: inherited, with: link options) {
       err: {issue | Err: issue},
-      ok: {linked | match: (read linked contract implementation: snapshot, with: {owner: path, tokens: (frontend body tokens: tokens, from: (syntax ~ bodyOffset)), keyPrefix: settings ~ keyPrefix}, environment: (linked ~ environment)) {
+      ok: {linked | () >> {|
+        private types = select: (linked ~ imports), with: {site (Module Import Site) | (site ~ body) == false};
+        scope (Contract Import Scope) = {privateTypes: (collect: private types, with: {site (Module Import Site) | site ~ requested ~ alias}), source: (Some: (contract ~ path))};
+        match: (read scoped contract implementation: snapshot, with: {owner: path, tokens: (frontend body tokens: tokens, from: (syntax ~ bodyOffset)), keyPrefix: settings ~ keyPrefix}, environment: (linked ~ environment), imports: scope) {
         err: {issue | Err: issue},
         ok: {implemented | () >> {|
           completed = merge public visibility: visibility, with: (registry public context: (implemented ~ registry));
@@ -280,6 +284,7 @@ read selected provider: syntax (Module Syntax Read), path: path (Text), service:
           public links = update: linked, with: {publicEnvironment: snapshot ~ unit ~ context, typeExports: exports, imports: imports};
           finish module frontend: (implemented ~ body), syntax: syntax, linked: public links, with: (update: link options, with: {visibility: completed}), settings: settings
         }}
+        }
       }}
     }
   });

@@ -5993,7 +5993,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const relaySource='module Relay; interface export Facade {*;}; implementation hidden = 1;';
     const relay=linkedCatalog('Relay',relaySource,[...math.value.exports,...facade.value.exports]);
     assert.equal(relay.tag,'Ok',JSON.stringify(relay));
-    assert.deepEqual(relay.value.exports,facade.value.exports.map(item=>({...item,path:'Relay'})));
+    assert.deepEqual(relay.value.exports,[...facade.value.exports].sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0).map(item=>({...item,path:'Relay'})));
     const consumerSource='module Client; interface result; implementation import Relay {price => cost; sum: with: => plus: and:; shown;}; result = plus: cost, and: shown;';
     const all=[...math.value.exports,...facade.value.exports,...relay.value.exports];
     const resolved=run(consumerSource,all);
@@ -6395,9 +6395,26 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(mixed.value.imports.map(e=>[e.requested.alias,e.body]),[['Key',false],['Amount',false],['example',true],['wrap:',true],['Private Box',false],['private answer',true]]);
       const relay=linkMixed('module Relay; interface export Mixed {*;}; implementation','Relay',mixed.value.typeExports,mixed.value.bodyExports);
       assert.equal(relay.tag,'Ok',JSON.stringify(relay));
-      assert.deepEqual(relay.value.typeExports.map(e=>e.canonical),['Contract / Secret','Contract / Count']);
+      assert.deepEqual(relay.value.typeExports.map(e=>e.canonical),['Contract / Count','Contract / Secret']);
       assert.deepEqual(relay.value.bodyExports.map(e=>e.canonical),['Provider / sample','Provider / pack:']);
       assert.deepEqual(relay.value.environment.types[0].type,contractSecret);
+      // g6e.3e: catalog permutations cannot affect wildcard selection,
+      // including the cross-category order and the first binding failure.
+      const reverseRelay=linkMixed('module Relay; interface export Mixed {*;}; implementation','Relay',[...mixed.value.typeExports].reverse(),[...mixed.value.bodyExports].reverse());
+      assert.deepEqual(reverseRelay,relay);
+      assert.deepEqual(relay.value.imports.map(site=>site.requested.alias),['Amount','Key','example','wrap:']);
+      const wildcardDeps='module Wild; interface Zed := Number; Alpha; implementation Alpha = 1;';
+      const wildcardClient='module Client; interface result; implementation import Wild {Zed; Alpha;}; import Wild {*;}; result = 1;';
+      const wildcardCatalog=[{...contractCatalog.value.find(e=>e.name==='Count'),path:'Wild',name:'Zed'}];
+      const wildcardBodies=[{path:'Wild',name:'Alpha',canonical:'Wild / Alpha'}];
+      const wildcardFailure=linkMixed(wildcardClient,'Client',wildcardCatalog,wildcardBodies);
+      registryError(wildcardFailure,'Duplicate imported name Alpha');
+      for(const target of ['js','php']){
+        const bootstrap=bridge.compile(wildcardClient,target,'{}',false,JSON.stringify({Wild:wildcardDeps}),true,false);
+        assert.equal(bootstrap.ok,false,wildcardClient);
+        const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+        assert.deepEqual(wildcardFailure,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},wildcardClient);
+      }
       for(const [spec,message] of [
         ['Secret => Key; sample => Key;','Duplicate imported name Key'],
         ['sample => Key; Secret => Key;','Duplicate imported name Key'],
@@ -6715,7 +6732,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       // g6e.3d: inherited provenance is retained in order, even when
       // the provider receives no catalog for the already bound import.
       assert.deepEqual(linkedProvider.value.links.imports.slice(0,1),linkedContract.value.links.imports);
-      assert.deepEqual(linkedProvider.value.links.imports.map(site=>[site.requested.alias,site.body]),[['Amount',false],['price',true]]);
+      assert.deepEqual(linkedProvider.value.links.imports.map(site=>[site.requested.alias,site.body,site.source]),[['Amount',false,'Service'],['price',true,'Provider']]);
       const inheritedOnly=read(tokensOf(linkedProviderSource),{contract:linkedContract.value,settings:{...providerOptions,types:[]}},'providerFrontend');
       assert.deepEqual(inheritedOnly,linkedProvider);
       const inheritedModules=JSON.stringify({Service:linkedContractSource,Contract:'module Contract; interface Count := Number; implementation',Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;'});
@@ -6748,8 +6765,28 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         for(const target of ['js','php']){
           const bootstrap=bridge.compile(invalid,target,'{}',false,JSON.stringify({'Opaque Service':opaqueSource}),true,false);
           assert.equal(bootstrap.ok,false,invalid);
-          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
-          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
+          const {code,message,line,column,endLine,endColumn,file}=bootstrap.diagnostic;
+          assert.equal(file,'Opaque Service',invalid);
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}],file}},invalid);
+        }
+      }
+      // g6e.3e: a pending reservation is not an already imported name.
+      // Missing header beats collision; a collision beats wrong arity.
+      const reserveModules=JSON.stringify({'Opaque Service':opaqueSource,Contract:'module Contract; interface Count := Number; implementation'});
+      for(const [body,message] of [
+        ['import Contract {Count => Secret;}; Box (T) :: {value: T}; result = 7; pack: n = {value: n};','Missing abstract type implementation Secret'],
+        ['import Contract {Count => Secret;}; Secret :: Number; Box (T) :: {value: T}; result = 7; pack: n = {value: n};','Duplicate or conflicting opaque type Secret'],
+        ['import Contract {Count => Box;}; Secret :: Number; Box :: Number; result = 7; pack: n = n;','Duplicate or conflicting opaque type Box']
+      ]){
+        const invalid='module Provider; implements Opaque Service; implementation '+body;
+        const candidate=provider(invalid,opaqueSnapshot.value);
+        registryError(candidate,message);
+        for(const target of ['js','php']){
+          const bootstrap=bridge.compile(invalid,target,'{}',false,reserveModules,true,false);
+          assert.equal(bootstrap.ok,false,invalid);
+          const {code,message,line,column,endLine,endColumn,file}=bootstrap.diagnostic;
+          assert.equal(file,'Opaque Service',invalid);
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}],file}},invalid);
         }
       }
       // The completed representation is visible only to the selected owner.

@@ -6,7 +6,9 @@ interface
 # The caller supplies already collected dependencies, not a module loader.
 Module Link Options := {path: Text, syntax: Module Syntax Read, types: [Type Export], bodies: [Body Export], host: Parser Host Names, visibility: Public Type Context};
 # Retain the original successful import sites for subsequent declaration checks.
-Module Import Site := {requested: Imported Name, body: Boolean};
+# Source is the logical module path of the original directive, not the
+# dependency path, nor an inferred physical filename.
+Module Import Site := {requested: Imported Name, body: Boolean, source: Text};
 Module Link Read := {publicEnvironment: Type Read Environment, environment: Type Read Environment, symbols: Unit Symbols, typeExports: [Type Export], bodyExports: [Body Export], imports: [Module Import Site]};
 resolve module links: in: with: ;
 # Complete a prelinked environment after declaration parsing, without
@@ -78,7 +80,7 @@ bind checked module link: entry (Linked Entry), name: name (Imported Name), stat
     else (match: entry {
       linkedType: {type | match: (bind imported type: type, alias: alias, state: {environment: state ~ environment, exports: state ~ typeExports}, with: {path: options ~ path, forwarding: pass ~ forwarding, visibility: options ~ visibility}, at: origin) {
         err: {issue | Err: issue},
-        ok: {bound | Ok: (update: state, with: {environment: bound ~ environment, typeExports: bound ~ exports, imports: (append: {requested: name, body: false}, to: (state ~ imports))})}
+        ok: {bound | Ok: (update: state, with: {environment: bound ~ environment, typeExports: bound ~ exports, imports: (append: {requested: name, body: false, source: options ~ path}, to: (state ~ imports))})}
       }},
       linkedBody: {body | match: (add exported body name: body, alias: alias, to: (state ~ symbols), host: (options ~ host), at: origin) {
         err: {issue | Err: issue},
@@ -86,7 +88,7 @@ bind checked module link: entry (Linked Entry), name: name (Imported Name), stat
           exports = if (pass ~ forwarding)
             then (append: {path: options ~ path, name: alias, canonical: body ~ canonical}, to: (state ~ bodyExports))
             else (state ~ bodyExports);
-          Ok: (update: state, with: {symbols: symbols, bodyExports: exports, imports: (append: {requested: name, body: true}, to: (state ~ imports))})
+          Ok: (update: state, with: {symbols: symbols, bodyExports: exports, imports: (append: {requested: name, body: true, source: options ~ path}, to: (state ~ imports))})
         }}
       }}
     })

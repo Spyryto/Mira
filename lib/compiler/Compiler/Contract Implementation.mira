@@ -9,6 +9,11 @@ Contract Implementation Read := {body: Local Body Exports, registry: Type Regist
 read contract implementation: with: ;
 # Private imports enter the body environment, never the public signatures.
 read linked contract implementation: with: environment: ;
+# Resolve private import collisions against reservations at the contract
+# origin, after checking existence of the implementation header.
+Contract Import Scope := {privateTypes: [Text], source: Option (Text)};
+read scoped contract implementation: with: environment: imports: ;
+contract unreserved environment: from: ;
 complete contract reservation: unit: owner: registry: ;
 contract signature environment: unit: ;
 import Compiler / Public Type Environment { Public Environment Read; };
@@ -18,7 +23,7 @@ import Compiler / Compilation Unit { Compilation Unit Read; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
-import Data / Outcome { Result; };
+import Data / Outcome { Result; Option; };
 
 implementation
 import Compiler / Type Registry { define opaque type: as: owner: in: at: ; finish opaque types: in: ; register private type: in: at: ; registry public context: ; };
@@ -70,7 +75,7 @@ complete contract registry: public (Public Environment Read), unit: unit (Compil
         ok: {finished | fold: (unit ~ context ~ types), with: {acc (Result (Type Registry, Parser Diagnostic)), entry (Type Name Entry) |
           match: acc {
             err: {issue | Err: issue},
-            ok: {current | if (any: (env ~ types), satisfies: {known (Type Name Entry) | (known ~ name) == (entry ~ name)})
+            ok: {current | if ((reserved local type: (entry ~ name), in: (public ~ reservations)) OR (any: (env ~ types), satisfies: {known (Type Name Entry) | (known ~ name) == (entry ~ name)}))
               then acc
               else (register private type: (type declaration identity: (entry ~ name), in: {modulePath: (Some: owner), overrides: []}), in: current, at: (unit ~ context ~ fallback))}
           }
@@ -133,39 +138,55 @@ finish contract implementation: public (Public Environment Read), unit: unit (Co
 # The bootstrap reserves inherited abstract types from implementation
 # headers before parsing implementation annotations or expressions.
 # Keep the diagnostic on the original contract reservation.
-check abstract implementation header: reservation (Opaque Reservation), headers: headers ([Abstract Header]) -> Result (Boolean, Parser Diagnostic) =
+abstract implementation issue: message (Text), at: origin (Compiler Token), source: source (Option (Text)) -> Parser Diagnostic =
+  () >> {|
+    issue = contract implementation issue: message, at: origin;
+    match: source {
+      none: {| issue},
+      some: {file | {code: issue ~ code, message: issue ~ message, locations: issue ~ locations, file: file}}
+    }
+  };
+
+check abstract implementation header: reservation (Opaque Reservation), headers: headers ([Abstract Header]), imports: imports (Contract Import Scope) -> Result (Boolean, Parser Diagnostic) =
   () >> {|
     name = reservation ~ localName;
     origin = reservation ~ origin;
     found = select: headers, with: {header (Abstract Header) | (header ~ name) == name};
     if ((length of: found) == 0)
-    then (Err: (contract implementation issue: (join text: ["Missing abstract type implementation ", name], with: ""), at: origin))
-    else (if (any: found, satisfies: {header (Abstract Header) | (header ~ arity) == (reservation ~ arity)})
-      then (Ok: true)
-      else (Err: (contract implementation issue: (join text: ["Opaque type parameter count mismatch for ", name], with: ""), at: origin)))
+    then (Err: (abstract implementation issue: (join text: ["Missing abstract type implementation ", name], with: ""), at: origin, source: (imports ~ source)))
+    else (if (any: (imports ~ privateTypes), satisfies: {item | item == name})
+      then (Err: (abstract implementation issue: (join text: ["Duplicate or conflicting opaque type ", name], with: ""), at: origin, source: (imports ~ source)))
+      else (if (any: found, satisfies: {header (Abstract Header) | (header ~ arity) == (reservation ~ arity)})
+        then (Ok: true)
+        else (Err: (abstract implementation issue: (join text: ["Opaque type parameter count mismatch for ", name], with: ""), at: origin, source: (imports ~ source)))))
   };
 
-check abstract implementation headers: public (Public Environment Read), tokens: tokens ([Compiler Token]) -> Result (Boolean, Parser Diagnostic) =
+check abstract implementation headers: public (Public Environment Read), tokens: tokens ([Compiler Token]), imports: imports (Contract Import Scope) -> Result (Boolean, Parser Diagnostic) =
   if ((length of: (public ~ reservations)) == 0)
   then (Ok: true)
   else (match: (read implementation headers: tokens) {
     err: {issue | Err: issue},
     ok: {headers | fold: (public ~ reservations), with: {acc (Result (Boolean, Parser Diagnostic)), reservation (Opaque Reservation) |
-      match: acc {err: {issue | acc}, ok: {valid | check abstract implementation header: reservation, headers: headers}}
+      match: acc {err: {issue | acc}, ok: {valid | check abstract implementation header: reservation, headers: headers, imports: imports}}
     }, from: (Ok: true)}
   });
 
-read linked contract implementation: public (Public Environment Read), with: options (Contract Implementation Options), environment: env (Type Read Environment) -> Result (Contract Implementation Read, Parser Diagnostic) =
+# Pending opaque names are not import bindings. Remove only those local
+# reservations, retaining all other public types and inherited imports.
+contract unreserved environment: env (Type Read Environment), from: public (Public Environment Read) -> Type Read Environment =
+  update: env, with: {types: (select: (env ~ types), with: {entry (Type Name Entry) | (reserved local type: (entry ~ name), in: (public ~ reservations)) == false})};
+
+read scoped contract implementation: public (Public Environment Read), with: options (Contract Implementation Options), environment: env (Type Read Environment), imports: imports (Contract Import Scope) -> Result (Contract Implementation Read, Parser Diagnostic) =
   () >> {|
     owner = options ~ owner;
     if (any: (public ~ reservations), satisfies: {item (Opaque Reservation) | (item ~ entry ~ owner) != owner})
       then (Err: (contract implementation issue: "Contract representation owner mismatch", at: (env ~ fallback)))
-      else (match: (check abstract implementation headers: public, tokens: (options ~ tokens)) {
+      else (match: (check abstract implementation headers: public, tokens: (options ~ tokens), imports: imports) {
         err: {issue | Err: issue},
         ok: {valid | () >> {|
-        types = select: (env ~ types), with: {entry (Type Name Entry) | (reserved local type: (entry ~ name), in: (public ~ reservations)) == false};
+        unreserved = contract unreserved environment: env, from: public;
         overrides = collect: (public ~ reservations), with: {item (Opaque Reservation) | {name: item ~ localName, identity: item ~ entry ~ name}};
-        context = update: env, with: {types: types, tokens: options ~ tokens};
+        context = update: unreserved, with: {tokens: options ~ tokens};
         match: (read compilation unit: context, with: {identity: {modulePath: (Some: owner), overrides: overrides}, keyPrefix: options ~ keyPrefix, grammar: None}) {
           err: {issue | Err: issue},
           ok: {unit | finish contract implementation: public, unit: (merge public unit: (public ~ unit), into: unit), owner: owner, environment: env}
@@ -173,6 +194,9 @@ read linked contract implementation: public (Public Environment Read), with: opt
         }}
       })
   };
+
+read linked contract implementation: public (Public Environment Read), with: options (Contract Implementation Options), environment: env (Type Read Environment) -> Result (Contract Implementation Read, Parser Diagnostic) =
+  read scoped contract implementation: public, with: options, environment: env, imports: {privateTypes: [], source: None};
 
 read contract implementation: public (Public Environment Read), with: options (Contract Implementation Options) -> Result (Contract Implementation Read, Parser Diagnostic) =
   read linked contract implementation: public, with: options, environment: (public ~ unit ~ context);
