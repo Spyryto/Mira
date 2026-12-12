@@ -104,3 +104,17 @@ Guardie e contratti invariati, nuova CI da verificare.
 CI 68939e3 verde (5/5 workflow, 11/11 job): 36 misure per target
 in Mira Docs. Extern generici: candidato minimo nei due parser,
 validazione CI ancora necessaria prima di migrare Data / Lists.
+
+## Provider generici — g6e.3k candidato
+
+CI 97a1253: 5/5 workflow, 11/11 job applicabili, dogfood 19/19.
+Services / Lists espone concat e flatten con lo stesso contratto parametrico.
+Providers / Lists Reference delega al riferimento Data / Lists via alias;
+Providers / Lists Extern usa API native JS/PHP, guardia della forma della
+lista e composizione Mira. Selezione a compile time con binding esistente.
+Nessuna modifica ai consumer Data / Lists o al permesso extern di default.
+JS: liste dense ordinarie nello stesso realm, intrinsics fidate, no accessors
+o override constructor/spreadability; PHP: array_is_list. Non valida T,
+non difende da Proxy ostili o mutazioni host arbitrarie. Fixture Mira,
+runner transitorio JS/PHP, tipi incompatibili e permesso. Nuova CI da
+verificare; misure del provider reale e migrazione consumer ancora separate.

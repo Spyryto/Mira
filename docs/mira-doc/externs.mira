@@ -16,7 +16,7 @@ document ([Doc Block]) = [
     ], note: "L'inlining dell'espressione non è ancora implementato. Non è una promessa di costo zero.", source: "docs/externs.md."}
   ]},
   Section: {id: "trust", heading: "Confine di fiducia", blocks: [
-    Paragraph: "Extern generici — candidato: la normale firma parametrica Mira e ammessa anche per extern, con annotazioni complete. Il checker istanzia il contratto per ogni riferimento; JS/PHP riusano lo stesso corpo nativo, non introducono type reflection o specializzazione obbligatoria. CI da verificare.",
+    Paragraph: "Extern generici — CI 97a1253 verde (5/5 workflow): la normale firma parametrica Mira e ammessa anche per extern, con annotazioni complete. Il checker istanzia il contratto per ogni riferimento; JS/PHP riusano lo stesso corpo nativo, non introducono type reflection o specializzazione obbligatoria. Review ancora necessaria.",
     Code: "native identity (T): x (T) -> T = extern {JS expression: \"x\", PHP expression: \"$x\"};",
     Paragraph: "Il corpo nativo è opaco per il compilatore: non viene eseguito durante l'analisi e il tipo dichiarato del risultato è una promessa, non una prova. Il chiamante deve abilitare allowExterns nel manifest host e compilare checked. Non abilitare su sorgenti non fidati.",
     Code: "{\"allowExterns\":true}",
