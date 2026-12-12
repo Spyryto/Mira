@@ -46,10 +46,12 @@ registry private name: name (Text), in: registry (Type Registry) -> Boolean =
   any: (registry ~ privateNames), satisfies: {item (Text) | item == name};
 
 # Same negative, declaration-local slot convention as Type Scope.
+previous opaque slot: slot (Integer) -> Integer = slot - 1;
+
 opaque template slots: remaining (Integer), from: slot (Integer), into: items ([Compiler Type]) -> [Compiler Type] =
   if (remaining <= 0)
   then items
-  else (opaque template slots: (remaining - 1), from: (slot - 1), into: (append: (CtVariable: slot), to: items));
+  else (opaque template slots: (previous opaque slot: remaining), from: (previous opaque slot: slot), into: (append: (CtVariable: slot), to: items));
 
 opaque reservation type: reservation (Opaque Reservation) -> Compiler Type =
   () >> {|
