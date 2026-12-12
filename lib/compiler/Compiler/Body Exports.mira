@@ -11,11 +11,11 @@ Local Body Exports := {unit: Compilation Unit Read, exports: [Body Export]};
 elaborate local body exports: from: public environment: ;
 # Apply already resolved public signatures to a local contribution.
 apply body export signatures: to: path: ;
-import Compiler / Public Signature { Public Signature Read; };
 # Dependencies are already collected; the graph is not traversed here.
 elaborate linked body exports: from: public environment: dependencies: ;
 # Convenience projection for interfaces using primitive types only.
 collect local body exports: from: ;
+import Compiler / Public Signature { Public Signature Read; };
 import Compiler / Compilation Unit { Compilation Unit Read; };
 import Compiler / Module Syntax { Module Syntax Read; };
 import Compiler / Body Symbols { Body Export; };
