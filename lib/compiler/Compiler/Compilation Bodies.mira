@@ -119,7 +119,7 @@ read resolved compilation bodies: unit (Compilation Unit Read), with: options (U
           }
         }, from: (Ok: {bodies: [], sumMaps: initial})}
       }}
-    }})
+    })
   };
 
 read linked compilation bodies: unit (Compilation Unit Read), with: options (Unit Body Options), links: links (Body Links) -> Result (Unit Bodies Read, Parser Diagnostic) =
