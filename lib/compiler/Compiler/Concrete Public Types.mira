@@ -19,9 +19,8 @@ import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
-import Compiler / Compilation Segments { scan compilation segments: ; };
 import Compiler / Body Exports { constructor references: into: ; };
-import Compiler / Declaration Classification { Type Declaration Parts; classify declaration segment: ; };
+import Compiler / Declaration Classification { read implementation headers: ; };
 import Compiler / Contract Classification { Abstract Header; split top: at: ; };
 import Compiler / Type Header { read type header: known names: ; read header words: ; };
 import Compiler / Type Scope { known type names: ; };
@@ -40,36 +39,6 @@ concrete type issue: message (Text), at: origin (Compiler Token) -> Parser Diagn
   {code: "source_error", message: message, locations: [
     {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
   ]};
-
-concrete header: parts (Type Declaration Parts), into: headers ([Abstract Header]) -> Result ([Abstract Header], Parser Diagnostic) =
-  match: (read type header: (parts ~ header), known names: []) {
-    err: {issue | Err: issue},
-    ok: {header | () >> {|
-      arity (Integer) = length of: (header ~ parameters);
-      Ok: (append: {name: header ~ name, arity: arity, origin: parts ~ marker}, to: headers)
-    }}
-  };
-
-concrete body headers: tokens ([Compiler Token]) -> Result ([Abstract Header], Parser Diagnostic) =
-  () >> {|
-    scan = scan compilation segments: tokens;
-    match: (scan ~ issue) {
-      some: {issue | Err: issue},
-      none: {| fold: (scan ~ segments), with: {acc (Result ([Abstract Header], Parser Diagnostic)), segment ([Compiler Token]) |
-        match: acc {
-          err: {issue | acc},
-          ok: {headers | match: (classify declaration segment: segment) {
-            err: {issue | Err: issue},
-            ok: {item | match: item {
-              nominalSegment: {parts | concrete header: parts, into: headers},
-              sumSegment: {parts | concrete header: parts, into: headers},
-              aliasSegment: {parts | acc}, signatureSegment: {item | acc}, ordinarySegment: {item | acc}
-            }}
-          }}
-        }
-      }, from: (Ok: [])}
-    }
-  };
 
 concrete has header: name (Text), in: headers ([Abstract Header]) -> Boolean =
   any: headers, satisfies: {item (Abstract Header) | (item ~ name) == name};
@@ -141,7 +110,7 @@ merge concrete public: snapshot (Public Environment Read), with: options (Concre
   };
 
 read concrete public types: sections (Module Sections Read), body: body ([Compiler Token]), with: options (Concrete Public Options) -> Result (Concrete Public Read, Parser Diagnostic) =
-  match: (concrete body headers: body) {
+  match: (read implementation headers: body) {
     err: {issue | Err: issue},
     ok: {headers | match: (classify concrete interface: sections, headers: headers, fallback: (options ~ environment ~ fallback)) {
       err: {issue | Err: issue},

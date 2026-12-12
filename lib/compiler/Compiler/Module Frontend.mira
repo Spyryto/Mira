@@ -273,7 +273,11 @@ read selected provider: syntax (Module Syntax Read), path: path (Text), service:
         ok: {implemented | () >> {|
           completed = merge public visibility: visibility, with: (registry public context: (implemented ~ registry));
           exports = collect: (contract ~ links ~ typeExports), with: {entry (Type Export) | update: entry, with: {path: path}};
-          public links = update: linked, with: {publicEnvironment: snapshot ~ unit ~ context, typeExports: exports};
+          # Preserve the inherited successful import sites before the
+          # provider's own sites. The snapshot already supplies bindings,
+          # so there is no second catalog selection.
+          imports = fold: (linked ~ imports), with: {acc ([Module Import Site]), site (Module Import Site) | append: site, to: acc}, from: (contract ~ links ~ imports);
+          public links = update: linked, with: {publicEnvironment: snapshot ~ unit ~ context, typeExports: exports, imports: imports};
           finish module frontend: (implemented ~ body), syntax: syntax, linked: public links, with: (update: link options, with: {visibility: completed}), settings: settings
         }}
       }}

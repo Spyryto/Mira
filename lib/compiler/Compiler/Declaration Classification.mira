@@ -11,6 +11,10 @@ Declaration Classification ::
   SignatureSegment ([Compiler Token]) |
   OrdinarySegment ([Compiler Token]);
 classify declaration segment: ;
+# Shared nominal/sum header prepass for concrete interfaces and providers.
+# Aliases do not implement opaque nominal types.
+read implementation headers: ;
+import Compiler / Contract Classification { Abstract Header; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
@@ -19,6 +23,8 @@ implementation
 import Compiler / Contract Classification { Top Split; split top: at: ; };
 import Compiler / Type Expression { Type Read Environment; type token at: in: ; };
 import Data / Outcome { Ok: ; Err: ; };
+import Compiler / Compilation Segments { scan compilation segments: ; };
+import Compiler / Type Header { read type header: known names: ; };
 
 classification issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
   {code: "source_error", message: message, locations: [
@@ -80,3 +86,34 @@ classify declaration segment: tokens ([Compiler Token]) -> Result (Declaration C
       })}
     }
   };
+
+collect implementation header: parts (Type Declaration Parts), into: headers ([Abstract Header]) -> Result ([Abstract Header], Parser Diagnostic) =
+  match: (read type header: (parts ~ header), known names: []) {
+    err: {issue | Err: issue},
+    ok: {header | () >> {|
+      arity (Integer) = length of: (header ~ parameters);
+      Ok: (append: {name: header ~ name, arity: arity, origin: parts ~ marker}, to: headers)
+    }}
+  };
+
+read implementation headers: tokens ([Compiler Token]) -> Result ([Abstract Header], Parser Diagnostic) =
+  () >> {|
+    scan = scan compilation segments: tokens;
+    match: (scan ~ issue) {
+      some: {issue | Err: issue},
+      none: {| fold: (scan ~ segments), with: {acc (Result ([Abstract Header], Parser Diagnostic)), segment ([Compiler Token]) |
+        match: acc {
+          err: {issue | acc},
+          ok: {headers | match: (classify declaration segment: segment) {
+            err: {issue | Err: issue},
+            ok: {item | match: item {
+              nominalSegment: {parts | collect implementation header: parts, into: headers},
+              sumSegment: {parts | collect implementation header: parts, into: headers},
+              aliasSegment: {parts | acc}, signatureSegment: {item | acc}, ordinarySegment: {item | acc}
+            }}
+          }}
+        }
+      }, from: (Ok: [])}
+    }
+  };
+

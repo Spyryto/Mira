@@ -6712,11 +6712,55 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual(linkedProvider.value.parsed.bodies[0].read.value.expression,{tag:'AstName',value:'Math / rate'});
       assert.deepEqual(linkedProvider.value.unit.definitions[0].header.value.result,some({tag:'CtNumber'}));
       assert.deepEqual(linkedProvider.value.links.typeExports,[]);
+      // g6e.3d: inherited provenance is retained in order, even when
+      // the provider receives no catalog for the already bound import.
+      assert.deepEqual(linkedProvider.value.links.imports.slice(0,1),linkedContract.value.links.imports);
+      assert.deepEqual(linkedProvider.value.links.imports.map(site=>[site.requested.alias,site.body]),[['Amount',false],['price',true]]);
+      const inheritedOnly=read(tokensOf(linkedProviderSource),{contract:linkedContract.value,settings:{...providerOptions,types:[]}},'providerFrontend');
+      assert.deepEqual(inheritedOnly,linkedProvider);
+      const inheritedModules=JSON.stringify({Service:linkedContractSource,Contract:'module Contract; interface Count := Number; implementation',Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;'});
+      for(const [invalid,message] of [
+        ['module Provider; implements Service; implementation\nAmount = 1; result = 7;','Imported name conflicts with local declaration Amount'],
+        ['module Provider; implements Service; implementation\nimport Math {rate => Amount;}; result = 7;','Duplicate imported name Amount']
+      ]){
+        const candidate=provider(invalid,linkedContract.value);
+        registryError(candidate,message);
+        for(const target of ['js','php']){
+          const bootstrap=bridge.compile(invalid,target,'{}',false,inheritedModules,true,false);
+          assert.equal(bootstrap.ok,false,invalid);
+          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
+        }
+      }
+      // The contract token, not an annotation in the provider, owns
+      // missing/incorrect nominal implementation header diagnostics.
+      const opaqueSource='module Opaque Service;\ninterface\nSecret;\nBox (T);\npack: :: (Number) -> Box (Number);\nresult (Secret);';
+      const opaqueSnapshot=independent(opaqueSource);
+      assert.equal(opaqueSnapshot.tag,'Ok',JSON.stringify(opaqueSnapshot));
+      for(const [body,message] of [
+        ['Box (T) :: {value: T}; result (Secret) = 7; pack: n = {value: n};','Missing abstract type implementation Secret'],
+        ['Secret := Number; Box (T) :: {value: T}; result = 7; pack: n = {value: n};','Missing abstract type implementation Secret'],
+        ['Secret :: Number; Box :: Number; result = 7; pack: n = n;','Opaque type parameter count mismatch for Box']
+      ]){
+        const invalid='module Provider; implements Opaque Service; implementation '+body;
+        const candidate=provider(invalid,opaqueSnapshot.value);
+        registryError(candidate,message);
+        for(const target of ['js','php']){
+          const bootstrap=bridge.compile(invalid,target,'{}',false,JSON.stringify({'Opaque Service':opaqueSource}),true,false);
+          assert.equal(bootstrap.ok,false,invalid);
+          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
+        }
+      }
+      // The completed representation is visible only to the selected owner.
+      const representationView={opaque:concreteProvider.value.visibility.opaque,observer:some('Client')};
+      assert.deepEqual(read(concreteSecret,representationView,'typeView'),contractSecret);
+      assert.deepEqual(read(contractSecret,{...representationView,observer:some('Provider')},'revealType'),{tag:'Ok',value:concreteSecret});
       const clientSource='module Client; interface result; implementation import Provider {result => answer;}; result = answer;';
       assert.equal(front(clientSource,concreteProvider.value.links.typeExports,concreteProvider.value.links.bodyExports).tag,'Ok');
       assert.equal(provider(implementation.replace('module Provider;','module Other;')).value.code,'unsupported_module_frontend');
       assert.equal(provider(implementation.replace('implements Contract;','implements Other;')).value.code,'unsupported_module_frontend');
-      registryError(provider(implementation.replace('Secret :: {value: Number};','').replace('sample (Secret) =','sample =')),'Missing opaque type implementation Secret');
+      registryError(provider(implementation.replace('Secret :: {value: Number};','').replace('sample (Secret) =','sample =')),'Missing abstract type implementation Secret');
       assert.equal(provider(implementation.replace('result = 7;','')).tag,'Err');
       for(const target of ['js','php']){
         const modules=JSON.stringify({Contract:contractSource,Provider:implementation});

@@ -24,6 +24,8 @@ implementation
 import Compiler / Type Registry { define opaque type: as: owner: in: at: ; finish opaque types: in: ; register private type: in: at: ; registry public context: ; };
 import Compiler / Type Name { Type Name Entry; find declared type: in: ; };
 import Compiler / Type Identity { Type Identity Entry; type declaration identity: in: ; };
+import Compiler / Declaration Classification { read implementation headers: ; };
+import Compiler / Contract Classification { Abstract Header; };
 import Compiler / Compilation Unit { Unit Definition; read compilation unit: with: ; merge public unit: into: ; };
 import Compiler / Public Signature { Public Signature Read; read public signature: ; };
 import Compiler / Body Exports { apply body export signatures: to: path: ; constructor references: into: ; collect body export references: path: unit: ; };
@@ -128,12 +130,39 @@ finish contract implementation: public (Public Environment Read), unit: unit (Co
     }}
   };
 
+# The bootstrap reserves inherited abstract types from implementation
+# headers before parsing implementation annotations or expressions.
+# Keep the diagnostic on the original contract reservation.
+check abstract implementation header: reservation (Opaque Reservation), headers: headers ([Abstract Header]) -> Result (Boolean, Parser Diagnostic) =
+  () >> {|
+    name = reservation ~ localName;
+    origin = reservation ~ origin;
+    found = select: headers, with: {header (Abstract Header) | (header ~ name) == name};
+    if ((length of: found) == 0)
+    then (Err: (contract implementation issue: (join text: ["Missing abstract type implementation ", name], with: ""), at: origin))
+    else (if (any: found, satisfies: {header (Abstract Header) | (header ~ arity) == (reservation ~ arity)})
+      then (Ok: true)
+      else (Err: (contract implementation issue: (join text: ["Opaque type parameter count mismatch for ", name], with: ""), at: origin)))
+  };
+
+check abstract implementation headers: public (Public Environment Read), tokens: tokens ([Compiler Token]) -> Result (Boolean, Parser Diagnostic) =
+  if ((length of: (public ~ reservations)) == 0)
+  then (Ok: true)
+  else (match: (read implementation headers: tokens) {
+    err: {issue | Err: issue},
+    ok: {headers | fold: (public ~ reservations), with: {acc (Result (Boolean, Parser Diagnostic)), reservation (Opaque Reservation) |
+      match: acc {err: {issue | acc}, ok: {valid | check abstract implementation header: reservation, headers: headers}}
+    }, from: (Ok: true)}
+  });
+
 read linked contract implementation: public (Public Environment Read), with: options (Contract Implementation Options), environment: env (Type Read Environment) -> Result (Contract Implementation Read, Parser Diagnostic) =
   () >> {|
     owner = options ~ owner;
     if (any: (public ~ reservations), satisfies: {item (Opaque Reservation) | (item ~ entry ~ owner) != owner})
       then (Err: (contract implementation issue: "Contract representation owner mismatch", at: (env ~ fallback)))
-      else (() >> {|
+      else (match: (check abstract implementation headers: public, tokens: (options ~ tokens)) {
+        err: {issue | Err: issue},
+        ok: {valid | () >> {|
         types = select: (env ~ types), with: {entry (Type Name Entry) | (reserved local type: (entry ~ name), in: (public ~ reservations)) == false};
         overrides = collect: (public ~ reservations), with: {item (Opaque Reservation) | {name: item ~ localName, identity: item ~ entry ~ name}};
         context = update: env, with: {types: types, tokens: options ~ tokens};
@@ -141,6 +170,7 @@ read linked contract implementation: public (Public Environment Read), with: opt
           err: {issue | Err: issue},
           ok: {unit | finish contract implementation: public, unit: (merge public unit: (public ~ unit), into: unit), owner: owner, environment: env}
         }
+        }}
       })
   };
 
