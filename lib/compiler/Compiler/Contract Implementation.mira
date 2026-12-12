@@ -35,7 +35,7 @@ contract implementation issue: message (Text), at: origin (Compiler Token) -> Pa
 reserved local type: name (Text), in: reservations ([Opaque Reservation]) -> Boolean =
   any: reservations, satisfies: {item (Opaque Reservation) | (item ~ localName) == name};
 
-implementation has value: name (Text), in: unit (Compilation Unit Read) -> Boolean =
+contract has local value: name (Text), in: unit (Compilation Unit Read) -> Boolean =
   any: (unit ~ definitions), satisfies: {definition (Unit Definition) |
     match: (definition ~ header) {none: {| false}, some: {header | (header ~ name) == name}}};
 
@@ -43,7 +43,7 @@ complete contract reservation: item (Opaque Reservation), unit: unit (Compilatio
   () >> {|
     name = item ~ localName;
     origin = item ~ origin;
-    if (implementation has value: name, in: unit)
+    if (contract has local value: name, in: unit)
     then (Err: (contract implementation issue: (join text: ["Ambiguous value or type export ", name], with: ""), at: origin))
     else (match: (find declared type: name, in: (unit ~ context ~ types)) {
       none: {| Err: (contract implementation issue: (join text: ["Missing opaque type implementation ", name], with: ""), at: origin)},
