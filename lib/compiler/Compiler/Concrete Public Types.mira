@@ -20,6 +20,7 @@ import Data / Outcome { Result; };
 
 implementation
 import Compiler / Compilation Segments { scan compilation segments: ; };
+import Compiler / Compilation Unit { Unit Definition; };
 import Compiler / Declaration Classification { Type Declaration Parts; classify declaration segment: ; };
 import Compiler / Contract Classification { Abstract Header; split top: at: ; };
 import Compiler / Type Header { read type header: known names: ; read header words: ; };
@@ -31,7 +32,7 @@ import Compiler / Public Type Environment { read classified public environment: 
 import Compiler / Contract Implementation { complete contract reservation: unit: owner: registry: ; contract signature environment: unit: ; };
 import Compiler / Type Identity { type declaration identity: in: ; };
 import Compiler / Type Exports { collect public type exports: from: with: ; };
-import Compiler / Type Visibility { Opaque Representation; };
+import Compiler / Type Visibility { Opaque Representation; require public nominal base: owner: in: at: ; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
@@ -146,17 +147,18 @@ read concrete public types: sections (Module Sections Read), body: body ([Compil
       err: {issue | Err: issue},
       ok: {classified | match: (read classified public environment: {headers: classified ~ headers, signatures: classified ~ signatures}, sections: sections, with: {environment: options ~ environment, identity: {modulePath: (Some: (options ~ path)), overrides: []}, owner: options ~ path, keyPrefix: options ~ keyPrefix, registry: empty type registry}) {
         err: {issue | Err: issue},
-        ok: {snapshot | if ((length of: (snapshot ~ unit ~ definitions)) > 0)
-          then (Err: (concrete type issue: "Public sum constructors require integrated export collection", at: (options ~ environment ~ fallback)))
-          else (match: (merge concrete public: snapshot, with: options) {
+        ok: {snapshot | match: (merge concrete public: snapshot, with: options) {
             err: {issue | Err: issue},
             ok: {env | () >> {|
               known = known type names: (options ~ environment);
               names = select: (known type names: (snapshot ~ unit ~ context)), with: {name | (concrete known: name, in: known) == false};
               references = collect: names, with: {name | {name: name, origin: options ~ environment ~ fallback}};
-              Ok: {snapshot: snapshot, sections: (update: sections, with: {references: classified ~ references, signatures: classified ~ signatures, typeTokens: []}), environment: env, names: references}
+              constructor references = fold: (snapshot ~ unit ~ definitions), with: {acc ([Section Reference]), definition (Unit Definition) |
+                match: (definition ~ header) {none: {| acc}, some: {header | append: {name: header ~ name, origin: definition ~ origin}, to: acc}}
+              }, from: (classified ~ references);
+              Ok: {snapshot: snapshot, sections: (update: sections, with: {references: constructor references, signatures: classified ~ signatures, typeTokens: []}), environment: env, names: references}
             }}
-          })}
+          }}
       }}
     }}
   };
@@ -200,9 +202,15 @@ finish concrete public types: public (Concrete Public Read), unit: unit (Compila
     ok: {registry | () >> {|
       visibility = concrete visibility: registry, prior: (options ~ visibility);
       owner = contract signature environment: (public ~ snapshot), unit: unit;
-      match: (collect public type exports: (public ~ names), from: (public ~ snapshot ~ unit ~ context), with: {path: options ~ path, visibility: visibility}) {
+      checked = fold: (public ~ snapshot ~ unit ~ context ~ types), with: {acc (Result (Boolean, Parser Diagnostic)), entry (Type Name Entry) |
+        match: acc {err: {issue | acc}, ok: {valid | require public nominal base: (entry ~ type), owner: (options ~ path), in: visibility, at: (unit ~ context ~ fallback)}}
+      }, from: (Ok: true);
+      match: checked {
         err: {issue | Err: issue},
-        ok: {exports | Ok: {visibility: visibility, ownerEnvironment: owner, exports: exports}}
+        ok: {valid | match: (collect public type exports: (public ~ names), from: (public ~ snapshot ~ unit ~ context), with: {path: options ~ path, visibility: visibility}) {
+          err: {issue | Err: issue},
+          ok: {exports | Ok: {visibility: visibility, ownerEnvironment: owner, exports: exports}}
+        }}
       }
     }}
   };

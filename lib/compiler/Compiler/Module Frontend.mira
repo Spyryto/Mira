@@ -25,8 +25,9 @@ import Compiler / Module Sections { Module Sections Read; };
 import Compiler / Concrete Public Types { Concrete Public Options; read concrete public types: body: with: ; finish concrete public types: unit: with: ; };
 import Compiler / Module Syntax { ExplicitInterface: ; };
 import Compiler / Module Links { Module Link Options; resolve module links: in: with: ; complete module links: from: with: ; };
-import Compiler / Compilation Unit { read compilation unit: with: ; };
-import Compiler / Body Exports { Local Body Exports; elaborate local body exports: from: public environment: ; };
+import Compiler / Compilation Unit { Unit Definition; read compilation unit: with: ; };
+import Compiler / Type { Compiler Sum Map; };
+import Compiler / Body Exports { Local Body Exports; elaborate local body exports: from: public environment: ; validate local body exports: visibility: ; };
 import Compiler / Compilation Bodies { read resolved compilation bodies: with: symbols: ; };
 import Compiler / Type Expression { type index: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
@@ -46,7 +47,22 @@ frontend body tokens: tokens ([Compiler Token]), from: offset (Integer) -> [Comp
     state ~ tokens
   };
 
+# Public constructors already have a synthesized AST and a sum map.
+# Preserve their order and original anchors; never synthesize them again.
+merge public unit: public (Compilation Unit Read), into: unit (Compilation Unit Read) -> Compilation Unit Read =
+  () >> {|
+    definitions = fold: (unit ~ definitions), with: {acc ([Unit Definition]), definition (Unit Definition) | append: definition, to: acc}, from: (public ~ definitions);
+    maps = fold: (unit ~ sumMaps), with: {acc ([Compiler Sum Map]), entry (Compiler Sum Map) | append: entry, to: acc}, from: (public ~ sumMaps);
+    update: unit, with: {definitions: definitions, sumMaps: maps}
+  };
+
 finish module frontend: local (Local Body Exports), syntax: syntax (Module Syntax Read), linked: linked (Module Link Read), with: options (Module Link Options), settings: settings (Unit Body Options) -> Result (Module Frontend Read, Parser Diagnostic) =
+  match: (validate local body exports: local, visibility: (options ~ visibility)) {
+    err: {issue | Err: issue},
+    ok: {validated | finish validated frontend: validated, syntax: syntax, linked: linked, with: options, settings: settings}
+  };
+
+finish validated frontend: local (Local Body Exports), syntax: syntax (Module Syntax Read), linked: linked (Module Link Read), with: options (Module Link Options), settings: settings (Unit Body Options) -> Result (Module Frontend Read, Parser Diagnostic) =
   match: (complete module links: (local ~ unit), from: linked, with: options) {
     err: {issue | Err: issue},
     ok: {completed | () >> {|
@@ -78,7 +94,9 @@ read concrete frontend: syntax (Module Syntax Read), path: path (Text), sections
               context = update: (public ~ environment), with: {tokens: body};
               match: (read compilation unit: context, with: {identity: {modulePath: (Some: path), overrides: []}, keyPrefix: settings ~ keyPrefix, grammar: None}) {
                 err: {issue | Err: issue},
-                ok: {unit | match: (finish concrete public types: public, unit: unit, with: type options) {
+                ok: {bodyUnit | () >> {|
+                  unit = merge public unit: (public ~ snapshot ~ unit), into: bodyUnit;
+                  match: (finish concrete public types: public, unit: unit, with: type options) {
                   err: {issue | Err: issue},
                   ok: {finished | () >> {|
                     body syntax = update: syntax, with: {form: (ExplicitInterface: {path: path, sections: public ~ sections})};
@@ -91,6 +109,7 @@ read concrete frontend: syntax (Module Syntax Read), path: path (Text), sections
                       }}
                     }
                   }}
+                }
                 }}
               }
             }}

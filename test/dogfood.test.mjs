@@ -6501,6 +6501,36 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         const compiled=bridge.compile(typedSource,target,'{}',false,'{}',true,false);
         assert.equal(compiled.ok,true,compiled.message);
       }
+      // g6e.2b consolidation: public constructor AST and registry maps
+      // come from the public unit, not a second synthesis pass.
+      const sumSource='module Client; interface Choice :: Left (Number) | Right; result (Choice); implementation result = Left: 7;';
+      const sumFrontend=front(sumSource);
+      assert.equal(sumFrontend.tag,'Ok',JSON.stringify(sumFrontend));
+      assert.deepEqual(sumFrontend.value.links.bodyExports.map(e=>e.name).sort(),['Left:','Right','result']);
+      assert.equal(sumFrontend.value.unit.definitions.length,3);
+      assert.equal(sumFrontend.value.parsed.sumMaps.length,1);
+      assert.equal(sumFrontend.value.parsed.bodies.filter(b=>b.definition.body.tag==='UnitSynthesized').length,2);
+      assert.equal(sumFrontend.value.parsed.bodies[2].read.value.expression.value.selector,'Client / Left:');
+      const opaqueSum='module Client; interface Secret; sample (Secret); implementation Secret :: Hidden Left (Number) | Hidden Right; sample = Hidden Left: 7;';
+      const hiddenSum=front(opaqueSum);
+      assert.equal(hiddenSum.tag,'Ok',JSON.stringify(hiddenSum));
+      assert.deepEqual(hiddenSum.value.links.bodyExports.map(e=>e.name),['sample']);
+      for(const [invalid,message] of [
+        ['module Client; interface Secret; Hidden Left:; implementation Secret :: Hidden Left (Number) | Hidden Right;','Cannot export constructor of opaque type Client / Secret'],
+        ['module Client; interface result; implementation Hidden :: Number; result (Hidden) = 7;','Public signature exposes private type Client / Hidden'],
+        ['module Client; interface get:; implementation Hidden :: Number; get: x (Hidden) = x;','Public signature exposes private type Client / Hidden']
+      ])registryError(front(invalid),message);
+      const directAlias='module Client; interface Secret; Public Alias :: Secret; implementation Secret :: Number;';
+      assert.equal(front(directAlias).tag,'Err');
+      for(const target of ['js','php']){
+        for(const valid of [sumSource,opaqueSum]){
+          const compiled=bridge.compile(valid,target,'{}',false,'{}',true,false);
+          assert.equal(compiled.ok,true,compiled.message);
+        }
+        for(const invalid of ['module Client; interface Secret; Hidden Left:; implementation Secret :: Hidden Left (Number) | Hidden Right;',directAlias]){
+          assert.equal(bridge.compile(invalid,target,'{}',false,'{}',true,false).ok,false,invalid);
+        }
+      }
       assert.equal(front('module Client; implements Contract; implementation result = 1;').value.code,'unsupported_module_frontend');
       const modules=JSON.stringify({Contract:'module Contract; interface Count := Number; implementation',Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;'});
       for(const target of ['js','php']){

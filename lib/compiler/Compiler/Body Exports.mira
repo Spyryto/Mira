@@ -11,6 +11,7 @@ Local Body Exports := {unit: Compilation Unit Read, exports: [Body Export]};
 elaborate local body exports: from: public environment: ;
 # Apply already resolved public signatures to a local contribution.
 apply body export signatures: to: path: ;
+validate local body exports: visibility: ;
 # Dependencies are already collected; the graph is not traversed here.
 elaborate linked body exports: from: public environment: dependencies: ;
 # Convenience projection for interfaces using primitive types only.
@@ -21,6 +22,7 @@ import Compiler / Module Syntax { Module Syntax Read; };
 import Compiler / Body Symbols { Body Export; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Visibility { Public Type Context; };
 import Data / Outcome { Result; };
 
 implementation
@@ -33,7 +35,10 @@ import Compiler / Parsed Bodies { Parser Host Names; };
 import Compiler / Module Sections { Section Reference; Module Sections Read; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Public Signature { read public signature: ; };
-import Compiler / Signature Application { apply public signature: to: as public: ; };
+import Compiler / Signature Application { Signature Implementation; Signature Parameter; apply public signature: to: as public: ; };
+import Compiler / Type Visibility { require public type: in: at: ; view compiler type: in: ; opaque root identity: ; };
+import Compiler / Type { Compiler Type; };
+import Data / Outcome { Option; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
 import Compiler / Type Identity { type declaration identity: in: ; };
 import Services / Text { join text: with: ; };
@@ -212,4 +217,51 @@ elaborate linked body exports: unit (Compilation Unit Read), from: syntax (Modul
       namedSource: {path | Err: (unsupported body export catalog: (unit ~ context ~ fallback))},
       inheritedInterface: {declaration | Err: (unsupported body export catalog: (unit ~ context ~ fallback))}
     }}
+  };
+
+# Reference exports can carry implementation annotations even when no
+# separate signature was written in the interface. Check those as well.
+check exported annotation: annotation (Option (Compiler Type)), visibility: visibility (Public Type Context), at: origin (Compiler Token) -> Result (Boolean, Parser Diagnostic) =
+  match: annotation {
+    none: {| Ok: true},
+    some: {type | require public type: type, in: visibility, at: origin}
+  };
+
+check exported constructor: definition (Unit Definition), header: header (Signature Implementation), visibility: visibility (Public Type Context) -> Result (Boolean, Parser Diagnostic) =
+  match: (definition ~ body) {
+    unitTokens: {tokens | Ok: true}, unitExtern: {node | Ok: true},
+    unitSynthesized: {node | match: (header ~ result) {
+      none: {| Ok: true},
+      some: {type | match: (opaque root identity: (view compiler type: type, in: {observer: None, opaque: visibility ~ opaque})) {
+        none: {| Ok: true},
+        some: {name | Err: (body export issue: (join text: ["Cannot export constructor of opaque type ", name], with: ""), at: (definition ~ origin))}
+      }}
+    }}
+  };
+
+check exported header: definition (Unit Definition), header: header (Signature Implementation), visibility: visibility (Public Type Context) -> Result (Boolean, Parser Diagnostic) =
+  match: (check exported constructor: definition, header: header, visibility: visibility) {
+    err: {issue | Err: issue},
+    ok: {valid | match: (fold: (header ~ parameters), with: {acc (Result (Boolean, Parser Diagnostic)), parameter (Signature Parameter) |
+      match: acc {err: {issue | acc}, ok: {checked | check exported annotation: (parameter ~ annotation), visibility: visibility, at: (parameter ~ origin)}}
+    }, from: (Ok: true)) {
+      err: {issue | Err: issue},
+      ok: {checked | check exported annotation: (header ~ result), visibility: visibility, at: (header ~ origin)}
+    }}
+  };
+
+validate local body exports: state (Local Body Exports), visibility: visibility (Public Type Context) -> Result (Local Body Exports, Parser Diagnostic) =
+  () >> {|
+    checked = fold: (state ~ unit ~ definitions), with: {acc (Result (Boolean, Parser Diagnostic)), definition (Unit Definition) |
+      match: acc {
+        err: {issue | acc},
+        ok: {valid | match: (definition ~ header) {
+          none: {| acc},
+          some: {header | if (any: (state ~ exports), satisfies: {entry (Body Export) | (entry ~ name) == (header ~ name)})
+            then (check exported header: definition, header: header, visibility: visibility)
+            else acc}
+        }}
+      }
+    }, from: (Ok: true);
+    match: checked {err: {issue | Err: issue}, ok: {valid | Ok: state}}
   };

@@ -12,6 +12,8 @@ reveal compiler type: in: ;
 # Public validation is independent of the observer's right to reveal.
 Public Type Context := {privateNames: [Text], opaque: [Opaque Representation]};
 require public type: in: at: ;
+opaque root identity: ;
+require public nominal base: owner: in: at: ;
 import Compiler / Type { Compiler Type; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
@@ -230,4 +232,40 @@ require public type: root (Compiler Type), in: context (Public Type Context), at
       none: {| Ok: true},
       some: {issue | Err: issue}
     }
+  };
+
+# Inspect only the projected root, never the representation's children.
+opaque root identity: root (Compiler Type) -> Option (Text) =
+  match: root {
+    ctOpaque: {node | Some: (node ~ name)},
+    ctNumber: {| None}, ctInteger: {| None}, ctText: {| None}, ctBoolean: {| None},
+    ctVariable: {id | None}, ctNamed: {node | None}, ctParametricNamed: {node | None},
+    ctSum: {node | None}, ctSumReference: {node | None}, ctRefined: {node | None},
+    ctTextRefined: {node | None}, ctGrammarRefined: {node | None}, ctStructural: {node | None},
+    ctList: {item | None}, ctListRefined: {node | None}, ctFunction: {node | None},
+    ctClosedRecord: {fields | None}, ctOpenRecord: {node | None}, ctOptionalRecord: {node | None}
+  };
+
+# A direct nominal representation alias to the owner's own forward
+# opaque type can create a cycle; nested fields remain legal.
+check direct nominal base: base (Compiler Type), name: name (Text), owner: owner (Text), in: context (Public Type Context), at: origin (Compiler Token) -> Result (Boolean, Parser Diagnostic) =
+  match: (opaque root identity: base) {
+    none: {| Ok: true},
+    some: {identity | if (any: (context ~ opaque), satisfies: {entry (Opaque Representation) | ((entry ~ name) == identity) AND ((entry ~ owner) == owner)})
+      then (Err: {code: "source_error", message: (join text: ["Direct public representation alias to local opaque type is not supported: ", name], with: ""), locations: [
+        {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+      ]})
+      else (Ok: true)}
+  };
+
+require public nominal base: root (Compiler Type), owner: owner (Text), in: context (Public Type Context), at: origin (Compiler Token) -> Result (Boolean, Parser Diagnostic) =
+  match: root {
+    ctNamed: {node | check direct nominal base: (node ~ base), name: (node ~ name), owner: owner, in: context, at: origin},
+    ctParametricNamed: {node | check direct nominal base: (node ~ base), name: (node ~ name), owner: owner, in: context, at: origin},
+    ctNumber: {| Ok: true}, ctInteger: {| Ok: true}, ctText: {| Ok: true}, ctBoolean: {| Ok: true},
+    ctVariable: {id | Ok: true}, ctOpaque: {node | Ok: true}, ctSum: {node | Ok: true},
+    ctSumReference: {node | Ok: true}, ctRefined: {node | Ok: true}, ctTextRefined: {node | Ok: true},
+    ctGrammarRefined: {node | Ok: true}, ctStructural: {node | Ok: true}, ctList: {item | Ok: true},
+    ctListRefined: {node | Ok: true}, ctFunction: {node | Ok: true}, ctClosedRecord: {fields | Ok: true},
+    ctOpenRecord: {node | Ok: true}, ctOptionalRecord: {node | Ok: true}
   };
