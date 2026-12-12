@@ -113,3 +113,45 @@ even with a browser cache hit; IDE browser assertions took 43 s.
 - No changes to the deployment gate, responsive tests, offline tests,
   Windows package tests or the language runtime. Measure warm and cold runs
   before claiming a further speedup.
+
+## Fourth increment: separate measurements, correctness and distribution
+
+PR #384, revision 688ab3c (2026-12-12): Haxe browser compilation 522 ms;
+Studio assembly 101 s. The documentation generation stage ran Storage,
+JSON and Text measurements and historical compiler builds in each of
+three independent jobs. Full-stack command measurement took 112 s;
+knowledge profiling about 134 s. The differential dogfood suite remains
+mandatory and is not shortened or skipped.
+
+- Ordinary Studio builds always compile current documents, build the real
+  specialized JSON validator and generate size information. Temporal
+  reports are explicitly marked not-measured; no synthetic or stale timings
+  are displayed. Historical results with their recorded run provenance
+  remain in the documents. The offline cache contains the status reports.
+- The separate Soil performance workflow builds with MIRA_MEASURE_DOCS=true,
+  verifies the original measured report assertions and runs the command,
+  Atlas and island benchmarks. It preserves reports, actual revision and
+  rendered measured documentation as an artifact, not as the ordinary
+  preview. Run manually, weekly or for changes to measurement infrastructure.
+  Local opt-in: MIRA_MEASURE_DOCS=true npm run build:studio. Ordinary
+  test runs use the same setting as their build.
+- Core and Studio static tests, including all differential JS/PHP tests,
+  continue on every PR. Full-stack retains all integration tests but no
+  timing workload. The duplicate inexpensive bootstrap builds remain
+  for parallelism; no repeated expensive benchmarks.
+- SDK verification is limited to SDK changes, tags and manual requests;
+  releases are explicitly dispatched on main. The experimental SDK is
+  not deleted. Windows portable is required on main, manual runs and
+  PRs outside the conservative compiler/documentation-only scope.
+  Publication tolerates only an intentionally skipped Windows check.
+- Routine Studio/IDE screenshots are disabled except on manual runs;
+  functional browser assertions are retained. The comparison assets
+  and pinned historical editions remain part of the complete PWA;
+  no unmeasured claim of archive-cache savings. The comparison browser
+  check retains its scope. Graph profiling uses a narrower PR scope
+  and remains available weekly or manually.
+
+The trade-off is that ordinary documentation previews no longer claim new
+performance measurements. Use the measured artifact for fresh results.
+This change does not restructure the large differential dogfood test;
+that is a separate correctness-preserving optimization.

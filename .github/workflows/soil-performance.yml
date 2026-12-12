@@ -1,0 +1,78 @@
+name: Mira Soil performance and measured documentation
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * 1'
+  pull_request:
+    paths:
+      - '.github/workflows/soil-performance.yml'
+      - 'scripts/build-docs.mjs'
+      - 'scripts/benchmark-soil-*.mjs'
+      - 'scripts/benchmark-soil-*.php'
+      - 'scripts/storage-compiler-baselines.mjs'
+      - 'scripts/benchmark-doc-islands.mjs'
+      - 'scripts/benchmark-atlas.mjs'
+      - 'test/soil-storage.test.mjs'
+      - 'test/soil-json-validator.test.mjs'
+      - 'test/soil-text-extern.test.mjs'
+      - 'docs/mira-doc/externs.mira'
+      - 'docs/mira-doc/soil.mira'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    env:
+      MIRA_MEASURE_DOCS: 'true'
+      MIRA_REQUIRE_STORAGE_BASELINES: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: '4.3.7'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite
+      - name: Assemble measured documentation on the actual revision
+        run: npm run build:studio
+      - name: Verify measured reports and JS/PHP parity
+        run: node --test test/soil-storage.test.mjs test/soil-json-validator.test.mjs test/soil-text-extern.test.mjs
+      - name: Measure command construction and dispatch
+        run: node scripts/benchmark-soil-commands.mjs
+      - name: Measure Atlas
+        run: node scripts/benchmark-atlas.mjs
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright-1.56.1-headless-v2
+      - name: Install pinned headless browser
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
+          node scripts/ci-install-browser.mjs
+      - name: Measure Mira Doc island lifecycle
+        run: node scripts/benchmark-doc-islands.mjs
+      - name: Verify measured documentation offline
+        run: node scripts/test-doc-offline.mjs
+      - name: Record actual measured revision
+        if: always()
+        run: mkdir -p dist && git rev-parse HEAD > dist/benchmark-revision.txt
+      - name: Publish measurements and measured documentation as artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mira-soil-performance
+          path: |
+            dist/benchmark-revision.txt
+            dist/studio/docs/
+            dist/soil-commands-benchmark.json
+            dist/atlas-benchmark.json
+          if-no-files-found: warn

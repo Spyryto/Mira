@@ -19,11 +19,15 @@ const workloads=[
 const kinds=['interpreted','specialized'];
 const order=i=>i%2?kinds.slice().reverse():kinds;
 
-export function benchmarkSoilJson(compiler){
+export function buildSoilJsonValidator(compiler){
   const project=loadProject(resolve(root,'examples/soil-json/mira.project.json'));
   const {decoder,validator:generated}=buildProject(compiler,project);
-  const schema=decoder.schema;
   assert.ok(generated,'Expected explicit specialization in the example project');
+  return {decoder,generated};
+}
+export function benchmarkSoilJson(compiler){
+  const {decoder,generated}=buildSoilJsonValidator(compiler);
+  const schema=decoder.schema;
   const native={};new Function('globalThis','TextEncoder',read('runtime/js/typed-data.js'))(native,TextEncoder);
   // Only the benchmark executes generated source this way, in the same realm
   // as the baseline. Deployable generated sources are ordinary modules.

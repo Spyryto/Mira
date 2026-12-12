@@ -1,6 +1,6 @@
 import {benchmarkSoilStorage} from './benchmark-soil-storage.mjs';
 import {storageCompilerBaselines} from './storage-compiler-baselines.mjs';
-import {benchmarkSoilJson} from './benchmark-soil-json.mjs';
+import {benchmarkSoilJson,buildSoilJsonValidator} from './benchmark-soil-json.mjs';
 import {compareSoilText} from './benchmark-soil-text.mjs';
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
@@ -185,10 +185,13 @@ const soilSource=readFileSync(resolve(root,'docs/mira-doc/soil.mira'),'utf8');
 const lessonComparison=JSON.parse(readFileSync(resolve(root,'dist/lesson-storage-comparison.json'),'utf8'));
 const measureLines=[['lesson legacy js',lessonComparison.targets.js.legacyBytes],['lesson soil js',lessonComparison.targets.js.soilBytes],['lesson legacy php',lessonComparison.targets.php.legacyBytes],['lesson soil php',lessonComparison.targets.php.soilBytes]];
 if(measureLines.some(([,n])=>!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error('Invalid Soil source measure');
-const compilerBaselines=storageCompilerBaselines();
-const storageBenchmark=benchmarkSoilStorage(usageContext.MiraStudioCompiler,compilerBaselines);
+const measureDocs=process.env.MIRA_MEASURE_DOCS==='true';
+const unmeasured=version=>({schemaVersion:version,status:'not-measured',reason:'Use the dedicated Mira Soil performance workflow (MIRA_MEASURE_DOCS=true).',revision:process.env.GITHUB_SHA??null});
+const compilerBaselines=measureDocs?storageCompilerBaselines():null;
+const storageBenchmark=measureDocs?benchmarkSoilStorage(usageContext.MiraStudioCompiler,compilerBaselines):unmeasured(2);
+const unavailableRow=width=>[Array.from({length:width},(_,i)=>i===0?'Non misurato':'n.d.')];
 const benchmarkRows=[];
-for(const [target,data] of Object.entries(storageBenchmark.targets)){
+for(const [target,data] of Object.entries(storageBenchmark.targets??{})){
  for(const scenario of storageBenchmark.workload.scenarios){
   const row=data.scenarios?.[scenario.id];
   benchmarkRows.push([target==='js'?'Node / Map':'PHP / filesystem',scenario.label,
@@ -198,7 +201,7 @@ for(const [target,data] of Object.entries(storageBenchmark.targets)){
  }
 }
 const comparisonRows=[],emittedRows=[],representationRows=[],providerRows=[];
-for(const [target,data] of Object.entries(storageBenchmark.targets)){
+for(const [target,data] of Object.entries(storageBenchmark.targets??{})){
  for(const scenario of storageBenchmark.workload.scenarios){
   const row=data.scenarios?.[scenario.id];
   const fmt=k=>row?.[k]?(row[k].medianNs/1000).toFixed(3):'n.d.';
@@ -211,19 +214,22 @@ for(const [target,data] of Object.entries(storageBenchmark.targets)){
   emittedRows.push([target.toUpperCase(),kind==='soil'?'Option / Text Host':kind==='soilScalarExperimental'?'Scalare sperimentale':kind==='soilExtern'?'Option / Text Extern':kind==='soilBeforeFields'?'Prima delle proiezioni':kind==='soilBeforeMatch'?'Prima del match':kind==='soilBeforeBlocks'?'Prima dei blocchi':'Prima degli inoltri',row?String(row.bytes):'n.d.',row?String(row.handlerReferences):'n.d.',row?String(row.fieldGuardSites):'n.d.']);
  }
 }
-const jsonValidation=benchmarkSoilJson(usageContext.MiraStudioCompiler);
+const jsonValidation=measureDocs?benchmarkSoilJson(usageContext.MiraStudioCompiler):(()=>{
+ const {decoder,generated}=buildSoilJsonValidator(usageContext.MiraStudioCompiler);
+ return {generated,report:{...unmeasured(1),schema:decoder.schema,generated:{jsBytes:Buffer.byteLength(generated.js),phpBytes:Buffer.byteLength(generated.php),nodes:generated.nodes}}};
+})();
 const jsonRows=[];
-for(const [target,scenarios] of Object.entries(jsonValidation.report.targets))for(const s of jsonValidation.report.workloads){
+for(const [target,scenarios] of Object.entries(jsonValidation.report.targets??{}))for(const s of jsonValidation.report.workloads){
  const row=scenarios[s.id];
  jsonRows.push([target.toUpperCase(),s.label,(row.interpreted.medianNs/1000).toFixed(3),(row.specialized.medianNs/1000).toFixed(3),(row.interpreted.medianNs/row.specialized.medianNs).toFixed(2)+'x']);
 }
 const jsonCodecRows=[];
-for(const [target,scenarios] of Object.entries(jsonValidation.report.codecComparison.targets))for(const s of jsonValidation.report.codecComparison.workloads){
+for(const [target,scenarios] of Object.entries(jsonValidation.report.codecComparison?.targets??{}))for(const s of jsonValidation.report.codecComparison.workloads){
  const row=scenarios[s.id];
  jsonCodecRows.push([target.toUpperCase(),s.label,(row.interpreted.medianNs/1000).toFixed(3),(row.specialized.medianNs/1000).toFixed(3),(row.interpreted.medianNs/row.specialized.medianNs).toFixed(2)+'x']);
 }
 const jsonSizes=[['JS',String(jsonValidation.report.generated.jsBytes)],['PHP',String(jsonValidation.report.generated.phpBytes)]];
-const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(benchmarkRows)+';\nstorage compiler rows = '+JSON.stringify(comparisonRows)+';\nstorage emitted rows = '+JSON.stringify(emittedRows)+';\nstorage representation rows = '+JSON.stringify(representationRows)+';\nstorage provider rows = '+JSON.stringify(providerRows)+';\njson validation rows = '+JSON.stringify(jsonRows)+';\njson validator sizes = '+JSON.stringify(jsonSizes)+';\njson codec rows = '+JSON.stringify(jsonCodecRows)+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
+const measureSource=measureLines.map(([name,n])=>name+' = '+n+';').join('\n')+'\nstorage benchmark rows = '+JSON.stringify(measureDocs?benchmarkRows:unavailableRow(5))+';\nstorage compiler rows = '+JSON.stringify(measureDocs?comparisonRows:unavailableRow(7))+';\nstorage emitted rows = '+JSON.stringify(measureDocs?emittedRows:unavailableRow(5))+';\nstorage representation rows = '+JSON.stringify(measureDocs?representationRows:unavailableRow(4))+';\nstorage provider rows = '+JSON.stringify(measureDocs?providerRows:unavailableRow(4))+';\njson validation rows = '+JSON.stringify(measureDocs?jsonRows:unavailableRow(5))+';\njson validator sizes = '+JSON.stringify(jsonSizes)+';\njson codec rows = '+JSON.stringify(measureDocs?jsonCodecRows:unavailableRow(5))+';\nstorage compiler status = '+JSON.stringify(storageBenchmark.compilerComparison.status==='measured'?'Revisioni disponibili; confronto eseguito.':'Revisioni Git non disponibili: confronto storico non eseguito.')+';\n';
 const soilModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/soil-measures.mira':measureSource});
 const soilJs=usageContext.MiraStudioCompiler.compile(soilSource,'js',docStaticManifest,false,soilModules,true);
 const soilPhp=usageContext.MiraStudioCompiler.compile(soilSource,'php',docStaticManifest,false,soilModules,true);
@@ -246,23 +252,35 @@ writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 const externDir=resolve(dest,'externs');
 mkdirSync(externDir,{recursive:true});
 const externSource=readFileSync(resolve(root,'docs/mira-doc/externs.mira'),'utf8');
-const textComparison=compareSoilText(usageContext.MiraStudioCompiler,compilerBaselines.textCompiler,compilerBaselines.textRef,compilerBaselines.nativeCompiler,compilerBaselines.nativeRef,compilerBaselines.builtinCompiler,compilerBaselines.builtinRef);
-const compositionRows=['js','php'].map(target=>{
+const textComparison=measureDocs?{...compareSoilText(usageContext.MiraStudioCompiler,compilerBaselines.textCompiler,compilerBaselines.textRef,compilerBaselines.nativeCompiler,compilerBaselines.nativeRef,compilerBaselines.builtinCompiler,compilerBaselines.builtinRef),status:'measured'}:unmeasured(2);
+const chartDefinitions=[[{"label":"JS host","target":"js","kind":"legacy","metric":"bytes"},{"label":"JS extern","target":"js","kind":"extern","metric":"bytes"},{"label":"JS nativo","target":"js","kind":"native","metric":"bytes"},{"label":"PHP host","target":"php","kind":"legacy","metric":"bytes"},{"label":"PHP extern","target":"php","kind":"extern","metric":"bytes"},{"label":"PHP nativo","target":"php","kind":"native","metric":"bytes"}],[{"label":"Host","target":"js","kind":"legacy","metric":"ns"},{"label":"Extern","target":"js","kind":"extern","metric":"ns"},{"label":"Nativo","target":"js","kind":"native","metric":"ns"}],[{"label":"Host","target":"php","kind":"legacy","metric":"ns"},{"label":"Extern","target":"php","kind":"extern","metric":"ns"},{"label":"Nativo","target":"php","kind":"native","metric":"ns"}],[{"label":"Host","target":"js","kind":"legacy","metric":"throughput"},{"label":"Extern","target":"js","kind":"extern","metric":"throughput"},{"label":"Nativo","target":"js","kind":"native","metric":"throughput"}],[{"label":"Host","target":"php","kind":"legacy","metric":"throughput"},{"label":"Extern","target":"php","kind":"extern","metric":"throughput"},{"label":"Nativo","target":"php","kind":"native","metric":"throughput"}],[{"label":"Host","target":"js","kind":"legacy","metric":"relative"},{"label":"Extern","target":"js","kind":"extern","metric":"relative"},{"label":"Nativo","target":"js","kind":"native","metric":"relative"}],[{"label":"Host","target":"php","kind":"legacy","metric":"relative"},{"label":"Extern","target":"php","kind":"extern","metric":"relative"},{"label":"Nativo","target":"php","kind":"native","metric":"relative"}],[{"label":"JS host","target":"js","kind":"legacy","metric":"total bytes"},{"label":"JS extern","target":"js","kind":"extern","metric":"total bytes"},{"label":"JS nativo","target":"js","kind":"native","metric":"total bytes"},{"label":"PHP host","target":"php","kind":"legacy","metric":"total bytes"},{"label":"PHP extern","target":"php","kind":"extern","metric":"total bytes"},{"label":"PHP nativo","target":"php","kind":"native","metric":"total bytes"}]];
+const chartWords=['one','two','three','four','five','six','seven','eight'];
+const textChartSource=chartDefinitions.map((entries,i)=>{
+ const points=measureDocs?entries.map(e=>{
+   const row=textComparison.targets[e.target][e.kind];
+   const value=e.metric==='total bytes'?row.totalBytes:e.metric==='bytes'?row.bytes:e.metric==='ns'?row.medianNs:e.metric==='throughput'?row.callsPerSecond:Math.round(row.relativeToNative*100);
+   return {label:e.label,value};
+ }):[];
+ return 'text chart '+chartWords[i]+' points ([Doc Chart Point]) = '+JSON.stringify(points)+';';
+}).join('\n')+'\n';
+
+const compositionRows=measureDocs?['js','php'].map(target=>{
   const rows=textComparison.targets[target],before=rows.externBeforeComposition,after=rows.extern;
   return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.compositionWrappers.length):'n.d.',after.compositionWrappers?String(after.compositionWrappers.length):'n.d.'];
-});
-const nativeInlineRows=['js','php'].map(target=>{
+}):unavailableRow(7);
+const nativeInlineRows=measureDocs?['js','php'].map(target=>{
  const rows=textComparison.targets[target],before=rows.externBeforeNative,after=rows.extern;
  return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.rawBytesWrapper):'n.d.',after.rawBytesWrapper===undefined?'n.d.':String(after.rawBytesWrapper)];
-});
-const builtinRows=['js','php'].map(target=>{
+}):unavailableRow(7);
+const builtinRows=measureDocs?['js','php'].map(target=>{
  const rows=textComparison.targets[target],before=rows.externBeforeBuiltins,after=rows.extern;
  return [target.toUpperCase(),before?String(before.bytes):'n.d.',String(after.bytes),before?(before.medianNs/1000).toFixed(3):'n.d.',(after.medianNs/1000).toFixed(3),before?String(before.builtinWrappers.length):'n.d.',after.builtinWrappers?String(after.builtinWrappers.length):'n.d.'];
-});
-const textMeasureSource=['js','php'].flatMap(target=>['legacy','extern','native'].flatMap(kind=>{
+}):unavailableRow(7);
+const textScalarSource=measureDocs?['js','php'].flatMap(target=>['legacy','extern','native'].flatMap(kind=>{
   const row=textComparison.targets[target][kind];
   return [['text '+target+' '+kind+' bytes',row.bytes],['text '+target+' '+kind+' total bytes',row.totalBytes],['text '+target+' '+kind+' ns',row.medianNs],['text '+target+' '+kind+' throughput',row.callsPerSecond],['text '+target+' '+kind+' relative',Math.round(row.relativeToNative*100)]];
-})).map(([name,value])=>name+' = '+value+';').join('\n')+'\ntext composition rows = '+JSON.stringify(compositionRows)+';\ntext native inline rows = '+JSON.stringify(nativeInlineRows)+';\ntext builtin rows = '+JSON.stringify(builtinRows)+';\n';
+})).map(([name,value])=>name+' = '+value+';').join('\n')+'\n':'';
+const textMeasureSource='text measurements available = '+measureDocs+';\n'+textChartSource+textScalarSource+'text composition rows = '+JSON.stringify(compositionRows)+';\ntext native inline rows = '+JSON.stringify(nativeInlineRows)+';\ntext builtin rows = '+JSON.stringify(builtinRows)+';\n';
 const externModules=JSON.stringify({...JSON.parse(staticModules),'docs/mira-doc/extern-text-measures.mira':textMeasureSource});
 writeFileSync(resolve(externDir,'extern-text-measures.mira'),textMeasureSource);
 writeFileSync(resolve(externDir,'text-comparison.json'),JSON.stringify(textComparison,null,2)+'\n');
@@ -272,7 +290,7 @@ for(const target of ['js','php']){
  if(target==='js'){
   const report=runInNewContext(compiled.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
   if(typeof report.html!=='string'||report.errors.length||report.islands.length)throw Error('Invalid extern document');
-  writeFileSync(resolve(externDir,'index.html'),html('Mira · Native extern','<p class="eyebrow">MIRA / DOCUMENTAZIONE / COMPILATORE</p><h1>Native extern</h1><h2>Interoperabilità statica</h2>'+report.html+'<p>'+link('externs.mira','Sorgente Mira Doc')+' · '+link('text-comparison.json','Confronto Text: dati misurati')+' · '+link('extern-text-measures.mira','Misure in Mira')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+  writeFileSync(resolve(externDir,'index.html'),html('Mira · Native extern','<p class="eyebrow">MIRA / DOCUMENTAZIONE / COMPILATORE</p><h1>Native extern</h1><h2>Interoperabilità statica</h2>'+report.html+'<p>'+link('externs.mira','Sorgente Mira Doc')+' · '+link('text-comparison.json','Confronto Text: stato e dati della misurazione')+' · '+link('extern-text-measures.mira','Misure in Mira')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
  }
 }
 writeFileSync(resolve(externDir,'externs.mira'),externSource);

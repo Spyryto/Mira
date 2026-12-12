@@ -27,9 +27,17 @@ export function classify(paths,event='pull_request'){
 export function needsKnowledgeProfiling(paths,event='pull_request'){
   if(event!=='pull_request'||!Array.isArray(paths)||!paths.length)return true;
   return !paths.every(p=>p.startsWith('src/')||p==='build.hxml'||p==='build-php.hxml'||
-    p.startsWith('studio/')||p==='scripts/benchmark.mjs');
+    p.startsWith('studio/')||p.startsWith('lib/compiler/')||p.startsWith('examples/compiler-')||
+    p==='test/dogfood.test.mjs'||(p.startsWith('docs/')&&!p.startsWith('docs/knowledge/'))||p==='scripts/benchmark.mjs');
 }
 
+// A Windows package is a distribution check, not a compiler semantic test.
+// Unknown paths and shared/native changes retain the package verification.
+export function needsWindowsPackage(paths,event='pull_request'){
+  if(event!=='pull_request'||!Array.isArray(paths)||!paths.length)return true;
+  return !paths.every(p=>p.startsWith('lib/compiler/')||p.startsWith('examples/compiler-')||
+    p==='test/dogfood.test.mjs'||p.startsWith('docs/')||p.startsWith('src/')||p==='build.hxml'||p==='build-php.hxml');
+}
 export function changedPaths(){
   // Actions checks out the synthetic PR merge, with base as its first parent.
   // --no-renames includes both old and new names, including deleted inputs.
@@ -43,7 +51,7 @@ export function changedPaths(){
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const event=process.env.GITHUB_EVENT_NAME;
   const paths=event==='pull_request'?changedPaths():null;
-  const result={...classify(paths,event),knowledge:needsKnowledgeProfiling(paths,event)};
+  const result={...classify(paths,event),knowledge:needsKnowledgeProfiling(paths,event),windows:needsWindowsPackage(paths,event)};
   console.log(JSON.stringify({event,paths,...result},null,2));
   if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,
     Object.entries(result).map(([k,v])=>k+'='+v+'\n').join(''));

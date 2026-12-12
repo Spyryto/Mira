@@ -15,6 +15,8 @@ test('trusted Text extern project and published comparison',()=>{
   assert.ok(!d.js.includes('__miraHost')&&!d.php.includes('__miraHost'));
   const report=JSON.parse(read('dist/studio/docs/externs/text-comparison.json'));
   assert.equal(report.schemaVersion,2);
+  if(process.env.MIRA_MEASURE_DOCS==='true'){
+  assert.equal(report.status,'measured');
   assert.equal(report.samples,7);
   assert.equal(report.iterations,10000);
   for(const target of ['js','php'])for(const kind of ['legacy','extern','native']){
@@ -62,8 +64,15 @@ test('trusted Text extern project and published comparison',()=>{
     assert.ok(measures.includes('text '+target+' '+kind+' relative = '+Math.round(row.relativeToNative*100)+';'));
   }
   assert.ok(report.legacyAdapterBytes.js>0&&report.legacyAdapterBytes.php>0);
+  }else{
+    assert.equal(report.status,'not-measured');
+    assert.equal(report.targets,undefined);
+    assert.match(read('dist/studio/docs/externs/extern-text-measures.mira'),/text measurements available = false;/);
+    assert.doesNotMatch(read('dist/studio/docs/externs/extern-text-measures.mira'),/text js legacy ns = /);
+  }
   const html=read('dist/studio/docs/externs/index.html');
   assert.match(html,/Misure della build/);assert.match(html,/Costo relativo al riferimento nativo/);
+  if(process.env.MIRA_MEASURE_DOCS!=='true')assert.match(html,/Non misurato in questa build/);
   assert.match(html,/28,6%/);
   assert.ok(read('dist/studio/sw.js').includes('./docs/externs/text-comparison.json'));
   assert.ok(read('dist/studio/sw.js').includes('./docs/externs/extern-text-measures.mira'));

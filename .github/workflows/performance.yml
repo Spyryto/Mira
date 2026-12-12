@@ -3,11 +3,11 @@ on:
   pull_request:
     paths:
       - 'src/**'
-      - 'lib/**'
+      - 'lib/graph/**'
       - 'runtime/**'
-      - 'examples/**'
+      - 'examples/knowledge*/**'
       - 'docs/knowledge/**'
-      - 'test/fixtures/**'
+      - 'test/fixtures/knowledge*/**'
       - 'build*.hxml'
       - 'package.json'
       - 'scripts/build.mjs'
@@ -20,11 +20,11 @@ on:
     branches: [main]
     paths:
       - 'src/**'
-      - 'lib/**'
+      - 'lib/graph/**'
       - 'runtime/**'
-      - 'examples/**'
+      - 'examples/knowledge*/**'
       - 'docs/knowledge/**'
-      - 'test/fixtures/**'
+      - 'test/fixtures/knowledge*/**'
       - 'build*.hxml'
       - 'package.json'
       - 'scripts/build.mjs'

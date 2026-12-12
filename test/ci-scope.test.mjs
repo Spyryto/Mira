@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classify,needsKnowledgeProfiling} from '../scripts/ci-scope.mjs';
+import {classify,needsKnowledgeProfiling,needsWindowsPackage} from '../scripts/ci-scope.mjs';
 const full={sdk:true,ui_comparison:true,screenshots:true};
 
 test('IDE-only change does not rebuild SDK or measure independent comparison',()=>{
@@ -30,4 +30,14 @@ test('graph profiling stays full for graph inputs, mixed or unknown paths and no
  assert.equal(needsKnowledgeProfiling(['src/mira/Main.hx']),false);
  assert.equal(needsKnowledgeProfiling(['src/mira/Main.hx','scripts/benchmark.mjs']),false);
  for(const event of ['push','schedule','workflow_dispatch'])assert.equal(needsKnowledgeProfiling(['src/mira/Main.hx'],event),true);
+});
+
+test('additive self-hosting changes avoid graph and Windows distribution work',()=>{
+ const paths=['lib/compiler/Compiler/Block Body.mira','examples/compiler-module-path/App.mira','docs/self-hosting.md','test/dogfood.test.mjs'];
+ assert.equal(needsKnowledgeProfiling(paths),false);
+ assert.equal(needsWindowsPackage(paths),false);
+ for(const extra of ['desktop/windows/launcher.mjs','scripts/package-studio-windows.ps1','runtime/php/TypedData.php','lib/collections/Data/Lists.mira','unknown'])assert.equal(needsWindowsPackage([...paths,extra]),true);
+ assert.equal(needsKnowledgeProfiling([...paths,'lib/graph/graph.mira']),true);
+ assert.equal(needsWindowsPackage(null),true);
+ assert.equal(needsWindowsPackage(paths,'push'),true);
 });
