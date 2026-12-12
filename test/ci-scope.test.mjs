@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classify,needsKnowledgeProfiling,needsWindowsPackage} from '../scripts/ci-scope.mjs';
+import {validateMeasurementIdentity} from '../scripts/doc-measurements.mjs';
 const full={sdk:true,ui_comparison:true,screenshots:true};
 
 test('IDE-only change does not rebuild SDK or measure independent comparison',()=>{
@@ -40,4 +41,20 @@ test('additive self-hosting changes avoid graph and Windows distribution work',(
  assert.equal(needsKnowledgeProfiling([...paths,'lib/graph/graph.mira']),true);
  assert.equal(needsWindowsPackage(null),true);
  assert.equal(needsWindowsPackage(paths,'push'),true);
+});
+
+test('PR #384 collection and frontend sources are not graph benchmark inputs',()=>{
+ const paths=['src/mira/syntax/DefinitionParser.hx','lib/compiler/Compiler/Match Expression.mira','lib/collections/Data/Lists.mira','examples/soil-lists/App.mira','test/extern.test.mjs','test/native-api-reference.test.mjs','docs/mira-doc/soil.mira'];
+ assert.equal(needsKnowledgeProfiling(paths),false);
+ assert.equal(needsKnowledgeProfiling([...paths,'test/fixtures/graph-membership-fold.mira']),true);
+});
+
+test('measured documentation rejects missing, stale or mismatched evidence',()=>{
+ const identity={revision:'actual',inputsSha256:'input',compilerSha256:'compiler'};
+ const report={status:'measured',revision:'actual'};
+ const bundle={schemaVersion:1,...identity,storage:report,json:report,text:report};
+ assert.equal(validateMeasurementIdentity(bundle,identity),bundle);
+ for(const key of Object.keys(identity))assert.throws(()=>validateMeasurementIdentity({...bundle,[key]:'old'},identity),/Stale documentation measurements/);
+ assert.throws(()=>validateMeasurementIdentity({...bundle,json:{status:'not-measured'}},identity),/Missing measured/);
+ assert.throws(()=>validateMeasurementIdentity({...bundle,text:{...report,revision:'old'}},identity),/Report revision mismatch/);
 });

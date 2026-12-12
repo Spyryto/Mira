@@ -15,8 +15,9 @@ on:
       - 'test/soil-storage.test.mjs'
       - 'test/soil-json-validator.test.mjs'
       - 'test/soil-text-extern.test.mjs'
-      - 'docs/mira-doc/externs.mira'
-      - 'docs/mira-doc/soil.mira'
+      - 'scripts/measure-docs.mjs'
+      - 'scripts/doc-measurements.mjs'
+      - 'scripts/soil-json-validator-project.mjs'
 permissions:
   contents: read
 concurrency:
@@ -42,7 +43,9 @@ jobs:
         with:
           php-version: '8.3'
           extensions: pdo_sqlite
-      - name: Assemble measured documentation on the actual revision
+      - name: Produce measured evidence on the actual revision
+        run: npm run docs:measure
+      - name: Render documentation from verified measurement data
         run: npm run build:studio
       - name: Verify measured reports and JS/PHP parity
         run: node --test test/soil-storage.test.mjs test/soil-json-validator.test.mjs test/soil-text-extern.test.mjs
@@ -72,6 +75,7 @@ jobs:
           name: mira-soil-performance
           path: |
             dist/benchmark-revision.txt
+            dist/doc-measurements.json
             dist/studio/docs/
             dist/soil-commands-benchmark.json
             dist/atlas-benchmark.json

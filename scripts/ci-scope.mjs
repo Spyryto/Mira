@@ -28,7 +28,9 @@ export function needsKnowledgeProfiling(paths,event='pull_request'){
   if(event!=='pull_request'||!Array.isArray(paths)||!paths.length)return true;
   return !paths.every(p=>p.startsWith('src/')||p==='build.hxml'||p==='build-php.hxml'||
     p.startsWith('studio/')||p.startsWith('lib/compiler/')||p.startsWith('examples/compiler-')||
-    p==='test/dogfood.test.mjs'||(p.startsWith('docs/')&&!p.startsWith('docs/knowledge/'))||p==='scripts/benchmark.mjs');
+    p.startsWith('lib/collections/')||p.startsWith('examples/soil-lists/')||
+    p.startsWith('test/')&&!p.startsWith('test/fixtures/')||
+    (p.startsWith('docs/')&&!p.startsWith('docs/knowledge/'))||p==='scripts/benchmark.mjs');
 }
 
 // A Windows package is a distribution check, not a compiler semantic test.

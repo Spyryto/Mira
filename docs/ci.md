@@ -128,13 +128,18 @@ mandatory and is not shortened or skipped.
   reports are explicitly marked not-measured; no synthetic or stale timings
   are displayed. Historical results with their recorded run provenance
   remain in the documents. The offline cache contains the status reports.
-- The separate Soil performance workflow builds with MIRA_MEASURE_DOCS=true,
-  verifies the original measured report assertions and runs the command,
+- The separate Soil performance workflow runs npm run docs:measure to
+  generate dist/doc-measurements.json, then builds with MIRA_MEASURE_DOCS=true.
+  Rendering consumes data only: it never invokes a timing workload. Evidence
+  must match the Git revision, source-input fingerprint and compiler hash.
+  It verifies the original measured report assertions and runs the command,
   Atlas and island benchmarks. It preserves reports, actual revision and
   rendered measured documentation as an artifact, not as the ordinary
   preview. Run manually, weekly or for changes to measurement infrastructure.
-  Local opt-in: MIRA_MEASURE_DOCS=true npm run build:studio. Ordinary
-  test runs use the same setting as their build.
+  Local opt-in: npm run docs:measure, then MIRA_MEASURE_DOCS=true npm run
+  build:studio (set the environment variable in your shell). Ordinary test
+  runs use the same setting as their build. The generated validator is
+  always built from current sources and checked against measured metadata.
 - Core and Studio static tests, including all differential JS/PHP tests,
   continue on every PR. Full-stack retains all integration tests but no
   timing workload. The duplicate inexpensive bootstrap builds remain

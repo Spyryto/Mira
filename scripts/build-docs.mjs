@@ -1,7 +1,6 @@
-import {benchmarkSoilStorage} from './benchmark-soil-storage.mjs';
-import {storageCompilerBaselines} from './storage-compiler-baselines.mjs';
-import {benchmarkSoilJson,buildSoilJsonValidator} from './benchmark-soil-json.mjs';
-import {compareSoilText} from './benchmark-soil-text.mjs';
+import {buildSoilJsonValidator} from './soil-json-validator-project.mjs';
+import {readDocMeasurements} from './doc-measurements.mjs';
+import assert from 'node:assert/strict';
 import {buildKnowledgeGraph} from './build-knowledge-graph.mjs';
 import {renderSemanticCode} from './render-semantic-code.mjs';
 import {createDocStaticEnvironment,validateDocIslands} from './doc-static-host.mjs';
@@ -187,8 +186,8 @@ const measureLines=[['lesson legacy js',lessonComparison.targets.js.legacyBytes]
 if(measureLines.some(([,n])=>!Number.isSafeInteger(n)||n<0||n>1000000000))throw Error('Invalid Soil source measure');
 const measureDocs=process.env.MIRA_MEASURE_DOCS==='true';
 const unmeasured=version=>({schemaVersion:version,status:'not-measured',reason:'Use the dedicated Mira Soil performance workflow (MIRA_MEASURE_DOCS=true).',revision:process.env.GITHUB_SHA??null});
-const compilerBaselines=measureDocs?storageCompilerBaselines():null;
-const storageBenchmark=measureDocs?benchmarkSoilStorage(usageContext.MiraStudioCompiler,compilerBaselines):unmeasured(2);
+const measurements=measureDocs?readDocMeasurements():null;
+const storageBenchmark=measurements?.storage??unmeasured(2);
 const unavailableRow=width=>[Array.from({length:width},(_,i)=>i===0?'Non misurato':'n.d.')];
 const benchmarkRows=[];
 for(const [target,data] of Object.entries(storageBenchmark.targets??{})){
@@ -214,10 +213,11 @@ for(const [target,data] of Object.entries(storageBenchmark.targets??{})){
   emittedRows.push([target.toUpperCase(),kind==='soil'?'Option / Text Host':kind==='soilScalarExperimental'?'Scalare sperimentale':kind==='soilExtern'?'Option / Text Extern':kind==='soilBeforeFields'?'Prima delle proiezioni':kind==='soilBeforeMatch'?'Prima del match':kind==='soilBeforeBlocks'?'Prima dei blocchi':'Prima degli inoltri',row?String(row.bytes):'n.d.',row?String(row.handlerReferences):'n.d.',row?String(row.fieldGuardSites):'n.d.']);
  }
 }
-const jsonValidation=measureDocs?benchmarkSoilJson(usageContext.MiraStudioCompiler):(()=>{
- const {decoder,generated}=buildSoilJsonValidator(usageContext.MiraStudioCompiler);
- return {generated,report:{...unmeasured(1),schema:decoder.schema,generated:{jsBytes:Buffer.byteLength(generated.js),phpBytes:Buffer.byteLength(generated.php),nodes:generated.nodes}}};
-})();
+const {decoder,generated}=buildSoilJsonValidator(usageContext.MiraStudioCompiler);
+const generatedMetrics={jsBytes:Buffer.byteLength(generated.js),phpBytes:Buffer.byteLength(generated.php),nodes:generated.nodes};
+const jsonValidation={generated,report:measurements?.json??{...unmeasured(1),schema:decoder.schema,generated:generatedMetrics}};
+assert.deepEqual(JSON.parse(JSON.stringify(jsonValidation.report.schema)),JSON.parse(JSON.stringify(decoder.schema)));
+assert.deepEqual(JSON.parse(JSON.stringify(jsonValidation.report.generated)),JSON.parse(JSON.stringify(generatedMetrics)));
 const jsonRows=[];
 for(const [target,scenarios] of Object.entries(jsonValidation.report.targets??{}))for(const s of jsonValidation.report.workloads){
  const row=scenarios[s.id];
@@ -252,7 +252,7 @@ writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 const externDir=resolve(dest,'externs');
 mkdirSync(externDir,{recursive:true});
 const externSource=readFileSync(resolve(root,'docs/mira-doc/externs.mira'),'utf8');
-const textComparison=measureDocs?{...compareSoilText(usageContext.MiraStudioCompiler,compilerBaselines.textCompiler,compilerBaselines.textRef,compilerBaselines.nativeCompiler,compilerBaselines.nativeRef,compilerBaselines.builtinCompiler,compilerBaselines.builtinRef),status:'measured'}:unmeasured(2);
+const textComparison=measurements?.text??unmeasured(2);
 const chartDefinitions=[[{"label":"JS host","target":"js","kind":"legacy","metric":"bytes"},{"label":"JS extern","target":"js","kind":"extern","metric":"bytes"},{"label":"JS nativo","target":"js","kind":"native","metric":"bytes"},{"label":"PHP host","target":"php","kind":"legacy","metric":"bytes"},{"label":"PHP extern","target":"php","kind":"extern","metric":"bytes"},{"label":"PHP nativo","target":"php","kind":"native","metric":"bytes"}],[{"label":"Host","target":"js","kind":"legacy","metric":"ns"},{"label":"Extern","target":"js","kind":"extern","metric":"ns"},{"label":"Nativo","target":"js","kind":"native","metric":"ns"}],[{"label":"Host","target":"php","kind":"legacy","metric":"ns"},{"label":"Extern","target":"php","kind":"extern","metric":"ns"},{"label":"Nativo","target":"php","kind":"native","metric":"ns"}],[{"label":"Host","target":"js","kind":"legacy","metric":"throughput"},{"label":"Extern","target":"js","kind":"extern","metric":"throughput"},{"label":"Nativo","target":"js","kind":"native","metric":"throughput"}],[{"label":"Host","target":"php","kind":"legacy","metric":"throughput"},{"label":"Extern","target":"php","kind":"extern","metric":"throughput"},{"label":"Nativo","target":"php","kind":"native","metric":"throughput"}],[{"label":"Host","target":"js","kind":"legacy","metric":"relative"},{"label":"Extern","target":"js","kind":"extern","metric":"relative"},{"label":"Nativo","target":"js","kind":"native","metric":"relative"}],[{"label":"Host","target":"php","kind":"legacy","metric":"relative"},{"label":"Extern","target":"php","kind":"extern","metric":"relative"},{"label":"Nativo","target":"php","kind":"native","metric":"relative"}],[{"label":"JS host","target":"js","kind":"legacy","metric":"total bytes"},{"label":"JS extern","target":"js","kind":"extern","metric":"total bytes"},{"label":"JS nativo","target":"js","kind":"native","metric":"total bytes"},{"label":"PHP host","target":"php","kind":"legacy","metric":"total bytes"},{"label":"PHP extern","target":"php","kind":"extern","metric":"total bytes"},{"label":"PHP nativo","target":"php","kind":"native","metric":"total bytes"}]];
 const chartWords=['one','two','three','four','five','six','seven','eight'];
 const textChartSource=chartDefinitions.map((entries,i)=>{

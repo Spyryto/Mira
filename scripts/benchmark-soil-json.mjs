@@ -5,7 +5,7 @@ import {tmpdir,arch,platform,cpus} from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
-import {loadProject,buildProject} from './project.mjs';
+import {buildSoilJsonValidator} from './soil-json-validator-project.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const warmups=2,samples=7;
@@ -19,12 +19,6 @@ const workloads=[
 const kinds=['interpreted','specialized'];
 const order=i=>i%2?kinds.slice().reverse():kinds;
 
-export function buildSoilJsonValidator(compiler){
-  const project=loadProject(resolve(root,'examples/soil-json/mira.project.json'));
-  const {decoder,validator:generated}=buildProject(compiler,project);
-  assert.ok(generated,'Expected explicit specialization in the example project');
-  return {decoder,generated};
-}
 export function benchmarkSoilJson(compiler){
   const {decoder,generated}=buildSoilJsonValidator(compiler);
   const schema=decoder.schema;
