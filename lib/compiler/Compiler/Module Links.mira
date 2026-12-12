@@ -147,8 +147,8 @@ complete module links: unit (Compilation Unit Read), from: state (Module Link Re
     }, from: (Ok: state))
     else (match: (fold: (unit ~ definitions), with: {acc (Result (Module Link Read, Parser Diagnostic)), definition (Unit Definition) |
       match: acc {err: {issue | acc}, ok: {current | complete one module definition: definition, state: current, with: options}}
-    }, from: (Ok: state)) {
+    }, from: (Ok: (update: state, with: {environment: unit ~ context}))) {
       err: {issue | Err: issue},
-      ok: {completed | Ok: (update: completed, with: {environment: unit ~ context})}
+      ok: {completed | Ok: completed}
     })
   };

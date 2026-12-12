@@ -1,0 +1,208 @@
+module Compiler / Concrete Public Types;
+
+interface
+# Concrete interface classification uses implementation headers, not body
+# inference. Reuse contract reservation and public type reading.
+Concrete Public Options := {path: Text, environment: Type Read Environment, fullEnvironment: Type Read Environment, visibility: Public Type Context, keyPrefix: Text};
+Concrete Public Read := {snapshot: Public Environment Read, sections: Module Sections Read, environment: Type Read Environment, names: [Section Reference]};
+Concrete Public Finish := {visibility: Public Type Context, ownerEnvironment: Type Read Environment, exports: [Type Export]};
+read concrete public types: body: with: ;
+finish concrete public types: unit: with: ;
+import Compiler / Module Sections { Module Sections Read; Section Reference; };
+import Compiler / Public Type Environment { Public Environment Read; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Visibility { Public Type Context; };
+import Compiler / Type Exports { Type Export; };
+import Compiler / Compilation Unit { Compilation Unit Read; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Compilation Segments { scan compilation segments: ; };
+import Compiler / Declaration Classification { Type Declaration Parts; classify declaration segment: ; };
+import Compiler / Contract Classification { Abstract Header; split top: at: ; };
+import Compiler / Type Header { read type header: known names: ; read header words: ; };
+import Compiler / Type Scope { known type names: ; };
+import Compiler / Type Expression { type token at: in: ; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Type Registry { Type Registry; Opaque Reservation; empty type registry; finish opaque types: in: ; register private type: in: at: ; registry public context: ; };
+import Compiler / Public Type Environment { read classified public environment: sections: with: ; };
+import Compiler / Contract Implementation { complete contract reservation: unit: owner: registry: ; contract signature environment: unit: ; };
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Compiler / Type Exports { collect public type exports: from: with: ; };
+import Compiler / Type Visibility { Opaque Representation; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+concrete type issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+concrete header: parts (Type Declaration Parts), into: headers ([Abstract Header]) -> Result ([Abstract Header], Parser Diagnostic) =
+  match: (read type header: (parts ~ header), known names: []) {
+    err: {issue | Err: issue},
+    ok: {header | () >> {|
+      arity (Integer) = length of: (header ~ parameters);
+      Ok: (append: {name: header ~ name, arity: arity, origin: parts ~ marker}, to: headers)
+    }}
+  };
+
+concrete body headers: tokens ([Compiler Token]) -> Result ([Abstract Header], Parser Diagnostic) =
+  () >> {|
+    scan = scan compilation segments: tokens;
+    match: (scan ~ issue) {
+      some: {issue | Err: issue},
+      none: {| fold: (scan ~ segments), with: {acc (Result ([Abstract Header], Parser Diagnostic)), segment ([Compiler Token]) |
+        match: acc {
+          err: {issue | acc},
+          ok: {headers | match: (classify declaration segment: segment) {
+            err: {issue | Err: issue},
+            ok: {item | match: item {
+              nominalSegment: {parts | concrete header: parts, into: headers},
+              sumSegment: {parts | concrete header: parts, into: headers},
+              aliasSegment: {parts | acc}, signatureSegment: {item | acc}, ordinarySegment: {item | acc}
+            }}
+          }}
+        }
+      }, from: (Ok: [])}
+    }
+  };
+
+concrete has header: name (Text), in: headers ([Abstract Header]) -> Boolean =
+  any: headers, satisfies: {item (Abstract Header) | (item ~ name) == name};
+
+Concrete Classification := {headers: [Abstract Header], references: [Section Reference], signatures: [[Compiler Token]]};
+
+retain concrete signature: tokens ([Compiler Token]), state: state (Concrete Classification) -> Result (Concrete Classification, Parser Diagnostic) =
+  Ok: (update: state, with: {signatures: (append: tokens, to: (state ~ signatures))});
+
+classify concrete signature: tokens ([Compiler Token]), state: state (Concrete Classification), headers: headers ([Abstract Header]), fallback: fallback (Compiler Token) -> Result (Concrete Classification, Parser Diagnostic) =
+  () >> {|
+    opening = split top: tokens, at: "(";
+    marker = split top: tokens, at: "::";
+    if ((opening ~ found) AND ((marker ~ found) == false))
+    then (match: (read header words: (opening ~ before)) {
+      err: {issue | retain concrete signature: tokens, state: state},
+      ok: {name | if (concrete has header: name, in: headers)
+        then (match: (read type header: tokens, known names: []) {
+          err: {issue | Err: issue},
+          ok: {header | () >> {|
+            arity (Integer) = length of: (header ~ parameters);
+            zero (Integer) = 0;
+            origin = match: (type token at: zero, in: {tokens: tokens, fallback: fallback, types: [], aliases: []}) {some: {token | token}, none: {| fallback}};
+            Ok: (update: state, with: {headers: (append: {name: name, arity: arity, origin: origin}, to: (state ~ headers))})
+          }}
+        })
+        else (retain concrete signature: tokens, state: state)}
+    })
+    else (retain concrete signature: tokens, state: state)
+  };
+
+classify concrete interface: sections (Module Sections Read), headers: headers ([Abstract Header]), fallback: fallback (Compiler Token) -> Result (Concrete Classification, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    opaque = select: (sections ~ references), with: {reference (Section Reference) | concrete has header: (reference ~ name), in: headers};
+    reserved = collect: opaque, with: {reference (Section Reference) | {name: reference ~ name, arity: zero, origin: reference ~ origin}};
+    references = select: (sections ~ references), with: {reference (Section Reference) | (concrete has header: (reference ~ name), in: headers) == false};
+    initial (Concrete Classification) = {headers: reserved, references: references, signatures: []};
+    fold: (sections ~ signatures), with: {acc (Result (Concrete Classification, Parser Diagnostic)), tokens ([Compiler Token]) |
+      match: acc {err: {issue | acc}, ok: {state | classify concrete signature: tokens, state: state, headers: headers, fallback: fallback}}
+    }, from: (Ok: initial)
+  };
+
+concrete known: name (Text), in: names ([Text]) -> Boolean =
+  any: names, satisfies: {item | item == name};
+
+concrete reserved: name (Text), in: reservations ([Opaque Reservation]) -> Boolean =
+  any: reservations, satisfies: {item (Opaque Reservation) | (item ~ localName) == name};
+
+merge concrete public: snapshot (Public Environment Read), with: options (Concrete Public Options) -> Result (Type Read Environment, Parser Diagnostic) =
+  () >> {|
+    known = known type names: (options ~ environment);
+    full = options ~ fullEnvironment;
+    full names = known type names: full;
+    new types = select: (snapshot ~ unit ~ context ~ types), with: {entry (Type Name Entry) | (concrete known: (entry ~ name), in: known) == false};
+    new aliases = select: (snapshot ~ unit ~ context ~ aliases), with: {entry (Type Alias Entry) | (concrete known: (entry ~ name), in: known) == false};
+    names = select: (known type names: (snapshot ~ unit ~ context)), with: {name | (concrete known: name, in: known) == false};
+    conflicts = select: names, with: {name | concrete known: name, in: full names};
+    if ((length of: conflicts) > 0)
+    then (fold: conflicts, with: {acc (Result (Type Read Environment, Parser Diagnostic)), name (Text) |
+      match: acc {err: {issue | acc}, ok: {env | Err: (concrete type issue: (join text: ["Imported type conflicts with public type ", name], with: ""), at: (full ~ fallback))}}
+    }, from: (Ok: full))
+    else (() >> {|
+      types = fold: new types, with: {acc ([Type Name Entry]), entry (Type Name Entry) |
+        if (concrete reserved: (entry ~ name), in: (snapshot ~ reservations)) then acc else (append: entry, to: acc)}, from: (full ~ types);
+      aliases = fold: new aliases, with: {acc ([Type Alias Entry]), entry (Type Alias Entry) | append: entry, to: acc}, from: (full ~ aliases);
+      Ok: (update: full, with: {types: types, aliases: aliases})
+    })
+  };
+
+read concrete public types: sections (Module Sections Read), body: body ([Compiler Token]), with: options (Concrete Public Options) -> Result (Concrete Public Read, Parser Diagnostic) =
+  match: (concrete body headers: body) {
+    err: {issue | Err: issue},
+    ok: {headers | match: (classify concrete interface: sections, headers: headers, fallback: (options ~ environment ~ fallback)) {
+      err: {issue | Err: issue},
+      ok: {classified | match: (read classified public environment: {headers: classified ~ headers, signatures: classified ~ signatures}, sections: sections, with: {environment: options ~ environment, identity: {modulePath: (Some: (options ~ path)), overrides: []}, owner: options ~ path, keyPrefix: options ~ keyPrefix, registry: empty type registry}) {
+        err: {issue | Err: issue},
+        ok: {snapshot | if ((length of: (snapshot ~ unit ~ definitions)) > 0)
+          then (Err: (concrete type issue: "Public sum constructors require integrated export collection", at: (options ~ environment ~ fallback)))
+          else (match: (merge concrete public: snapshot, with: options) {
+            err: {issue | Err: issue},
+            ok: {env | () >> {|
+              known = known type names: (options ~ environment);
+              names = select: (known type names: (snapshot ~ unit ~ context)), with: {name | (concrete known: name, in: known) == false};
+              references = collect: names, with: {name | {name: name, origin: options ~ environment ~ fallback}};
+              Ok: {snapshot: snapshot, sections: (update: sections, with: {references: classified ~ references, signatures: classified ~ signatures, typeTokens: []}), environment: env, names: references}
+            }}
+          })}
+      }}
+    }}
+  };
+
+concrete visibility: registry (Type Registry), prior: prior (Public Type Context) -> Public Type Context =
+  () >> {|
+    current = registry public context: registry;
+    private names = fold: (current ~ privateNames), with: {acc ([Text]), item (Text) | append: item, to: acc}, from: (prior ~ privateNames);
+    opaque = fold: (current ~ opaque), with: {acc ([Opaque Representation]), item (Opaque Representation) | append: item, to: acc}, from: (prior ~ opaque);
+    {privateNames: private names, opaque: opaque}
+  };
+
+finish concrete registry: public (Concrete Public Read), unit: unit (Compilation Unit Read), path: path (Text) -> Result (Type Registry, Parser Diagnostic) =
+  () >> {|
+    snapshot = public ~ snapshot;
+    completed = fold: (snapshot ~ reservations), with: {acc (Result (Type Registry, Parser Diagnostic)), item (Opaque Reservation) |
+      match: acc {err: {issue | acc}, ok: {registry | complete contract reservation: item, unit: unit, owner: path, registry: registry}}
+    }, from: (Ok: (snapshot ~ registry));
+    match: completed {
+      err: {issue | Err: issue},
+      ok: {registry | match: (finish opaque types: path, in: registry) {
+        err: {issue | Err: issue},
+        ok: {finished | () >> {|
+          known = known type names: (public ~ environment);
+          fold: (unit ~ context ~ types), with: {acc (Result (Type Registry, Parser Diagnostic)), item (Type Name Entry) |
+            match: acc {
+              err: {issue | acc},
+              ok: {current | if ((concrete known: (item ~ name), in: known) OR (concrete reserved: (item ~ name), in: (snapshot ~ reservations)))
+                then acc
+                else (register private type: (type declaration identity: (item ~ name), in: {modulePath: (Some: path), overrides: []}), in: current, at: (unit ~ context ~ fallback))}
+            }
+          }, from: (Ok: finished)
+        }}
+      }}
+    }
+  };
+
+finish concrete public types: public (Concrete Public Read), unit: unit (Compilation Unit Read), with: options (Concrete Public Options) -> Result (Concrete Public Finish, Parser Diagnostic) =
+  match: (finish concrete registry: public, unit: unit, path: (options ~ path)) {
+    err: {issue | Err: issue},
+    ok: {registry | () >> {|
+      visibility = concrete visibility: registry, prior: (options ~ visibility);
+      owner = contract signature environment: (public ~ snapshot), unit: unit;
+      match: (collect public type exports: (public ~ names), from: (public ~ snapshot ~ unit ~ context), with: {path: options ~ path, visibility: visibility}) {
+        err: {issue | Err: issue},
+        ok: {exports | Ok: {visibility: visibility, ownerEnvironment: owner, exports: exports}}
+      }
+    }}
+  };

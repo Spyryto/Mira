@@ -2,10 +2,10 @@ module Compiler / Module Frontend;
 
 interface
 # First integrated slice: a named concrete interface with value/selector
-# exports and already collected mixed dependencies. Public local types,
-# independent contracts, grammar providers and graph loading are separate.
+# exports and already collected mixed dependencies. Public type phase
+# distinguishes owner representation from the exported view.
 Module Frontend Options := {environment: Type Read Environment, types: [Type Export], bodies: [Body Export], visibility: Public Type Context, settings: Unit Body Options};
-Module Frontend Read := {syntax: Module Syntax Read, unit: Compilation Unit Read, links: Module Link Read, parsed: Unit Bodies Read};
+Module Frontend Read := {syntax: Module Syntax Read, unit: Compilation Unit Read, links: Module Link Read, parsed: Unit Bodies Read, visibility: Public Type Context};
 read module frontend: with: ;
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Exports { Type Export; };
@@ -22,6 +22,8 @@ import Data / Outcome { Result; };
 implementation
 import Compiler / Module Syntax { read module syntax: ; };
 import Compiler / Module Sections { Module Sections Read; };
+import Compiler / Concrete Public Types { Concrete Public Options; read concrete public types: body: with: ; finish concrete public types: unit: with: ; };
+import Compiler / Module Syntax { ExplicitInterface: ; };
 import Compiler / Module Links { Module Link Options; resolve module links: in: with: ; complete module links: from: with: ; };
 import Compiler / Compilation Unit { read compilation unit: with: ; };
 import Compiler / Body Exports { Local Body Exports; elaborate local body exports: from: public environment: ; };
@@ -52,7 +54,7 @@ finish module frontend: local (Local Body Exports), syntax: syntax (Module Synta
       links = update: completed, with: {bodyExports: exports};
       match: (read resolved compilation bodies: (local ~ unit), with: settings, symbols: (links ~ symbols)) {
         err: {issue | Err: issue},
-        ok: {parsed | Ok: {syntax: syntax, unit: local ~ unit, links: links, parsed: parsed}}
+        ok: {parsed | Ok: {syntax: syntax, unit: local ~ unit, links: links, parsed: parsed, visibility: options ~ visibility}}
       }
     }}
   };
@@ -60,20 +62,37 @@ finish module frontend: local (Local Body Exports), syntax: syntax (Module Synta
 read concrete frontend: syntax (Module Syntax Read), path: path (Text), sections: sections (Module Sections Read), tokens: tokens ([Compiler Token]), with: options (Module Frontend Options) -> Result (Module Frontend Read, Parser Diagnostic) =
   () >> {|
     env = options ~ environment;
-    if ((sections ~ isAbstract) OR (any: (sections ~ typeTokens), satisfies: {token (Compiler Token) | (token ~ kind) != "End"}))
-    then (Err: (frontend issue: "Module frontend requires a concrete value/selector interface", at: (env ~ fallback)))
+    if (sections ~ isAbstract)
+    then (Err: (frontend issue: "Module frontend requires a concrete interface", at: (env ~ fallback)))
     else (() >> {|
       settings = options ~ settings;
       link options (Module Link Options) = {path: path, syntax: syntax, types: options ~ types, bodies: options ~ bodies, host: settings ~ host, visibility: options ~ visibility};
       match: (resolve module links: [], in: env, with: link options) {
         err: {issue | Err: issue},
         ok: {linked | () >> {|
-          context = update: (linked ~ environment), with: {tokens: (frontend body tokens: tokens, from: (syntax ~ bodyOffset))};
-          match: (read compilation unit: context, with: {identity: {modulePath: (Some: path), overrides: []}, keyPrefix: settings ~ keyPrefix, grammar: None}) {
+          body = frontend body tokens: tokens, from: (syntax ~ bodyOffset);
+          type options (Concrete Public Options) = {path: path, environment: linked ~ publicEnvironment, fullEnvironment: linked ~ environment, visibility: options ~ visibility, keyPrefix: settings ~ keyPrefix};
+          match: (read concrete public types: sections, body: body, with: type options) {
             err: {issue | Err: issue},
-            ok: {unit | match: (elaborate local body exports: unit, from: syntax, public environment: (linked ~ publicEnvironment)) {
-              err: {issue | Err: issue},
-              ok: {local | finish module frontend: local, syntax: syntax, linked: linked, with: link options, settings: settings}
+            ok: {public | () >> {|
+              context = update: (public ~ environment), with: {tokens: body};
+              match: (read compilation unit: context, with: {identity: {modulePath: (Some: path), overrides: []}, keyPrefix: settings ~ keyPrefix, grammar: None}) {
+                err: {issue | Err: issue},
+                ok: {unit | match: (finish concrete public types: public, unit: unit, with: type options) {
+                  err: {issue | Err: issue},
+                  ok: {finished | () >> {|
+                    body syntax = update: syntax, with: {form: (ExplicitInterface: {path: path, sections: public ~ sections})};
+                    match: (elaborate local body exports: unit, from: body syntax, public environment: (finished ~ ownerEnvironment)) {
+                      err: {issue | Err: issue},
+                      ok: {local | () >> {|
+                        exports = fold: (finished ~ exports), with: {acc ([Type Export]), entry (Type Export) | append: entry, to: acc}, from: (linked ~ typeExports);
+                        public links = update: linked, with: {publicEnvironment: public ~ snapshot ~ unit ~ context, typeExports: exports};
+                        finish module frontend: local, syntax: syntax, linked: public links, with: (update: link options, with: {visibility: finished ~ visibility}), settings: settings
+                      }}
+                    }
+                  }}
+                }}
+              }
             }}
           }
         }}

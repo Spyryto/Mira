@@ -6478,7 +6478,29 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         ['module Client; interface result; implementation import Math {rate => Local;}; Local :: Number; result = 1;','Imported name conflicts with local type Local'],
         ['module Client; interface result; implementation result = missing;','Unknown identifier or incomplete selector; register host names explicitly']
       ])registryError(front(invalid),message);
-      assert.equal(front('module Client; interface Secret; implementation Secret :: Number;').tag,'Err');
+      // g6e.2b: local nominal types, transparent aliases and opaque
+      // representations share canonical identities across the boundary.
+      const opaqueOnly=front('module Client; interface Secret; implementation Secret :: Number;');
+      assert.equal(opaqueOnly.tag,'Ok',JSON.stringify(opaqueOnly));
+      assert.deepEqual(opaqueOnly.value.links.typeExports[0].binding,{tag:'AnnotationDeclared',value:{tag:'CtOpaque',value:{name:'Client / Secret',arguments:[]}}});
+      const typedSource='module Client; interface Secret; Box (T); Count := Number; Envelope :: {secret: Secret}; result (Count); sample (Secret); pack: :: (Number) -> Box (Number); implementation Secret :: {value: Number}; Box (T) :: {value: T}; Hidden :: Number; result = 7; sample = {value: 7}; pack: n = {value: n};';
+      const typedFrontend=front(typedSource);
+      assert.equal(typedFrontend.tag,'Ok',JSON.stringify(typedFrontend));
+      const exports=typedFrontend.value.links.typeExports;
+      assert.deepEqual(exports.map(e=>e.name).sort(),['Box','Count','Envelope','Secret']);
+      assert.deepEqual(exports.find(e=>e.name==='Count').binding,{tag:'AnnotationAlias',value:{arity:0,body:{tag:'CtNumber'}}});
+      assert.deepEqual(exports.find(e=>e.name==='Box').binding.value,{tag:'CtOpaque',value:{name:'Client / Box',arguments:[{tag:'CtVariable',value:-1}]}});
+      assert.deepEqual(exports.find(e=>e.name==='Envelope').binding.value.value.base.value[0].type,exports.find(e=>e.name==='Secret').binding.value);
+      assert.equal(typedFrontend.value.unit.context.types.find(e=>e.name==='Secret').type.tag,'CtNamed');
+      assert.equal(typedFrontend.value.visibility.privateNames.includes('Client / Hidden'),true);
+      assert.equal(typedFrontend.value.links.publicEnvironment.types.some(e=>e.name==='Hidden'),false);
+      assert.equal(typedFrontend.value.visibility.opaque.find(e=>e.name==='Client / Secret').representation.tag,'Some');
+      registryError(front('module Client; interface Box (T); implementation Box :: Number;'),'Opaque type identity or parameter count mismatch for Box');
+      registryError(front('module Client; interface Count := Number; implementation import Contract {Count;};'),'Imported type conflicts with public type Count');
+      for(const target of ['js','php']){
+        const compiled=bridge.compile(typedSource,target,'{}',false,'{}',true,false);
+        assert.equal(compiled.ok,true,compiled.message);
+      }
       assert.equal(front('module Client; implements Contract; implementation result = 1;').value.code,'unsupported_module_frontend');
       const modules=JSON.stringify({Contract:'module Contract; interface Count := Number; implementation',Math:'module Math; interface rate; add: and:; implementation rate = 7; add: x, and: y = x + y;'});
       for(const target of ['js','php']){

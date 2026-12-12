@@ -7,19 +7,22 @@ interface
 Contract Implementation Options := {owner: Text, tokens: [Compiler Token], keyPrefix: Text};
 Contract Implementation Read := {body: Local Body Exports, registry: Type Registry, publicEnvironment: Public Environment Read};
 read contract implementation: with: ;
+complete contract reservation: unit: owner: registry: ;
+contract signature environment: unit: ;
 import Compiler / Public Type Environment { Public Environment Read; };
 import Compiler / Body Exports { Local Body Exports; };
-import Compiler / Type Registry { Type Registry; };
+import Compiler / Type Registry { Type Registry; Opaque Reservation; };
+import Compiler / Compilation Unit { Compilation Unit Read; };
+import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
 import Data / Outcome { Result; };
 
 implementation
-import Compiler / Type Registry { Opaque Reservation; define opaque type: as: owner: in: at: ; finish opaque types: in: ; register private type: in: at: ; registry public context: ; };
+import Compiler / Type Registry { define opaque type: as: owner: in: at: ; finish opaque types: in: ; register private type: in: at: ; registry public context: ; };
 import Compiler / Type Name { Type Name Entry; find declared type: in: ; };
-import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Identity { Type Identity Entry; type declaration identity: in: ; };
-import Compiler / Compilation Unit { Compilation Unit Read; Unit Definition; read compilation unit: with: ; };
+import Compiler / Compilation Unit { Unit Definition; read compilation unit: with: ; };
 import Compiler / Public Signature { Public Signature Read; read public signature: ; };
 import Compiler / Body Exports { apply body export signatures: to: path: ; };
 import Compiler / Type Visibility { require public type: in: at: ; };

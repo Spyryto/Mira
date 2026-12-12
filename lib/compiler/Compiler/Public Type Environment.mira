@@ -7,7 +7,9 @@ interface
 Public Environment Options := {environment: Type Read Environment, identity: Type Identity Context, owner: Text, keyPrefix: Text, registry: Type Registry};
 Public Environment Read := {unit: Compilation Unit Read, registry: Type Registry, reservations: [Opaque Reservation], signatures: [Public Signature Read], signatureTokens: [[Compiler Token]]};
 read public type environment: with: ;
+read classified public environment: sections: with: ;
 import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Contract Classification { Contract Classification Read; };
 import Compiler / Type Identity { Type Identity Context; };
 import Compiler / Type Registry { Type Registry; Opaque Reservation; };
 import Compiler / Lexical Data { Compiler Token; };
@@ -106,19 +108,22 @@ finish public environment: state (Public Reservation State), sections: sections 
     }
   };
 
+read classified public environment: classified (Contract Classification Read), sections: sections (Module Sections Read), with: options (Public Environment Options) -> Result (Public Environment Read, Parser Diagnostic) =
+  () >> {|
+    initial (Public Reservation State) = {environment: options ~ environment, registry: options ~ registry, reservations: []};
+    reserved = fold: (classified ~ headers), with: {acc (Result (Public Reservation State, Parser Diagnostic)), header (Abstract Header) |
+      match: acc {err: {issue | acc}, ok: {state | reserve public header: header, state: state, with: options}}
+    }, from: (Ok: initial);
+    match: reserved {
+      err: {issue | Err: issue},
+      ok: {state | finish public environment: state, sections: sections, signatures: (classified ~ signatures), with: options}
+    }
+  };
+
 read public type environment: sections (Module Sections Read), with: options (Public Environment Options) -> Result (Public Environment Read, Parser Diagnostic) =
   if ((sections ~ isAbstract) == false)
   then (Err: (public environment issue: "Public type environment requires an independent contract", at: (options ~ environment ~ fallback)))
   else (match: (classify contract sections: sections) {
     err: {issue | Err: issue},
-    ok: {classified | (() >> {|
-      initial (Public Reservation State) = {environment: options ~ environment, registry: options ~ registry, reservations: []};
-      reserved = fold: (classified ~ headers), with: {acc (Result (Public Reservation State, Parser Diagnostic)), header (Abstract Header) |
-        match: acc {err: {issue | Err: issue}, ok: {state | reserve public header: header, state: state, with: options}}
-      }, from: (Ok: initial);
-      match: reserved {
-        err: {issue | Err: issue},
-        ok: {state | finish public environment: state, sections: sections, signatures: (classified ~ signatures), with: options}
-      }
-    })}
+    ok: {classified | read classified public environment: classified, sections: sections, with: options}
   });
