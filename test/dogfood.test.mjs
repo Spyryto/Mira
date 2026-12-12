@@ -6814,41 +6814,43 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
         }
       }
-      // g6e.3f: closed diagnostic companion leaves earlier Result ABI intact.
-      const collisionContract='module Public Service; interface Count := Number; Envelope :: {value: Number}; result (Count);';
-      const collisionSnapshot=independent(collisionContract);
-      assert.equal(collisionSnapshot.tag,'Ok',JSON.stringify(collisionSnapshot));
-      const collisionDeps='module Types; interface Count := Number; Box :: Number; implementation';
-      const collisionCatalog=front(collisionDeps,[],[]);
-      assert.equal(collisionCatalog.tag,'Ok',JSON.stringify(collisionCatalog));
-      const collisionSettings={...providerOptions,types:collisionCatalog.value.links.typeExports};
-      const collisionModules=JSON.stringify({'Public Service':collisionContract,Types:collisionDeps});
-      for(const [spec,message] of [
-        ['Box => Count;','Imported type conflicts with local type Count'],
-        ['Count => Envelope;','Imported type alias conflicts with local type Envelope']
-      ]){
-        const invalid='module Provider; implements Public Service; implementation import Types {'+spec+'};\nresult = 7;';
-        const args={contract:collisionSnapshot.value,settings:collisionSettings};
-        const candidate=read(tokensOf(invalid),args,'providerFrontend');
-        registryError(candidate,message);
-        const sourced=read(tokensOf(invalid),args,'sourcedProviderFrontend');
-        assert.deepEqual(sourced,{tag:'Err',value:{diagnostic:candidate.value,source:some('Provider')}});
-        for(const target of ['js','php']){
-          const bootstrap=bridge.compile(invalid,target,'{}',false,collisionModules,true,false);
-          assert.equal(bootstrap.ok,false,invalid);
-          const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
-          assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
+      {
+        // g6e.3f: closed diagnostic companion leaves earlier Result ABI intact.
+        const collisionContract='module Public Service; interface Count := Number; Envelope :: {value: Number}; result (Count);';
+        const collisionSnapshot=independent(collisionContract);
+        assert.equal(collisionSnapshot.tag,'Ok',JSON.stringify(collisionSnapshot));
+        const collisionDeps='module Types; interface Count := Number; Box :: Number; implementation';
+        const collisionCatalog=front(collisionDeps,[],[]);
+        assert.equal(collisionCatalog.tag,'Ok',JSON.stringify(collisionCatalog));
+        const collisionSettings={...providerOptions,types:collisionCatalog.value.links.typeExports};
+        const collisionModules=JSON.stringify({'Public Service':collisionContract,Types:collisionDeps});
+        for(const [spec,message] of [
+          ['Box => Count;','Imported type conflicts with local type Count'],
+          ['Count => Envelope;','Imported type alias conflicts with local type Envelope']
+        ]){
+          const invalid='module Provider; implements Public Service; implementation import Types {'+spec+'};\nresult = 7;';
+          const args={contract:collisionSnapshot.value,settings:collisionSettings};
+          const candidate=read(tokensOf(invalid),args,'providerFrontend');
+          registryError(candidate,message);
+          const sourced=read(tokensOf(invalid),args,'sourcedProviderFrontend');
+          assert.deepEqual(sourced,{tag:'Err',value:{diagnostic:candidate.value,source:some('Provider')}});
+          for(const target of ['js','php']){
+            const bootstrap=bridge.compile(invalid,target,'{}',false,collisionModules,true,false);
+            assert.equal(bootstrap.ok,false,invalid);
+            const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+            assert.deepEqual(candidate,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},invalid);
+          }
         }
+        const noSecret='module Provider; implements Opaque Service; implementation Box (T) :: {value: T}; result = 7; pack: n = {value: n};';
+        const missing=provider(noSecret,opaqueSnapshot.value);
+        assert.deepEqual(read(tokensOf(noSecret),{contract:opaqueSnapshot.value,settings:providerOptions},'sourcedProviderFrontend'),
+          {tag:'Err',value:{diagnostic:missing.value,source:some('Opaque Service')}});
+        const goodPublicProvider='module Provider; implements Public Service; implementation import Types {Count => Private Count;}; result (Count) = 7;';
+        const goodPublic=read(tokensOf(goodPublicProvider),{contract:collisionSnapshot.value,settings:collisionSettings},'providerFrontend');
+        assert.equal(goodPublic.tag,'Ok',JSON.stringify(goodPublic));
+        assert.deepEqual(goodPublic.value.unit.context.aliases.map(entry=>entry.name).sort(),['Count','Private Count']);
+        assert.deepEqual(read(tokensOf(goodPublicProvider),{contract:collisionSnapshot.value,settings:collisionSettings},'sourcedProviderFrontend'),goodPublic);
       }
-      const noSecret='module Provider; implements Opaque Service; implementation Box (T) :: {value: T}; result = 7; pack: n = {value: n};';
-      const missing=provider(noSecret,opaqueSnapshot.value);
-      assert.deepEqual(read(tokensOf(noSecret),{contract:opaqueSnapshot.value,settings:providerOptions},'sourcedProviderFrontend'),
-        {tag:'Err',value:{diagnostic:missing.value,source:some('Opaque Service')}});
-      const goodPublicProvider='module Provider; implements Public Service; implementation import Types {Count => Private Count;}; result (Count) = 7;';
-      const goodPublic=read(tokensOf(goodPublicProvider),{contract:collisionSnapshot.value,settings:collisionSettings},'providerFrontend');
-      assert.equal(goodPublic.tag,'Ok',JSON.stringify(goodPublic));
-      assert.deepEqual(goodPublic.value.unit.context.aliases.map(entry=>entry.name).sort(),['Count','Private Count']);
-      assert.deepEqual(read(tokensOf(goodPublicProvider),{contract:collisionSnapshot.value,settings:collisionSettings},'sourcedProviderFrontend'),goodPublic);
       // The completed representation is visible only to the selected owner.
       const representationView={opaque:concreteProvider.value.visibility.opaque,observer:some('Client')};
       assert.deepEqual(read(concreteSecret,representationView,'typeView'),contractSecret);
