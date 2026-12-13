@@ -42,6 +42,13 @@ directive dependency: site (Module Directive Site), source: source (Option (Text
 
 missing dependency anchor (Parser Diagnostic) = {code: "invalid_token_stream", message: "Dependency projection requires an implements anchor", locations: []};
 
+# The lookup never uses fallback to invent an anchor. Explicit Integer
+# bindings preserve the coordinate types at the structural record boundary.
+dependency fallback (Compiler Token) = () >> {|
+  one (Integer) = 1;
+  {kind: "End", value: "", line: one, column: one, endLine: one, endColumn: one}
+};
+
 # Module Syntax keeps the implements path but not its token. Recover the
 # anchor from the already shared header reader, not a second grammar.
 inherited dependency: form (Module Form), tokens: tokens ([Compiler Token]) -> Result ([Dependency Request], Parser Diagnostic) =
@@ -53,7 +60,7 @@ inherited dependency: form (Module Form), tokens: tokens ([Compiler Token]) -> R
       err: {issue | Err: issue},
       ok: {header | match: header {
         none: {| Err: missing dependency anchor},
-        some: {declaration | match: (type token at: (declaration ~ next), in: {tokens: tokens, fallback: {kind: "End", value: "", line: 1, column: 1, endLine: 1, endColumn: 1}, types: [], aliases: []}) {
+        some: {declaration | match: (type token at: (declaration ~ next), in: {tokens: tokens, fallback: dependency fallback, types: [], aliases: []}) {
           none: {| Err: missing dependency anchor},
           some: {origin | Ok: [{source: (Some: (node ~ path)), target: node ~ contract, contract: None, kind: "implements", phase: "interface", wildcard: false, names: [], origin: origin}]}
         }}

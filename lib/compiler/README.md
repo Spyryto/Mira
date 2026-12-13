@@ -195,3 +195,11 @@ import/export, alias, wildcard, implements, legacy, vuoto ed errore
 sintattico. La visita ricorsiva, validazione path, import ereditati e
 precedenza globale delle diagnostiche restano da portare. Nessun Haxe,
 extern o profiling nuovo. CI da verificare; nessun merge.
+
+CI 3837b1b: catena aggiornata a #385; #380 5/5, #382 5/5, #383 3/3,
+#384 3/4. Studio verify-static 151054300912: statici 326/326,
+dogfood 18/19, coordinate Number invece di Integer nel record fallback
+Module Dependencies:56:38. Fix in Mira: token esplicitamente tipizzato
+con coordinate Integer, lookup invariato, nessuna origine sintetica
+restituita. Test e bootstrap invariati. Module Graph sospeso fino a CI
+applicabile verde. Nessun merge.
