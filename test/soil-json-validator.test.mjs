@@ -36,6 +36,8 @@ test('generated validators preserve the interpreter result on closed portable da
   const expected=[true,true,true,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true];
   assert.deepEqual(cases.map(fn),expected);
   assert.deepEqual(cases.map(v=>native.MiraTypedData.matchesType(v,schema)),expected);
+  if(process.env.MIRA_MEASURE_DOCS==='true'){
+  assert.equal(report.status,'measured');
   for(const target of ['js','php'])for(const s of report.workloads)for(const kind of ['interpreted','specialized']){
     const row=report.targets[target][s.id][kind];
     assert.equal(row.samplesNs.length,7);assert.ok(row.samplesNs.every(n=>Number.isFinite(n)&&n>0));assert.ok(row.medianNs>0);
@@ -43,6 +45,12 @@ test('generated validators preserve the interpreter result on closed portable da
   for(const target of ['js','php'])for(const s of report.codecComparison.workloads)for(const kind of ['interpreted','specialized']){
     const row=report.codecComparison.targets[target][s.id][kind];
     assert.equal(row.samplesNs.length,7);assert.ok(row.samplesNs.every(n=>Number.isFinite(n)&&n>0));assert.ok(row.medianNs>0);
+  }
+  }else{
+    assert.equal(report.status,'not-measured');
+    assert.equal(report.targets,undefined);
+    assert.equal(report.generated.jsBytes,Buffer.byteLength(generated.js));
+    assert.equal(report.generated.phpBytes,Buffer.byteLength(generated.php));
   }
   const nested=record(Object.fromEntries([['__proto__',leaf('Text')],['$x"\\\n🎸',list(record({n:leaf('Number')}))]]));
   const n=generate(nested);

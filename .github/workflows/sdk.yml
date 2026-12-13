@@ -1,8 +1,12 @@
 name: Mira SDK bootstrap
 on:
   pull_request:
+    paths:
+      - 'sdk/**'
+      - 'scripts/build-sdk.mjs'
+      - 'scripts/test-sdk*.mjs'
+      - '.github/workflows/sdk.yml'
   push:
-    branches: [main]
     tags: ['sdk-v*']
   workflow_dispatch:
 permissions:
@@ -66,7 +70,7 @@ jobs:
           path: dist/sdk/
           if-no-files-found: error
   release:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:

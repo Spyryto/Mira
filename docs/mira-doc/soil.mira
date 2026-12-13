@@ -178,7 +178,7 @@ document ([Doc Block]) = [
     ]},
     Paragraph: "PR #300: il provider Text Extern riduce il tempo mediano del carico misto da 2,120 a 1,514 µs in JS (−28,6%) e da 17,013 a 11,079 µs in PHP (−34,9%). Sono misure storiche di Text, non di tutta Soil; JS più variabile. I provider mantengono le verifiche Unicode.",
     RichParagraph: [ExternalLink: {label: "Benchmark storico verificato e grafici", url: "https://spyryto.github.io/Mira-Preview/revisions/pr-300/02ec676400a5f6d8185475d4721f7b0357682008-47545367632/docs/externs/"}],
-    Paragraph: "Nella sezione Native extern della documentazione, il benchmark corrente include anche un riferimento JS/PHP scritto a mano e mostra tempo, throughput, costo relativo e dimensione inclusi gli adapter. Il confronto non costituisce una prova di overhead zero.",
+    Paragraph: "Nella sezione Native extern della documentazione, il benchmark prestazionale include anche un riferimento JS/PHP scritto a mano e mostra tempo, throughput, costo relativo e dimensione inclusi gli adapter. Il confronto non costituisce una prova di overhead zero.",
     Code: "fits utf8: value, within: budget =\n  if (valid scalar text: value)\n  then ((utf8 bytes: value) <= budget)\n  else false;"
   ]},
   Section: {id: "storage", heading: "Storage Safe", blocks: [
@@ -391,7 +391,7 @@ document ([Doc Block]) = [
   Section: {id: "command-benchmark", heading: "Costo delle astrazioni Cmd", blocks: [
     Paragraph: "Tre programmi checked generati dallo stesso compilatore e contratto quote: callback dirette, map reply command, map più Cmd opaco. Il benchmark confronta costruzione e invocazione di entrambe le callback, poi invocazione su valori già costruiti. Il risultato è consumato e verificato; i descrittori sono controllati. Byte emessi per variante e target.",
     Paragraph: "JS e PHP: sette campioni e due warmup, ordine delle varianti alternato. PHP usa processi isolati per evitare collisioni delle dichiarazioni generate; ogni campione ha due warmup. JS misura anche un roundtrip dello scheduler reale con servizio immediato in memoria, senza rete, DOM o disco. Il dispatch comprende Promise, snapshot e ciclo di vita, non solo il costo del wrapper.",
-    Paragraph: "Il workflow full-stack pubblica dist/soil-commands-benchmark.json con campioni, mediane, versione runtime e revisione. Nessuna soglia temporale, nessuna ottimizzazione ancora applicata. Il benchmark è sintetico e non misura allocazioni o latenza reale; non dimostra zero-cost."
+    Paragraph: "Il workflow prestazionale pubblica dist/soil-commands-benchmark.json con campioni, mediane, versione runtime e revisione. Nessuna soglia temporale, nessuna ottimizzazione ancora applicata. Il benchmark è sintetico e non misura allocazioni o latenza reale; non dimostra zero-cost."
   ]},
   Section: {id: "command-map-fusion", heading: "Misure iniziali e fusione dei mapper", blocks: [
     Paragraph: "Run full-stack 47796701099 della PR #334, quattro workflow avviati e verdi. Node 22.23.5, PHP 8.3.37, AMD EPYC 7763, sette campioni. Mediane ns costruzione e due callback Direct/Mapped/Packed: JS 51/110/108, PHP 4102/8389/9043. Solo callback: JS 24/54/54, PHP 1521/4293/4271. Roundtrip scheduler JS 11851/11969/12567 ns. Byte JS 1262/2269/2664, PHP 1383/2519/2973.",

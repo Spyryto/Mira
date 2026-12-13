@@ -3,11 +3,12 @@ on:
   pull_request:
     paths:
       - 'src/**'
-      - 'lib/**'
+      - 'lib/graph/**'
       - 'runtime/**'
-      - 'examples/**'
+      - 'examples/knowledge*/**'
       - 'docs/knowledge/**'
-      - 'test/fixtures/**'
+      - 'test/fixtures/knowledge*/**'
+      - 'test/fixtures/graph-membership-fold.mira'
       - 'build*.hxml'
       - 'package.json'
       - 'scripts/build.mjs'
@@ -15,16 +16,18 @@ on:
       - 'scripts/benchmark-knowledge.mjs'
       - 'scripts/profile-knowledge*.mjs'
       - 'scripts/knowledge-runner.mjs'
+      - 'scripts/ci-scope.mjs'
       - '.github/workflows/performance.yml'
   push:
     branches: [main]
     paths:
       - 'src/**'
-      - 'lib/**'
+      - 'lib/graph/**'
       - 'runtime/**'
-      - 'examples/**'
+      - 'examples/knowledge*/**'
       - 'docs/knowledge/**'
-      - 'test/fixtures/**'
+      - 'test/fixtures/knowledge*/**'
+      - 'test/fixtures/graph-membership-fold.mira'
       - 'build*.hxml'
       - 'package.json'
       - 'scripts/build.mjs'
@@ -32,6 +35,7 @@ on:
       - 'scripts/benchmark-knowledge.mjs'
       - 'scripts/profile-knowledge*.mjs'
       - 'scripts/knowledge-runner.mjs'
+      - 'scripts/ci-scope.mjs'
       - '.github/workflows/performance.yml'
   schedule:
     - cron: '23 3 * * 1'

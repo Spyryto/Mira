@@ -61,7 +61,7 @@ try{
   assert.equal(await readFile(join(root,'App.mira'),'utf8'),imported);
   previous=next;
  }
- await page.screenshot({path:resolve('dist/windows-desktop.png'),fullPage:true});
+ if(process.env.MIRA_CAPTURE_SCREENSHOTS!=='false')await page.screenshot({path:resolve('dist/windows-desktop.png'),fullPage:true});
  await page.close();await stop();
  url=await start();const reopened=await browser.newPage({serviceWorkers:'block'});
  await reopened.goto(url);await reopened.locator('#status').filter({hasText:'Verificato'}).waitFor();
