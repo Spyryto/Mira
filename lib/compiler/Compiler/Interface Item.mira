@@ -1,0 +1,66 @@
+module Compiler / Interface Item;
+
+interface
+# Syntax only: the original token item is retained for later parsers.
+Interface Item ::
+  InterfaceImport ([Compiler Token]) |
+  InterfaceForward ([Compiler Token]) |
+  InterfaceType ([Compiler Token]) |
+  InterfaceSignature ([Compiler Token]) |
+  InterfaceReference ({name: Text, origin: Compiler Token});
+Interface Item Read := {entry: Interface Item, next: Integer};
+classify interface declaration: after import: ;
+read interface item: from: after import: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Compiler / Interface Declaration { Interface Declaration Read; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Interface Declaration { read interface declaration: from: ; };
+import Compiler / Export Reference { read export reference: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+
+item issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+item keyword: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Word") AND ((token ~ value) == value);
+
+first item token: tokens ([Compiler Token]) -> Option (Compiler Token) =
+  fold: tokens, with: {acc (Option (Compiler Token)), token (Compiler Token) |
+    match: acc {some: {existing | acc}, none: {| Some: token}}
+  }, from: None;
+
+classify anchored item: declaration (Interface Declaration Read), anchor: anchor (Compiler Token), after import: importing (Boolean) -> Result (Interface Item, Parser Diagnostic) =
+  if (item keyword: anchor, value: "import")
+  then (Ok: (InterfaceImport: (declaration ~ item)))
+  else (if (importing)
+    then (Err: (item issue: "Interface exports must precede imports", at: anchor))
+    else (if (item keyword: anchor, value: "export")
+      then (Ok: (InterfaceForward: (declaration ~ item)))
+      else (if (((declaration ~ marker) AND ((declaration ~ selector) == false)) AND ((anchor ~ kind) == "Word"))
+        then (Ok: (InterfaceType: (declaration ~ item)))
+        else (if ((declaration ~ marker) OR (declaration ~ opening))
+          then (Ok: (InterfaceSignature: (declaration ~ item)))
+          else (match: (read export reference: (declaration ~ item)) {
+            ok: {name | Ok: (InterfaceReference: {name: name, origin: anchor})},
+            err: {issue | Err: issue}
+          })))));
+
+classify interface declaration: declaration (Interface Declaration Read), after import: importing (Boolean) -> Result (Interface Item, Parser Diagnostic) =
+  match: (first item token: (declaration ~ item)) {
+    some: {anchor | classify anchored item: declaration, anchor: anchor, after import: importing},
+    none: {| Err: {code: "invalid_token_stream", message: "Interface item requires a nonempty declaration", locations: []}}
+  };
+
+read interface item: tokens ([Compiler Token]), from: start (Integer), after import: importing (Boolean) -> Result (Interface Item Read, Parser Diagnostic) =
+  match: (read interface declaration: tokens, from: start) {
+    ok: {declaration | match: (classify interface declaration: declaration, after import: importing) {
+      ok: {entry | Ok: {entry: entry, next: declaration ~ next}},
+      err: {issue | Err: issue}
+    }},
+    err: {issue | Err: issue}
+  };

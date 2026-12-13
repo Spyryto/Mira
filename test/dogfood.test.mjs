@@ -960,11 +960,12 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   const name='__miraModule_v_417070202F20726573756C74';
   const app=runInNewContext(d.js+'\n'+name,{});
   const plain=value=>JSON.parse(JSON.stringify(value));
-  const read=(tokens,start)=>{
-    const actual=plain(app.read(tokens,start));
+  const read=(tokens,start,member='read',importing=false,missing=false)=>{
+    const args=['header','reference'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const actual=plain(app[member](...args));
     const native=spawnSync('php',['-r',d.php.replace(/^<\?php/,'')+
       '\n$input = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
-      '["read"]($input["tokens"], $input["start"]), JSON_THROW_ON_ERROR);','--',JSON.stringify({tokens,start})],{encoding:'utf8'});
+      '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);','--',JSON.stringify({member,args})],{encoding:'utf8'});
     assert.equal(native.status,0,native.stderr);
     assert.deepEqual(JSON.parse(native.stdout),actual);
     return actual;
@@ -987,6 +988,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const binding='__miraModule_v_'+Buffer.from(path+' / result').toString('hex').toUpperCase();
     assert.equal(runInNewContext(expected.output+'\n'+binding,{}),1);
     assert.deepEqual(read(tokensOf(source),1),{tag:'Ok',value:{path,next}});
+    assert.deepEqual(read(tokensOf(source),0,'header'),{tag:'Ok',value:{tag:'Some',value:{path,next}}});
   }
   for(const source of [
     'module ;','module A / ;','module / A;','module _;','module A / / B;',
@@ -1009,8 +1011,194 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.equal(ordinary.ok,false,source);
       const {code,message,line,column,endLine,endColumn}=ordinary.diagnostic;
       assert.deepEqual(actual,{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},source);
+      assert.deepEqual(read(tokens,0,'header'),actual,source);
+    } else {
+      assert.deepEqual(read(tokens,0,'header'),{tag:'Ok',value:{tag:'None'}},source);
     }
   }
+  // Legacy discursive declarations are not module headers, even if they start with module.
+  for(const source of [
+    'result = 1;', 'module name = 7; result = module name;',
+    'module name: x = x;', 'module name (Number) = 7;',
+    'module name :: Number;', 'module name := Number;', 'module'
+  ]){
+    assert.deepEqual(read(tokensOf(source),0,'header'),{tag:'Ok',value:{tag:'None'}},source);
+  }
+  const legacy=bridge.compile('module name = 7; result = module name;','js','{}',false,undefined,true,false);
+  assert.equal(legacy.ok,true,legacy.message);
+  assert.equal(runInNewContext(legacy.output+'\nresult',{}),7);
+  assert.equal(read([],0,'header').value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf('module A;').slice(0,2),0,'header').value.code,'invalid_token_stream');
+  // C4/C6.3: implements is contextual, not a reserved discursive prefix.
+  const contract='module A / B;\ninterface\nresult (Number);';
+  const consumer='module Consumer;\nimplements A / B;\nimplementation\nresult = 7;';
+  const compiled=bridge.compile(consumer,'js','{}',false,JSON.stringify({'A / B':contract}),true,false);
+  assert.equal(compiled.ok,true,compiled.message);
+  assert.deepEqual(read(tokensOf(consumer),3,'inherited'),{tag:'Ok',value:{tag:'Some',value:{contract:'A / B',next:9}}});
+  assert.deepEqual(read(tokensOf('implements A / B; implementation'),0,'inherited'),{tag:'Ok',value:{tag:'Some',value:{contract:'A / B',next:6}}});
+  const malformed='module Consumer;\nimplements A / / B;\nimplementation\nresult = 7;';
+  const diagnostic=bridge.compile(malformed,'js','{}',false,undefined,true,false);
+  assert.equal(diagnostic.ok,false);
+  const {code,message,line,column,endLine,endColumn}=diagnostic.diagnostic;
+  assert.deepEqual(read(tokensOf(malformed),3,'inherited'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
+  for(const source of [
+    'interface result;', 'implements name = 7; result = implements name;',
+    'implements A / B;', 'implements A / B; interface', 'implements ; implementation',
+    'implements A / B'
+  ]){
+    assert.deepEqual(read(tokensOf(source),0,'inherited'),{tag:'Ok',value:{tag:'None'}},source);
+  }
+  assert.equal(read([],0,'inherited').value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf(consumer),-1,'inherited').value.code,'invalid_token_stream');
+  assert.equal(read(tokensOf(consumer),99,'inherited').value.code,'invalid_token_stream');
+  // C4/C6.4a: the shared reference grammar of ModuleSections and ModuleImport.
+  for(const [item,body,name] of [
+    ['result','result = 7;','result'],
+    ['long  name','long name = 7;','long name'],
+    ['add: and:','add: x, and: y = x + y;','add:and:'],
+    ['add value: to item:','add value: x, to item: y = x + y;','add value:to item:']
+  ]){
+    const source='module Ref;\ninterface\n'+item+';\nimplementation\n'+body;
+    const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(compiled.ok,true,compiled.message);
+    const itemTokens=tokensOf(source).slice(4,tokensOf(source).findIndex((t,i)=>i>=4&&t.kind==='Symbol'&&t.value===';'));
+    assert.deepEqual(read(itemTokens,0,'reference'),{tag:'Ok',value:name},item);
+  }
+  for(const item of ['_','name 42','name / other','add: tail','add: _','add: :']){
+    const source='module Ref;\ninterface\n'+item+';\nimplementation\nresult = 7;';
+    const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(compiled.ok,false,item);
+    const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+    const tokens=tokensOf(source);
+    const itemTokens=tokens.slice(4,tokens.findIndex((t,i)=>i>=4&&t.kind==='Symbol'&&t.value===';'));
+    assert.deepEqual(read(itemTokens,0,'reference'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
+  }
+  assert.equal(read([],0,'reference').value.code,'invalid_token_stream');
+  // C4/C6.4b: scan original tokens, respecting nested delimiters.
+  for(const [item,flags] of [
+    ['result',{marker:false,selector:false,opening:false}],
+    ['add: and:',{marker:false,selector:true,opening:false}],
+    ['result (Number)',{marker:false,selector:false,opening:true}],
+    ['Pair := {left: Number, right: [Number]}',{marker:true,selector:false,opening:false}],
+    ['import A { value; other; }',{marker:false,selector:false,opening:false}],
+    ['add: x (Number) :: Number',{marker:true,selector:true,opening:true}],
+    ['Kind :: (Number)',{marker:true,selector:false,opening:true}],
+    ['item {":="; [1; 2]; (3; 4)}',{marker:false,selector:false,opening:false}]
+  ]){
+    const tokens=tokensOf('module Scan;\ninterface\n'+item+';\nimplementation\nresult = 7;');
+    const count=tokensOf(item).length-1;
+    assert.deepEqual(read(tokens,4,'declaration'),{tag:'Ok',value:{item:tokens.slice(4,4+count),next:5+count,...flags}},item);
+  }
+  // Real bootstrap source exercises the nested import group and following item.
+  const scanSource='module Scan;\ninterface\nresult (Number);\nimport A { value; other; };\nimplementation\nresult = value;';
+  const scanModules=JSON.stringify({'A':'module A;\ninterface\nvalue; other;\nimplementation\nvalue = 7; other = 8;'});
+  const scanCompiled=bridge.compile(scanSource,'js','{}',false,scanModules,true,false);
+  assert.equal(scanCompiled.ok,true,scanCompiled.message);
+  const scanTokens=tokensOf(scanSource);
+  const firstScan=read(scanTokens,4,'declaration');
+  assert.equal(firstScan.tag,'Ok');
+  const secondScan=read(scanTokens,firstScan.value.next,'declaration');
+  assert.equal(secondScan.tag,'Ok');
+  assert.equal(scanTokens[secondScan.value.next].value,'implementation');
+  for(const item of [';', 'result', 'result (Number;', 'import A { value;']){
+    const source='module Scan;\ninterface\n'+item;
+    const compiled=bridge.compile(source,'js','{}',false,undefined,true,false);
+    assert.equal(compiled.ok,false,item);
+    const {code,message,line,column,endLine,endColumn}=compiled.diagnostic;
+    assert.deepEqual(read(tokensOf(source),4,'declaration'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
+  }
+  assert.equal(read([],0,'declaration').value.code,'invalid_token_stream');
+  assert.equal(read(scanTokens,-1,'declaration').value.code,'invalid_token_stream');
+  assert.equal(read(scanTokens,999,'declaration').value.code,'invalid_token_stream');
+  // C4/C6.4c: classify without reparsing or changing original tokens.
+  for(const [item,tag,canonical] of [
+    ['result','InterfaceReference','result'],
+    ['add: and:','InterfaceReference','add:and:'],
+    ['result (Number)','InterfaceSignature'],
+    ['add: x (Number) :: Number','InterfaceSignature'],
+    ['Pair := {left: Number, right: [Number]}','InterfaceType'],
+    ['Kind :: First | Second','InterfaceType'],
+    ['import A { value; other; }','InterfaceImport'],
+    ['export A { value; }','InterfaceForward']
+  ]){
+    const tokens=tokensOf('module Scan;\ninterface\n'+item+';\nimplementation\nresult = 7;');
+    const count=tokensOf(item).length-1;
+    const value=canonical===undefined?tokens.slice(4,4+count):{name:canonical,origin:tokens[4]};
+    assert.deepEqual(read(tokens,4,'item'),{tag:'Ok',value:{entry:{tag,value},next:5+count}},item);
+  }
+  // Existing bootstrap accepts imports after imports and resolves typed signatures.
+  const firstItem=read(scanTokens,4,'item');
+  assert.equal(firstItem.value.entry.tag,'InterfaceSignature');
+  assert.equal(read(scanTokens,firstItem.value.next,'item').value.entry.tag,'InterfaceImport');
+  const repeatedImport=tokensOf('import A { value; };');
+  assert.equal(read(repeatedImport,0,'item',true).value.entry.tag,'InterfaceImport');
+  for(const [prefix,item] of [
+    ['', 'add: tail;'],
+    ['import A { value; };\n','result;'],
+    ['import A { value; };\n','export A { value; };'],
+    ['import A { value; };\n','Pair := Number;'],
+    ['import A { value; };\n','result (Number);'],
+    ['import A { value; };\n','result (Number;']
+  ]){
+    const source='module Scan;\ninterface\n'+prefix+item+'\nimplementation\nresult = 7;';
+    const expected=bridge.compile(source,'js','{}',false,scanModules,true,false);
+    assert.equal(expected.ok,false,item);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    const start=4+tokensOf(prefix).length-1;
+    assert.deepEqual(read(tokensOf(source),start,'item',prefix!==''),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},item);
+  }
+  assert.equal(read([],0,'item').value.code,'invalid_token_stream');
+  // C4/C6.4d: entire module interface, including real terminators and End.
+  const fullSource='module Full;\ninterface\nresult;\nPair := {left: Number, right: Number};\nadd: and: :: (Number, Number) -> Number;\nexport A { other; };\nimport A { value; };\nimplementation\nresult = value; add: x, and: y = x + y;';
+  const fullTokens=tokensOf(fullSource);
+  const fullCompiled=bridge.compile(fullSource,'js','{}',false,scanModules,true,false);
+  assert.equal(fullCompiled.ok,true,fullCompiled.message);
+  const refCount=tokensOf('result;').length-1;
+  const typeCount=tokensOf('Pair := {left: Number, right: Number};').length-1;
+  const sigCount=tokensOf('add: and: :: (Number, Number) -> Number;').length-1;
+  const exportCount=tokensOf('export A { other; };').length-1;
+  const importCount=tokensOf('import A { value; };').length-1;
+  const typeStart=4+refCount, sigStart=typeStart+typeCount, directiveStart=sigStart+sigCount;
+  const bodyOffset=directiveStart+exportCount+importCount+1;
+  assert.equal(fullTokens[bodyOffset-1].value,'implementation');
+  assert.deepEqual(read(fullTokens,3,'sections'),{tag:'Ok',value:{
+    references:[{name:'result',origin:fullTokens[4]}],
+    signatures:[fullTokens.slice(sigStart,directiveStart-1)],
+    typeTokens:[...fullTokens.slice(typeStart,sigStart),fullTokens.at(-1)],
+    imports:fullTokens.slice(directiveStart,bodyOffset-1),
+    bodyOffset,isAbstract:false
+  }});
+  const contractTokens=tokensOf('module Abstract;\ninterface\nresult (Number);');
+  const abstractExpected={tag:'Ok',value:{references:[],signatures:[contractTokens.slice(4,-2)],typeTokens:[contractTokens.at(-1)],imports:[],bodyOffset:contractTokens.length-1,isAbstract:true}};
+  assert.deepEqual(read(contractTokens,3,'sections',true),abstractExpected);
+  assert.deepEqual(read(contractTokens,3,'sections',false,true),abstractExpected);
+  const emptyTokens=tokensOf('module Empty;\ninterface\nimplementation');
+  assert.deepEqual(read(emptyTokens,3,'sections'),{tag:'Ok',value:{references:[],signatures:[],typeTokens:[emptyTokens.at(-1)],imports:[],bodyOffset:5,isAbstract:false}});
+  for(const [items,tail] of [
+    ['result; result;','implementation\nresult = 7;'],
+    ['add: and:; add: and:;','implementation\nadd: x, and: y = x + y;'],
+    ['interface','implementation\nresult = 7;'],
+    ['import A { value; }; result;','implementation\nresult = 7;'],
+    ['result (Number;','implementation\nresult = 7;'],
+    ['add: tail;','implementation\nresult = 7;']
+  ]){
+    const source='module Full;\ninterface\n'+items+'\n'+tail;
+    const expected=bridge.compile(source,'js','{}',false,scanModules,true,false);
+    assert.equal(expected.ok,false,items);
+    const {code,message,line,column,endLine,endColumn}=expected.diagnostic;
+    assert.deepEqual(read(tokensOf(source),3,'sections'),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}},items);
+  }
+  const standaloneSource='module A / B;\ninterface\nresult (Number);\nimplementation\nresult = 7;';
+  const standaloneExpected=bridge.compile(consumer,'js','{}',false,JSON.stringify({'A / B':standaloneSource}),true,false);
+  assert.equal(standaloneExpected.ok,false);
+  {
+    const {code,message,line,column,endLine,endColumn}=standaloneExpected.diagnostic;
+    assert.deepEqual(read(tokensOf(standaloneSource),5,'sections',true),{tag:'Err',value:{code,message,locations:[{line,column,endLine,endColumn}]}});
+  }
+  assert.equal(read(contractTokens,3,'sections').value.message,'Expected implementation section');
+  assert.equal(read([],0,'sections').value.code,'invalid_token_stream');
+  assert.equal(read(fullTokens,0,'sections').value.code,'invalid_token_stream');
+  assert.equal(read(fullTokens.slice(0,-1),3,'sections').value.code,'invalid_token_stream');
   // The token start is explicit; the shared grammar also serves implements.
   assert.deepEqual(read(tokensOf('implements A / B;'),1),{tag:'Ok',value:{path:'A / B',next:5}});
   assert.deepEqual(read(tokensOf('A B;'),0),{tag:'Ok',value:{path:'A B',next:3}});

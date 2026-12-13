@@ -1,0 +1,72 @@
+module Compiler / Interface Declaration;
+
+interface
+# Scan one item at its first token. The terminating semicolon is excluded
+# from item; next is the zero-based index immediately after it.
+Interface Declaration Read := {item: [Compiler Token], next: Integer, marker: Boolean, selector: Boolean, opening: Boolean};
+read interface declaration: from: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Data / Outcome { Ok: ; Err: ; };
+
+Declaration Scan := {next: Integer, depth: Number, item: [Compiler Token], anchor: [Compiler Token],
+  marker: Boolean, selector: Boolean, opening: Boolean, done: Boolean, stopped: Boolean};
+
+next declaration index: index (Integer) -> Integer = index + 1;
+
+symbol is: token (Compiler Token), value: value (Text) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == value);
+
+declaration depth: depth (Number), token: token (Compiler Token) -> Number =
+  if (((token ~ kind) == "Symbol") AND (any: ["(", "[", "{"], satisfies: {value | value == (token ~ value)}))
+  then depth + 1
+  else (if (((token ~ kind) == "Symbol") AND (any: [")", "]", "}"], satisfies: {value | value == (token ~ value)}))
+    then depth - 1 else depth);
+
+scan declaration: state (Declaration Scan), token: token (Compiler Token), from: start (Integer) -> Declaration Scan =
+  if ((state ~ done) OR (state ~ stopped))
+  then state
+  else (if ((state ~ next) < start)
+    then (update: state, with: {next: (next declaration index: (state ~ next))})
+    else (() >> {|
+      anchored = if ((length of: (state ~ anchor)) == 0) then (update: state, with: {anchor: [token]}) else state;
+      top = (anchored ~ depth) == 0;
+      if ((token ~ kind) == "End")
+      then (update: anchored, with: {stopped: true})
+      else (if (top AND (symbol is: token, value: ";"))
+        then (update: anchored, with: {done: true, next: (next declaration index: (anchored ~ next))})
+        else (update: anchored, with: {
+          next: (next declaration index: (anchored ~ next)),
+          depth: (declaration depth: (anchored ~ depth), token: token),
+          item: (append: token, to: (anchored ~ item)),
+          marker: (anchored ~ marker) OR (top AND ((symbol is: token, value: "::") OR (symbol is: token, value: ":="))),
+          selector: (anchored ~ selector) OR ((top AND ((anchored ~ marker) == false)) AND (symbol is: token, value: ":")),
+          opening: (anchored ~ opening) OR (top AND (symbol is: token, value: "("))
+        }))
+    }));
+
+invalid declaration stream (Parser Diagnostic) = {code: "invalid_token_stream", message: "Interface declaration requires a valid token stream and start index", locations: []};
+
+declaration issue: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: "Expected interface declaration followed by ;", locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+finish declaration: state (Declaration Scan) -> Result (Interface Declaration Read, Parser Diagnostic) =
+  if ((state ~ done) AND ((length of: (state ~ item)) > 0))
+  then (Ok: {item: state ~ item, next: state ~ next, marker: state ~ marker, selector: state ~ selector, opening: state ~ opening})
+  else (fold: (state ~ anchor), with: {acc, token | Err: (declaration issue: token)}, from: (Err: invalid declaration stream));
+
+read interface declaration: tokens ([Compiler Token]), from: start (Integer) -> Result (Interface Declaration Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start < (length of: tokens)))
+  then (() >> {|
+    zero (Integer) = 0;
+    depth (Number) = 0;
+    initial (Declaration Scan) = {next: zero, depth: depth, item: [], anchor: [], marker: false, selector: false, opening: false, done: false, stopped: false};
+    state = fold: tokens, with: {acc (Declaration Scan), token (Compiler Token) | scan declaration: acc, token: token, from: start}, from: initial;
+    finish declaration: state
+  })
+  else (Err: invalid declaration stream);
