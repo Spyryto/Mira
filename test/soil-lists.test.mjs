@@ -146,7 +146,8 @@ test('Soil Lists provider pilot: real generic primitives and migrated catalog se
   const dir=mkdtempSync(join(tmpdir(),'soil-lists-pilot-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const plain=value=>JSON.parse(JSON.stringify(value));
-  const median=values=>[...values].sort((a,b)=>a-b)[1];
+  const measure=process.env.MIRA_MEASURE_FRONTEND==='true';
+  const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
   for(const variant of ['Reference','Extern']){
     const provider='Providers / Lists '+variant;
     const compile=target=>{
@@ -165,10 +166,10 @@ test('Soil Lists provider pilot: real generic primitives and migrated catalog se
       assert.deepEqual(plain(fn(...args)),expected);
       const samples=[];
       let result;
-      for(let sample=0;sample<3;sample++){
+      for(let sample=0;sample<(measure?3:1);sample++){
         const start=performance.now();
-        for(let i=0;i<repeats;i++)result=fn(...args);
-        samples.push((performance.now()-start)/repeats);
+        for(let i=0;i<(measure?repeats:1);i++)result=fn(...args);
+        samples.push((performance.now()-start)/(measure?repeats:1));
       }
       assert.deepEqual(plain(result),expected);
       assert.equal(JSON.stringify(args),before);
@@ -181,10 +182,10 @@ test('Soil Lists provider pilot: real generic primitives and migrated catalog se
     }
     const phpFile=join(dir,variant+'.php');
     writeFileSync(phpFile,php+'\n$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $app=$'+name+'; $out=[];'
-      +'foreach ($input["cases"] as $case) {$fn=$app[$case["member"]]; $args=$case["args"]; $before=json_encode($args,JSON_THROW_ON_ERROR); $warm=$fn(...$args); $samples=[]; for ($sample=0;$sample<3;$sample++) {$start=hrtime(true); for ($i=0;$i<$case["repeats"];$i++) $result=$fn(...$args); $samples[]=(hrtime(true)-$start)/1000000/$case["repeats"];} sort($samples,SORT_NUMERIC); $out[]=["ms"=>$samples[1],"result"=>$result,"warm"=>$warm,"unchanged"=>$before===json_encode($args,JSON_THROW_ON_ERROR)];}'
+      +'foreach ($input["cases"] as $case) {$fn=$app[$case["member"]]; $args=$case["args"]; $before=json_encode($args,JSON_THROW_ON_ERROR); $warm=$fn(...$args); $samples=[]; for ($sample=0;$sample<$input["samples"];$sample++) {$start=hrtime(true); for ($i=0;$i<$case["repeats"];$i++) $result=$fn(...$args); $samples[]=(hrtime(true)-$start)/1000000/$case["repeats"];} sort($samples,SORT_NUMERIC); $out[]=["ms"=>$samples[(int)floor(count($samples)/2)],"result"=>$result,"warm"=>$warm,"unchanged"=>$before===json_encode($args,JSON_THROW_ON_ERROR)];}'
       +'$invalid=[];foreach ($input["invalid"] as $args) $invalid[]=$app["wildcardOrder"](...$args); echo json_encode(["cases"=>$out,"invalid"=>$invalid],JSON_THROW_ON_ERROR);');
     const invalid=['é','A/','A-'].map(value=>[[entry(value)],origin]);
-    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({cases:cases.map(({member,args,repeats})=>({member,args,repeats})),invalid}),maxBuffer:32*1024*1024});
+    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({cases:cases.map(({member,args,repeats})=>({member,args,repeats:measure?repeats:1})),samples:measure?3:1,invalid}),maxBuffer:32*1024*1024});
     assert.ifError(native.error);assert.equal(native.status,0,native.stderr);
     const measured=JSON.parse(native.stdout);
     assert.deepEqual(measured.invalid,invalid.map(args=>plain(app.wildcardOrder(...args))));
@@ -194,7 +195,7 @@ test('Soil Lists provider pilot: real generic primitives and migrated catalog se
       assert.deepEqual(result.warm,expected);
       assert.deepEqual(result.result,expected);
       assert.equal(result.unchanged,true);
-      if(meta.corpus!=='correctness only')t.diagnostic(JSON.stringify({scope:'g6e.3l real provider pilot, median ms/call',variant,member,...meta,repeats,samples:3,jsMs:jsTimes[i],phpMs:result.ms}));
+      if(measure&&meta.corpus!=='correctness only')t.diagnostic(JSON.stringify({scope:'g6e.3l real provider pilot, median ms/call',variant,member,...meta,repeats,samples:3,jsMs:jsTimes[i],phpMs:result.ms}));
     }
     t.diagnostic(JSON.stringify({scope:'g6e.3l emitted bytes, pilot only',variant,jsBytes:Buffer.byteLength(js),phpBytes:Buffer.byteLength(php)}));
   }

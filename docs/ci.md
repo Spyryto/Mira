@@ -202,3 +202,28 @@ checks/rulesets do not require path-filtered optional workflows before
 merging; repository rules are outside this source review. The previous
 measured reports are available as workflow artifacts, not automatic
 publication on ordinary Pages.
+
+## Fifth increment candidate: differential transport and residual timings
+
+#384 9d2e798: verify-static 399.6 s, dogfood 343.9 s, C4/C6.1
+339.3 s (19/19 dogfood, 326/326 static). Build 30.3 s. Browser failed
+at studio-ide-check:196 waiting for selected snippet field items; add
+failure-only state diagnostics, no retry, timeout increase or assertion
+relaxation; root cause remains unverified.
+
+The pure frontend read adapter snapshots each JSON request/result and
+checks all PHP results in order in bounded batches (32 calls / 4 MiB
+combined input and expected output; one oversized case alone). First
+call per member still checked in isolated PHP; native negative and
+other explicit subprocess checks unchanged. Diagnostic counters record
+JS call time, PHP wall time, calls/batches/isolated. This is transitional
+handwritten test transport, not compiler logic; remove with native Mira
+test runner. No cross-revision cache or concurrency assumption.
+
+Residual g6e.3f–j and list pilot timings: normal correctness runs retain
+warmup/result, input immutability, all sizes and negative assertions,
+but execute one repetition rather than timing loops. Full historical
+sampling is opt-in MIRA_MEASURE_FRONTEND=true in existing Soil measured
+workflow, TAP artifact with revision. No change to coverage or measured
+report provenance. New timings pending CI; no speedup claimed. Split
+independent groups only after transport measurements establish need.

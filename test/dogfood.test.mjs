@@ -964,21 +964,56 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   // Keep the growing generated compiler out of argv (OS argument-size limits).
   const directory=mkdtempSync(join(tmpdir(),'mira-module-parser-'));
   t.after(()=>rmSync(directory,{recursive:true,force:true}));
+  const measure=process.env.MIRA_MEASURE_FRONTEND==='true';
   const phpFile=join(directory,'program.php');
   writeFileSync(phpFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); echo json_encode($'+name+
     '[$input["member"]](...$input["args"]), JSON_THROW_ON_ERROR);');
   // Profile generated Mira in-process; exclude PHP startup.
   const profileFile=join(directory,'profile.php');
   writeFileSync(profileFile,d.php+'\n$input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR); $fn = $'+name+'[$input["member"]]; $fn(...$input["args"]); $start = hrtime(true); for ($i=0; $i<$input["repeats"]; $i++) $result=$fn(...$input["args"]); echo json_encode(["ms"=>(hrtime(true)-$start)/1000000/$input["repeats"],"result"=>$result], JSON_THROW_ON_ERROR);');
+  // Transitional test ABI: pure generated frontend calls share one PHP
+  // process per bounded batch; negative native ABI and effectful calls
+  // below keep their original independent subprocesses.
+  const batchFile=join(directory,'batch.php');
+  writeFileSync(batchFile,d.php+'\n$cases=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $app=$'+name+'; $out=[]; foreach ($cases as $case) {$out[]=$app[$case["member"]](...$case["args"]);} echo json_encode($out,JSON_THROW_ON_ERROR);');
+  const batch=[],stats={calls:0,batches:0,isolated:0,jsMs:0,phpMs:0};
+  let batchBytes=0;
+  const flush=()=>{
+    if(!batch.length)return;
+    const cases=batch.splice(0);batchBytes=0;
+    const input='['+cases.map(c=>c.input).join(',')+']';
+    const start=performance.now();
+    const native=spawnSync('php',[batchFile],{encoding:'utf8',input,maxBuffer:64*1024*1024});
+    stats.phpMs+=performance.now()-start;stats.batches++;
+    assert.ifError(native.error);
+    assert.equal(native.status,0,(native.stderr||('PHP terminated: '+native.signal))+'; batch '+cases.map(c=>c.label).join(', '));
+    const results=JSON.parse(native.stdout);
+    assert.equal(results.length,cases.length);
+    for(let i=0;i<cases.length;i++)assert.deepEqual(results[i],JSON.parse(cases[i].expected),cases[i].label);
+  };
   const read=(tokens,start,member='read',importing=false,missing=false)=>{
     const args=member==='intervalDomains'?[]:['header','reference','importName','syntax','classifyContract','integerHull','numericType','decimalMagnitude','canonicalChoices','textType','grammarValid','grammarType','grammarNfa','grammarDfa','compileGrammar','constantGrammar','constantGrammarMachine','annotatedName','publicValueSignature','publicSignature','declarationParts','valueHeader','functionHeader','parsedDeclaration','compilationSegments','classifiedSegment','sumConstructors','operatorFacts','operatorValue','potentialCallable','variableSpelling'].includes(member)?[tokens]:member==='item'?[tokens,start,importing]:member==='sections'?[tokens,start,importing,missing]:[tokens,start];
+    const jsStart=performance.now();
     const actual=plain(app[member](...args));
-    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify({member,args})});
-    assert.ifError(native.error);
-    assert.equal(native.status,0,native.stderr||('PHP terminated: '+native.signal));
-    assert.deepEqual(JSON.parse(native.stdout),actual);
+    stats.jsMs+=performance.now()-jsStart;
+    const input=JSON.stringify({member,args}),expected=JSON.stringify(actual);
+    const label=member+' case '+(++stats.calls);
+    // Keep an independent process oracle for the first call of each
+    // member, to catch differences caused by sharing the batch process.
+    if(!seenMembers.has(member)){
+      seenMembers.add(member);
+      const phpStart=performance.now();
+      const native=spawnSync('php',[phpFile],{encoding:'utf8',input,maxBuffer:64*1024*1024});
+      stats.phpMs+=performance.now()-phpStart;stats.isolated++;
+      assert.ifError(native.error);assert.equal(native.status,0,native.stderr||('PHP terminated: '+native.signal));
+      assert.deepEqual(JSON.parse(native.stdout),actual,label);
+    }
+    const bytes=Buffer.byteLength(input)+Buffer.byteLength(expected);
+    if(batch.length>=32||batchBytes+bytes>4*1024*1024)flush();
+    batch.push({input,expected,label});batchBytes+=bytes;
     return actual;
   };
+  const seenMembers=new Set();
   const tokensOf=source=>{
     const scan=bridge.lexRecords(source);
     assert.deepEqual(plain(scan.errors),[]);
@@ -6472,15 +6507,15 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         assert.deepEqual(plain(app.wildcardOrder(...args)),expected);
         const start=performance.now();
         let ordered;
-        for(let i=0;i<repeats;i++)ordered=app.wildcardOrder(...args);
-        const jsMs=(performance.now()-start)/repeats;
+        for(let i=0;i<(measure?repeats:1);i++)ordered=app.wildcardOrder(...args);
+        const jsMs=(performance.now()-start)/(measure?repeats:1);
         assert.deepEqual(plain(ordered),expected);
-        const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member:'wildcardOrder',args,repeats})});
+        const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member:'wildcardOrder',args,repeats:measure?repeats:1})});
         assert.ifError(native.error);
         assert.equal(native.status,0,native.stderr);
         const profile=JSON.parse(native.stdout);
         assert.deepEqual(profile.result,expected);
-        t.diagnostic(JSON.stringify({scope:'wildcard ordering only, ms/call, exploratory',size,repeats,jsMs,phpMs:profile.ms}));
+        if(measure)t.diagnostic(JSON.stringify({scope:'wildcard ordering only, ms/call, exploratory',size,repeats,jsMs,phpMs:profile.ms}));
       }
       // g6e.3g: compare the production sorter and a reusable indexed
       // candidate, preserving the production linker unchanged.
@@ -6490,16 +6525,16 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.deepEqual(plain(app[member](...args)),expected,member+' warmup');
           const start=performance.now();
           let result;
-          for(let i=0;i<repeats;i++)result=app[member](...args);
-          const jsMs=(performance.now()-start)/repeats;
+          for(let i=0;i<(measure?repeats:1);i++)result=app[member](...args);
+          const jsMs=(performance.now()-start)/(measure?repeats:1);
           assert.deepEqual(plain(result),expected,member);
           assert.equal(JSON.stringify(args),before,member+' input immutable');
-          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats})});
+          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats:measure?repeats:1})});
           assert.ifError(native.error);
           assert.equal(native.status,0,native.stderr);
           const measured=JSON.parse(native.stdout);
           assert.deepEqual(measured.result,expected,member+' PHP');
-          t.diagnostic(JSON.stringify({scope:'g6e.3g comparative, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
+          if(measure)t.diagnostic(JSON.stringify({scope:'g6e.3g comparative, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
         };
         // Same input size and callback count for the scalar fold and
         // repeated append. collect: identity is the list-building control.
@@ -6554,16 +6589,16 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.deepEqual(plain(app[member](...args)),expected,member+' warmup');
           const start=performance.now();
           let result;
-          for(let i=0;i<repeats;i++)result=app[member](...args);
-          const jsMs=(performance.now()-start)/repeats;
+          for(let i=0;i<(measure?repeats:1);i++)result=app[member](...args);
+          const jsMs=(performance.now()-start)/(measure?repeats:1);
           assert.deepEqual(plain(result),expected,member);
           assert.equal(JSON.stringify(args),before,member+' input immutable');
-          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats})});
+          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats:measure?repeats:1})});
           assert.ifError(native.error);
           assert.equal(native.status,0,native.stderr);
           const measured=JSON.parse(native.stdout);
           assert.deepEqual(measured.result,expected,member+' PHP');
-          t.diagnostic(JSON.stringify({scope:'g6e.3h composition, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
+          if(measure)t.diagnostic(JSON.stringify({scope:'g6e.3h composition, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
         };
         // Exact JS/PHP parity: empty, singleton, duplicates, negatives,
         // select none/all/partial. Retain the original order of each list.
@@ -6616,16 +6651,16 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.deepEqual(plain(app[member](...args)),expected,member+' warmup');
           const start=performance.now();
           let result;
-          for(let i=0;i<repeats;i++)result=app[member](...args);
-          const jsMs=(performance.now()-start)/repeats;
+          for(let i=0;i<(measure?repeats:1);i++)result=app[member](...args);
+          const jsMs=(performance.now()-start)/(measure?repeats:1);
           assert.deepEqual(plain(result),expected,member);
           assert.equal(JSON.stringify(args),before,member+' input immutable');
-          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats})});
+          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats:measure?repeats:1})});
           assert.ifError(native.error);
           assert.equal(native.status,0,native.stderr);
           const measured=JSON.parse(native.stdout);
           assert.deepEqual(measured.result,expected,member+' PHP');
-          t.diagnostic(JSON.stringify({scope:'g6e.3i concatenation, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
+          if(measure)t.diagnostic(JSON.stringify({scope:'g6e.3i concatenation, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
         };
         for(const chunks of [[],[[]],[[1]],[[1,0],[],[2,2],[-3,4]]]){
           const expected=chunks.flat();
@@ -6683,16 +6718,16 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.deepEqual(plain(localApp[member](...args)),expected);
           const start=performance.now();
           let result;
-          for(let i=0;i<repeats;i++)result=localApp[member](...args);
-          const jsMs=(performance.now()-start)/repeats;
+          for(let i=0;i<(measure?repeats:1);i++)result=localApp[member](...args);
+          const jsMs=(performance.now()-start)/(measure?repeats:1);
           assert.deepEqual(plain(result),expected);
           assert.equal(JSON.stringify(args),before);
-          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats})});
+          const native=spawnSync('php',[profileFile],{encoding:'utf8',input:JSON.stringify({member,args,repeats:measure?repeats:1})});
           assert.ifError(native.error);
           assert.equal(native.status,0,native.stderr);
           const measured=JSON.parse(native.stdout);
           assert.deepEqual(measured.result,expected);
-          t.diagnostic(JSON.stringify({scope:'g6e.3j soil lists, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
+          if(measure)t.diagnostic(JSON.stringify({scope:'g6e.3j soil lists, ms/call',member,...meta,repeats,jsMs,phpMs:measured.ms}));
         };
         for(const [left,right] of [[[],[]],[[1],[]],[[],[2]],[[1,2,2],[0,-3]]]){
           const merged=[...left,...right];
@@ -7227,6 +7262,8 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
   assert.equal(read(tokensOf('module A;'),-1).value.code,'invalid_token_stream');
   assert.equal(read(tokensOf('module A;'),99).value.code,'invalid_token_stream');
   assert.equal(read(tokensOf('module A;').slice(0,2),1).value.code,'invalid_token_stream');
+  flush();
+  t.diagnostic(JSON.stringify({scope:'frontend differential transport, wall ms',...stats,measure}));
 });
 
 test('Compiler Type API: constructible algebra and finite recursive references on JS/PHP', () => {

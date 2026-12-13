@@ -49,6 +49,12 @@ jobs:
         run: npm run build:studio
       - name: Verify measured reports and JS/PHP parity
         run: node --test test/soil-storage.test.mjs test/soil-json-validator.test.mjs test/soil-text-extern.test.mjs
+      - name: Measure frontend and Soil list pilot (same semantic fixtures)
+        env:
+          MIRA_MEASURE_FRONTEND: 'true'
+        run: |
+          npm run build
+          node --test --test-name-pattern='C4/C6.1: module path parser|Soil Lists provider pilot' test/dogfood.test.mjs test/soil-lists.test.mjs | tee dist/frontend-measurements.tap
       - name: Measure command construction and dispatch
         run: node scripts/benchmark-soil-commands.mjs
       - name: Measure Atlas
@@ -79,4 +85,5 @@ jobs:
             dist/studio/docs/
             dist/soil-commands-benchmark.json
             dist/atlas-benchmark.json
+            dist/frontend-measurements.tap
           if-no-files-found: warn
