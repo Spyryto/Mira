@@ -227,3 +227,16 @@ sampling is opt-in MIRA_MEASURE_FRONTEND=true in existing Soil measured
 workflow, TAP artifact with revision. No change to coverage or measured
 report provenance. New timings pending CI; no speedup claimed. Split
 independent groups only after transport measurements establish need.
+
+### Verified fifth increment — f725434
+
+All five applicable workflows green (Studio 49112160850, Soil
+49112160869). verify-static 183.1 s versus 399.6 s; dogfood 124.8 s
+versus 343.9 s; C4/C6.1 117.9 s versus 339.3 s. 326/326 static,
+19/19 dogfood. 3148 differential requests, 99 batches, 155 isolated
+oracle calls; JS calls 3.685 s, PHP transport wall 47.211 s. The
+measured workflow retained 2/2 selected tests and 3148 requests, with
+full repetitions (different runner). Browser completion passed; the
+prior timeout is not explained. Single runs, not controlled timings.
+The approximate three-minute feedback goal is reached; defer further
+parallelization and return to self-hosting.

@@ -1,0 +1,100 @@
+module Compiler / Module Graph;
+
+interface
+# Named logical module traversal over a pre-tokenized source bundle.
+# Physical resolution, contracts, and semantic linking are separate stages.
+Graph Source := {path: Text, tokens: [Compiler Token]};
+Graph Diagnostic := {file: Option (Text), issue: Parser Diagnostic};
+Module Graph Read := {completed: [Text], edges: [Dependency Request]};
+read module graph: with: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Module Dependencies { Dependency Request; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Option; Result; };
+
+implementation
+import Compiler / Module Header { read module header: ; };
+import Compiler / Module Dependencies { read dependency requests: with: ; };
+import Data / Dictionary { Dictionary; dictionary from: ; lookup key: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Some: ; None; Ok: ; Err: ; };
+
+Graph Context := {sources: Dictionary ([Compiler Token]), active: [Text], file: Option (Text)};
+
+graph issue: message (Text), at: origin (Compiler Token), file: file (Option (Text)) -> Graph Diagnostic =
+  {file: file, issue: {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]}};
+
+graph unsupported: message (Text), file: file (Option (Text)) -> Graph Diagnostic =
+  {file: file, issue: {code: "unsupported_module_graph", message: message, locations: []}};
+
+graph contains: path (Text), in: paths ([Text]) -> Boolean =
+  any: paths, satisfies: {item (Text) | item == path};
+
+empty graph (Module Graph Read) = {completed: [], edges: []};
+
+# The explicit root is active but is not a resolver read. Record every
+# directive before recursion (including repeated imports); publish each
+# node once, after its dependencies. The limit excludes the root.
+visit graph edge: edge (Dependency Request), state: state (Module Graph Read), context: context (Graph Context) -> Result (Module Graph Read, Graph Diagnostic) =
+  () >> {|
+    path = edge ~ target;
+    file = context ~ file;
+    origin = edge ~ origin;
+    if (((edge ~ kind) != "import") AND ((edge ~ kind) != "export"))
+    then (Err: (graph unsupported: "Only logical imports and re-exports are supported", file: file))
+    else (() >> {|
+      next = update: state, with: {edges: (append: edge, to: (state ~ edges))};
+      if (graph contains: path, in: (state ~ completed))
+      then (Ok: next)
+      else (if (graph contains: path, in: (context ~ active))
+        then (Err: (graph issue: (join text: ["Import cycle involving ", path], with: ""), at: origin, file: file))
+        else (if ((((length of: (state ~ completed)) + (length of: (context ~ active)) - 1) >= 128) OR ((length of: (context ~ active)) >= 33))
+          then (Err: (graph issue: "Module graph limit exceeded", at: origin, file: file))
+          else (match: (lookup key: path, in: (context ~ sources)) {
+            none: {| Err: (graph issue: (join text: ["Module not found: ", path], with: ""), at: origin, file: file)},
+            some: {tokens | match: (read module header: tokens) {
+              err: {issue | Err: {file: (Some: path), issue: issue}},
+              ok: {header | match: header {
+                none: {| Err: (graph issue: (join text: ["Module declaration does not match requested path ", path], with: ""), at: origin, file: file)},
+                some: {declaration | if ((declaration ~ path) != path)
+                  then (Err: (graph issue: (join text: ["Module declaration does not match requested path ", path], with: ""), at: origin, file: file))
+                  else (visit graph node: path, tokens: tokens, state: next, context: (update: context, with: {active: (append: path, to: (context ~ active)), file: (Some: path)}))}
+              }}
+            }}
+          })))
+    })
+  };
+
+advance graph edge: current (Result (Module Graph Read, Graph Diagnostic)), edge: edge (Dependency Request), context: context (Graph Context) -> Result (Module Graph Read, Graph Diagnostic) =
+  match: current {
+    err: {issue | current},
+    ok: {state | visit graph edge: edge, state: state, context: context}
+  };
+
+visit graph node: path (Text), tokens: tokens ([Compiler Token]), state: state (Module Graph Read), context: context (Graph Context) -> Result (Module Graph Read, Graph Diagnostic) =
+  match: (read dependency requests: tokens, with: []) {
+    err: {issue | Err: {file: context ~ file, issue: issue}},
+    ok: {edges | () >> {|
+      seed (Result (Module Graph Read, Graph Diagnostic)) = Ok: state;
+      match: (fold: edges, with: {current (Result (Module Graph Read, Graph Diagnostic)), edge (Dependency Request) | advance graph edge: current, edge: edge, context: context}, from: seed) {
+        err: {issue | Err: issue},
+        ok: {final | Ok: (update: final, with: {completed: (append: path, to: (final ~ completed))})}
+      }
+    }}
+  };
+
+read module graph: tokens ([Compiler Token]), with: sources ([Graph Source]) -> Result (Module Graph Read, Graph Diagnostic) =
+  match: (read module header: tokens) {
+    err: {issue | Err: {file: None, issue: issue}},
+    ok: {header | match: header {
+      none: {| Err: (graph unsupported: "Named root required", file: None)},
+      some: {declaration | () >> {|
+        path = declaration ~ path;
+        indexed = dictionary from: (collect: sources, with: {source (Graph Source) | {key: source ~ path, value: source ~ tokens}});
+        context (Graph Context) = {sources: indexed, active: [path], file: None};
+        visit graph node: path, tokens: tokens, state: empty graph, context: context
+      }}
+    }}
+  };

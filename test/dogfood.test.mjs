@@ -1386,6 +1386,63 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.deepEqual(read(tokens,selections,'dependencyRequests'),read(tokens,0,'syntax'));
   }
 
+  // C4/C6.14b: named logical DFS, no binding or physical loader yet.
+  {
+    const leaf='module Leaf; interface value; implementation value = 7;';
+    const left='module Left; interface export Leaf {value => left;}; implementation';
+    const right='module Right; interface right; implementation import Leaf {value;}; right = value;';
+    const root='module Root; interface result; implementation import Left {left;}; import Right {right;}; import Left {left => again;}; result = left + right + again;';
+    const bundle=modules=>Object.entries(modules).map(([path,source])=>({path,tokens:tokensOf(source)}));
+    const option=value=>value.tag==='Some'?value.value:null;
+    const projectEdge=edge=>({from:edge.from??null,to:edge.to,kind:edge.kind,phase:edge.phase,contract:edge.contract??null,wildcard:edge.wildcard??false,names:edge.names??[],line:edge.line,column:edge.column});
+    const actualEdge=edge=>({from:option(edge.source),to:edge.target,kind:edge.kind,phase:edge.phase,contract:option(edge.contract),wildcard:edge.wildcard,names:edge.names.map(({name,alias})=>({name,alias})),line:edge.origin.line,column:edge.origin.column});
+    for(const modules of [{Left:left,Right:right,Leaf:leaf},{Leaf:leaf,Right:right,Left:left}]){
+      const actual=read(tokensOf(root),bundle(modules),'moduleGraph');
+      assert.equal(actual.tag,'Ok',JSON.stringify(actual));
+      assert.deepEqual(actual.value.completed,['Leaf','Left','Right','Root']);
+      const report=bridge.interfaces(root,'{}',JSON.stringify(modules),'{}');
+      assert.equal(report.ok,true,report.message);
+      assert.deepEqual(actual.value.edges.map(actualEdge),JSON.parse(report.output).dependencies.map(projectEdge));
+      assert.deepEqual(actual.value.edges.map(e=>[option(e.source),e.target]),[['Root','Left'],['Left','Leaf'],['Root','Right'],['Right','Leaf'],['Root','Left']]);
+      for(const edge of actual.value.edges){
+        const source=option(edge.source)==='Root'?root:modules[option(edge.source)];
+        assert.ok(tokensOf(source).some(token=>JSON.stringify(token)===JSON.stringify(edge.origin)));
+      }
+    }
+    const empty='module Empty; interface result; implementation result = 1;';
+    assert.deepEqual(read(tokensOf(empty),[],'moduleGraph'),{tag:'Ok',value:{completed:['Empty'],edges:[]}});
+    const rootA='module Root; interface result; implementation import A {value;}; result = value;';
+    const cycle='module A; interface value; implementation import Root {result;}; value = result;';
+    const nestedMissing='module A; interface value; implementation import Missing {value => other;}; value = other;';
+    const wrong='module Other; interface value; implementation value = 1;';
+    const chain=Object.fromEntries(Array.from({length:34},(_,i)=>['N'+i,'module N'+i+'; interface value; implementation '+(i===33?'value = 1;':'import N'+(i+1)+' {value => other;}; value = other;')]));
+    const chainRoot=rootA.replace('import A','import N0');
+    for(const [source,modules,message] of [
+      [rootA,{},'Module not found: A'],
+      [rootA,{A:cycle},'Import cycle involving Root'],
+      [rootA,{A:nestedMissing},'Module not found: Missing'],
+      [rootA,{A:wrong},'Module declaration does not match requested path A'],
+      [chainRoot,chain,'Module graph limit exceeded']
+    ]){
+      const actual=read(tokensOf(source),bundle(modules),'moduleGraph');
+      assert.equal(actual.tag,'Err',JSON.stringify(actual));
+      assert.equal(actual.value.issue.message,message);
+      for(const target of ['js','php']){
+        const expected=bridge.compile(source,target,'{}',false,JSON.stringify(modules),true,false);
+        assert.equal(expected.ok,false,source);
+        const {code,message,line,column,endLine,endColumn,file}=expected.diagnostic;
+        assert.deepEqual(actual.value.issue,{code,message,locations:[{line,column,endLine,endColumn}]},source);
+        assert.equal(option(actual.value.file),file??null,source);
+      }
+    }
+    const flat='result = 1;';
+    assert.equal(read(tokensOf(flat),[],'moduleGraph').value.issue.code,'unsupported_module_graph');
+    const provider='module Provider; implements Service; implementation value = 1;';
+    assert.equal(read(tokensOf(provider),[],'moduleGraph').value.issue.code,'unsupported_module_graph');
+    const legacy='module Root; import "legacy.mira"; result = 1;';
+    assert.equal(read(tokensOf(legacy),[],'moduleGraph').value.issue.code,'unsupported_module_graph');
+  }
+
   const abstractSyntax=tokensOf('module A; interface result (Number);');
   const abstractResult=read(abstractSyntax,0,'syntax');
   assert.equal(abstractResult.value.form.tag,'ExplicitInterface');

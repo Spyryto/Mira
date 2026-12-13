@@ -203,3 +203,19 @@ Module Dependencies:56:38. Fix in Mira: token esplicitamente tipizzato
 con coordinate Integer, lookup invariato, nessuna origine sintetica
 restituita. Test e bootstrap invariati. Module Graph sospeso fino a CI
 applicabile verde. Nessun merge.
+
+## C4/C6.14b — Module Graph (candidato)
+
+f725434: CI 5/5 verde, 326/326 statici e 19/19 dogfood; verifica
+statica 183.1 s rispetto a 399.6 s. Riprendiamo il self-hosting.
+Compiler / Module Graph visita il sottoinsieme logico nominato su
+bundle di token: archi preordine, cache dei completamenti postordine,
+stack attivo, limiti letture/profondita. Riusa Data / Dictionary,
+Module Header, Module Dependencies, Services / Text e append Core.
+Origini e file conservati. Test differenziali JS/PHP contro bootstrap
+per archi, ciclo, mancanza, mismatch semplice e profondita; golden per
+ordine, cache e forme escluse. Nessun nuovo Haxe o extern. Non e un
+loader completo: resolver fisico e dimensione testo, file legacy,
+contratti/provider, controlli semantici, precedenza completa errori
+(anche mismatch anticipato) e integrazione restano aperti.
+CI da verificare. Nessun merge.
