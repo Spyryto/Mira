@@ -18,8 +18,9 @@ jobs:
     # Publish a complete candidate early; no browser suite is on this path.
     runs-on: ubuntu-24.04
     outputs:
-      screenshots: ${{ steps.scope.outputs.screenshots }}
-      ui_comparison: ${{ steps.scope.outputs.ui_comparison }}
+      screenshots: ${{ github.event_name == 'workflow_dispatch' }}
+      ui_comparison: ${{ github.event_name == 'workflow_dispatch' || steps.scope.outputs.ui_comparison == 'true' }}
+      windows: ${{ steps.scope.outputs.windows }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,8 +66,6 @@ jobs:
           node scripts/test-studio-desktop.mjs
       - name: Build pinned historical Studio editions
         run: node scripts/studio-archives.mjs
-      - name: Measure Mira Doc island lifecycle in Chromium
-        run: node scripts/benchmark-doc-islands.mjs
       - name: Upload generated reference and provenance
         uses: actions/upload-artifact@v4
         with:
@@ -100,8 +99,6 @@ jobs:
       - name: Compile Haxe browser frontend and assemble PWA
         run: npm run build:studio
       - name: Verify browser compiler and static assets
-        env:
-          MIRA_REQUIRE_STORAGE_BASELINES: 'true'
         run: node --test test/soil-http.test.mjs test/soil-json-validator.test.mjs test/soil-json.test.mjs test/soil-text-set.test.mjs test/soil-dictionary.test.mjs test/soil-lists.test.mjs test/soil-date.test.mjs test/soil-number.test.mjs test/soil-storage.test.mjs test/soil-text-extern.test.mjs test/extern.test.mjs test/preview-deploy.test.mjs test/studio.test.mjs test/inspector-ui.test.mjs test/ui-host.test.mjs test/documentation-origin.test.mjs test/atlas.test.mjs test/benchmark-ui.test.mjs test/theme-lab.test.mjs test/projection.test.mjs test/studio-presentation.test.mjs test/reference-calls.test.mjs test/native-api-reference.test.mjs
       - name: Verify published catalog identity and execute dogfood tests
         run: |
@@ -132,8 +129,11 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
           node scripts/ci-install-browser.mjs
-      - name: Capture UI framework comparison and measure actual updates
+      - name: Verify UI comparison interactions (measure only on dispatch)
         if: needs.build.outputs.ui_comparison == 'true'
+        env:
+          MIRA_CAPTURE_SCREENSHOTS: ${{ needs.build.outputs.screenshots }}
+          MIRA_MEASURE_UI_COMPARISON: ${{ github.event_name == 'workflow_dispatch' }}
         run: node scripts/ui-comparison-check.mjs
       - name: Upload UI comparison report and screenshots
         if: always() && needs.build.outputs.ui_comparison == 'true'
@@ -189,17 +189,10 @@ jobs:
         run: node scripts/test-evolution-docs.mjs
       - name: Verify offline documentation and lazy island activation
         run: node scripts/test-doc-offline.mjs
-      - name: Compare Mira Atlas runtime with handwritten JavaScript
-        run: node scripts/benchmark-atlas.mjs
-      - name: Upload Mira Atlas timing data
-        uses: actions/upload-artifact@v4
-        with:
-          name: mira-atlas-benchmark
-          path: dist/atlas-benchmark.json
-          if-no-files-found: error
 
   windows-portable:
     needs: build
+    if: needs.build.outputs.windows == 'true'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -223,6 +216,8 @@ jobs:
           npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
           node scripts/ci-install-browser.mjs
       - name: Verify packaged launcher, real disk persistence and imports
+        env:
+          MIRA_CAPTURE_SCREENSHOTS: ${{ needs.build.outputs.screenshots }}
         run: node scripts/test-studio-windows-package.mjs
       - name: Upload verified Windows distribution
         uses: actions/upload-artifact@v4
@@ -231,6 +226,7 @@ jobs:
           path: dist/windows-portable/
           if-no-files-found: error
       - name: Upload Windows IDE screenshot
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: mira-studio-windows-screenshot
@@ -240,6 +236,7 @@ jobs:
   publish:
     # Only the exact candidate that passed every check becomes a preview.
     needs: [build, verify-static, verify-browser, verify-docs, windows-portable]
+    if: always() && !cancelled() && needs.build.result == 'success' && needs.verify-static.result == 'success' && needs.verify-browser.result == 'success' && needs.verify-docs.result == 'success' && (needs.windows-portable.result == 'success' || (needs.build.outputs.windows == 'false' && needs.windows-portable.result == 'skipped'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

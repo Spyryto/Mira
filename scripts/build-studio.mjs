@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {generateJsonDecoder} from './json-contract.mjs';
 import {loadProject,buildProject} from './project.mjs';
+import {docMeasurementBuildId,measurementsPath} from './doc-measurements.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const destination = resolve(root, 'dist/studio');
@@ -201,6 +202,9 @@ if (!buildId) {
   });
   buildId = git.status === 0 ? git.stdout.trim() : 'local-dev';
 }
+// Do not let a measured edition reuse an ordinary edition's offline cache.
+if(process.env.MIRA_MEASURE_DOCS==='true')
+  buildId=docMeasurementBuildId(buildId,readFileSync(measurementsPath));
 const worker = readFileSync(resolve(root, 'studio/sw.js'), 'utf8');
 writeFileSync(resolve(destination, 'sw.js'),
   worker.replaceAll('__CACHE_VERSION__', buildId));
