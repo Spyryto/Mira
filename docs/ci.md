@@ -117,3 +117,88 @@ even with a browser cache hit; IDE browser assertions took 43 s.
 - No changes to the deployment gate, responsive tests, offline tests,
   Windows package tests or the language runtime. Measure warm and cold runs
   before claiming a further speedup.
+
+## Fourth increment: separate measurements, correctness and distribution
+
+PR #384, revision 688ab3c (2026-12-12): Haxe browser compilation 522 ms;
+Studio assembly 101 s. The documentation generation stage ran Storage,
+JSON and Text measurements and historical compiler builds in each of
+three independent jobs. Full-stack command measurement took 112 s;
+knowledge profiling about 134 s. The differential dogfood suite remains
+mandatory and is not shortened or skipped.
+
+- Ordinary Studio builds always compile current documents, build the real
+  specialized JSON validator and generate size information. Temporal
+  reports are explicitly marked not-measured; no synthetic or stale timings
+  are displayed. Historical results with their recorded run provenance
+  remain in the documents. The offline cache contains the status reports.
+- The separate Soil performance workflow runs npm run docs:measure to
+  generate dist/doc-measurements.json, then builds with MIRA_MEASURE_DOCS=true.
+  Rendering consumes data only: it never invokes a timing workload. Evidence
+  must match the Git revision, source-input fingerprint and compiler hash.
+  It verifies the original measured report assertions and runs the command,
+  Atlas and island benchmarks. It preserves reports, actual revision and
+  rendered measured documentation as an artifact, not as the ordinary
+  preview. Run manually, weekly or for changes to measurement infrastructure.
+  Local opt-in: npm run docs:measure, then MIRA_MEASURE_DOCS=true npm run
+  build:studio (set the environment variable in your shell). Ordinary test
+  runs use the same setting as their build. The generated validator is
+  always built from current sources and checked against measured metadata.
+- Core and Studio static tests, including all differential JS/PHP tests,
+  continue on every PR. Full-stack retains all integration tests but no
+  timing workload. The duplicate inexpensive bootstrap builds remain
+  for parallelism; no repeated expensive benchmarks.
+- SDK verification is limited to SDK changes, tags and manual requests;
+  releases are explicitly dispatched on main. The experimental SDK is
+  not deleted. Windows portable is required on main, manual runs and
+  PRs outside the conservative compiler/documentation/test-only scope.
+  The actual #384 frontend and list library path mix does not need a
+  Windows package; desktop, runtime, shared storage and unknown changes do.
+  Publication tolerates only an intentionally skipped Windows check.
+- Routine Studio/IDE screenshots are disabled except on manual runs;
+  functional browser assertions are retained. The comparison assets
+  and pinned historical editions remain part of the complete PWA;
+  no unmeasured claim of archive-cache savings. Comparison browser
+  interactions remain on relevant changes; screenshots and the timed
+  500-update workload run only on manual Studio dispatch. Windows screenshot
+  capture also follows that policy. Graph profiling uses a narrower PR scope
+  and remains available weekly or manually.
+
+The trade-off is that ordinary documentation previews no longer claim new
+performance measurements. Use the measured artifact for fresh results.
+This change does not restructure the large differential dogfood test;
+that is a separate correctness-preserving optimization.
+
+The completed #384 verify-static log measured 329.3 s for dogfood, of
+which 324.9 s was the single C4/C6.1 test. This is now the next critical
+path, not Haxe or packaging. Do not remove differential cases: profile
+compilation, target subprocesses and repeated fixture construction before
+partitioning or reusing their results. Initial #385 ordinary build log:
+5.2 s versus #384 101.3 s (different revisions and runners).
+
+### Review of PR #385
+The 23cfab9 revision passed all six workflows. Actual log durations (seconds):
+Studio build:studio 4.3 (previous #384 101.3); Studio assembly job 40.6;
+verify-static 44.2; verify-browser 70.7; verify-docs 44.1;
+Windows 49.3; publish 3.8. Studio elapsed about 130 s including job
+handoffs. Full-stack 24.4 (previous 188.1), all 15 integration tests.
+Core 380 tests; static suite 323 tests; dogfood 11 tests on the main-based
+PR, not the 19 tests of the still-unmerged #384. The measured workflow
+took 203.4 s, including 59.9 s measurement generation, 4.1 s rendering
+and 113.3 s command measurement. Graph profiling was intentionally
+triggered by the CI change (213 s), as was SDK. These are one-run
+measurements, not a same-input controlled comparison.
+
+Review fixes: restore the graph membership fixture and scope script to
+performance workflow path filters; distinguish ordinary and measured
+offline editions using the hash of the measurement bundle; reject
+inconsistent report environment revisions and remove old evidence before
+starting a new measurement. The measured bundle is committed atomically
+to its local output path. Added regression checks for these invariants.
+The Studio publication gate still requires the mandatory tests and
+accepts skipped Windows only when scope explicitly excludes it.
+No changes to compiler or dogfood semantics. Confirm required GitHub
+checks/rulesets do not require path-filtered optional workflows before
+merging; repository rules are outside this source review. The previous
+measured reports are available as workflow artifacts, not automatic
+publication on ordinary Pages.

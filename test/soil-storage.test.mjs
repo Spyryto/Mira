@@ -71,15 +71,20 @@ test('Mira Docs Soil is indexed and available offline',()=>{
   assert.match(page,/Mira Soil/);assert.match(page,/Storage Safe/);assert.match(page,/43/);
   assert.doesNotMatch(page,/compiler\.js/);
   const data=JSON.parse(read('dist/studio/docs/soil/data.json'));
-  assert.equal(data.performance,'measured');
+  assert.equal(data.performance,process.env.MIRA_MEASURE_DOCS==='true'?'measured':'not-measured');
   for(const entry of data.files)assert.equal(entry.lines,read(entry.path).trimEnd().split('\n').length);
   for(const path of ['soil/index.html','soil/data.json','soil/soil.mira','soil/storage-benchmark.json'])assert.ok(read('dist/studio/sw.js').includes('./docs/'+path));
 });
 
 test('Soil Storage benchmark publishes real samples and medians without timing gates',()=>{
   const report=JSON.parse(read('dist/studio/docs/soil/storage-benchmark.json'));
-  assert.equal(report.status,'measured');
   assert.equal(report.schemaVersion,2);
+  if(process.env.MIRA_MEASURE_DOCS!=='true'){
+    assert.equal(report.status,'not-measured');
+    assert.equal(report.targets,undefined);
+    assert.match(read('dist/studio/docs/soil/index.html'),/Non misurato/);
+  }else{
+  assert.equal(report.status,'measured');
   assert.equal(report.workload.repetitions,7);
   const c=report.compilerComparison;
   assert.ok(report.workload.scenarios.some(s=>s.id==='invalidText'));
@@ -122,6 +127,7 @@ test('Soil Storage benchmark publishes real samples and medians without timing g
     assert.notEqual(baseline.sha256,rows.soilBeforeBlocks.sha256,'Tail-block lowering must reach the actual Storage '+target+' workload');
     assert.equal(baseline.fieldGuardSites,rows.soilBeforeBlocks.fieldGuardSites);
     assert.notEqual(baseline.sha256,rows.soilBeforeForwarding.sha256,'Forwarder specialization must reach Storage '+target);
+  }
   }
   const page=read('dist/studio/docs/soil/index.html');
   assert.match(page,/Benchmark Storage Safe/);

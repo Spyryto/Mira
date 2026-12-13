@@ -12,6 +12,7 @@
     "build:json": "npm run build && node scripts/build-json-service.mjs",
     "test:studio": "npm run build:studio && node --test test/studio.test.mjs",
     "docs": "node scripts/generate-reference.mjs && node scripts/generate-documentation-origin.mjs",
+    "docs:measure": "node scripts/measure-docs.mjs",
     "docs:check": "node scripts/generate-documentation-origin.mjs --check",
     "benchmark:atlas": "npm run build:studio && node scripts/benchmark-atlas.mjs",
     "benchmark:gui": "npm run build:studio && node --test --test-name-pattern='synthetic GUI benchmark' test/ui-host.test.mjs",

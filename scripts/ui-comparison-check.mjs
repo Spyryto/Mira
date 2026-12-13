@@ -4,6 +4,8 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import assert from 'node:assert/strict';
 const base=resolve('dist/studio/ui-compare'),out=resolve('dist/ui-comparison-report');
+const captureScreenshots=process.env.MIRA_CAPTURE_SCREENSHOTS!=='false';
+const measure=process.env.MIRA_MEASURE_UI_COMPARISON!=='false';
 await mkdir(out,{recursive:true});
 const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.woff2':'font/woff2'};
 const server=createServer(async(req,res)=>{try{const p=resolve(base,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(base+sep))throw Error('outside');const bytes=await readFile(p);res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(bytes)}catch{if(!res.headersSent)res.writeHead(404);res.end()}});
@@ -25,9 +27,9 @@ try{
    await page.locator('#app .mira-ui-step-button').last().click();
    assert.equal(await page.locator('#app .mira-ui-step-value').textContent(),'46');
    await page.locator('#app').getByRole('switch').check({force:true});
-   const metrics=await page.evaluate(()=>window.measureComparison());
+   const metrics=measure?await page.evaluate(()=>window.measureComparison()):{theme};
    assert.equal(await field.inputValue(),'Armonia');
-   await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(out,name+'-'+theme+'-app.png'),fullPage:true});
+   if(captureScreenshots){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(out,name+'-'+theme+'-app.png'),fullPage:true});}
    const geometry=await field.evaluate(n=>({height:n.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth}));
    await page.locator('#show-widgets').click();
    await page.locator('#widgets').getByRole('textbox').fill('');
@@ -37,7 +39,7 @@ try{
    await page.locator('#widgets').getByText('Widget',{exact:true}).waitFor();
    await page.locator('#open-dialog').click();await page.locator('#widgets dialog').waitFor({state:'visible'});
    await page.keyboard.press('Escape');await page.locator('#widgets dialog').waitFor({state:'detached'});
-   await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(out,name+'-'+theme+'-widgets.png'),fullPage:true});
+   if(captureScreenshots){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(out,name+'-'+theme+'-widgets.png'),fullPage:true});}
    const widgetOverflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
    await page.locator('#show-app').click();assert.equal(await field.inputValue(),'Armonia');
    assert.deepEqual(errors,[]);
@@ -45,4 +47,4 @@ try{
    await context.close();
   }
  }
-}finally{await writeFile(resolve(out,'measurements.json'),JSON.stringify({method:'Five samples of 100 synchronous state updates plus forced layout. Raw times, no cross-device performance claim. CSS only size; package assets, renderer and adapter not included.',results},null,2));await browser.close();await new Promise(r=>server.close(r))}
+}finally{await writeFile(resolve(out,'measurements.json'),JSON.stringify({status:measure?'measured':'not-measured',method:measure?'Five samples of 100 synchronous state updates plus forced layout. Raw times, no cross-device performance claim. CSS only size; package assets, renderer and adapter not included.':'Functional comparison only; timing and stress measurement are explicit opt-in.',results},null,2));await browser.close();await new Promise(r=>server.close(r))}
