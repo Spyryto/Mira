@@ -171,3 +171,30 @@ path, not Haxe or packaging. Do not remove differential cases: profile
 compilation, target subprocesses and repeated fixture construction before
 partitioning or reusing their results. Initial #385 ordinary build log:
 5.2 s versus #384 101.3 s (different revisions and runners).
+
+### Review of PR #385
+The 23cfab9 revision passed all six workflows. Actual log durations (seconds):
+Studio build:studio 4.3 (previous #384 101.3); Studio assembly job 40.6;
+verify-static 44.2; verify-browser 70.7; verify-docs 44.1;
+Windows 49.3; publish 3.8. Studio elapsed about 130 s including job
+handoffs. Full-stack 24.4 (previous 188.1), all 15 integration tests.
+Core 380 tests; static suite 323 tests; dogfood 11 tests on the main-based
+PR, not the 19 tests of the still-unmerged #384. The measured workflow
+took 203.4 s, including 59.9 s measurement generation, 4.1 s rendering
+and 113.3 s command measurement. Graph profiling was intentionally
+triggered by the CI change (213 s), as was SDK. These are one-run
+measurements, not a same-input controlled comparison.
+
+Review fixes: restore the graph membership fixture and scope script to
+performance workflow path filters; distinguish ordinary and measured
+offline editions using the hash of the measurement bundle; reject
+inconsistent report environment revisions and remove old evidence before
+starting a new measurement. The measured bundle is committed atomically
+to its local output path. Added regression checks for these invariants.
+The Studio publication gate still requires the mandatory tests and
+accepts skipped Windows only when scope explicitly excludes it.
+No changes to compiler or dogfood semantics. Confirm required GitHub
+checks/rulesets do not require path-filtered optional workflows before
+merging; repository rules are outside this source review. The previous
+measured reports are available as workflow artifacts, not automatic
+publication on ordinary Pages.

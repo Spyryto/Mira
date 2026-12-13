@@ -7,6 +7,10 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 export const measurementsPath=resolve(root,'dist/doc-measurements.json');
+// Different measured reports at the same commit are different offline assets.
+export function docMeasurementBuildId(baseId,bytes){
+  return bytes===null?baseId:baseId+'-measured-'+createHash('sha256').update(bytes).digest('hex').slice(0,16);
+}
 export function measurementIdentity(){
   const revision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
   const sha=createHash('sha256');
@@ -26,6 +30,8 @@ export function validateMeasurementIdentity(evidence,identity){
   for(const key of ['storage','json','text']){
     assert.equal(evidence[key]?.status,'measured','Missing measured '+key+' report');
     assert.equal(evidence[key].revision,identity.revision,'Report revision mismatch: '+key);
+    if(evidence[key].environment?.revision!=null)
+      assert.equal(evidence[key].environment.revision,identity.revision,'Environment revision mismatch: '+key);
   }
   return evidence;
 }

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classify,needsKnowledgeProfiling,needsWindowsPackage} from '../scripts/ci-scope.mjs';
-import {validateMeasurementIdentity} from '../scripts/doc-measurements.mjs';
+import {validateMeasurementIdentity,docMeasurementBuildId} from '../scripts/doc-measurements.mjs';
+import {readFileSync} from 'node:fs';
 const full={sdk:true,ui_comparison:true,screenshots:true};
 
 test('IDE-only change does not rebuild SDK or measure independent comparison',()=>{
@@ -60,4 +61,26 @@ test('measured documentation rejects missing, stale or mismatched evidence',()=>
  for(const key of Object.keys(identity))assert.throws(()=>validateMeasurementIdentity({...bundle,[key]:'old'},identity),/Stale documentation measurements/);
  assert.throws(()=>validateMeasurementIdentity({...bundle,json:{status:'not-measured'}},identity),/Missing measured/);
  assert.throws(()=>validateMeasurementIdentity({...bundle,text:{...report,revision:'old'}},identity),/Report revision mismatch/);
+});
+
+test('graph profiling trigger includes the actual membership fixture on PR and main',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/performance.yml',import.meta.url),'utf8');
+ const harness=readFileSync(new URL('../scripts/profile-knowledge.mjs',import.meta.url),'utf8');
+ const fixture='test/fixtures/graph-membership-fold.mira';
+ assert.ok(harness.includes(fixture));
+ assert.equal(workflow.split("- '"+fixture+"'").length,3);
+ assert.equal(needsKnowledgeProfiling([fixture]),true);
+});
+test('offline edition distinguishes measured evidence from ordinary and other measured editions',()=>{
+ assert.equal(docMeasurementBuildId('revision',null),'revision');
+ const first=docMeasurementBuildId('revision',Buffer.from('first report'));
+ assert.match(first,/^revision-measured-[a-f0-9]{16}$/);
+ assert.equal(first,docMeasurementBuildId('revision',Buffer.from('first report')));
+ assert.notEqual(first,docMeasurementBuildId('revision',Buffer.from('second report')));
+});
+test('measured data cannot relabel a different environment revision',()=>{
+ const identity={revision:'actual',inputsSha256:'input',compilerSha256:'compiler'};
+ const report={status:'measured',revision:'actual'};
+ const bundle={schemaVersion:1,...identity,storage:report,json:report,text:{...report,environment:{revision:'old'}}};
+ assert.throws(()=>validateMeasurementIdentity(bundle,identity),/Environment revision mismatch/);
 });
