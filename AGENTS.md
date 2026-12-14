@@ -22,7 +22,7 @@
 
 ## Mira Meta: syntax approval gate (2026-12-14)
 
-- Develop and validate the syntax-independent compile-time transformation mechanism first. Do not adopt new source syntax, keywords or grammar extensions without explicit Spyryto approval. Examples of possible syntax are proposals, not accepted language features. Preserve existing syntax and use explicit trusted build-time contracts while the mechanism is experimental.
+- Develop and validate the syntax-independent compile-time transformation mechanism first. Do not adopt new source syntax, keywords or grammar extensions without explicit Spyryto approval. Proactively propose useful syntax alternatives with concrete motivation and tradeoffs; request explicit approval before adopting them. Examples of possible syntax are proposals, not accepted language features. Preserve existing syntax and use explicit trusted build-time contracts while the mechanism is experimental.
 
 ## Studio UI: component provenance
 

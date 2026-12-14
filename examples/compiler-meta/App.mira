@@ -3,12 +3,12 @@ interface
 result;
 implementation
 import Compiler / Meta Composition { compose declaration transformers: ; pipeline declaration transformer: through: ; run meta stages: through: ; };
-import Compiler / Meta Predicate { Meta Predicate Rule; derive predicates: rules: ; };
+import Compiler / Meta Predicate { Meta Predicate Rule; derive predicates: rules: ; Meta Default Rule; derive default match: ; };
 import Compiler / Meta Derive { derive traversal: name: ; derive traversal: name: visible names: ; Meta Generated Declaration; Meta Derivation; };
-import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; Meta Stage Input; Meta Declaration Stage; Meta Existing Input; Meta Existing Edit; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
+import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; Meta Stage Input; Meta Declaration Stage; Meta Existing Input; Meta Existing Edit; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; MetaAtom: ; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Boolean Folding { fold boolean constants: ; fold boolean node: ; boolean literal: ; };
-import Compiler / Expression { Compiler Expression; closed expression subset: ; fold expression: with: from: ; };
+import Compiler / Expression { Compiler Expression; closed expression subset: ; fold expression: with: from: ; AstName: ; AstFieldGet: ; AstBoolean: ; AstBlock: ; AstNumeric: ; AstBinary: ; AstCall: ; };
 import Services / Lists { concat: with: ; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Name { find declared type: in: ; };
@@ -108,7 +108,28 @@ existing boolean edits: input (Meta Existing Input) -> Result ([Meta Existing Ed
     run meta stages: initial, through: []
   };
 
+# Actual exceptional cases, expressed in canonical AST, not new grammar.
+# Generated signatures preserve the original argument and return types.
+candidate default rule: kind (Text) -> Meta Default Rule =
+  if (kind == "field block")
+  then {root: "Compiler Expression", parameters: [{label: "zero parameter block", name: "root", type: (MetaDataType: (MetaAtom: "Compiler Expression"))}],
+    result: (MetaDataType: (MetaAtom: "Boolean")), input: (AstName: "root"), fallback: (AstBoolean: false),
+    overrides: [{tag: "AstBlock", handler: (AstBlock: {parameters: ["v"], body: (AstBinary: {symbol: "==",
+      left: (AstCall: {selector: "length of:", arguments: [(AstFieldGet: {record: (AstName: "v"), key: "parameters"})]}),
+      right: (AstNumeric: "0")})})}]}
+  else (if (kind == "field slot")
+    then {root: "Compiler Type", parameters: [{label: "option slot", name: "root", type: (MetaDataType: (MetaAtom: "Compiler Type"))},
+        {label: "expected", name: "expected", type: (MetaDataType: (MetaAtom: "Integer"))}],
+      result: (MetaDataType: (MetaAtom: "Boolean")), input: (AstName: "root"), fallback: (AstBoolean: false),
+      overrides: [{tag: "CtVariable", handler: (AstBlock: {parameters: ["v"], body: (AstBinary: {symbol: "==", left: (AstName: "v"), right: (AstName: "expected")})})}]}
+    else {root: "Compiler Expression", parameters: [{label: "constructor declaration", name: "declaration", type: (MetaDataType: (MetaAtom: "Constant Declaration"))}],
+      result: (MetaDataType: (MetaAtom: "Boolean")), input: (AstFieldGet: {record: (AstName: "declaration"), key: "body"}), fallback: (AstBoolean: false),
+      overrides: collect: ["AstVariant", "AstVariantNullary"], with: {tag | {tag: tag, handler: (AstBlock: {parameters: ["v"], body: (AstBoolean: true)})}}});
+
 result = {
+  defaultCandidate: {kind (Text), context (Meta Module) | context >> (derive default match: (candidate default rule: kind))},
+  defaultRule: {kind (Text) | candidate default rule: kind},
+  defaultBatch: {rule (Meta Default Rule), context (Meta Module) | context >> (derive default match: rule)},
   readTypes: {tokens ([Compiler Token]), env (Type Read Environment) | read types: tokens, in: env},
   findType: {name (Text), env (Type Read Environment) | find declared type: name, in: (env ~ types)},
   derive: {type (Compiler Type), name (Text) | derive traversal: type, name: name},

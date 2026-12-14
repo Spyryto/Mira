@@ -5,11 +5,17 @@ interface
 # New alternatives require semantic review in the consumer's golden tests.
 Meta Predicate Rule := {label: Text, accepted: [Text]};
 derive predicates: rules: ;
+# Explicit fallback and exceptional handlers; the checked compiler still sees an exhaustive match.
+Meta Default Arm := {tag: Text, handler: Compiler Expression};
+Meta Default Rule := {root: Text, parameters: [Meta Declaration Parameter], result: Meta Signature Type, input: Compiler Expression, fallback: Compiler Expression, overrides: [Meta Default Arm]};
+derive default match: ;
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Meta Data { Meta Declaration Parameter; Meta Signature Type; };
 import Compiler / Meta Data { Meta Declaration Transformer; };
 
 implementation
 import Compiler / Meta Data { Meta Declaration; Meta Module; MetaAtom: ; MetaDataType: ; meta concrete sum: ; };
-import Compiler / Expression { Compiler Expression; AstMatch: ; AstName: ; AstBlock: ; AstBoolean: ; };
+import Compiler / Expression { AstMatch: ; AstName: ; AstBlock: ; AstBoolean: ; };
 import Compiler / Type { Compiler Type; Compiler Sum Map; };
 import Compiler / Type Name { find declared type: in: ; };
 import Data / Outcome { Result; Ok: ; Err: ; };
@@ -46,5 +52,40 @@ derive predicates: root (Text), rules: rules ([Meta Predicate Rule]) -> Meta Dec
     some: {type | match: (meta concrete sum: type) {
       err: {issue | Err: issue},
       ok: {shape | predicate batch: rules, from: shape, root: root}
+    }}
+  }};
+
+# The fallback is an expression in the enclosing declaration's scope.
+# Overrides carry explicit blocks; no handler is inferred from a type name.
+default arm: tag (Text), parameters: parameters ([Text]), rule: rule (Meta Default Rule) -> Meta Default Arm =
+  fold: (rule ~ overrides), with: {arm (Meta Default Arm), item (Meta Default Arm) |
+    if ((item ~ tag) == tag) then item else arm},
+    from: {tag: tag, handler: (AstBlock: {parameters: parameters, body: rule ~ fallback})};
+
+default rule declaration: rule (Meta Default Rule), from: shape (Compiler Sum Map) -> Result ([Meta Declaration], Text) =
+  () >> {|
+    tags = fold: (shape ~ payloads), with: {acc ([Text]), entry ({tag: Text, type: Compiler Type}) |
+      append: (entry ~ tag), to: acc}, from: (shape ~ nullary);
+    valid = all: (rule ~ overrides), satisfy: {arm (Meta Default Arm) |
+      (any: tags, satisfies: {tag | tag == (arm ~ tag)}) AND
+      ((length of: (select: (rule ~ overrides), with: {other (Meta Default Arm) | (other ~ tag) == (arm ~ tag)})) == 1)};
+    if (valid)
+    then (() >> {|
+      payloads = collect: (shape ~ payloads), with: {entry ({tag: Text, type: Compiler Type}) |
+        default arm: (entry ~ tag), parameters: ["metaIgnored"], rule: rule};
+      alternatives = fold: (shape ~ nullary), with: {acc ([Meta Default Arm]), tag (Text) |
+        append: (default arm: tag, parameters: [], rule: rule), to: acc}, from: payloads;
+      Ok: [{parameters: rule ~ parameters, result: rule ~ result,
+        expansion: {root: rule ~ root, annotations: [], body: (AstMatch: {input: rule ~ input, alternatives: alternatives})}}]
+    })
+    else (Err: "Default rule has unknown or duplicate constructor")
+  };
+
+derive default match: rule (Meta Default Rule) -> Meta Declaration Transformer =
+  {context (Meta Module) | match: (find declared type: (rule ~ root), in: (context ~ types)) {
+    none: {| Err: "Type is not visible in compilation context"},
+    some: {type | match: (meta concrete sum: type) {
+      err: {issue | Err: issue},
+      ok: {shape | default rule declaration: rule, from: shape}
     }}
   }};
