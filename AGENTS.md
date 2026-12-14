@@ -20,6 +20,10 @@
 - Use real migrations to drive Mira Static priorities: identify missing capabilities, implement the smallest coherent improvement, test it, and migrate the consumer. Preserve application sentinels and preview/review gate. Use independent semantic fixtures, positive/negative, differential JS/PHP, source/AST round-trip where applicable, fuzz/property tests and performance/memory evidence; verify bootstrap stages and deterministic convergence when self-hosting becomes possible. Tests are evidence, not proof of total correctness.
 - In PRs report the source of truth, handwritten Mira versus Haxe/JS/PHP in an explicit comparable scope, raw extern code separately, generated artifact sizes, independent tests/benchmarks and residual blockers with their removal milestones. Do not count generated code or upstream dependencies as handwritten project implementation. Never optimize a LOC ratio at the expense of correctness; use it to expose debt. Do not mark a component migrated while substantive logic still lives in host code.
 
+## Mira Meta: syntax approval gate (2026-12-14)
+
+- Develop and validate the syntax-independent compile-time transformation mechanism first. Do not adopt new source syntax, keywords or grammar extensions without explicit Spyryto approval. Examples of possible syntax are proposals, not accepted language features. Preserve existing syntax and use explicit trusted build-time contracts while the mechanism is experimental.
+
 ## Studio UI: component provenance
 
 - Reuse the existing GUI constructors and composable Mira functions in `lib/gui.mira` and `lib/gui-components.mira` before introducing UI. Express new UI in Mira or generate it from Mira. Keep independent native integrations where justified (e.g. CodeMirror); migrate project-owned integration code under the mandatory source rule.

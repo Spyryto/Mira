@@ -7561,12 +7561,14 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
 });
 
 test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection', t => {
-  const request={modulePath:'',selector:'slot:'}, source='slot: input (Integer) -> Integer = "Mira Meta slot"; metaGenerated0 (Integer) = 20; result = slot: 3;';
+  const request={modulePath:'',selector:'slot:with:'}, source='slot: input (Integer), with: seed (Integer) -> Integer = "Mira Meta slot"; metaGenerated0 (Integer) = 20; first (Integer) = 3; second (Integer) = 7; result = slot: first, with: second;';
   const body=(expression,annotations=[])=>({tag:'Ok',value:{body:expression,root:'Integer',annotations}});
   const compile=(target,callback,requests=[request],text=source)=>bridge.compileWithMetaBodies(text,target,null,null,false,null,requests,callback);
   const local={tag:'AstName',value:'input'}, free={tag:'AstName',value:'metaGenerated0'};
   const block={tag:'AstBlock',value:{parameters:['input'],body:local}};
-  const expression={tag:'AstApply',value:{callee:block,argument:{tag:'AstNumeric',value:'7'}}};
+  // Ordinary call typing does not treat an unannotated Numeric as Integer.
+  // Distinct typed inputs exercise lexical shadowing without changing typing.
+  const expression={tag:'AstApply',value:{callee:block,argument:{tag:'AstName',value:'seed'}}};
   const annotation={block,types:[[{tag:'MetaAtom',value:'Integer'}]]};
   const dir=mkdtempSync(join(tmpdir(),'mira-meta-hygiene-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -7575,7 +7577,7 @@ test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection',
     assert.equal(ordinary.ok,false,'unexpanded non-Text slot must not check');
     let called=0;
     const good=compile(target,slot=>{
-      called++;assert.deepEqual(JSON.parse(JSON.stringify(slot)),{modulePath:'',selector:'slot:',parameters:['input']});
+      called++;assert.deepEqual(JSON.parse(JSON.stringify(slot)),{modulePath:'',selector:'slot:with:',parameters:['input','seed']});
       return body(expression,[annotation]);
     });
     assert.equal(good.ok,true,good.message);assert.equal(called,1);
@@ -7599,6 +7601,9 @@ test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection',
     reject(()=>body(local),'invalid_meta_slot',[request,request]);
     reject(()=>body(local),'invalid_meta_slot',[{modulePath:'',selector:'missing:'}]);
     reject(()=>body(local),'invalid_meta_slot',[request],source.replace('"Mira Meta slot"','input'));
+    const numericMismatch=compile(target,()=>body({tag:'AstApply',value:{callee:block,argument:{tag:'AstNumeric',value:'7'}}},[annotation]));
+    assert.equal(numericMismatch.ok,false,'generated numeric literal retains ordinary Number typing');
+    assert.match(numericMismatch.message,/expected Integer, got Number/);
     const wrong=compile(target,()=>body({tag:'AstText',value:'not an Integer'}));
     assert.equal(wrong.ok,false,'normal checker must reject incompatible generated result');
     assert.notEqual(wrong.diagnostic?.code,'invalid_meta_ast');
