@@ -1,0 +1,76 @@
+module Compiler / Meta Data;
+
+interface
+# Explicit trusted compile-time protocol. Annotation shapes are resolved
+# against the receiving slot's actual visible type environment.
+Meta Shape ::
+  MetaAtom (Text) |
+  MetaSelf |
+  MetaList (Meta Shape) |
+  MetaRecord ([{key: Text, shape: Meta Shape}]) |
+  MetaUnsupported;
+Meta Block Annotation := {block: Compiler Expression, types: [[Meta Shape]]};
+Meta Body := {body: Compiler Expression, root: Text, annotations: [Meta Block Annotation]};
+Meta Slot := {modulePath: Text, selector: Text, parameters: [Text]};
+Meta Transformer := (Meta Slot) -> Result (Meta Body, Text);
+# M2b header types are structural descriptions, not source strings.
+Meta Signature Type ::
+  MetaDataType (Meta Shape) |
+  MetaCallable ({parameters: [Meta Shape], result: Meta Shape});
+Meta Declaration Parameter := {label: Text, name: Text, type: Meta Signature Type};
+Meta Declaration := {parameters: [Meta Declaration Parameter], result: Meta Signature Type, expansion: Meta Body};
+# Names are source-visible spellings; identity is the nominal compiler name.
+Meta Nominal Name := {identity: Text, name: Text};
+Meta Header := {name: Text, parameters: [Text], annotations: Declaration Annotation};
+# Collected module context, before public signature application and inference.
+Meta Module := {modulePath: Text, types: [Type Name Entry], aliases: [Type Alias Entry],
+  nominalNames: [Meta Nominal Name], headers: [Meta Header], sumMaps: [Compiler Sum Map]};
+Meta Declaration Transformer := (Meta Module) -> Result ([Meta Declaration], Text);
+# Stages consume the complete preceding batch in the same module context.
+Meta Stage Input := {context: Meta Module, declarations: [Meta Declaration]};
+Meta Declaration Stage := (Meta Stage Input) -> Result ([Meta Declaration], Text);
+# Existing source bodies are resolved, not regenerated. Edits refer to
+# actual projection objects, and replace only checked closed islands.
+Meta Existing Input := {modulePath: Text, name: Text, body: Compiler Expression,
+  origins: [Expression Origin], expressionAnnotations: [Expression Annotation], bindingSites: [Binding Site],
+  bindings: [Lexical Binding], declarationAnnotation: Declaration Annotation, sumMaps: [Compiler Sum Map]};
+Meta Existing Edit := {original: Compiler Expression, replacement: Compiler Expression};
+Meta Existing Transformer := (Meta Existing Input) -> Result ([Meta Existing Edit], Text);
+meta concrete sum: ;
+import Compiler / Parsed Bodies { Expression Origin; Expression Annotation; Binding Site; Lexical Binding; Declaration Annotation; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Type { Compiler Sum Map; Compiler Type; };
+import Compiler / Expression { Compiler Expression; };
+import Data / Outcome { Result; };
+
+implementation
+
+# Shared concrete sum selection for derivators. Keep declaration key and
+# nominal identity distinct. Never unfold a reference or reveal an opaque type.
+import Data / Outcome { Ok: ; Err: ; };
+
+meta concrete sum: type (Compiler Type) -> Result (Compiler Sum Map, Text) =
+  match: type {
+    ctSum: {node | if ((length of: (node ~ arguments)) == 0)
+      then (Ok: {key: node ~ declaration, name: node ~ name, nullary: node ~ nullary, payloads: node ~ payloads})
+      else (Err: "Unsupported derivation shape")},
+    ctNumber: {| Err: "Expected tagged sum"},
+    ctInteger: {| Err: "Expected tagged sum"},
+    ctText: {| Err: "Expected tagged sum"},
+    ctBoolean: {| Err: "Expected tagged sum"},
+    ctVariable: {node | Err: "Expected tagged sum"},
+    ctNamed: {node | Err: "Expected tagged sum"},
+    ctOpaque: {node | Err: "Expected tagged sum"},
+    ctParametricNamed: {node | Err: "Expected tagged sum"},
+    ctSumReference: {node | Err: "Expected tagged sum"},
+    ctRefined: {node | Err: "Expected tagged sum"},
+    ctTextRefined: {node | Err: "Expected tagged sum"},
+    ctGrammarRefined: {node | Err: "Expected tagged sum"},
+    ctStructural: {node | Err: "Expected tagged sum"},
+    ctList: {node | Err: "Expected tagged sum"},
+    ctListRefined: {node | Err: "Expected tagged sum"},
+    ctFunction: {node | Err: "Expected tagged sum"},
+    ctClosedRecord: {node | Err: "Expected tagged sum"},
+    ctOpenRecord: {node | Err: "Expected tagged sum"},
+    ctOptionalRecord: {node | Err: "Expected tagged sum"}
+  };

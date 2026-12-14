@@ -51,6 +51,10 @@ import Services / Text { join text: with: ; };
 import Compiler / Type Exports { collect public type exports: from: with: ; };
 import Data / Outcome { Ok: ; Err: ; Some: ; None; };
 
+# Experimental heterogeneous Result composition. Same error type, lazy continuation.
+continue result (T, U, E): previous (Result (T, E)), with: next ((T) -> Result (U, E)) -> Result (U, E) =
+  match: previous {err: {issue | Err: issue}, ok: {value | value >> next}};
+
 frontend issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
   {code: "unsupported_module_frontend", message: message, locations: [
     {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
@@ -67,10 +71,8 @@ frontend body tokens: tokens ([Compiler Token]), from: offset (Integer) -> [Comp
   };
 
 finish module frontend: local (Local Body Exports), syntax: syntax (Module Syntax Read), linked: linked (Module Link Read), with: options (Module Link Options), settings: settings (Unit Body Options) -> Result (Module Frontend Read, Parser Diagnostic) =
-  match: (validate local body exports: local, visibility: (options ~ visibility)) {
-    err: {issue | Err: issue},
-    ok: {validated | finish validated frontend: validated, syntax: syntax, linked: linked, with: options, settings: settings}
-  };
+  continue result: (validate local body exports: local, visibility: (options ~ visibility)), with:
+    {validated (Local Body Exports) | finish validated frontend: validated, syntax: syntax, linked: linked, with: options, settings: settings};
 
 finish validated frontend: local (Local Body Exports), syntax: syntax (Module Syntax Read), linked: linked (Module Link Read), with: options (Module Link Options), settings: settings (Unit Body Options) -> Result (Module Frontend Read, Parser Diagnostic) =
   match: (complete module links: (local ~ unit), from: linked, with: options) {
@@ -204,10 +206,8 @@ check independent snapshot: snapshot (Public Environment Read), owner: owner (Te
 finish independent frontend: syntax (Module Syntax Read), path: path (Text), owner: owner (Text), linked: linked (Module Link Read), snapshot: snapshot (Public Environment Read), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =
   () >> {|
     visibility = merge public visibility: (options ~ visibility), with: (registry public context: (snapshot ~ registry));
-    match: (check independent snapshot: snapshot, owner: owner, visibility: visibility) {
-      err: {issue | Err: issue},
-      ok: {valid | publish independent types: syntax, path: path, owner: owner, linked: linked, snapshot: snapshot, with: options}
-    }
+    continue result: (check independent snapshot: snapshot, owner: owner, visibility: visibility), with:
+      {valid (Boolean) | publish independent types: syntax, path: path, owner: owner, linked: linked, snapshot: snapshot, with: options}
   };
 
 publish independent types: syntax (Module Syntax Read), path: path (Text), owner: owner (Text), linked: linked (Module Link Read), snapshot: snapshot (Public Environment Read), with: options (Module Frontend Options) -> Result (Contract Frontend Read, Parser Diagnostic) =

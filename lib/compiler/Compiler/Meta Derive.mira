@@ -1,0 +1,233 @@
+module Compiler / Meta Derive;
+
+interface
+# Trusted compile-time AST, checked by the receiving compiler. Source is
+# retained as an independent M1 oracle, never used by the M2 AST ingress.
+Meta Generated Declaration := {source: Text, body: Compiler Expression, root: Text, annotations: [Meta Block Annotation]};
+Meta Derivation := {children: Meta Generated Declaration, mapper: Meta Generated Declaration};
+derive traversal: name: ;
+derive traversal: name: visible names: ;
+import Compiler / Meta Data { Meta Shape; Meta Block Annotation; Meta Nominal Name; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Expression { Compiler Expression; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Meta Data { MetaAtom: ; MetaSelf; MetaList: ; MetaRecord: ; MetaUnsupported; meta concrete sum: ; };
+import Compiler / Expression { AstName: ; AstSequence: ; AstRecord: ; AstFieldGet: ; AstBlock: ; AstApply: ; AstCall: ; AstMatch: ; };
+import Compiler / Variable Spelling { upper source initial: ; };
+import Services / Text { join text: with: ; characters of: ; ascii span: in: ; code points: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+Meta Field := {key: Text, shape: Meta Shape};
+Meta Fragment := {code: Text, expression: Compiler Expression, annotations: [Meta Block Annotation]};
+Meta Parameter := {name: Text, annotation: Text, shape: [Meta Shape]};
+Meta Argument := {label: Text, fragment: Meta Fragment};
+Meta Entry := {key: Text, fragment: Meta Fragment};
+Meta Arm := {tag: Text, handler: Meta Fragment};
+Meta Variant := {tag: Text, payload: [Meta Shape]};
+
+# Do not follow a reference to a different nominal type, or unfold a sum.
+# The declaration key, not the spelling, identifies the recursive occurrence.
+# Nominal identity stays intact in Compiler Type. Only the spelling of
+# emitted annotation names is selected from the real module scope.
+meta visible name: identity (Text), in: names ([Meta Nominal Name]) -> Text =
+  fold: names, with: {found (Text), entry (Meta Nominal Name) |
+    if ((found == identity) AND ((entry ~ identity) == identity)) then (entry ~ name) else found
+  }, from: identity;
+
+meta shape: type (Compiler Type), key: key (Text), names: names ([Meta Nominal Name]) -> Meta Shape =
+  match: type {
+    ctNumber: {| MetaAtom: "Number"},
+    ctInteger: {| MetaAtom: "Integer"},
+    ctText: {| MetaAtom: "Text"},
+    ctBoolean: {| MetaAtom: "Boolean"},
+    ctVariable: {id | MetaUnsupported},
+    ctNamed: {node | MetaAtom: (meta visible name: (node ~ name), in: names)},
+    ctOpaque: {node | if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (meta visible name: (node ~ name), in: names)) else MetaUnsupported},
+    ctParametricNamed: {node | MetaUnsupported},
+    ctSum: {node | if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (meta visible name: (node ~ name), in: names)) else MetaUnsupported},
+    ctSumReference: {node | if ((node ~ declaration) == key) then MetaSelf else (if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (meta visible name: (node ~ name), in: names)) else MetaUnsupported)},
+    ctRefined: {node | MetaUnsupported},
+    ctTextRefined: {node | MetaUnsupported},
+    ctGrammarRefined: {node | MetaUnsupported},
+    ctStructural: {node | MetaAtom: (meta visible name: (node ~ name), in: names)},
+    ctList: {item | MetaList: (meta shape: item, key: key, names: names)},
+    ctListRefined: {node | MetaUnsupported},
+    ctFunction: {node | MetaUnsupported},
+    ctClosedRecord: {fields | MetaRecord: (collect: fields, with: {field ({key: Text, type: Compiler Type}) | {key: field ~ key, shape: (meta shape: (field ~ type), key: key, names: names)}})},
+    ctOpenRecord: {node | MetaUnsupported},
+    ctOptionalRecord: {node | MetaUnsupported}
+  };
+
+meta word: text (Text) -> Boolean =
+  ((ascii span: text, in: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_") > 0) AND
+  ((ascii span: text, in: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789 ") == (code points: text));
+
+meta valid shape: shape (Meta Shape) -> Boolean =
+  match: shape {
+    metaAtom: {name | meta word: name},
+    metaSelf: {| true},
+    metaList: {item | meta valid shape: item},
+    metaRecord: {fields | all: fields, satisfy: {field (Meta Field) | (meta word: (field ~ key)) AND (meta valid shape: (field ~ shape))}},
+    metaUnsupported: {| false}
+  };
+
+meta recursive: shape (Meta Shape) -> Boolean =
+  match: shape {
+    metaAtom: {name | false},
+    metaSelf: {| true},
+    metaList: {item | meta recursive: item},
+    metaRecord: {fields | any: fields, satisfies: {field (Meta Field) | meta recursive: (field ~ shape)}},
+    metaUnsupported: {| false}
+  };
+
+meta spell: shape (Meta Shape), root: root (Text) -> Text =
+  match: shape {
+    metaAtom: {name | name},
+    metaSelf: {| root},
+    metaList: {item | join text: ["[", (meta spell: item, root: root), "]"], with: ""},
+    metaRecord: {fields | join text: ["{", (join text: (collect: fields, with: {field (Meta Field) | join text: [field ~ key, ": ", (meta spell: (field ~ shape), root: root)], with: ""}), with: ", "), "}"], with: ""},
+    metaUnsupported: {| "Unsupported Meta Shape"}
+  };
+
+meta annotations: fragments ([Meta Fragment]) -> [Meta Block Annotation] =
+  fold: fragments, with: {acc ([Meta Block Annotation]), item (Meta Fragment) |
+    fold: (item ~ annotations), with: {items ([Meta Block Annotation]), annotation (Meta Block Annotation) | append: annotation, to: items}, from: acc
+  }, from: [];
+
+meta name: name (Text) -> Meta Fragment = {code: name, expression: (AstName: name), annotations: []};
+meta field: receiver (Meta Fragment), key: key (Text) -> Meta Fragment =
+  {code: (join text: ["(", receiver ~ code, " ~ ", key, ")"], with: ""),
+    expression: (AstFieldGet: {record: receiver ~ expression, key: key}), annotations: receiver ~ annotations};
+meta sequence: items ([Meta Fragment]) -> Meta Fragment =
+  {code: (join text: ["[", (join text: (collect: items, with: {item (Meta Fragment) | item ~ code}), with: ", "), "]"], with: ""),
+    expression: (AstSequence: (collect: items, with: {item (Meta Fragment) | item ~ expression})), annotations: (meta annotations: items)};
+meta record: entries ([Meta Entry]) -> Meta Fragment =
+  {code: (join text: ["{", (join text: (collect: entries, with: {entry (Meta Entry) | join text: [entry ~ key, ": ", entry ~ fragment ~ code], with: ""}), with: ", "), "}"], with: ""),
+    expression: (AstRecord: (collect: entries, with: {entry (Meta Entry) | {key: entry ~ key, value: entry ~ fragment ~ expression}})), annotations: (meta annotations: (collect: entries, with: {entry (Meta Entry) | entry ~ fragment}))};
+meta block: parameters ([Meta Parameter]), body: body (Meta Fragment) -> Meta Fragment =
+  () >> {|
+    expression = AstBlock: {parameters: (collect: parameters, with: {p (Meta Parameter) | p ~ name}), body: body ~ expression};
+    types = collect: parameters, with: {p (Meta Parameter) | p ~ shape};
+    annotations = if (any: types, satisfies: {items ([Meta Shape]) | (length of: items) > 0})
+      then (append: {block: expression, types: types}, to: (body ~ annotations))
+      else (body ~ annotations);
+    {code: (join text: ["{", (join text: (collect: parameters, with: {p (Meta Parameter) | if ((p ~ annotation) == "") then (p ~ name) else (join text: [p ~ name, " (", p ~ annotation, ")"], with: "")}), with: ", "), " | ", body ~ code, "}"], with: ""),
+      expression: expression, annotations: annotations}
+  };
+meta call: args ([Meta Argument]) -> Meta Fragment =
+  {code: (join text: ["(", (join text: (collect: args, with: {arg (Meta Argument) | join text: [arg ~ label, ": ", arg ~ fragment ~ code], with: ""}), with: ", "), ")"], with: ""),
+    expression: (AstCall: {selector: (join text: (collect: args, with: {arg (Meta Argument) | join text: [arg ~ label, ":"], with: ""}), with: ""), arguments: (collect: args, with: {arg (Meta Argument) | arg ~ fragment ~ expression})}), annotations: (meta annotations: (collect: args, with: {arg (Meta Argument) | arg ~ fragment}))};
+meta apply: value (Meta Fragment) -> Meta Fragment =
+  {code: (join text: ["(", value ~ code, " >> metaTransform)"], with: ""),
+    expression: (AstApply: {callee: (AstName: "metaTransform"), argument: value ~ expression}), annotations: value ~ annotations};
+
+meta next: prefix (Text) -> Text = join text: [prefix, "x"], with: "";
+meta local: prefix (Text), suffix: suffix (Text) -> Text = join text: [prefix, suffix], with: "";
+
+meta concat: left (Meta Fragment), with: right (Meta Fragment), root: root (Text), prefix: prefix (Text) -> Meta Fragment =
+  if ((left ~ code) == "[]") then right
+  else (if ((right ~ code) == "[]") then left
+    else (() >> {|
+      acc = meta local: prefix, suffix: "Acc";
+      item = meta local: prefix, suffix: "Child";
+      callback = meta block: [{name: acc, annotation: (join text: ["[", root, "]"], with: ""), shape: [(MetaList: MetaSelf)]}, {name: item, annotation: root, shape: [MetaSelf]}],
+        body: (meta call: [{label: "append", fragment: (meta name: item)}, {label: "to", fragment: (meta name: acc)}]);
+      meta call: [{label: "fold", fragment: right}, {label: "with", fragment: callback}, {label: "from", fragment: left}]
+    }));
+
+meta direct: shape (Meta Shape) -> Boolean =
+  match: shape {
+    metaSelf: {| true},
+    metaAtom: {name | false},
+    metaList: {item | false},
+    metaRecord: {fields | false},
+    metaUnsupported: {| false}
+  };
+
+meta children: shape (Meta Shape), value: value (Meta Fragment), root: root (Text), prefix: prefix (Text) -> Meta Fragment =
+  if ((meta recursive: shape) == false) then (meta sequence: [])
+  else (match: shape {
+    metaAtom: {name | meta sequence: []},
+    metaSelf: {| meta sequence: [value]},
+    metaList: {item | if (meta direct: item) then value else (() >> {|
+      acc = meta local: prefix, suffix: "List";
+      element = meta local: prefix, suffix: "Item";
+      nested = meta children: item, value: (meta name: element), root: root, prefix: (meta next: prefix);
+      body = meta concat: (meta name: acc), with: nested, root: root, prefix: (meta next: prefix);
+      callback = meta block: [{name: acc, annotation: (join text: ["[", root, "]"], with: ""), shape: [(MetaList: MetaSelf)]}, {name: element, annotation: (meta spell: item, root: root), shape: [item]}], body: body;
+      meta call: [{label: "fold", fragment: value}, {label: "with", fragment: callback}, {label: "from", fragment: (meta sequence: [])}]
+    })},
+    metaRecord: {fields | fold: fields, with: {acc (Meta Fragment), field (Meta Field) |
+      meta concat: acc, with: (meta children: (field ~ shape), value: (meta field: value, key: (field ~ key)), root: root, prefix: (meta next: prefix)), root: root, prefix: prefix
+    }, from: (meta sequence: [])},
+    metaUnsupported: {| meta sequence: []}
+  });
+
+meta map: shape (Meta Shape), value: value (Meta Fragment), root: root (Text), prefix: prefix (Text) -> Meta Fragment =
+  if ((meta recursive: shape) == false) then value
+  else (match: shape {
+    metaAtom: {name | value},
+    metaSelf: {| meta apply: value},
+    metaList: {item | () >> {|
+      element = meta local: prefix, suffix: "Item";
+      body = meta map: item, value: (meta name: element), root: root, prefix: (meta next: prefix);
+      callback = meta block: [{name: element, annotation: (meta spell: item, root: root), shape: [item]}], body: body;
+      meta call: [{label: "collect", fragment: value}, {label: "with", fragment: callback}]
+    }},
+    metaRecord: {fields | meta record: (collect: fields, with: {field (Meta Field) |
+      {key: field ~ key, fragment: (meta map: (field ~ shape), value: (meta field: value, key: (field ~ key)), root: root, prefix: (meta next: prefix))}
+    })},
+    metaUnsupported: {| value}
+  });
+
+Meta Case := {first: Boolean, parts: [Text]};
+meta lower initial: name (Text) -> Text =
+  () >> {|
+    alphabet = characters of: "abcdefghijklmnopqrstuvwxyz";
+    state = fold: (characters of: name), with: {acc (Meta Case), character (Text) |
+      {first: false, parts: (append: (if (acc ~ first) then (fold: alphabet, with: {lowered (Text), candidate (Text) | if ((upper source initial: candidate) == character) then candidate else lowered}, from: character) else character), to: (acc ~ parts))}
+    }, from: {first: true, parts: []};
+    join text: (state ~ parts), with: ""
+  };
+
+meta arm: variant (Meta Variant), root: root (Text), mapping: mapping (Boolean) -> Meta Arm =
+  () >> {|
+    tag = variant ~ tag;
+    # A nullary constructor has no payload; payloads are one-element lists.
+    seed = if (mapping) then (meta name: "metaRoot") else (meta sequence: []);
+    handler = fold: (variant ~ payload), with: {acc (Meta Fragment), shape (Meta Shape) | () >> {|
+      value = meta name: "metaNode";
+      if (mapping)
+      then (if (meta recursive: shape) then (meta call: [{label: tag, fragment: (meta map: shape, value: value, root: root, prefix: "metaX")}]) else seed)
+      else (meta children: shape, value: value, root: root, prefix: "metaX")
+    }}, from: seed;
+    parameters = collect: (variant ~ payload), with: {shape (Meta Shape) | {name: "metaNode", annotation: "", shape: []}};
+    {tag: tag, handler: (meta block: parameters, body: handler)}
+  };
+
+meta declaration: variants ([Meta Variant]), root: root (Text), mapping: mapping (Boolean) -> Meta Generated Declaration =
+  () >> {|
+    arms = collect: variants, with: {variant (Meta Variant) | meta arm: variant, root: root, mapping: mapping};
+    header = if (mapping)
+      then (join text: ["derived map children: metaRoot (", root, "), with: metaTransform ((", root, ") -> ", root, ") -> ", root], with: "")
+      else (join text: ["derived children: metaRoot (", root, ") -> [", root, "]"], with: "");
+    code = join text: [header, " = match: metaRoot {", (join text: (collect: arms, with: {arm (Meta Arm) | join text: [(meta lower initial: (arm ~ tag)), ": ", arm ~ handler ~ code], with: ""}), with: ", "), "};"], with: "";
+    {source: code, root: root, body: (AstMatch: {input: (AstName: "metaRoot"), alternatives: (collect: arms, with: {arm (Meta Arm) | {tag: arm ~ tag, handler: arm ~ handler ~ expression}})}), annotations: (meta annotations: (collect: arms, with: {arm (Meta Arm) | arm ~ handler}))}
+  };
+
+derive traversal: type (Compiler Type), name: name (Text) -> Result (Meta Derivation, Text) =
+  derive traversal: type, name: name, visible names: [];
+
+derive traversal: type (Compiler Type), name: name (Text), visible names: names ([Meta Nominal Name]) -> Result (Meta Derivation, Text) =
+  match: (meta concrete sum: type) {
+    err: {issue | Err: issue},
+    ok: {node | () >> {|
+      payloads = collect: (node ~ payloads), with: {entry ({tag: Text, type: Compiler Type}) | {tag: entry ~ tag, payload: [(meta shape: (entry ~ type), key: (node ~ key), names: names)]}};
+      variants = fold: (node ~ nullary), with: {acc ([Meta Variant]), tag (Text) | append: {tag: tag, payload: []}, to: acc}, from: payloads;
+      if ((meta word: name) AND (all: variants, satisfy: {variant (Meta Variant) | (meta word: (variant ~ tag)) AND (all: (variant ~ payload), satisfy: {shape (Meta Shape) | meta valid shape: shape})}))
+      then (Ok: {children: (meta declaration: variants, root: name, mapping: false), mapper: (meta declaration: variants, root: name, mapping: true)})
+      else (Err: "Unsupported derivation shape")
+    }}
+  };

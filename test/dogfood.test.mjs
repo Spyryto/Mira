@@ -7403,3 +7403,568 @@ test('Compiler Type API: constructible algebra and finite recursive references o
     assert.equal(invalid.ok,false,extra);
   }
 });
+
+
+test('Mira Meta experiment: derive actual Expression and Type traversals at build time', async t => {
+  const {loadProject,buildProject}=await import('../scripts/project.mjs');
+  const project=loadProject(resolve(root,'examples/compiler-meta/mira.project.json'));
+  const start=performance.now(), built=buildProject(bridge,project), buildMs=performance.now()-start;
+  const exported='__miraModule_v_417070202F20726573756C74';
+  const plain=x=>JSON.parse(JSON.stringify(x));
+  const app=runInNewContext(built.js+'\n'+exported,{TextEncoder});
+  const dir=mkdtempSync(join(tmpdir(),'mira-meta-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  // Use files/stdin rather than argv; no native derivation or source parser here.
+  const callPhp=(output,member,args,file)=>{
+    const path=join(dir,file);
+    writeFileSync(path,output+'\n$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $app=$'+exported+'; $out=[]; foreach($input as $call) {$out[]=$app[$call["member"]](...$call["args"]);} echo json_encode($out,JSON_THROW_ON_ERROR);');
+    const native=spawnSync('php',[path],{encoding:'utf8',input:JSON.stringify(member===null?args:[{member,args}]),maxBuffer:64*1024*1024});
+    assert.ifError(native.error);assert.equal(native.status,0,native.stderr);
+    const result=JSON.parse(native.stdout);
+    return member===null?result:result[0];
+  };
+  const expected={
+    'Compiler Type':{
+      CtNumber:[],CtInteger:[],CtText:[],CtBoolean:[],CtVariable:[],CtNamed:['base'],CtOpaque:['arguments.*'],
+      CtParametricNamed:['base','arguments.*'],CtSum:['arguments.*','payloads.*.type'],CtSumReference:['arguments.*'],
+      CtRefined:['base'],CtTextRefined:['base'],CtGrammarRefined:[],CtStructural:['fields.*.type'],CtList:[''],
+      CtListRefined:['base'],CtFunction:['parameters.*','result'],CtClosedRecord:['*.type'],CtOpenRecord:['fields.*.type','tail'],
+      CtOptionalRecord:['required.*.type','optional.*.type']
+    },
+    'Compiler Expression':{
+      AstName:[],AstNumeric:[],AstText:[],AstBoolean:[],AstFieldGet:['record'],AstConditional:['condition','whenTrue','whenFalse'],
+      AstSequence:['*'],AstBlock:['body'],AstBinary:['left','right'],AstCall:['arguments.*'],AstApply:['callee','argument'],
+      AstApplyNullary:[''],AstRecord:['*.value'],AstSteps:['*'],AstLocal:['value'],AstFieldAccessor:[],AstFieldSection:[],
+      AstOperatorSection:['left','right'],AstSection:['arguments.*'],AstPlaceholder:[],AstHostRef:[],AstHostCall:['arguments.*'],
+      AstHostSection:['arguments.*'],AstMatch:['input','alternatives.*.handler'],AstValidate:['input','success','failure'],
+      AstOptionalFieldGet:['record'],AstValidateResult:['input'],AstVariant:['payload'],AstVariantNullary:[]
+    }
+  };
+  const tokensOf=source=>{const batch=bridge.lexRecords(source);assert.deepEqual(plain(batch.errors),[]);return plain(batch.tokens)};
+  const addresses=(value,path,prefix=[])=>{
+    if(!path.length)return [prefix];
+    const [head,...rest]=path;
+    return head==='*'?value.flatMap((item,i)=>addresses(item,rest,[...prefix,i])):addresses(value[head],rest,[...prefix,head]);
+  };
+  const get=(value,path)=>path.reduce((v,key)=>v[key],value);
+  const replace=(value,path,next)=>{
+    if(!path.length)return next;
+    const [head,...rest]=path;value[head]=replace(value[head],rest,next);return value;
+  };
+  let env=null, sequence=0;
+  const reports=[], predicateReports=[], defaultReports=[];
+  for(const [short,originalSelector] of [['Type','type children'],['Expression','expression children']]){
+    const logical='Compiler / '+short, rootType='Compiler '+short;
+    const original=readFileSync(resolve(root,'lib/compiler/Compiler/'+short+'.mira'),'utf8'), tokens=tokensOf(original);
+    const input=env===null?{tokens:[],types:[],aliases:[],fallback:tokens[0]}:{...env,tokens:[],fallback:tokens[0]};
+    const parsed=plain(app.readTypes(tokens,input));assert.equal(parsed.tag,'Ok',JSON.stringify(parsed));
+    // The dependency type environment is supplied by the preceding actual Type module.
+    assert.deepEqual(callPhp(built.php,'readTypes',[tokens,input],'read.php'),parsed);
+    env=parsed.value.context;
+    const found=plain(app.findType(rootType,env));assert.equal(found.tag,'Some',JSON.stringify(found));
+    const semantic=found.value;assert.equal(semantic.tag,'CtSum');
+    const began=performance.now();
+    const generated=plain(app.derive(semantic,rootType));const deriveMs=performance.now()-began;
+    assert.equal(generated.tag,'Ok',JSON.stringify(generated));
+    assert.deepEqual(callPhp(built.php,'derive',[semantic,rootType],'derive.php'),generated);
+    assert.deepEqual(plain(app.derive({tag:'CtNumber'},rootType)),{tag:'Err',value:'Expected tagged sum'});
+    const {children,mapper}=generated.value;
+    for(const declaration of [children,mapper]){
+      assert.equal(declaration.body.tag,'AstMatch');
+      assert.deepEqual(declaration.body.value.alternatives.map(x=>x.tag).sort(),Object.keys(expected[rootType]).sort());
+    }
+    const marker=originalSelector+': ;';
+    assert.equal(original.split(marker).length,2);
+    // New declarations only, never serialize a transformed existing AST.
+    const expanded=original.replace(marker,marker+'\nderived children: ;\nderived map children: with: ;')+'\n'+children.source+'\n'+mapper.source+'\n';
+    const modules={...project.modules,[logical]:expanded};
+    const source='module App; interface result; implementation import '+logical+' { '+rootType+'; '+originalSelector+': ; derived children: ; derived map children: with: ; '+(short==='Expression'?'map expression children: with: ; AstNumeric: ;':'CtVariable: ;')+' };\n'+
+      'result = {original: {node ('+rootType+') | '+originalSelector+': node}, generated: {node ('+rootType+') | derived children: node}, mapped: {node ('+rootType+') | derived map children: node, with: {child ('+rootType+') | '+(short==='Expression'?'AstNumeric: "changed"':'CtVariable: (child variable)')+'}}'+(short==='Expression'?', originalMap: {node ('+rootType+') | map expression children: node, with: {child ('+rootType+') | AstNumeric: "changed"}}':'')+'};';
+    // Constant Integer is explicit to avoid refinement inference in the fixture.
+    const entry=short==='Type'?source.replace('result =','child variable (Integer) = 999; result ='):source;
+    const outputs=buildProject(bridge,{...project,source:entry,modules});
+    const consumer=runInNewContext(outputs.js+'\n'+exported,{TextEncoder});
+    // M2: the ordinary parser sees only two explicit headers and inert marker
+    // bodies. The compiler calls a checked Mira closure while collecting
+    // expression bodies. No generated source or source-body reparse.
+    const requests=[{modulePath:logical,selector:'derived children:'},{modulePath:logical,selector:'derived map children:with:'}];
+    const slots=original.replace(marker,marker+'\nderived children: ;\nderived map children: with: ;')+'\n'+
+      'derived children: metaRoot ('+rootType+') -> ['+rootType+'] = "Mira Meta slot";\n'+
+      'derived map children: metaRoot ('+rootType+'), with: metaTransform (('+rootType+') -> '+rootType+') -> '+rootType+' = "Mira Meta slot";\n';
+    const metaModules={...project.modules,[logical]:slots};
+    const transform=app.transformer(semantic,rootType);
+    const counts={js:0,php:0},hookStart=performance.now();
+    const metaCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>{
+      assert.equal(checked,true);
+      return bridge.compileWithMetaBodies(source,target,host,modules,treeShake,bindings,requests,slot=>{
+        assert.equal(slot.modulePath,logical);
+        counts[target]++;
+        return transform(slot);
+      });
+    }};
+    const direct=buildProject(metaCompiler,{...project,source:entry,modules:metaModules});
+    const hookBuildMs=performance.now()-hookStart;
+    assert.deepEqual(counts,{js:2,php:2});
+    for(const target of ['js','php'])assert.doesNotMatch(direct[target],/Mira Meta slot|MetaUnsupported/);
+    const directConsumer=runInNewContext(direct.js+'\n'+exported,{TextEncoder});
+    const declarations=original.replace(marker,marker+'\nderived children: ;\nderived map children: with: ;');
+    const declarationTransformer=app.declarations(semantic,rootType);
+    // Split the real batch into independent producers, preserving each
+    // generated block object's identity and structured annotations.
+    const realBatch=declarationTransformer({modulePath:logical});
+    assert.equal(realBatch.tag,'Ok');
+    const parts=realBatch.value.map(value=>({tag:'Ok',value:[value]}));
+    const emptyContext=modulePath=>({modulePath,types:[],aliases:[],nominalNames:[],headers:[],sumMaps:[]});
+    const composeContext=emptyContext(logical);
+    const composeResult=app['composeBatches'](composeContext,parts);
+    assert.deepEqual(plain(composeResult),plain(realBatch));
+    assert.deepEqual(callPhp(built.php,'composeBatches',[composeContext,plain(parts)],'compose.php'),plain(realBatch));
+    const executed=[];
+    const composedTransformer=app.compose(realBatch.value.map((value,i)=>context=>{
+      executed.push([i,context.modulePath]);
+      return {tag:'Ok',value:[value]};
+    }));
+    assert.deepEqual(plain(composedTransformer(composeContext)),plain(realBatch));
+    assert.deepEqual(executed,[[0,logical],[1,logical]]);
+    executed.length=0;
+    const empty={tag:'Ok',value:[]}, denied={tag:'Err',value:'first refusal'};
+    for(const [batches,expectedBatch] of [[[],empty],[[empty,...parts,empty],plain(realBatch)],[[parts[0],denied,{tag:'Err',value:'second refusal'}],denied]]){
+      assert.deepEqual(plain(app.composeBatches(composeContext,batches)),expectedBatch);
+      assert.deepEqual(callPhp(built.php,'composeBatches',[composeContext,plain(batches)],'compose.php'),expectedBatch);
+    }
+    const stopped=[];
+    const failFast=app.compose([
+      context=>{stopped.push('first');return parts[0]},
+      context=>{stopped.push('error');return denied},
+      context=>{throw Error('must not invoke later transformer')}
+    ]);
+    assert.deepEqual(plain(failFast(composeContext)),denied);
+    assert.deepEqual(stopped,['first','error']);
+    // Real pipeline: reverse the actual generated declarations, verify the
+    // next stage sees the new order and restore the original order in Mira.
+    // No JSON clone is allowed on the path into the compiler: annotations
+    // refer to the actual block objects.
+    const stageCalls=[];
+    const piped=app.pipeline(composedTransformer,[
+      input=>{stageCalls.push('reverse');return app.reverseStage(input)},
+      input=>{
+        stageCalls.push('restore');
+        assert.equal(input.context.modulePath,logical);
+        assert.equal(input.declarations[0],realBatch.value[1]);
+        assert.equal(input.declarations[1],realBatch.value[0]);
+        return app.reverseStage(input);
+      }
+    ]);
+    const resultBatch=plain(realBatch);
+    const reverseBatch={tag:'Ok',value:[...resultBatch.value].reverse()};
+    for(const [mode,expectedResult] of [['identity',resultBatch],['reverse',reverseBatch],['roundtrip',resultBatch],['fail',{tag:'Err',value:'stage refusal'}],['fold',{tag:'Err',value:'Closed unannotated body required'}]]){
+      assert.deepEqual(plain(app.pipelineProbe(composeContext,realBatch,mode)),expectedResult);
+      assert.deepEqual(callPhp(built.php,'pipelineProbe',[composeContext,resultBatch,mode],'pipeline.php'),expectedResult);
+    }
+    // M2f: actual derivation uses the collector's type registry, not semantic
+    // (the earlier independent source-parser oracle). Reuse M2d on live data.
+    const liveStages=[];
+    const liveTransformer=app.pipeline(app.contextDeclarations(rootType),[
+      input=>{liveStages.push('reverse');return app.reverseStage(input)},
+      input=>{liveStages.push('restore');return app.reverseStage(input)}
+    ]);
+    const declarationCounts={js:0,php:0}, declarationStart=performance.now();
+    const declarationCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>{
+      assert.equal(checked,true);
+      return bridge.compileWithMetaDeclarations(source,target,host,modules,treeShake,bindings,[logical],context=>{
+        assert.equal(context.modulePath,logical);
+        declarationCounts[target]++;
+        // Keep M2c/d differential identity test; its output is not fed to
+        // the compiler. Actual emission takes only the context-derived AST.
+        assert.deepEqual(plain(piped(context)),plain(realBatch));
+        const found=app.contextType(rootType,context);
+        assert.equal(found.tag,'Some');assert.equal(found.value.tag,'CtSum');
+        assert.equal(found.value.value.name,logical+' / '+rootType);
+        assert.ok(context.nominalNames.some(row=>row.identity===found.value.value.name&&row.name===rootType));
+        assert.ok(context.sumMaps.some(row=>row.key===found.value.value.declaration));
+        assert.ok(context.headers.some(row=>row.name===originalSelector+':'));
+        assert.deepEqual(plain(app.contextType('Not Visible',context)),{tag:'None'});
+        assert.deepEqual(callPhp(built.php,'contextType',[rootType,context],'live-type.php'),plain(found));
+        const live=liveTransformer(context);
+        assert.equal(live.tag,'Ok',JSON.stringify(live));
+        // PHP execution of the Mira transformer is independent of the JS
+        // bootstrap callback, and receives exactly the same projected data.
+        assert.deepEqual(callPhp(built.php,'contextBatch',[rootType,context],'live-derive.php'),plain(live));
+        return live;
+      });
+    }};
+    const complete=buildProject(declarationCompiler,{...project,source:entry,modules:{...project.modules,[logical]:declarations}});
+    const declarationBuildMs=performance.now()-declarationStart;
+    assert.deepEqual(declarationCounts,{js:1,php:1});
+    assert.deepEqual(executed,[[0,logical],[1,logical],[0,logical],[1,logical]]);
+    assert.deepEqual(stageCalls,['reverse','restore','reverse','restore']);
+    assert.deepEqual(liveStages,['reverse','restore','reverse','restore']);
+    for(const target of ['js','php'])assert.doesNotMatch(complete[target],/Mira Meta slot|MetaUnsupported/);
+    const completeConsumer=runInNewContext(complete.js+'\n'+exported,{TextEncoder});
+    const gold=expected[rootType];
+    const leaf=()=>short==='Expression'?{tag:'AstNumeric',value:String(++sequence)}:{tag:'CtVariable',value:++sequence};
+    const replacement=short==='Expression'?{tag:'AstNumeric',value:'changed'}:{tag:'CtVariable',value:999};
+    // Fixture generation is test-only. Expected traversal addresses above are
+    // independent of the derivator and cover all actual constructors.
+    function fixture(type,n){
+      const v=type.value;
+      switch(type.tag){
+        case 'CtNumber':case 'CtInteger':return ++sequence;
+        case 'CtText':return 'metadata-'+(++sequence);
+        case 'CtBoolean':return true;
+        case 'CtList':return Array.from({length:n},()=>fixture(v,n));
+        case 'CtClosedRecord':return Object.fromEntries(v.map(f=>[f.key,fixture(f.type,n)]));
+        case 'CtNamed':return fixture(v.base,n);
+        case 'CtSumReference':if(v.declaration===semantic.value.declaration)return leaf();break;
+        case 'CtSum':if(v.declaration===semantic.value.declaration)return leaf();if(v.nullary.length)return {tag:v.nullary[0]};break;
+      }
+      if(v?.name==='Compiler Type')return {tag:'CtText'};
+      if(v?.name==='Compiler Bound')return {tag:'BelowAll'};
+      throw Error('Unsupported fixture '+JSON.stringify(type));
+    }
+    const calls=[],answers=[], predicateNodes=[];
+    const variants=[...semantic.value.payloads,...semantic.value.nullary.map(tag=>({tag}))];
+    let cases=0;
+    for(const variant of variants)for(const n of [0,1,3]){
+      const node=variant.type?{tag:variant.tag,value:fixture(variant.type,n)}:{tag:variant.tag};
+      const untouched=plain(node);
+      predicateNodes.push(node);
+      const paths=gold[variant.tag].flatMap(p=>addresses(node.value,p?p.split('.'):[]));
+      const wanted=paths.map(p=>get(node.value,p));
+      const mapped=plain(node);
+      if(variant.type)for(const p of paths)mapped.value=replace(mapped.value,p,replacement);
+      assert.deepEqual(plain(consumer.original(node)),wanted,variant.tag);
+      assert.deepEqual(plain(consumer.generated(node)),wanted,variant.tag);
+      assert.deepEqual(plain(consumer.mapped(node)),mapped,variant.tag);
+      assert.deepEqual(plain(directConsumer.generated(node)),wanted,variant.tag);
+      assert.deepEqual(plain(directConsumer.mapped(node)),mapped,variant.tag);
+      assert.deepEqual(plain(completeConsumer.generated(node)),wanted,variant.tag);
+      assert.deepEqual(plain(completeConsumer.mapped(node)),mapped,variant.tag);
+      if(short==='Expression')assert.deepEqual(plain(consumer.originalMap(node)),mapped,variant.tag);
+      assert.deepEqual(node,untouched,variant.tag);
+      for(const [member,answer] of [['original',wanted],['generated',wanted],['mapped',mapped],...(short==='Expression'?[['originalMap',mapped]]:[])]){
+        calls.push({member,args:[node]});answers.push(answer);
+      }
+      cases++;
+    }
+    assert.deepEqual(callPhp(outputs.php,null,calls,'consumer.php'),answers);
+    assert.deepEqual(callPhp(direct.php,null,calls,'direct.php'),answers);
+    assert.deepEqual(callPhp(complete.php,null,calls,'complete.php'),answers);
+    const count=x=>x.split('\n').filter(l=>l.trim()&&!l.trim().startsWith('#')).length;
+    // Real complete modules, with explicit defaults and exceptional handlers
+    // generated by Mira at collection time. Keep originals as differential oracles.
+    for(const spec of (short==='Type'?
+      [{kind:'field slot',module:'Field Application',start:'option slot: root',end:'option argument: root',sig:'option slot: expected: ;',member:'slot',
+        entry:'import Compiler / Type { Compiler Type; }; import Compiler / Field Application { option slot: expected: ; }; result = {slot: {node (Compiler Type), expected (Integer) | option slot: node, expected: expected}};'}]:
+      [{kind:'field block',module:'Field Application',start:'zero parameter block: root',end:'continue application: left',sig:'zero parameter block: ;',member:'block',
+        entry:'import Compiler / Expression { Compiler Expression; }; import Compiler / Field Application { zero parameter block: ; }; result = {block: {node (Compiler Expression) | zero parameter block: node}};'},
+       {kind:'constructor declaration',module:'Constant Program',start:'constructor declaration: declaration',end:'declaration issue: declaration',sig:'constructor declaration: ;',member:'constructor',
+        entry:'import Compiler / Expression { Compiler Expression; }; import Compiler / Constant Program { Constant Declaration; constructor declaration: ; }; import Data / Outcome { None; }; result = {constructor: {node (Compiler Expression) | () >> {| declaration (Constant Declaration) = {name: "fixture", kind: "Function", parameters: [], body: node, scalar: None, origin: []}; constructor declaration: declaration}}};'}])){
+      const modulePath='Compiler / '+spec.module;
+      const originalSource=readFileSync(resolve(root,'lib/compiler/Compiler/'+spec.module+'.mira'),'utf8').replace('interface\n','interface\n'+spec.sig+'\n');
+      const lo=originalSource.indexOf(spec.start),hi=originalSource.indexOf(spec.end,lo+spec.start.length);
+      assert.ok(lo>=0&&hi>lo,spec.kind);
+      const reduced=originalSource.slice(0,lo)+originalSource.slice(hi);
+      const entry='module App; interface result; implementation '+spec.entry;
+      const reference=buildProject(bridge,{...project,source:entry,modules:{...project.modules,[modulePath]:originalSource}});
+      const hookCounts={js:0,php:0};
+      const generatedCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>
+        bridge.compileWithMetaDeclarations(source,target,host,modules,treeShake,bindings,[modulePath],context=>{
+          hookCounts[target]++;
+          const batch=app.defaultCandidate(spec.kind,context);
+          assert.equal(batch.tag,'Ok',JSON.stringify(batch));assert.equal(batch.value.length,1);
+          assert.deepEqual(plain(batch.value[0].expansion.body.value.alternatives.map(a=>a.tag).sort()),Object.keys(gold).sort());
+          assert.deepEqual(callPhp(built.php,'defaultCandidate',[spec.kind,context],'default-derive.php'),plain(batch));
+          const rule=plain(app.defaultRule(spec.kind));
+          for(const overrides of [[...rule.overrides,rule.overrides[0]],[{...rule.overrides[0],tag:'UnknownConstructor'}]]){
+            assert.deepEqual(plain(app.defaultBatch({...rule,overrides},context)),{tag:'Err',value:'Default rule has unknown or duplicate constructor'});
+          }
+          return batch;
+        })};
+      const generatedBuild=buildProject(generatedCompiler,{...project,source:entry,modules:{...project.modules,[modulePath]:reduced}});
+      assert.deepEqual(hookCounts,{js:1,php:1});
+      const a=runInNewContext(reference.js+'\n'+exported,{TextEncoder}),b=runInNewContext(generatedBuild.js+'\n'+exported,{TextEncoder});
+      const input=[],wanted=[];
+      for(const node of predicateNodes){
+        const argsList=spec.kind==='field slot'?[[node,node.tag==='CtVariable'?node.value:0],[node,-999]]:[[node]];
+        for(const args of argsList){
+          const expectedValue=plain(a[spec.member](...args));
+          assert.deepEqual(plain(b[spec.member](...args)),expectedValue,spec.kind+' '+node.tag);
+          input.push({member:spec.member,args});wanted.push(expectedValue);
+        }
+      }
+      assert.deepEqual(callPhp(reference.php,null,input,'default-reference.php'),wanted);
+      assert.deepEqual(callPhp(generatedBuild.php,null,input,'default-generated.php'),wanted);
+      defaultReports.push({kind:spec.kind,cases:input.length,manualLines:count(originalSource.slice(lo,hi)),js:{before:Buffer.byteLength(reference.js),after:Buffer.byteLength(generatedBuild.js)},php:{before:Buffer.byteLength(reference.php),after:Buffer.byteLength(generatedBuild.php)}});
+    }
+    if(short==='Expression'){
+      // Real complete PR384 module. Only two predicates are absent from
+      // the generated build; the other 3 exhaustive matches and all
+      // diagnostic/section logic remain unchanged.
+      const operatorPath='Compiler / Expression Operators';
+      const originalOperators=readFileSync(resolve(root,'lib/compiler/Compiler/Expression Operators.mira'),'utf8');
+      const exposed=originalOperators.replace('potential callable: ;','potential callable: ;\nplaceholder expression: ;');
+      const take=(source,start,end)=>{
+        const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
+        assert.ok(a>=0&&b>a);return [source.slice(a,b),source.slice(0,a)+source.slice(b)];
+      };
+      const [placeholder,withoutPlaceholder]=take(exposed,'placeholder expression: root','field placeholder: root');
+      const [callable,generatedOperators]=take(withoutPlaceholder,'potential callable: root','pipeline count issue: count');
+      const rules=[
+        {label:'placeholder expression',accepted:['AstPlaceholder']},
+        {label:'potential callable',accepted:['AstName','AstFieldGet','AstConditional','AstBlock','AstCall','AstApply','AstApplyNullary','AstFieldAccessor','AstFieldSection','AstOperatorSection','AstSection','AstHostRef','AstHostCall','AstHostSection','AstMatch','AstValidate']}
+      ];
+      const predicateEntry='module App; interface result; implementation import Compiler / Expression { Compiler Expression; }; import Compiler / Expression Operators { placeholder expression: ; potential callable: ; section expression: at: ; validate pipeline target: arity: at: ; }; import Compiler / Lexical Data { Compiler Token; }; zero (Integer) = 0; one (Integer) = 1; result = {placeholder: {node (Compiler Expression) | placeholder expression: node}, callable: {node (Compiler Expression) | potential callable: node}, section: {node (Compiler Expression), token (Compiler Token) | section expression: node, at: token}, zeroTarget: {node (Compiler Expression), token (Compiler Token) | validate pipeline target: node, arity: zero, at: token}, unaryTarget: {node (Compiler Expression), token (Compiler Token) | validate pipeline target: node, arity: one, at: token}};';
+      const baseline=buildProject(bridge,{...project,source:predicateEntry,modules:{...project.modules,[operatorPath]:exposed}});
+      const transform=app.predicates(rootType,rules), counts={js:0,php:0};
+      const metaCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>{
+        assert.equal(checked,true);
+        return bridge.compileWithMetaDeclarations(source,target,host,modules,treeShake,bindings,[operatorPath],context=>{
+          counts[target]++;
+          const generated=transform(context);
+          assert.equal(generated.tag,'Ok',JSON.stringify(generated));
+          assert.equal(generated.value.length,2);
+          for(const d of generated.value)assert.deepEqual(plain(d.expansion.body.value.alternatives.map(a=>a.tag).sort()),Object.keys(gold).sort());
+          assert.deepEqual(callPhp(built.php,'predicateBatch',[rootType,rules,context],'predicate-derive.php'),plain(generated));
+          assert.deepEqual(plain(app.predicates(rootType,[{label:'invalid',accepted:['AstMissing']}])(context)),{tag:'Err',value:'Predicate rule names an unknown constructor'});
+          assert.deepEqual(plain(app.predicates('Missing Type',rules)(context)),{tag:'Err',value:'Type is not visible in compilation context'});
+          return generated;
+        });
+      }};
+      const synthesized=buildProject(metaCompiler,{...project,source:predicateEntry,modules:{...project.modules,[operatorPath]:generatedOperators}});
+      assert.deepEqual(counts,{js:1,php:1});
+      const a=runInNewContext(baseline.js+'\n'+exported,{TextEncoder}),b=runInNewContext(synthesized.js+'\n'+exported,{TextEncoder});
+      const token=tokensOf('x')[0], cases=[], values=[];
+      for(const node of predicateNodes)for(const member of ['placeholder','callable','section','zeroTarget','unaryTarget']){
+        const args=['placeholder','callable'].includes(member)?[node]:[node,token];
+        const expected=plain(a[member](...args));
+        assert.deepEqual(plain(b[member](...args)),expected,node.tag+' '+member);
+        cases.push({member,args});values.push(expected);
+      }
+      assert.deepEqual(callPhp(baseline.php,null,cases,'predicate-reference.php'),values);
+      assert.deepEqual(callPhp(synthesized.php,null,cases,'predicate-generated.php'),values);
+      predicateReports.push({nodes:predicateNodes.length,cases:cases.length,manualLines:count(placeholder)+count(callable),targetBytes:{js:{before:Buffer.byteLength(baseline.js),after:Buffer.byteLength(synthesized.js)},php:{before:Buffer.byteLength(baseline.php),after:Buffer.byteLength(synthesized.php)}}});
+    }
+    const from=short==='Type'?original.indexOf('field types: fields'):original.indexOf('expression children: root');
+    const to=short==='Type'?original.indexOf('fold type (T):'):original.indexOf('# Preorder fold');
+    reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts,declarationBuildMs,declarationTargetBytes:{js:Buffer.byteLength(complete.js),php:Buffer.byteLength(complete.php)},declarationCalls:declarationCounts,pipelineStageCalls:stageCalls.length,liveContextStageCalls:liveStages.length});
+  }
+  // Independent rewrite fixture. Actual Mira Boolean Folding rewrites an
+  // AST, and the unchanged M2b bridge checks/emits the rewritten body.
+  const context={modulePath:'Meta Pipeline',types:[],aliases:[],nominalNames:[],headers:[],sumMaps:[]};
+  const boolType={tag:'MetaDataType',value:{tag:'MetaAtom',value:'Boolean'}};
+  const literal=value=>({tag:'AstBoolean',value});
+  const body={tag:'AstBinary',value:{symbol:'AND',left:literal(true),right:literal(false)}};
+  const originalDecl={parameters:[{label:'generated flag',name:'ignored',type:boolType}],result:boolType,expansion:{body,root:'Boolean',annotations:[]}};
+  const seed={tag:'Ok',value:[originalDecl]}, wanted={tag:'Ok',value:[{...originalDecl,expansion:{...originalDecl.expansion,body:literal(false)}}]};
+  const unchanged=plain(seed);
+  assert.deepEqual(plain(app.pipelineProbe(context,seed,'fold')),wanted);
+  assert.deepEqual(callPhp(built.php,'pipelineProbe',[context,seed,'fold'],'pipeline-fold.php'),wanted);
+  assert.deepEqual(seed,unchanged);
+  const refused={tag:'Err',value:'producer refusal'};
+  assert.deepEqual(plain(app.pipelineProbe(context,refused,'fold')),refused);
+  assert.deepEqual(callPhp(built.php,'pipelineProbe',[context,refused,'fold'],'pipeline-refused.php'),refused);
+  const order=[];
+  const failPipeline=app.pipeline(()=>{order.push('producer');return seed},[
+    input=>{order.push('fold');return app.foldStage(input)},
+    input=>{order.push('reject');assert.deepEqual(plain(input.declarations),wanted.value);return {tag:'Err',value:'stage refusal'}},
+    ()=>{throw Error('stage after failure must not run')}
+  ]);
+  assert.deepEqual(plain(failPipeline(context)),{tag:'Err',value:'stage refusal'});
+  assert.deepEqual(order,['producer','fold','reject']);
+  assert.deepEqual(plain(app.pipeline(()=>refused,[()=>{throw Error('stage after producer failure')}])(context)),refused);
+  const moduleSource='module Meta Pipeline; interface generated flag: ; implementation existing = true;';
+  const entrySource='module App; interface result; implementation import Meta Pipeline { generated flag: ; }; result = generated flag: true;';
+  for(const target of ['js','php']){
+    const transform=app.pipeline(()=>seed,[app.foldStage]);
+    const compiled=bridge.compileWithMetaDeclarations(entrySource,target,null,JSON.stringify({'Meta Pipeline':moduleSource}),false,null,['Meta Pipeline'],transform);
+    assert.equal(compiled.ok,true,compiled.message);
+    assert.doesNotMatch(compiled.output,/true\s*&&\s*false/);
+    const bad=bridge.compileWithMetaDeclarations(entrySource,target,null,JSON.stringify({'Meta Pipeline':moduleSource}),false,null,['Meta Pipeline'],app.pipeline(()=>seed,[()=>({tag:'Ok',value:[{...originalDecl,expansion:{...originalDecl.expansion,body:{tag:'AstText',value:'wrong'}}}]} )]));
+    assert.equal(bad.ok,false);assert.match(bad.message,/Type check/);
+    if(target==='js')assert.equal(new Function(compiled.output+'\nreturn '+exported+';')(),false);
+    else{
+      const path=join(dir,'pipeline-result.php');writeFileSync(path,compiled.output+'\necho json_encode($'+exported+',JSON_THROW_ON_ERROR);');
+      const native=spawnSync('php',[path],{encoding:'utf8'});assert.ifError(native.error);assert.equal(native.status,0,native.stderr);assert.equal(JSON.parse(native.stdout),false);
+    }
+  }
+  // M2e: edit original source, not a generated declaration. Keep the
+  // typed local, annotated closure, captured binding and selector metadata.
+  const existingModule='module Meta Existing; interface compute: ; implementation choose: flag (Boolean), with: number (Integer) -> Integer = number; compute: input (Integer) -> Integer = () >> {| saved (Integer) = 7; callback = {input (Integer) | choose: (true AND false), with: (if (false OR true) then saved else input)}; input >> callback };';
+  const existingEntry='module App; interface result; implementation import Meta Existing { compute: ; }; seed (Integer) = 17; result = compute: seed;';
+  const existingModules=JSON.stringify({'Meta Existing':existingModule});
+  const existingRequests=[{modulePath:'Meta Existing',name:'compute:'}];
+  const existingReports=[];
+  for(const target of ['js','php']){
+    const compile=(callback,requests=existingRequests,module=existingModules)=>bridge.compileWithExistingMeta(existingEntry,target,null,module,false,null,requests,callback);
+    let invocations=0;
+    const optimized=compile(input=>{
+      invocations++;
+      assert.equal(input.name,'Meta Existing / compute:');
+      assert.ok(input.origins.some(row=>row.bindingId.length===1));
+      assert.ok(input.expressionAnnotations.length>=2);
+      assert.ok(input.bindingSites.some(site=>site.kind==='BlockParameter'));
+      assert.ok(input.bindings.length>0);
+      assert.ok(input.bindings.filter(binding=>binding.name==='input').length===2);
+      for(const row of input.origins)for(const id of row.bindingId)assert.ok(input.bindings.some(binding=>binding.id===id));
+      for(const site of input.bindingSites)assert.ok(input.bindings.some(binding=>binding.id===site.bindingId));
+      assert.deepEqual(plain(input.declarationAnnotation.parameterTypes),[[{tag:'CtInteger'}]]);
+      assert.deepEqual(plain(input.declarationAnnotation.resultType),[{tag:'CtInteger'}]);
+      const plan=app.existingEdits(input);
+      assert.equal(plan.tag,'Ok');
+      assert.equal(plan.value.length,2);
+      assert.deepEqual(plain(plan.value.map(edit=>edit.replacement)),[{tag:'AstBoolean',value:false},{tag:'AstBoolean',value:true}]);
+      return plan;
+    });
+    assert.equal(optimized.ok,true,optimized.message);
+    assert.equal(invocations,1);
+    const audit=optimized.meta[0];assert.equal(audit.replaced,2);
+    assert.ok(audit.reused>0&&audit.rebuilt>0&&audit.annotated>0&&audit.bindingSites>0&&audit.anchored>0&&audit.selectorLabels>0,JSON.stringify(audit));
+    assert.doesNotMatch(optimized.output,/true\s*&&\s*false|false\s*\|\|\s*true/);
+    const baseline=bridge.compile(existingEntry,target,null,false,existingModules,true,false);
+    assert.equal(baseline.ok,true,baseline.message);
+    const execute=output=>{
+      if(target==='js')return new Function(output+'\nreturn '+exported+';')();
+      const path=join(dir,'existing-result.php');writeFileSync(path,output+'\necho json_encode($'+exported+',JSON_THROW_ON_ERROR);');
+      const native=spawnSync('php',[path],{encoding:'utf8'});assert.ifError(native.error);assert.equal(native.status,0,native.stderr);return JSON.parse(native.stdout);
+    };
+    assert.equal(execute(optimized.output),7);assert.equal(execute(baseline.output),7);
+    const identity=compile(input=>({tag:'Ok',value:[]}));
+    assert.equal(identity.ok,true,identity.message);assert.equal(identity.output,baseline.output);
+    assert.equal(identity.meta[0].rebuilt,0);
+    const reject=(callback,pattern,requests=existingRequests,module=existingModules)=>{
+      const result=compile(callback,requests,module);
+      assert.equal(result.ok,false,JSON.stringify(result));assert.match(result.message,pattern);
+    };
+    reject(input=>({tag:'Ok',value:[{original:plain(app.existingEdits(input).value[0].original),replacement:{tag:'AstBoolean',value:false}}]}),/Foreign existing meta node/);
+    reject(input=>{const edit=app.existingEdits(input).value[0];return {tag:'Ok',value:[edit,edit]}},/Duplicate existing meta edit/);
+    reject(input=>({tag:'Ok',value:[{original:app.existingEdits(input).value[0].original,replacement:{tag:'AstText',value:'wrong'}}]}),/changed expression type/);
+    reject(input=>({tag:'Ok',value:[{original:input.body,replacement:{tag:'AstBoolean',value:false}}]}),/closed source expression/);
+    reject(input=>({tag:'Err',value:'refused'}),/transformer rejected/);
+    reject(()=>{throw Error('must not execute for ill-typed source')},/Type check/,existingRequests,JSON.stringify({'Meta Existing':existingModule.replace('true AND false','true AND 3')}));
+    reject(()=>({tag:'Ok',value:[]}),/Missing existing meta declarations/,[{modulePath:'Meta Existing',name:'missing:'}]);
+    existingReports.push({target,audit,baselineBytes:Buffer.byteLength(baseline.output),optimizedBytes:Buffer.byteLength(optimized.output)});
+  }
+  // Context is scoped: a foreign opaque sum must remain opaque, even
+  // inside another visible recursive type. The current module's private
+  // type and alias are visible, another module's private type is not.
+  const vault='module Meta Vault; interface Secret; Public Tree :: Branch ({secret: Secret, children: [Public Tree]}) | Leaf; implementation Secret :: Hidden (Text) | Hidden Empty; Private Type :: Number;';
+  const client='module Meta Context; interface value; implementation import Meta Vault {Secret => Key; Public Tree;}; Local Type :: Number; Local Alias := [Integer]; value (Integer) = 1;';
+  const entryContext='module App; interface result; implementation import Meta Context { value; }; result = value;';
+  const contextModules=JSON.stringify({'Meta Vault':vault,'Meta Context':client});
+  for(const target of ['js','php']){
+    let calls=0;
+    const verified=bridge.compileWithMetaDeclarations(entryContext,target,null,contextModules,false,null,['Meta Context'],context=>{
+      calls++;
+      const byName=new Map(context.types.map(entry=>[entry.name,entry.type]));
+      assert.deepEqual(plain(byName.get('Key')),{tag:'CtOpaque',value:{name:'Meta Vault / Secret',arguments:[]}});
+      assert.ok(byName.has('Local Type'));
+      assert.ok(!byName.has('Private Type')&&!byName.has('Secret'));
+      assert.ok(context.aliases.some(row=>row.name==='Local Alias'&&row.arity===0));
+      assert.ok(context.nominalNames.some(row=>row.identity==='Meta Vault / Secret'&&row.name==='Key'));
+      assert.ok(!JSON.stringify(context.sumMaps).includes('"Hidden"'));
+      assert.ok(!JSON.stringify(context.sumMaps).includes('"Hidden Empty"'));
+      // Inspect every projected view of the recursive template, not just
+      // the top-level opaque alias or the absence of a private tag.
+      const trees=context.sumMaps.filter(row=>row.name==='Meta Vault / Public Tree');
+      assert.ok(trees.length>0);
+      for(const tree of trees){
+        const branch=tree.payloads.find(row=>row.tag==='Branch');
+        const field=branch.type.value.find(row=>row.key==='secret');
+        assert.deepEqual(plain(field.type),plain(byName.get('Key')));
+      }
+      assert.ok(context.headers.some(row=>row.name==='value'&&row.annotations.resultType[0].tag==='CtInteger'));
+      assert.deepEqual(plain(app.contextType('Key',context)),{tag:'Some',value:plain(byName.get('Key'))});
+      assert.deepEqual(callPhp(built.php,'contextType',['Key',context],'opaque-context.php'),{tag:'Some',value:plain(byName.get('Key'))});
+      assert.equal(app.contextDeclarations('Key')(context).tag,'Err');
+      return {tag:'Ok',value:[]};
+    });
+    assert.equal(verified.ok,true,verified.message);assert.equal(calls,1);
+  }
+  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2f live type registry and M2d pipeline, M2e existing edits; JS/PHP, exploratory single-run measurements',buildMs,reports,existingReports,predicateReports,defaultReports}));
+});
+
+test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection', t => {
+  const request={modulePath:'',selector:'slot:with:'}, source='slot: input (Integer), with: seed (Integer) -> Integer = "Mira Meta slot"; metaGenerated0 (Integer) = 20; first (Integer) = 3; second (Integer) = 7; result = slot: first, with: second;';
+  const body=(expression,annotations=[])=>({tag:'Ok',value:{body:expression,root:'Integer',annotations}});
+  const compile=(target,callback,requests=[request],text=source)=>bridge.compileWithMetaBodies(text,target,null,null,false,null,requests,callback);
+  const local={tag:'AstName',value:'input'}, free={tag:'AstName',value:'metaGenerated0'};
+  const block={tag:'AstBlock',value:{parameters:['input'],body:local}};
+  // Ordinary call typing does not treat an unannotated Numeric as Integer.
+  // Distinct typed inputs exercise lexical shadowing without changing typing.
+  const expression={tag:'AstApply',value:{callee:block,argument:{tag:'AstName',value:'seed'}}};
+  const annotation={block,types:[[{tag:'MetaAtom',value:'Integer'}]]};
+  const dir=mkdtempSync(join(tmpdir(),'mira-meta-hygiene-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  for(const target of ['js','php']){
+    const ordinary=bridge.compile(source,target,null,false,null,true);
+    assert.equal(ordinary.ok,false,'unexpanded non-Text slot must not check');
+    let called=0;
+    const good=compile(target,slot=>{
+      called++;assert.deepEqual(JSON.parse(JSON.stringify(slot)),{modulePath:'',selector:'slot:with:',parameters:['input','seed']});
+      return body(expression,[annotation]);
+    });
+    assert.equal(good.ok,true,good.message);assert.equal(called,1);
+    assert.doesNotMatch(good.output,/Mira Meta slot/);
+    if(target==='js')assert.equal(new Function(good.output+'\nreturn result;')(),7);
+    else{
+      const path=join(dir,'hygiene.php');writeFileSync(path,good.output+'\necho json_encode($result,JSON_THROW_ON_ERROR);');
+      const native=spawnSync('php',[path],{encoding:'utf8'});assert.ifError(native.error);assert.equal(native.status,0,native.stderr);assert.equal(JSON.parse(native.stdout),7);
+    }
+    const reject=(callback,code,requests=[request],text=source)=>{
+      const result=compile(target,callback,requests,text);
+      assert.equal(result.ok,false,JSON.stringify(result));assert.equal(result.diagnostic?.code,code,result.message);
+    };
+    reject(()=>body(free),'invalid_meta_ast');
+    reject(()=>body({tag:'AstHostRef',value:'secret'}),'invalid_meta_ast');
+    reject(()=>body({tag:'AstCall',value:{selector:'missing:',arguments:[local]}}),'invalid_meta_ast');
+    reject(()=>body({tag:'AstBinary',value:{symbol:'; raw code',left:local,right:local}}),'invalid_meta_ast');
+    reject(()=>body(local,[annotation]),'invalid_meta_ast');
+    reject(()=>body(expression,[annotation,annotation]),'invalid_meta_ast');
+    reject(()=>({tag:'Err',value:'refused'}),'meta_transform');
+    reject(()=>body(local),'invalid_meta_slot',[request,request]);
+    reject(()=>body(local),'invalid_meta_slot',[{modulePath:'',selector:'missing:'}]);
+    reject(()=>body(local),'invalid_meta_slot',[request],source.replace('"Mira Meta slot"','input'));
+    const numericMismatch=compile(target,()=>body({tag:'AstApply',value:{callee:block,argument:{tag:'AstNumeric',value:'7'}}},[annotation]));
+    assert.equal(numericMismatch.ok,false,'generated numeric literal retains ordinary Number typing');
+    assert.match(numericMismatch.message,/expected Integer, got Number/);
+    const wrong=compile(target,()=>body({tag:'AstText',value:'not an Integer'}));
+    assert.equal(wrong.ok,false,'normal checker must reject incompatible generated result');
+    assert.notEqual(wrong.diagnostic?.code,'invalid_meta_ast');
+  }
+});
+
+test('Mira Meta M2b: generated declarations, forward calls, visibility and rejection',t=>{
+  const data={tag:'MetaDataType',value:{tag:'MetaAtom',value:'Integer'}};
+  const name=value=>({tag:'AstName',value});
+  const declaration=(label,body)=>({parameters:[{label,name:'input',type:data}],result:data,expansion:{body,root:'Integer',annotations:[]}});
+  const first=declaration('generated first',{tag:'AstCall',value:{selector:'generated second:',arguments:[name('input')]}});
+  const second=declaration('generated second',name('input'));
+  const dependency='module Meta Fixture; interface generated first: ; implementation existing (Integer) = 9;';
+  const entry='module App; interface result; implementation import Meta Fixture { generated first: ; }; seed (Integer) = 17; result = generated first: seed;';
+  const ok=value=>({tag:'Ok',value});
+  const dir=mkdtempSync(join(tmpdir(),'mira-meta-declarations-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  for(const target of ['js','php']){
+    const compile=(value,source=entry,module=dependency,requests=['Meta Fixture'])=>bridge.compileWithMetaDeclarations(source,target,null,JSON.stringify({'Meta Fixture':module}),false,null,requests,()=>ok(value));
+    const built=compile([first,second]);
+    assert.equal(built.ok,true,built.message);
+    const binding='__miraModule_v_417070202F20726573756C74';
+    if(target==='js')assert.equal(new Function(built.output+'\nreturn '+binding+';')(),17);
+    else{
+      const path=join(dir,'declarations.php');writeFileSync(path,built.output+'\necho json_encode($'+binding+',JSON_THROW_ON_ERROR);');
+      const native=spawnSync('php',[path],{encoding:'utf8'});assert.ifError(native.error);assert.equal(native.status,0,native.stderr);assert.equal(JSON.parse(native.stdout),17);
+    }
+    const reject=(result,pattern)=>{assert.equal(result.ok,false,JSON.stringify(result));if(pattern)assert.match(result.message,pattern);};
+    reject(compile([first,first,second]),/Duplicate|collision/i);
+    reject(compile([first,second],entry,dependency+' generated second: input (Integer) -> Integer = input;'),/Duplicate|collision/i);
+    reject(compile([first,second],entry.replace('generated first: ;','generated second: ;').replace('generated first: seed','generated second: seed')));
+    reject(compile([first,second],entry,dependency,['Missing','Meta Fixture']),/Unresolved meta/);
+    reject(compile([first,second],entry,dependency,['Meta Fixture','Meta Fixture']),/duplicate/i);
+    reject(compile([first,{...second,result:{tag:'MetaDataType',value:{tag:'MetaAtom',value:'Missing Type'}}}]),/Unknown visible meta annotation type/);
+    reject(compile([first,declaration('generated second',name('unbound'))]),/Free meta name/);
+    reject(compile([first,declaration('generated second',{tag:'AstText',value:'wrong'})]),/Type check/);
+    reject(compile([first,{...second,parameters:[]}]),/require 1 to 64/);
+    reject(bridge.compileWithMetaDeclarations(entry,target,null,JSON.stringify({'Meta Fixture':dependency}),false,null,['Meta Fixture'],()=>({tag:'Err',value:'no'})),/transformer rejected/);
+  }
+});

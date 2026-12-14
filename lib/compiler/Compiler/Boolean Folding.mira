@@ -2,6 +2,8 @@ module Compiler / Boolean Folding;
 
 interface
 fold boolean constants: ;
+fold boolean node: ;
+boolean literal: ;
 import Compiler / Expression { Compiler Expression; };
 
 implementation

@@ -62,6 +62,10 @@
       "kind": "ai_assisted",
       "note": "Spiegazione delle nuove feature 0.4 redatta con assistenza IA; esempi e risultati vengono verificati dal tooling."
     },
+    "docs/mira-meta-selfhosting-audit.md": {
+      "kind": "ai_assisted",
+      "note": "Audit architetturale e piano di self-hosting redatti con assistenza IA, con evidenze CI e misurazioni esplicite."
+    },
     "docs/module-design.md": {
       "kind": "ai_assisted",
       "note": "Progetto dei moduli redatto con assistenza IA a partire dal campionario sintattico revisionato dall'autore e dalle sue decisioni esplicite; distingue proposte e stato implementato."

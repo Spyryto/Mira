@@ -1,0 +1,163 @@
+module App;
+interface
+result;
+implementation
+import Compiler / Meta Composition { compose declaration transformers: ; pipeline declaration transformer: through: ; run meta stages: through: ; };
+import Compiler / Meta Predicate { Meta Predicate Rule; derive predicates: rules: ; Meta Default Rule; derive default match: ; };
+import Compiler / Meta Derive { derive traversal: name: ; derive traversal: name: visible names: ; Meta Generated Declaration; Meta Derivation; };
+import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; Meta Stage Input; Meta Declaration Stage; Meta Existing Input; Meta Existing Edit; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; MetaAtom: ; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Boolean Folding { fold boolean constants: ; fold boolean node: ; boolean literal: ; };
+import Compiler / Expression { Compiler Expression; closed expression subset: ; fold expression: with: from: ; AstName: ; AstFieldGet: ; AstBoolean: ; AstBlock: ; AstNumeric: ; AstBinary: ; AstCall: ; };
+import Services / Lists { concat: with: ; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Name { find declared type: in: ; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Module Syntax { read module syntax: ; };
+import Compiler / Compilation Unit { Compilation Unit Read; read compilation unit: with: ; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Ok: ; Err: ; None; };
+
+# Existing parser reads real interface declarations, with caller-supplied
+# dependency types. The experimental derivator runs on its canonical Type.
+read types: tokens ([Compiler Token]), in: environment (Type Read Environment) -> Result (Compilation Unit Read, Parser Diagnostic) =
+  match: (read module syntax: tokens) {
+    err: {issue | Err: issue},
+    ok: {syntax | match: (syntax ~ form) {
+      flatSource: {| Err: {code: "meta_input", message: "Expected module interface", locations: []}},
+      namedSource: {name | Err: {code: "meta_input", message: "Expected module interface", locations: []}},
+      inheritedInterface: {node | Err: {code: "meta_input", message: "Expected concrete module interface", locations: []}},
+      explicitInterface: {node | read compilation unit: (update: environment, with: {tokens: node ~ sections ~ typeTokens}), with: {identity: {modulePath: None, overrides: []}, keyPrefix: (node ~ path), grammar: None}}
+    }}
+  };
+
+# The host invokes this checked Mira closure during compilation. No
+# generation policy or selector choice lives in the JS test harness.
+body of declaration: declaration (Meta Generated Declaration) -> Meta Body =
+  {body: declaration ~ body, root: declaration ~ root, annotations: declaration ~ annotations};
+
+meta transformer: type (Compiler Type), name: name (Text) -> Meta Transformer =
+  {slot (Meta Slot) | match: (derive traversal: type, name: name) {
+    err: {issue | Err: issue},
+    ok: {generated | if ((slot ~ selector) == "derived children:")
+      then (Ok: (body of declaration: (generated ~ children)))
+      else (if ((slot ~ selector) == "derived map children:with:")
+        then (Ok: (body of declaration: (generated ~ mapper)))
+        else (Err: "Unsupported derivation slot"))}
+  }};
+
+# New complete declarations, with no source-spelled implementation header.
+meta declaration batch: derivation (Result (Meta Derivation, Text)) -> Result ([Meta Declaration], Text) =
+  match: derivation {
+    err: {issue | Err: issue},
+    ok: {generated | () >> {|
+      children (Meta Declaration) = {
+        parameters: [{label: "derived children", name: "metaRoot", type: (MetaDataType: MetaSelf)}],
+        result: (MetaDataType: (MetaList: MetaSelf)), expansion: (body of declaration: (generated ~ children))
+      };
+      mapper (Meta Declaration) = {
+        parameters: [{label: "derived map children", name: "metaRoot", type: (MetaDataType: MetaSelf)},
+          {label: "with", name: "metaTransform", type: (MetaCallable: {parameters: [MetaSelf], result: MetaSelf})}],
+        result: (MetaDataType: MetaSelf), expansion: (body of declaration: (generated ~ mapper))
+      };
+      Ok: [children, mapper]
+    }}
+  };
+
+meta declarations: type (Compiler Type), name: name (Text) -> Meta Declaration Transformer =
+  {context (Meta Module) | meta declaration batch: (derive traversal: type, name: name)};
+
+# The live path does not lex, parse, or reconstruct a type environment.
+context declarations: name (Text) -> Meta Declaration Transformer =
+  {context (Meta Module) | match: (find declared type: name, in: (context ~ types)) {
+    none: {| Err: "Type is not visible in compilation context"},
+    some: {type | meta declaration batch: (derive traversal: type, name: name, visible names: (context ~ nominalNames))}
+  }};
+
+# Two real Mira stages for the pipeline experiment. Reordering shares the
+# original body and annotation objects. Closed Boolean folding deliberately
+# refuses annotated or non-closed bodies rather than losing binding metadata.
+reverse meta batch: input (Meta Stage Input) -> Result ([Meta Declaration], Text) =
+  Ok: (fold: (input ~ declarations), with: {acc ([Meta Declaration]), declaration (Meta Declaration) | concat: [declaration], with: acc}, from: []);
+
+fold closed meta batch: input (Meta Stage Input) -> Result ([Meta Declaration], Text) =
+  if (all: (input ~ declarations), satisfy: {declaration (Meta Declaration) |
+    (((length of: (declaration ~ expansion ~ annotations)) == 0) AND (closed expression subset: (declaration ~ expansion ~ body)))})
+  then (Ok: (collect: (input ~ declarations), with: {declaration (Meta Declaration) |
+    update: declaration, with: {expansion: (update: (declaration ~ expansion), with: {body: (fold boolean constants: (declaration ~ expansion ~ body))})}
+  }))
+  else (Err: "Closed unannotated body required");
+
+# The edit policy is Mira, not Haxe. Only direct Boolean literal pairs
+# qualify; no overlap, no discarded ill-typed operand, no binding changes.
+existing boolean edit: node (Compiler Expression), into: edits ([Meta Existing Edit]) -> [Meta Existing Edit] =
+  match: (boolean literal: node) {
+    some: {value | edits},
+    none: {| match: (boolean literal: (fold boolean node: node)) {
+      some: {value | append: {original: node, replacement: (fold boolean node: node)}, to: edits},
+      none: {| edits}
+    }}
+  };
+
+existing boolean edits: input (Meta Existing Input) -> Result ([Meta Existing Edit], Text) =
+  () >> {|
+    seed ([Meta Existing Edit]) = [];
+    edits = fold expression: (input ~ body), with: {step ({state: [Meta Existing Edit], node: Compiler Expression}) |
+      existing boolean edit: (step ~ node), into: (step ~ state)}, from: seed;
+    initial (Result ([Meta Existing Edit], Text)) = Ok: edits;
+    run meta stages: initial, through: []
+  };
+
+# Actual exceptional cases, expressed in canonical AST, not new grammar.
+# Generated signatures preserve the original argument and return types.
+candidate default rule: kind (Text) -> Meta Default Rule =
+  if (kind == "field block")
+  then {root: "Compiler Expression", parameters: [{label: "zero parameter block", name: "root", type: (MetaDataType: (MetaAtom: "Compiler Expression"))}],
+    result: (MetaDataType: (MetaAtom: "Boolean")), input: (AstName: "root"), fallback: (AstBoolean: false),
+    overrides: [{tag: "AstBlock", handler: (AstBlock: {parameters: ["v"], body: (AstBinary: {symbol: "==",
+      left: (AstCall: {selector: "length of:", arguments: [(AstFieldGet: {record: (AstName: "v"), key: "parameters"})]}),
+      right: (AstNumeric: "0")})})}]}
+  else (if (kind == "field slot")
+    then {root: "Compiler Type", parameters: [{label: "option slot", name: "root", type: (MetaDataType: (MetaAtom: "Compiler Type"))},
+        {label: "expected", name: "expected", type: (MetaDataType: (MetaAtom: "Integer"))}],
+      result: (MetaDataType: (MetaAtom: "Boolean")), input: (AstName: "root"), fallback: (AstBoolean: false),
+      overrides: [{tag: "CtVariable", handler: (AstBlock: {parameters: ["v"], body: (AstBinary: {symbol: "==", left: (AstName: "v"), right: (AstName: "expected")})})}]}
+    else {root: "Compiler Expression", parameters: [{label: "constructor declaration", name: "declaration", type: (MetaDataType: (MetaAtom: "Constant Declaration"))}],
+      result: (MetaDataType: (MetaAtom: "Boolean")), input: (AstFieldGet: {record: (AstName: "declaration"), key: "body"}), fallback: (AstBoolean: false),
+      overrides: collect: ["AstVariant", "AstVariantNullary"], with: {tag | {tag: tag, handler: (AstBlock: {parameters: ["v"], body: (AstBoolean: true)})}}});
+
+result = {
+  defaultCandidate: {kind (Text), context (Meta Module) | context >> (derive default match: (candidate default rule: kind))},
+  defaultRule: {kind (Text) | candidate default rule: kind},
+  defaultBatch: {rule (Meta Default Rule), context (Meta Module) | context >> (derive default match: rule)},
+  readTypes: {tokens ([Compiler Token]), env (Type Read Environment) | read types: tokens, in: env},
+  findType: {name (Text), env (Type Read Environment) | find declared type: name, in: (env ~ types)},
+  derive: {type (Compiler Type), name (Text) | derive traversal: type, name: name},
+  transformer: {type (Compiler Type), name (Text) | meta transformer: type, name: name},
+  declarations: {type (Compiler Type), name (Text) | meta declarations: type, name: name},
+  contextDeclarations: {name (Text) | context declarations: name},
+  predicates: {name (Text), rules ([Meta Predicate Rule]) | derive predicates: name, rules: rules},
+  predicateBatch: {name (Text), rules ([Meta Predicate Rule]), context (Meta Module) | context >> (derive predicates: name, rules: rules)},
+  contextType: {name (Text), context (Meta Module) | find declared type: name, in: (context ~ types)},
+  contextBatch: {name (Text), context (Meta Module) | context >> (context declarations: name)},
+  compose: {transformers ([Meta Declaration Transformer]) | compose declaration transformers: transformers},
+  composeBatches: {context (Meta Module), batches ([Result ([Meta Declaration], Text)]) | () >> {|
+    transformers = collect: batches, with: {batch (Result ([Meta Declaration], Text)) | {ignored (Meta Module) | batch}};
+    context >> (compose declaration transformers: transformers)
+  }},
+  existingEdits: {input (Meta Existing Input) | existing boolean edits: input},
+  pipeline: {producer (Meta Declaration Transformer), stages ([Meta Declaration Stage]) | pipeline declaration transformer: producer, through: stages},
+  reverseStage: {input (Meta Stage Input) | reverse meta batch: input},
+  foldStage: {input (Meta Stage Input) | fold closed meta batch: input},
+  pipelineProbe: {context (Meta Module), seed (Result ([Meta Declaration], Text)), mode (Text) | () >> {|
+    producer (Meta Declaration Transformer) = {ignored (Meta Module) | seed};
+    reverse stage (Meta Declaration Stage) = {input (Meta Stage Input) | reverse meta batch: input};
+    fold stage (Meta Declaration Stage) = {input (Meta Stage Input) | fold closed meta batch: input};
+    reject stage (Meta Declaration Stage) = {input (Meta Stage Input) | Err: "stage refusal"};
+    stages = if (mode == "identity") then []
+      else (if (mode == "reverse") then [reverse stage]
+        else (if (mode == "roundtrip") then [reverse stage, reverse stage]
+          else (if (mode == "fold") then [fold stage] else [reverse stage, reject stage, fold stage])));
+    context >> (pipeline declaration transformer: producer, through: stages)
+  }}
+};

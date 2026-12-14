@@ -1,0 +1,49 @@
+module Compiler / Meta Composition;
+
+interface
+# Ordered independent declaration producers. An error aborts expansion;
+# no partial declaration batch reaches the resolver.
+compose declaration transformers: ;
+pipeline declaration transformer: through: ;
+run meta stages (T): through: :: (Result (T, Text), [(T) -> Result (T, Text)]) -> Result (T, Text);
+import Compiler / Meta Data { Meta Declaration Transformer; Meta Declaration Stage; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Meta Data { Meta Module; Meta Declaration; };
+import Data / Outcome { Ok: ; Err: ; };
+import Services / Lists { concat: with: ; };
+
+compose declaration transformers: transformers ([Meta Declaration Transformer]) -> Meta Declaration Transformer =
+  {context (Meta Module) | () >> {|
+    initial (Result ([Meta Declaration], Text)) = Ok: [];
+    fold: transformers, with: {acc (Result ([Meta Declaration], Text)), transformer (Meta Declaration Transformer) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {declarations | match: (context >> transformer) {
+          err: {issue | Err: issue},
+          ok: {generated | Ok: (concat: declarations, with: generated)}
+        }}
+      }
+    }, from: initial
+  }};
+
+# Unlike independent composition, every stage sees the preceding result.
+# A failed producer/stage prevents later calls. The original resolver sees
+# only the final successful batch; no intermediate registration occurs.
+pipeline declaration transformer: producer (Meta Declaration Transformer), through: stages ([Meta Declaration Stage]) -> Meta Declaration Transformer =
+  {context (Meta Module) | () >> {|
+    initial (Result ([Meta Declaration], Text)) = context >> producer;
+    steps = collect: stages, with: {stage (Meta Declaration Stage) |
+      {declarations ([Meta Declaration]) | {context: context, declarations: declarations} >> stage}};
+    run meta stages: initial, through: steps
+  }};
+
+advance meta stage (T): acc (Result (T, Text)), with: stage ((T) -> Result (T, Text)) -> Result (T, Text) =
+  match: acc {
+    err: {issue | Err: issue},
+    ok: {value | value >> stage}
+  };
+
+run meta stages (T): initial (Result (T, Text)), through: stages ([(T) -> Result (T, Text)]) -> Result (T, Text) =
+  fold: stages, with: {acc, stage | advance meta stage: acc, with: stage}, from: initial;

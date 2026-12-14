@@ -96,6 +96,20 @@ class ExpressionOrigins {
 
     public function annotations(expr:Expr):Null<Array<Null<Type>>> return bindingTypes.get(expr);
 
+    // Only for a reconstructed ancestor with identical constructor, binding
+    // names, selector and type fields. Its lexical identity and original
+    // source extent still describe the same source occurrence.
+    public function inheritRebuilt(rewritten:Expr,original:Expr):Expr {
+        if (rewritten == original) return original;
+        final annotations = bindingTypes.get(original);
+        if (annotations != null) bindingTypes.set(rewritten,annotations);
+        final sites = declarationSites.get(original);
+        if (sites != null) declarationSites.set(rewritten,sites);
+        final binding = referenceBindings.get(original);
+        if (binding != null) referenceBindings.set(rewritten,binding);
+        return inherit(rewritten,original);
+    }
+
     public function inherit(rewritten:Expr, original:Expr):Expr {
         final token = get(original);
         final labels = labelsOf(original);

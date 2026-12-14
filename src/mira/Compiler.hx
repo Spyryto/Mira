@@ -12,7 +12,7 @@ import mira.emit.SourceLocations.GeneratedLocation;
 
 class Compiler {
     public static function parse(source:String, ?host:HostEnvironment,
-        ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile):Array<Definition> {
+        ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Map<String,mira.syntax.AliasTemplate>,mira.types.TypeVisibility,Array<Definition>,Token)->Array<Definition>):Array<Definition> {
         final types = new Map<String,mira.types.Type>();
         final aliases = new Map<String,mira.syntax.AliasTemplate>();
         final moduleTypes = new Map<String,Map<String,mira.types.Type>>();
@@ -32,7 +32,7 @@ class Compiler {
             if (path == "lib/gui-typed-styles.mira") importedTypedStyles = text != null && text == haxe.Resource.getString("lib/gui-typed-styles.mira");
             return text;
         };
-        final definitions = Modules.collect(source, trackedRead, entry,types,moduleTypes,interfaceData == null ? null : interfaceData.publicTypes,bindings,visibility,interfaceData == null ? null : interfaceData.reexports,interfaceData == null ? null : interfaceData.edges,providers,allowContracts,allowUnbound,null,aliases,moduleAliases,interfaceData == null ? null : interfaceData.publicTypeAliases);
+        final definitions = Modules.collect(source, trackedRead, entry,types,moduleTypes,interfaceData == null ? null : interfaceData.publicTypes,bindings,visibility,interfaceData == null ? null : interfaceData.reexports,interfaceData == null ? null : interfaceData.edges,providers,allowContracts,allowUnbound,null,aliases,moduleAliases,interfaceData == null ? null : interfaceData.publicTypeAliases,metaDeclarations);
         if (interfaceData != null) interfaceData.moduleTypes = moduleTypes;
         if (profile != null) profile.mark("collect");
         final groups = new Map<String,Array<Definition>>();
@@ -52,6 +52,15 @@ class Compiler {
             final key = definition.modulePath == null ? "" : definition.modulePath;
             final locals = definition.isFunction() ? definition.parameters : [];
             final localTypes = key == "" ? types : moduleTypes.get(key);
+            // Trusted opt-in bootstrap hook, after collection of signatures
+            // and scope, before checking. Ordinary source has no such authority.
+            if (metaBody != null) {
+                final generated = metaBody(definition,scopes.get(key),localTypes,origins);
+                if (generated != null) {
+                    definition.body = generated;
+                    continue;
+                }
+            }
             var bindingScope:Map<String,mira.syntax.ExpressionOrigins.LexicalBinding> = null;
             if (origins != null && origins.trackBindings) {
                 bindingScope = new Map<String,mira.syntax.ExpressionOrigins.LexicalBinding>();
@@ -96,11 +105,11 @@ class Compiler {
     // guards and scalar representation facts can specialize native output.
     public static function transpileChecked(source:String,target:Target,?host:HostEnvironment,
         ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile,
-        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void):String {
+        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Map<String,mira.syntax.AliasTemplate>,mira.types.TypeVisibility,Array<Definition>,Token)->Array<Definition>):String {
         if (profile != null) profile.begin();
         final origins = new ExpressionOrigins();
         final visibility = new mira.types.TypeVisibility();
-        final definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile);
+        final definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile,metaBody,metaDeclarations);
         // Trusted compiler extensions only, after resolution and before checking.
         if (beforeCheck != null) beforeCheck(definitions,origins);
         return transpileCheckedDefinitions(definitions,target,origins,visibility,host,locations,treeShake,optimization,profile);
@@ -110,12 +119,13 @@ class Compiler {
     // invariants. Never expose this unrestricted entry as a native extern.
     public static function transpileCheckedDefinitions(definitions:Array<Definition>,target:Target,
         origins:ExpressionOrigins,visibility:mira.types.TypeVisibility,?host:HostEnvironment,
-        ?locations:Array<GeneratedLocation>,treeShake:Bool = false,?optimization:Dynamic,?profile:mira.CompileProfile):String {
+        ?locations:Array<GeneratedLocation>,treeShake:Bool = false,?optimization:Dynamic,?profile:mira.CompileProfile,?verifyTypes:Array<Dynamic>->Void):String {
         final guards = new haxe.ds.ObjectMap<Dynamic,mira.types.NumericGuard>();
         final comparisons = target == Php ? new haxe.ds.ObjectMap<Dynamic,mira.types.ScalarComparison>() : null;
         final scalarMatches = new haxe.ds.ObjectMap<Dynamic,Array<mira.types.NativeVariants.NativeCase>>();
         final provenPresence = new haxe.ds.ObjectMap<Dynamic,Bool>();
-        new mira.types.TypeChecker(origins,host == null ? HostEnvironment.empty() : host,guards,visibility,comparisons,scalarMatches,provenPresence).check(definitions);
+        final checked = new mira.types.TypeChecker(origins,host == null ? HostEnvironment.empty() : host,guards,visibility,comparisons,scalarMatches,provenPresence).check(definitions);
+        if (verifyTypes != null) verifyTypes(checked);
         if (profile != null) profile.mark("checking");
         // Per-compilation emission evidence; no new source-level builtin.
         final nativeCalls = target == Php && treeShake ? new haxe.ds.ObjectMap<Dynamic,String>() : null;
