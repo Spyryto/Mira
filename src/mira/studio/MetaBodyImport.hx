@@ -17,7 +17,7 @@ class MetaBodyImport {
     final types:Map<String,Type>;
     final origins:ExpressionOrigins;
     final used = new Map<String,Bool>();
-    final annotations = new js.lib.WeakMap<Dynamic,Dynamic>();
+    final annotations = new js.lib.WeakMap<Dynamic>();
     var remaining = 0;
     var serial = 0;
     var visits = 0;
