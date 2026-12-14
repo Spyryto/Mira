@@ -7509,18 +7509,49 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     const directConsumer=runInNewContext(direct.js+'\n'+exported,{TextEncoder});
     const declarations=original.replace(marker,marker+'\nderived children: ;\nderived map children: with: ;');
     const declarationTransformer=app.declarations(semantic,rootType);
+    // Split the real batch into independent producers, preserving each
+    // generated block object's identity and structured annotations.
+    const realBatch=declarationTransformer({modulePath:logical});
+    assert.equal(realBatch.tag,'Ok');
+    const parts=realBatch.value.map(value=>({tag:'Ok',value:[value]}));
+    const composeContext={modulePath:logical};
+    const composeResult=app['composeBatches'](composeContext,parts);
+    assert.deepEqual(plain(composeResult),plain(realBatch));
+    assert.deepEqual(callPhp(built.php,'composeBatches',[composeContext,plain(parts)],'compose.php'),plain(realBatch));
+    const executed=[];
+    const composedTransformer=app.compose(realBatch.value.map((value,i)=>context=>{
+      executed.push([i,context.modulePath]);
+      return {tag:'Ok',value:[value]};
+    }));
+    assert.deepEqual(plain(composedTransformer(composeContext)),plain(realBatch));
+    assert.deepEqual(executed,[[0,logical],[1,logical]]);
+    executed.length=0;
+    const empty={tag:'Ok',value:[]}, denied={tag:'Err',value:'first refusal'};
+    for(const [batches,expectedBatch] of [[[],empty],[[empty,...parts,empty],plain(realBatch)],[[parts[0],denied,{tag:'Err',value:'second refusal'}],denied]]){
+      assert.deepEqual(plain(app.composeBatches(composeContext,batches)),expectedBatch);
+      assert.deepEqual(callPhp(built.php,'composeBatches',[composeContext,plain(batches)],'compose.php'),expectedBatch);
+    }
+    const stopped=[];
+    const failFast=app.compose([
+      context=>{stopped.push('first');return parts[0]},
+      context=>{stopped.push('error');return denied},
+      context=>{throw Error('must not invoke later transformer')}
+    ]);
+    assert.deepEqual(plain(failFast(composeContext)),denied);
+    assert.deepEqual(stopped,['first','error']);
     const declarationCounts={js:0,php:0}, declarationStart=performance.now();
     const declarationCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>{
       assert.equal(checked,true);
       return bridge.compileWithMetaDeclarations(source,target,host,modules,treeShake,bindings,[logical],context=>{
         assert.equal(context.modulePath,logical);
         declarationCounts[target]++;
-        return declarationTransformer(context);
+        return composedTransformer(context);
       });
     }};
     const complete=buildProject(declarationCompiler,{...project,source:entry,modules:{...project.modules,[logical]:declarations}});
     const declarationBuildMs=performance.now()-declarationStart;
     assert.deepEqual(declarationCounts,{js:1,php:1});
+    assert.deepEqual(executed,[[0,logical],[1,logical],[0,logical],[1,logical]]);
     for(const target of ['js','php'])assert.doesNotMatch(complete[target],/Mira Meta slot|MetaUnsupported/);
     const completeConsumer=runInNewContext(complete.js+'\n'+exported,{TextEncoder});
     const gold=expected[rootType];
@@ -7576,7 +7607,7 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     const to=short==='Type'?original.indexOf('fold type (T):'):original.indexOf('# Preorder fold');
     reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts,declarationBuildMs,declarationTargetBytes:{js:Buffer.byteLength(complete.js),php:Buffer.byteLength(complete.php)},declarationCalls:declarationCounts});
   }
-  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body and M2b complete declaration ingress; JS/PHP, exploratory single-run measurements',buildMs,reports}));
+  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2b complete declaration ingress via Mira composition; JS/PHP, exploratory single-run measurements',buildMs,reports}));
 });
 
 test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection', t => {

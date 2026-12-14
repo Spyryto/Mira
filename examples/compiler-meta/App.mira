@@ -2,6 +2,7 @@ module App;
 interface
 result;
 implementation
+import Compiler / Meta Composition { compose declaration transformers: ; };
 import Compiler / Meta Derive { derive traversal: name: ; Meta Generated Declaration; };
 import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
 import Compiler / Type { Compiler Type; };
@@ -64,5 +65,10 @@ result = {
   findType: {name (Text), env (Type Read Environment) | find declared type: name, in: (env ~ types)},
   derive: {type (Compiler Type), name (Text) | derive traversal: type, name: name},
   transformer: {type (Compiler Type), name (Text) | meta transformer: type, name: name},
-  declarations: {type (Compiler Type), name (Text) | meta declarations: type, name: name}
+  declarations: {type (Compiler Type), name (Text) | meta declarations: type, name: name},
+  compose: {transformers ([Meta Declaration Transformer]) | compose declaration transformers: transformers},
+  composeBatches: {context (Meta Module), batches ([Result ([Meta Declaration], Text)]) | () >> {|
+    transformers = collect: batches, with: {batch (Result ([Meta Declaration], Text)) | {ignored (Meta Module) | batch}};
+    context >> (compose declaration transformers: transformers)
+  }}
 };

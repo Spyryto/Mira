@@ -1,0 +1,26 @@
+module Compiler / Meta Composition;
+
+interface
+# Ordered independent declaration producers. An error aborts expansion;
+# no partial declaration batch reaches the resolver.
+compose declaration transformers: ;
+import Compiler / Meta Data { Meta Declaration Transformer; };
+
+implementation
+import Compiler / Meta Data { Meta Module; Meta Declaration; };
+import Data / Outcome { Result; Ok: ; Err: ; };
+import Services / Lists { concat: with: ; };
+
+compose declaration transformers: transformers ([Meta Declaration Transformer]) -> Meta Declaration Transformer =
+  {context (Meta Module) | () >> {|
+    initial (Result ([Meta Declaration], Text)) = Ok: [];
+    fold: transformers, with: {acc (Result ([Meta Declaration], Text)), transformer (Meta Declaration Transformer) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {declarations | match: (context >> transformer) {
+          err: {issue | Err: issue},
+          ok: {generated | Ok: (concat: declarations, with: generated)}
+        }}
+      }
+    }, from: initial
+  }};
