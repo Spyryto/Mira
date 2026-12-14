@@ -180,10 +180,10 @@ meta arm: variant (Meta Variant), root: root (Text), mapping: mapping (Boolean) 
   () >> {|
     tag = variant ~ tag;
     # A nullary constructor has no payload; payloads are one-element lists.
-    seed = if mapping then (meta name: "metaRoot") else (meta sequence: []);
+    seed = if (mapping) then (meta name: "metaRoot") else (meta sequence: []);
     handler = fold: (variant ~ payload), with: {acc (Meta Fragment), shape (Meta Shape) | () >> {|
       value = meta name: "metaNode";
-      if mapping
+      if (mapping)
       then (if (meta recursive: shape) then (meta call: [{label: tag, fragment: (meta map: shape, value: value, root: root, prefix: "metaX")}]) else seed)
       else (meta children: shape, value: value, root: root, prefix: "metaX")
     }}, from: seed;
@@ -194,7 +194,7 @@ meta arm: variant (Meta Variant), root: root (Text), mapping: mapping (Boolean) 
 meta declaration: variants ([Meta Variant]), root: root (Text), mapping: mapping (Boolean) -> Meta Generated Declaration =
   () >> {|
     arms = collect: variants, with: {variant (Meta Variant) | meta arm: variant, root: root, mapping: mapping};
-    header = if mapping
+    header = if (mapping)
       then (join text: ["derived map children: metaRoot (", root, "), with: metaTransform ((", root, ") -> ", root, ") -> ", root], with: "")
       else (join text: ["derived children: metaRoot (", root, ") -> [", root, "]"], with: "");
     code = join text: [header, " = match: metaRoot {", (join text: (collect: arms, with: {arm (Meta Arm) | join text: [(meta lower initial: (arm ~ tag)), ": ", arm ~ handler ~ code], with: ""}), with: ", "), "};"], with: "";
