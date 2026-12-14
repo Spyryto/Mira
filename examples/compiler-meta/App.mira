@@ -2,12 +2,12 @@ module App;
 interface
 result;
 implementation
-import Compiler / Meta Composition { compose declaration transformers: ; pipeline declaration transformer: through: ; };
+import Compiler / Meta Composition { compose declaration transformers: ; pipeline declaration transformer: through: ; run meta stages: through: ; };
 import Compiler / Meta Derive { derive traversal: name: ; Meta Generated Declaration; };
-import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; Meta Stage Input; Meta Declaration Stage; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
+import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; Meta Stage Input; Meta Declaration Stage; Meta Existing Input; Meta Existing Edit; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
 import Compiler / Type { Compiler Type; };
-import Compiler / Boolean Folding { fold boolean constants: ; };
-import Compiler / Expression { closed expression subset: ; };
+import Compiler / Boolean Folding { fold boolean constants: ; fold boolean node: ; boolean literal: ; };
+import Compiler / Expression { Compiler Expression; closed expression subset: ; fold expression: with: from: ; };
 import Services / Lists { concat: with: ; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Name { find declared type: in: ; };
@@ -77,6 +77,26 @@ fold closed meta batch: input (Meta Stage Input) -> Result ([Meta Declaration], 
   }))
   else (Err: "Closed unannotated body required");
 
+# The edit policy is Mira, not Haxe. Only direct Boolean literal pairs
+# qualify; no overlap, no discarded ill-typed operand, no binding changes.
+existing boolean edit: node (Compiler Expression), into: edits ([Meta Existing Edit]) -> [Meta Existing Edit] =
+  match: (boolean literal: node) {
+    some: {value | edits},
+    none: {| match: (boolean literal: (fold boolean node: node)) {
+      some: {value | append: {original: node, replacement: (fold boolean node: node)}, to: edits},
+      none: {| edits}
+    }}
+  };
+
+existing boolean edits: input (Meta Existing Input) -> Result ([Meta Existing Edit], Text) =
+  () >> {|
+    seed ([Meta Existing Edit]) = [];
+    edits = fold expression: (input ~ body), with: {step ({state: [Meta Existing Edit], node: Compiler Expression}) |
+      existing boolean edit: (step ~ node), into: (step ~ state)}, from: seed;
+    initial (Result ([Meta Existing Edit], Text)) = Ok: edits;
+    run meta stages: initial, through: []
+  };
+
 result = {
   readTypes: {tokens ([Compiler Token]), env (Type Read Environment) | read types: tokens, in: env},
   findType: {name (Text), env (Type Read Environment) | find declared type: name, in: (env ~ types)},
@@ -88,6 +108,7 @@ result = {
     transformers = collect: batches, with: {batch (Result ([Meta Declaration], Text)) | {ignored (Meta Module) | batch}};
     context >> (compose declaration transformers: transformers)
   }},
+  existingEdits: {input (Meta Existing Input) | existing boolean edits: input},
   pipeline: {producer (Meta Declaration Transformer), stages ([Meta Declaration Stage]) | pipeline declaration transformer: producer, through: stages},
   reverseStage: {input (Meta Stage Input) | reverse meta batch: input},
   foldStage: {input (Meta Stage Input) | fold closed meta batch: input},

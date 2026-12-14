@@ -119,12 +119,13 @@ class Compiler {
     // invariants. Never expose this unrestricted entry as a native extern.
     public static function transpileCheckedDefinitions(definitions:Array<Definition>,target:Target,
         origins:ExpressionOrigins,visibility:mira.types.TypeVisibility,?host:HostEnvironment,
-        ?locations:Array<GeneratedLocation>,treeShake:Bool = false,?optimization:Dynamic,?profile:mira.CompileProfile):String {
+        ?locations:Array<GeneratedLocation>,treeShake:Bool = false,?optimization:Dynamic,?profile:mira.CompileProfile,?verifyTypes:Array<Dynamic>->Void):String {
         final guards = new haxe.ds.ObjectMap<Dynamic,mira.types.NumericGuard>();
         final comparisons = target == Php ? new haxe.ds.ObjectMap<Dynamic,mira.types.ScalarComparison>() : null;
         final scalarMatches = new haxe.ds.ObjectMap<Dynamic,Array<mira.types.NativeVariants.NativeCase>>();
         final provenPresence = new haxe.ds.ObjectMap<Dynamic,Bool>();
-        new mira.types.TypeChecker(origins,host == null ? HostEnvironment.empty() : host,guards,visibility,comparisons,scalarMatches,provenPresence).check(definitions);
+        final checked = new mira.types.TypeChecker(origins,host == null ? HostEnvironment.empty() : host,guards,visibility,comparisons,scalarMatches,provenPresence).check(definitions);
+        if (verifyTypes != null) verifyTypes(checked);
         if (profile != null) profile.mark("checking");
         // Per-compilation emission evidence; no new source-level builtin.
         final nativeCalls = target == Php && treeShake ? new haxe.ds.ObjectMap<Dynamic,String>() : null;

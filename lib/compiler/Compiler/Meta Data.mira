@@ -24,6 +24,13 @@ Meta Declaration Transformer := (Meta Module) -> Result ([Meta Declaration], Tex
 # Stages consume the complete preceding batch in the same module context.
 Meta Stage Input := {context: Meta Module, declarations: [Meta Declaration]};
 Meta Declaration Stage := (Meta Stage Input) -> Result ([Meta Declaration], Text);
+# Existing source bodies are resolved, not regenerated. Edits refer to
+# actual projection objects, and replace only checked closed islands.
+Meta Existing Input := {modulePath: Text, name: Text, body: Compiler Expression,
+  origins: [Expression Origin], expressionAnnotations: [Expression Annotation], bindingSites: [Binding Site]};
+Meta Existing Edit := {original: Compiler Expression, replacement: Compiler Expression};
+Meta Existing Transformer := (Meta Existing Input) -> Result ([Meta Existing Edit], Text);
+import Compiler / Parsed Bodies { Expression Origin; Expression Annotation; Binding Site; };
 import Compiler / Expression { Compiler Expression; };
 import Data / Outcome { Result; };
 

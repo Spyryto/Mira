@@ -29,6 +29,7 @@ class Bridge {
             compileWithClosedPass: compileWithClosedPass,
             compileWithMetaBodies: compileWithMetaBodies,
             compileWithMetaDeclarations: compileWithMetaDeclarations,
+            compileWithExistingMeta: compileWithExistingMeta,
             #end
             usages: usages,
             trace: trace,
@@ -458,6 +459,72 @@ class Bridge {
         return result;
     }
 
+    // M2e: trusted identity-addressed edits on closed expression islands.
+    // Parse once, check original program, preserve binding metadata, then
+    // check the transformed program and emit with fresh inference evidence.
+    public static function compileWithExistingMeta(source:String,targetName:String,hostJson:Null<String>,
+        modulesJson:Null<String>,treeShake:Bool,bindingsJson:Null<String>,requests:Array<Dynamic>,
+        transform:Dynamic->Dynamic):Dynamic {
+        final optimization:Dynamic = {};
+        final result = safely(function() {
+            final target:Target = switch (targetName) {
+                case "js": JavaScript;
+                case "php": Php;
+                default: throw new MiraError("Unknown target: " + targetName);
+            };
+            final host = hostJson == null ? HostEnvironment.empty() : HostEnvironment.fromJson(hostJson);
+            final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
+            if (!js.Syntax.code("Array.isArray({0})",requests) || requests.length == 0 || !Reflect.isFunction(transform))
+                throw new MiraError("Expected explicit existing declaration requests",null,"invalid_meta_slot");
+            final pending = new Map<String,Bool>();
+            for (request in requests) {
+                if (request == null || !Std.isOfType(request.modulePath,String) || !Std.isOfType(request.name,String))
+                    throw new MiraError("Invalid existing meta request",null,"invalid_meta_slot");
+                final key = mira.resolve.ModuleIdentity.qualify(request.modulePath == "" ? null : request.modulePath,request.name);
+                if (pending.exists(key)) throw new MiraError("Duplicate existing meta request",null,"invalid_meta_slot");
+                pending.set(key,true);
+            }
+            final origins = new mira.syntax.ExpressionOrigins(true);
+            final visibility = new mira.types.TypeVisibility();
+            final definitions = Compiler.parse(source,host,resolver(modulesJson),null,origins,visibility,providers,true);
+            final original = new mira.types.TypeChecker(origins,host,null,visibility).check(definitions);
+            final bindingIds = new haxe.ds.ObjectMap<Dynamic,Int>();
+            var nextId = 0;
+            for (event in origins.bindingOccurrences) if (!bindingIds.exists(event.binding)) bindingIds.set(event.binding,nextId++);
+            for (d in definitions) {
+                final key = d.isFunction() ? d.selector() : d.name;
+                if (!pending.exists(key) || d.isStatement) continue;
+                if (d.body == null || d.isExtern() || d.isAbstractContract || d.scalarValue != null || d.guiPrimitive
+                    || d.bodyTokens.length == 0)
+                    throw new MiraError("Unsupported existing meta declaration",d.origin,"invalid_meta_slot");
+                final links = new js.lib.WeakMap<Expr>();
+                final occurrences:Array<Dynamic> = [];
+                final annotations:Array<Dynamic> = [];
+                final sites:Array<Dynamic> = [];
+                final types = new TypeProjection();
+                projectBindingSites(d.origin,origins,0,[],bindingIds,sites);
+                final body = projectExpression(d.body,origins,d.origin,types,occurrences,0,[],annotations,bindingIds,sites,links);
+                final input = {modulePath:d.modulePath == null ? "" : d.modulePath,name:key,body:body,
+                    origins:occurrences,expressionAnnotations:annotations,bindingSites:sites};
+                final edits:Dynamic = transform(input);
+                if (edits == null || edits.tag != "Ok" || !js.Syntax.code("Array.isArray({0})",edits.value))
+                    throw new MiraError("Existing meta transformer rejected " + key,d.origin,"meta_transform");
+                d.body = new MetaExistingRewrite(d,origins,links).apply(edits.value);
+                pending.remove(key);
+            }
+            if (pending.keys().hasNext()) throw new MiraError("Missing existing meta declarations",null,"invalid_meta_slot");
+            return Compiler.transpileCheckedDefinitions(definitions,target,origins,visibility,host,null,treeShake,optimization,null,
+                function(checked) {
+                    // Compare canonical type schemas, not AST serialization.
+                    for (i in 0...original.length)
+                        if (original[i].name != checked[i].name || haxe.Json.stringify(original[i].schema) != haxe.Json.stringify(checked[i].schema))
+                            throw new MiraError("Existing meta changed declaration type",definitions[i].origin,"invalid_meta_ast");
+                });
+        });
+        if (treeShake && result.ok) Reflect.setField(result,"optimization",optimization);
+        return result;
+    }
+
     #end
 
     static function astValue(tag:String,value:Dynamic):Dynamic return {tag:tag,value:value};
@@ -480,7 +547,7 @@ class Bridge {
     }
 
     static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token,types:TypeProjection,
-        occurrences:Array<Dynamic>,bodyIndex:Int,path:Array<Int>,expressionAnnotations:Array<Dynamic>,bindingIds:haxe.ds.ObjectMap<Dynamic,Int>,bindingSites:Array<Dynamic>):Dynamic {
+        occurrences:Array<Dynamic>,bodyIndex:Int,path:Array<Int>,expressionAnnotations:Array<Dynamic>,bindingIds:haxe.ds.ObjectMap<Dynamic,Int>,bindingSites:Array<Dynamic>,?links:js.lib.WeakMap<Expr>):Dynamic {
         projectBindingSites(e,origins,bodyIndex,path,bindingIds,bindingSites);
         final anchor = origins.get(e);
         final at = anchor == null ? fallback : anchor;
@@ -501,8 +568,8 @@ class Bridge {
             bodyIndex:bodyIndex,path:path,types:[for (annotation in annotations) projectOptionalType(annotation,types,at)]
         });
         var ordinal = 0;
-        final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]),expressionAnnotations,bindingIds,bindingSites);
-        return switch (e) {
+        final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]),expressionAnnotations,bindingIds,bindingSites,links);
+        final projected = switch (e) {
             case Name(name): astValue("AstName",name);
             case Numeric(number): astValue("AstNumeric",number);
             case Text(text): astValue("AstText",text);
@@ -511,7 +578,7 @@ class Bridge {
             case Conditional(condition,whenTrue,whenFalse):
                 astValue("AstConditional",{condition:child(condition),whenTrue:child(whenTrue),whenFalse:child(whenFalse)});
             case Sequence(items): astValue("AstSequence",[for (item in items) child(item)]);
-            case Block(parameters,body): astValue("AstBlock",{parameters:parameters,body:child(body)});
+            case Block(parameters,body): astValue("AstBlock",{parameters:parameters.copy(),body:child(body)});
             case Binary(symbol,left,right): astValue("AstBinary",{symbol:symbol,left:child(left),right:child(right)});
             case Call(selector,args): astValue("AstCall",{selector:selector,arguments:[for (arg in args) child(arg)]});
             case Apply(callee,arg):
@@ -544,6 +611,8 @@ class Bridge {
                 else astValue("AstVariant",{sum:projected,tag:tag,payload:child(payload)});
 
         };
+        if (links != null) links.set(projected,e);
+        return projected;
     }
 
     public static function ast(source:String, ?hostJson:String, ?modulesJson:String):Dynamic {
