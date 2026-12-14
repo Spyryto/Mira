@@ -55,7 +55,7 @@ class MetaBodyImport {
 
     function fresh():String {
         var name:String;
-        do name = "metaGenerated" + serial++ while (used.exists(Mangle.name(name)));
+        do { name = "metaGenerated" + serial++; } while (used.exists(Mangle.name(name)));
         used.set(Mangle.name(name),true);
         return name;
     }

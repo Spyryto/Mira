@@ -364,7 +364,7 @@ class Bridge {
                 pending.set(key,true);
             }
             return Compiler.transpileChecked(source,target,host,null,resolver(modulesJson),null,treeShake,optimization,providers,null,
-                function(_,_) {
+                function(_definitions,_origins) {
                     final missing = [for (key in pending.keys()) key];
                     if (missing.length > 0) {
                         missing.sort(Reflect.compare);
