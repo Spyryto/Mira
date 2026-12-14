@@ -426,7 +426,7 @@ class Bridge {
             final bodies = new haxe.ds.ObjectMap<Definition,Dynamic>();
             return Compiler.transpileChecked(source,target,host,null,resolver(modulesJson),null,treeShake,optimization,providers,null,
                 function(_definitions,_origins) {
-                    if (Lambda.count(pending) != 0 || Lambda.count(bodies) != 0)
+                    if (pending.keys().hasNext() || bodies.keys().hasNext())
                         throw new MiraError("Unresolved meta declarations or module requests",null,"invalid_meta_slot");
                 },
                 function(definition,symbols,types,origins) {

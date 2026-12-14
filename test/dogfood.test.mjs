@@ -7507,6 +7507,22 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     assert.deepEqual(counts,{js:2,php:2});
     for(const target of ['js','php'])assert.doesNotMatch(direct[target],/Mira Meta slot|MetaUnsupported/);
     const directConsumer=runInNewContext(direct.js+'\n'+exported,{TextEncoder});
+    const declarations=original.replace(marker,marker+'\nderived children: ;\nderived map children: with: ;');
+    const declarationTransformer=app.declarations(semantic,rootType);
+    const declarationCounts={js:0,php:0}, declarationStart=performance.now();
+    const declarationCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>{
+      assert.equal(checked,true);
+      return bridge.compileWithMetaDeclarations(source,target,host,modules,treeShake,bindings,[logical],context=>{
+        assert.equal(context.modulePath,logical);
+        declarationCounts[target]++;
+        return declarationTransformer(context);
+      });
+    }};
+    const complete=buildProject(declarationCompiler,{...project,source:entry,modules:{...project.modules,[logical]:declarations}});
+    const declarationBuildMs=performance.now()-declarationStart;
+    assert.deepEqual(declarationCounts,{js:1,php:1});
+    for(const target of ['js','php'])assert.doesNotMatch(complete[target],/Mira Meta slot|MetaUnsupported/);
+    const completeConsumer=runInNewContext(complete.js+'\n'+exported,{TextEncoder});
     const gold=expected[rootType];
     const leaf=()=>short==='Expression'?{tag:'AstNumeric',value:String(++sequence)}:{tag:'CtVariable',value:++sequence};
     const replacement=short==='Expression'?{tag:'AstNumeric',value:'changed'}:{tag:'CtVariable',value:999};
@@ -7543,6 +7559,8 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
       assert.deepEqual(plain(consumer.mapped(node)),mapped,variant.tag);
       assert.deepEqual(plain(directConsumer.generated(node)),wanted,variant.tag);
       assert.deepEqual(plain(directConsumer.mapped(node)),mapped,variant.tag);
+      assert.deepEqual(plain(completeConsumer.generated(node)),wanted,variant.tag);
+      assert.deepEqual(plain(completeConsumer.mapped(node)),mapped,variant.tag);
       if(short==='Expression')assert.deepEqual(plain(consumer.originalMap(node)),mapped,variant.tag);
       assert.deepEqual(node,untouched,variant.tag);
       for(const [member,answer] of [['original',wanted],['generated',wanted],['mapped',mapped],...(short==='Expression'?[['originalMap',mapped]]:[])]){
@@ -7552,12 +7570,13 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     }
     assert.deepEqual(callPhp(outputs.php,null,calls,'consumer.php'),answers);
     assert.deepEqual(callPhp(direct.php,null,calls,'direct.php'),answers);
+    assert.deepEqual(callPhp(complete.php,null,calls,'complete.php'),answers);
     const count=x=>x.split('\n').filter(l=>l.trim()&&!l.trim().startsWith('#')).length;
     const from=short==='Type'?original.indexOf('field types: fields'):original.indexOf('expression children: root');
     const to=short==='Type'?original.indexOf('fold type (T):'):original.indexOf('# Preorder fold');
-    reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts});
+    reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts,declarationBuildMs,declarationTargetBytes:{js:Buffer.byteLength(complete.js),php:Buffer.byteLength(complete.php)},declarationCalls:declarationCounts});
   }
-  t.diagnostic(JSON.stringify({scope:'M1 source oracle and M2 checked direct AST body ingress; JS/PHP, exploratory single-run measurements',buildMs,reports}));
+  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body and M2b complete declaration ingress; JS/PHP, exploratory single-run measurements',buildMs,reports}));
 });
 
 test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection', t => {
@@ -7607,5 +7626,40 @@ test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection',
     const wrong=compile(target,()=>body({tag:'AstText',value:'not an Integer'}));
     assert.equal(wrong.ok,false,'normal checker must reject incompatible generated result');
     assert.notEqual(wrong.diagnostic?.code,'invalid_meta_ast');
+  }
+});
+
+test('Mira Meta M2b: generated declarations, forward calls, visibility and rejection',t=>{
+  const data={tag:'MetaDataType',value:{tag:'MetaAtom',value:'Integer'}};
+  const name=value=>({tag:'AstName',value});
+  const declaration=(label,body)=>({parameters:[{label,name:'input',type:data}],result:data,expansion:{body,root:'Integer',annotations:[]}});
+  const first=declaration('generated first',{tag:'AstCall',value:{selector:'generated second:',arguments:[name('input')]}});
+  const second=declaration('generated second',name('input'));
+  const dependency='module Meta Fixture; interface generated first: ; implementation existing (Integer) = 9;';
+  const entry='module App; interface result; implementation import Meta Fixture { generated first: ; }; seed (Integer) = 17; result = generated first: seed;';
+  const ok=value=>({tag:'Ok',value});
+  const dir=mkdtempSync(join(tmpdir(),'mira-meta-declarations-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  for(const target of ['js','php']){
+    const compile=(value,source=entry,module=dependency,requests=['Meta Fixture'])=>bridge.compileWithMetaDeclarations(source,target,null,JSON.stringify({'Meta Fixture':module}),false,null,requests,()=>ok(value));
+    const built=compile([first,second]);
+    assert.equal(built.ok,true,built.message);
+    const binding='__miraModule_v_417070202F20726573756C74';
+    if(target==='js')assert.equal(new Function(built.output+'\nreturn '+binding+';')(),17);
+    else{
+      const path=join(dir,'declarations.php');writeFileSync(path,built.output+'\necho json_encode($'+binding+',JSON_THROW_ON_ERROR);');
+      const native=spawnSync('php',[path],{encoding:'utf8'});assert.ifError(native.error);assert.equal(native.status,0,native.stderr);assert.equal(JSON.parse(native.stdout),17);
+    }
+    const reject=(result,pattern)=>{assert.equal(result.ok,false,JSON.stringify(result));if(pattern)assert.match(result.message,pattern);};
+    reject(compile([first,first,second]),/Duplicate|collision/i);
+    reject(compile([first,second],entry,dependency+' generated second: input (Integer) -> Integer = input;'),/Duplicate|collision/i);
+    reject(compile([first,second],entry.replace('generated first: ;','generated second: ;').replace('generated first: seed','generated second: seed')));
+    reject(compile([first,second],entry,dependency,['Missing','Meta Fixture']),/Unresolved meta/);
+    reject(compile([first,second],entry,dependency,['Meta Fixture','Meta Fixture']),/duplicate/i);
+    reject(compile([first,{...second,result:{tag:'MetaDataType',value:{tag:'MetaAtom',value:'Missing Type'}}}]),/Unknown visible meta annotation type/);
+    reject(compile([first,declaration('generated second',name('unbound'))]),/Free meta name/);
+    reject(compile([first,declaration('generated second',{tag:'AstText',value:'wrong'})]),/Type check/);
+    reject(compile([first,{...second,parameters:[]}]),/require 1 to 64/);
+    reject(bridge.compileWithMetaDeclarations(entry,target,null,JSON.stringify({'Meta Fixture':dependency}),false,null,['Meta Fixture'],()=>({tag:'Err',value:'no'})),/transformer rejected/);
   }
 });

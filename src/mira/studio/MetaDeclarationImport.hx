@@ -24,6 +24,7 @@ class MetaDeclarationImport {
         final parameters:Array<Dynamic> = node.parameters;
         if (parameters.length == 0 || parameters.length > 64)
             throw new MiraError("Meta declarations require 1 to 64 parameters",anchor,"invalid_meta_ast");
+        for (p in parameters) if (p == null) throw new MiraError("Invalid meta parameter",anchor,"invalid_meta_ast");
         final labels = [for (p in parameters) name(p.label,anchor)];
         final names = [for (p in parameters) name(p.name,anchor)];
         final d = new Definition("",labels,names,[],anchor,false,[for (_ in names) anchor]);
