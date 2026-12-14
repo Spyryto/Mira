@@ -3,13 +3,7 @@ module Compiler / Meta Derive;
 interface
 # Trusted compile-time AST, checked by the receiving compiler. Source is
 # retained as an independent M1 oracle, never used by the M2 AST ingress.
-Meta Shape ::
-  MetaAtom (Text) |
-  MetaSelf |
-  MetaList (Meta Shape) |
-  MetaRecord ([{key: Text, shape: Meta Shape}]) |
-  MetaUnsupported;
-Meta Block Annotation := {block: Compiler Expression, types: [[Meta Shape]]};
+import Compiler / Meta Data { Meta Shape; Meta Block Annotation; };
 Meta Generated Declaration := {source: Text, body: Compiler Expression, root: Text, annotations: [Meta Block Annotation]};
 Meta Derivation := {children: Meta Generated Declaration, mapper: Meta Generated Declaration};
 derive traversal: name: ;
@@ -18,6 +12,7 @@ import Compiler / Expression { Compiler Expression; };
 import Data / Outcome { Result; };
 
 implementation
+import Compiler / Meta Data { MetaAtom: ; MetaSelf; MetaList: ; MetaRecord: ; MetaUnsupported; };
 import Compiler / Expression { AstName: ; AstSequence: ; AstRecord: ; AstFieldGet: ; AstBlock: ; AstApply: ; AstCall: ; AstMatch: ; };
 import Compiler / Variable Spelling { upper source initial: ; };
 import Services / Text { join text: with: ; characters of: ; ascii span: in: ; code points: ; };

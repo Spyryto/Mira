@@ -2,7 +2,8 @@ module App;
 interface
 result;
 implementation
-import Compiler / Meta Derive { derive traversal: name: ; };
+import Compiler / Meta Derive { derive traversal: name: ; Meta Generated Declaration; };
+import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Name { find declared type: in: ; };
@@ -25,8 +26,24 @@ read types: tokens ([Compiler Token]), in: environment (Type Read Environment) -
     }}
   };
 
+# The host invokes this checked Mira closure during compilation. No
+# generation policy or selector choice lives in the JS test harness.
+body of declaration: declaration (Meta Generated Declaration) -> Meta Body =
+  {body: declaration ~ body, root: declaration ~ root, annotations: declaration ~ annotations};
+
+meta transformer: type (Compiler Type), name: name (Text) -> Meta Transformer =
+  {slot (Meta Slot) | match: (derive traversal: type, name: name) {
+    err: {issue | Err: issue},
+    ok: {generated | if ((slot ~ selector) == "derived children:")
+      then (Ok: (body of declaration: (generated ~ children)))
+      else (if ((slot ~ selector) == "derived map children:with:")
+        then (Ok: (body of declaration: (generated ~ mapper)))
+        else (Err: "Unsupported derivation slot"))}
+  }};
+
 result = {
   readTypes: {tokens ([Compiler Token]), env (Type Read Environment) | read types: tokens, in: env},
   findType: {name (Text), env (Type Read Environment) | find declared type: name, in: (env ~ types)},
-  derive: {type (Compiler Type), name (Text) | derive traversal: type, name: name}
+  derive: {type (Compiler Type), name (Text) | derive traversal: type, name: name},
+  transformer: {type (Compiler Type), name (Text) | meta transformer: type, name: name}
 };

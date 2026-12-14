@@ -12,7 +12,7 @@ import mira.emit.SourceLocations.GeneratedLocation;
 
 class Compiler {
     public static function parse(source:String, ?host:HostEnvironment,
-        ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile):Array<Definition> {
+        ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>):Array<Definition> {
         final types = new Map<String,mira.types.Type>();
         final aliases = new Map<String,mira.syntax.AliasTemplate>();
         final moduleTypes = new Map<String,Map<String,mira.types.Type>>();
@@ -52,6 +52,15 @@ class Compiler {
             final key = definition.modulePath == null ? "" : definition.modulePath;
             final locals = definition.isFunction() ? definition.parameters : [];
             final localTypes = key == "" ? types : moduleTypes.get(key);
+            // Trusted opt-in bootstrap hook, after collection of signatures
+            // and scope, before checking. Ordinary source has no such authority.
+            if (metaBody != null) {
+                final generated = metaBody(definition,scopes.get(key),localTypes,origins);
+                if (generated != null) {
+                    definition.body = generated;
+                    continue;
+                }
+            }
             var bindingScope:Map<String,mira.syntax.ExpressionOrigins.LexicalBinding> = null;
             if (origins != null && origins.trackBindings) {
                 bindingScope = new Map<String,mira.syntax.ExpressionOrigins.LexicalBinding>();
@@ -96,11 +105,11 @@ class Compiler {
     // guards and scalar representation facts can specialize native output.
     public static function transpileChecked(source:String,target:Target,?host:HostEnvironment,
         ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile,
-        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void):String {
+        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>):String {
         if (profile != null) profile.begin();
         final origins = new ExpressionOrigins();
         final visibility = new mira.types.TypeVisibility();
-        final definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile);
+        final definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile,metaBody);
         // Trusted compiler extensions only, after resolution and before checking.
         if (beforeCheck != null) beforeCheck(definitions,origins);
         return transpileCheckedDefinitions(definitions,target,origins,visibility,host,locations,treeShake,optimization,profile);

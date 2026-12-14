@@ -1,0 +1,19 @@
+module Compiler / Meta Data;
+
+interface
+# Explicit trusted compile-time protocol. Annotation shapes are resolved
+# against the receiving slot's actual visible type environment.
+Meta Shape ::
+  MetaAtom (Text) |
+  MetaSelf |
+  MetaList (Meta Shape) |
+  MetaRecord ([{key: Text, shape: Meta Shape}]) |
+  MetaUnsupported;
+Meta Block Annotation := {block: Compiler Expression, types: [[Meta Shape]]};
+Meta Body := {body: Compiler Expression, root: Text, annotations: [Meta Block Annotation]};
+Meta Slot := {modulePath: Text, selector: Text, parameters: [Text]};
+Meta Transformer := (Meta Slot) -> Result (Meta Body, Text);
+import Compiler / Expression { Compiler Expression; };
+import Data / Outcome { Result; };
+
+implementation

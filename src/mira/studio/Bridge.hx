@@ -27,6 +27,7 @@ class Bridge {
             #if !mira_historical_baseline
             compileClosedExpression: compileClosedExpression,
             compileWithClosedPass: compileWithClosedPass,
+            compileWithMetaBodies: compileWithMetaBodies,
             #end
             usages: usages,
             trace: trace,
@@ -335,6 +336,68 @@ class Bridge {
             return {output:"",errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
                 [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
         }
+    }
+
+    // Trusted build-time callback; no source-level macro authority, eval,
+    // implicit file access or unchecked emission. Explicit typed slots only.
+    public static function compileWithMetaBodies(source:String,targetName:String,hostJson:Null<String>,
+        modulesJson:Null<String>,treeShake:Bool,bindingsJson:Null<String>,requests:Array<Dynamic>,
+        transform:Dynamic->Dynamic):Dynamic {
+        final optimization:Dynamic = {};
+        final result = safely(function() {
+            final target:Target = switch (targetName) {
+                case "js": JavaScript;
+                case "php": Php;
+                default: throw new MiraError("Unknown target: " + targetName);
+            };
+            final host = hostJson == null ? HostEnvironment.empty() : HostEnvironment.fromJson(hostJson);
+            final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
+            if (!Std.isOfType(requests,Array) || requests.length == 0 || !Reflect.isFunction(transform))
+                throw new MiraError("Expected explicit meta slot requests and trusted callback",null,"invalid_meta_slot");
+            final pending = new Map<String,Bool>();
+            for (request in requests) {
+                if (request == null || !Std.isOfType(request.modulePath,String) || !Std.isOfType(request.selector,String))
+                    throw new MiraError("Invalid meta slot request",null,"invalid_meta_slot");
+                final path:String = request.modulePath;
+                final key = mira.resolve.ModuleIdentity.qualify(path == "" ? null : path,request.selector);
+                if (pending.exists(key)) throw new MiraError("Duplicate meta slot " + key,null,"invalid_meta_slot");
+                pending.set(key,true);
+            }
+            return Compiler.transpileChecked(source,target,host,null,resolver(modulesJson),null,treeShake,optimization,providers,null,
+                function(_,_) {
+                    final missing = [for (key in pending.keys()) key];
+                    if (missing.length > 0) {
+                        missing.sort(Reflect.compare);
+                        throw new MiraError("Missing meta slots: " + missing.join(", "),null,"invalid_meta_slot");
+                    }
+                },
+                function(definition,symbols,types,origins) {
+                    if (!definition.isFunction()) return null;
+                    final key = mira.resolve.ModuleIdentity.qualify(definition.modulePath,definition.selector());
+                    if (!pending.exists(key)) return null;
+                    if (definition.isExtern() || definition.isAbstractContract || definition.scalarValue != null
+                        || definition.typeParameters.length != 0 || definition.resultAnnotation == null
+                        || definition.parameterAnnotations.length != definition.parameters.length
+                        || Lambda.exists(definition.parameterAnnotations,t -> t == null)
+                        || definition.bodyTokens.length != 1
+                        || definition.bodyTokens[0].kind != mira.lex.Token.TokenKind.Text
+                        || definition.bodyTokens[0].value != "Mira Meta slot")
+                        throw new MiraError("Meta slot requires explicit monomorphic signature and exact marker body",definition.origin,"invalid_meta_slot");
+                    final slot = {modulePath:definition.modulePath == null ? "" : definition.modulePath,
+                        selector:definition.selector(),parameters:definition.parameters.copy()};
+                    final expansion:Dynamic = transform(slot);
+                    if (expansion == null || expansion.tag != "Ok") {
+                        final message = expansion != null && expansion.tag == "Err" && Std.isOfType(expansion.value,String)
+                            ? (cast expansion.value:String) : "Invalid transformer result";
+                        throw new MiraError("Meta transformer: " + message,definition.origin,"meta_transform");
+                    }
+                    final body = new MetaBodyImport(definition,symbols,types,origins).restore(expansion.value);
+                    pending.remove(key);
+                    return body;
+                });
+        });
+        if (treeShake && result.ok) Reflect.setField(result,"optimization",optimization);
+        return result;
     }
 
     #end
