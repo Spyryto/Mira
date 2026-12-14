@@ -7668,7 +7668,58 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
       const native=spawnSync('php',[path],{encoding:'utf8'});assert.ifError(native.error);assert.equal(native.status,0,native.stderr);assert.equal(JSON.parse(native.stdout),false);
     }
   }
-  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2d complete declaration ingress via Mira composition and pipeline; JS/PHP, exploratory single-run measurements',buildMs,reports}));
+  // M2e: edit original source, not a generated declaration. Keep the
+  // typed local, annotated closure, captured binding and selector metadata.
+  const existingModule='module Meta Existing; interface compute: ; implementation choose: flag (Boolean), with: number (Integer) -> Integer = number; compute: input (Integer) -> Integer = () >> {| saved (Integer) = 7; callback = {input (Integer) | choose: (true AND false), with: (if (false OR true) then saved else input)}; input >> callback };';
+  const existingEntry='module App; interface result; implementation import Meta Existing { compute: ; }; seed (Integer) = 17; result = compute: seed;';
+  const existingModules=JSON.stringify({'Meta Existing':existingModule});
+  const existingRequests=[{modulePath:'Meta Existing',name:'compute:'}];
+  const existingReports=[];
+  for(const target of ['js','php']){
+    const compile=(callback,requests=existingRequests,module=existingModules)=>bridge.compileWithExistingMeta(existingEntry,target,null,module,false,null,requests,callback);
+    let invocations=0;
+    const optimized=compile(input=>{
+      invocations++;
+      assert.equal(input.name,'Meta Existing / compute:');
+      assert.ok(input.origins.some(row=>row.bindingId.length===1));
+      assert.ok(input.expressionAnnotations.length>=2);
+      assert.ok(input.bindingSites.some(site=>site.kind==='BlockParameter'));
+      const plan=app.existingEdits(input);
+      assert.equal(plan.tag,'Ok');
+      assert.equal(plan.value.length,2);
+      assert.deepEqual(plain(plan.value.map(edit=>edit.replacement)),[{tag:'AstBoolean',value:false},{tag:'AstBoolean',value:true}]);
+      return plan;
+    });
+    assert.equal(optimized.ok,true,optimized.message);
+    assert.equal(invocations,1);
+    const audit=optimized.meta[0];assert.equal(audit.replaced,2);
+    assert.ok(audit.reused>0&&audit.rebuilt>0&&audit.annotated>0&&audit.bindingSites>0&&audit.anchored>0&&audit.selectorLabels>0,JSON.stringify(audit));
+    assert.doesNotMatch(optimized.output,/true\s*&&\s*false|false\s*\|\|\s*true/);
+    const baseline=bridge.compile(existingEntry,target,null,false,existingModules,true,false);
+    assert.equal(baseline.ok,true,baseline.message);
+    const execute=output=>{
+      if(target==='js')return new Function(output+'\nreturn '+exported+';')();
+      const path=join(dir,'existing-result.php');writeFileSync(path,output+'\necho json_encode($'+exported+',JSON_THROW_ON_ERROR);');
+      const native=spawnSync('php',[path],{encoding:'utf8'});assert.ifError(native.error);assert.equal(native.status,0,native.stderr);return JSON.parse(native.stdout);
+    };
+    assert.equal(execute(optimized.output),7);assert.equal(execute(baseline.output),7);
+    const identity=compile(input=>({tag:'Ok',value:[]}));
+    assert.equal(identity.ok,true,identity.message);assert.equal(identity.output,baseline.output);
+    assert.equal(identity.meta[0].rebuilt,0);
+    const reject=(callback,pattern,requests=existingRequests,module=existingModules)=>{
+      const result=compile(callback,requests,module);
+      assert.equal(result.ok,false,JSON.stringify(result));assert.match(result.message,pattern);
+    };
+    reject(input=>({tag:'Ok',value:[{original:plain(app.existingEdits(input).value[0].original),replacement:{tag:'AstBoolean',value:false}}]}),/Foreign existing meta node/);
+    reject(input=>{const edit=app.existingEdits(input).value[0];return {tag:'Ok',value:[edit,edit]}},/Duplicate existing meta edit/);
+    reject(input=>({tag:'Ok',value:[{original:app.existingEdits(input).value[0].original,replacement:{tag:'AstText',value:'wrong'}}]}),/changed expression type/);
+    reject(input=>({tag:'Ok',value:[{original:input.body,replacement:{tag:'AstBoolean',value:false}}]}),/closed source expression/);
+    reject(input=>({tag:'Err',value:'refused'}),/transformer rejected/);
+    reject(()=>{throw Error('must not execute for ill-typed source')},/Type check/,existingRequests,JSON.stringify({'Meta Existing':existingModule.replace('true AND false','true AND 3')}));
+    reject(()=>({tag:'Ok',value:[]}),/Missing existing meta declarations/,[{modulePath:'Meta Existing',name:'missing:'}]);
+    existingReports.push({target,audit,baselineBytes:Buffer.byteLength(baseline.output),optimizedBytes:Buffer.byteLength(optimized.output)});
+  }
+  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2d complete declaration ingress via Mira composition and pipeline; JS/PHP, exploratory single-run measurements',buildMs,reports,existingReports}));
 });
 
 test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection', t => {

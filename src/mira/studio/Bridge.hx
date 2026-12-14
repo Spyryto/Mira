@@ -466,6 +466,7 @@ class Bridge {
         modulesJson:Null<String>,treeShake:Bool,bindingsJson:Null<String>,requests:Array<Dynamic>,
         transform:Dynamic->Dynamic):Dynamic {
         final optimization:Dynamic = {};
+        final reports:Array<Dynamic> = [];
         final result = safely(function() {
             final target:Target = switch (targetName) {
                 case "js": JavaScript;
@@ -509,7 +510,10 @@ class Bridge {
                 final edits:Dynamic = transform(input);
                 if (edits == null || edits.tag != "Ok" || !js.Syntax.code("Array.isArray({0})",edits.value))
                     throw new MiraError("Existing meta transformer rejected " + key,d.origin,"meta_transform");
-                d.body = new MetaExistingRewrite(d,origins,links).apply(edits.value);
+                final rewrite = new MetaExistingRewrite(d,origins,links);
+                d.body = rewrite.apply(edits.value);
+                reports.push({name:key,reused:rewrite.reused,rebuilt:rewrite.rebuilt,replaced:rewrite.replaced,
+                    annotated:rewrite.annotated,bindingSites:rewrite.sites,anchored:rewrite.anchored,selectorLabels:rewrite.labels});
                 pending.remove(key);
             }
             if (pending.keys().hasNext()) throw new MiraError("Missing existing meta declarations",null,"invalid_meta_slot");
@@ -521,7 +525,10 @@ class Bridge {
                             throw new MiraError("Existing meta changed declaration type",definitions[i].origin,"invalid_meta_ast");
                 });
         });
-        if (treeShake && result.ok) Reflect.setField(result,"optimization",optimization);
+        if (result.ok) {
+            Reflect.setField(result,"meta",reports);
+            if (treeShake) Reflect.setField(result,"optimization",optimization);
+        }
         return result;
     }
 
@@ -569,7 +576,7 @@ class Bridge {
         });
         var ordinal = 0;
         final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]),expressionAnnotations,bindingIds,bindingSites,links);
-        final projected = switch (e) {
+        final projected:Dynamic = switch (e) {
             case Name(name): astValue("AstName",name);
             case Numeric(number): astValue("AstNumeric",number);
             case Text(text): astValue("AstText",text);

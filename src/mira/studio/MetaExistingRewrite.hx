@@ -14,6 +14,13 @@ class MetaExistingRewrite {
     final links:js.lib.WeakMap<Expr>;
     final edits = new ObjectMap<Dynamic,Expr>();
     var visits = 0;
+    public var reused(default,null) = 0;
+    public var rebuilt(default,null) = 0;
+    public var replaced(default,null) = 0;
+    public var annotated(default,null) = 0;
+    public var sites(default,null) = 0;
+    public var anchored(default,null) = 0;
+    public var labels(default,null) = 0;
 
     public function new(definition:Definition,origins:ExpressionOrigins,links:js.lib.WeakMap<Expr>) {
         this.definition = definition;
@@ -33,6 +40,21 @@ class MetaExistingRewrite {
         return haxe.Json.stringify(checked[0].schema);
     }
 
+    // Do not trust a modified projection to establish eligibility of the
+    // real source node. Mirror the existing inverse ABI's closed subset.
+    function closed(node:Expr,depth:Int):Bool {
+        if (depth > 256) return false;
+        final child = (item:Expr) -> closed(item,depth+1);
+        return switch (node) {
+            case Numeric(_) | Text(_) | BooleanLiteral(_): true;
+            case FieldGet(record,_): child(record);
+            case Conditional(condition,yes,no): child(condition) && child(yes) && child(no);
+            case Sequence(items) | Record(_,items): !Lambda.exists(items,item -> !child(item));
+            case Binary(_,left,right): child(left) && child(right);
+            default: false;
+        };
+    }
+
     public function apply(batch:Array<Dynamic>):Expr {
         if (batch.length > 10000) return fail("Too many existing meta edits");
         for (edit in batch) {
@@ -44,7 +66,7 @@ class MetaExistingRewrite {
             // metadata loss. The actual original node (not the projection)
             // supplies the before-type. The stricter M2a importer guards
             // generated lexemes, operators and field keys before checking.
-            ExpressionImport.restore(edit.original);
+            if (!closed(original,0)) return fail("Existing meta edit requires a closed source expression");
             ExpressionImport.restore(edit.replacement,true);
             final at = origins.get(original);
             final anchor = at == null ? definition.origin : at;
@@ -67,6 +89,7 @@ class MetaExistingRewrite {
         if (edits.exists(expr)) {
             final replacement = edits.get(expr);
             edits.remove(expr);
+            replaced++;
             return replacement;
         }
         var changed = false;
@@ -98,6 +121,30 @@ class MetaExistingRewrite {
             case Apply(callee,arg): Apply(w(callee),arg == null ? null : w(arg));
             default: expr;
         };
-        return changed ? origins.inheritRebuilt(out,expr) : expr;
+        if (!changed) {
+            reused++;
+            return expr;
+        }
+        final result = origins.inheritRebuilt(out,expr);
+        rebuilt++;
+        // Verify identity, not merely equal-looking metadata values.
+        if (origins.annotations(expr) != null) {
+            if (origins.annotations(result) != origins.annotations(expr)) return fail("Lost expression annotation identity");
+            annotated++;
+        }
+        if (origins.sitesOf(expr) != null) {
+            if (origins.sitesOf(result) != origins.sitesOf(expr)) return fail("Lost binding site identity");
+            sites++;
+        }
+        if (origins.get(expr) != null) {
+            if (origins.get(result) != origins.get(expr)) return fail("Lost source origin identity");
+            anchored++;
+        }
+        if (origins.labelsOf(expr) != null) {
+            if (origins.labelsOf(result) != origins.labelsOf(expr)) return fail("Lost selector label identity");
+            labels++;
+        }
+        if (origins.bindingOf(expr) != origins.bindingOf(result)) return fail("Lost lexical reference identity");
+        return result;
     }
 }
