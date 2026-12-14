@@ -1,0 +1,31 @@
+module App;
+interface
+result;
+implementation
+import Compiler / Meta Derive { derive traversal: name: ; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Name { find declared type: in: ; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Module Syntax { read module syntax: ; };
+import Compiler / Compilation Unit { read compilation unit: with: ; };
+import Data / Outcome { Ok: ; Err: ; None; };
+
+# Existing parser reads real interface declarations, with caller-supplied
+# dependency types. The experimental derivator runs on its canonical Type.
+read types: tokens ([Compiler Token]), in: environment (Type Read Environment) =
+  match: (read module syntax: tokens) {
+    err: {issue | Err: issue},
+    ok: {syntax | match: (syntax ~ form) {
+      flatSource: {| Err: {code: "meta_input", message: "Expected module interface", locations: []}},
+      namedSource: {name | Err: {code: "meta_input", message: "Expected module interface", locations: []}},
+      inheritedInterface: {node | Err: {code: "meta_input", message: "Expected concrete module interface", locations: []}},
+      explicitInterface: {node | read compilation unit: (update: environment, with: {tokens: node ~ sections ~ typeTokens}), with: {identity: {modulePath: None, overrides: []}, keyPrefix: (node ~ path), grammar: None}}
+    }}
+  };
+
+result = {
+  readTypes: {tokens ([Compiler Token]), env (Type Read Environment) | read types: tokens, in: env},
+  findType: {name (Text), env (Type Read Environment) | find declared type: name, in: (env ~ types)},
+  derive: {type (Compiler Type), name (Text) | derive traversal: type, name: name}
+};
