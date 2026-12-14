@@ -13,7 +13,7 @@ import Compiler / Expression { Compiler Expression; };
 import Data / Outcome { Result; };
 
 implementation
-import Compiler / Meta Data { MetaAtom: ; MetaSelf; MetaList: ; MetaRecord: ; MetaUnsupported; };
+import Compiler / Meta Data { MetaAtom: ; MetaSelf; MetaList: ; MetaRecord: ; MetaUnsupported; meta concrete sum: ; };
 import Compiler / Expression { AstName: ; AstSequence: ; AstRecord: ; AstFieldGet: ; AstBlock: ; AstApply: ; AstCall: ; AstMatch: ; };
 import Compiler / Variable Spelling { upper source initial: ; };
 import Services / Text { join text: with: ; characters of: ; ascii span: in: ; code points: ; };
@@ -221,31 +221,13 @@ derive traversal: type (Compiler Type), name: name (Text) -> Result (Meta Deriva
   derive traversal: type, name: name, visible names: [];
 
 derive traversal: type (Compiler Type), name: name (Text), visible names: names ([Meta Nominal Name]) -> Result (Meta Derivation, Text) =
-  match: type {
-    ctSum: {node | () >> {|
-      payloads = collect: (node ~ payloads), with: {entry ({tag: Text, type: Compiler Type}) | {tag: entry ~ tag, payload: [(meta shape: (entry ~ type), key: (node ~ declaration), names: names)]}};
+  match: (meta concrete sum: type) {
+    err: {issue | Err: issue},
+    ok: {node | () >> {|
+      payloads = collect: (node ~ payloads), with: {entry ({tag: Text, type: Compiler Type}) | {tag: entry ~ tag, payload: [(meta shape: (entry ~ type), key: (node ~ key), names: names)]}};
       variants = fold: (node ~ nullary), with: {acc ([Meta Variant]), tag (Text) | append: {tag: tag, payload: []}, to: acc}, from: payloads;
-      if (((length of: (node ~ arguments)) == 0) AND (meta word: name) AND (all: variants, satisfy: {variant (Meta Variant) | (meta word: (variant ~ tag)) AND (all: (variant ~ payload), satisfy: {shape (Meta Shape) | meta valid shape: shape})}))
+      if ((meta word: name) AND (all: variants, satisfy: {variant (Meta Variant) | (meta word: (variant ~ tag)) AND (all: (variant ~ payload), satisfy: {shape (Meta Shape) | meta valid shape: shape})}))
       then (Ok: {children: (meta declaration: variants, root: name, mapping: false), mapper: (meta declaration: variants, root: name, mapping: true)})
       else (Err: "Unsupported derivation shape")
-    }},
-    ctNumber: {| Err: "Expected tagged sum"},
-    ctInteger: {| Err: "Expected tagged sum"},
-    ctText: {| Err: "Expected tagged sum"},
-    ctBoolean: {| Err: "Expected tagged sum"},
-    ctVariable: {node | Err: "Expected tagged sum"},
-    ctNamed: {node | Err: "Expected tagged sum"},
-    ctOpaque: {node | Err: "Expected tagged sum"},
-    ctParametricNamed: {node | Err: "Expected tagged sum"},
-    ctSumReference: {node | Err: "Expected tagged sum"},
-    ctRefined: {node | Err: "Expected tagged sum"},
-    ctTextRefined: {node | Err: "Expected tagged sum"},
-    ctGrammarRefined: {node | Err: "Expected tagged sum"},
-    ctStructural: {node | Err: "Expected tagged sum"},
-    ctList: {node | Err: "Expected tagged sum"},
-    ctListRefined: {node | Err: "Expected tagged sum"},
-    ctFunction: {node | Err: "Expected tagged sum"},
-    ctClosedRecord: {node | Err: "Expected tagged sum"},
-    ctOpenRecord: {node | Err: "Expected tagged sum"},
-    ctOptionalRecord: {node | Err: "Expected tagged sum"}
+    }}
   };

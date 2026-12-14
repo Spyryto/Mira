@@ -3,6 +3,7 @@ interface
 result;
 implementation
 import Compiler / Meta Composition { compose declaration transformers: ; pipeline declaration transformer: through: ; run meta stages: through: ; };
+import Compiler / Meta Predicate { Meta Predicate Rule; derive predicates: rules: ; };
 import Compiler / Meta Derive { derive traversal: name: ; derive traversal: name: visible names: ; Meta Generated Declaration; Meta Derivation; };
 import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; Meta Stage Input; Meta Declaration Stage; Meta Existing Input; Meta Existing Edit; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
 import Compiler / Type { Compiler Type; };
@@ -114,6 +115,8 @@ result = {
   transformer: {type (Compiler Type), name (Text) | meta transformer: type, name: name},
   declarations: {type (Compiler Type), name (Text) | meta declarations: type, name: name},
   contextDeclarations: {name (Text) | context declarations: name},
+  predicates: {name (Text), rules ([Meta Predicate Rule]) | derive predicates: name, rules: rules},
+  predicateBatch: {name (Text), rules ([Meta Predicate Rule]), context (Meta Module) | context >> (derive predicates: name, rules: rules)},
   contextType: {name (Text), context (Meta Module) | find declared type: name, in: (context ~ types)},
   contextBatch: {name (Text), context (Meta Module) | context >> (context declarations: name)},
   compose: {transformers ([Meta Declaration Transformer]) | compose declaration transformers: transformers},

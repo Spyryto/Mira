@@ -36,10 +36,41 @@ Meta Existing Input := {modulePath: Text, name: Text, body: Compiler Expression,
   bindings: [Lexical Binding], declarationAnnotation: Declaration Annotation, sumMaps: [Compiler Sum Map]};
 Meta Existing Edit := {original: Compiler Expression, replacement: Compiler Expression};
 Meta Existing Transformer := (Meta Existing Input) -> Result ([Meta Existing Edit], Text);
+meta concrete sum: ;
 import Compiler / Parsed Bodies { Expression Origin; Expression Annotation; Binding Site; Lexical Binding; Declaration Annotation; };
 import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
-import Compiler / Type { Compiler Sum Map; };
+import Compiler / Type { Compiler Sum Map; Compiler Type; };
 import Compiler / Expression { Compiler Expression; };
 import Data / Outcome { Result; };
 
 implementation
+
+# Shared concrete sum selection for derivators. Keep declaration key and
+# nominal identity distinct. Never unfold a reference or reveal an opaque type.
+import Data / Outcome { Ok: ; Err: ; };
+
+meta concrete sum: type (Compiler Type) -> Result (Compiler Sum Map, Text) =
+  match: type {
+    ctSum: {node | if ((length of: (node ~ arguments)) == 0)
+      then (Ok: {key: node ~ declaration, name: node ~ name, nullary: node ~ nullary, payloads: node ~ payloads})
+      else (Err: "Unsupported derivation shape")},
+    ctNumber: {| Err: "Expected tagged sum"},
+    ctInteger: {| Err: "Expected tagged sum"},
+    ctText: {| Err: "Expected tagged sum"},
+    ctBoolean: {| Err: "Expected tagged sum"},
+    ctVariable: {node | Err: "Expected tagged sum"},
+    ctNamed: {node | Err: "Expected tagged sum"},
+    ctOpaque: {node | Err: "Expected tagged sum"},
+    ctParametricNamed: {node | Err: "Expected tagged sum"},
+    ctSumReference: {node | Err: "Expected tagged sum"},
+    ctRefined: {node | Err: "Expected tagged sum"},
+    ctTextRefined: {node | Err: "Expected tagged sum"},
+    ctGrammarRefined: {node | Err: "Expected tagged sum"},
+    ctStructural: {node | Err: "Expected tagged sum"},
+    ctList: {node | Err: "Expected tagged sum"},
+    ctListRefined: {node | Err: "Expected tagged sum"},
+    ctFunction: {node | Err: "Expected tagged sum"},
+    ctClosedRecord: {node | Err: "Expected tagged sum"},
+    ctOpenRecord: {node | Err: "Expected tagged sum"},
+    ctOptionalRecord: {node | Err: "Expected tagged sum"}
+  };

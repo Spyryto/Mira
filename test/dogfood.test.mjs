@@ -7452,7 +7452,7 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     const [head,...rest]=path;value[head]=replace(value[head],rest,next);return value;
   };
   let env=null, sequence=0;
-  const reports=[];
+  const reports=[], predicateReports=[];
   for(const [short,originalSelector] of [['Type','type children'],['Expression','expression children']]){
     const logical='Compiler / '+short, rootType='Compiler '+short;
     const original=readFileSync(resolve(root,'lib/compiler/Compiler/'+short+'.mira'),'utf8'), tokens=tokensOf(original);
@@ -7622,12 +7622,13 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
       if(v?.name==='Compiler Bound')return {tag:'BelowAll'};
       throw Error('Unsupported fixture '+JSON.stringify(type));
     }
-    const calls=[],answers=[];
+    const calls=[],answers=[], predicateNodes=[];
     const variants=[...semantic.value.payloads,...semantic.value.nullary.map(tag=>({tag}))];
     let cases=0;
     for(const variant of variants)for(const n of [0,1,3]){
       const node=variant.type?{tag:variant.tag,value:fixture(variant.type,n)}:{tag:variant.tag};
       const untouched=plain(node);
+      if(short==='Expression')predicateNodes.push(node);
       const paths=gold[variant.tag].flatMap(p=>addresses(node.value,p?p.split('.'):[]));
       const wanted=paths.map(p=>get(node.value,p));
       const mapped=plain(node);
@@ -7650,6 +7651,54 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     assert.deepEqual(callPhp(direct.php,null,calls,'direct.php'),answers);
     assert.deepEqual(callPhp(complete.php,null,calls,'complete.php'),answers);
     const count=x=>x.split('\n').filter(l=>l.trim()&&!l.trim().startsWith('#')).length;
+    if(short==='Expression'){
+      // Real complete PR384 module. Only two predicates are absent from
+      // the generated build; the other 3 exhaustive matches and all
+      // diagnostic/section logic remain unchanged.
+      const operatorPath='Compiler / Expression Operators';
+      const originalOperators=readFileSync(resolve(root,'lib/compiler/Compiler/Expression Operators.mira'),'utf8');
+      const exposed=originalOperators.replace('potential callable: ;','potential callable: ;\nplaceholder expression: ;');
+      const take=(source,start,end)=>{
+        const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
+        assert.ok(a>=0&&b>a);return [source.slice(a,b),source.slice(0,a)+source.slice(b)];
+      };
+      const [placeholder,withoutPlaceholder]=take(exposed,'placeholder expression: root','field placeholder: root');
+      const [callable,generatedOperators]=take(withoutPlaceholder,'potential callable: root','pipeline count issue: count');
+      const rules=[
+        {label:'placeholder expression',accepted:['AstPlaceholder']},
+        {label:'potential callable',accepted:['AstName','AstFieldGet','AstConditional','AstBlock','AstCall','AstApply','AstApplyNullary','AstFieldAccessor','AstFieldSection','AstOperatorSection','AstSection','AstHostRef','AstHostCall','AstHostSection','AstMatch','AstValidate']}
+      ];
+      const predicateEntry='module App; interface result; implementation import Compiler / Expression { Compiler Expression; }; import Compiler / Expression Operators { placeholder expression: ; potential callable: ; section expression: at: ; validate pipeline target: arity: at: ; }; import Compiler / Lexical Data { Compiler Token; }; zero (Integer) = 0; one (Integer) = 1; result = {placeholder: {node (Compiler Expression) | placeholder expression: node}, callable: {node (Compiler Expression) | potential callable: node}, section: {node (Compiler Expression), token (Compiler Token) | section expression: node, at: token}, zeroTarget: {node (Compiler Expression), token (Compiler Token) | validate pipeline target: node, arity: zero, at: token}, unaryTarget: {node (Compiler Expression), token (Compiler Token) | validate pipeline target: node, arity: one, at: token}};';
+      const baseline=buildProject(bridge,{...project,source:predicateEntry,modules:{...project.modules,[operatorPath]:exposed}});
+      const transform=app.predicates(rootType,rules), counts={js:0,php:0};
+      const metaCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>{
+        assert.equal(checked,true);
+        return bridge.compileWithMetaDeclarations(source,target,host,modules,treeShake,bindings,[operatorPath],context=>{
+          counts[target]++;
+          const generated=transform(context);
+          assert.equal(generated.tag,'Ok',JSON.stringify(generated));
+          assert.equal(generated.value.length,2);
+          for(const d of generated.value)assert.deepEqual(plain(d.expansion.body.value.alternatives.map(a=>a.tag).sort()),Object.keys(gold).sort());
+          assert.deepEqual(callPhp(built.php,'predicateBatch',[rootType,rules,context],'predicate-derive.php'),plain(generated));
+          assert.deepEqual(plain(app.predicates(rootType,[{label:'invalid',accepted:['AstMissing']}])(context)),{tag:'Err',value:'Predicate rule names an unknown constructor'});
+          assert.deepEqual(plain(app.predicates('Missing Type',rules)(context)),{tag:'Err',value:'Type is not visible in compilation context'});
+          return generated;
+        });
+      }};
+      const synthesized=buildProject(metaCompiler,{...project,source:predicateEntry,modules:{...project.modules,[operatorPath]:generatedOperators}});
+      assert.deepEqual(counts,{js:1,php:1});
+      const a=runInNewContext(baseline.js+'\n'+exported,{TextEncoder}),b=runInNewContext(synthesized.js+'\n'+exported,{TextEncoder});
+      const token=tokensOf('x')[0], cases=[], values=[];
+      for(const node of predicateNodes)for(const member of ['placeholder','callable','section','zeroTarget','unaryTarget']){
+        const args=['placeholder','callable'].includes(member)?[node]:[node,token];
+        const expected=plain(a[member](...args));
+        assert.deepEqual(plain(b[member](...args)),expected,node.tag+' '+member);
+        cases.push({member,args});values.push(expected);
+      }
+      assert.deepEqual(callPhp(baseline.php,null,cases,'predicate-reference.php'),values);
+      assert.deepEqual(callPhp(synthesized.php,null,cases,'predicate-generated.php'),values);
+      predicateReports.push({nodes:predicateNodes.length,cases:cases.length,manualLines:count(placeholder)+count(callable),targetBytes:{js:{before:Buffer.byteLength(baseline.js),after:Buffer.byteLength(synthesized.js)},php:{before:Buffer.byteLength(baseline.php),after:Buffer.byteLength(synthesized.php)}}});
+    }
     const from=short==='Type'?original.indexOf('field types: fields'):original.indexOf('expression children: root');
     const to=short==='Type'?original.indexOf('fold type (T):'):original.indexOf('# Preorder fold');
     reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts,declarationBuildMs,declarationTargetBytes:{js:Buffer.byteLength(complete.js),php:Buffer.byteLength(complete.php)},declarationCalls:declarationCounts,pipelineStageCalls:stageCalls.length,liveContextStageCalls:liveStages.length});
@@ -7786,7 +7835,7 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     });
     assert.equal(verified.ok,true,verified.message);assert.equal(calls,1);
   }
-  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2f live type registry and M2d pipeline, M2e existing edits; JS/PHP, exploratory single-run measurements',buildMs,reports,existingReports}));
+  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2f live type registry and M2d pipeline, M2e existing edits; JS/PHP, exploratory single-run measurements',buildMs,reports,existingReports,predicateReports}));
 });
 
 test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection', t => {
