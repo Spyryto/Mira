@@ -1,0 +1,77 @@
+module Compiler / Nominal Type Declaration;
+
+interface
+# Register a classified non-sum nominal declaration. Resolver is supplied
+# by the caller's checked preceding flat declarations, never by global state.
+Nominal Declaration Options := {identity: Type Identity Context, resolver: Option (Grammar Resolver)};
+Nominal Declaration Read := {entry: Type Name Entry, context: Type Read Environment};
+read nominal type declaration: in: with: ;
+import Compiler / Declaration Classification { Type Declaration Parts; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Name { Type Name Entry; };
+import Compiler / Type Identity { Type Identity Context; };
+import Compiler / Grammar Refinement { Grammar Resolver; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Type Declaration Header { Type Declaration Header Read; read type declaration header: in: ; };
+import Compiler / Type Annotation { read type annotation: with: ; };
+import Compiler / Type Scope { type parameter entries: ; };
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Compiler / Type { Compiler Type; CtNamed: ; CtParametricNamed: ; };
+import Compiler / Lexical Data { Compiler Token; };
+import Data / Outcome { Ok: ; Err: ; None; };
+
+nominal parametric base: base (Compiler Type) -> Boolean =
+  match: base {
+    ctClosedRecord: {fields | true}, ctOptionalRecord: {node | true}, ctList: {item | true},
+    ctNumber: {| false}, ctInteger: {| false}, ctText: {| false}, ctBoolean: {| false},
+    ctVariable: {v | false}, ctNamed: {v | false}, ctOpaque: {v | false},
+    ctParametricNamed: {v | false}, ctSum: {v | false}, ctSumReference: {v | false},
+    ctRefined: {v | false}, ctTextRefined: {v | false}, ctGrammarRefined: {v | false},
+    ctStructural: {v | false}, ctListRefined: {v | false}, ctFunction: {v | false},
+    ctOpenRecord: {v | false}
+  };
+
+nominal parameter issue: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: "Parametric nominal types currently require a record or list base", locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+nominal grammar resolver: header (Type Declaration Header Read), options: options (Nominal Declaration Options) -> Option (Grammar Resolver) =
+  if ((length of: (header ~ parameters)) > 0)
+  then None
+  else (match: (options ~ identity ~ modulePath) {
+    some: {path | None},
+    none: {| options ~ resolver}
+  });
+
+make nominal type: header (Type Declaration Header Read), base: base (Compiler Type), identity: identity (Text) -> Result (Compiler Type, Parser Diagnostic) =
+  if ((length of: (header ~ parameters)) == 0)
+  then (Ok: (CtNamed: {name: identity, base: base}))
+  else (if (nominal parametric base: base)
+    then (() >> {|
+      arguments = collect: (type parameter entries: (header ~ parameters)), with: {entry (Type Name Entry) | entry ~ type};
+      Ok: (CtParametricNamed: {name: identity, base: base, arguments: arguments})
+    })
+    else (Err: (nominal parameter issue: (header ~ origin))));
+
+read nominal type declaration: parts (Type Declaration Parts), in: env (Type Read Environment), with: options (Nominal Declaration Options) -> Result (Nominal Declaration Read, Parser Diagnostic) =
+  match: (read type declaration header: parts, in: env) {
+    err: {issue | Err: issue},
+    ok: {header | (() >> {|
+      resolver = nominal grammar resolver: header, options: options;
+      identity = type declaration identity: (header ~ name), in: (options ~ identity);
+      match: (read type annotation: (header ~ context), with: {allowProjection: false, resolver: resolver}) {
+        err: {issue | Err: issue},
+        ok: {base | match: (make nominal type: header, base: base, identity: identity) {
+          err: {issue | Err: issue},
+          ok: {type | (() >> {|
+            entry (Type Name Entry) = {name: header ~ name, type: type};
+            Ok: {entry: entry, context: (update: env, with: {types: (append: entry, to: (env ~ types))})}
+          })}
+        }}
+      }
+    })}
+  };

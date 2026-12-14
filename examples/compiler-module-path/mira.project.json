@@ -15,7 +15,22 @@
       ]
     },
     {
+      "root": "../../lib/collections",
+      "include": [
+        "Data",
+        "Services",
+        "Providers"
+      ]
+    },
+    {
       "root": "../../lib/text",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    },
+    {
+      "root": "../../lib/number",
       "include": [
         "Services",
         "Providers"
@@ -30,6 +45,16 @@
           "Services / Text": {
             "provider": "Providers / Text Extern"
           }
+        },
+        {
+          "Services / Number": {
+            "provider": "Providers / Number Extern"
+          }
+        },
+        {
+          "Services / Lists": {
+            "provider": "Providers / Lists Reference"
+          }
         }
       ]
     },
@@ -38,6 +63,16 @@
         {
           "Services / Text": {
             "provider": "Providers / Text Extern"
+          }
+        },
+        {
+          "Services / Number": {
+            "provider": "Providers / Number Extern"
+          }
+        },
+        {
+          "Services / Lists": {
+            "provider": "Providers / Lists Reference"
           }
         }
       ]

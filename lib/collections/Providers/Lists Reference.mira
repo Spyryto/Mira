@@ -1,0 +1,10 @@
+module Providers / Lists Reference;
+implements Services / Lists;
+implementation
+import Data / Lists { concat: with: => reference concat: with: ; flatten: => reference flatten: ; };
+
+concat (T): left ([T]), with: right ([T]) -> [T] =
+  reference concat: left, with: right;
+
+flatten (T): chunks ([[T]]) -> [T] =
+  reference flatten: chunks;

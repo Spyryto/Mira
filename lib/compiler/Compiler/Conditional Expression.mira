@@ -1,0 +1,123 @@
+module Compiler / Conditional Expression;
+
+interface
+# Predicate and else use the current cursor. Then uses a bounded parser
+# on the same token slice; its exclusive limit is not an expression token.
+Conditional Branch Reader := ({start: Integer, limit: Integer}) -> Result (Expression Read, Parser Diagnostic);
+conditional starts: from: ;
+read conditional expression: from: with: bounded: ;
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { AstConditional: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; first child slot; second child slot; third child slot; combine operator sites: right: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+conditional word: word (Text), at: start (Integer), in: env (Type Read Environment) -> Boolean =
+  match: (type token at: start, in: env) {
+    none: {| false},
+    some: {token | ((token ~ kind) == "Word") AND ((token ~ value) == word)}
+  };
+
+conditional starts: env (Type Read Environment), from: start (Integer) -> Boolean =
+  (conditional word: "if", at: start, in: env) AND
+  ((type symbol at: (type index: start), value: ":", in: env) OR (type symbol at: (type index: start), value: "(", in: env));
+
+conditional optional: symbol (Text), at: start (Integer), in: env (Type Read Environment) -> Integer =
+  if (type symbol at: start, value: symbol, in: env) then (type index: start) else start;
+
+conditional depth: token (Compiler Token), from: depth (Number) -> Number =
+  if ((token ~ kind) != "Symbol") then depth
+  else (if (any: ["(", "[", "{"], satisfies: {item | item == (token ~ value)}) then depth + 1
+    else (if (any: [")", "]", "}"], satisfies: {item | item == (token ~ value)}) then depth - 1 else depth));
+
+conditional stop: token (Compiler Token), at: start (Integer), in: env (Type Read Environment) -> Boolean =
+  (conditional word: "else", at: start, in: env) OR
+  (((token ~ kind) == "Symbol") AND
+    ((any: [";", ")", "]", "}"], satisfies: {item | item == (token ~ value)}) OR
+      (((token ~ value) == ",") AND (conditional word: "else", at: (type index: start), in: env))));
+
+then branch end: env (Type Read Environment), from: start (Integer), depth: depth (Number) -> Integer =
+  match: (type token at: start, in: env) {
+    none: {| start},
+    some: {token | if (((token ~ kind) == "End") OR ((depth == 0) AND (conditional stop: token, at: start, in: env)))
+      then start
+      else (then branch end: env, from: (type index: start), depth: (conditional depth: token, from: depth))}
+  };
+
+conditional missing else: env (Type Read Environment), at: start (Integer) -> Boolean =
+  match: (type token at: start, in: env) {
+    none: {| true},
+    some: {token | ((token ~ kind) == "End") OR (((token ~ kind) == "Symbol") AND
+      (any: [";", ",", ")", "]", "}"], satisfies: {item | item == (token ~ value)}))}
+  };
+
+Conditional Context := {first: Integer, anchor: Compiler Token, predicate: Expression Read};
+conditional invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Conditional expression requires if followed by : or (", locations: []};
+conditional bounded invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Bounded conditional reader must consume its complete branch", locations: []};
+
+finish conditional: env (Type Read Environment), context: context (Conditional Context), yes: yes (Expression Read), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    label = conditional optional: ",", at: start, in: env;
+    if ((conditional word: "else", at: label, in: env) == false)
+    then (Err: (type expression issue: "Expected else branch", at: label, in: env))
+    else (() >> {|
+      begin = conditional optional: ":", at: (type index: label), in: env;
+      if (conditional missing else: env, at: begin)
+      then (Err: (type expression issue: "Expected else expression", at: begin, in: env))
+      else (match: (checked operand: begin, in: env, with: reader) {
+        err: {issue | Err: issue},
+        ok: {no | (() >> {|
+          predicate = context ~ predicate;
+          first sites = combine operator sites: (place expression sites: predicate, at: first child slot), right: (place expression sites: yes, at: second child slot);
+          sites = fold: (place operator sites: (no ~ operators), at: third child slot), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: first sites;
+          Ok: (operator result: (AstConditional: {condition: predicate ~ expression, whenTrue: yes ~ expression, whenFalse: no ~ expression}),
+            first: (context ~ first), next: (no ~ next), anchor: (context ~ anchor), sites: sites, provenance: (append provenance: (place source sites: (no ~ provenance), at: third child slot), to: (append provenance: (place source sites: (yes ~ provenance), at: second child slot), to: (place source sites: (predicate ~ provenance), at: first child slot))), sum maps: (append sum maps: (no ~ sumMaps), to: (append sum maps: (yes ~ sumMaps), to: (predicate ~ sumMaps))))
+        })}
+      })
+    })
+  };
+
+read conditional then: env (Type Read Environment), context: context (Conditional Context), from: start (Integer), with: reader (Expression Operand Reader), bounded: bounded (Conditional Branch Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    label = conditional optional: ",", at: start, in: env;
+    if ((conditional word: "then", at: label, in: env) == false)
+    then (Err: (type expression issue: "Expected then branch", at: label, in: env))
+    else (() >> {|
+      begin = conditional optional: ":", at: (type index: label), in: env;
+      limit = then branch end: env, from: begin, depth: 0;
+      if (begin == limit)
+      then (Err: (type expression issue: "Expected then expression", at: begin, in: env))
+      else (match: ({start: begin, limit: limit} >> bounded) {
+        err: {issue | Err: issue},
+        ok: {yes | if ((yes ~ next) != limit)
+          then (Err: conditional bounded invalid)
+          else (finish conditional: env, context: context, yes: yes, from: limit, with: reader)}
+      })
+    })
+  };
+
+read conditional expression: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader), bounded: bounded (Conditional Branch Reader) -> Result (Expression Read, Parser Diagnostic) =
+  if ((conditional starts: env, from: start) == false)
+  then (Err: conditional invalid)
+  else (() >> {|
+    opening = conditional optional: ":", at: (type index: start), in: env;
+    if ((type symbol at: opening, value: "(", in: env) == false)
+    then (Err: (type expression issue: "if requires a parenthesized expression", at: opening, in: env))
+    else (match: (checked operand: (type index: opening), in: env, with: reader) {
+      err: {issue | Err: issue},
+      ok: {predicate | if ((type symbol at: (predicate ~ next), value: ")", in: env) == false)
+        then (Err: (type expression issue: "Expected )", at: (predicate ~ next), in: env))
+        else (() >> {|
+          anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
+          read conditional then: env, context: {first: start, anchor: anchor, predicate: predicate},
+            from: (type index: (predicate ~ next)), with: reader, bounded: bounded
+        })}
+    })
+  });

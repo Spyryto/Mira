@@ -1,0 +1,124 @@
+module Compiler / Type Name;
+
+interface
+# Lexical name and lookup are separate from parsing type arguments.
+Type Name Read := {name: Text, origin: Compiler Token, next: Integer};
+Type Name Entry := {name: Text, type: Compiler Type};
+Type Alias Entry := {name: Text, arity: Integer, body: Compiler Type};
+Annotation Binding ::
+  AnnotationDeclared (Compiler Type) |
+  AnnotationAlias ({arity: Integer, body: Compiler Type});
+Named Annotation Read := {name: Text, origin: Compiler Token, next: Integer, binding: Annotation Binding};
+read type name: from: fallback: ;
+resolve type name: types: aliases: ;
+find declared type: in: ;
+read named annotation: from: fallback: types: aliases: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type { CtNumber; CtInteger; CtText; CtBoolean; CtOpaque: ; CtVariable: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Name Scan := {next: Integer, origin: Option (Compiler Token), words: [Text], done: Boolean, issues: [Parser Diagnostic]};
+
+name index: index (Integer) -> Integer = index + 1;
+
+name issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+invalid name stream (Parser Diagnostic) = {code: "invalid_token_stream", message: "Type name requires a valid start index", locations: []};
+
+# Stop before where, delimiters and the next type argument tuple.
+scan annotation name: state (Name Scan), token: token (Compiler Token), from: start (Integer) -> Name Scan =
+  if ((state ~ done) OR ((length of: (state ~ issues)) > 0))
+  then state
+  else (if ((state ~ next) < start)
+    then (update: state, with: {next: (name index: (state ~ next))})
+    else (match: (state ~ origin) {
+      none: {| if ((token ~ kind) == "Word")
+        then (if ((token ~ value) == "where")
+          then (update: state, with: {origin: (Some: token), done: true})
+          else (update: state, with: {origin: (Some: token), words: [token ~ value], next: (name index: (state ~ next))}))
+        else (update: state, with: {issues: [(name issue: "Expected a type annotation", at: token)]})},
+      some: {origin | if (((token ~ kind) == "Word") AND ((token ~ value) != "where"))
+        then (update: state, with: {words: (append: (token ~ value), to: (state ~ words)), next: (name index: (state ~ next))})
+        else (update: state, with: {done: true})}
+    }));
+
+finish annotation name: state (Name Scan), fallback: fallback (Compiler Token) -> Result (Type Name Read, Parser Diagnostic) =
+  if ((length of: (state ~ issues)) > 0)
+  then (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: invalid name stream))
+  else (match: (state ~ origin) {
+    none: {| Err: (name issue: "Expected a type annotation", at: fallback)},
+    some: {origin | Ok: {name: (join text: (state ~ words), with: " "), origin: origin, next: state ~ next}}
+  });
+
+read type name: tokens ([Compiler Token]), from: start (Integer), fallback: fallback (Compiler Token) -> Result (Type Name Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start <= (length of: tokens)))
+  then (() >> {|
+    zero (Integer) = 0;
+    initial (Name Scan) = {next: zero, origin: None, words: [], done: false, issues: []};
+    state = fold: tokens, with: {acc (Name Scan), token (Compiler Token) | scan annotation name: acc, token: token, from: start}, from: initial;
+    finish annotation name: state, fallback: fallback
+  })
+  else (Err: invalid name stream);
+
+find declared type: name (Text), in: entries ([Type Name Entry]) -> Option (Compiler Type) =
+  fold: entries, with: {acc (Option (Compiler Type)), entry (Type Name Entry) |
+    match: acc {
+      some: {existing | acc},
+      none: {| if ((entry ~ name) == name) then (Some: (entry ~ type)) else None}
+    }
+  }, from: None;
+
+find type alias: name (Text), in: entries ([Type Alias Entry]) -> Option (Type Alias Entry) =
+  fold: entries, with: {acc (Option (Type Alias Entry)), entry (Type Alias Entry) |
+    match: acc {
+      some: {existing | acc},
+      none: {| if ((entry ~ name) == name) then (Some: entry) else None}
+    }
+  }, from: None;
+
+primitive annotation: name (Text) -> Option (Compiler Type) =
+  if (name == "Number") then (Some: CtNumber)
+  else (if (name == "Integer") then (Some: CtInteger)
+    else (if (name == "Text") then (Some: CtText)
+      else (if (name == "Boolean") then (Some: CtBoolean) else None)));
+
+# Preserve the existing GUI vocabulary as a fallback, never overriding
+# a lexical type or alias with the same name.
+gui template id (Integer) = 0 - 1;
+
+fallback annotation: name (Type Name Read) -> Result (Annotation Binding, Parser Diagnostic) =
+  if ((name ~ name) == "View")
+  then (Ok: (AnnotationDeclared: (CtOpaque: {name: "#GUI.View", arguments: [(CtVariable: gui template id)]})))
+  else (if ((name ~ name) == "No State")
+    then (Ok: (AnnotationDeclared: (CtOpaque: {name: "#GUI.NoState", arguments: []})))
+    else (Err: (name issue: (join text: ["Unknown annotation type ", name ~ name], with: ""), at: (name ~ origin))));
+
+resolve type name: name (Type Name Read), types: types ([Type Name Entry]), aliases: aliases ([Type Alias Entry]) -> Result (Annotation Binding, Parser Diagnostic) =
+  match: (primitive annotation: (name ~ name)) {
+    some: {type | Ok: (AnnotationDeclared: type)},
+    none: {| match: (find type alias: (name ~ name), in: aliases) {
+      some: {alias | Ok: (AnnotationAlias: {arity: alias ~ arity, body: alias ~ body})},
+      none: {| match: (find declared type: (name ~ name), in: types) {
+        some: {type | Ok: (AnnotationDeclared: type)},
+        none: {| fallback annotation: name}
+      }}
+    }}
+  };
+
+read named annotation: tokens ([Compiler Token]), from: start (Integer), fallback: fallback (Compiler Token), types: types ([Type Name Entry]), aliases: aliases ([Type Alias Entry]) -> Result (Named Annotation Read, Parser Diagnostic) =
+  match: (read type name: tokens, from: start, fallback: fallback) {
+    err: {issue | Err: issue},
+    ok: {name | match: (resolve type name: name, types: types, aliases: aliases) {
+      err: {issue | Err: issue},
+      ok: {binding | Ok: {name: name ~ name, origin: name ~ origin, next: name ~ next, binding: binding}}
+    }}
+  };

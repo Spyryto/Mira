@@ -1,0 +1,230 @@
+module Compiler / Expression Operators;
+
+interface
+# Syntax policy only: no name resolution, inference or callable execution.
+Operator Facts := {binary: Boolean, value: Boolean, primary: Boolean};
+expression token facts: ;
+read operator value: ;
+section expression: at: ;
+validate pipeline target: arity: at: ;
+potential callable: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Expression { AstBlock: ; AstName: ; AstConditional: ; AstBoolean: ; AstPlaceholder; AstOperatorSection: ; AstFieldSection: ; };
+import Services / Text { join text: with: ; };
+import Compiler / Type Expression { arity text: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+operator issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+binary operator: value (Text) -> Boolean =
+  any: ["+", "-", "*", "/", "%", ">>", "==", "!=", "<", ">", "<=", ">="], satisfies: {item | item == value};
+
+expression token facts: token (Compiler Token) -> Operator Facts =
+  () >> {|
+    symbol = (token ~ kind) == "Symbol";
+    value = token ~ value;
+    binary = symbol AND (binary operator: value);
+    operator = symbol AND ((value == "NOT") OR (value == "AND") OR (value == "OR") OR (binary AND (value != ">>")));
+    primary = (any: ["Word", "Number", "Text"], satisfies: {kind | kind == (token ~ kind)}) OR
+      (symbol AND (any: ["(", "[", "{"], satisfies: {item | item == value}));
+    {binary: binary, value: operator, primary: primary}
+  };
+
+read operator value: token (Compiler Token) -> Result (Compiler Expression, Parser Diagnostic) =
+  if ((expression token facts: token) ~ value)
+  then (Ok: (if ((token ~ value) == "NOT")
+    then (AstBlock: {parameters: ["_"], body: (AstConditional: {condition: (AstName: "_"), whenTrue: (AstBoolean: false), whenFalse: (AstBoolean: true)})})
+    else (AstOperatorSection: {symbol: token ~ value, left: AstPlaceholder, right: AstPlaceholder})))
+  else (Err: (operator issue: "Expected operator value", at: token));
+
+placeholder expression: root (Compiler Expression) -> Boolean =
+  match: root {
+    astName: {v | false},
+    astNumeric: {v | false},
+    astText: {v | false},
+    astBoolean: {v | false},
+    astFieldGet: {v | false},
+    astConditional: {v | false},
+    astSequence: {v | false},
+    astBlock: {v | false},
+    astBinary: {v | false},
+    astCall: {v | false},
+    astApply: {v | false},
+    astApplyNullary: {v | false},
+    astRecord: {v | false},
+    astSteps: {v | false},
+    astLocal: {v | false},
+    astFieldAccessor: {v | false},
+    astFieldSection: {v | false},
+    astOperatorSection: {v | false},
+    astSection: {v | false},
+    astPlaceholder: {| true},
+    astHostRef: {v | false},
+    astHostCall: {v | false},
+    astHostSection: {v | false},
+    astMatch: {v | false},
+    astValidate: {v | false},
+    astOptionalFieldGet: {v | false},
+    astValidateResult: {v | false},
+    astVariant: {v | false},
+    astVariantNullary: {v | false}
+  };
+
+field placeholder: root (Compiler Expression) -> Boolean =
+  match: root {
+    astName: {v | false},
+    astNumeric: {v | false},
+    astText: {v | false},
+    astBoolean: {v | false},
+    astFieldGet: {v | placeholder expression: (v ~ record)},
+    astConditional: {v | false},
+    astSequence: {v | false},
+    astBlock: {v | false},
+    astBinary: {v | false},
+    astCall: {v | false},
+    astApply: {v | false},
+    astApplyNullary: {v | false},
+    astRecord: {v | false},
+    astSteps: {v | false},
+    astLocal: {v | false},
+    astFieldAccessor: {v | false},
+    astFieldSection: {v | false},
+    astOperatorSection: {v | false},
+    astSection: {v | false},
+    astPlaceholder: {| false},
+    astHostRef: {v | false},
+    astHostCall: {v | false},
+    astHostSection: {v | false},
+    astMatch: {v | false},
+    astValidate: {v | false},
+    astOptionalFieldGet: {v | false},
+    astValidateResult: {v | false},
+    astVariant: {v | false},
+    astVariantNullary: {v | false}
+  };
+
+section expression: root (Compiler Expression), at: token (Compiler Token) -> Result (Compiler Expression, Parser Diagnostic) =
+  match: root {
+    astName: {v | Ok: root},
+    astNumeric: {v | Ok: root},
+    astText: {v | Ok: root},
+    astBoolean: {v | Ok: root},
+    astFieldGet: {v | if (placeholder expression: (v ~ record)) then (Ok: (AstFieldSection: (v ~ key))) else (Ok: root)},
+    astConditional: {v | Ok: root},
+    astSequence: {v | Ok: root},
+    astBlock: {v | Ok: root},
+    astBinary: {v | if ((field placeholder: (v ~ left)) OR (field placeholder: (v ~ right)))
+      then (Err: (operator issue: "Complex placeholders require blocks; use a named function for now", at: token))
+      else (if ((placeholder expression: (v ~ left)) OR (placeholder expression: (v ~ right)))
+        then (Ok: (AstOperatorSection: v)) else (Ok: root))},
+    astCall: {v | Ok: root},
+    astApply: {v | Ok: root},
+    astApplyNullary: {v | Ok: root},
+    astRecord: {v | Ok: root},
+    astSteps: {v | Ok: root},
+    astLocal: {v | Ok: root},
+    astFieldAccessor: {v | Ok: root},
+    astFieldSection: {v | Ok: root},
+    astOperatorSection: {v | Ok: root},
+    astSection: {v | Ok: root},
+    astPlaceholder: {| Err: (operator issue: "Placeholder '_' requires an operator section", at: token)},
+    astHostRef: {v | Ok: root},
+    astHostCall: {v | Ok: root},
+    astHostSection: {v | Ok: root},
+    astMatch: {v | Ok: root},
+    astValidate: {v | Ok: root},
+    astOptionalFieldGet: {v | Ok: root},
+    astValidateResult: {v | Ok: root},
+    astVariant: {v | Ok: root},
+    astVariantNullary: {v | Ok: root}
+  };
+
+potential callable: root (Compiler Expression) -> Boolean =
+  match: root {
+    astName: {v | true},
+    astNumeric: {v | false},
+    astText: {v | false},
+    astBoolean: {v | false},
+    astFieldGet: {v | true},
+    astConditional: {v | true},
+    astSequence: {v | false},
+    astBlock: {v | true},
+    astBinary: {v | false},
+    astCall: {v | true},
+    astApply: {v | true},
+    astApplyNullary: {v | true},
+    astRecord: {v | false},
+    astSteps: {v | false},
+    astLocal: {v | false},
+    astFieldAccessor: {v | true},
+    astFieldSection: {v | true},
+    astOperatorSection: {v | true},
+    astSection: {v | true},
+    astPlaceholder: {| false},
+    astHostRef: {v | true},
+    astHostCall: {v | true},
+    astHostSection: {v | true},
+    astMatch: {v | true},
+    astValidate: {v | true},
+    astOptionalFieldGet: {v | false},
+    astValidateResult: {v | false},
+    astVariant: {v | false},
+    astVariantNullary: {v | false}
+  };
+
+pipeline count issue: count (Integer), arity: arity (Integer), kind: kind (Text), suffix: suffix (Text), at: token (Compiler Token) -> Option (Parser Diagnostic) =
+  if (count == arity) then None
+  else (() >> {|
+    expected = if (arity == 0) then "zero-argument" else "unary";
+    count text = arity text: count;
+    subject = if (kind == "operator section") then "section" else kind;
+    Some: (operator issue: (join text: ["Pipeline needs a ", expected, " ", kind, "; this ", subject, " has ", count text, " ", suffix], with: ""), at: token)
+  });
+
+pipeline holes: args ([Compiler Expression]) -> Integer =
+  length of: (select: args, with: {arg (Compiler Expression) | placeholder expression: arg});
+
+validate pipeline target: root (Compiler Expression), arity: arity (Integer), at: token (Compiler Token) -> Option (Parser Diagnostic) =
+  () >> {|
+    not function = Some: (operator issue: "Pipeline target must be a function", at: token);
+    accessor = if (arity == 0) then (Some: (operator issue: "Pipeline needs a unary argument for a field accessor", at: token)) else None;
+    match: root {
+    astName: {v | None},
+    astNumeric: {v | not function},
+    astText: {v | not function},
+    astBoolean: {v | not function},
+    astFieldGet: {v | None},
+    astConditional: {v | None},
+    astSequence: {v | None},
+    astBlock: {v | pipeline count issue: (length of: (v ~ parameters)), arity: arity, kind: "block", suffix: "parameters", at: token},
+    astBinary: {v | not function},
+    astCall: {v | None},
+    astApply: {v | None},
+    astApplyNullary: {v | None},
+    astRecord: {v | None},
+    astSteps: {v | None},
+    astLocal: {v | None},
+    astFieldAccessor: {v | accessor},
+    astFieldSection: {v | accessor},
+    astOperatorSection: {v | pipeline count issue: (pipeline holes: [v ~ left, v ~ right]), arity: arity, kind: "operator section", suffix: "holes", at: token},
+    astSection: {v | pipeline count issue: (pipeline holes: (v ~ arguments)), arity: arity, kind: "section", suffix: "holes", at: token},
+    astPlaceholder: {| not function},
+    astHostRef: {v | None},
+    astHostCall: {v | None},
+    astHostSection: {v | pipeline count issue: (pipeline holes: (v ~ arguments)), arity: arity, kind: "section", suffix: "holes", at: token},
+    astMatch: {v | None},
+    astValidate: {v | None},
+    astOptionalFieldGet: {v | not function},
+    astValidateResult: {v | None},
+    astVariant: {v | None},
+    astVariantNullary: {v | None}
+    }
+  };

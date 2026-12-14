@@ -1,0 +1,66 @@
+module Compiler / Validation Expression;
+
+interface
+# Primary expression reader. The caller supplies the recursive reader
+# and a fresh context-local sum key (used only for the short form).
+# Metadata is returned explicitly; no mutable registry or scope escapes.
+Validation Expression Read := {read: Expression Read, typeSpan: Validation Type Span, registry: Option (Compiler Sum Map), handlers: Option (Validation Handler Read)};
+Validation Expression Options := {start: Integer, scope: Name Scope, key: Text};
+read validation expression: with: reader: ;
+import Compiler / Expression Precedence { Expression Read; };
+import Compiler / Validation Prefix { Validation Type Span; };
+import Compiler / Validation Handlers { Validation Handler Read; };
+import Compiler / Type { Compiler Sum Map; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Name Resolution { Name Scope; };
+import Compiler / Local Binding { Local Initializer Reader; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Expression { AstValidate: ; AstValidateResult: ; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Validation Prefix { Validation Prefix Read; read validation prefix: from: with: ; };
+import Compiler / Validation Type { read validation required: in: ; };
+import Compiler / Validation Result { specialize validation result: in: at: key: ; };
+import Compiler / Validation Handlers { read validation handlers: from: scope: with: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; combine operator sites: right: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; first child slot; second child slot; third child slot; };
+import Compiler / Type Expression { type token at: in: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+finish validation expression: env (Type Read Environment), options: options (Validation Expression Options), prefix: prefix (Validation Prefix Read), required: required (Compiler Type), reader: reader (Local Initializer Reader) -> Result (Validation Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = options ~ start;
+    anchor = match: (type token at: start, in: env) {some: {token | token}, none: {| env ~ fallback}};
+    input = prefix ~ input;
+    if (prefix ~ longForm)
+    then (match: (read validation handlers: env, from: (prefix ~ next), scope: (options ~ scope), with: reader) {
+      err: {issue | Err: issue},
+      ok: {handlers | () >> {|
+        success = handlers ~ success ~ read;
+        failure = handlers ~ failure ~ read;
+        initial = combine operator sites: (place expression sites: input, at: first child slot), right: (place expression sites: success, at: second child slot);
+        sites = fold: (place operator sites: (failure ~ operators), at: third child slot), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: initial;
+        expression = AstValidate: {input: input ~ expression, required: required, success: success ~ expression, failure: failure ~ expression};
+        read = operator result: expression, first: start, next: (handlers ~ next), anchor: anchor, sites: sites, provenance: (append provenance: (place source sites: (failure ~ provenance), at: third child slot), to: (append provenance: (place source sites: (success ~ provenance), at: second child slot), to: (place source sites: (input ~ provenance), at: first child slot))), sum maps: (append sum maps: (failure ~ sumMaps), to: (append sum maps: (success ~ sumMaps), to: (input ~ sumMaps)));
+        Ok: {read: read, typeSpan: prefix ~ typeSpan, registry: None, handlers: (Some: handlers)}
+      }}
+    })
+    else (match: (specialize validation result: required, in: env, at: (prefix ~ typeSpan ~ anchor), key: (options ~ key)) {
+      err: {issue | Err: issue},
+      ok: {specialized | () >> {|
+        expression = AstValidateResult: {input: input ~ expression, required: required, result: specialized ~ type};
+        read = operator result: expression, first: start, next: (prefix ~ next), anchor: anchor, sites: (place operator sites: (input ~ operators), at: first child slot), provenance: (place source sites: (input ~ provenance), at: first child slot), sum maps: (append: (specialized ~ registry), to: (input ~ sumMaps));
+        Ok: {read: read, typeSpan: prefix ~ typeSpan, registry: (Some: (specialized ~ registry)), handlers: None}
+      }}
+    })
+  };
+
+read validation expression: env (Type Read Environment), with: options (Validation Expression Options), reader: reader (Local Initializer Reader) -> Result (Validation Expression Read, Parser Diagnostic) =
+  match: (read validation prefix: env, from: (options ~ start), with: {index (Integer) | {start: index, scope: options ~ scope} >> reader}) {
+    err: {issue | Err: issue},
+    ok: {prefix | match: (read validation required: (prefix ~ typeSpan), in: env) {
+      err: {issue | Err: issue},
+      ok: {required | finish validation expression: env, options: options, prefix: prefix, required: required, reader: reader}
+    }}
+  };

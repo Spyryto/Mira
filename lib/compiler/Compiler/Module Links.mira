@@ -1,0 +1,204 @@
+module Compiler / Module Links;
+
+interface
+# One catalog selection across both namespaces. The specialized binders
+# own annotation projection, selector arity, and native name validation.
+# The caller supplies already collected dependencies, not a module loader.
+Module Link Options := {path: Text, syntax: Module Syntax Read, types: [Type Export], bodies: [Body Export], host: Parser Host Names, visibility: Public Type Context};
+# Retain the original successful import sites for subsequent declaration checks.
+# Source is the logical module path of the original directive, not the
+# dependency path, nor an inferred physical filename.
+Module Import Site := {requested: Imported Name, body: Boolean, source: Text};
+Module Link Read := {publicEnvironment: Type Read Environment, environment: Type Read Environment, symbols: Unit Symbols, typeExports: [Type Export], bodyExports: [Body Export], imports: [Module Import Site]};
+resolve module links: in: with: ;
+# Complete a prelinked environment after declaration parsing, without
+# resolving any import a second time.
+complete module links: from: with: ;
+import Compiler / Module Syntax { Module Syntax Read; };
+import Compiler / Import Name { Imported Name; };
+import Compiler / Type Exports { Type Export; };
+import Compiler / Body Symbols { Body Export; Unit Symbols; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Visibility { Public Type Context; };
+import Compiler / Compilation Unit { Unit Definition; Compilation Unit Read; };
+import Compiler / Parsed Bodies { Parser Host Names; Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Module Syntax { Module Directive Site; Logical Directive; };
+import Compiler / Catalog Selection { Catalog Entry; Catalog Selection; Catalog Messages; fold catalog selection: at: from: messages: with: initial: ; };
+import Compiler / Body Symbols { Body Links; add exported body name: alias: to: host: at: ; add local body symbol: to: links: host: ; resolve body symbols: with: host: at: ; };
+import Compiler / Type Exports { bind imported type: alias: state: with: at: ; };
+import Compiler / Type Scope { known type names: ; };
+import Compiler / Name Resolution { Global Name; };
+import Compiler / Expression Parser { Parser Selector; };
+import Compiler / Lexical Data { Compiler Token; };
+import Services / Text { join text: with: ; };
+import Services / Lists { concat: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; };
+
+Linked Entry :: LinkedType (Type Export) | LinkedBody (Body Export);
+Link Pass := {options: Module Link Options, forwarding: Boolean, typesOnly: Boolean};
+
+module link issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+module catalog: options (Module Link Options) -> [Catalog Entry (Linked Entry)] =
+  () >> {|
+    types ([Catalog Entry (Linked Entry)]) = collect: (options ~ types), with: {entry (Type Export) | {path: entry ~ path, name: entry ~ name, payload: (LinkedType: entry)}};
+    bodies ([Catalog Entry (Linked Entry)]) = collect: (options ~ bodies), with: {entry (Body Export) | {path: entry ~ path, name: entry ~ name, payload: (LinkedBody: entry)}};
+    concat: types, with: bodies
+  };
+
+body link name exists: name (Text), in: symbols (Unit Symbols), host: host (Parser Host Names) -> Boolean =
+  (any: (symbols ~ globals), satisfies: {item (Global Name) | (item ~ name) == name}) OR
+  (any: (symbols ~ selectors), satisfies: {item (Parser Selector) | (item ~ candidate ~ selector) == name}) OR
+  (any: (host ~ values), satisfies: {item | item == name}) OR
+  (any: (host ~ callables), satisfies: {item | item == name});
+
+module link name exists: name (Text), in: state (Module Link Read), host: host (Parser Host Names) -> Boolean =
+  (any: (known type names: (state ~ environment)), satisfies: {item | item == name}) OR
+  (body link name exists: name, in: (state ~ symbols), host: host);
+
+# The category restriction precedes binding/collision checks, as in Modules.collect.
+check module link category: entry (Linked Entry), name: name (Imported Name), with: pass (Link Pass) -> Result (Boolean, Parser Diagnostic) =
+  match: entry {
+    linkedType: {type | Ok: true},
+    linkedBody: {body | if (pass ~ typesOnly)
+      then (Err: (module link issue: (join text: ["Independent contract imports types only: ", name ~ name], with: ""), at: (name ~ origin)))
+      else (Ok: true)}
+  };
+
+bind checked module link: entry (Linked Entry), name: name (Imported Name), state: state (Module Link Read), with: pass (Link Pass) -> Result (Module Link Read, Parser Diagnostic) =
+  () >> {|
+    options = pass ~ options;
+    alias = name ~ alias;
+    origin = name ~ origin;
+    if (module link name exists: alias, in: state, host: (options ~ host))
+    then (Err: (module link issue: (join text: ["Duplicate imported name ", alias], with: ""), at: origin))
+    else (match: entry {
+      linkedType: {type | match: (bind imported type: type, alias: alias, state: {environment: state ~ environment, exports: state ~ typeExports}, with: {path: options ~ path, forwarding: pass ~ forwarding, visibility: options ~ visibility}, at: origin) {
+        err: {issue | Err: issue},
+        ok: {bound | Ok: (update: state, with: {environment: bound ~ environment, typeExports: bound ~ exports, imports: (append: {requested: name, body: false, source: options ~ path}, to: (state ~ imports))})}
+      }},
+      linkedBody: {body | match: (add exported body name: body, alias: alias, to: (state ~ symbols), host: (options ~ host), at: origin) {
+        err: {issue | Err: issue},
+        ok: {symbols | () >> {|
+          exports = if (pass ~ forwarding)
+            then (append: {path: options ~ path, name: alias, canonical: body ~ canonical}, to: (state ~ bodyExports))
+            else (state ~ bodyExports);
+          Ok: (update: state, with: {symbols: symbols, bodyExports: exports, imports: (append: {requested: name, body: true, source: options ~ path}, to: (state ~ imports))})
+        }}
+      }}
+    })
+  };
+
+bind module link: entry (Linked Entry), name: name (Imported Name), state: state (Module Link Read), with: pass (Link Pass) -> Result (Module Link Read, Parser Diagnostic) =
+  match: (check module link category: entry, name: name, with: pass) {
+    err: {issue | Err: issue},
+    ok: {valid | bind checked module link: entry, name: name, state: state, with: pass}
+  };
+
+mixed catalog messages (Catalog Messages) = {emptyPrefix: "No exports for module ", missingPrefix: "Symbol not exported by ", missingIncludesPath: true, ambiguousPrefix: "Ambiguous imported symbol ", ambiguousIncludesPath: false};
+
+# A missing symbol in a known nonempty catalog also fails the types-only
+# condition before ordinary missing-symbol validation in the bootstrap.
+module catalog messages: pass (Link Pass) -> Catalog Messages =
+  if (pass ~ typesOnly)
+  then (update: mixed catalog messages, with: {missingPrefix: "Independent contract imports types only: ", missingIncludesPath: false})
+  else mixed catalog messages;
+
+resolve logical module links: directive (Logical Directive), at: origin (Compiler Token), state: state (Module Link Read), with: pass (Link Pass) -> Result (Module Link Read, Parser Diagnostic) =
+  fold catalog selection: directive, at: origin, from: (module catalog: (pass ~ options)), messages: (module catalog messages: pass), with: {step ({state: Module Link Read, selection: Catalog Selection (Linked Entry)}) |
+    bind module link: (step ~ selection ~ entry), name: (step ~ selection ~ requested), state: (step ~ state), with: pass
+  }, initial: state;
+
+resolve module link sites: sites ([Module Directive Site]), state: state (Module Link Read), with: options (Module Link Options), types only: typesOnly (Boolean) -> Result (Module Link Read, Parser Diagnostic) =
+  fold: sites, with: {acc (Result (Module Link Read, Parser Diagnostic)), site (Module Directive Site) |
+    match: acc {
+      err: {issue | acc},
+      ok: {current | match: (site ~ directive) {
+        logicalImport: {directive | resolve logical module links: directive, at: (site ~ origin), state: current, with: {options: options, forwarding: false, typesOnly: typesOnly}},
+        logicalExport: {directive | resolve logical module links: directive, at: (site ~ origin), state: current, with: {options: options, forwarding: true, typesOnly: typesOnly}},
+        legacyImport: {path | Err: (module link issue: "Legacy import requires module collection", at: (site ~ origin))}
+      }}
+    }
+  }, from: (Ok: state);
+
+public links types only: syntax (Module Syntax Read) -> Boolean =
+  match: (syntax ~ form) {
+    flatSource: {| false}, namedSource: {path | false},
+    explicitInterface: {node | node ~ sections ~ isAbstract},
+    inheritedInterface: {node | true}
+  };
+
+resolve module links: definitions ([Unit Definition]), in: env (Type Read Environment), with: options (Module Link Options) -> Result (Module Link Read, Parser Diagnostic) =
+  () >> {|
+    syntax = options ~ syntax;
+    match: (resolve body symbols: definitions, with: {modulePath: (Some: (options ~ path)), directives: [], exports: []}, host: (options ~ host), at: (env ~ fallback)) {
+      err: {issue | Err: issue},
+      ok: {symbols | () >> {|
+        initial (Module Link Read) = {publicEnvironment: env, environment: env, symbols: symbols, typeExports: [], bodyExports: [], imports: []};
+        match: (resolve module link sites: (syntax ~ publicDirectives), state: initial, with: options, types only: (public links types only: syntax)) {
+          err: {issue | Err: issue},
+          ok: {publicState | resolve module link sites: (syntax ~ privateDirectives), state: (update: publicState, with: {publicEnvironment: publicState ~ environment}), with: options, types only: false}
+        }
+      }}
+    }
+  };
+
+# All imported names are already bound. Detect declarations that would
+# shadow a linked symbol, then reuse the existing local-symbol binder.
+complete one module definition: definition (Unit Definition), state: state (Module Link Read), with: options (Module Link Options) -> Result (Module Link Read, Parser Diagnostic) =
+  match: (definition ~ header) {
+    none: {| Ok: state},
+    some: {header | if (module link name exists: (header ~ name), in: state, host: (options ~ host))
+      then (() >> {|
+        imported = any: (state ~ imports), satisfies: {site (Module Import Site) | (site ~ requested ~ alias) == (header ~ name)};
+        prefix = if (imported) then "Imported name conflicts with local declaration " else "Duplicate or conflicting declaration ";
+        Err: (module link issue: (join text: [prefix, header ~ name], with: ""), at: (definition ~ origin))
+      })
+      else (match: (add local body symbol: definition, to: (state ~ symbols), links: {modulePath: (Some: (options ~ path)), directives: [], exports: []}, host: (options ~ host)) {
+        err: {issue | Err: issue}, ok: {symbols | Ok: (update: state, with: {symbols: symbols})}
+      })}
+  };
+
+# Check imported body names against the final type namespace in original
+# import order. The import token, not the unit fallback, owns the error.
+check module body imports: state (Module Link Read), unit: unit (Compilation Unit Read) -> Result (Module Link Read, Parser Diagnostic) =
+  () >> {|
+    names = known type names: (unit ~ context);
+    fold: (state ~ imports), with: {acc (Result (Module Link Read, Parser Diagnostic)), site (Module Import Site) |
+      match: acc {
+        err: {issue | acc},
+        ok: {current | if ((site ~ body) AND (any: names, satisfies: {name | name == (site ~ requested ~ alias)}))
+          then (Err: (module link issue: (join text: ["Imported name conflicts with local type ", site ~ requested ~ alias], with: ""), at: (site ~ requested ~ origin)))
+          else acc}
+      }
+    }, from: (Ok: state)
+  };
+
+# Retain the candidate's defensive check for host/preseeded body names
+# that have no import site, after the source-anchored checks.
+check added module types: unit (Compilation Unit Read), prior: prior (Module Link Read), completed: completed (Module Link Read), with: options (Module Link Options) -> Result (Module Link Read, Parser Diagnostic) =
+  () >> {|
+    known = known type names: (prior ~ environment);
+    added = select: (known type names: (unit ~ context)), with: {name | (any: known, satisfies: {item | item == name}) == false};
+    conflicts = select: added, with: {name | body link name exists: name, in: (prior ~ symbols), host: (options ~ host)};
+    fold: conflicts, with: {acc (Result (Module Link Read, Parser Diagnostic)), name (Text) |
+      match: acc {err: {issue | acc}, ok: {current | Err: (module link issue: (join text: ["Imported name conflicts with local type ", name], with: ""), at: (unit ~ context ~ fallback))}}
+    }, from: (Ok: completed)
+  };
+
+complete module links: unit (Compilation Unit Read), from: state (Module Link Read), with: options (Module Link Options) -> Result (Module Link Read, Parser Diagnostic) =
+  match: (fold: (unit ~ definitions), with: {acc (Result (Module Link Read, Parser Diagnostic)), definition (Unit Definition) |
+    match: acc {err: {issue | acc}, ok: {current | complete one module definition: definition, state: current, with: options}}
+  }, from: (Ok: (update: state, with: {environment: unit ~ context}))) {
+    err: {issue | Err: issue},
+    ok: {completed | match: (check module body imports: completed, unit: unit) {
+      err: {issue | Err: issue},
+      ok: {checked | check added module types: unit, prior: state, completed: checked, with: options}
+    }}
+  };

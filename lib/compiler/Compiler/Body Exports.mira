@@ -1,0 +1,319 @@
+module Compiler / Body Exports;
+
+interface
+# Local value/selector references and explicit public signatures.
+# Input unit is parsed in its actual module context; the public environment
+# contains ONLY types and aliases visible to the interface. The collector
+# owns type visibility and the dependency graph. Local elaboration does not
+# inspect imports. Linked elaboration also resolves value/selector directives.
+# Return the updated unit atomically with its export contribution.
+Local Body Exports := {unit: Compilation Unit Read, exports: [Body Export]};
+elaborate local body exports: from: public environment: ;
+# The integrated collector knows the provenance of the type namespace.
+Concrete Body Export Scope := {importedTypes: [Text], publicTypes: [Text]};
+elaborate concrete body exports: path: unit: public environment: scope: ;
+# Apply already resolved public signatures to a local contribution.
+apply body export signatures: to: path: ;
+validate local body exports: visibility: ;
+constructor references: into: ;
+collect body export references: path: unit: ;
+# Dependencies are already collected; the graph is not traversed here.
+elaborate linked body exports: from: public environment: dependencies: ;
+# Convenience projection for interfaces using primitive types only.
+collect local body exports: from: ;
+import Compiler / Public Signature { Public Signature Read; };
+import Compiler / Compilation Unit { Compilation Unit Read; };
+import Compiler / Module Syntax { Module Syntax Read; };
+import Compiler / Body Symbols { Body Export; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Visibility { Public Type Context; };
+import Compiler / Module Sections { Section Reference; Module Sections Read; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Compilation Unit { Unit Definition; };
+import Compiler / Body Symbols { Unit Symbols; Body Links; resolve body symbols: with: host: at: ; };
+import Compiler / Module Syntax { Module Directive Site; };
+import Compiler / Name Resolution { Global Name; };
+import Compiler / Expression Parser { Parser Selector; };
+import Compiler / Parsed Bodies { Parser Host Names; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Public Signature { read public signature: ; };
+import Compiler / Signature Application { Signature Implementation; Signature Parameter; apply public signature: to: as public: ; };
+import Compiler / Type Visibility { require public type: in: at: ; view compiler type: in: ; opaque root identity: ; };
+import Compiler / Type { Compiler Type; };
+import Data / Outcome { Option; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Services / Text { join text: with: ; };
+import Services / Lists { concat: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+body export issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+unsupported body export catalog: at (Compiler Token) -> Parser Diagnostic =
+  {code: "unsupported_body_export_catalog", message: "Local body export catalog requires a concrete interface without public type declarations", locations: [
+    {line: at ~ line, column: at ~ column, endLine: at ~ endLine, endColumn: at ~ endColumn}
+  ]};
+
+has body export name: definition (Unit Definition), name: name (Text) -> Boolean =
+  match: (definition ~ header) {
+    none: {| false},
+    some: {header | (header ~ name) == name}
+  };
+
+reference names a type: reference (Section Reference), in: env (Type Read Environment) -> Boolean =
+  (any: (env ~ types), satisfies: {entry (Type Name Entry) | (entry ~ name) == (reference ~ name)}) OR
+  (any: (env ~ aliases), satisfies: {entry (Type Alias Entry) | (entry ~ name) == (reference ~ name)});
+
+# Preserve the standalone reader's limited contract. Only the integrated
+# collector can distinguish an imported, public, and private declared type.
+concrete reference issue: reference (Section Reference), unit: unit (Compilation Unit Read), scope: scope (Concrete Body Export Scope) -> Option (Parser Diagnostic) =
+  () >> {|
+    name = reference ~ name;
+    origin = reference ~ origin;
+    if (any: (unit ~ context ~ aliases), satisfies: {entry (Type Alias Entry) | (entry ~ name) == name})
+    then (Some: (body export issue: (join text: ["Type alias must be declared in interface, not exported by reference: ", name], with: ""), at: origin))
+    else (if (any: (unit ~ context ~ types), satisfies: {entry (Type Name Entry) | (entry ~ name) == name})
+      then (() >> {|
+        prefix = if (any: (unit ~ definitions), satisfies: {definition (Unit Definition) | has body export name: definition, name: name})
+          then "Ambiguous value or type export "
+          else (if (any: (scope ~ importedTypes), satisfies: {item | item == name})
+            then "Cannot re-export imported type "
+            else (if (any: (scope ~ publicTypes), satisfies: {item | item == name})
+              then "Duplicate interface export "
+              else "Missing opaque type declaration "));
+        Some: (body export issue: (join text: [prefix, name], with: ""), at: origin)
+      })
+      else None)
+  };
+
+reference export issue: reference (Section Reference), unit: unit (Compilation Unit Read), scope: scope (Option (Concrete Body Export Scope)) -> Option (Parser Diagnostic) =
+  match: scope {
+    none: {| if (reference names a type: reference, in: (unit ~ context))
+      then (Some: (unsupported body export catalog: (reference ~ origin))) else None},
+    some: {concrete | concrete reference issue: reference, unit: unit, scope: concrete}
+  };
+
+append local body export: reference (Section Reference), path: path (Text), unit: unit (Compilation Unit Read), to: entries ([Body Export]), scope: scope (Option (Concrete Body Export Scope)) -> Result ([Body Export], Parser Diagnostic) =
+  () >> {|
+    name = reference ~ name;
+    origin = reference ~ origin;
+    match: (reference export issue: reference, unit: unit, scope: scope) {
+      some: {issue | Err: issue},
+      none: {| if (any: entries, satisfies: {entry (Body Export) | (entry ~ name) == name})
+      then (Err: (body export issue: (join text: ["Duplicate interface export ", name], with: ""), at: origin))
+      else (() >> {|
+        found = select: (unit ~ definitions), with: {definition (Unit Definition) | has body export name: definition, name: name};
+        if ((length of: found) == 0)
+        then (Err: (body export issue: (join text: ["Unknown interface export ", name], with: ""), at: origin))
+        else (if ((length of: found) != 1)
+          then (Err: (body export issue: (join text: ["Ambiguous local body export ", name], with: ""), at: origin))
+          else (Ok: (append: {path: path, name: name, canonical: (type declaration identity: name, in: {modulePath: (Some: path), overrides: []})}, to: entries)))
+      })}
+    }
+  };
+
+# References are checked first, then all explicit signatures are parsed,
+# then applied in signature order, as in the bootstrap module collector.
+read export signatures: sections (Module Sections Read), in: env (Type Read Environment) -> Result ([Public Signature Read], Parser Diagnostic) =
+  fold: (sections ~ signatures), with: {acc (Result ([Public Signature Read], Parser Diagnostic)), tokens ([Compiler Token]) |
+    match: acc {
+      err: {issue | Err: issue},
+      ok: {signatures | match: (read public signature: (update: env, with: {tokens: tokens})) {
+        err: {issue | Err: issue},
+        ok: {signature | Ok: (append: signature, to: signatures)}
+      }}
+    }
+  }, from: (Ok: []);
+
+apply export signature: signature (Public Signature Read), to: state (Local Body Exports), path: path (Text) -> Result (Local Body Exports, Parser Diagnostic) =
+  () >> {|
+    unit = state ~ unit;
+    name = signature ~ name;
+    origin = signature ~ origin;
+    if (reference names a type: {name: name, origin: origin}, in: (unit ~ context))
+    then (Err: (body export issue: (join text: ["Ambiguous value or type export ", name], with: ""), at: origin))
+    else (match: (append local body export: {name: name, origin: origin}, path: path, unit: unit, to: (state ~ exports), scope: None) {
+      err: {issue | Err: issue},
+      ok: {entries | (() >> {|
+        # The export lookup above guarantees exactly one named definition.
+        found = select: (unit ~ definitions), with: {definition (Unit Definition) | has body export name: definition, name: name};
+        initial (Result (Local Body Exports, Parser Diagnostic)) = Err: (body export issue: "Missing signature implementation header", at: origin);
+        fold: found, with: {acc (Result (Local Body Exports, Parser Diagnostic)), definition (Unit Definition) |
+          match: (definition ~ header) {
+            none: {| acc},
+            some: {header | match: (apply public signature: signature, to: header, as public: true) {
+              err: {issue | Err: issue},
+              ok: {applied | (() >> {|
+                definitions = collect: (unit ~ definitions), with: {item (Unit Definition) |
+                  if (has body export name: item, name: name)
+                  then (update: item, with: {header: (Some: applied)}) else item};
+                Ok: {unit: (update: unit, with: {definitions: definitions}), exports: entries}
+              })}
+            }}
+          }
+        }, from: initial
+      })}
+    })
+  };
+
+apply body export signatures: signatures ([Public Signature Read]), to: state (Local Body Exports), path: path (Text) -> Result (Local Body Exports, Parser Diagnostic) =
+  fold: signatures, with: {acc (Result (Local Body Exports, Parser Diagnostic)), signature (Public Signature Read) |
+    match: acc {err: {issue | Err: issue}, ok: {current | apply export signature: signature, to: current, path: path}}
+  }, from: (Ok: state);
+
+collect concrete body exports: sections (Module Sections Read), path: path (Text), unit: unit (Compilation Unit Read), public environment: env (Type Read Environment) -> Result (Local Body Exports, Parser Diagnostic) =
+  if ((sections ~ isAbstract) OR
+      (any: (sections ~ typeTokens), satisfies: {token (Compiler Token) | (token ~ kind) != "End"}))
+  then (Err: (unsupported body export catalog: (unit ~ context ~ fallback)))
+  else (finish body export sections: sections, path: path, unit: unit, public environment: env, scope: None);
+
+# Both readers share reference lookup, signature parsing and application.
+finish body export sections: sections (Module Sections Read), path: path (Text), unit: unit (Compilation Unit Read), public environment: env (Type Read Environment), scope: scope (Option (Concrete Body Export Scope)) -> Result (Local Body Exports, Parser Diagnostic) =
+  match: (collect scoped body references: (sections ~ references), path: path, unit: unit, scope: scope) {
+    err: {issue | Err: issue},
+    ok: {entries | match: (read export signatures: sections, in: env) {
+      err: {issue | Err: issue},
+      ok: {signatures | apply body export signatures: signatures, to: {unit: unit, exports: entries}, path: path}
+    }}
+  };
+
+elaborate concrete body exports: sections (Module Sections Read), path: path (Text), unit: unit (Compilation Unit Read), public environment: env (Type Read Environment), scope: scope (Concrete Body Export Scope) -> Result (Local Body Exports, Parser Diagnostic) =
+  finish body export sections: sections, path: path, unit: unit, public environment: env, scope: (Some: scope);
+
+elaborate local body exports: unit (Compilation Unit Read), from: syntax (Module Syntax Read), public environment: env (Type Read Environment) -> Result (Local Body Exports, Parser Diagnostic) =
+  match: (syntax ~ form) {
+    explicitInterface: {declaration | collect concrete body exports: (declaration ~ sections), path: (declaration ~ path), unit: unit, public environment: env},
+    flatSource: {| Err: (unsupported body export catalog: (unit ~ context ~ fallback))},
+    namedSource: {path | Err: (unsupported body export catalog: (unit ~ context ~ fallback))},
+    inheritedInterface: {declaration | Err: (unsupported body export catalog: (unit ~ context ~ fallback))}
+  };
+
+collect local body exports: unit (Compilation Unit Read), from: syntax (Module Syntax Read) -> Result ([Body Export], Parser Diagnostic) =
+  match: (elaborate local body exports: unit, from: syntax, public environment: {tokens: [], fallback: unit ~ context ~ fallback, types: [], aliases: []}) {
+    err: {issue | Err: issue},
+    ok: {state | Ok: (state ~ exports)}
+  };
+
+# Reuse the same symbol resolution for the complete local scope and its
+# public forwarding projection. The latter is intentionally independent
+# of private imports and of the module's own declarations.
+is body forwarding: site (Module Directive Site) -> Boolean =
+  match: (site ~ directive) {
+    logicalExport: {directive | true},
+    logicalImport: {directive | false},
+    legacyImport: {path | false}
+  };
+
+catalog host (Parser Host Names) = {values: [], callables: [], selectors: []};
+
+forwarded body entries: symbols (Unit Symbols), path: path (Text), into: entries ([Body Export]) -> [Body Export] =
+  () >> {|
+    values = fold: (symbols ~ globals), with: {acc ([Body Export]), item (Global Name) |
+      append: {path: path, name: item ~ name, canonical: item ~ canonical}, to: acc
+    }, from: entries;
+    fold: (symbols ~ selectors), with: {acc ([Body Export]), item (Parser Selector) |
+      append: {path: path, name: item ~ candidate ~ selector, canonical: item ~ target ~ canonical}, to: acc
+    }, from: values
+  };
+
+link export contribution: state (Local Body Exports), from: syntax (Module Syntax Read), path: path (Text), dependencies: dependencies ([Body Export]) -> Result (Local Body Exports, Parser Diagnostic) =
+  () >> {|
+    unit = state ~ unit;
+    origin = unit ~ context ~ fallback;
+    all directives = concat: (syntax ~ publicDirectives), with: (syntax ~ privateDirectives);
+    links (Body Links) = {modulePath: (Some: path), directives: all directives, exports: dependencies};
+    # Validate against ALL local definitions (including private ones) and
+    # imports before publishing any forwarding aliases.
+    match: (resolve body symbols: (unit ~ definitions), with: links, host: catalog host, at: origin) {
+      err: {issue | Err: issue},
+      ok: {symbols | (() >> {|
+        forwarding = select: (syntax ~ publicDirectives), with: {site (Module Directive Site) | is body forwarding: site};
+        public links = update: links, with: {directives: forwarding};
+        match: (resolve body symbols: [], with: public links, host: catalog host, at: origin) {
+          err: {issue | Err: issue},
+          ok: {forwarded | Ok: (update: state, with: {exports: (forwarded body entries: forwarded, path: path, into: (state ~ exports))})}
+        }
+      })}
+    }
+  };
+
+elaborate linked body exports: unit (Compilation Unit Read), from: syntax (Module Syntax Read), public environment: env (Type Read Environment), dependencies: dependencies ([Body Export]) -> Result (Local Body Exports, Parser Diagnostic) =
+  match: (elaborate local body exports: unit, from: syntax, public environment: env) {
+    err: {issue | Err: issue},
+    ok: {state | match: (syntax ~ form) {
+      explicitInterface: {declaration | link export contribution: state, from: syntax, path: (declaration ~ path), dependencies: dependencies},
+      flatSource: {| Err: (unsupported body export catalog: (unit ~ context ~ fallback))},
+      namedSource: {path | Err: (unsupported body export catalog: (unit ~ context ~ fallback))},
+      inheritedInterface: {declaration | Err: (unsupported body export catalog: (unit ~ context ~ fallback))}
+    }}
+  };
+
+# Reference exports can carry implementation annotations even when no
+# separate signature was written in the interface. Check those as well.
+check exported annotation: annotation (Option (Compiler Type)), visibility: visibility (Public Type Context), at: origin (Compiler Token) -> Result (Boolean, Parser Diagnostic) =
+  match: annotation {
+    none: {| Ok: true},
+    some: {type | require public type: type, in: visibility, at: origin}
+  };
+
+check exported constructor: definition (Unit Definition), header: header (Signature Implementation), visibility: visibility (Public Type Context) -> Result (Boolean, Parser Diagnostic) =
+  match: (definition ~ body) {
+    unitTokens: {tokens | Ok: true}, unitExtern: {node | Ok: true},
+    unitSynthesized: {node | match: (header ~ result) {
+      none: {| Ok: true},
+      some: {type | match: (opaque root identity: (view compiler type: type, in: {observer: None, opaque: visibility ~ opaque})) {
+        none: {| Ok: true},
+        some: {name | Err: (body export issue: (join text: ["Cannot export constructor of opaque type ", name], with: ""), at: (definition ~ origin))}
+      }}
+    }}
+  };
+
+check exported header: definition (Unit Definition), header: header (Signature Implementation), visibility: visibility (Public Type Context) -> Result (Boolean, Parser Diagnostic) =
+  match: (check exported constructor: definition, header: header, visibility: visibility) {
+    err: {issue | Err: issue},
+    ok: {valid | match: (fold: (header ~ parameters), with: {acc (Result (Boolean, Parser Diagnostic)), parameter (Signature Parameter) |
+      match: acc {err: {issue | acc}, ok: {checked | check exported annotation: (parameter ~ annotation), visibility: visibility, at: (parameter ~ origin)}}
+    }, from: (Ok: true)) {
+      err: {issue | Err: issue},
+      ok: {checked | check exported annotation: (header ~ result), visibility: visibility, at: (header ~ origin)}
+    }}
+  };
+
+validate local body exports: state (Local Body Exports), visibility: visibility (Public Type Context) -> Result (Local Body Exports, Parser Diagnostic) =
+  () >> {|
+    checked = fold: (state ~ unit ~ definitions), with: {acc (Result (Boolean, Parser Diagnostic)), definition (Unit Definition) |
+      match: acc {
+        err: {issue | acc},
+        ok: {valid | match: (definition ~ header) {
+          none: {| acc},
+          some: {header | if (any: (state ~ exports), satisfies: {entry (Body Export) | (entry ~ name) == (header ~ name)})
+            then (check exported header: definition, header: header, visibility: visibility)
+            else acc}
+        }}
+      }
+    }, from: (Ok: true);
+    match: checked {err: {issue | Err: issue}, ok: {valid | Ok: state}}
+  };
+
+# Public type declarations supply these definitions exactly once.
+constructor references: unit (Compilation Unit Read), into: references ([Section Reference]) -> [Section Reference] =
+  fold: (unit ~ definitions), with: {acc ([Section Reference]), definition (Unit Definition) |
+    match: (definition ~ header) {none: {| acc}, some: {header | append: {name: header ~ name, origin: definition ~ origin}, to: acc}}
+  }, from: references;
+
+collect scoped body references: references ([Section Reference]), path: path (Text), unit: unit (Compilation Unit Read), scope: scope (Option (Concrete Body Export Scope)) -> Result ([Body Export], Parser Diagnostic) =
+  fold: references, with: {acc (Result ([Body Export], Parser Diagnostic)), reference (Section Reference) |
+    match: acc {
+      err: {issue | Err: issue},
+      ok: {entries | append local body export: reference, path: path, unit: unit, to: entries, scope: scope}
+    }
+  }, from: (Ok: []);
+
+collect body export references: references ([Section Reference]), path: path (Text), unit: unit (Compilation Unit Read) -> Result ([Body Export], Parser Diagnostic) =
+  collect scoped body references: references, path: path, unit: unit, scope: None;

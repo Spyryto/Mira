@@ -1,0 +1,181 @@
+module Compiler / Expression Precedence;
+
+interface
+# An operand reader supplies the tighter field/application level.
+# All offsets refer to the same token slice; next is exclusive.
+# Sites are in construction order, with paths relative to expression.
+Expression Operator Site := {anchor: Compiler Token, first: Integer, next: Integer, path: [Integer]};
+Expression Source Site := {role: Text, anchor: Compiler Token, first: Integer, next: Integer, labels: [Compiler Token], binding: Option (Lexical Declaration), path: [Integer]};
+Expression Read := {expression: Compiler Expression, next: Integer, operators: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
+Expression Operand Reader := (Integer) -> Result (Expression Read, Parser Diagnostic);
+read expression precedence: from: with: ;
+# Shared composition operations for adjacent precedence levels.
+checked operand: in: with: ;
+operator result: first: next: anchor: sites: provenance: sum maps: ;
+append sum maps: to: ;
+append provenance: to: ;
+combine operator sites: right: ;
+place expression sites: at: ;
+place source sites: at: ;
+place operator sites: at: ;
+first child slot;
+second child slot;
+third child slot;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+import Compiler / Name Resolution { Lexical Declaration; };
+import Compiler / Type { Compiler Sum Map; };
+
+implementation
+import Compiler / Expression { AstBinary: ; AstApply: ; AstApplyNullary: ; AstConditional: ; AstBoolean: ; };
+import Compiler / Expression Operators { expression token facts: ; validate pipeline target: arity: at: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+# Child indices are Integer, rather than unconstrained Number literals.
+first child slot (Integer) = 0;
+second child slot (Integer) = 1;
+third child slot (Integer) = 2;
+
+precedence invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Expression precedence requires an advancing operand reader", locations: []};
+
+checked operand: start (Integer), in: env (Type Read Environment), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (start >> reader) {
+    err: {issue | Err: issue},
+    ok: {item | if (((item ~ next) <= start) OR ((item ~ next) > (length of: (env ~ tokens))))
+      then (Err: precedence invalid) else (Ok: item)}
+  };
+
+operator result: expression (Compiler Expression), first: first (Integer), next: next (Integer), anchor: anchor (Compiler Token), sites: sites ([Expression Operator Site]), provenance: provenance ([Expression Source Site]), sum maps: maps ([Compiler Sum Map]) -> Expression Read =
+  {expression: expression, next: next, operators: (append: {anchor: anchor, first: first, next: next, path: []}, to: sites), provenance: provenance, sumMaps: maps};
+
+append provenance: items ([Expression Source Site]), to: initial ([Expression Source Site]) -> [Expression Source Site] =
+  fold: items, with: {acc ([Expression Source Site]), site (Expression Source Site) | append: site, to: acc}, from: initial;
+
+# Entries already carry context-local keys; preserve construction order.
+# Do not silently deduplicate conflicting declarations.
+append sum maps: items ([Compiler Sum Map]), to: initial ([Compiler Sum Map]) -> [Compiler Sum Map] =
+  fold: items, with: {acc ([Compiler Sum Map]), item (Compiler Sum Map) | append: item, to: acc}, from: initial;
+
+# Child indices follow Compiler / Expression.expression children.
+# Prefixing a path changes only metadata, never the canonical AST.
+place operator sites: sites ([Expression Operator Site]), at: slot (Integer) -> [Expression Operator Site] =
+  collect: sites, with: {site (Expression Operator Site) |
+    update: site, with: {path: (fold: (site ~ path), with: {acc ([Integer]), index (Integer) | append: index, to: acc}, from: [slot])}};
+
+place source sites: sites ([Expression Source Site]), at: slot (Integer) -> [Expression Source Site] =
+  collect: sites, with: {site (Expression Source Site) |
+    update: site, with: {path: (fold: (site ~ path), with: {acc ([Integer]), index (Integer) | append: index, to: acc}, from: [slot])}};
+
+place expression sites: item (Expression Read), at: slot (Integer) -> Expression Read =
+  update: item, with: {operators: (place operator sites: (item ~ operators), at: slot), provenance: (place source sites: (item ~ provenance), at: slot)};
+
+combine operator sites: left (Expression Read), right: right (Expression Read) -> [Expression Operator Site] =
+  fold: (right ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (left ~ operators);
+
+combine binary expression: left (Expression Read), right: right (Expression Read), operator: operator (Compiler Token), first: first (Integer) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    one (Integer) = 1;
+    pipeline = (operator ~ value) == ">>";
+    left sites = place expression sites: left, at: (if (pipeline) then one else zero);
+    right sites = place expression sites: right, at: (if (pipeline) then zero else one);
+    sites = combine operator sites: left sites, right: right sites;
+    provenance = append provenance: (right sites ~ provenance), to: (left sites ~ provenance);
+    maps = append sum maps: (right ~ sumMaps), to: (left ~ sumMaps);
+    if ((operator ~ value) == ">>")
+    then (() >> {|
+      match: (validate pipeline target: (right ~ expression), arity: one, at: operator) {
+        some: {issue | Err: issue},
+        none: {| Ok: (operator result: (AstApply: {callee: right ~ expression, argument: left ~ expression}), first: first, next: (right ~ next), anchor: operator, sites: sites, provenance: provenance, sum maps: maps)}
+      }
+    })
+    else (Ok: (operator result: (AstBinary: {symbol: operator ~ value, left: left ~ expression, right: right ~ expression}), first: first, next: (right ~ next), anchor: operator, sites: sites, provenance: provenance, sum maps: maps))
+  };
+
+# All arithmetic, comparison and unary pipeline operators share one
+# left-associative level. AND and OR reuse the same loop independently.
+operator at level: token (Compiler Token), level: level (Text) -> Boolean =
+  if (level == "binary")
+  then ((expression token facts: token) ~ binary)
+  else (((token ~ kind) == "Symbol") AND ((token ~ value) == level));
+
+continue precedence: left (Expression Read), first: first (Integer), level: level (Text), in: env (Type Read Environment), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (type token at: (left ~ next), in: env) {
+    none: {| Ok: left},
+    some: {operator | if (operator at level: operator, level: level)
+      then (match: (checked operand: (type index: (left ~ next)), in: env, with: reader) {
+        err: {issue | Err: issue},
+        ok: {right | match: (combine binary expression: left, right: right, operator: operator, first: first) {
+          err: {issue | Err: issue},
+          ok: {combined | continue precedence: combined, first: first, level: level, in: env, with: reader}
+        }}
+      })
+      else (Ok: left)}
+  };
+
+read nullary pipeline: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    pipe index = type index: (type index: start);
+    if ((type symbol at: pipe index, value: ">>", in: env) == false)
+    then (Err: (type expression issue: "Expected expression: Empty () is only allowed before >>", at: start, in: env))
+    else (match: (type token at: pipe index, in: env) {
+      none: {| Err: precedence invalid},
+      some: {operator | match: (checked operand: (type index: pipe index), in: env, with: reader) {
+        err: {issue | Err: issue},
+        ok: {callee | (() >> {|
+          zero (Integer) = 0;
+          match: (validate pipeline target: (callee ~ expression), arity: zero, at: operator) {
+            some: {issue | Err: issue},
+            none: {| Ok: (operator result: (AstApplyNullary: (callee ~ expression)), first: start, next: (callee ~ next), anchor: operator, sites: (place operator sites: (callee ~ operators), at: first child slot), provenance: (place source sites: (callee ~ provenance), at: first child slot), sum maps: (callee ~ sumMaps))}
+          }
+        })}
+      }}
+    })
+  };
+
+read binary precedence: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    initial = if ((type symbol at: start, value: "(", in: env) AND (type symbol at: (type index: start), value: ")", in: env))
+      then (read nullary pipeline: env, from: start, with: reader)
+      else (checked operand: start, in: env, with: reader);
+    match: initial {
+      err: {issue | Err: issue},
+      ok: {left | continue precedence: left, first: start, level: "binary", in: env, with: reader}
+    }
+  };
+
+read negation precedence: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  if (type symbol at: start, value: "NOT", in: env)
+  then (match: (type token at: start, in: env) {
+    none: {| Err: precedence invalid},
+    some: {operator | match: (read negation precedence: env, from: (type index: start), with: reader) {
+      err: {issue | Err: issue},
+      ok: {inner | Ok: (operator result: (AstConditional: {condition: inner ~ expression, whenTrue: (AstBoolean: false), whenFalse: (AstBoolean: true)}),
+        first: start, next: (inner ~ next), anchor: operator, sites: (place operator sites: (inner ~ operators), at: first child slot), provenance: (place source sites: (inner ~ provenance), at: first child slot), sum maps: (inner ~ sumMaps))}
+    }}
+  })
+  else (read binary precedence: env, from: start, with: reader);
+
+read conjunction precedence: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    lower (Expression Operand Reader) = {index (Integer) | read negation precedence: env, from: index, with: reader};
+    match: (start >> lower) {
+      err: {issue | Err: issue},
+      ok: {left | continue precedence: left, first: start, level: "AND", in: env, with: lower}
+    }
+  };
+
+read expression precedence: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  if ((start < 0) OR (start >= (length of: (env ~ tokens))))
+  then (Err: precedence invalid)
+  else (() >> {|
+    lower (Expression Operand Reader) = {index (Integer) | read conjunction precedence: env, from: index, with: reader};
+    match: (start >> lower) {
+      err: {issue | Err: issue},
+      ok: {left | continue precedence: left, first: start, level: "OR", in: env, with: lower}
+    }
+  });

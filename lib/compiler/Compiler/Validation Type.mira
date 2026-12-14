@@ -1,0 +1,60 @@
+module Compiler / Validation Type;
+
+interface
+# A validation annotation has the bootstrap's type environment, but no
+# grammar resolver. Previously declared grammar types remain accessible.
+# The span is supplied by Validation Prefix on the original token slice.
+read validation required: in: ;
+import Compiler / Validation Prefix { Validation Type Span; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type Expression { type index: ; type expression issue: at: in: ; };
+import Compiler / Type Annotation { read type annotation: with: ; };
+import Compiler / Numeric Interval { numeric interval of: ; list cardinality of: ; };
+import Compiler / Text Choices { text choices of: ; grammar representation: ; };
+import Data / Outcome { Ok: ; Err: ; None; };
+
+Validation Slice := {position: Integer, tokens: [Compiler Token]};
+
+validation type slice: span (Validation Type Span), in: env (Type Read Environment) -> [Compiler Token] =
+  () >> {|
+    zero (Integer) = 0;
+    state = fold: (env ~ tokens), with: {acc (Validation Slice), token (Compiler Token) |
+      position = acc ~ position;
+      next = type index: position;
+      if ((position >= (span ~ start)) AND (position < (span ~ limit)))
+      then {position: next, tokens: (append: token, to: (acc ~ tokens))}
+      else (update: acc, with: {position: next})
+    }, from: {position: zero, tokens: []};
+    state ~ tokens
+  };
+
+validatable type: required (Compiler Type) -> Boolean =
+  match: (numeric interval of: required) {
+    some: {range | true},
+    none: {| match: (text choices of: required) {
+      some: {choices | true},
+      none: {| if (grammar representation: required) then true
+        else (match: (list cardinality of: required) {some: {length | true}, none: {| false}})}
+    }}
+  };
+
+invalid validation span (Parser Diagnostic) = {code: "invalid_token_stream", message: "Validation type requires a valid token span", locations: []};
+
+read validation required: span (Validation Type Span), in: env (Type Read Environment) -> Result (Compiler Type, Parser Diagnostic) =
+  if (((span ~ start) < 0) OR ((span ~ limit) < (span ~ start)) OR ((span ~ limit) > (length of: (env ~ tokens))))
+  then (Err: invalid validation span)
+  else (() >> {|
+    context (Type Read Environment) = {tokens: (validation type slice: span, in: env), fallback: span ~ anchor, types: env ~ types, aliases: env ~ aliases};
+    match: (read type annotation: context, with: {allowProjection: true, resolver: None}) {
+      err: {issue | Err: issue},
+      ok: {required | if (validatable type: required)
+        then (Ok: required)
+        else (Err: (type expression issue: "Validation currently requires a numeric type or text or list cardinality refinement", at: (length of: (context ~ tokens)), in: context))}
+    }
+  });

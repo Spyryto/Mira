@@ -193,7 +193,12 @@ try{
   console.log(name+' completion observed after typing four characters: '+(performance.now()-completionStart).toFixed(1)+' ms');
   if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-completion.png')});
   await editor.press('Enter');await page.waitForFunction(()=>document.querySelector('.cm-content').textContent.includes('collect: items'));
-  await page.waitForFunction(()=>window.getSelection()?.toString()==='items');
+  try {
+    await page.waitForFunction(()=>window.getSelection()?.toString()==='items');
+  } catch(error) {
+    console.error(name+' completion selection failure '+JSON.stringify(await page.evaluate(()=>({selection:window.getSelection()?.toString(),focus:document.activeElement?.className,lines:Array.from(document.querySelectorAll('.cm-content > .cm-line'),line=>line.textContent),activeOption:document.querySelector('.cm-tooltip-autocomplete [aria-selected="true"]')?.textContent}))));
+    throw error;
+  }
   await editor.press('Tab');
   await page.waitForFunction(()=>window.getSelection()?.toString()==='item');
   await editor.press('Shift+Tab');

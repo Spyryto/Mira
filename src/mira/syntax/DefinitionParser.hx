@@ -256,8 +256,8 @@ class DefinitionParser {
         final header = tokens.slice(0,equals+1);
         header.push(new Token(Text,"",tokens[0].line,tokens[0].column,tokens[0].file));
         final d = parseOne(header,names,aliases);
-        if (!d.isFunction() || d.resultAnnotation == null || Lambda.exists(d.parameterAnnotations,a -> a == null) || d.typeParameters.length != 0)
-            throw new MiraError("Extern requires a fully annotated non-generic selector",tokens[0]);
+        if (!d.isFunction() || d.resultAnnotation == null || Lambda.exists(d.parameterAnnotations,a -> a == null))
+            throw new MiraError("Extern requires a fully annotated selector",tokens[0]);
         final seen = new Map<String,Bool>();
         for (parameter in d.parameters) {
             if (!~/^[A-Za-z_][A-Za-z_0-9]*$/.match(parameter) || mira.resolve.Mangle.name(parameter) != parameter || seen.exists(parameter) || parameter == "__miraHost")

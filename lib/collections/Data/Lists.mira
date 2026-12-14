@@ -3,6 +3,14 @@ interface
 empty list (T): :: ([T]) -> Boolean;
 find first (T): satisfying: :: ([T], (T) -> Boolean) -> Option (T);
 count matching (T): satisfying: :: ([T], (T) -> Boolean) -> Number;
+# Stable shallow concatenation, and flatten exactly one list level.
+# Portable reference implementations; no extern permission required.
+concat (T): with: :: ([T], [T]) -> [T];
+flatten (T): :: ([[T]]) -> [T];
+# Stable lexicographic order over an explicit alphabet of nonempty Text
+# symbols. Keys are sequences, not locale-dependent text comparisons.
+# None for duplicate/empty alphabet symbols or a key outside the alphabet.
+order by symbols (T): key: alphabet: :: ([T], (T) -> [Text], [Text]) -> Option ([T]);
 import Data / Outcome { Option; };
 implementation
 import Data / Outcome { Some: ; None; };
@@ -25,3 +33,71 @@ count matching: items, satisfying: predicate =
   fold: items, with: {total, item |
     if (item >> predicate) then total + 1 else total
   }, from: 0;
+
+# Portable semantic reference. Native generic extern is not supported
+# by the bootstrap yet; do not erase T or introduce an unchecked cast.
+concat (T): left ([T]), with: right ([T]) -> [T] =
+  fold: right, with: {acc, item | append: item, to: acc}, from: left;
+
+flatten (T): chunks ([[T]]) -> [T] =
+  fold: chunks, with: {acc, items | concat: acc, with: items}, from: [];
+
+# Index buckets once per depth instead of scanning the full input for each
+# symbol. The native index preserves insertion order within each bucket.
+# Empty Text is a sentinel for end-of-key and precedes every alphabet symbol.
+Symbol Key (T) := {item: T, symbols: [Text]};
+# Position is an internal counter used only in equality comparisons.
+# Starting at zero and adding one preserves integral positions without
+# requiring the bootstrap to prove an unbounded Integer refinement.
+Symbol Cursor := {offset: Number, symbol: Text};
+
+advance symbol offset: offset (Number) -> Number = offset + 1;
+
+symbol at offset: offset (Number), in: symbols ([Text]) -> Text =
+  () >> {|
+    zero (Number) = 0;
+    seed (Symbol Cursor) = {offset: zero, symbol: ""};
+    found = fold: symbols, with: {acc (Symbol Cursor), symbol (Text) |
+      {offset: (advance symbol offset: (acc ~ offset)), symbol: (if ((acc ~ offset) == offset) then symbol else (acc ~ symbol))}
+    }, from: seed;
+    found ~ symbol
+  };
+
+valid symbol key (T): entry (Symbol Key (T)), membership: membership ((Text) -> [Text]) -> Boolean =
+  all: (entry ~ symbols), satisfy: {symbol | (length of: (symbol >> membership)) == 1};
+
+symbol key (T): item (T), using: project ((T) -> [Text]) -> Symbol Key (T) =
+  {item: item, symbols: (item >> project)};
+
+symbol key item (T): entry (Symbol Key (T)) -> T = entry ~ item;
+
+# Keeping the helper's generic types explicit avoids declaring a local
+# type parameter inside a block, which the bootstrap does not support.
+append symbol bucket (T): items ([Symbol Key (T)]), to: acc ([Symbol Key (T)]) -> [Symbol Key (T)] =
+  fold: items, with: {ordered, item | append: item, to: ordered}, from: acc;
+
+order symbol buckets (T): items ([Symbol Key (T)]), alphabet: alphabet ([Text]), depth: depth (Number) -> [Symbol Key (T)] =
+  if ((length of: items) <= 1)
+  then items
+  else (() >> {|
+    buckets = index: items, by: {entry | symbol at offset: depth, in: (entry ~ symbols)};
+    finished = "" >> buckets;
+    fold: alphabet, with: {acc, symbol | () >> {|
+      bucket = symbol >> buckets;
+      if ((length of: bucket) == 0)
+      then acc
+      else (append symbol bucket: (order symbol buckets: bucket, alphabet: alphabet, depth: (advance symbol offset: depth)), to: acc)
+    }}, from: finished
+  });
+
+order by symbols (T): items ([T]), key: project ((T) -> [Text]), alphabet: alphabet ([Text]) -> Option ([T]) =
+  () >> {|
+    membership = index: alphabet, by: {symbol | symbol};
+    valid alphabet = all: alphabet, satisfy: {symbol | (symbol != "") AND ((length of: (symbol >> membership)) == 1)};
+    keyed = collect: items, with: {item | symbol key: item, using: project};
+    valid keys = all: keyed, satisfy: {entry | valid symbol key: entry, membership: membership};
+    zero (Number) = 0;
+    if (valid alphabet AND valid keys)
+    then (Some: (collect: (order symbol buckets: keyed, alphabet: alphabet, depth: zero), with: {entry | symbol key item: entry}))
+    else None
+  };

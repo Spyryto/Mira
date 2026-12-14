@@ -1,0 +1,117 @@
+module Compiler / Primary Expression;
+
+interface
+# Atomic primary expressions only. Deferred cases do not consume tokens.
+# The caller owns recursive grouping, aggregate syntax and name resolution.
+# An atom retains the original anchor and the consumed half-open token range.
+# ranged corresponds to the bootstrap's atRange rather than at.
+Primary Atom Read := {expression: Compiler Expression, next: Integer, anchor: Compiler Token, ranged: Boolean, lexicalReference: Boolean};
+Primary Read ::
+  PrimaryAtom (Primary Atom Read) |
+  PrimaryGroup | PrimarySequence | PrimaryBrace | PrimaryWord;
+Primary Options := {start: Integer, localPlaceholder: Boolean, allowPlaceholder: Boolean};
+Literal Key Read := {key: Text, next: Integer};
+read primary expression: with: ;
+read literal key: from: diagnostic: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Expression { AstNumeric: ; AstText: ; AstBoolean: ; AstFieldAccessor: ; AstName: ; AstPlaceholder; };
+import Compiler / Expression Operators { expression token facts: ; read operator value: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+primary invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Primary expression requires a valid start index", locations: []};
+
+primary atom: expression (Compiler Expression), next: next (Integer), anchor: anchor (Compiler Token), ranged: ranged (Boolean), reference: reference (Boolean) -> Result (Primary Read, Parser Diagnostic) =
+  Ok: (PrimaryAtom: {expression: expression, next: next, anchor: anchor, ranged: ranged, lexicalReference: reference});
+
+primary group: env (Type Read Environment), start: start (Integer) -> Result (Primary Read, Parser Diagnostic) =
+  () >> {|
+    next = type index: start;
+    closing = type index: next;
+    if (type symbol at: next, value: ")", in: env)
+    then (Err: (type expression issue: "Expected expression: Empty () is only allowed before >>", at: start, in: env))
+    else (match: (type token at: next, in: env) {
+      none: {| Ok: PrimaryGroup},
+      some: {token | if (((expression token facts: token) ~ value) AND (type symbol at: closing, value: ")", in: env))
+        then (match: (read operator value: token) {
+          err: {issue | Err: issue},
+          ok: {expression | primary atom: expression, next: (type index: closing), anchor: token, ranged: false, reference: false}
+        })
+        else (Ok: PrimaryGroup)}
+    })
+  };
+
+primary word: token (Compiler Token), env: env (Type Read Environment), options: options (Primary Options) -> Result (Primary Read, Parser Diagnostic) =
+  () >> {|
+    value = token ~ value;
+    next = type index: (options ~ start);
+    if ((value == "true") OR (value == "false"))
+    then (primary atom: (AstBoolean: (value == "true")), next: next, anchor: token, ranged: false, reference: false)
+    else (if (value == "_")
+      then (if (options ~ localPlaceholder)
+        then (primary atom: (AstName: "_"), next: next, anchor: token, ranged: false, reference: true)
+        else (if (options ~ allowPlaceholder)
+          then (primary atom: AstPlaceholder, next: next, anchor: token, ranged: false, reference: false)
+          else (Err: (type expression issue: "Placeholder '_' must be a complete keyword-selector argument", at: (options ~ start), in: env))))
+      else (if (value == "field")
+        then (match: (type token at: next, in: env) {
+          none: {| Ok: PrimaryWord},
+          some: {key | if ((key ~ kind) == "Text")
+            then (primary atom: (AstFieldAccessor: (key ~ value)), next: (type index: next), anchor: token, ranged: true, reference: false)
+            else (Ok: PrimaryWord)}
+        })
+        else (Ok: PrimaryWord)))
+  };
+
+read primary expression: env (Type Read Environment), with: options (Primary Options) -> Result (Primary Read, Parser Diagnostic) =
+  () >> {|
+    start = options ~ start;
+    next = type index: start;
+    if ((start < 0) OR (start >= (length of: (env ~ tokens))))
+    then (Err: primary invalid)
+    else (match: (type token at: start, in: env) {
+      none: {| Err: primary invalid},
+      some: {token | if (type symbol at: start, value: "[", in: env)
+        then (Ok: PrimarySequence)
+        else (if (type symbol at: start, value: "{", in: env)
+          then (Ok: PrimaryBrace)
+          else (if (type symbol at: start, value: "(", in: env)
+            then (primary group: env, start: start)
+            else (if ((token ~ kind) == "Number")
+              then (primary atom: (AstNumeric: (token ~ value)), next: next, anchor: token, ranged: false, reference: false)
+              else (if ((token ~ kind) == "Text")
+                then (primary atom: (AstText: (token ~ value)), next: next, anchor: token, ranged: false, reference: false)
+                else (if ((token ~ kind) == "Word")
+                  then (primary word: token, env: env, options: options)
+                  else (Err: (type expression issue: "Expected expression", at: start, in: env)))))))}
+    })
+  };
+
+# A Text token is an entire key; a Word key consumes contiguous Words,
+# including reserved spellings, and leaves the first non-Word untouched.
+literal word key: env (Type Read Environment), from: start (Integer), words: words ([Text]) -> Literal Key Read =
+  match: (type token at: start, in: env) {
+    none: {| {key: (join text: words, with: " "), next: start}},
+    some: {token | if ((token ~ kind) == "Word")
+      then (literal word key: env, from: (type index: start), words: (append: (token ~ value), to: words))
+      else {key: (join text: words, with: " "), next: start}}
+  };
+
+read literal key: env (Type Read Environment), from: start (Integer), diagnostic: message (Text) -> Result (Literal Key Read, Parser Diagnostic) =
+  if ((start < 0) OR (start > (length of: (env ~ tokens))))
+  then (Err: primary invalid)
+  else (match: (type token at: start, in: env) {
+    none: {| Err: (type expression issue: message, at: start, in: env)},
+    some: {token | if ((token ~ kind) == "Text")
+      then (Ok: {key: token ~ value, next: (type index: start)})
+      else (if ((token ~ kind) == "Word")
+        then (Ok: (literal word key: env, from: start, words: []))
+        else (Err: (type expression issue: message, at: start, in: env)))}
+  });

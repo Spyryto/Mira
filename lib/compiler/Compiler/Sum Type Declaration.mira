@@ -1,0 +1,178 @@
+module Compiler / Sum Type Declaration;
+
+interface
+# The declaration key is allocated by the caller, independent of the
+# nominal identity. Alternatives preserve source order and provenance.
+Sum Alternative := {tag: Text, payload: Option (Compiler Type), origin: Compiler Token, encoding: Option (Sum Encoding)};
+Sum Declaration Options := {identity: Type Identity Context, key: Text};
+Sum Declaration Read := {entry: Type Name Entry, context: Type Read Environment, registry: Compiler Sum Map, alternatives: [Sum Alternative]};
+read sum type declaration: in: with: ;
+import Compiler / Declaration Classification { Type Declaration Parts; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Type Name { Type Name Entry; };
+import Compiler / Type Identity { Type Identity Context; };
+import Compiler / Type { Compiler Type; Compiler Sum Map; };
+import Compiler / Sum Encoding { Sum Encoding; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Type Declaration Header { read type declaration header: in: ; };
+import Compiler / Type Scope { type parameter entries: ; };
+import Compiler / Type Identity { type declaration identity: in: ; };
+import Compiler / Type { CtSum: ; CtSumReference: ; };
+import Compiler / Public Signature { read annotated name: ; };
+import Compiler / Type Header { scan header tokens: ; };
+import Compiler / Contract Classification { split top: at: ; };
+import Compiler / Type Expression { type token at: in: ; };
+import Compiler / Sum Encoding { read sum encoding: payload: parametric: origin: marker: ; };
+import Services / Text { ascii span: in: ; code points: ; join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+Sum State := {alternatives: [Sum Alternative], codes: [Text], payloadDomains: [Text], literalDomains: [Text]};
+Sum Payload := {tag: Text, type: Compiler Type};
+
+sum issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+sum first: tokens ([Compiler Token]), in: env (Type Read Environment) -> Compiler Token =
+  () >> {|
+    zero (Integer) = 0;
+    match: (type token at: zero, in: (update: env, with: {tokens: tokens})) {some: {token | token}, none: {| env ~ fallback}}
+  };
+
+sum member: value (Text), in: items ([Text]) -> Boolean =
+  any: items, satisfies: {item | item == value};
+
+sum constructor word: value (Text) -> Boolean =
+  ((ascii span: value, in: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_") > 0) AND
+  ((ascii span: value, in: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789") == (code points: value));
+
+sum constructor valid: name (Text), tokens: tokens ([Compiler Token]) -> Boolean =
+  ((ascii span: name, in: "ABCDEFGHIJKLMNOPQRSTUVWXYZ") > 0) AND
+  (all: ((scan header tokens: tokens) ~ nameTokens), satisfy: {token | sum constructor word: (token ~ value)});
+
+record sum encoding: encoding (Sum Encoding), state: state (Sum State), origin: origin (Compiler Token), marker: marker (Compiler Token) -> Result (Sum State, Parser Diagnostic) =
+  () >> {|
+    key = match: encoding {
+      nativeText: {value | join text: ["text:", value], with: ""},
+      nativeInteger: {value | join text: ["integer:", value], with: ""},
+      nativePayload: {domain | join text: ["payload:", domain], with: ""}
+    };
+    match: encoding {
+      nativePayload: {domain | if (sum member: domain, in: (state ~ payloadDomains))
+        then (Err: (sum issue: (join text: ["Overlapping native payload domain ", domain], with: ""), at: origin))
+        else (Ok: (update: state, with: {codes: (append: key, to: (state ~ codes)), payloadDomains: (append: domain, to: (state ~ payloadDomains))}))},
+      nativeText: {value | if (sum member: key, in: (state ~ codes))
+        then (Err: (sum issue: "Duplicate scalar variant encoding", at: marker))
+        else (Ok: (update: state, with: {codes: (append: key, to: (state ~ codes)), literalDomains: (append: "string", to: (state ~ literalDomains))}))},
+      nativeInteger: {value | if (sum member: key, in: (state ~ codes))
+        then (Err: (sum issue: "Duplicate scalar variant encoding", at: marker))
+        else (Ok: (update: state, with: {codes: (append: key, to: (state ~ codes)), literalDomains: (append: "number", to: (state ~ literalDomains))}))}
+    }
+  };
+
+append sum alternative: alternative (Sum Alternative), name tokens: tokens ([Compiler Token]), state: state (Sum State) -> Result (Sum State, Parser Diagnostic) =
+  () >> {|
+    name = alternative ~ tag;
+    origin = alternative ~ origin;
+    if ((sum constructor valid: name, tokens: tokens) == false)
+    then (Err: (sum issue: "Sum constructor must start with an uppercase letter", at: origin))
+    else (if (any: (state ~ alternatives), satisfies: {entry | (entry ~ tag) == name})
+      then (Err: (sum issue: (join text: ["Duplicate sum alternative ", name], with: ""), at: origin))
+      else (Ok: (update: state, with: {alternatives: (append: alternative, to: (state ~ alternatives))})))
+  };
+
+read sum alternative: tokens ([Compiler Token]), state: state (Sum State), in: env (Type Read Environment), parametric: parametric (Boolean) -> Result (Sum State, Parser Diagnostic) =
+  if ((length of: tokens) == 0)
+  then (Err: (sum issue: "Empty sum alternative", at: (env ~ fallback)))
+  else (() >> {|
+    origin = sum first: tokens, in: env;
+    equals = split top: tokens, at: "=";
+    names = equals ~ before;
+    context = update: env, with: {tokens: names, fallback: origin};
+    match: (read annotated name: context) {
+      err: {issue | Err: issue},
+      ok: {variant | (() >> {|
+        alternative (Sum Alternative) = {tag: variant ~ name, payload: variant ~ type, origin: origin, encoding: None};
+        if (equals ~ found)
+        then (() >> {|
+          position (Integer) = length of: names;
+          marker = match: (type token at: position, in: (update: env, with: {tokens: tokens})) {some: {token | token}, none: {| origin}};
+          match: (read sum encoding: (equals ~ after), payload: (variant ~ type), parametric: parametric, origin: origin, marker: marker) {
+            err: {issue | Err: issue},
+            ok: {encoding | match: (record sum encoding: encoding, state: state, origin: origin, marker: marker) {
+              err: {issue | Err: issue},
+              ok: {next | append sum alternative: (update: alternative, with: {encoding: (Some: encoding)}), name tokens: names, state: next}
+            }}
+          }
+        })
+        else (append sum alternative: alternative, name tokens: names, state: state)
+      })}
+    }
+  });
+
+read sum alternatives: tokens ([Compiler Token]), state: state (Sum State), in: env (Type Read Environment), parametric: parametric (Boolean) -> Result (Sum State, Parser Diagnostic) =
+  () >> {|
+    split = split top: tokens, at: "|";
+    match: (read sum alternative: (split ~ before), state: state, in: env, parametric: parametric) {
+      err: {issue | Err: issue},
+      ok: {next | if (split ~ found)
+        then (read sum alternatives: (split ~ after), state: next, in: env, parametric: parametric)
+        else (Ok: next)}
+    }
+  };
+
+finish sum alternatives: state (Sum State), origin: origin (Compiler Token) -> Result (Sum State, Parser Diagnostic) =
+  if (((length of: (state ~ codes)) > 0) AND ((length of: (state ~ codes)) != (length of: (state ~ alternatives))))
+  then (Err: (sum issue: "Every native variant must have an explicit encoding", at: origin))
+  else (fold: (state ~ payloadDomains), with: {acc (Result (Sum State, Parser Diagnostic)), domain (Text) |
+    match: acc {
+      err: {issue | acc},
+      ok: {current | if (sum member: domain, in: (state ~ literalDomains))
+        then (Err: (sum issue: (join text: ["Overlapping native literal and payload domain ", domain], with: ""), at: origin))
+        else acc}
+    }}, from: (Ok: state));
+
+register sum: state (Sum State), name: name (Text), identity: identity (Text), key: key (Text), arguments: arguments ([Compiler Type]), in: env (Type Read Environment) -> Sum Declaration Read =
+  () >> {|
+    alternatives = state ~ alternatives;
+    nullary = fold: alternatives, with: {acc ([Text]), entry (Sum Alternative) |
+      match: (entry ~ payload) {none: {| append: (entry ~ tag), to: acc}, some: {type | acc}}
+    }, from: [];
+    payloads = fold: alternatives, with: {acc ([Sum Payload]), entry (Sum Alternative) |
+      match: (entry ~ payload) {none: {| acc}, some: {type | append: {tag: entry ~ tag, type: type}, to: acc}}
+    }, from: [];
+    registry (Compiler Sum Map) = {key: key, name: identity, nullary: nullary, payloads: payloads};
+    type = CtSum: {name: identity, declaration: key, arguments: arguments, nullary: nullary, payloads: payloads};
+    entry (Type Name Entry) = {name: name, type: type};
+    {entry: entry, context: (update: env, with: {types: (append: entry, to: (env ~ types))}), registry: registry, alternatives: alternatives}
+  };
+
+read sum type declaration: parts (Type Declaration Parts), in: env (Type Read Environment), with: options (Sum Declaration Options) -> Result (Sum Declaration Read, Parser Diagnostic) =
+  match: (read type declaration header: parts, in: env) {
+    err: {issue | Err: issue},
+    ok: {header | (() >> {|
+      name = header ~ name;
+      identity = type declaration identity: name, in: (options ~ identity);
+      key = options ~ key;
+      arguments = collect: (type parameter entries: (header ~ parameters)), with: {entry (Type Name Entry) | entry ~ type};
+      scoped = header ~ context;
+      reference (Type Name Entry) = {name: name, type: (CtSumReference: {name: identity, declaration: key, arguments: arguments})};
+      context = update: scoped, with: {types: (append: reference, to: (scoped ~ types))};
+      tokens = parts ~ body;
+      first = split top: tokens, at: "|";
+      body = if ((first ~ found) AND ((length of: (first ~ before)) == 0)) then (first ~ after) else tokens;
+      initial (Sum State) = {alternatives: [], codes: [], payloadDomains: [], literalDomains: []};
+      match: (read sum alternatives: body, state: initial, in: context, parametric: ((length of: arguments) > 0)) {
+        err: {issue | Err: issue},
+        ok: {state | match: (finish sum alternatives: state, origin: (context ~ fallback)) {
+          err: {issue | Err: issue},
+          ok: {complete | Ok: (register sum: complete, name: name, identity: identity, key: key, arguments: arguments, in: env)}
+        }}
+      }
+    })}
+  };

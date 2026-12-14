@@ -1,0 +1,39 @@
+module Providers / Lists Extern;
+implements Services / Lists;
+implementation
+
+# Trusted ABI boundary only: check list shape, never claim to validate T.
+# JS accepts ordinary dense arrays in the current realm with native intrinsics.
+checked list (T): items ([T]) -> [T] = extern {
+  JS body: """
+    if (!Array.isArray(items) || Object.getPrototypeOf(items) !== Array.prototype || Object.hasOwn(items, "constructor") || Symbol.isConcatSpreadable in items)
+      throw new TypeError("Expected dense list");
+    for (let i = 0; i < items.length; i++) {
+      const field = Object.getOwnPropertyDescriptor(items, i);
+      if (!field || !Object.hasOwn(field, "value"))
+        throw new TypeError("Expected dense list");
+    }
+    return items;
+  """,
+  PHP body: """
+    if (!is_array($items) || !array_is_list($items))
+      throw new \InvalidArgumentException('Expected dense list');
+    return $items;
+  """
+};
+
+raw concat (T): left ([T]), with: right ([T]) -> [T] = extern {
+  JS expression: "Array.prototype.concat.call(left,right)",
+  PHP expression: "array_merge($left,$right)"
+};
+
+raw flatten (T): chunks ([[T]]) -> [T] = extern {
+  JS expression: "Array.prototype.flat.call(chunks)",
+  PHP expression: "array_merge(...$chunks)"
+};
+
+concat (T): left ([T]), with: right ([T]) -> [T] =
+  raw concat: (checked list: left), with: (checked list: right);
+
+flatten (T): chunks ([[T]]) -> [T] =
+  raw flatten: (collect: (checked list: chunks), with: {items | checked list: items});

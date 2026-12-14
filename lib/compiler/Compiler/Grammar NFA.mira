@@ -1,0 +1,207 @@
+module Compiler / Grammar NFA;
+
+interface
+# Compiler-side typed projection of the flat Grammar library value.
+Compiler Grammar ::
+  GmLiteral (Text) |
+  GmCharacterSet (Text) |
+  GmSequence ([Compiler Grammar]) |
+  GmChoice ([Compiler Grammar]) |
+  GmRepeat ({pattern: Compiler Grammar, min: Number, max: Number, unbounded: Boolean});
+
+Nfa Epsilon := {from: Integer, to: Integer};
+Nfa Edge := {from: Integer, to: Integer, codes: [Integer]};
+Nfa Graph := {count: Integer, epsilon: [Nfa Epsilon], edges: [Nfa Edge]};
+Compiler Grammar NFA := {graph: Nfa Graph, start: Integer, end: Integer};
+build grammar nfa: ;
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Grammar Machine { raw grammar character: ; };
+import Services / Text { characters of: ; };
+import Services / Number { safe integer: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+# Private state carries the first error; later operations become identities.
+Nfa State := {graph: Nfa Graph, issue: Text};
+Nfa Cursor := {state: Nfa State, cursor: Integer};
+Nfa Fragment := {state: Nfa State, start: Integer, end: Integer};
+Nfa Request := {pattern: Compiler Grammar, state: Nfa State};
+Nfa Builder := (Nfa Request) -> Nfa Fragment;
+Repeat Spec := {pattern: Compiler Grammar, min: Number, max: Number, unbounded: Boolean};
+
+nfa next: index (Integer) -> Integer = index + 1;
+nfa failed: state (Nfa State) -> Boolean = (state ~ issue) != "";
+
+nfa fail: state (Nfa State), message: message (Text) -> Nfa State =
+  if (nfa failed: state) then state else (update: state, with: {issue: message});
+
+nfa allocate: state (Nfa State) -> Nfa Cursor =
+  () >> {|
+    graph = state ~ graph;
+    index = graph ~ count;
+    if (nfa failed: state)
+    then {state: state, cursor: index}
+    else (if (index >= 256)
+      then {state: (nfa fail: state, message: "Grammar NFA state limit (256)"), cursor: index}
+      else {state: (update: state, with: {graph: (update: graph, with: {count: (nfa next: index)})}), cursor: index})
+  };
+
+nfa link: state (Nfa State), from: start (Integer), to: end (Integer) -> Nfa State =
+  if (nfa failed: state)
+  then state
+  else (() >> {|
+    graph = state ~ graph;
+    update: state, with: {graph: (update: graph, with: {epsilon: (append: {from: start, to: end}, to: (graph ~ epsilon))})}
+  });
+
+nfa edge: state (Nfa State), from: start (Integer), to: end (Integer), codes: codes ([Integer]) -> Nfa State =
+  if (nfa failed: state)
+  then state
+  else (() >> {|
+    graph = state ~ graph;
+    update: state, with: {graph: (update: graph, with: {edges: (append: {from: start, to: end, codes: codes}, to: (graph ~ edges))})}
+  });
+
+grammar codes: value (Text) -> [Integer] =
+  collect: (characters of: value), with: {character (Text) | raw grammar character: character};
+
+ascii grammar codes: codes ([Integer]) -> Boolean =
+  all: codes, satisfy: {code (Integer) | (code >= 0) AND (code < 128)};
+
+ascii grammar issue (Text) = "Grammar 0.104 supports ASCII literals and character sets";
+
+append literal code: cursor (Nfa Cursor), code: code (Integer) -> Nfa Cursor =
+  () >> {|
+    next = nfa allocate: (cursor ~ state);
+    {state: (nfa edge: (next ~ state), from: (cursor ~ cursor), to: (next ~ cursor), codes: [code]), cursor: next ~ cursor}
+  };
+
+build literal fragment: fragment (Nfa Fragment), value: value (Text) -> Nfa State =
+  () >> {|
+    codes = grammar codes: value;
+    if (ascii grammar codes: codes)
+    then (() >> {|
+      initial (Nfa Cursor) = {state: fragment ~ state, cursor: fragment ~ start};
+      cursor = fold: codes, with: {acc (Nfa Cursor), code (Integer) | append literal code: acc, code: code}, from: initial;
+      nfa link: (cursor ~ state), from: (cursor ~ cursor), to: (fragment ~ end)
+    })
+    else (nfa fail: (fragment ~ state), message: ascii grammar issue)
+  };
+
+build character fragment: fragment (Nfa Fragment), value: value (Text) -> Nfa State =
+  () >> {|
+    codes = grammar codes: value;
+    if (ascii grammar codes: codes)
+    then (if ((length of: codes) == 0)
+      then (fragment ~ state)
+      else (nfa edge: (fragment ~ state), from: (fragment ~ start), to: (fragment ~ end), codes: codes))
+    else (nfa fail: (fragment ~ state), message: ascii grammar issue)
+  };
+
+append sequence part: cursor (Nfa Cursor), pattern: pattern (Compiler Grammar), using: builder (Nfa Builder) -> Nfa Cursor =
+  () >> {|
+    request (Nfa Request) = {pattern: pattern, state: cursor ~ state};
+    part = request >> builder;
+    {state: (nfa link: (part ~ state), from: (cursor ~ cursor), to: (part ~ start)), cursor: part ~ end}
+  };
+
+build sequence fragment: fragment (Nfa Fragment), items: items ([Compiler Grammar]), using: builder (Nfa Builder) -> Nfa State =
+  () >> {|
+    initial (Nfa Cursor) = {state: fragment ~ state, cursor: fragment ~ start};
+    cursor = fold: items, with: {acc (Nfa Cursor), item (Compiler Grammar) |
+      append sequence part: acc, pattern: item, using: builder}, from: initial;
+    nfa link: (cursor ~ state), from: (cursor ~ cursor), to: (fragment ~ end)
+  };
+
+append choice part: state (Nfa State), fragment: fragment (Nfa Fragment), pattern: pattern (Compiler Grammar), using: builder (Nfa Builder) -> Nfa State =
+  () >> {|
+    request (Nfa Request) = {pattern: pattern, state: state};
+    part = request >> builder;
+    entered = nfa link: (part ~ state), from: (fragment ~ start), to: (part ~ start);
+    nfa link: entered, from: (part ~ end), to: (fragment ~ end)
+  };
+
+build choice fragment: fragment (Nfa Fragment), items: items ([Compiler Grammar]), using: builder (Nfa Builder) -> Nfa State =
+  fold: items, with: {acc (Nfa State), item (Compiler Grammar) |
+    append choice part: acc, fragment: fragment, pattern: item, using: builder}, from: (fragment ~ state);
+
+valid repetition count: count (Number) -> Boolean =
+  (safe integer: count) AND (count >= 0) AND (count <= 64);
+
+repeat required: cursor (Nfa Cursor), pattern: pattern (Compiler Grammar), count: count (Number), using: builder (Nfa Builder) -> Nfa Cursor =
+  if ((count == 0) OR (nfa failed: (cursor ~ state)))
+  then cursor
+  else (repeat required: (append sequence part: cursor, pattern: pattern, using: builder), pattern: pattern, count: (count - 1), using: builder);
+
+repeat optional: cursor (Nfa Cursor), pattern: pattern (Compiler Grammar), count: count (Number), end: end (Integer), using: builder (Nfa Builder) -> Nfa State =
+  if ((count == 0) OR (nfa failed: (cursor ~ state)))
+  then (cursor ~ state)
+  else (() >> {|
+    next = append sequence part: cursor, pattern: pattern, using: builder;
+    linked = nfa link: (next ~ state), from: (next ~ cursor), to: end;
+    repeat optional: {state: linked, cursor: next ~ cursor}, pattern: pattern, count: (count - 1), end: end, using: builder
+  });
+
+repeat loop: cursor (Nfa Cursor), pattern: pattern (Compiler Grammar), using: builder (Nfa Builder) -> Nfa State =
+  () >> {|
+    part = append sequence part: cursor, pattern: pattern, using: builder;
+    nfa link: (part ~ state), from: (part ~ cursor), to: (cursor ~ cursor)
+  };
+
+valid repetition bounds: spec (Repeat Spec) -> Boolean =
+  if (spec ~ unbounded) then ((spec ~ max) == 0) else ((spec ~ min) <= (spec ~ max));
+
+finish repetition: fragment (Nfa Fragment), spec: spec (Repeat Spec), using: builder (Nfa Builder) -> Nfa State =
+  () >> {|
+    initial (Nfa Cursor) = {state: fragment ~ state, cursor: fragment ~ start};
+    cursor = repeat required: initial, pattern: (spec ~ pattern), count: (spec ~ min), using: builder;
+    linked = nfa link: (cursor ~ state), from: (cursor ~ cursor), to: (fragment ~ end);
+    ready (Nfa Cursor) = {state: linked, cursor: cursor ~ cursor};
+    if (spec ~ unbounded)
+    then (repeat loop: ready, pattern: (spec ~ pattern), using: builder)
+    else (repeat optional: ready, pattern: (spec ~ pattern), count: ((spec ~ max) - (spec ~ min)), end: (fragment ~ end), using: builder)
+  };
+
+build repeat fragment: fragment (Nfa Fragment), spec: spec (Repeat Spec), using: builder (Nfa Builder) -> Nfa State =
+  if (((valid repetition count: (spec ~ min)) AND (valid repetition count: (spec ~ max))) == false)
+  then (nfa fail: (fragment ~ state), message: "Grammar repetition bound must be an integer from 0 to 64")
+  else (if (valid repetition bounds: spec)
+    then (finish repetition: fragment, spec: spec, using: builder)
+    else (nfa fail: (fragment ~ state), message: "Invalid grammar repetition bounds"));
+
+build grammar body: grammar (Compiler Grammar), fragment: fragment (Nfa Fragment), using: builder (Nfa Builder) -> Nfa State =
+  match: grammar {
+    gmLiteral: {value | build literal fragment: fragment, value: value},
+    gmCharacterSet: {value | build character fragment: fragment, value: value},
+    gmSequence: {items | build sequence fragment: fragment, items: items, using: builder},
+    gmChoice: {items | build choice fragment: fragment, items: items, using: builder},
+    gmRepeat: {spec | build repeat fragment: fragment, spec: spec, using: builder}
+  };
+
+build allocated fragment: grammar (Compiler Grammar), fragment: fragment (Nfa Fragment), using: builder (Nfa Builder) -> Nfa Fragment =
+  if (nfa failed: (fragment ~ state))
+  then fragment
+  else (update: fragment, with: {state: (build grammar body: grammar, fragment: fragment, using: builder)});
+
+build grammar fragment: grammar (Compiler Grammar), state: state (Nfa State), depth: depth (Number) -> Nfa Fragment =
+  () >> {|
+    checked = if (depth > 64) then (nfa fail: state, message: "Grammar nesting limit") else state;
+    start = nfa allocate: checked;
+    end = nfa allocate: (start ~ state);
+    fragment (Nfa Fragment) = {state: end ~ state, start: start ~ cursor, end: end ~ cursor};
+    builder (Nfa Builder) = {request (Nfa Request) | build grammar fragment: (request ~ pattern), state: (request ~ state), depth: (depth + 1)};
+    build allocated fragment: grammar, fragment: fragment, using: builder
+  };
+
+build grammar nfa: grammar (Compiler Grammar) -> Result (Compiler Grammar NFA, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    state (Nfa State) = {graph: {count: zero, epsilon: [], edges: []}, issue: ""};
+    fragment = build grammar fragment: grammar, state: state, depth: 0;
+    final state = fragment ~ state;
+    if (nfa failed: final state)
+    then (Err: {code: "source_error", message: final state ~ issue, locations: []})
+    else (Ok: {graph: final state ~ graph, start: fragment ~ start, end: fragment ~ end})
+  };

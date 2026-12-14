@@ -1,0 +1,21 @@
+module App;
+interface
+result;
+import Services / Lists { concat: with: ; flatten: ; };
+implementation
+result = {
+  cases: {
+    numbers: (concat: [1,2,2], with: [0,(0 - 3)]),
+    text: (concat: ["a",""], with: ["a","é"]),
+    records: (concat: [{name:"Ada"}], with: [{name:"Mira"},{name:"Ada"}]),
+    nested: (concat: [[1],[]], with: [[2]]),
+    emptyConcat: (concat: [], with: [1]),
+    flatNumbers: (flatten: [[1,2],[],[2,0,(0 - 3)]]),
+    flatText: (flatten: [["a"],[],["","é"]]),
+    flatRecords: (flatten: [[{name:"Ada"}],[],[{name:"Mira"}]]),
+    flatNested: (flatten: [[[1],[]],[[2]]]),
+    flatEmpty: (flatten: [[],[]])
+  },
+  joinNumbers: {left ([Number]), right ([Number]) | concat: left, with: right},
+  flattenNumbers: {chunks ([[Number]]) | flatten: chunks}
+};

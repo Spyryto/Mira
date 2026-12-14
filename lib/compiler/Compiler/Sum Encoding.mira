@@ -1,0 +1,85 @@
+module Compiler / Sum Encoding;
+
+interface
+# Compile-time encoding metadata; no native value is executed here.
+Sum Encoding :: NativeText (Text) | NativeInteger (Text) | NativePayload (Text);
+read sum encoding: payload: parametric: origin: marker: ;
+import Compiler / Type { Compiler Type; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Numeric Refinement { read decimal magnitude: ; };
+import Services / Text { ascii span: in: ; code points: ; join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; Some: ; None; };
+
+encoding issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+native payload domain: root (Compiler Type) -> Option (Text) =
+  match: root {
+    ctNamed: {node | native payload domain: (node ~ base)},
+    ctRefined: {node | native payload domain: (node ~ base)},
+    ctTextRefined: {node | native payload domain: (node ~ base)},
+    ctNumber: {| Some: "number"}, ctInteger: {| Some: "number"},
+    ctText: {| Some: "string"}, ctGrammarRefined: {node | Some: "string"},
+    ctBoolean: {| Some: "boolean"},
+    ctVariable: {v | None}, ctOpaque: {v | None}, ctParametricNamed: {v | None},
+    ctSum: {v | None}, ctSumReference: {v | None}, ctStructural: {v | None},
+    ctList: {v | None}, ctListRefined: {v | None}, ctFunction: {v | None},
+    ctClosedRecord: {v | None}, ctOpenRecord: {v | None}, ctOptionalRecord: {v | None}
+  };
+
+encoding token matches: token (Compiler Token), kind: kind (Text), value: value (Text) -> Boolean =
+  ((token ~ kind) == kind) AND ((token ~ value) == value);
+
+read integer encoding: literal ([Compiler Token]), marker: marker (Compiler Token) -> Result (Sum Encoding, Parser Diagnostic) =
+  () >> {|
+    invalid = encoding issue: "Scalar variant encoding must be a Text literal or safe integer", at: marker;
+    numbers = select: literal, with: {token | (token ~ kind) == "Number"};
+    first = fold: literal, with: {acc (Option (Compiler Token)), token (Compiler Token) |
+      match: acc {some: {existing | acc}, none: {| Some: token}}
+    }, from: None;
+    negative = ((length of: literal) == 2) AND (match: first {
+      none: {| false}, some: {token | encoding token matches: token, kind: "Symbol", value: "-"}
+    });
+    valid shape = ((length of: numbers) == 1) AND (((length of: literal) == 1) OR negative);
+    if (valid shape == false)
+    then (Err: invalid)
+    else (() >> {|
+      raw = fold: numbers, with: {acc (Text), token (Compiler Token) | token ~ value}, from: "";
+      digits only = (ascii span: raw, in: "0123456789") == (code points: raw);
+      if (digits only == false)
+      then (Err: invalid)
+      else (match: (read decimal magnitude: raw) {
+        decimalMalformed: {| Err: invalid},
+        decimalOutsideRange: {| Err: invalid},
+        decimalValue: {value | Ok: (NativeInteger: (if (negative AND (value != 0)) then (join text: ["-", raw], with: "") else raw))}
+      })
+    })
+  };
+
+read sum encoding: literal ([Compiler Token]), payload: payload (Option (Compiler Type)), parametric: parametric (Boolean), origin: origin (Compiler Token), marker: marker (Compiler Token) -> Result (Sum Encoding, Parser Diagnostic) =
+  if (parametric)
+  then (Err: (encoding issue: "Scalar variants currently require a nonparametric type", at: origin))
+  else (() >> {|
+    single = (length of: literal) == 1;
+    placeholder = single AND (any: literal, satisfies: {token | encoding token matches: token, kind: "Word", value: "_"});
+    if (placeholder)
+    then (match: payload {
+      none: {| Err: (encoding issue: "Native payload encoding requires a payload", at: origin)},
+      some: {type | match: (native payload domain: type) {
+        none: {| Err: (encoding issue: "Native payload requires a known primitive representation", at: origin)},
+        some: {domain | Ok: (NativePayload: domain)}
+      }}
+    })
+    else (match: payload {
+      some: {type | Err: (encoding issue: "Payload variants require native encoding = _", at: origin)},
+      none: {| if (single AND (any: literal, satisfies: {token | (token ~ kind) == "Text"}))
+        then (Ok: (NativeText: (fold: literal, with: {acc (Text), token (Compiler Token) | token ~ value}, from: "")))
+        else (read integer encoding: literal, marker: marker)}
+    })
+  });

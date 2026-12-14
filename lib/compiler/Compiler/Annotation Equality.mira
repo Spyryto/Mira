@@ -1,0 +1,136 @@
+module Compiler / Annotation Equality;
+
+interface
+# Bootstrap PublicSignature.same compatibility, not assignability.
+# Inputs are valid finite Compiler Type projections; nominal bodies and
+# recursive sum declarations are never unfolded. Opaque bridges mean
+# this comparison is symmetric but not a general equivalence relation.
+equal annotation types: and: ;
+import Compiler / Type { Compiler Type; };
+
+implementation
+import Compiler / Type { Compiler Interval; Compiler Grammar Machine; };
+import Compiler / Numeric Interval { equal intervals: and: ; };
+import Compiler / Text Choices { equal text choices: and: ; };
+import Compiler / Grammar Machine { equal grammar machines: and: ; };
+import Data / Outcome { Option; Some: ; None; };
+
+Signature Field := {key: Text, type: Compiler Type};
+# Private shallow view of comparison-relevant information only.
+Signature Shape := {kind: Text, name: Text, slot: Integer, arguments: [Compiler Type],
+  fields: [Signature Field], optional: [Signature Field], interval: Option (Compiler Interval),
+  choices: [Text], machine: Option (Compiler Grammar Machine)};
+Signature Pair := {left: Compiler Type, right: Compiler Type};
+Signature Comparator := (Signature Pair) -> Boolean;
+Signature Array Scan := {position: Integer, equal: Boolean};
+Signature Type Scan := {position: Integer, found: Option (Compiler Type)};
+
+signature zero (Integer) = 0;
+next signature index: index (Integer) -> Integer = index + 1;
+
+plain signature shape: kind (Text) -> Signature Shape =
+  {kind: kind, name: "", slot: signature zero, arguments: [], fields: [], optional: [],
+    interval: None, choices: [], machine: None};
+
+signature nominal: kind (Text), name: name (Text), arguments: arguments ([Compiler Type]) -> Signature Shape =
+  update: (plain signature shape: kind), with: {name: name, arguments: arguments};
+
+signature shape: root (Compiler Type) -> Signature Shape =
+  match: root {
+    ctNumber: {| plain signature shape: "Number"},
+    ctInteger: {| plain signature shape: "Integer"},
+    ctText: {| plain signature shape: "Text"},
+    ctBoolean: {| plain signature shape: "Boolean"},
+    ctVariable: {id | update: (plain signature shape: "Variable"), with: {slot: id}},
+    ctNamed: {node | signature nominal: "Named", name: (node ~ name), arguments: []},
+    ctOpaque: {node | signature nominal: "Opaque", name: (node ~ name), arguments: (node ~ arguments)},
+    ctParametricNamed: {node | signature nominal: "Parametric", name: (node ~ name), arguments: (node ~ arguments)},
+    ctSum: {node | signature nominal: "Sum", name: (node ~ name), arguments: (node ~ arguments)},
+    ctSumReference: {node | signature nominal: "Sum", name: (node ~ name), arguments: (node ~ arguments)},
+    ctRefined: {node | update: (plain signature shape: "Refined"), with: {arguments: [node ~ base], interval: (Some: (node ~ range))}},
+    ctTextRefined: {node | update: (plain signature shape: "Text Refined"), with: {arguments: [node ~ base], choices: node ~ choices}},
+    ctGrammarRefined: {node | update: (plain signature shape: "Grammar Refined"), with: {machine: (Some: (node ~ machine))}},
+    ctStructural: {node | update: (plain signature shape: "Structural"), with: {name: node ~ name, fields: node ~ fields}},
+    ctList: {item | update: (plain signature shape: "List"), with: {arguments: [item]}},
+    ctListRefined: {node | update: (plain signature shape: "List Refined"), with: {arguments: [node ~ base], interval: (Some: (node ~ length))}},
+    ctFunction: {node | update: (plain signature shape: "Function"), with: {arguments: (append: (node ~ result), to: (node ~ parameters))}},
+    ctClosedRecord: {fields | update: (plain signature shape: "Closed Record"), with: {fields: fields}},
+    ctOpenRecord: {node | update: (plain signature shape: "Open Record"), with: {fields: node ~ fields, arguments: [node ~ tail]}},
+    ctOptionalRecord: {node | update: (plain signature shape: "Optional Record"), with: {fields: node ~ required, optional: node ~ optional}}
+  };
+
+# A concrete nominal family may bridge to Opaque, but two distinct
+# concrete families do not become interchangeable through that bridge.
+opaque bridge kind: kind (Text) -> Boolean =
+  any: ["Named", "Parametric", "Sum"], satisfies: {item (Text) | item == kind};
+
+same signature kind: left (Text), and: right (Text) -> Boolean =
+  (left == right) OR
+  ((left == "Opaque") AND (opaque bridge kind: right)) OR
+  ((right == "Opaque") AND (opaque bridge kind: left));
+
+same signature interval: left (Option (Compiler Interval)), and: right (Option (Compiler Interval)) -> Boolean =
+  match: left {
+    none: {| match: right {none: {| true}, some: {value | false}}},
+    some: {a | match: right {none: {| false}, some: {b | equal intervals: a, and: b}}}
+  };
+
+same signature machine: left (Option (Compiler Grammar Machine)), and: right (Option (Compiler Grammar Machine)) -> Boolean =
+  match: left {
+    none: {| match: right {none: {| true}, some: {value | false}}},
+    some: {a | match: right {none: {| false}, some: {b | equal grammar machines: a, and: b}}}
+  };
+
+signature type at: index (Integer), in: items ([Compiler Type]) -> Option (Compiler Type) =
+  () >> {|
+    initial (Signature Type Scan) = {position: signature zero, found: None};
+    scan = fold: items, with: {acc (Signature Type Scan), item (Compiler Type) |
+      {position: (next signature index: (acc ~ position)), found: (if ((acc ~ position) == index) then (Some: item) else (acc ~ found))}
+    }, from: initial;
+    scan ~ found
+  };
+
+compare signature pair: left (Compiler Type), and: right (Compiler Type), with: compare (Signature Comparator) -> Boolean =
+  () >> {|
+    request (Signature Pair) = {left: left, right: right};
+    request >> compare
+  };
+
+same signature arguments: left ([Compiler Type]), and: right ([Compiler Type]), with: compare (Signature Comparator) -> Boolean =
+  if ((length of: left) != (length of: right))
+  then false
+  else (() >> {|
+    initial (Signature Array Scan) = {position: signature zero, equal: true};
+    scan = fold: left, with: {acc (Signature Array Scan), item (Compiler Type) |
+      if (acc ~ equal)
+      then (match: (signature type at: (acc ~ position), in: right) {
+        none: {| update: acc, with: {equal: false}},
+        some: {other | {position: (next signature index: (acc ~ position)), equal: (compare signature pair: item, and: other, with: compare)}}
+      })
+      else acc
+    }, from: initial;
+    scan ~ equal
+  });
+
+same signature field: field (Signature Field), in: fields ([Signature Field]), with: compare (Signature Comparator) -> Boolean =
+  any: fields, satisfies: {other (Signature Field) |
+    ((field ~ key) == (other ~ key)) AND (compare signature pair: (field ~ type), and: (other ~ type), with: compare)};
+
+# Field order is immaterial; checked records have unique keys.
+same signature fields: left ([Signature Field]), and: right ([Signature Field]), with: compare (Signature Comparator) -> Boolean =
+  ((length of: left) == (length of: right)) AND
+  (all: left, satisfy: {field (Signature Field) | same signature field: field, in: right, with: compare});
+
+same signature shape: left (Signature Shape), and: right (Signature Shape), with: compare (Signature Comparator) -> Boolean =
+  (same signature kind: (left ~ kind), and: (right ~ kind)) AND
+  ((left ~ name) == (right ~ name)) AND ((left ~ slot) == (right ~ slot)) AND
+  (same signature interval: (left ~ interval), and: (right ~ interval)) AND
+  (equal text choices: (left ~ choices), and: (right ~ choices)) AND
+  (same signature machine: (left ~ machine), and: (right ~ machine)) AND
+  (same signature arguments: (left ~ arguments), and: (right ~ arguments), with: compare) AND
+  (same signature fields: (left ~ fields), and: (right ~ fields), with: compare) AND
+  (same signature fields: (left ~ optional), and: (right ~ optional), with: compare);
+
+equal annotation types: left (Compiler Type), and: right (Compiler Type) -> Boolean =
+  same signature shape: (signature shape: left), and: (signature shape: right),
+    with: {request (Signature Pair) | equal annotation types: (request ~ left), and: (request ~ right)};

@@ -1,0 +1,122 @@
+module Compiler / Aggregate Expression;
+
+interface
+# The caller distinguishes braces for records from braces for blocks.
+# The reader parses a full expression on the same token slice.
+read sequence expression: from: with: ;
+read record expression: from: with: ;
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Expression Precedence { Expression Read; Expression Operand Reader; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type { Compiler Sum Map; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Expression { Compiler Expression; AstSequence: ; AstRecord: ; };
+import Compiler / Expression Precedence { Expression Operator Site; Expression Source Site; checked operand: in: with: ; operator result: first: next: anchor: sites: provenance: sum maps: ; append provenance: to: ; append sum maps: to: ; place expression sites: at: ; place source sites: at: ; place operator sites: at: ; };
+import Compiler / Primary Expression { read literal key: from: diagnostic: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Services / Text { join text: with: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+Aggregate Step := {next: Integer, closed: Boolean};
+Aggregate State := {first: Integer, next: Integer, anchor: Compiler Token, sites: [Expression Operator Site], provenance: [Expression Source Site], sumMaps: [Compiler Sum Map]};
+Record Item := {key: Text, value: Compiler Expression};
+
+aggregate invalid (Parser Diagnostic) = {code: "invalid_token_stream", message: "Aggregate expression requires its opening delimiter", locations: []};
+
+aggregate begin: env (Type Read Environment), from: start (Integer), opening: opening (Text) -> Result (Aggregate State, Parser Diagnostic) =
+  match: (type token at: start, in: env) {
+    none: {| Err: aggregate invalid},
+    some: {anchor | if (type symbol at: start, value: opening, in: env)
+      then (Ok: {first: start, next: (type index: start), anchor: anchor, sites: [], provenance: [], sumMaps: []})
+      else (Err: aggregate invalid)}
+  };
+
+aggregate advance: env (Type Read Environment), from: start (Integer), closing: closing (Text), trailing: trailing (Text) -> Result (Aggregate Step, Parser Diagnostic) =
+  if (type symbol at: start, value: closing, in: env)
+  then (Ok: {next: (type index: start), closed: true})
+  else (if (type symbol at: start, value: ",", in: env)
+    then (() >> {|
+      next = type index: start;
+      if (type symbol at: next, value: closing, in: env)
+      then (Err: (type expression issue: trailing, at: next, in: env))
+      else (Ok: {next: next, closed: false})
+    })
+    else (Err: (type expression issue: (join text: ["Expected , or ", closing], with: ""), at: start, in: env)));
+
+aggregate add sites: state (Aggregate State), item: item (Expression Read), next: next (Integer) -> Aggregate State =
+  update: state, with: {next: next, sites: (fold: (item ~ operators), with: {acc ([Expression Operator Site]), site (Expression Operator Site) | append: site, to: acc}, from: (state ~ sites)), provenance: (append provenance: (item ~ provenance), to: (state ~ provenance)), sumMaps: (append sum maps: (item ~ sumMaps), to: (state ~ sumMaps))};
+
+aggregate finish: expression (Compiler Expression), state: state (Aggregate State), next: next (Integer) -> Result (Expression Read, Parser Diagnostic) =
+  Ok: (operator result: expression, first: (state ~ first), next: next, anchor: (state ~ anchor), sites: (state ~ sites), provenance: (state ~ provenance), sum maps: (state ~ sumMaps));
+
+sequence item: env (Type Read Environment), state: state (Aggregate State), items: items ([Compiler Expression]), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = state ~ next;
+    if (type symbol at: start, value: "]", in: env)
+    then (aggregate finish: (AstSequence: items), state: state, next: (type index: start))
+    else (match: (type token at: start, in: env) {
+      none: {| Err: (type expression issue: "Unclosed list literal", at: start, in: env)},
+      some: {token | if ((token ~ kind) == "End")
+        then (Err: (type expression issue: "Unclosed list literal", at: start, in: env))
+        else (match: (checked operand: start, in: env, with: reader) {
+          err: {issue | Err: issue},
+          ok: {item | match: (aggregate advance: env, from: (item ~ next), closing: "]", trailing: "Trailing comma in list") {
+            err: {issue | Err: issue},
+            ok: {step | (() >> {|
+              next items = append: (item ~ expression), to: items;
+              slot (Integer) = length of: items;
+              next state = aggregate add sites: state, item: (place expression sites: item, at: slot), next: (step ~ next);
+              if (step ~ closed)
+              then (aggregate finish: (AstSequence: next items), state: next state, next: (step ~ next))
+              else (sequence item: env, state: next state, items: next items, with: reader)
+            })}
+          }}
+        })}
+    })
+  };
+
+read sequence expression: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (aggregate begin: env, from: start, opening: "[") {
+    err: {issue | Err: issue},
+    ok: {state | sequence item: env, state: state, items: [], with: reader}
+  };
+
+record value: env (Type Read Environment), state: state (Aggregate State), items: items ([Record Item]), key: key (Text), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (checked operand: start, in: env, with: reader) {
+    err: {issue | Err: issue},
+    ok: {item | match: (aggregate advance: env, from: (item ~ next), closing: "}", trailing: "Trailing comma in record") {
+      err: {issue | Err: issue},
+      ok: {step | (() >> {|
+        next items = append: {key: key, value: item ~ expression}, to: items;
+        slot (Integer) = length of: items;
+        next state = aggregate add sites: state, item: (place expression sites: item, at: slot), next: (step ~ next);
+        if (step ~ closed)
+        then (aggregate finish: (AstRecord: next items), state: next state, next: (step ~ next))
+        else (record item: env, state: next state, items: next items, with: reader)
+      })}
+    }}
+  };
+
+record item: env (Type Read Environment), state: state (Aggregate State), items: items ([Record Item]), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = state ~ next;
+    if (type symbol at: start, value: "}", in: env)
+    then (aggregate finish: (AstRecord: items), state: state, next: (type index: start))
+    else (match: (read literal key: env, from: start, diagnostic: "Expected record key") {
+      err: {issue | Err: issue},
+      ok: {key | if (any: items, satisfies: {item (Record Item) | (item ~ key) == (key ~ key)})
+        then (Err: (type expression issue: (join text: ["Duplicate record key ", key ~ key], with: ""), at: start, in: env))
+        else (if (type symbol at: (key ~ next), value: ":", in: env)
+          then (record value: env, state: state, items: items, key: (key ~ key), from: (type index: (key ~ next)), with: reader)
+          else (Err: (type expression issue: "Expected : after record key", at: (key ~ next), in: env)))}
+    })
+  };
+
+read record expression: env (Type Read Environment), from: start (Integer), with: reader (Expression Operand Reader) -> Result (Expression Read, Parser Diagnostic) =
+  match: (aggregate begin: env, from: start, opening: "{") {
+    err: {issue | Err: issue},
+    ok: {state | record item: env, state: state, items: [], with: reader}
+  };

@@ -1,0 +1,74 @@
+module Compiler / Grammar Resolver;
+
+interface
+# Explicit snapshot of preceding flat declarations and their checked types.
+# The type name is the bootstrap checker's exact displayed type, not a
+# structural guess from the value. The future Mira checker supplies it.
+Grammar Checked Type := {name: Text, type: Text};
+Grammar Prefix := {declarations: [Constant Declaration], types: [Grammar Checked Type]};
+resolve preceding grammar: in: ;
+grammar resolver for: ;
+import Compiler / Constant Program { Constant Declaration; };
+import Compiler / Grammar Refinement { Grammar Resolver; };
+import Compiler / Type { Compiler Grammar Machine; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Constant Program { Constant Program; evaluate constant program: name: budget: ; };
+import Compiler / Constant Grammar { compile constant grammar: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+# These kind flags are supplied by the snapshot producer, never inferred
+# from the AST shape. Extern diagnostics retain the declaration origin.
+grammar declaration issue: declaration (Constant Declaration) -> Option (Parser Diagnostic) =
+  if ((declaration ~ kind) == "Extern")
+  then (Some: {code: "source_error", message: "Native extern cannot participate in constant grammar evaluation", locations: declaration ~ origin})
+  else (if (((declaration ~ kind) != "Value") AND ((declaration ~ kind) != "Function"))
+    then (Some: {code: "source_error", message: "Grammar refinement requires preceding flat declarations", locations: []})
+    else None);
+
+grammar prefix issue: prefix (Grammar Prefix) -> Option (Parser Diagnostic) =
+  () >> {|
+    initial (Option (Parser Diagnostic)) = None;
+    fold: (prefix ~ declarations), with: {found (Option (Parser Diagnostic)), declaration (Constant Declaration) |
+      match: found {
+        some: {issue | found},
+        none: {| grammar declaration issue: declaration}
+      }}, from: initial
+  };
+
+checked grammar name: name (Text), in: prefix (Grammar Prefix) -> Boolean =
+  any: (prefix ~ types), satisfies: {entry (Grammar Checked Type) |
+    ((entry ~ name) == name) AND ((entry ~ type) == "Grammar")};
+
+missing grammar name: name (Text) -> Parser Diagnostic =
+  {code: "source_error", message: (join text: ["Expected preceding constant ", name, " of type Grammar"], with: ""), locations: []};
+
+evaluate preceding grammar: name (Text), in: prefix (Grammar Prefix) -> Result (Compiler Grammar Machine, Parser Diagnostic) =
+  () >> {|
+    program (Constant Program) = {declarations: prefix ~ declarations, pureCalls: true};
+    budget (Integer) = 10000;
+    match: (evaluate constant program: program, name: name, budget: budget) {
+      err: {issue | Err: issue},
+      ok: {read | compile constant grammar: (read ~ value)}
+    }
+  };
+
+resolve preceding grammar: name (Text), in: prefix (Grammar Prefix) -> Result (Compiler Grammar Machine, Parser Diagnostic) =
+  match: (grammar prefix issue: prefix) {
+    some: {issue | Err: issue},
+    none: {| if (checked grammar name: name, in: prefix)
+      then (evaluate preceding grammar: name, in: prefix)
+      else (Err: (missing grammar name: name))}
+  };
+
+# A failed snapshot (e.g. type checking) is propagated only when the
+# annotation parser actually invokes the resolver. Absence of a flat
+# context remains the parser's separate Option None case.
+grammar resolver for: prefix (Result (Grammar Prefix, Parser Diagnostic)) -> Grammar Resolver =
+  {name (Text) | match: prefix {
+    err: {issue | Err: issue},
+    ok: {snapshot | resolve preceding grammar: name, in: snapshot}
+  }};

@@ -1,0 +1,108 @@
+module Compiler / Grammar Refinement;
+
+interface
+# A resolver represents the preceding flat, checked constant environment.
+# Its absence is distinct from a missing name in an available environment.
+Grammar Resolver := (Text) -> Result (Compiler Grammar Machine, Parser Diagnostic);
+read grammar refinement: base: from: resolver: ;
+import Compiler / Type { Compiler Type; Compiler Grammar Machine; };
+import Compiler / Type Expression { Type Read Environment; Type Expression Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Type { CtGrammarRefined: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type expression issue: at: in: ; expect type symbol: at: in: ; };
+import Compiler / Lexical Data { Compiler Token; };
+import Data / Outcome { Ok: ; Err: ; };
+import Services / Text { join text: with: ; };
+
+Grammar Name Scan := {next: Integer, words: [Text], done: Boolean};
+Grammar Name Read := {name: Text, next: Integer};
+
+expect grammar word: word (Text), at: start (Integer), in: env (Type Read Environment), message: message (Text) -> Result (Integer, Parser Diagnostic) =
+  () >> {|
+    issue = type expression issue: message, at: start, in: env;
+    match: (type token at: start, in: env) {
+      none: {| Err: issue},
+      some: {token | if (((token ~ kind) == "Word") AND ((token ~ value) == word))
+        then (Ok: (type index: start))
+        else (Err: issue)}
+    }
+  };
+
+direct text base: root (Compiler Type) -> Boolean =
+  match: root {
+    ctText: {| true},
+    ctNumber: {| false}, ctInteger: {| false}, ctBoolean: {| false},
+    ctVariable: {id | false}, ctNamed: {node | false}, ctOpaque: {node | false},
+    ctParametricNamed: {node | false}, ctSum: {node | false}, ctSumReference: {node | false},
+    ctRefined: {node | false}, ctTextRefined: {node | false}, ctGrammarRefined: {node | false},
+    ctStructural: {node | false}, ctList: {node | false}, ctListRefined: {node | false},
+    ctFunction: {node | false}, ctClosedRecord: {node | false},
+    ctOpenRecord: {node | false}, ctOptionalRecord: {node | false}
+  };
+
+scan grammar name: state (Grammar Name Scan), token: token (Compiler Token), from: start (Integer) -> Grammar Name Scan =
+  if (state ~ done)
+  then state
+  else (if ((state ~ next) < start)
+    then (update: state, with: {next: (type index: (state ~ next))})
+    else (if ((token ~ kind) == "Word")
+      then (update: state, with: {next: (type index: (state ~ next)), words: (append: (token ~ value), to: (state ~ words))})
+      else (update: state, with: {done: true})));
+
+# Grammar names consume all remaining Word tokens, including where.
+# Unlike the core type-name reader, a trailing symbol is an error here.
+read grammar value name: env (Type Read Environment), from: start (Integer) -> Result (Grammar Name Read, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Grammar Name Scan) = {next: zero, words: [], done: false};
+    state = fold: (env ~ tokens), with: {acc (Grammar Name Scan), token (Compiler Token) | scan grammar name: acc, token: token, from: start}, from: initial;
+    if (((length of: (state ~ words)) == 0) OR (state ~ done))
+    then (Err: (type expression issue: "Expected preceding grammar value name", at: (state ~ next), in: env))
+    else (Ok: {name: (join text: (state ~ words), with: " "), next: state ~ next})
+  };
+
+read grammar selector: env (Type Read Environment), from: start (Integer) -> Result (Grammar Name Read, Parser Diagnostic) =
+  match: (expect grammar word: "matches", at: start, in: env, message: "Expected matches in grammar refinement") {
+    err: {issue | Err: issue},
+    ok: {colon | match: (expect type symbol: ":", at: colon, in: env) {
+      err: {issue | Err: issue},
+      ok: {subject | match: (expect grammar word: "_", at: subject, in: env, message: "Expected _ in grammar refinement") {
+        err: {issue | Err: issue},
+        ok: {comma | match: (expect type symbol: ",", at: comma, in: env) {
+          err: {issue | Err: issue},
+          ok: {label | match: (expect grammar word: "grammar", at: label, in: env, message: "Expected grammar label") {
+            err: {issue | Err: issue},
+            ok: {separator | match: (expect type symbol: ":", at: separator, in: env) {
+              err: {issue | Err: issue},
+              ok: {name | read grammar value name: env, from: name}
+            }}
+          }}
+        }}
+      }}
+    }}
+  };
+
+resolve grammar annotation: name (Grammar Name Read), with: resolver (Grammar Resolver) -> Result (Type Expression Read, Parser Diagnostic) =
+  match: ((name ~ name) >> resolver) {
+    err: {issue | Err: issue},
+    ok: {machine | Ok: {type: (CtGrammarRefined: {name: name ~ name, machine: machine}), next: name ~ next}}
+  };
+
+# Caller has consumed where, and selected this branch on the matches
+# Word. Do not call the resolver until syntax and context are accepted.
+# The resolver supplies a validated DFA, preserving its own diagnostics.
+read grammar refinement: env (Type Read Environment), base: base (Compiler Type), from: start (Integer), resolver: resolver (Option (Grammar Resolver)) -> Result (Type Expression Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start <= (length of: (env ~ tokens))))
+  then (match: resolver {
+    none: {| Err: (type expression issue: "Grammar refinement requires a flat nominal declaration", at: start, in: env)},
+    some: {resolve | if (direct text base: base)
+      then (match: (read grammar selector: env, from: start) {
+        err: {issue | Err: issue},
+        ok: {name | resolve grammar annotation: name, with: resolve}
+      })
+      else (Err: (type expression issue: "Grammar refinement currently requires Text as its direct base", at: start, in: env))}
+  })
+  else (Err: {code: "invalid_token_stream", message: "Grammar refinement requires a valid start index", locations: []});

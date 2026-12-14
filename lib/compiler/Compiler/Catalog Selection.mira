@@ -1,0 +1,99 @@
+module Compiler / Catalog Selection;
+
+interface
+# Generic catalog entries retain their payload, without inspecting its
+# category. The caller owns binding, visibility and collision policy.
+Catalog Entry (T) := {path: Text, name: Text, payload: T};
+Catalog Selection (T) := {entry: T, requested: Imported Name};
+Catalog Messages := {emptyPrefix: Text, missingPrefix: Text, missingIncludesPath: Boolean, ambiguousPrefix: Text, ambiguousIncludesPath: Boolean};
+fold catalog selection: at: from: messages: with: initial: ;
+catalog requested names: wildcard: at: ;
+catalog alphabet;
+import Compiler / Import Name { Imported Name; };
+import Compiler / Module Syntax { Logical Directive; };
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Services / Text { join text: with: ; characters of: ; starts with: in: ; ascii span: in: ; code points: ; };
+import Data / Outcome { Ok: ; Err: ; };
+import Services / Lists { concat: with: ; };
+
+catalog selection issue: message (Text), at: origin (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: origin ~ line, column: origin ~ column, endLine: origin ~ endLine, endColumn: origin ~ endColumn}
+  ]};
+
+catalog selection message: prefix (Text), name: name (Text), path: path (Text), include path: includePath (Boolean) -> Text =
+  if (includePath) then (join text: [prefix, path, ": ", name], with: "")
+  else (join text: [prefix, name], with: "");
+
+select catalog name (T, S): name (Imported Name), available: available ([Catalog Entry (T)]), path: path (Text), messages: messages (Catalog Messages), with: bind (({state: S, selection: Catalog Selection (T)}) -> Result (S, Parser Diagnostic)), state: state (S) -> Result (S, Parser Diagnostic) =
+  () >> {|
+    found = select: available, with: {entry | (entry ~ name) == (name ~ name)};
+    if ((length of: found) == 0)
+    then (Err: (catalog selection issue: (catalog selection message: (messages ~ missingPrefix), name: (name ~ name), path: path, include path: (messages ~ missingIncludesPath)), at: (name ~ origin)))
+    else (if ((length of: found) != 1)
+      then (Err: (catalog selection issue: (catalog selection message: (messages ~ ambiguousPrefix), name: (name ~ name), path: path, include path: (messages ~ ambiguousIncludesPath)), at: (name ~ origin)))
+      else (fold: found, with: {acc, item |
+        {state: state, selection: {entry: item ~ payload, requested: name}} >> bind}, from: (Ok: state)))
+  };
+
+# Move the Result match to a declaration with explicit generic parameter
+# types: the bootstrap cannot always infer a sum scrutinee in a fold block.
+advance catalog selection (T, S): acc (Result (S, Parser Diagnostic)), name: name (Imported Name), available: available ([Catalog Entry (T)]), path: path (Text), messages: messages (Catalog Messages), with: bind (({state: S, selection: Catalog Selection (T)}) -> Result (S, Parser Diagnostic)) -> Result (S, Parser Diagnostic) =
+  match: acc {
+    err: {issue | acc},
+    ok: {state | select catalog name: name, available: available, path: path, messages: messages, with: bind, state: state}
+  };
+
+catalog selection seed (S): state (S) -> Result (S, Parser Diagnostic) =
+  Ok: state;
+
+# Module names consist of ASCII word characters, spaces and selector
+# colons (Lexer/Export Reference). Partition by prefix in byte order,
+# keeping exact matches before longer names and retaining duplicates.
+catalog alphabet (Text) = " 0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
+
+order catalog names: names ([Imported Name]), prefix: prefix (Text), alphabet: alphabet ([Text]) -> [Imported Name] =
+  () >> {|
+    exact = select: names, with: {item (Imported Name) | (item ~ name) == prefix};
+    fold: alphabet, with: {acc ([Imported Name]), character (Text) | () >> {|
+      next = join text: [prefix, character], with: "";
+      children = select: names, with: {item (Imported Name) | starts with: next, in: (item ~ name)};
+      if ((length of: children) == 0)
+      then acc
+      else (concat: acc, with: (order catalog names: children, prefix: next, alphabet: alphabet))
+    }}, from: exact
+  };
+
+catalog requested names: names ([Imported Name]), wildcard: wildcard (Boolean), at: origin (Compiler Token) -> Result ([Imported Name], Parser Diagnostic) =
+  if (wildcard == false)
+  then (Ok: names)
+  else (if (any: names, satisfies: {item (Imported Name) | (ascii span: (item ~ name), in: catalog alphabet) != (code points: (item ~ name))})
+    then (Err: (catalog selection issue: "Invalid wildcard catalog name", at: origin))
+    else (Ok: (order catalog names: names, prefix: "", alphabet: (characters of: catalog alphabet))));
+
+# Callback parameter types are inferred from the generic inputs. The
+# bootstrap does not resolve declaration-local type parameters in block annotations.
+# Keep request order and stop at the first selection OR binding failure.
+# Wildcards use the bootstrap's lexicographic order, independent of
+# catalog insertion order. Selective requests retain source order.
+fold catalog selection (T, S): directive (Logical Directive), at: origin (Compiler Token), from: catalog ([Catalog Entry (T)]), messages: messages (Catalog Messages), with: bind (({state: S, selection: Catalog Selection (T)}) -> Result (S, Parser Diagnostic)), initial: initial (S) -> Result (S, Parser Diagnostic) =
+  () >> {|
+    available = select: catalog, with: {entry | (entry ~ path) == (directive ~ path)};
+    if ((length of: available) == 0)
+    then (Err: (catalog selection issue: (join text: [messages ~ emptyPrefix, directive ~ path], with: ""), at: origin))
+    else (() >> {|
+      names = if (directive ~ wildcard)
+        then (collect: available, with: {entry | {name: entry ~ name, alias: entry ~ name, origin: origin}})
+        else (directive ~ names);
+      match: (catalog requested names: names, wildcard: (directive ~ wildcard), at: origin) {
+        err: {issue | Err: issue},
+        ok: {ordered | fold: ordered, with: {acc, name |
+          advance catalog selection: acc, name: name, available: available, path: (directive ~ path), messages: messages, with: bind
+        }, from: (catalog selection seed: initial)}
+      }
+    })
+  };

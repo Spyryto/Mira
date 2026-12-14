@@ -1,0 +1,378 @@
+module Compiler / Type Expression;
+
+interface
+# Read one core type from a token slice, leaving its delimiters/refinement
+# to the caller. Refinement/projection are separate steps.
+Type Read Environment := {tokens: [Compiler Token], fallback: Compiler Token, types: [Type Name Entry], aliases: [Type Alias Entry]};
+Type Expression Read := {type: Compiler Type, next: Integer};
+read type expression: from: ;
+# Shared cursor operations for annotation readers on the same token slice.
+type index: ;
+arity text: ;
+type token at: in: ;
+type symbol at: value: in: ;
+type expression issue: at: in: ;
+expect type symbol: at: in: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Name { Type Name Entry; Type Alias Entry; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type { CtList: ; CtFunction: ; CtClosedRecord: ; CtOptionalRecord: ; };
+import Compiler / Type Name { Annotation Binding; Named Annotation Read; read named annotation: from: fallback: types: aliases: ; };
+import Compiler / Type Templates { apply type template: arguments: ; instantiate type alias: arguments: ; };
+import Data / Outcome { Ok: ; Err: ; Option; Some: ; None; };
+import Services / Text { join text: with: ; };
+
+Type Tuple Read := {items: [Compiler Type], next: Integer};
+Type Reader := (Integer) -> Result (Type Expression Read, Parser Diagnostic);
+Type Token Lookup := {position: Integer, found: Option (Compiler Token)};
+Regular Arguments := {slot: Integer, valid: Boolean};
+Decimal Digit := {rest: Number, digit: Text};
+
+type index: index (Integer) -> Integer = index + 1;
+previous type index: index (Integer) -> Integer = index - 1;
+
+type token at: index (Integer), in: env (Type Read Environment) -> Option (Compiler Token) =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Type Token Lookup) = {position: zero, found: None};
+    state = fold: (env ~ tokens), with: {acc (Type Token Lookup), token (Compiler Token) |
+      if ((acc ~ position) == index)
+      then (update: acc, with: {position: (type index: (acc ~ position)), found: (Some: token)})
+      else (update: acc, with: {position: (type index: (acc ~ position))})
+    }, from: initial;
+    state ~ found
+  };
+
+type symbol at: index (Integer), value: value (Text), in: env (Type Read Environment) -> Boolean =
+  match: (type token at: index, in: env) {
+    none: {| false},
+    some: {token | ((token ~ kind) == "Symbol") AND ((token ~ value) == value)}
+  };
+
+type expression issue: message (Text), at: index (Integer), in: env (Type Read Environment) -> Parser Diagnostic =
+  () >> {|
+    anchor = match: (type token at: index, in: env) {
+      none: {| env ~ fallback},
+      some: {token | token}
+    };
+    {code: "source_error", message: message, locations: [
+      {line: anchor ~ line, column: anchor ~ column, endLine: anchor ~ endLine, endColumn: anchor ~ endColumn}
+    ]}
+  };
+
+invalid type expression (Parser Diagnostic) = {code: "invalid_token_stream", message: "Type expression requires a valid start index", locations: []};
+
+expect type symbol: value (Text), at: index (Integer), in: env (Type Read Environment) -> Result (Integer, Parser Diagnostic) =
+  if (type symbol at: index, value: value, in: env)
+  then (Ok: (type index: index))
+  else (Err: (type expression issue: (join text: ["Expected ", value, " in type annotation"], with: ""), at: index, in: env));
+
+# Format a nonnegative arity using at most nine subtractions per decimal
+# digit. No native formatting service or extra runtime is required.
+decimal digit: value (Number), scale: scale (Number) -> Decimal Digit =
+  fold: ["1","2","3","4","5","6","7","8","9"], with: {state (Decimal Digit), digit (Text) |
+    if ((state ~ rest) >= scale)
+    then {rest: (state ~ rest) - scale, digit: digit}
+    else state}, from: {rest: value, digit: "0"};
+
+decimal scale: value (Number), from: scale (Number) -> Number =
+  if (value >= (scale * 10)) then (decimal scale: value, from: (scale * 10)) else scale;
+
+decimal arity: value (Number), scale: scale (Number) -> Text =
+  () >> {|
+    digit = decimal digit: value, scale: scale;
+    if (scale <= 1)
+    then (digit ~ digit)
+    else (join text: [digit ~ digit, (decimal arity: (digit ~ rest), scale: (scale / 10))], with: "")
+  };
+
+arity text: count (Integer) -> Text = decimal arity: count, scale: (decimal scale: count, from: 1);
+
+# A tuple of fixed arity and a function parameter tuple have the same
+# delimiters but different termination rules. Negative remaining means
+# a variable-length function parameter tuple.
+read type tuple items: env (Type Read Environment), from: start (Integer), remaining: remaining (Integer), items: items ([Compiler Type]), with: reader (Type Reader) -> Result (Type Tuple Read, Parser Diagnostic) =
+  match: (start >> reader) {
+    err: {issue | Err: issue},
+    ok: {item | (() >> {|
+      next = item ~ next;
+      values = append: (item ~ type), to: items;
+      done = if (remaining < 0) then (type symbol at: next, value: ")", in: env) else (remaining == 1);
+      if (done)
+      then (match: (expect type symbol: ")", at: next, in: env) {
+        err: {issue | Err: issue},
+        ok: {end | Ok: {items: values, next: end}}
+      })
+      else (match: (expect type symbol: ",", at: next, in: env) {
+        err: {issue | Err: issue},
+        ok: {begin | read type tuple items: env, from: begin, remaining: (if (remaining < 0) then remaining else (previous type index: remaining)), items: values, with: reader}
+      })
+    })}
+  };
+
+read function tuple: env (Type Read Environment), from: start (Integer), with: reader (Type Reader) -> Result (Type Tuple Read, Parser Diagnostic) =
+  if (type symbol at: start, value: ")", in: env)
+  then (Ok: {items: [], next: (type index: start)})
+  else (() >> {|
+    variable count (Integer) = 0 - 1;
+    read type tuple items: env, from: start, remaining: variable count, items: [], with: reader
+  });
+
+read generic tuple: env (Type Read Environment), annotation: annotation (Named Annotation Read), count: count (Integer), alias: alias (Boolean), with: reader (Type Reader) -> Result (Type Tuple Read, Parser Diagnostic) =
+  () >> {|
+    start = annotation ~ next;
+    if (type symbol at: start, value: "(", in: env)
+    then (read type tuple items: env, from: (type index: start), remaining: count, items: [], with: reader)
+    else (() >> {|
+      prefix = if (alias) then "Type alias " else "Type ";
+      message = join text: [prefix, annotation ~ name, " requires ", (arity text: count), " type arguments"], with: "";
+      Err: (type expression issue: message, at: start, in: env)
+    })
+  };
+
+declared arity: root (Compiler Type) -> Integer =
+  () >> {|
+    zero (Integer) = 0;
+    match: root {
+      ctOpaque: {node | length of: (node ~ arguments)},
+      ctParametricNamed: {node | length of: (node ~ arguments)},
+      ctSum: {node | length of: (node ~ arguments)},
+      ctSumReference: {node | length of: (node ~ arguments)},
+      ctNumber: {| zero},
+      ctInteger: {| zero},
+      ctText: {| zero},
+      ctBoolean: {| zero},
+      ctVariable: {node | zero},
+      ctNamed: {node | zero},
+      ctRefined: {node | zero},
+      ctTextRefined: {node | zero},
+      ctGrammarRefined: {node | zero},
+      ctStructural: {node | zero},
+      ctList: {node | zero},
+      ctListRefined: {node | zero},
+      ctFunction: {node | zero},
+      ctClosedRecord: {node | zero},
+      ctOpenRecord: {node | zero},
+      ctOptionalRecord: {node | zero}
+    }
+  };
+
+regular parameter: root (Compiler Type), slot: slot (Integer) -> Boolean =
+  match: root {
+    ctVariable: {id | id == slot},
+    ctNumber: {| false},
+    ctInteger: {| false},
+    ctText: {| false},
+    ctBoolean: {| false},
+    ctNamed: {node | false},
+    ctOpaque: {node | false},
+    ctParametricNamed: {node | false},
+    ctSum: {node | false},
+    ctSumReference: {node | false},
+    ctRefined: {node | false},
+    ctTextRefined: {node | false},
+    ctGrammarRefined: {node | false},
+    ctStructural: {node | false},
+    ctList: {node | false},
+    ctListRefined: {node | false},
+    ctFunction: {node | false},
+    ctClosedRecord: {node | false},
+    ctOpenRecord: {node | false},
+    ctOptionalRecord: {node | false}
+  };
+
+regular arguments: arguments ([Compiler Type]) -> Boolean =
+  () >> {|
+    first (Integer) = 0 - 1;
+    initial (Regular Arguments) = {slot: first, valid: true};
+    state = fold: arguments, with: {acc (Regular Arguments), argument (Compiler Type) |
+      {slot: (previous type index: (acc ~ slot)), valid: ((acc ~ valid) AND (regular parameter: argument, slot: (acc ~ slot)))}
+    }, from: initial;
+    state ~ valid
+  };
+
+regular application: root (Compiler Type), arguments: arguments ([Compiler Type]) -> Boolean =
+  match: root {
+    ctSumReference: {node | regular arguments: arguments},
+    ctOpaque: {node | true},
+    ctParametricNamed: {node | true},
+    ctSum: {node | true},
+    ctNumber: {| true},
+    ctInteger: {| true},
+    ctText: {| true},
+    ctBoolean: {| true},
+    ctVariable: {node | true},
+    ctNamed: {node | true},
+    ctRefined: {node | true},
+    ctTextRefined: {node | true},
+    ctGrammarRefined: {node | true},
+    ctStructural: {node | true},
+    ctList: {node | true},
+    ctListRefined: {node | true},
+    ctFunction: {node | true},
+    ctClosedRecord: {node | true},
+    ctOpenRecord: {node | true},
+    ctOptionalRecord: {node | true}
+  };
+
+finish declared application: root (Compiler Type), tuple: tuple (Type Tuple Read), in: env (Type Read Environment) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (regular application: root, arguments: (tuple ~ items))
+  then (match: (apply type template: root, arguments: (tuple ~ items)) {
+    err: {issue | Err: issue},
+    ok: {value | Ok: {type: value, next: tuple ~ next}}
+  })
+  else (Err: (type expression issue: "Recursive sum must preserve its type parameters", at: (tuple ~ next), in: env));
+
+read annotation binding: annotation (Named Annotation Read), in: env (Type Read Environment), with: reader (Type Reader) -> Result (Type Expression Read, Parser Diagnostic) =
+  match: (annotation ~ binding) {
+    annotationAlias: {alias | if ((alias ~ arity) > 0)
+      then (match: (read generic tuple: env, annotation: annotation, count: (alias ~ arity), alias: true, with: reader) {
+        err: {issue | Err: issue},
+        ok: {tuple | Ok: {type: (instantiate type alias: (alias ~ body), arguments: (tuple ~ items)), next: tuple ~ next}}
+      })
+      else (Ok: {type: alias ~ body, next: annotation ~ next})},
+    annotationDeclared: {root | (() >> {|
+      count = declared arity: root;
+      if (count > 0)
+      then (match: (read generic tuple: env, annotation: annotation, count: count, alias: false, with: reader) {
+        err: {issue | Err: issue},
+        ok: {tuple | finish declared application: root, tuple: tuple, in: env}
+      })
+      else (Ok: {type: root, next: annotation ~ next})
+    })}
+  };
+
+read list type: env (Type Read Environment), from: start (Integer), with: reader (Type Reader) -> Result (Type Expression Read, Parser Diagnostic) =
+  match: (start >> reader) {
+    err: {issue | Err: issue},
+    ok: {item | match: (expect type symbol: "]", at: (item ~ next), in: env) {
+      err: {issue | Err: issue},
+      ok: {next | Ok: {type: (CtList: (item ~ type)), next: next}}
+    }}
+  };
+
+read function type: env (Type Read Environment), from: start (Integer), with: reader (Type Reader) -> Result (Type Expression Read, Parser Diagnostic) =
+  match: (read function tuple: env, from: start, with: reader) {
+    err: {issue | Err: issue},
+    ok: {tuple | match: (expect type symbol: "->", at: (tuple ~ next), in: env) {
+      err: {issue | Err: issue},
+      ok: {next | match: (next >> reader) {
+        err: {issue | Err: issue},
+        ok: {result | Ok: {type: (CtFunction: {parameters: tuple ~ items, result: result ~ type}), next: result ~ next}}
+      }}
+    }}
+  };
+
+# A field label differs from a type name: all consecutive Word tokens
+# are allowed, including where; a quoted Text token is a complete label.
+Record Field := {key: Text, type: Compiler Type};
+Record Key Read := {key: Text, next: Integer};
+Record Key Scan := {next: Integer, words: [Text], done: Boolean};
+Record Fields Read := {required: [Record Field], optional: [Record Field], next: Integer};
+
+scan record key: state (Record Key Scan), token: token (Compiler Token), from: start (Integer) -> Record Key Scan =
+  if (state ~ done)
+  then state
+  else (if ((state ~ next) < start)
+    then (update: state, with: {next: (type index: (state ~ next))})
+    else (if ((token ~ kind) == "Word")
+      then (update: state, with: {next: (type index: (state ~ next)), words: (append: (token ~ value), to: (state ~ words))})
+      else (update: state, with: {done: true})));
+
+read word record key: env (Type Read Environment), from: start (Integer) -> Record Key Read =
+  () >> {|
+    zero (Integer) = 0;
+    initial (Record Key Scan) = {next: zero, words: [], done: false};
+    state = fold: (env ~ tokens), with: {acc (Record Key Scan), token (Compiler Token) | scan record key: acc, token: token, from: start}, from: initial;
+    {key: (join text: (state ~ words), with: " "), next: state ~ next}
+  };
+
+read record key: env (Type Read Environment), from: start (Integer) -> Result (Record Key Read, Parser Diagnostic) =
+  match: (type token at: start, in: env) {
+    none: {| Err: (type expression issue: "Expected record type field", at: start, in: env)},
+    some: {token | if ((token ~ kind) == "Text")
+      then (Ok: {key: token ~ value, next: (type index: start)})
+      else (if ((token ~ kind) == "Word")
+        then (Ok: (read word record key: env, from: start))
+        else (Err: (type expression issue: "Expected record type field", at: start, in: env)))}
+  };
+
+record contains key: fields (Record Fields Read), key: key (Text) -> Boolean =
+  (any: (fields ~ required), satisfies: {field (Record Field) | (field ~ key) == key}) OR
+  (any: (fields ~ optional), satisfies: {field (Record Field) | (field ~ key) == key});
+
+add record field: fields (Record Fields Read), field: field (Record Field), optional: optional (Boolean), next: next (Integer) -> Record Fields Read =
+  if (optional)
+  then (update: fields, with: {optional: (append: field, to: (fields ~ optional)), next: next})
+  else (update: fields, with: {required: (append: field, to: (fields ~ required)), next: next});
+
+finish record type: fields (Record Fields Read) -> Type Expression Read =
+  {type: (if ((length of: (fields ~ optional)) == 0)
+    then (CtClosedRecord: (fields ~ required))
+    else (CtOptionalRecord: {required: fields ~ required, optional: fields ~ optional})), next: fields ~ next};
+
+read record fields: env (Type Read Environment), fields: fields (Record Fields Read), with: reader (Type Reader) -> Result (Type Expression Read, Parser Diagnostic) =
+  () >> {|
+    start = fields ~ next;
+    match: (read record key: env, from: start) {
+      err: {issue | Err: issue},
+      ok: {key | if (record contains key: fields, key: (key ~ key))
+        then (Err: (type expression issue: (join text: ["Duplicate type field ", key ~ key], with: ""), at: start, in: env))
+        else (() >> {|
+          optional = type symbol at: (key ~ next), value: "?", in: env;
+          colon = if (optional) then (type index: (key ~ next)) else (key ~ next);
+          match: (expect type symbol: ":", at: colon, in: env) {
+            err: {issue | Err: issue},
+            ok: {begin | match: (begin >> reader) {
+              err: {issue | Err: issue},
+              ok: {item | (() >> {|
+                updated = add record field: fields, field: {key: key ~ key, type: item ~ type}, optional: optional, next: (item ~ next);
+                if (type symbol at: (item ~ next), value: "}", in: env)
+                then (Ok: (finish record type: (update: updated, with: {next: (type index: (item ~ next))})))
+                else (match: (expect type symbol: ",", at: (item ~ next), in: env) {
+                  err: {issue | Err: issue},
+                  ok: {next | read record fields: env, fields: (update: updated, with: {next: next}), with: reader}
+                })
+              })}
+            }}
+          }
+        })}
+    }
+  };
+
+read record type: env (Type Read Environment), from: start (Integer), with: reader (Type Reader) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (type symbol at: start, value: "}", in: env)
+  then (Ok: {type: (CtClosedRecord: []), next: (type index: start)})
+  else (read record fields: env, fields: {required: [], optional: [], next: start}, with: reader);
+
+# Recursive calls stay on the same core reader, with an explicit depth
+# budget. Tuple recursion is independent of the type nesting budget.
+read core type: env (Type Read Environment), from: start (Integer), depth: depth (Integer) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (depth > 32)
+  then (Err: (type expression issue: "Type annotation nesting exceeds 32", at: start, in: env))
+  else (() >> {|
+    child depth = type index: depth;
+    reader (Type Reader) = {position (Integer) | read core type: env, from: position, depth: child depth};
+    if (type symbol at: start, value: "[", in: env)
+    then (read list type: env, from: (type index: start), with: reader)
+    else (if (type symbol at: start, value: "(", in: env)
+      then (read function type: env, from: (type index: start), with: reader)
+      else (if (type symbol at: start, value: "{", in: env)
+        then (read record type: env, from: (type index: start), with: reader)
+        else (match: (read named annotation: (env ~ tokens), from: start, fallback: (env ~ fallback), types: (env ~ types), aliases: (env ~ aliases)) {
+          err: {issue | Err: issue},
+          ok: {annotation | read annotation binding: annotation, in: env, with: reader}
+        })))
+  });
+
+read type expression: env (Type Read Environment), from: start (Integer) -> Result (Type Expression Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start <= (length of: (env ~ tokens))))
+  then (() >> {|
+    zero (Integer) = 0;
+    read core type: env, from: start, depth: zero
+  })
+  else (Err: invalid type expression);

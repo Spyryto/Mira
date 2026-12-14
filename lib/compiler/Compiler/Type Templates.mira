@@ -1,0 +1,172 @@
+module Compiler / Type Templates;
+
+interface
+# Declaration-local slots, independent of the inference environment.
+Type Slot := {id: Integer, type: Compiler Type};
+substitute type: slots: ;
+apply type template: arguments: ;
+instantiate type alias: arguments: ;
+import Compiler / Type { Compiler Type; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type {
+  CtVariable: ; CtOpaque: ; CtParametricNamed: ; CtSum: ; CtSumReference: ;
+  CtList: ; CtListRefined: ; CtClosedRecord: ; CtOpenRecord: ;
+  CtOptionalRecord: ; CtFunction: ;
+};
+import Data / Outcome { Ok: ; Err: ; };
+
+# A replacement is returned as supplied, not recursively substituted.
+# Last binding wins, as in the bootstrap's local slot map.
+substitute variable: root (Compiler Type), id: id (Integer), slots: slots ([Type Slot]) -> Compiler Type =
+  fold: slots, with: {current (Compiler Type), slot (Type Slot) |
+    if ((slot ~ id) == id) then (slot ~ type) else current}, from: root;
+
+# Mirror TypeTemplates.substitute, not the general structural traversal:
+# named/refined/structural types are opaque to this particular operation.
+# Recursive sum references retain their declaration key and do not unfold.
+substitute type: root (Compiler Type), slots: slots ([Type Slot]) -> Compiler Type =
+  match: root {
+    ctNumber: {| root},
+    ctInteger: {| root},
+    ctText: {| root},
+    ctBoolean: {| root},
+    ctVariable: {id | substitute variable: root, id: id, slots: slots},
+    ctNamed: {node | root},
+    ctOpaque: {node | CtOpaque: {name: node ~ name,
+      arguments: (collect: (node ~ arguments), with: {child (Compiler Type) | substitute type: child, slots: slots})}},
+    ctParametricNamed: {node | CtParametricNamed: {name: node ~ name,
+      base: (substitute type: (node ~ base), slots: slots),
+      arguments: (collect: (node ~ arguments), with: {child (Compiler Type) | substitute type: child, slots: slots})}},
+    ctSum: {node | CtSum: {name: node ~ name, declaration: node ~ declaration, nullary: node ~ nullary,
+      arguments: (collect: (node ~ arguments), with: {child (Compiler Type) | substitute type: child, slots: slots}),
+      payloads: (collect: (node ~ payloads), with: {entry ({tag: Text, type: Compiler Type}) |
+        {tag: entry ~ tag, type: (substitute type: (entry ~ type), slots: slots)}})}},
+    ctSumReference: {node | CtSumReference: {name: node ~ name, declaration: node ~ declaration,
+      arguments: (collect: (node ~ arguments), with: {child (Compiler Type) | substitute type: child, slots: slots})}},
+    ctRefined: {node | root},
+    ctTextRefined: {node | root},
+    ctGrammarRefined: {node | root},
+    ctStructural: {node | root},
+    ctList: {item | CtList: (substitute type: item, slots: slots)},
+    ctListRefined: {node | CtListRefined: {base: (substitute type: (node ~ base), slots: slots), length: node ~ length}},
+    ctFunction: {node | CtFunction: {
+      parameters: (collect: (node ~ parameters), with: {child (Compiler Type) | substitute type: child, slots: slots}),
+      result: (substitute type: (node ~ result), slots: slots)}},
+    ctClosedRecord: {fields | CtClosedRecord: (collect: fields, with: {field ({key: Text, type: Compiler Type}) |
+      {key: field ~ key, type: (substitute type: (field ~ type), slots: slots)}})},
+    ctOpenRecord: {node | CtOpenRecord: {
+      fields: (collect: (node ~ fields), with: {field ({key: Text, type: Compiler Type}) |
+        {key: field ~ key, type: (substitute type: (field ~ type), slots: slots)}}),
+      tail: (substitute type: (node ~ tail), slots: slots)}},
+    ctOptionalRecord: {node | CtOptionalRecord: {
+      required: (collect: (node ~ required), with: {field ({key: Text, type: Compiler Type}) |
+        {key: field ~ key, type: (substitute type: (field ~ type), slots: slots)}}),
+      optional: (collect: (node ~ optional), with: {field ({key: Text, type: Compiler Type}) |
+        {key: field ~ key, type: (substitute type: (field ~ type), slots: slots)}})}}
+  };
+
+template issue: message (Text) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: []};
+
+invalid template (Parser Diagnostic) = template issue: "Expected a parametric type template";
+wrong argument count (Parser Diagnostic) = template issue: "Wrong number of type arguments";
+
+Template Slot Scan := {position: Integer, slots: [Type Slot], valid: Boolean};
+Alias Slot Scan := {next: Integer, slots: [Type Slot]};
+
+next template index: index (Integer) -> Integer = index + 1;
+next alias slot: index (Integer) -> Integer = index - 1;
+
+# Zip a parameter list with arguments by position. The caller has already
+# checked the lengths. No native map or mutable cursor is necessary.
+template parameter at: position (Integer), in: parameters ([Compiler Type]), argument: argument (Compiler Type), state: state (Template Slot Scan) -> Template Slot Scan =
+  () >> {|
+    zero (Integer) = 0;
+    found = fold: parameters, with: {acc ({position: Integer, state: Template Slot Scan}), parameter (Compiler Type) |
+      if ((acc ~ position) == position)
+      then (() >> {|
+        chosen = match: parameter {
+          ctVariable: {id | if (id < 0)
+            then (update: (acc ~ state), with: {slots: (append: {id: id, type: argument}, to: (acc ~ state ~ slots))})
+            else (update: (acc ~ state), with: {valid: false})},
+          ctNumber: {| update: (acc ~ state), with: {valid: false}},
+          ctInteger: {| update: (acc ~ state), with: {valid: false}},
+          ctText: {| update: (acc ~ state), with: {valid: false}},
+          ctBoolean: {| update: (acc ~ state), with: {valid: false}},
+          ctNamed: {node | update: (acc ~ state), with: {valid: false}},
+          ctOpaque: {node | update: (acc ~ state), with: {valid: false}},
+          ctParametricNamed: {node | update: (acc ~ state), with: {valid: false}},
+          ctSum: {node | update: (acc ~ state), with: {valid: false}},
+          ctSumReference: {node | update: (acc ~ state), with: {valid: false}},
+          ctRefined: {node | update: (acc ~ state), with: {valid: false}},
+          ctTextRefined: {node | update: (acc ~ state), with: {valid: false}},
+          ctGrammarRefined: {node | update: (acc ~ state), with: {valid: false}},
+          ctStructural: {node | update: (acc ~ state), with: {valid: false}},
+          ctList: {node | update: (acc ~ state), with: {valid: false}},
+          ctListRefined: {node | update: (acc ~ state), with: {valid: false}},
+          ctFunction: {node | update: (acc ~ state), with: {valid: false}},
+          ctClosedRecord: {node | update: (acc ~ state), with: {valid: false}},
+          ctOpenRecord: {node | update: (acc ~ state), with: {valid: false}},
+          ctOptionalRecord: {node | update: (acc ~ state), with: {valid: false}}
+        };
+        {position: (next template index: (acc ~ position)), state: chosen}
+      })
+      else (update: acc, with: {position: (next template index: (acc ~ position))})
+    }, from: {position: zero, state: state};
+    found ~ state
+  };
+
+apply template parameters: template (Compiler Type), parameters: parameters ([Compiler Type]), arguments: arguments ([Compiler Type]) -> Result (Compiler Type, Parser Diagnostic) =
+  if ((length of: parameters) != (length of: arguments))
+  then (Err: wrong argument count)
+  else (() >> {|
+    zero (Integer) = 0;
+    initial (Template Slot Scan) = {position: zero, slots: [], valid: true};
+    state = fold: arguments, with: {acc (Template Slot Scan), argument (Compiler Type) | () >> {|
+      chosen = template parameter at: (acc ~ position), in: parameters, argument: argument, state: acc;
+      update: chosen, with: {position: (next template index: (acc ~ position))}
+    }}, from: initial;
+    if (state ~ valid)
+    then (Ok: (substitute type: template, slots: (state ~ slots)))
+    else (Err: invalid template)
+  });
+
+apply type template: template (Compiler Type), arguments: arguments ([Compiler Type]) -> Result (Compiler Type, Parser Diagnostic) =
+  match: template {
+    ctOpaque: {node | apply template parameters: template, parameters: (node ~ arguments), arguments: arguments},
+    ctParametricNamed: {node | apply template parameters: template, parameters: (node ~ arguments), arguments: arguments},
+    ctSum: {node | apply template parameters: template, parameters: (node ~ arguments), arguments: arguments},
+    ctSumReference: {node | apply template parameters: template, parameters: (node ~ arguments), arguments: arguments},
+    ctNumber: {| Err: invalid template},
+    ctInteger: {| Err: invalid template},
+    ctText: {| Err: invalid template},
+    ctBoolean: {| Err: invalid template},
+    ctVariable: {node | Err: invalid template},
+    ctNamed: {node | Err: invalid template},
+    ctRefined: {node | Err: invalid template},
+    ctTextRefined: {node | Err: invalid template},
+    ctGrammarRefined: {node | Err: invalid template},
+    ctStructural: {node | Err: invalid template},
+    ctList: {node | Err: invalid template},
+    ctListRefined: {node | Err: invalid template},
+    ctFunction: {node | Err: invalid template},
+    ctClosedRecord: {node | Err: invalid template},
+    ctOpenRecord: {node | Err: invalid template},
+    ctOptionalRecord: {node | Err: invalid template}
+  };
+
+# Transparent aliases introduce no new Compiler Type alternative.
+# The annotation parser is responsible for matching the declared arity.
+instantiate type alias: body (Compiler Type), arguments: arguments ([Compiler Type]) -> Compiler Type =
+  if ((length of: arguments) == 0)
+  then body
+  else (() >> {|
+    first (Integer) = 0 - 1;
+    initial (Alias Slot Scan) = {next: first, slots: []};
+    state = fold: arguments, with: {acc (Alias Slot Scan), argument (Compiler Type) |
+      {next: (next alias slot: (acc ~ next)), slots: (append: {id: acc ~ next, type: argument}, to: (acc ~ slots))}}, from: initial;
+    substitute type: body, slots: (state ~ slots)
+  });

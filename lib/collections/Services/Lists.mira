@@ -1,0 +1,6 @@
+module Services / Lists;
+interface
+# Stable shallow concatenation and exactly one level of flatten.
+# Valid typed Mira lists; no deep copy or physical identity guarantee.
+concat (T): with: :: ([T], [T]) -> [T];
+flatten (T): :: ([[T]]) -> [T];

@@ -1,0 +1,28 @@
+module Compiler / Type Identity;
+
+interface
+# Explicit module qualification and exported identity overrides.
+# Overrides map local names to canonical names, not runtime identifiers.
+Type Identity Entry := {name: Text, identity: Text};
+Type Identity Context := {modulePath: Option (Text), overrides: [Type Identity Entry]};
+type declaration identity: in: ;
+import Data / Outcome { Option; };
+
+implementation
+import Data / Outcome { Some: ; None; };
+import Services / Text { join text: with: ; };
+
+type declaration identity: name (Text), in: context (Type Identity Context) -> Text =
+  () >> {|
+    initial (Option (Text)) = None;
+    found = fold: (context ~ overrides), with: {acc (Option (Text)), entry (Type Identity Entry) |
+      if ((entry ~ name) == name) then (Some: (entry ~ identity)) else acc
+    }, from: initial;
+    match: found {
+      some: {identity | identity},
+      none: {| match: (context ~ modulePath) {
+        none: {| name},
+        some: {path | join text: [path, name], with: " / "}
+      }}
+    }
+  };

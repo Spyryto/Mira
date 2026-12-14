@@ -1,0 +1,66 @@
+module Compiler / Grammar Closure;
+
+interface
+# State sets are unique and ascending (canonical subset identity).
+# The graph and seeds must already satisfy the NFA state invariant.
+epsilon closure: seeds: ;
+nfa move: states: code: ;
+import Compiler / Grammar NFA { Nfa Graph; };
+
+implementation
+import Compiler / Grammar NFA { Nfa Epsilon; Nfa Edge; };
+
+state member: value (Integer), in: states ([Integer]) -> Boolean =
+  any: states, satisfies: {item (Integer) | item == value};
+
+add state: value (Integer), to: states ([Integer]) -> [Integer] =
+  if (state member: value, in: states)
+  then states
+  else (append: value, to: states);
+
+# The state space is bounded to 256. Enumerating its indices avoids
+# host sorting, preserves canonical numeric order and removes duplicates.
+next state id: value (Integer) -> Integer = value + 1;
+
+ordered states: states ([Integer]), from: index (Integer), count: count (Integer), into: result ([Integer]) -> [Integer] =
+  if (index >= count)
+  then result
+  else (() >> {|
+    items = if (state member: index, in: states) then (append: index, to: result) else result;
+    ordered states: states, from: (next state id: index), count: count, into: items
+  });
+
+canonical states: states ([Integer]), count: count (Integer) -> [Integer] =
+  () >> {|
+    zero (Integer) = 0;
+    ordered states: states, from: zero, count: count, into: []
+  };
+
+# A monotone fixed point over the epsilon edge list. Each successful
+# pass adds at least one state; cycles cannot keep the loop alive.
+expand epsilon: states ([Integer]), edge: edge (Nfa Epsilon) -> [Integer] =
+  if (state member: (edge ~ from), in: states)
+  then (add state: (edge ~ to), to: states)
+  else states;
+
+close epsilon: graph (Nfa Graph), states: states ([Integer]) -> [Integer] =
+  () >> {|
+    expanded = fold: (graph ~ epsilon), with: {acc ([Integer]), edge (Nfa Epsilon) | expand epsilon: acc, edge: edge}, from: states;
+    if ((length of: expanded) == (length of: states))
+    then (canonical states: expanded, count: (graph ~ count))
+    else (close epsilon: graph, states: expanded)
+  };
+
+epsilon closure: graph (Nfa Graph), seeds: seeds ([Integer]) -> [Integer] =
+  close epsilon: graph, states: (canonical states: seeds, count: (graph ~ count));
+
+# Move consumes exactly one ASCII code; epsilon closure is a separate
+# operation so the future subset construction can compose both.
+nfa move: graph (Nfa Graph), states: states ([Integer]), code: code (Integer) -> [Integer] =
+  () >> {|
+    targets = fold: (graph ~ edges), with: {acc ([Integer]), edge (Nfa Edge) |
+      if ((state member: (edge ~ from), in: states) AND (state member: code, in: (edge ~ codes)))
+      then (add state: (edge ~ to), to: acc)
+      else acc}, from: [];
+    canonical states: targets, count: (graph ~ count)
+  };

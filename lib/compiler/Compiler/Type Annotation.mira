@@ -1,0 +1,99 @@
+module Compiler / Type Annotation;
+
+interface
+# Complete annotation on a token slice without the End token.
+# The grammar resolver is present only in a preceding flat nominal context.
+Annotation Options := {allowProjection: Boolean, resolver: Option (Grammar Resolver)};
+read type annotation: with: ;
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Expression { Type Read Environment; };
+import Compiler / Grammar Refinement { Grammar Resolver; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Option; };
+
+implementation
+import Compiler / Type { CtStructural: ; };
+import Compiler / Type Expression { Type Expression Read; read type expression: from: ; type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; };
+import Compiler / Grammar Refinement { read grammar refinement: base: from: resolver: ; };
+import Compiler / Numeric Refinement { read numeric refinement: base: from: ; };
+import Compiler / Text Refinement { read text refinement: base: from: ; };
+import Compiler / Text Choices { text representation: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+annotation word at: index (Integer), value: value (Text), in: env (Type Read Environment) -> Boolean =
+  match: (type token at: index, in: env) {
+    none: {| false},
+    some: {token | ((token ~ kind) == "Word") AND ((token ~ value) == value)}
+  };
+
+projection issue: env (Type Read Environment), at: index (Integer) -> Parser Diagnostic =
+  type expression issue: "Structural projection requires a named record type", at: index, in: env;
+
+# Keep the outer nominal identity; unwrap only nonparametric named bases.
+# Open/optional records and parametric named types are not projections.
+project named shape: root (Compiler Type), name: name (Text), issue: issue (Parser Diagnostic) -> Result (Compiler Type, Parser Diagnostic) =
+  match: root {
+    ctNamed: {node | project named shape: (node ~ base), name: name, issue: issue},
+    ctClosedRecord: {fields | Ok: (CtStructural: {name: name, fields: fields})},
+    ctNumber: {| Err: issue}, ctInteger: {| Err: issue}, ctText: {| Err: issue}, ctBoolean: {| Err: issue},
+    ctVariable: {v | Err: issue}, ctOpaque: {v | Err: issue}, ctParametricNamed: {v | Err: issue},
+    ctSum: {v | Err: issue}, ctSumReference: {v | Err: issue}, ctRefined: {v | Err: issue},
+    ctTextRefined: {v | Err: issue}, ctGrammarRefined: {v | Err: issue}, ctStructural: {v | Err: issue},
+    ctList: {v | Err: issue}, ctListRefined: {v | Err: issue}, ctFunction: {v | Err: issue},
+    ctOpenRecord: {v | Err: issue}, ctOptionalRecord: {v | Err: issue}
+  };
+
+project annotation: root (Compiler Type), issue: issue (Parser Diagnostic) -> Result (Compiler Type, Parser Diagnostic) =
+  match: root {
+    ctNamed: {node | project named shape: (node ~ base), name: (node ~ name), issue: issue},
+    ctClosedRecord: {v | Err: issue},
+    ctNumber: {| Err: issue}, ctInteger: {| Err: issue}, ctText: {| Err: issue}, ctBoolean: {| Err: issue},
+    ctVariable: {v | Err: issue}, ctOpaque: {v | Err: issue}, ctParametricNamed: {v | Err: issue},
+    ctSum: {v | Err: issue}, ctSumReference: {v | Err: issue}, ctRefined: {v | Err: issue},
+    ctTextRefined: {v | Err: issue}, ctGrammarRefined: {v | Err: issue}, ctStructural: {v | Err: issue},
+    ctList: {v | Err: issue}, ctListRefined: {v | Err: issue}, ctFunction: {v | Err: issue},
+    ctOpenRecord: {v | Err: issue}, ctOptionalRecord: {v | Err: issue}
+  };
+
+# Dispatch in bootstrap order: grammar, cardinality, text, numeric.
+read annotation refinement: env (Type Read Environment), base: base (Compiler Type), from: start (Integer), with: options (Annotation Options) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (annotation word at: start, value: "matches", in: env)
+  then (read grammar refinement: env, base: base, from: start, resolver: (options ~ resolver))
+  else (if (type symbol at: start, value: "(", in: env)
+    then (read numeric refinement: env, base: base, from: start)
+    else (if (text representation: base)
+      then (read text refinement: env, base: base, from: start)
+      else (read numeric refinement: env, base: base, from: start)));
+
+refine annotation: env (Type Read Environment), core: core (Type Expression Read), projected: projected (Boolean), with: options (Annotation Options) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (annotation word at: (core ~ next), value: "where", in: env)
+  then (if (projected)
+    then (Err: (type expression issue: "Refinement cannot refine a structural projection", at: (core ~ next), in: env))
+    else (read annotation refinement: env, base: (core ~ type), from: (type index: (core ~ next)), with: options))
+  else (Ok: core);
+
+finish annotation: env (Type Read Environment), core: core (Type Expression Read), projected: projected (Boolean) -> Result (Compiler Type, Parser Diagnostic) =
+  if ((core ~ next) != (length of: (env ~ tokens)))
+  then (Err: (type expression issue: "Unexpected token in type annotation", at: (core ~ next), in: env))
+  else (if (projected)
+    then (project annotation: (core ~ type), issue: (projection issue: env, at: (core ~ next)))
+    else (Ok: (core ~ type)));
+
+read annotation body: env (Type Read Environment), from: start (Integer), projected: projected (Boolean), with: options (Annotation Options) -> Result (Compiler Type, Parser Diagnostic) =
+  match: (read type expression: env, from: start) {
+    err: {issue | Err: issue},
+    ok: {core | match: (refine annotation: env, core: core, projected: projected, with: options) {
+      err: {issue | Err: issue},
+      ok: {refined | finish annotation: env, core: refined, projected: projected}
+    }}
+  };
+
+read type annotation: env (Type Read Environment), with: options (Annotation Options) -> Result (Compiler Type, Parser Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    projected = type symbol at: zero, value: "~", in: env;
+    start = if (projected) then (type index: zero) else zero;
+    if (projected AND ((options ~ allowProjection) == false))
+    then (Err: (type expression issue: "Structural projection is an annotation, not a nominal base", at: start, in: env))
+    else (read annotation body: env, from: start, projected: projected, with: options)
+  };

@@ -180,3 +180,59 @@ C3.2 verificato 5/5 su 8cba4d5 (Studio 48350041438). Il profiling C3.3 della PR 
 Primo port autonomo di una componente del frontend: `Compiler / Module Path` riproduce ModulePath.hx su token Compiler Token. Il contratto read module path:from: accetta token e indice Integer, restituisce Result (Module Path Read, Parser Diagnostic); path è il nome canonico, next l'indice zero-based dopo il punto e virgola. Stessa grammatica di module/implements, parole separate da spazio, segmenti da slash; underscore isolato non valido, End/terminatore e primo errore con coordinate reali. Input senza token sufficienti o indice fuori range ha diagnostica invalid_token_stream, nessuna posizione inventata. Il fold conserva stato immutabile e congela il risultato dopo errore/terminatore; attraversa comunque la coda della lista, non è un'ottimizzazione del parser. Riutilizza join text:with: di Services / Text e il provider Text Extern JS/PHP esistente: nessuna nuova implementazione Haxe, JS o PHP dell'algoritmo.
 
 Il consumer examples/compiler-module-path è compilabile su JS e PHP; il runner differenziale usa token reali, nomi canonici verificati contro il risultato del compilatore ordinario e diagnostiche confrontate con il riferimento, più casi di start offset/stream incompleto. Il runner JS e il bridge lexer preesistente sono debito transitorio. Nessun nuovo bridge. Haxe ModulePath.hx (circa 25 righe) rimane autorevole nel compilatore bootstrap; il port Mira è candidato a componente del frontend autonomo, non una sostituzione di produzione già effettuata. CI da verificare. Non avviare un nuovo ciclo di profilazione. SYN-10 resta aperto.
+
+## C4/C6.14a — richieste di dipendenza (candidato)
+
+688ab3c CI 5/5 verde. Audit: Module Frontend legge un singolo modulo
+con cataloghi pre-raccolti. Modules.collect Haxe mantiene ancora visita,
+resolver, limiti, cache, selezione provider, import ereditati e diagnostiche
+globali. Compiler / Module Dependencies proietta le richieste dirette
+con target selezionato, service originale, fase, nomi e token origine,
+riusando Module Syntax, Module Header, Data / Dictionary e Lists.
+Input di selezione gia validato; non e ancora un loader. Fixture
+differenziale JS/PHP contro Compiler.interfaces.dependencies, con
+import/export, alias, wildcard, implements, legacy, vuoto ed errore
+sintattico. La visita ricorsiva, validazione path, import ereditati e
+precedenza globale delle diagnostiche restano da portare. Nessun Haxe,
+extern o profiling nuovo. CI da verificare; nessun merge.
+
+CI 3837b1b: catena aggiornata a #385; #380 5/5, #382 5/5, #383 3/3,
+#384 3/4. Studio verify-static 151054300912: statici 326/326,
+dogfood 18/19, coordinate Number invece di Integer nel record fallback
+Module Dependencies:56:38. Fix in Mira: token esplicitamente tipizzato
+con coordinate Integer, lookup invariato, nessuna origine sintetica
+restituita. Test e bootstrap invariati. Module Graph sospeso fino a CI
+applicabile verde. Nessun merge.
+
+## C4/C6.14b — Module Graph (candidato)
+
+f725434: CI 5/5 verde, 326/326 statici e 19/19 dogfood; verifica
+statica 183.1 s rispetto a 399.6 s. Riprendiamo il self-hosting.
+Compiler / Module Graph visita il sottoinsieme logico nominato su
+bundle di token: archi preordine, cache dei completamenti postordine,
+stack attivo, limiti letture/profondita. Riusa Data / Dictionary,
+Module Header, Module Dependencies, Services / Text e append Core.
+Origini e file conservati. Test differenziali JS/PHP contro bootstrap
+per archi, ciclo, mancanza, mismatch semplice e profondita; golden per
+ordine, cache e forme escluse. Nessun nuovo Haxe o extern. Non e un
+loader completo: resolver fisico e dimensione testo, file legacy,
+contratti/provider, controlli semantici, precedenza completa errori
+(anche mismatch anticipato) e integrazione restano aperti.
+CI da verificare. Nessun merge.
+
+## C4/C6.14c — Resolver tipizzato e budget sorgenti (candidato)
+
+2264ac3: CI 5/5 verde, statici 326/326, dogfood 19/19 (84.8 s).
+Il grafo logico ora usa Option (Graph Resolver), funzione da path a
+Graph Resolution: assente, errore lettura, sorgente risolto. Graph Input
+porta token e lunghezza originale in unita del bootstrap; limite
+cumulativo 2000000 prima di validare la nuova sorgente, esclusi i cache
+hit. Il root contribuisce al budget, ma il bootstrap verifica il limite
+al caricamento delle dipendenze. L'adapter token-only precedente usa
+size zero e conserva la API. Nessuna apertura file, rete o lexer nuovo:
+questo contratto richiede un produttore fidato di token/lunghezze e
+traduzione degli errori del resolver. Casi JS/PHP nel runner esistente,
+anche soglia esatta, errore annidato, cache e confronto bootstrap con
+sorgente oltre budget. Nessuna modifica Haxe/extern; fixture JS debito
+transitorio fino al runner Mira. Legacy, contratti/provider e integrazione
+semantica restano da migrare. CI da verificare; nessun merge.

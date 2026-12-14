@@ -1,0 +1,71 @@
+module Compiler / Import Name;
+
+interface
+# An item without its terminating semicolon; used by grouped and
+# single-symbol imports. Canonical name and alias retain the first token.
+Imported Name := {name: Text, alias: Text, origin: Compiler Token};
+read import name: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Export Reference { read export reference: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+Import Name State := {left: [Compiler Token], right: [Compiler Token], first: [Compiler Token], arrow: Boolean, issues: [Parser Diagnostic]};
+
+import name issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+alias arrow: token (Compiler Token) -> Boolean =
+  ((token ~ kind) == "Symbol") AND ((token ~ value) == "=>");
+
+scan import name: state (Import Name State), token: token (Compiler Token) -> Import Name State =
+  if ((length of: (state ~ issues)) > 0)
+  then state
+  else (() >> {|
+    anchored = if ((length of: (state ~ first)) == 0) then (update: state, with: {first: [token]}) else state;
+    if (alias arrow: token)
+    then (if (anchored ~ arrow)
+      then (update: anchored, with: {issues: [(import name issue: "Duplicate import alias", at: token)]})
+      else (update: anchored, with: {arrow: true}))
+    else (if (anchored ~ arrow)
+      then (update: anchored, with: {right: (append: token, to: (anchored ~ right))})
+      else (update: anchored, with: {left: (append: token, to: (anchored ~ left))}))
+  });
+
+# After reference validation, each colon token is exactly one selector label.
+import arity: tokens ([Compiler Token]) -> Integer =
+  length of: (select: tokens, with: {token | ((token ~ kind) == "Symbol") AND ((token ~ value) == ":")});
+
+finish anchored name: state (Import Name State), anchor: anchor (Compiler Token) -> Result (Imported Name, Parser Diagnostic) =
+  if ((state ~ arrow) AND (((length of: (state ~ left)) == 0) OR ((length of: (state ~ right)) == 0)))
+  then (Err: (import name issue: "Expected names on both sides of =>", at: anchor))
+  else (match: (read export reference: (state ~ left)) {
+    ok: {name | if (state ~ arrow)
+      then (match: (read export reference: (state ~ right)) {
+        ok: {alias | if ((import arity: (state ~ left)) == (import arity: (state ~ right)))
+          then (Ok: {name: name, alias: alias, origin: anchor})
+          else (Err: (import name issue: "Import alias must preserve selector arity", at: anchor))},
+        err: {issue | Err: issue}
+      })
+      else (Ok: {name: name, alias: name, origin: anchor})},
+    err: {issue | Err: issue}
+  });
+
+empty import name (Parser Diagnostic) = {code: "invalid_token_stream", message: "Import name requires a nonempty token item", locations: []};
+
+finish import name: state (Import Name State) -> Result (Imported Name, Parser Diagnostic) =
+  if ((length of: (state ~ issues)) > 0)
+  then (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: empty import name))
+  else (fold: (state ~ first), with: {acc, anchor | finish anchored name: state, anchor: anchor}, from: (Err: empty import name));
+
+read import name: tokens ([Compiler Token]) -> Result (Imported Name, Parser Diagnostic) =
+  () >> {|
+    initial (Import Name State) = {left: [], right: [], first: [], arrow: false, issues: []};
+    state = fold: tokens, with: {acc (Import Name State), token (Compiler Token) | scan import name: acc, token: token}, from: initial;
+    finish import name: state
+  };

@@ -1,0 +1,93 @@
+module Compiler / Text Refinement;
+
+interface
+# Read one finite-choice predicate after where. The caller handles
+# dispatch and final annotation consumption.
+Text Predicate Read := {choices: [Text], next: Integer};
+read text predicate: from: ;
+read text refinement: base: from: ;
+import Compiler / Type { Compiler Type; };
+import Compiler / Type Expression { Type Read Environment; Type Expression Read; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Compiler / Type { CtTextRefined: ; };
+import Compiler / Type Expression { type index: ; type token at: in: ; type symbol at: value: in: ; type expression issue: at: in: ; expect type symbol: at: in: ; };
+import Compiler / Text Choices { canonical text choices: ; intersect text choices: and: ; text representation: ; text choices of: ; grammar representation: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+Choice Literal Read := {value: Text, next: Integer};
+
+expect text subject: env (Type Read Environment), from: start (Integer) -> Result (Integer, Parser Diagnostic) =
+  () >> {|
+    issue = type expression issue: "Expected _ in text refinement", at: start, in: env;
+    match: (type token at: start, in: env) {
+      none: {| Err: issue},
+      some: {token | if (((token ~ kind) == "Word") AND ((token ~ value) == "_"))
+        then (Ok: (type index: start))
+        else (Err: issue)}
+    }
+  };
+
+read choice literal: env (Type Read Environment), from: start (Integer) -> Result (Choice Literal Read, Parser Diagnostic) =
+  () >> {|
+    issue = type expression issue: "Expected Text literal in text refinement", at: start, in: env;
+    match: (type token at: start, in: env) {
+      none: {| Err: issue},
+      some: {token | if ((token ~ kind) == "Text")
+        then (Ok: {value: token ~ value, next: (type index: start)})
+        else (Err: issue)}
+    }
+  };
+
+read one text choice: env (Type Read Environment), from: start (Integer) -> Result (Choice Literal Read, Parser Diagnostic) =
+  match: (expect text subject: env, from: start) {
+    err: {issue | Err: issue},
+    ok: {operator | match: (expect type symbol: "==", at: operator, in: env) {
+      err: {issue | Err: issue},
+      ok: {literal | read choice literal: env, from: literal}
+    }}
+  };
+
+read text disjunction: env (Type Read Environment), from: start (Integer), choices: choices ([Text]) -> Result (Text Predicate Read, Parser Diagnostic) =
+  match: (read one text choice: env, from: start) {
+    err: {issue | Err: issue},
+    ok: {item | (() >> {|
+      values = append: (item ~ value), to: choices;
+      next = item ~ next;
+      if (type symbol at: next, value: "OR", in: env)
+      then (read text disjunction: env, from: (type index: next), choices: values)
+      else (Ok: {choices: (canonical text choices: values), next: next})
+    })}
+  };
+
+read text predicate: env (Type Read Environment), from: start (Integer) -> Result (Text Predicate Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start <= (length of: (env ~ tokens))))
+  then (read text disjunction: env, from: start, choices: [])
+  else (Err: {code: "invalid_token_stream", message: "Text predicate requires a valid start index", locations: []});
+
+# Store the declared choices, not their intersection with inherited
+# choices. The latter is checked for emptiness and derived on demand.
+finish text restriction: env (Type Read Environment), base: base (Compiler Type), predicate: predicate (Text Predicate Read) -> Result (Type Expression Read, Parser Diagnostic) =
+  () >> {|
+    choices = predicate ~ choices;
+    next = predicate ~ next;
+    empty = match: (text choices of: base) {
+      none: {| false},
+      some: {parent | (length of: (intersect text choices: parent, and: choices)) == 0}
+    };
+    if (empty)
+    then (Err: (type expression issue: "Empty text refinement", at: next, in: env))
+    else (Ok: {type: (CtTextRefined: {base: base, choices: choices}), next: next})
+  };
+
+read text refinement: env (Type Read Environment), base: base (Compiler Type), from: start (Integer) -> Result (Type Expression Read, Parser Diagnostic) =
+  if (text representation: base)
+  then (if (grammar representation: base)
+    then (Err: (type expression issue: "Composed grammar refinements are not yet supported", at: start, in: env))
+    else (match: (read text predicate: env, from: start) {
+      err: {issue | Err: issue},
+      ok: {predicate | finish text restriction: env, base: base, predicate: predicate}
+    }))
+  else (Err: (type expression issue: "Text refinement requires a Text representation", at: start, in: env));
