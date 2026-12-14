@@ -8,12 +8,13 @@ import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Name { find declared type: in: ; };
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Module Syntax { read module syntax: ; };
-import Compiler / Compilation Unit { read compilation unit: with: ; };
-import Data / Outcome { Ok: ; Err: ; None; };
+import Compiler / Compilation Unit { Compilation Unit Read; read compilation unit: with: ; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; Ok: ; Err: ; None; };
 
 # Existing parser reads real interface declarations, with caller-supplied
 # dependency types. The experimental derivator runs on its canonical Type.
-read types: tokens ([Compiler Token]), in: environment (Type Read Environment) =
+read types: tokens ([Compiler Token]), in: environment (Type Read Environment) -> Result (Compilation Unit Read, Parser Diagnostic) =
   match: (read module syntax: tokens) {
     err: {issue | Err: issue},
     ok: {syntax | match: (syntax ~ form) {

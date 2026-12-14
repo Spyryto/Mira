@@ -7403,3 +7403,133 @@ test('Compiler Type API: constructible algebra and finite recursive references o
     assert.equal(invalid.ok,false,extra);
   }
 });
+
+
+test('Mira Meta experiment: derive actual Expression and Type traversals at build time', async t => {
+  const {loadProject,buildProject}=await import('../scripts/project.mjs');
+  const project=loadProject(resolve(root,'examples/compiler-meta/mira.project.json'));
+  const start=performance.now(), built=buildProject(bridge,project), buildMs=performance.now()-start;
+  const exported='__miraModule_v_417070202F20726573756C74';
+  const plain=x=>JSON.parse(JSON.stringify(x));
+  const app=runInNewContext(built.js+'\n'+exported,{TextEncoder});
+  const dir=mkdtempSync(join(tmpdir(),'mira-meta-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  // Use files/stdin rather than argv; no native derivation or source parser here.
+  const callPhp=(output,member,args,file)=>{
+    const path=join(dir,file);
+    writeFileSync(path,output+'\n$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $app=$'+exported+'; $out=[]; foreach($input as $call) {$out[]=$app[$call["member"]](...$call["args"]);} echo json_encode($out,JSON_THROW_ON_ERROR);');
+    const native=spawnSync('php',[path],{encoding:'utf8',input:JSON.stringify(member===null?args:[{member,args}]),maxBuffer:64*1024*1024});
+    assert.ifError(native.error);assert.equal(native.status,0,native.stderr);
+    const result=JSON.parse(native.stdout);
+    return member===null?result:result[0];
+  };
+  const expected={
+    'Compiler Type':{
+      CtNumber:[],CtInteger:[],CtText:[],CtBoolean:[],CtVariable:[],CtNamed:['base'],CtOpaque:['arguments.*'],
+      CtParametricNamed:['base','arguments.*'],CtSum:['arguments.*','payloads.*.type'],CtSumReference:['arguments.*'],
+      CtRefined:['base'],CtTextRefined:['base'],CtGrammarRefined:[],CtStructural:['fields.*.type'],CtList:[''],
+      CtListRefined:['base'],CtFunction:['parameters.*','result'],CtClosedRecord:['*.type'],CtOpenRecord:['fields.*.type','tail'],
+      CtOptionalRecord:['required.*.type','optional.*.type']
+    },
+    'Compiler Expression':{
+      AstName:[],AstNumeric:[],AstText:[],AstBoolean:[],AstFieldGet:['record'],AstConditional:['condition','whenTrue','whenFalse'],
+      AstSequence:['*'],AstBlock:['body'],AstBinary:['left','right'],AstCall:['arguments.*'],AstApply:['callee','argument'],
+      AstApplyNullary:[''],AstRecord:['*.value'],AstSteps:['*'],AstLocal:['value'],AstFieldAccessor:[],AstFieldSection:[],
+      AstOperatorSection:['left','right'],AstSection:['arguments.*'],AstPlaceholder:[],AstHostRef:[],AstHostCall:['arguments.*'],
+      AstHostSection:['arguments.*'],AstMatch:['input','alternatives.*.handler'],AstValidate:['input','success','failure'],
+      AstOptionalFieldGet:['record'],AstValidateResult:['input'],AstVariant:['payload'],AstVariantNullary:[]
+    }
+  };
+  const tokensOf=source=>{const batch=bridge.lexRecords(source);assert.deepEqual(plain(batch.errors),[]);return plain(batch.tokens)};
+  const addresses=(value,path,prefix=[])=>{
+    if(!path.length)return [prefix];
+    const [head,...rest]=path;
+    return head==='*'?value.flatMap((item,i)=>addresses(item,rest,[...prefix,i])):addresses(value[head],rest,[...prefix,head]);
+  };
+  const get=(value,path)=>path.reduce((v,key)=>v[key],value);
+  const replace=(value,path,next)=>{
+    if(!path.length)return next;
+    const [head,...rest]=path;value[head]=replace(value[head],rest,next);return value;
+  };
+  let env=null, sequence=0;
+  const reports=[];
+  for(const [short,originalSelector] of [['Type','type children'],['Expression','expression children']]){
+    const logical='Compiler / '+short, rootType='Compiler '+short;
+    const original=readFileSync(resolve(root,'lib/compiler/Compiler/'+short+'.mira'),'utf8'), tokens=tokensOf(original);
+    const input=env===null?{tokens:[],types:[],aliases:[],fallback:tokens[0]}:{...env,tokens:[],fallback:tokens[0]};
+    const parsed=plain(app.readTypes(tokens,input));assert.equal(parsed.tag,'Ok',JSON.stringify(parsed));
+    // The dependency type environment is supplied by the preceding actual Type module.
+    assert.deepEqual(callPhp(built.php,'readTypes',[tokens,input],'read.php'),parsed);
+    env=parsed.value.context;
+    const found=plain(app.findType(rootType,env));assert.equal(found.tag,'Some',JSON.stringify(found));
+    const semantic=found.value;assert.equal(semantic.tag,'CtSum');
+    const began=performance.now();
+    const generated=plain(app.derive(semantic,rootType));const deriveMs=performance.now()-began;
+    assert.equal(generated.tag,'Ok',JSON.stringify(generated));
+    assert.deepEqual(callPhp(built.php,'derive',[semantic,rootType],'derive.php'),generated);
+    assert.deepEqual(plain(app.derive({tag:'CtNumber'},rootType)),{tag:'Err',value:'Expected tagged sum'});
+    const {children,mapper}=generated.value;
+    for(const declaration of [children,mapper]){
+      assert.equal(declaration.body.tag,'AstMatch');
+      assert.deepEqual(declaration.body.value.alternatives.map(x=>x.tag).sort(),Object.keys(expected[rootType]).sort());
+    }
+    const marker=originalSelector+': ;';
+    assert.equal(original.split(marker).length,2);
+    // New declarations only, never serialize a transformed existing AST.
+    const expanded=original.replace(marker,marker+'\nderived children: ;\nderived map children: with: ;')+'\n'+children.source+'\n'+mapper.source+'\n';
+    const modules={...project.modules,[logical]:expanded};
+    const source='module App; interface result; implementation import '+logical+' { '+rootType+'; '+originalSelector+': ; derived children: ; derived map children: with: ; '+(short==='Expression'?'map expression children: with: ; AstNumeric: ;':'CtVariable: ;')+' };\n'+
+      'result = {original: {node ('+rootType+') | '+originalSelector+': node}, generated: {node ('+rootType+') | derived children: node}, mapped: {node ('+rootType+') | derived map children: node, with: {child ('+rootType+') | '+(short==='Expression'?'AstNumeric: "changed"':'CtVariable: (child variable)')+'}}'+(short==='Expression'?', originalMap: {node ('+rootType+') | map expression children: node, with: {child ('+rootType+') | AstNumeric: "changed"}}':'')+'};';
+    // Constant Integer is explicit to avoid refinement inference in the fixture.
+    const entry=short==='Type'?source.replace('result =','child variable (Integer) = 999; result ='):source;
+    const outputs=buildProject(bridge,{...project,source:entry,modules});
+    const consumer=runInNewContext(outputs.js+'\n'+exported,{TextEncoder});
+    const gold=expected[rootType];
+    const leaf=()=>short==='Expression'?{tag:'AstNumeric',value:String(++sequence)}:{tag:'CtVariable',value:++sequence};
+    const replacement=short==='Expression'?{tag:'AstNumeric',value:'changed'}:{tag:'CtVariable',value:999};
+    // Fixture generation is test-only. Expected traversal addresses above are
+    // independent of the derivator and cover all actual constructors.
+    function fixture(type,n){
+      const v=type.value;
+      switch(type.tag){
+        case 'CtNumber':case 'CtInteger':return ++sequence;
+        case 'CtText':return 'metadata-'+(++sequence);
+        case 'CtBoolean':return true;
+        case 'CtList':return Array.from({length:n},()=>fixture(v,n));
+        case 'CtClosedRecord':return Object.fromEntries(v.map(f=>[f.key,fixture(f.type,n)]));
+        case 'CtNamed':return fixture(v.base,n);
+        case 'CtSumReference':if(v.declaration===semantic.value.declaration)return leaf();break;
+        case 'CtSum':if(v.declaration===semantic.value.declaration)return leaf();if(v.nullary.length)return {tag:v.nullary[0]};break;
+      }
+      if(v?.name==='Compiler Type')return {tag:'CtText'};
+      if(v?.name==='Compiler Bound')return {tag:'BelowAll'};
+      throw Error('Unsupported fixture '+JSON.stringify(type));
+    }
+    const calls=[],answers=[];
+    const variants=[...semantic.value.payloads,...semantic.value.nullary.map(tag=>({tag}))];
+    let cases=0;
+    for(const variant of variants)for(const n of [0,1,3]){
+      const node=variant.type?{tag:variant.tag,value:fixture(variant.type,n)}:{tag:variant.tag};
+      const untouched=plain(node);
+      const paths=gold[variant.tag].flatMap(p=>addresses(node.value,p?p.split('.'):[]));
+      const wanted=paths.map(p=>get(node.value,p));
+      const mapped=plain(node);
+      if(variant.type)for(const p of paths)mapped.value=replace(mapped.value,p,replacement);
+      assert.deepEqual(plain(consumer.original(node)),wanted,variant.tag);
+      assert.deepEqual(plain(consumer.generated(node)),wanted,variant.tag);
+      assert.deepEqual(plain(consumer.mapped(node)),mapped,variant.tag);
+      if(short==='Expression')assert.deepEqual(plain(consumer.originalMap(node)),mapped,variant.tag);
+      assert.deepEqual(node,untouched,variant.tag);
+      for(const [member,answer] of [['original',wanted],['generated',wanted],['mapped',mapped],...(short==='Expression'?[['originalMap',mapped]]:[])]){
+        calls.push({member,args:[node]});answers.push(answer);
+      }
+      cases++;
+    }
+    assert.deepEqual(callPhp(outputs.php,null,calls,'consumer.php'),answers);
+    const count=x=>x.split('\n').filter(l=>l.trim()&&!l.trim().startsWith('#')).length;
+    const from=short==='Type'?original.indexOf('field types: fields'):original.indexOf('expression children: root');
+    const to=short==='Type'?original.indexOf('fold type (T):'):original.indexOf('# Preorder fold');
+    reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)}});
+  }
+  t.diagnostic(JSON.stringify({scope:'experimental build-time derive, no language macro hook; source ingress and actual checked JS/PHP',buildMs,reports}));
+});

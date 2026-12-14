@@ -121,19 +121,28 @@ meta concat: left (Meta Fragment), with: right (Meta Fragment), root: root (Text
       meta call: [{label: "fold", fragment: right}, {label: "with", fragment: callback}, {label: "from", fragment: left}]
     }));
 
+meta direct: shape (Meta Shape) -> Boolean =
+  match: shape {
+    metaSelf: {| true},
+    metaAtom: {name | false},
+    metaList: {item | false},
+    metaRecord: {fields | false},
+    metaUnsupported: {| false}
+  };
+
 meta children: shape (Meta Shape), value: value (Meta Fragment), root: root (Text), prefix: prefix (Text) -> Meta Fragment =
   if ((meta recursive: shape) == false) then (meta sequence: [])
   else (match: shape {
     metaAtom: {name | meta sequence: []},
     metaSelf: {| meta sequence: [value]},
-    metaList: {item | () >> {|
+    metaList: {item | if (meta direct: item) then value else (() >> {|
       acc = meta local: prefix, suffix: "List";
       element = meta local: prefix, suffix: "Item";
       nested = meta children: item, value: (meta name: element), root: root, prefix: (meta next: prefix);
       body = meta concat: (meta name: acc), with: nested, root: root, prefix: (meta next: prefix);
       callback = meta block: [{name: acc, annotation: (join text: ["[", root, "]"], with: "")}, {name: element, annotation: (meta spell: item, root: root)}], body: body;
       meta call: [{label: "fold", fragment: value}, {label: "with", fragment: callback}, {label: "from", fragment: (meta sequence: [])}]
-    }},
+    })},
     metaRecord: {fields | fold: fields, with: {acc (Meta Fragment), field (Meta Field) |
       meta concat: acc, with: (meta children: (field ~ shape), value: (meta field: value, key: (field ~ key)), root: root, prefix: (meta next: prefix)), root: root, prefix: prefix
     }, from: (meta sequence: [])},
