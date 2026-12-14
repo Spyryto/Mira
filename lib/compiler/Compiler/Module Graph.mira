@@ -1,12 +1,18 @@
 module Compiler / Module Graph;
 
 interface
-# Named logical module traversal over a pre-tokenized source bundle.
-# Physical resolution, contracts, and semantic linking are separate stages.
+# Named logical graph; the resolver supplies tokens and original source
+# length in bootstrap units. Physical IO and lexing remain at the boundary.
 Graph Source := {path: Text, tokens: [Compiler Token]};
+Graph Input := {tokens: [Compiler Token], size: Integer};
+Graph Resolution :: GraphMissing | GraphUnreadable (Text) | GraphResolved (Graph Input);
+Graph Resolver := (Text) -> Graph Resolution;
+Graph Entry := {path: Text, resolution: Graph Resolution};
 Graph Diagnostic := {file: Option (Text), issue: Parser Diagnostic};
 Module Graph Read := {completed: [Text], edges: [Dependency Request]};
 read module graph: with: ;
+read resolved module graph: with: ;
+graph resolver for: ;
 import Compiler / Lexical Data { Compiler Token; };
 import Compiler / Module Dependencies { Dependency Request; };
 import Compiler / Parsed Bodies { Parser Diagnostic; };
@@ -19,7 +25,8 @@ import Data / Dictionary { Dictionary; dictionary from: ; lookup key: in: ; };
 import Services / Text { join text: with: ; };
 import Data / Outcome { Some: ; None; Ok: ; Err: ; };
 
-Graph Context := {sources: Dictionary ([Compiler Token]), active: [Text], file: Option (Text)};
+Graph Context := {resolver: Option (Graph Resolver), active: [Text], file: Option (Text)};
+Graph State := {completed: [Text], edges: [Dependency Request], size: Integer};
 
 graph issue: message (Text), at: origin (Compiler Token), file: file (Option (Text)) -> Graph Diagnostic =
   {file: file, issue: {code: "source_error", message: message, locations: [
@@ -32,12 +39,58 @@ graph unsupported: message (Text), file: file (Option (Text)) -> Graph Diagnosti
 graph contains: path (Text), in: paths ([Text]) -> Boolean =
   any: paths, satisfies: {item (Text) | item == path};
 
-empty graph (Module Graph Read) = {completed: [], edges: []};
+graph total size: left (Integer), with: right (Integer) -> Integer = left + right;
 
-# The explicit root is active but is not a resolver read. Record every
-# directive before recursion (including repeated imports); publish each
-# node once, after its dependencies. The limit excludes the root.
-visit graph edge: edge (Dependency Request), state: state (Module Graph Read), context: context (Graph Context) -> Result (Module Graph Read, Graph Diagnostic) =
+graph resolver for: entries ([Graph Entry]) -> Graph Resolver =
+  () >> {|
+    indexed = dictionary from: (collect: entries, with: {entry (Graph Entry) | {key: entry ~ path, value: entry ~ resolution}});
+    {path (Text) | match: (lookup key: path, in: indexed) {
+      none: {| GraphMissing},
+      some: {resolution | resolution}
+    }}
+  };
+
+# A loaded source is charged once, before header/syntax validation.
+visit loaded graph input: input (Graph Input), edge: edge (Dependency Request), state: state (Graph State), context: context (Graph Context) -> Result (Graph State, Graph Diagnostic) =
+  () >> {|
+    path = edge ~ target;
+    origin = edge ~ origin;
+    file = context ~ file;
+    if ((input ~ size) < 0)
+    then (Err: (graph unsupported: "Negative module source size", file: file))
+    else (if (((state ~ size) + (input ~ size)) > 2000000)
+      then (Err: (graph issue: "Module source size limit exceeded", at: origin, file: file))
+      else (match: (read module header: (input ~ tokens)) {
+        err: {issue | Err: {file: (Some: path), issue: issue}},
+        ok: {header | match: header {
+          none: {| Err: (graph issue: (join text: ["Module declaration does not match requested path ", path], with: ""), at: origin, file: file)},
+          some: {declaration | if ((declaration ~ path) != path)
+            then (Err: (graph issue: (join text: ["Module declaration does not match requested path ", path], with: ""), at: origin, file: file))
+            else (visit graph node: path, tokens: (input ~ tokens), state: (update: state, with: {size: (graph total size: (state ~ size), with: (input ~ size))}), context: (update: context, with: {active: (append: path, to: (context ~ active)), file: (Some: path)}))}
+        }}
+      }))
+  };
+
+resolve graph edge: edge (Dependency Request), state: state (Graph State), context: context (Graph Context) -> Result (Graph State, Graph Diagnostic) =
+  () >> {|
+    path = edge ~ target;
+    file = context ~ file;
+    origin = edge ~ origin;
+    match: (context ~ resolver) {
+      none: {| Err: (graph issue: (join text: ["No module resolver for ", path], with: ""), at: origin, file: file)},
+      some: {resolver | if ((((length of: (state ~ completed)) + (length of: (context ~ active)) - 1) >= 128) OR ((length of: (context ~ active)) >= 33))
+        then (Err: (graph issue: "Module graph limit exceeded", at: origin, file: file))
+        else (match: (path >> resolver) {
+          graphMissing: {| Err: (graph issue: (join text: ["Module not found: ", path], with: ""), at: origin, file: file)},
+          graphUnreadable: {message | Err: (graph issue: (join text: ["Cannot read module ", path, ": ", message], with: ""), at: origin, file: file)},
+          graphResolved: {input | visit loaded graph input: input, edge: edge, state: state, context: context}
+        })}
+    }
+  };
+
+# The root is active but is not a resolver read. Record every directive
+# before recursion and complete each node once, after its dependencies.
+visit graph edge: edge (Dependency Request), state: state (Graph State), context: context (Graph Context) -> Result (Graph State, Graph Diagnostic) =
   () >> {|
     path = edge ~ target;
     file = context ~ file;
@@ -50,51 +103,52 @@ visit graph edge: edge (Dependency Request), state: state (Module Graph Read), c
       then (Ok: next)
       else (if (graph contains: path, in: (context ~ active))
         then (Err: (graph issue: (join text: ["Import cycle involving ", path], with: ""), at: origin, file: file))
-        else (if ((((length of: (state ~ completed)) + (length of: (context ~ active)) - 1) >= 128) OR ((length of: (context ~ active)) >= 33))
-          then (Err: (graph issue: "Module graph limit exceeded", at: origin, file: file))
-          else (match: (lookup key: path, in: (context ~ sources)) {
-            none: {| Err: (graph issue: (join text: ["Module not found: ", path], with: ""), at: origin, file: file)},
-            some: {tokens | match: (read module header: tokens) {
-              err: {issue | Err: {file: (Some: path), issue: issue}},
-              ok: {header | match: header {
-                none: {| Err: (graph issue: (join text: ["Module declaration does not match requested path ", path], with: ""), at: origin, file: file)},
-                some: {declaration | if ((declaration ~ path) != path)
-                  then (Err: (graph issue: (join text: ["Module declaration does not match requested path ", path], with: ""), at: origin, file: file))
-                  else (visit graph node: path, tokens: tokens, state: next, context: (update: context, with: {active: (append: path, to: (context ~ active)), file: (Some: path)}))}
-              }}
-            }}
-          })))
+        else (resolve graph edge: edge, state: next, context: context))
     })
   };
 
-advance graph edge: current (Result (Module Graph Read, Graph Diagnostic)), edge: edge (Dependency Request), context: context (Graph Context) -> Result (Module Graph Read, Graph Diagnostic) =
+advance graph edge: current (Result (Graph State, Graph Diagnostic)), edge: edge (Dependency Request), context: context (Graph Context) -> Result (Graph State, Graph Diagnostic) =
   match: current {
     err: {issue | current},
     ok: {state | visit graph edge: edge, state: state, context: context}
   };
 
-visit graph node: path (Text), tokens: tokens ([Compiler Token]), state: state (Module Graph Read), context: context (Graph Context) -> Result (Module Graph Read, Graph Diagnostic) =
+visit graph node: path (Text), tokens: tokens ([Compiler Token]), state: state (Graph State), context: context (Graph Context) -> Result (Graph State, Graph Diagnostic) =
   match: (read dependency requests: tokens, with: []) {
     err: {issue | Err: {file: context ~ file, issue: issue}},
     ok: {edges | () >> {|
-      seed (Result (Module Graph Read, Graph Diagnostic)) = Ok: state;
-      match: (fold: edges, with: {current (Result (Module Graph Read, Graph Diagnostic)), edge (Dependency Request) | advance graph edge: current, edge: edge, context: context}, from: seed) {
+      seed (Result (Graph State, Graph Diagnostic)) = Ok: state;
+      match: (fold: edges, with: {current (Result (Graph State, Graph Diagnostic)), edge (Dependency Request) | advance graph edge: current, edge: edge, context: context}, from: seed) {
         err: {issue | Err: issue},
         ok: {final | Ok: (update: final, with: {completed: (append: path, to: (final ~ completed))})}
       }
     }}
   };
 
-read module graph: tokens ([Compiler Token]), with: sources ([Graph Source]) -> Result (Module Graph Read, Graph Diagnostic) =
-  match: (read module header: tokens) {
+read resolved module graph: root (Graph Input), with: resolver (Option (Graph Resolver)) -> Result (Module Graph Read, Graph Diagnostic) =
+  if ((root ~ size) < 0)
+  then (Err: (graph unsupported: "Negative module source size", file: None))
+  else (match: (read module header: (root ~ tokens)) {
     err: {issue | Err: {file: None, issue: issue}},
     ok: {header | match: header {
       none: {| Err: (graph unsupported: "Named root required", file: None)},
       some: {declaration | () >> {|
         path = declaration ~ path;
-        indexed = dictionary from: (collect: sources, with: {source (Graph Source) | {key: source ~ path, value: source ~ tokens}});
-        context (Graph Context) = {sources: indexed, active: [path], file: None};
-        visit graph node: path, tokens: tokens, state: empty graph, context: context
+        context (Graph Context) = {resolver: resolver, active: [path], file: None};
+        initial (Graph State) = {completed: [], edges: [], size: root ~ size};
+        match: (visit graph node: path, tokens: (root ~ tokens), state: initial, context: context) {
+          err: {issue | Err: issue},
+          ok: {final | Ok: {completed: final ~ completed, edges: final ~ edges}}
+        }
       }}
     }}
+  });
+
+# Compatibility for the original token-only fixture. Unknown source
+# lengths are zero here; callers requiring the size limit use Graph Input.
+read module graph: tokens ([Compiler Token]), with: sources ([Graph Source]) -> Result (Module Graph Read, Graph Diagnostic) =
+  () >> {|
+    zero (Integer) = 0;
+    entries = collect: sources, with: {source (Graph Source) | {path: source ~ path, resolution: (GraphResolved: {tokens: source ~ tokens, size: zero})}};
+    read resolved module graph: {tokens: tokens, size: zero}, with: (Some: (graph resolver for: entries))
   };

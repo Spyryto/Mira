@@ -1443,6 +1443,51 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     assert.equal(read(tokensOf(legacy),[],'moduleGraph').value.issue.code,'unsupported_module_graph');
   }
 
+  // C4/C6.14c: resolver outcomes, lazy lookup and cumulative size.
+  {
+    const root='module Root; interface result; implementation import A {value;}; import A {value => again;}; result = value + again;';
+    const child='module A; interface value; implementation value = 7;';
+    const input=(source,size=source.length)=>({tokens:tokensOf(source),size});
+    const entry=(path,resolution)=>({path,resolution});
+    const found=(source,size=source.length)=>({tag:'GraphResolved',value:input(source,size)});
+    const invoke=(size,entries,available=true)=>read(input(root,size),{available,entries},'resolvedModuleGraph');
+    const exact=invoke(1999999,[entry('A',found(child,1)),entry('Unused',{tag:'GraphUnreadable',value:'must not be loaded'})]);
+    assert.equal(exact.tag,'Ok',JSON.stringify(exact));
+    assert.deepEqual(exact.value.completed,['A','Root']);
+    assert.equal(exact.value.edges.length,2);
+    assert.deepEqual(exact,read(tokensOf(root),[{path:'A',tokens:tokensOf(child)}],'moduleGraph'));
+    const origin=tokensOf(root).find(token=>token.value==='import');
+    const expected=message=>({tag:'Err',value:{file:{tag:'None'},issue:{code:'source_error',message,locations:[{line:origin.line,column:origin.column,endLine:origin.endLine,endColumn:origin.endColumn}]}}});
+    for(const [entries,available,message] of [
+      [[],false,'No module resolver for A'],
+      [[],true,'Module not found: A'],
+      [[entry('A',{tag:'GraphMissing'})],true,'Module not found: A'],
+      [[entry('A',{tag:'GraphUnreadable',value:'permission denied'})],true,'Cannot read module A: permission denied'],
+      [[entry('A',found(child,2))],true,'Module source size limit exceeded']
+    ])assert.deepEqual(invoke(1999999,entries,available),expected(message));
+    const nested='module A; interface value; implementation import B {other;}; value = other;';
+    const nestedRoot=invoke(root.length,[entry('A',found(nested)),entry('B',{tag:'GraphUnreadable',value:'offline'})]);
+    assert.equal(nestedRoot.tag,'Err');
+    assert.deepEqual(nestedRoot.value.file,{tag:'Some',value:'A'});
+    assert.equal(nestedRoot.value.issue.message,'Cannot read module B: offline');
+    const malformed=invoke(root.length,[entry('A',found('module A / ;',12))]);
+    assert.equal(malformed.tag,'Err');
+    assert.deepEqual(malformed.value.file,{tag:'Some',value:'A'});
+    assert.equal(malformed.value.issue.code,'source_error');
+    assert.equal(invoke(-1,[]).value.issue.code,'unsupported_module_graph');
+    assert.equal(invoke(0,[entry('A',found(child,-1))]).value.issue.code,'unsupported_module_graph');
+    // Real bootstrap source length: padding is comment text, not tokens.
+    const over=child+' #'+ 'x'.repeat(2000000-root.length-child.length);
+    const bootstrap=bridge.compile(root,'js','{}',false,JSON.stringify({A:over}),true,false);
+    assert.equal(bootstrap.ok,false);
+    const {code,message,line,column,endLine,endColumn}=bootstrap.diagnostic;
+    const sized=invoke(root.length,[entry('A',found(child,over.length))]);
+    assert.deepEqual(sized.value.issue,{code,message,locations:[{line,column,endLine,endColumn}]});
+    assert.equal(message,'Module source size limit exceeded');
+    const noImports='module Empty; interface result; implementation result = 1;';
+    assert.deepEqual(read(input(noImports),{available:false,entries:[]},'resolvedModuleGraph'),{tag:'Ok',value:{completed:['Empty'],edges:[]}});
+  }
+
   const abstractSyntax=tokensOf('module A; interface result (Number);');
   const abstractResult=read(abstractSyntax,0,'syntax');
   assert.equal(abstractResult.value.form.tag,'ExplicitInterface');

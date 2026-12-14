@@ -219,3 +219,20 @@ loader completo: resolver fisico e dimensione testo, file legacy,
 contratti/provider, controlli semantici, precedenza completa errori
 (anche mismatch anticipato) e integrazione restano aperti.
 CI da verificare. Nessun merge.
+
+## C4/C6.14c — Resolver tipizzato e budget sorgenti (candidato)
+
+2264ac3: CI 5/5 verde, statici 326/326, dogfood 19/19 (84.8 s).
+Il grafo logico ora usa Option (Graph Resolver), funzione da path a
+Graph Resolution: assente, errore lettura, sorgente risolto. Graph Input
+porta token e lunghezza originale in unita del bootstrap; limite
+cumulativo 2000000 prima di validare la nuova sorgente, esclusi i cache
+hit. Il root contribuisce al budget, ma il bootstrap verifica il limite
+al caricamento delle dipendenze. L'adapter token-only precedente usa
+size zero e conserva la API. Nessuna apertura file, rete o lexer nuovo:
+questo contratto richiede un produttore fidato di token/lunghezze e
+traduzione degli errori del resolver. Casi JS/PHP nel runner esistente,
+anche soglia esatta, errore annidato, cache e confronto bootstrap con
+sorgente oltre budget. Nessuna modifica Haxe/extern; fixture JS debito
+transitorio fino al runner Mira. Legacy, contratti/provider e integrazione
+semantica restano da migrare. CI da verificare; nessun merge.
