@@ -7514,7 +7514,8 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     const realBatch=declarationTransformer({modulePath:logical});
     assert.equal(realBatch.tag,'Ok');
     const parts=realBatch.value.map(value=>({tag:'Ok',value:[value]}));
-    const composeContext={modulePath:logical};
+    const emptyContext=modulePath=>({modulePath,types:[],aliases:[],nominalNames:[],headers:[],sumMaps:[]});
+    const composeContext=emptyContext(logical);
     const composeResult=app['composeBatches'](composeContext,parts);
     assert.deepEqual(plain(composeResult),plain(realBatch));
     assert.deepEqual(callPhp(built.php,'composeBatches',[composeContext,plain(parts)],'compose.php'),plain(realBatch));
@@ -7560,13 +7561,36 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
       assert.deepEqual(plain(app.pipelineProbe(composeContext,realBatch,mode)),expectedResult);
       assert.deepEqual(callPhp(built.php,'pipelineProbe',[composeContext,resultBatch,mode],'pipeline.php'),expectedResult);
     }
+    // M2f: actual derivation uses the collector's type registry, not semantic
+    // (the earlier independent source-parser oracle). Reuse M2d on live data.
+    const liveStages=[];
+    const liveTransformer=app.pipeline(app.contextDeclarations(rootType),[
+      input=>{liveStages.push('reverse');return app.reverseStage(input)},
+      input=>{liveStages.push('restore');return app.reverseStage(input)}
+    ]);
     const declarationCounts={js:0,php:0}, declarationStart=performance.now();
     const declarationCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>{
       assert.equal(checked,true);
       return bridge.compileWithMetaDeclarations(source,target,host,modules,treeShake,bindings,[logical],context=>{
         assert.equal(context.modulePath,logical);
         declarationCounts[target]++;
-        return piped(context);
+        // Keep M2c/d differential identity test; its output is not fed to
+        // the compiler. Actual emission takes only the context-derived AST.
+        assert.deepEqual(plain(piped(context)),plain(realBatch));
+        const found=app.contextType(rootType,context);
+        assert.equal(found.tag,'Some');assert.equal(found.value.tag,'CtSum');
+        assert.equal(found.value.value.name,logical+' / '+rootType);
+        assert.ok(context.nominalNames.some(row=>row.identity===found.value.value.name&&row.name===rootType));
+        assert.ok(context.sumMaps.some(row=>row.key===found.value.value.declaration));
+        assert.ok(context.headers.some(row=>row.name===originalSelector+':'));
+        assert.deepEqual(plain(app.contextType('Not Visible',context)),{tag:'None'});
+        assert.deepEqual(callPhp(built.php,'contextType',[rootType,context],'live-type.php'),plain(found));
+        const live=liveTransformer(context);
+        assert.equal(live.tag,'Ok',JSON.stringify(live));
+        // PHP execution of the Mira transformer is independent of the JS
+        // bootstrap callback, and receives exactly the same projected data.
+        assert.deepEqual(callPhp(built.php,'contextBatch',[rootType,context],'live-derive.php'),plain(live));
+        return live;
       });
     }};
     const complete=buildProject(declarationCompiler,{...project,source:entry,modules:{...project.modules,[logical]:declarations}});
@@ -7574,6 +7598,7 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     assert.deepEqual(declarationCounts,{js:1,php:1});
     assert.deepEqual(executed,[[0,logical],[1,logical],[0,logical],[1,logical]]);
     assert.deepEqual(stageCalls,['reverse','restore','reverse','restore']);
+    assert.deepEqual(liveStages,['reverse','restore','reverse','restore']);
     for(const target of ['js','php'])assert.doesNotMatch(complete[target],/Mira Meta slot|MetaUnsupported/);
     const completeConsumer=runInNewContext(complete.js+'\n'+exported,{TextEncoder});
     const gold=expected[rootType];
@@ -7627,11 +7652,11 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     const count=x=>x.split('\n').filter(l=>l.trim()&&!l.trim().startsWith('#')).length;
     const from=short==='Type'?original.indexOf('field types: fields'):original.indexOf('expression children: root');
     const to=short==='Type'?original.indexOf('fold type (T):'):original.indexOf('# Preorder fold');
-    reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts,declarationBuildMs,declarationTargetBytes:{js:Buffer.byteLength(complete.js),php:Buffer.byteLength(complete.php)},declarationCalls:declarationCounts,pipelineStageCalls:stageCalls.length});
+    reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts,declarationBuildMs,declarationTargetBytes:{js:Buffer.byteLength(complete.js),php:Buffer.byteLength(complete.php)},declarationCalls:declarationCounts,pipelineStageCalls:stageCalls.length,liveContextStageCalls:liveStages.length});
   }
   // Independent rewrite fixture. Actual Mira Boolean Folding rewrites an
   // AST, and the unchanged M2b bridge checks/emits the rewritten body.
-  const context={modulePath:'Meta Pipeline'};
+  const context={modulePath:'Meta Pipeline',types:[],aliases:[],nominalNames:[],headers:[],sumMaps:[]};
   const boolType={tag:'MetaDataType',value:{tag:'MetaAtom',value:'Boolean'}};
   const literal=value=>({tag:'AstBoolean',value});
   const body={tag:'AstBinary',value:{symbol:'AND',left:literal(true),right:literal(false)}};
@@ -7684,6 +7709,12 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
       assert.ok(input.origins.some(row=>row.bindingId.length===1));
       assert.ok(input.expressionAnnotations.length>=2);
       assert.ok(input.bindingSites.some(site=>site.kind==='BlockParameter'));
+      assert.ok(input.bindings.length>0);
+      assert.ok(input.bindings.filter(binding=>binding.name==='input').length===2);
+      for(const row of input.origins)for(const id of row.bindingId)assert.ok(input.bindings.some(binding=>binding.id===id));
+      for(const site of input.bindingSites)assert.ok(input.bindings.some(binding=>binding.id===site.bindingId));
+      assert.deepEqual(plain(input.declarationAnnotation.parameterTypes),[[{tag:'CtInteger'}]]);
+      assert.deepEqual(plain(input.declarationAnnotation.resultType),[{tag:'CtInteger'}]);
       const plan=app.existingEdits(input);
       assert.equal(plan.tag,'Ok');
       assert.equal(plan.value.length,2);
@@ -7719,7 +7750,33 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     reject(()=>({tag:'Ok',value:[]}),/Missing existing meta declarations/,[{modulePath:'Meta Existing',name:'missing:'}]);
     existingReports.push({target,audit,baselineBytes:Buffer.byteLength(baseline.output),optimizedBytes:Buffer.byteLength(optimized.output)});
   }
-  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2d complete declaration ingress via Mira composition and pipeline; JS/PHP, exploratory single-run measurements',buildMs,reports,existingReports}));
+  // Context is scoped: a foreign opaque sum must remain opaque, even
+  // inside another visible recursive type. The current module's private
+  // type and alias are visible, another module's private type is not.
+  const vault='module Meta Vault; interface Secret; Public Tree :: Branch ({secret: Secret, children: [Public Tree]}) | Leaf; implementation Secret :: Hidden (Text); Private Type :: Number;';
+  const client='module Meta Context; interface value; implementation import Meta Vault {Secret => Key; Public Tree;}; Local Type :: Number; Local Alias := [Integer]; value (Integer) = 1;';
+  const entryContext='module App; interface result; implementation import Meta Context { value; }; result = value;';
+  const contextModules=JSON.stringify({'Meta Vault':vault,'Meta Context':client});
+  for(const target of ['js','php']){
+    let calls=0;
+    const verified=bridge.compileWithMetaDeclarations(entryContext,target,null,contextModules,false,null,['Meta Context'],context=>{
+      calls++;
+      const byName=new Map(context.types.map(entry=>[entry.name,entry.type]));
+      assert.deepEqual(plain(byName.get('Key')),{tag:'CtOpaque',value:{name:'Meta Vault / Secret',arguments:[]}});
+      assert.ok(byName.has('Local Type'));
+      assert.ok(!byName.has('Private Type')&&!byName.has('Secret'));
+      assert.ok(context.aliases.some(row=>row.name==='Local Alias'&&row.arity===0));
+      assert.ok(context.nominalNames.some(row=>row.identity==='Meta Vault / Secret'&&row.name==='Key'));
+      assert.ok(!JSON.stringify(context.sumMaps).includes('"Hidden"'));
+      assert.ok(context.headers.some(row=>row.name==='value'&&row.annotations.resultType[0].tag==='CtInteger'));
+      assert.deepEqual(plain(app.contextType('Key',context)),{tag:'Some',value:plain(byName.get('Key'))});
+      assert.deepEqual(callPhp(built.php,'contextType',['Key',context],'opaque-context.php'),{tag:'Some',value:plain(byName.get('Key'))});
+      assert.equal(app.contextDeclarations('Key')(context).tag,'Err');
+      return {tag:'Ok',value:[]};
+    });
+    assert.equal(verified.ok,true,verified.message);assert.equal(calls,1);
+  }
+  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2f live type registry and M2d pipeline, M2e existing edits; JS/PHP, exploratory single-run measurements',buildMs,reports,existingReports}));
 });
 
 test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection', t => {

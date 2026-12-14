@@ -115,6 +115,7 @@ result = {
   declarations: {type (Compiler Type), name (Text) | meta declarations: type, name: name},
   contextDeclarations: {name (Text) | context declarations: name},
   contextType: {name (Text), context (Meta Module) | find declared type: name, in: (context ~ types)},
+  contextBatch: {name (Text), context (Meta Module) | context >> (context declarations: name)},
   compose: {transformers ([Meta Declaration Transformer]) | compose declaration transformers: transformers},
   composeBatches: {context (Meta Module), batches ([Result ([Meta Declaration], Text)]) | () >> {|
     transformers = collect: batches, with: {batch (Result ([Meta Declaration], Text)) | {ignored (Meta Module) | batch}};
