@@ -4,7 +4,8 @@ interface
 # Ordered independent declaration producers. An error aborts expansion;
 # no partial declaration batch reaches the resolver.
 compose declaration transformers: ;
-import Compiler / Meta Data { Meta Declaration Transformer; };
+pipeline declaration transformer: through: ;
+import Compiler / Meta Data { Meta Declaration Transformer; Meta Declaration Stage; };
 
 implementation
 import Compiler / Meta Data { Meta Module; Meta Declaration; };
@@ -21,6 +22,20 @@ compose declaration transformers: transformers ([Meta Declaration Transformer]) 
           err: {issue | Err: issue},
           ok: {generated | Ok: (concat: declarations, with: generated)}
         }}
+      }
+    }, from: initial
+  }};
+
+# Unlike independent composition, every stage sees the preceding result.
+# A failed producer/stage prevents later calls. The original resolver sees
+# only the final successful batch; no intermediate registration occurs.
+pipeline declaration transformer: producer (Meta Declaration Transformer), through: stages ([Meta Declaration Stage]) -> Meta Declaration Transformer =
+  {context (Meta Module) | () >> {|
+    initial (Result ([Meta Declaration], Text)) = context >> producer;
+    fold: stages, with: {acc (Result ([Meta Declaration], Text)), stage (Meta Declaration Stage) |
+      match: acc {
+        err: {issue | Err: issue},
+        ok: {declarations | {context: context, declarations: declarations} >> stage}
       }
     }, from: initial
   }};

@@ -2,10 +2,13 @@ module App;
 interface
 result;
 implementation
-import Compiler / Meta Composition { compose declaration transformers: ; };
+import Compiler / Meta Composition { compose declaration transformers: ; pipeline declaration transformer: through: ; };
 import Compiler / Meta Derive { derive traversal: name: ; Meta Generated Declaration; };
-import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
+import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; Meta Stage Input; Meta Declaration Stage; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
 import Compiler / Type { Compiler Type; };
+import Compiler / Boolean Folding { fold boolean constants: ; };
+import Compiler / Expression { closed expression subset: ; };
+import Services / Lists { concat: with: ; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Name { find declared type: in: ; };
 import Compiler / Lexical Data { Compiler Token; };
@@ -60,6 +63,20 @@ meta declarations: type (Compiler Type), name: name (Text) -> Meta Declaration T
     }}
   }};
 
+# Two real Mira stages for the pipeline experiment. Reordering shares the
+# original body and annotation objects. Closed Boolean folding deliberately
+# refuses annotated or non-closed bodies rather than losing binding metadata.
+reverse meta batch: input (Meta Stage Input) -> Result ([Meta Declaration], Text) =
+  Ok: (fold: (input ~ declarations), with: {acc ([Meta Declaration]), declaration (Meta Declaration) | concat: [declaration], with: acc}, from: []);
+
+fold closed meta batch: input (Meta Stage Input) -> Result ([Meta Declaration], Text) =
+  if (all: (input ~ declarations), satisfy: {declaration (Meta Declaration) |
+    (((length of: (declaration ~ expansion ~ annotations)) == 0) AND (closed expression subset: (declaration ~ expansion ~ body)))})
+  then (Ok: (collect: (input ~ declarations), with: {declaration (Meta Declaration) |
+    update: declaration, with: {expansion: (update: (declaration ~ expansion), with: {body: (fold boolean constants: (declaration ~ expansion ~ body))})}
+  }))
+  else (Err: "Closed unannotated body required");
+
 result = {
   readTypes: {tokens ([Compiler Token]), env (Type Read Environment) | read types: tokens, in: env},
   findType: {name (Text), env (Type Read Environment) | find declared type: name, in: (env ~ types)},
@@ -70,5 +87,19 @@ result = {
   composeBatches: {context (Meta Module), batches ([Result ([Meta Declaration], Text)]) | () >> {|
     transformers = collect: batches, with: {batch (Result ([Meta Declaration], Text)) | {ignored (Meta Module) | batch}};
     context >> (compose declaration transformers: transformers)
+  }},
+  pipeline: {producer (Meta Declaration Transformer), stages ([Meta Declaration Stage]) | pipeline declaration transformer: producer, through: stages},
+  reverseStage: {input (Meta Stage Input) | reverse meta batch: input},
+  foldStage: {input (Meta Stage Input) | fold closed meta batch: input},
+  pipelineProbe: {context (Meta Module), seed (Result ([Meta Declaration], Text)), mode (Text) | () >> {|
+    producer (Meta Declaration Transformer) = {ignored (Meta Module) | seed};
+    reverse stage (Meta Declaration Stage) = {input (Meta Stage Input) | reverse meta batch: input};
+    fold stage (Meta Declaration Stage) = {input (Meta Stage Input) | fold closed meta batch: input};
+    reject stage (Meta Declaration Stage) = {input (Meta Stage Input) | Err: "stage refusal"};
+    stages = if (mode == "identity") then []
+      else (if (mode == "reverse") then [reverse stage]
+        else (if (mode == "roundtrip") then [reverse stage, reverse stage]
+          else (if (mode == "fold") then [fold stage] else [reverse stage, reject stage, fold stage])));
+    context >> (pipeline declaration transformer: producer, through: stages)
   }}
 };

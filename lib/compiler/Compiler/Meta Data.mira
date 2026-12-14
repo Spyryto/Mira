@@ -21,6 +21,9 @@ Meta Declaration Parameter := {label: Text, name: Text, type: Meta Signature Typ
 Meta Declaration := {parameters: [Meta Declaration Parameter], result: Meta Signature Type, expansion: Meta Body};
 Meta Module := {modulePath: Text};
 Meta Declaration Transformer := (Meta Module) -> Result ([Meta Declaration], Text);
+# Stages consume the complete preceding batch in the same module context.
+Meta Stage Input := {context: Meta Module, declarations: [Meta Declaration]};
+Meta Declaration Stage := (Meta Stage Input) -> Result ([Meta Declaration], Text);
 import Compiler / Expression { Compiler Expression; };
 import Data / Outcome { Result; };
 

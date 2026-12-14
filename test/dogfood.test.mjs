@@ -7539,19 +7539,41 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     ]);
     assert.deepEqual(plain(failFast(composeContext)),denied);
     assert.deepEqual(stopped,['first','error']);
+    // Real pipeline: reverse the actual generated declarations, verify the
+    // next stage sees the new order and restore the original order in Mira.
+    // No JSON clone is allowed on the path into the compiler: annotations
+    // refer to the actual block objects.
+    const stageCalls=[];
+    const piped=app.pipeline(composedTransformer,[
+      input=>{stageCalls.push('reverse');return app.reverseStage(input)},
+      input=>{
+        stageCalls.push('restore');
+        assert.equal(input.context.modulePath,logical);
+        assert.equal(input.declarations[0],realBatch.value[1]);
+        assert.equal(input.declarations[1],realBatch.value[0]);
+        return app.reverseStage(input);
+      }
+    ]);
+    const resultBatch=plain(realBatch);
+    const reverseBatch={tag:'Ok',value:[...resultBatch.value].reverse()};
+    for(const [mode,expectedResult] of [['identity',resultBatch],['reverse',reverseBatch],['roundtrip',resultBatch],['fail',{tag:'Err',value:'stage refusal'}],['fold',{tag:'Err',value:'Closed unannotated body required'}]]){
+      assert.deepEqual(plain(app.pipelineProbe(composeContext,realBatch,mode)),expectedResult);
+      assert.deepEqual(callPhp(built.php,'pipelineProbe',[composeContext,resultBatch,mode],'pipeline.php'),expectedResult);
+    }
     const declarationCounts={js:0,php:0}, declarationStart=performance.now();
     const declarationCompiler={...bridge,compile:(source,target,host,locations,modules,checked,treeShake,bindings)=>{
       assert.equal(checked,true);
       return bridge.compileWithMetaDeclarations(source,target,host,modules,treeShake,bindings,[logical],context=>{
         assert.equal(context.modulePath,logical);
         declarationCounts[target]++;
-        return composedTransformer(context);
+        return piped(context);
       });
     }};
     const complete=buildProject(declarationCompiler,{...project,source:entry,modules:{...project.modules,[logical]:declarations}});
     const declarationBuildMs=performance.now()-declarationStart;
     assert.deepEqual(declarationCounts,{js:1,php:1});
     assert.deepEqual(executed,[[0,logical],[1,logical],[0,logical],[1,logical]]);
+    assert.deepEqual(stageCalls,['reverse','restore','reverse','restore']);
     for(const target of ['js','php'])assert.doesNotMatch(complete[target],/Mira Meta slot|MetaUnsupported/);
     const completeConsumer=runInNewContext(complete.js+'\n'+exported,{TextEncoder});
     const gold=expected[rootType];
@@ -7605,9 +7627,48 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
     const count=x=>x.split('\n').filter(l=>l.trim()&&!l.trim().startsWith('#')).length;
     const from=short==='Type'?original.indexOf('field types: fields'):original.indexOf('expression children: root');
     const to=short==='Type'?original.indexOf('fold type (T):'):original.indexOf('# Preorder fold');
-    reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts,declarationBuildMs,declarationTargetBytes:{js:Buffer.byteLength(complete.js),php:Buffer.byteLength(complete.php)},declarationCalls:declarationCounts});
+    reports.push({rootType,variants:variants.length,cases,deriveMs,manualTraversalLines:count(original.slice(from,to)),generatedSourceBytes:Buffer.byteLength(children.source)+Buffer.byteLength(mapper.source),generatedTargetBytes:{js:Buffer.byteLength(outputs.js),php:Buffer.byteLength(outputs.php)},hookBuildMs,directTargetBytes:{js:Buffer.byteLength(direct.js),php:Buffer.byteLength(direct.php)},hookCalls:counts,declarationBuildMs,declarationTargetBytes:{js:Buffer.byteLength(complete.js),php:Buffer.byteLength(complete.php)},declarationCalls:declarationCounts,pipelineStageCalls:stageCalls.length});
   }
-  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2b complete declaration ingress via Mira composition; JS/PHP, exploratory single-run measurements',buildMs,reports}));
+  // Independent rewrite fixture. Actual Mira Boolean Folding rewrites an
+  // AST, and the unchanged M2b bridge checks/emits the rewritten body.
+  const context={modulePath:'Meta Pipeline'};
+  const boolType={tag:'MetaDataType',value:{tag:'MetaAtom',value:'Boolean'}};
+  const literal=value=>({tag:'AstBoolean',value});
+  const body={tag:'AstBinary',value:{symbol:'AND',left:literal(true),right:literal(false)}};
+  const originalDecl={parameters:[{label:'generated flag',name:'ignored',type:boolType}],result:boolType,expansion:{body,root:'Boolean',annotations:[]}};
+  const seed={tag:'Ok',value:[originalDecl]}, wanted={tag:'Ok',value:[{...originalDecl,expansion:{...originalDecl.expansion,body:literal(false)}}]};
+  const unchanged=plain(seed);
+  assert.deepEqual(plain(app.pipelineProbe(context,seed,'fold')),wanted);
+  assert.deepEqual(callPhp(built.php,'pipelineProbe',[context,seed,'fold'],'pipeline-fold.php'),wanted);
+  assert.deepEqual(seed,unchanged);
+  const refused={tag:'Err',value:'producer refusal'};
+  assert.deepEqual(plain(app.pipelineProbe(context,refused,'fold')),refused);
+  assert.deepEqual(callPhp(built.php,'pipelineProbe',[context,refused,'fold'],'pipeline-refused.php'),refused);
+  const order=[];
+  const failPipeline=app.pipeline(()=>{order.push('producer');return seed},[
+    input=>{order.push('fold');return app.foldStage(input)},
+    input=>{order.push('reject');assert.deepEqual(plain(input.declarations),wanted.value);return {tag:'Err',value:'stage refusal'}},
+    ()=>{throw Error('stage after failure must not run')}
+  ]);
+  assert.deepEqual(plain(failPipeline(context)),{tag:'Err',value:'stage refusal'});
+  assert.deepEqual(order,['producer','fold','reject']);
+  assert.deepEqual(plain(app.pipeline(()=>refused,[()=>{throw Error('stage after producer failure')}])(context)),refused);
+  const moduleSource='module Meta Pipeline; interface generated flag: ; implementation existing = true;';
+  const entrySource='module App; interface result; implementation import Meta Pipeline { generated flag: ; }; result = generated flag: true;';
+  for(const target of ['js','php']){
+    const transform=app.pipeline(()=>seed,[app.foldStage]);
+    const compiled=bridge.compileWithMetaDeclarations(entrySource,target,null,JSON.stringify({'Meta Pipeline':moduleSource}),false,null,['Meta Pipeline'],transform);
+    assert.equal(compiled.ok,true,compiled.message);
+    assert.doesNotMatch(compiled.output,/true\s*&&\s*false/);
+    const bad=bridge.compileWithMetaDeclarations(entrySource,target,null,JSON.stringify({'Meta Pipeline':moduleSource}),false,null,['Meta Pipeline'],app.pipeline(()=>seed,[()=>({tag:'Ok',value:[{...originalDecl,expansion:{...originalDecl.expansion,body:{tag:'AstText',value:'wrong'}}}]} )]));
+    assert.equal(bad.ok,false);assert.match(bad.message,/Type check/);
+    if(target==='js')assert.equal(new Function(compiled.output+'\nreturn '+exported+';')(),false);
+    else{
+      const path=join(dir,'pipeline-result.php');writeFileSync(path,compiled.output+'\necho json_encode($'+exported+',JSON_THROW_ON_ERROR);');
+      const native=spawnSync('php',[path],{encoding:'utf8'});assert.ifError(native.error);assert.equal(native.status,0,native.stderr);assert.equal(JSON.parse(native.stdout),false);
+    }
+  }
+  t.diagnostic(JSON.stringify({scope:'M1 source oracle, M2a checked body, M2d complete declaration ingress via Mira composition and pipeline; JS/PHP, exploratory single-run measurements',buildMs,reports}));
 });
 
 test('Mira Meta M2: explicit slot authority, hygiene and checked AST rejection', t => {
