@@ -12,7 +12,7 @@ import mira.emit.SourceLocations.GeneratedLocation;
 
 class Compiler {
     public static function parse(source:String, ?host:HostEnvironment,
-        ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Token)->Array<Definition>):Array<Definition> {
+        ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Map<String,mira.syntax.AliasTemplate>,mira.types.TypeVisibility,Array<Definition>,Token)->Array<Definition>):Array<Definition> {
         final types = new Map<String,mira.types.Type>();
         final aliases = new Map<String,mira.syntax.AliasTemplate>();
         final moduleTypes = new Map<String,Map<String,mira.types.Type>>();
@@ -105,7 +105,7 @@ class Compiler {
     // guards and scalar representation facts can specialize native output.
     public static function transpileChecked(source:String,target:Target,?host:HostEnvironment,
         ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile,
-        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Token)->Array<Definition>):String {
+        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Map<String,mira.syntax.AliasTemplate>,mira.types.TypeVisibility,Array<Definition>,Token)->Array<Definition>):String {
         if (profile != null) profile.begin();
         final origins = new ExpressionOrigins();
         final visibility = new mira.types.TypeVisibility();

@@ -238,14 +238,7 @@ class Bridge {
                 final bodyIndex = bodies.length;
                 projectBindingSites(d.origin,origins,bodyIndex,[],bindingIds,bindingSites);
                 final body = projectExpression(d.body,origins,d.origin,types,occurrences,bodyIndex,[],expressionAnnotations,bindingIds,bindingSites);
-                declarationAnnotations.push({
-                    bodyIndex:bodyIndex,typeParameters:d.typeParameters,
-                    parameterTypes:[for (annotation in d.parameterAnnotations) projectOptionalType(annotation,types,d.origin)],
-                    resultType:projectOptionalType(d.resultAnnotation,types,d.resultAnnotationOrigin == null ? d.origin : d.resultAnnotationOrigin),
-                    resultAnchor:d.resultAnnotationOrigin == null ? [] : [projectAnchor(d.resultAnnotationOrigin)],
-                    parameterAnchors:[for (token in d.parameterOrigins) projectAnchor(token)],
-                    publicSignature:d.hasPublicSignature
-                });
+                declarationAnnotations.push(projectDeclarationAnnotation(d,types,bodyIndex));
                 bodies.push({
                     name: d.isStatement ? "<expression>" : d.isFunction() ? d.selector() : d.name,
                     kind: d.isStatement ? "ExpressionStatement" : d.isFunction() ? "Function" : "Value",
@@ -436,9 +429,35 @@ class Bridge {
                     bodies.remove(definition);
                     return body;
                 },
-                function(path,types,anchor) {
+                function(path,types,aliases,visibility,local,anchor) {
                     if (!pending.exists(path)) return [];
-                    final expansion:Dynamic = transform({modulePath:path});
+                    final projection = new TypeProjection(true,visibility,path);
+                    final keys = [for (name in types.keys()) name];
+                    keys.sort(Reflect.compare);
+                    final names:Array<Dynamic> = [];
+                    final entries:Array<Dynamic> = [];
+                    for (name in keys) {
+                        final t = types.get(name);
+                        entries.push({name:name,type:projection.project(t,anchor)});
+                        final identity = switch(t) {
+                            case NamedType(id,_) | ParametricNamedType(id,_,_) | SumType(id,_,_) | SumReference(id,_,_) | OpaqueType(id,_) | StructuralType(id,_): id;
+                            default: null;
+                        };
+                        if (identity != null) names.push({identity:identity,name:name});
+                    }
+                    final aliasKeys = [for (name in aliases.keys()) name];
+                    aliasKeys.sort(Reflect.compare);
+                    final aliasEntries = [for (name in aliasKeys) {
+                        final alias = aliases.get(name);
+                        {name:name,arity:alias.arity,body:projection.project(alias.body,anchor)};
+                    }];
+                    final headers:Array<Dynamic> = [];
+                    for (d in local) if (!d.isStatement) {
+                        headers.push({name:d.isFunction() ? d.selector() : d.name,parameters:d.parameters.copy(),
+                            annotations:projectDeclarationAnnotation(d,projection,headers.length)});
+                    }
+                    final expansion:Dynamic = transform({modulePath:path,types:entries,aliases:aliasEntries,
+                        nominalNames:names,headers:headers,sumMaps:projection.sumMaps});
                     if (expansion == null || expansion.tag != "Ok"
                         || !js.Syntax.code("Array.isArray({0})",expansion.value))
                         throw new MiraError("Meta declaration transformer rejected module " + path,anchor,"meta_transform");
@@ -490,8 +509,13 @@ class Bridge {
             final definitions = Compiler.parse(source,host,resolver(modulesJson),null,origins,visibility,providers,true);
             final original = new mira.types.TypeChecker(origins,host,null,visibility).check(definitions);
             final bindingIds = new haxe.ds.ObjectMap<Dynamic,Int>();
-            var nextId = 0;
-            for (event in origins.bindingOccurrences) if (!bindingIds.exists(event.binding)) bindingIds.set(event.binding,nextId++);
+            final bindings:Array<Dynamic> = [];
+            for (event in origins.bindingOccurrences) if (!bindingIds.exists(event.binding)) {
+                final binding = event.binding;
+                final id = bindings.length;
+                bindingIds.set(binding,id);
+                bindings.push({id:id,name:binding.name,kind:binding.kind,anchor:projectAnchor(binding.anchor)});
+            }
             for (d in definitions) {
                 final key = d.isFunction() ? d.selector() : d.name;
                 if (!pending.exists(key) || d.isStatement) continue;
@@ -502,11 +526,17 @@ class Bridge {
                 final occurrences:Array<Dynamic> = [];
                 final annotations:Array<Dynamic> = [];
                 final sites:Array<Dynamic> = [];
-                final types = new TypeProjection();
+                final types = new TypeProjection(false,visibility,d.modulePath);
                 projectBindingSites(d.origin,origins,0,[],bindingIds,sites);
                 final body = projectExpression(d.body,origins,d.origin,types,occurrences,0,[],annotations,bindingIds,sites,links);
+                final declarationAnnotation = projectDeclarationAnnotation(d,types,0);
+                final used = new Map<Int,Bool>();
+                for (site in sites) used.set(site.bindingId,true);
+                for (occurrence in occurrences) for (id in (cast occurrence.bindingId:Array<Int>)) used.set(id,true);
                 final input = {modulePath:d.modulePath == null ? "" : d.modulePath,name:key,body:body,
-                    origins:occurrences,expressionAnnotations:annotations,bindingSites:sites};
+                    origins:occurrences,expressionAnnotations:annotations,bindingSites:sites,
+                    bindings:[for (binding in bindings) if (used.exists(binding.id)) binding],
+                    declarationAnnotation:declarationAnnotation,sumMaps:types.sumMaps};
                 final edits:Dynamic = transform(input);
                 if (edits == null || edits.tag != "Ok" || !js.Syntax.code("Array.isArray({0})",edits.value))
                     throw new MiraError("Existing meta transformer rejected " + key,d.origin,"meta_transform");
@@ -538,6 +568,15 @@ class Bridge {
 
     static function projectAnchor(token:mira.lex.Token):Dynamic return {
         line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn
+    };
+
+    static function projectDeclarationAnnotation(d:Definition,types:TypeProjection,bodyIndex:Int):Dynamic return {
+        bodyIndex:bodyIndex,typeParameters:d.typeParameters.copy(),
+        parameterTypes:[for (annotation in d.parameterAnnotations) projectOptionalType(annotation,types,d.origin)],
+        resultType:projectOptionalType(d.resultAnnotation,types,d.resultAnnotationOrigin == null ? d.origin : d.resultAnnotationOrigin),
+        resultAnchor:d.resultAnnotationOrigin == null ? [] : [projectAnchor(d.resultAnnotationOrigin)],
+        parameterAnchors:[for (token in d.parameterOrigins) projectAnchor(token)],
+        publicSignature:d.hasPublicSignature
     };
 
     static function projectOptionalType(annotation:Null<Type>,types:TypeProjection,at:mira.lex.Token):Array<Dynamic>

@@ -6,7 +6,8 @@ interface
 Meta Generated Declaration := {source: Text, body: Compiler Expression, root: Text, annotations: [Meta Block Annotation]};
 Meta Derivation := {children: Meta Generated Declaration, mapper: Meta Generated Declaration};
 derive traversal: name: ;
-import Compiler / Meta Data { Meta Shape; Meta Block Annotation; };
+derive traversal: name: visible names: ;
+import Compiler / Meta Data { Meta Shape; Meta Block Annotation; Meta Nominal Name; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Expression { Compiler Expression; };
 import Data / Outcome { Result; };
@@ -28,26 +29,33 @@ Meta Variant := {tag: Text, payload: [Meta Shape]};
 
 # Do not follow a reference to a different nominal type, or unfold a sum.
 # The declaration key, not the spelling, identifies the recursive occurrence.
-meta shape: type (Compiler Type), key: key (Text) -> Meta Shape =
+# Nominal identity stays intact in Compiler Type. Only the spelling of
+# emitted annotation names is selected from the real module scope.
+meta visible name: identity (Text), in: names ([Meta Nominal Name]) -> Text =
+  fold: names, with: {found (Text), entry (Meta Nominal Name) |
+    if ((found == identity) AND ((entry ~ identity) == identity)) then (entry ~ name) else found
+  }, from: identity;
+
+meta shape: type (Compiler Type), key: key (Text), names: names ([Meta Nominal Name]) -> Meta Shape =
   match: type {
     ctNumber: {| MetaAtom: "Number"},
     ctInteger: {| MetaAtom: "Integer"},
     ctText: {| MetaAtom: "Text"},
     ctBoolean: {| MetaAtom: "Boolean"},
     ctVariable: {id | MetaUnsupported},
-    ctNamed: {node | MetaAtom: (node ~ name)},
-    ctOpaque: {node | if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (node ~ name)) else MetaUnsupported},
+    ctNamed: {node | MetaAtom: (meta visible name: (node ~ name), in: names)},
+    ctOpaque: {node | if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (meta visible name: (node ~ name), in: names)) else MetaUnsupported},
     ctParametricNamed: {node | MetaUnsupported},
-    ctSum: {node | if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (node ~ name)) else MetaUnsupported},
-    ctSumReference: {node | if ((node ~ declaration) == key) then MetaSelf else (if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (node ~ name)) else MetaUnsupported)},
+    ctSum: {node | if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (meta visible name: (node ~ name), in: names)) else MetaUnsupported},
+    ctSumReference: {node | if ((node ~ declaration) == key) then MetaSelf else (if ((length of: (node ~ arguments)) == 0) then (MetaAtom: (meta visible name: (node ~ name), in: names)) else MetaUnsupported)},
     ctRefined: {node | MetaUnsupported},
     ctTextRefined: {node | MetaUnsupported},
     ctGrammarRefined: {node | MetaUnsupported},
-    ctStructural: {node | MetaAtom: (node ~ name)},
-    ctList: {item | MetaList: (meta shape: item, key: key)},
+    ctStructural: {node | MetaAtom: (meta visible name: (node ~ name), in: names)},
+    ctList: {item | MetaList: (meta shape: item, key: key, names: names)},
     ctListRefined: {node | MetaUnsupported},
     ctFunction: {node | MetaUnsupported},
-    ctClosedRecord: {fields | MetaRecord: (collect: fields, with: {field ({key: Text, type: Compiler Type}) | {key: field ~ key, shape: (meta shape: (field ~ type), key: key)}})},
+    ctClosedRecord: {fields | MetaRecord: (collect: fields, with: {field ({key: Text, type: Compiler Type}) | {key: field ~ key, shape: (meta shape: (field ~ type), key: key, names: names)}})},
     ctOpenRecord: {node | MetaUnsupported},
     ctOptionalRecord: {node | MetaUnsupported}
   };
@@ -210,9 +218,12 @@ meta declaration: variants ([Meta Variant]), root: root (Text), mapping: mapping
   };
 
 derive traversal: type (Compiler Type), name: name (Text) -> Result (Meta Derivation, Text) =
+  derive traversal: type, name: name, visible names: [];
+
+derive traversal: type (Compiler Type), name: name (Text), visible names: names ([Meta Nominal Name]) -> Result (Meta Derivation, Text) =
   match: type {
     ctSum: {node | () >> {|
-      payloads = collect: (node ~ payloads), with: {entry ({tag: Text, type: Compiler Type}) | {tag: entry ~ tag, payload: [(meta shape: (entry ~ type), key: (node ~ declaration))]}};
+      payloads = collect: (node ~ payloads), with: {entry ({tag: Text, type: Compiler Type}) | {tag: entry ~ tag, payload: [(meta shape: (entry ~ type), key: (node ~ declaration), names: names)]}};
       variants = fold: (node ~ nullary), with: {acc ([Meta Variant]), tag (Text) | append: {tag: tag, payload: []}, to: acc}, from: payloads;
       if (((length of: (node ~ arguments)) == 0) AND (meta word: name) AND (all: variants, satisfy: {variant (Meta Variant) | (meta word: (variant ~ tag)) AND (all: (variant ~ payload), satisfy: {shape (Meta Shape) | meta valid shape: shape})}))
       then (Ok: {children: (meta declaration: variants, root: name, mapping: false), mapper: (meta declaration: variants, root: name, mapping: true)})

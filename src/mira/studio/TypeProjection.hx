@@ -10,7 +10,14 @@ import mira.types.NumericRange;
 class TypeProjection {
     final mapKeys = new haxe.ds.ObjectMap<Dynamic,Dynamic>();
     public final sumMaps:Array<Dynamic> = [];
-    public function new() {}
+    final sourceOrder:Bool;
+    final visibility:Null<mira.types.TypeVisibility>;
+    final owner:Null<String>;
+    public function new(sourceOrder:Bool = false,?visibility:mira.types.TypeVisibility,?owner:String) {
+        this.sourceOrder = sourceOrder;
+        this.visibility = visibility;
+        this.owner = owner;
+    }
 
     // Reserve the entry before traversing payloads: back-references terminate.
     function sumMap(name:String,map:Map<String,Null<Type>>,at:Token):Dynamic {
@@ -43,12 +50,22 @@ class TypeProjection {
 
     function fields(map:Map<String,Type>,at:Token):Array<Dynamic> {
         final keys = [for (key in map.keys()) key];
-        keys.sort(Reflect.compare);
+        if (!sourceOrder) keys.sort(Reflect.compare);
         return [for (key in keys) {key:key,type:project(map.get(key),at)}];
     }
 
     public function project(t:Type,at:Token):Dynamic {
         final child = (item:Type) -> project(item,at);
+        // SumReference retains a template map. Guard every recursive
+        // projection, not just the visible top-level registry entry.
+        if (visibility != null) switch (t) {
+            case NamedType(name,_) if (visibility.opaqueNames.exists(name) && visibility.ownerOf(name) != owner):
+                return value("CtOpaque",{name:name,arguments:[]});
+            case ParametricNamedType(name,_,args) | SumType(name,_,args) | SumReference(name,_,args)
+                if (visibility.opaqueNames.exists(name) && visibility.ownerOf(name) != owner):
+                return value("CtOpaque",{name:name,arguments:[for (arg in args) child(arg)]});
+            default:
+        }
         return switch (t) {
             case NumberType: {tag:"CtNumber"};
             case IntegerType: {tag:"CtInteger"};

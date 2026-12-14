@@ -3,7 +3,7 @@ interface
 result;
 implementation
 import Compiler / Meta Composition { compose declaration transformers: ; pipeline declaration transformer: through: ; run meta stages: through: ; };
-import Compiler / Meta Derive { derive traversal: name: ; Meta Generated Declaration; };
+import Compiler / Meta Derive { derive traversal: name: ; derive traversal: name: visible names: ; Meta Generated Declaration; Meta Derivation; };
 import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; Meta Stage Input; Meta Declaration Stage; Meta Existing Input; Meta Existing Edit; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Boolean Folding { fold boolean constants: ; fold boolean node: ; boolean literal: ; };
@@ -46,8 +46,8 @@ meta transformer: type (Compiler Type), name: name (Text) -> Meta Transformer =
   }};
 
 # New complete declarations, with no source-spelled implementation header.
-meta declarations: type (Compiler Type), name: name (Text) -> Meta Declaration Transformer =
-  {context (Meta Module) | match: (derive traversal: type, name: name) {
+meta declaration batch: derivation (Result (Meta Derivation, Text)) -> Result ([Meta Declaration], Text) =
+  match: derivation {
     err: {issue | Err: issue},
     ok: {generated | () >> {|
       children (Meta Declaration) = {
@@ -61,6 +61,16 @@ meta declarations: type (Compiler Type), name: name (Text) -> Meta Declaration T
       };
       Ok: [children, mapper]
     }}
+  };
+
+meta declarations: type (Compiler Type), name: name (Text) -> Meta Declaration Transformer =
+  {context (Meta Module) | meta declaration batch: (derive traversal: type, name: name)};
+
+# The live path does not lex, parse, or reconstruct a type environment.
+context declarations: name (Text) -> Meta Declaration Transformer =
+  {context (Meta Module) | match: (find declared type: name, in: (context ~ types)) {
+    none: {| Err: "Type is not visible in compilation context"},
+    some: {type | meta declaration batch: (derive traversal: type, name: name, visible names: (context ~ nominalNames))}
   }};
 
 # Two real Mira stages for the pipeline experiment. Reordering shares the
@@ -103,6 +113,8 @@ result = {
   derive: {type (Compiler Type), name (Text) | derive traversal: type, name: name},
   transformer: {type (Compiler Type), name (Text) | meta transformer: type, name: name},
   declarations: {type (Compiler Type), name (Text) | meta declarations: type, name: name},
+  contextDeclarations: {name (Text) | context declarations: name},
+  contextType: {name (Text), context (Meta Module) | find declared type: name, in: (context ~ types)},
   compose: {transformers ([Meta Declaration Transformer]) | compose declaration transformers: transformers},
   composeBatches: {context (Meta Module), batches ([Result ([Meta Declaration], Text)]) | () >> {|
     transformers = collect: batches, with: {batch (Result ([Meta Declaration], Text)) | {ignored (Meta Module) | batch}};

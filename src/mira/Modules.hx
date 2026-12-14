@@ -23,7 +23,7 @@ class Modules {
     public static function collect(source:String, ?read:String->Null<String>,
         ?entry:String, ?types:Map<String,mira.types.Type>,
         ?moduleTypes:Map<String,Map<String,mira.types.Type>>,
-        ?publicTypes:Map<String,Array<String>>, ?bindings:Map<String,Array<ImportBinding>>, ?visibility:TypeVisibility, ?reexports:Map<String,Array<Dynamic>>, ?moduleEdges:Array<Dynamic>, ?providers:ProviderBindings, allowContracts:Bool = true, allowUnbound:Bool = false, ?abstractModules:Array<String>, ?aliases:Map<String,AliasTemplate>, ?moduleAliases:Map<String,Map<String,AliasTemplate>>, ?publicTypeAliases:Map<String,Map<String,AliasTemplate>>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Token)->Array<Definition>):Array<Definition> {
+        ?publicTypes:Map<String,Array<String>>, ?bindings:Map<String,Array<ImportBinding>>, ?visibility:TypeVisibility, ?reexports:Map<String,Array<Dynamic>>, ?moduleEdges:Array<Dynamic>, ?providers:ProviderBindings, allowContracts:Bool = true, allowUnbound:Bool = false, ?abstractModules:Array<String>, ?aliases:Map<String,AliasTemplate>, ?moduleAliases:Map<String,Map<String,AliasTemplate>>, ?publicTypeAliases:Map<String,Map<String,AliasTemplate>>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Map<String,mira.syntax.AliasTemplate>,mira.types.TypeVisibility,Array<Definition>,Token)->Array<Definition>):Array<Definition> {
         if (types == null) types = new Map<String,mira.types.Type>();
         if (aliases == null) aliases = new Map<String,AliasTemplate>();
         if (moduleAliases == null) moduleAliases = new Map<String,Map<String,AliasTemplate>>();
@@ -376,7 +376,7 @@ class Modules {
             // Opt-in trusted declaration ingress before exports, imports by
             // dependents and symbol scopes. No parser or language extension.
             if (metaDeclarations != null && modulePath != null && sections != null && inheritedContract == null)
-                for (d in metaDeclarations(modulePath,localTypes,tokens[0])) local.push(d);
+                for (d in metaDeclarations(modulePath,localTypes,localAliases,visibility,local,tokens[0])) local.push(d);
             if (sections != null) {
                 final byName = new Map<String,Definition>();
                 for (d in local) if (!d.isStatement) byName.set(d.isFunction() ? d.selector() : d.name,d);
