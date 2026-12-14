@@ -3,10 +3,10 @@ module Compiler / Meta Derive;
 interface
 # Trusted compile-time AST, checked by the receiving compiler. Source is
 # retained as an independent M1 oracle, never used by the M2 AST ingress.
-import Compiler / Meta Data { Meta Shape; Meta Block Annotation; };
 Meta Generated Declaration := {source: Text, body: Compiler Expression, root: Text, annotations: [Meta Block Annotation]};
 Meta Derivation := {children: Meta Generated Declaration, mapper: Meta Generated Declaration};
 derive traversal: name: ;
+import Compiler / Meta Data { Meta Shape; Meta Block Annotation; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Expression { Compiler Expression; };
 import Data / Outcome { Result; };

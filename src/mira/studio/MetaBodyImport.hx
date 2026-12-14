@@ -41,7 +41,7 @@ class MetaBodyImport {
     }
 
     function array(value:Dynamic):Array<Dynamic> {
-        if (!Std.isOfType(value,Array)) return fail("Expected list in meta AST");
+        if (!js.Syntax.code("Array.isArray({0})",value)) return fail("Expected list in meta AST");
         return cast value;
     }
 

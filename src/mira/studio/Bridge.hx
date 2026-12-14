@@ -352,7 +352,7 @@ class Bridge {
             };
             final host = hostJson == null ? HostEnvironment.empty() : HostEnvironment.fromJson(hostJson);
             final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
-            if (!Std.isOfType(requests,Array) || requests.length == 0 || !Reflect.isFunction(transform))
+            if (!js.Syntax.code("Array.isArray({0})",requests) || requests.length == 0 || !Reflect.isFunction(transform))
                 throw new MiraError("Expected explicit meta slot requests and trusted callback",null,"invalid_meta_slot");
             final pending = new Map<String,Bool>();
             for (request in requests) {
