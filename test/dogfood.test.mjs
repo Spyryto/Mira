@@ -7753,7 +7753,7 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
   // Context is scoped: a foreign opaque sum must remain opaque, even
   // inside another visible recursive type. The current module's private
   // type and alias are visible, another module's private type is not.
-  const vault='module Meta Vault; interface Secret; Public Tree :: Branch ({secret: Secret, children: [Public Tree]}) | Leaf; implementation Secret :: Hidden (Text); Private Type :: Number;';
+  const vault='module Meta Vault; interface Secret; Public Tree :: Branch ({secret: Secret, children: [Public Tree]}) | Leaf; implementation Secret :: Hidden (Text) | Hidden Empty; Private Type :: Number;';
   const client='module Meta Context; interface value; implementation import Meta Vault {Secret => Key; Public Tree;}; Local Type :: Number; Local Alias := [Integer]; value (Integer) = 1;';
   const entryContext='module App; interface result; implementation import Meta Context { value; }; result = value;';
   const contextModules=JSON.stringify({'Meta Vault':vault,'Meta Context':client});
@@ -7768,6 +7768,16 @@ test('Mira Meta experiment: derive actual Expression and Type traversals at buil
       assert.ok(context.aliases.some(row=>row.name==='Local Alias'&&row.arity===0));
       assert.ok(context.nominalNames.some(row=>row.identity==='Meta Vault / Secret'&&row.name==='Key'));
       assert.ok(!JSON.stringify(context.sumMaps).includes('"Hidden"'));
+      assert.ok(!JSON.stringify(context.sumMaps).includes('"Hidden Empty"'));
+      // Inspect every projected view of the recursive template, not just
+      // the top-level opaque alias or the absence of a private tag.
+      const trees=context.sumMaps.filter(row=>row.name==='Meta Vault / Public Tree');
+      assert.ok(trees.length>0);
+      for(const tree of trees){
+        const branch=tree.payloads.find(row=>row.tag==='Branch');
+        const field=branch.type.value.find(row=>row.key==='secret');
+        assert.deepEqual(plain(field.type),plain(byName.get('Key')));
+      }
       assert.ok(context.headers.some(row=>row.name==='value'&&row.annotations.resultType[0].tag==='CtInteger'));
       assert.deepEqual(plain(app.contextType('Key',context)),{tag:'Some',value:plain(byName.get('Key'))});
       assert.deepEqual(callPhp(built.php,'contextType',['Key',context],'opaque-context.php'),{tag:'Some',value:plain(byName.get('Key'))});
