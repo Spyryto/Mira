@@ -1,9 +1,16 @@
 module Compiler / Meta Derive;
 
 interface
-# Build-time experiment, not a user macro or a checked/resolved AST.
-# The fragment carries a source spelling for the temporary declaration ingress.
-Meta Generated Declaration := {source: Text, body: Compiler Expression};
+# Trusted compile-time AST, checked by the receiving compiler. Source is
+# retained as an independent M1 oracle, never used by the M2 AST ingress.
+Meta Shape ::
+  MetaAtom (Text) |
+  MetaSelf |
+  MetaList (Meta Shape) |
+  MetaRecord ([{key: Text, shape: Meta Shape}]) |
+  MetaUnsupported;
+Meta Block Annotation := {block: Compiler Expression, types: [[Meta Shape]]};
+Meta Generated Declaration := {source: Text, body: Compiler Expression, root: Text, annotations: [Meta Block Annotation]};
 Meta Derivation := {children: Meta Generated Declaration, mapper: Meta Generated Declaration};
 derive traversal: name: ;
 import Compiler / Type { Compiler Type; };
@@ -16,15 +23,9 @@ import Compiler / Variable Spelling { upper source initial: ; };
 import Services / Text { join text: with: ; characters of: ; ascii span: in: ; code points: ; };
 import Data / Outcome { Ok: ; Err: ; };
 
-Meta Shape ::
-  MetaAtom (Text) |
-  MetaSelf |
-  MetaList (Meta Shape) |
-  MetaRecord ([{key: Text, shape: Meta Shape}]) |
-  MetaUnsupported;
 Meta Field := {key: Text, shape: Meta Shape};
-Meta Fragment := {code: Text, expression: Compiler Expression};
-Meta Parameter := {name: Text, annotation: Text};
+Meta Fragment := {code: Text, expression: Compiler Expression, annotations: [Meta Block Annotation]};
+Meta Parameter := {name: Text, annotation: Text, shape: [Meta Shape]};
 Meta Argument := {label: Text, fragment: Meta Fragment};
 Meta Entry := {key: Text, fragment: Meta Fragment};
 Meta Arm := {tag: Text, handler: Meta Fragment};
@@ -87,25 +88,37 @@ meta spell: shape (Meta Shape), root: root (Text) -> Text =
     metaUnsupported: {| "Unsupported Meta Shape"}
   };
 
-meta name: name (Text) -> Meta Fragment = {code: name, expression: (AstName: name)};
+meta annotations: fragments ([Meta Fragment]) -> [Meta Block Annotation] =
+  fold: fragments, with: {acc ([Meta Block Annotation]), item (Meta Fragment) |
+    fold: (item ~ annotations), with: {items ([Meta Block Annotation]), annotation (Meta Block Annotation) | append: annotation, to: items}, from: acc
+  }, from: [];
+
+meta name: name (Text) -> Meta Fragment = {code: name, expression: (AstName: name), annotations: []};
 meta field: receiver (Meta Fragment), key: key (Text) -> Meta Fragment =
   {code: (join text: ["(", receiver ~ code, " ~ ", key, ")"], with: ""),
-    expression: (AstFieldGet: {record: receiver ~ expression, key: key})};
+    expression: (AstFieldGet: {record: receiver ~ expression, key: key}), annotations: receiver ~ annotations};
 meta sequence: items ([Meta Fragment]) -> Meta Fragment =
   {code: (join text: ["[", (join text: (collect: items, with: {item (Meta Fragment) | item ~ code}), with: ", "), "]"], with: ""),
-    expression: (AstSequence: (collect: items, with: {item (Meta Fragment) | item ~ expression}))};
+    expression: (AstSequence: (collect: items, with: {item (Meta Fragment) | item ~ expression})), annotations: (meta annotations: items)};
 meta record: entries ([Meta Entry]) -> Meta Fragment =
   {code: (join text: ["{", (join text: (collect: entries, with: {entry (Meta Entry) | join text: [entry ~ key, ": ", entry ~ fragment ~ code], with: ""}), with: ", "), "}"], with: ""),
-    expression: (AstRecord: (collect: entries, with: {entry (Meta Entry) | {key: entry ~ key, value: entry ~ fragment ~ expression}}))};
+    expression: (AstRecord: (collect: entries, with: {entry (Meta Entry) | {key: entry ~ key, value: entry ~ fragment ~ expression}})), annotations: (meta annotations: (collect: entries, with: {entry (Meta Entry) | entry ~ fragment}))};
 meta block: parameters ([Meta Parameter]), body: body (Meta Fragment) -> Meta Fragment =
-  {code: (join text: ["{", (join text: (collect: parameters, with: {p (Meta Parameter) | if ((p ~ annotation) == "") then (p ~ name) else (join text: [p ~ name, " (", p ~ annotation, ")"], with: "")}), with: ", "), " | ", body ~ code, "}"], with: ""),
-    expression: (AstBlock: {parameters: (collect: parameters, with: {p (Meta Parameter) | p ~ name}), body: body ~ expression})};
+  () >> {|
+    expression = AstBlock: {parameters: (collect: parameters, with: {p (Meta Parameter) | p ~ name}), body: body ~ expression};
+    types = collect: parameters, with: {p (Meta Parameter) | p ~ shape};
+    annotations = if (any: types, satisfies: {items ([Meta Shape]) | (length of: items) > 0})
+      then (append: {block: expression, types: types}, to: (body ~ annotations))
+      else (body ~ annotations);
+    {code: (join text: ["{", (join text: (collect: parameters, with: {p (Meta Parameter) | if ((p ~ annotation) == "") then (p ~ name) else (join text: [p ~ name, " (", p ~ annotation, ")"], with: "")}), with: ", "), " | ", body ~ code, "}"], with: ""),
+      expression: expression, annotations: annotations}
+  };
 meta call: args ([Meta Argument]) -> Meta Fragment =
   {code: (join text: ["(", (join text: (collect: args, with: {arg (Meta Argument) | join text: [arg ~ label, ": ", arg ~ fragment ~ code], with: ""}), with: ", "), ")"], with: ""),
-    expression: (AstCall: {selector: (join text: (collect: args, with: {arg (Meta Argument) | join text: [arg ~ label, ":"], with: ""}), with: ""), arguments: (collect: args, with: {arg (Meta Argument) | arg ~ fragment ~ expression})})};
+    expression: (AstCall: {selector: (join text: (collect: args, with: {arg (Meta Argument) | join text: [arg ~ label, ":"], with: ""}), with: ""), arguments: (collect: args, with: {arg (Meta Argument) | arg ~ fragment ~ expression})}), annotations: (meta annotations: (collect: args, with: {arg (Meta Argument) | arg ~ fragment}))};
 meta apply: value (Meta Fragment) -> Meta Fragment =
   {code: (join text: ["(", value ~ code, " >> metaTransform)"], with: ""),
-    expression: (AstApply: {callee: (AstName: "metaTransform"), argument: value ~ expression})};
+    expression: (AstApply: {callee: (AstName: "metaTransform"), argument: value ~ expression}), annotations: value ~ annotations};
 
 meta next: prefix (Text) -> Text = join text: [prefix, "x"], with: "";
 meta local: prefix (Text), suffix: suffix (Text) -> Text = join text: [prefix, suffix], with: "";
@@ -116,7 +129,7 @@ meta concat: left (Meta Fragment), with: right (Meta Fragment), root: root (Text
     else (() >> {|
       acc = meta local: prefix, suffix: "Acc";
       item = meta local: prefix, suffix: "Child";
-      callback = meta block: [{name: acc, annotation: (join text: ["[", root, "]"], with: "")}, {name: item, annotation: root}],
+      callback = meta block: [{name: acc, annotation: (join text: ["[", root, "]"], with: ""), shape: [(MetaList: MetaSelf)]}, {name: item, annotation: root, shape: [MetaSelf]}],
         body: (meta call: [{label: "append", fragment: (meta name: item)}, {label: "to", fragment: (meta name: acc)}]);
       meta call: [{label: "fold", fragment: right}, {label: "with", fragment: callback}, {label: "from", fragment: left}]
     }));
@@ -140,7 +153,7 @@ meta children: shape (Meta Shape), value: value (Meta Fragment), root: root (Tex
       element = meta local: prefix, suffix: "Item";
       nested = meta children: item, value: (meta name: element), root: root, prefix: (meta next: prefix);
       body = meta concat: (meta name: acc), with: nested, root: root, prefix: (meta next: prefix);
-      callback = meta block: [{name: acc, annotation: (join text: ["[", root, "]"], with: "")}, {name: element, annotation: (meta spell: item, root: root)}], body: body;
+      callback = meta block: [{name: acc, annotation: (join text: ["[", root, "]"], with: ""), shape: [(MetaList: MetaSelf)]}, {name: element, annotation: (meta spell: item, root: root), shape: [item]}], body: body;
       meta call: [{label: "fold", fragment: value}, {label: "with", fragment: callback}, {label: "from", fragment: (meta sequence: [])}]
     })},
     metaRecord: {fields | fold: fields, with: {acc (Meta Fragment), field (Meta Field) |
@@ -157,7 +170,7 @@ meta map: shape (Meta Shape), value: value (Meta Fragment), root: root (Text), p
     metaList: {item | () >> {|
       element = meta local: prefix, suffix: "Item";
       body = meta map: item, value: (meta name: element), root: root, prefix: (meta next: prefix);
-      callback = meta block: [{name: element, annotation: (meta spell: item, root: root)}], body: body;
+      callback = meta block: [{name: element, annotation: (meta spell: item, root: root), shape: [item]}], body: body;
       meta call: [{label: "collect", fragment: value}, {label: "with", fragment: callback}]
     }},
     metaRecord: {fields | meta record: (collect: fields, with: {field (Meta Field) |
@@ -187,7 +200,7 @@ meta arm: variant (Meta Variant), root: root (Text), mapping: mapping (Boolean) 
       then (if (meta recursive: shape) then (meta call: [{label: tag, fragment: (meta map: shape, value: value, root: root, prefix: "metaX")}]) else seed)
       else (meta children: shape, value: value, root: root, prefix: "metaX")
     }}, from: seed;
-    parameters = collect: (variant ~ payload), with: {shape (Meta Shape) | {name: "metaNode", annotation: ""}};
+    parameters = collect: (variant ~ payload), with: {shape (Meta Shape) | {name: "metaNode", annotation: "", shape: []}};
     {tag: tag, handler: (meta block: parameters, body: handler)}
   };
 
@@ -198,7 +211,7 @@ meta declaration: variants ([Meta Variant]), root: root (Text), mapping: mapping
       then (join text: ["derived map children: metaRoot (", root, "), with: metaTransform ((", root, ") -> ", root, ") -> ", root], with: "")
       else (join text: ["derived children: metaRoot (", root, ") -> [", root, "]"], with: "");
     code = join text: [header, " = match: metaRoot {", (join text: (collect: arms, with: {arm (Meta Arm) | join text: [(meta lower initial: (arm ~ tag)), ": ", arm ~ handler ~ code], with: ""}), with: ", "), "};"], with: "";
-    {source: code, body: (AstMatch: {input: (AstName: "metaRoot"), alternatives: (collect: arms, with: {arm (Meta Arm) | {tag: arm ~ tag, handler: arm ~ handler ~ expression}})})}
+    {source: code, root: root, body: (AstMatch: {input: (AstName: "metaRoot"), alternatives: (collect: arms, with: {arm (Meta Arm) | {tag: arm ~ tag, handler: arm ~ handler ~ expression}})}), annotations: (meta annotations: (collect: arms, with: {arm (Meta Arm) | arm ~ handler}))}
   };
 
 derive traversal: type (Compiler Type), name: name (Text) -> Result (Meta Derivation, Text) =
