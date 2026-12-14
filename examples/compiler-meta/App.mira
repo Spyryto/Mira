@@ -3,7 +3,7 @@ interface
 result;
 implementation
 import Compiler / Meta Derive { derive traversal: name: ; Meta Generated Declaration; };
-import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; };
+import Compiler / Meta Data { Meta Body; Meta Slot; Meta Transformer; Meta Declaration; Meta Declaration Transformer; Meta Module; MetaSelf; MetaList: ; MetaDataType: ; MetaCallable: ; };
 import Compiler / Type { Compiler Type; };
 import Compiler / Type Expression { Type Read Environment; };
 import Compiler / Type Name { find declared type: in: ; };
@@ -41,9 +41,28 @@ meta transformer: type (Compiler Type), name: name (Text) -> Meta Transformer =
         else (Err: "Unsupported derivation slot"))}
   }};
 
+# New complete declarations, with no source-spelled implementation header.
+meta declarations: type (Compiler Type), name: name (Text) -> Meta Declaration Transformer =
+  {context (Meta Module) | match: (derive traversal: type, name: name) {
+    err: {issue | Err: issue},
+    ok: {generated | () >> {|
+      children (Meta Declaration) = {
+        parameters: [{label: "derived children", name: "metaRoot", type: (MetaDataType: MetaSelf)}],
+        result: (MetaDataType: (MetaList: MetaSelf)), expansion: (body of declaration: (generated ~ children))
+      };
+      mapper (Meta Declaration) = {
+        parameters: [{label: "derived map children", name: "metaRoot", type: (MetaDataType: MetaSelf)},
+          {label: "with", name: "metaTransform", type: (MetaCallable: {parameters: [MetaSelf], result: MetaSelf})}],
+        result: (MetaDataType: MetaSelf), expansion: (body of declaration: (generated ~ mapper))
+      };
+      Ok: [children, mapper]
+    }}
+  }};
+
 result = {
   readTypes: {tokens ([Compiler Token]), env (Type Read Environment) | read types: tokens, in: env},
   findType: {name (Text), env (Type Read Environment) | find declared type: name, in: (env ~ types)},
   derive: {type (Compiler Type), name (Text) | derive traversal: type, name: name},
-  transformer: {type (Compiler Type), name (Text) | meta transformer: type, name: name}
+  transformer: {type (Compiler Type), name (Text) | meta transformer: type, name: name},
+  declarations: {type (Compiler Type), name (Text) | meta declarations: type, name: name}
 };

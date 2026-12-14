@@ -13,6 +13,14 @@ Meta Block Annotation := {block: Compiler Expression, types: [[Meta Shape]]};
 Meta Body := {body: Compiler Expression, root: Text, annotations: [Meta Block Annotation]};
 Meta Slot := {modulePath: Text, selector: Text, parameters: [Text]};
 Meta Transformer := (Meta Slot) -> Result (Meta Body, Text);
+# M2b header types are structural descriptions, not source strings.
+Meta Signature Type ::
+  MetaDataType (Meta Shape) |
+  MetaCallable ({parameters: [Meta Shape], result: Meta Shape});
+Meta Declaration Parameter := {label: Text, name: Text, type: Meta Signature Type};
+Meta Declaration := {parameters: [Meta Declaration Parameter], result: Meta Signature Type, expansion: Meta Body};
+Meta Module := {modulePath: Text};
+Meta Declaration Transformer := (Meta Module) -> Result ([Meta Declaration], Text);
 import Compiler / Expression { Compiler Expression; };
 import Data / Outcome { Result; };
 

@@ -28,8 +28,10 @@ class MetaBodyImport {
         this.symbols = symbols;
         this.types = types;
         this.origins = origins;
-        for (name in symbols.hostNames) used.set(name,true);
-        for (name in symbols.globals.concat(definition.parameters)) used.set(Mangle.name(name),true);
+        if (symbols != null) {
+            for (name in symbols.hostNames) used.set(name,true);
+            for (name in symbols.globals.concat(definition.parameters)) used.set(Mangle.name(name),true);
+        }
     }
 
     function fail(message:String):Dynamic
@@ -74,6 +76,18 @@ class MetaBodyImport {
         final result = expression(expansion.body,scope,0);
         if (remaining != 0) return fail("Unattached meta block annotation");
         return result;
+    }
+
+    // Same annotation resolver for generated declaration signatures and
+    // generated block annotations. No textual type-parser round trip.
+    public function signatureType(node:Dynamic,rootName:String):Type {
+        root = rootName;
+        if (node == null) return fail("Expected meta signature type");
+        return switch (text(node.tag)) {
+            case "MetaDataType": shape(node.value,0);
+            case "MetaCallable": FunctionType([for (item in array(node.value.parameters)) shape(item,0)],shape(node.value.result,0));
+            default: fail("Unsupported meta signature type");
+        };
     }
 
     function namedType(name:String):Type {

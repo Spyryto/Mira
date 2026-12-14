@@ -28,6 +28,7 @@ class Bridge {
             compileClosedExpression: compileClosedExpression,
             compileWithClosedPass: compileWithClosedPass,
             compileWithMetaBodies: compileWithMetaBodies,
+            compileWithMetaDeclarations: compileWithMetaDeclarations,
             #end
             usages: usages,
             trace: trace,
@@ -394,6 +395,63 @@ class Bridge {
                     final body = new MetaBodyImport(definition,symbols,types,origins).restore(expansion.value);
                     pending.remove(key);
                     return body;
+                });
+        });
+        if (treeShake && result.ok) Reflect.setField(result,"optimization",optimization);
+        return result;
+    }
+
+    // M2b: the caller supplies named concrete modules and a trusted Mira
+    // transformer. Exports remain governed by their ordinary interfaces.
+    public static function compileWithMetaDeclarations(source:String,targetName:String,hostJson:Null<String>,
+        modulesJson:Null<String>,treeShake:Bool,bindingsJson:Null<String>,requests:Array<String>,
+        transform:Dynamic->Dynamic):Dynamic {
+        final optimization:Dynamic = {};
+        final result = safely(function() {
+            final target:Target = switch (targetName) {
+                case "js": JavaScript;
+                case "php": Php;
+                default: throw new MiraError("Unknown target: " + targetName);
+            };
+            final host = hostJson == null ? HostEnvironment.empty() : HostEnvironment.fromJson(hostJson);
+            final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
+            if (!js.Syntax.code("Array.isArray({0})",requests) || requests.length == 0 || !Reflect.isFunction(transform))
+                throw new MiraError("Expected explicit meta module requests and trusted callback",null,"invalid_meta_slot");
+            final pending = new Map<String,Bool>();
+            for (path in requests) {
+                if (!Std.isOfType(path,String) || path == "" || pending.exists(path))
+                    throw new MiraError("Invalid or duplicate meta module request",null,"invalid_meta_slot");
+                pending.set(path,true);
+            }
+            final bodies = new haxe.ds.ObjectMap<Definition,Dynamic>();
+            return Compiler.transpileChecked(source,target,host,null,resolver(modulesJson),null,treeShake,optimization,providers,null,
+                function(_definitions,_origins) {
+                    if (Lambda.count(pending) != 0 || Lambda.count(bodies) != 0)
+                        throw new MiraError("Unresolved meta declarations or module requests",null,"invalid_meta_slot");
+                },
+                function(definition,symbols,types,origins) {
+                    if (!bodies.exists(definition)) return null;
+                    final body = new MetaBodyImport(definition,symbols,types,origins).restore(bodies.get(definition));
+                    bodies.remove(definition);
+                    return body;
+                },
+                function(path,types,anchor) {
+                    if (!pending.exists(path)) return [];
+                    final expansion:Dynamic = transform({modulePath:path});
+                    if (expansion == null || expansion.tag != "Ok"
+                        || !js.Syntax.code("Array.isArray({0})",expansion.value))
+                        throw new MiraError("Meta declaration transformer rejected module " + path,anchor,"meta_transform");
+                    final declarations:Array<Dynamic> = expansion.value;
+                    if (declarations.length > 256)
+                        throw new MiraError("Meta declaration count exceeds limit",anchor,"invalid_meta_ast");
+                    final definitions:Array<Definition> = [];
+                    for (declaration in declarations) {
+                        final definition = MetaDeclarationImport.restore(declaration,types,anchor);
+                        definitions.push(definition);
+                        bodies.set(definition,declaration.expansion);
+                    }
+                    pending.remove(path);
+                    return definitions;
                 });
         });
         if (treeShake && result.ok) Reflect.setField(result,"optimization",optimization);

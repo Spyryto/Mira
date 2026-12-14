@@ -12,7 +12,7 @@ import mira.emit.SourceLocations.GeneratedLocation;
 
 class Compiler {
     public static function parse(source:String, ?host:HostEnvironment,
-        ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>):Array<Definition> {
+        ?readModule:String->Null<String>, ?entry:String, ?origins:ExpressionOrigins, ?visibility:mira.types.TypeVisibility, ?providers:mira.resolve.ProviderBindings, allowContracts:Bool = false, allowUnbound:Bool = false, ?interfaceData:mira.types.InterfaceReport, ?profile:mira.CompileProfile, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Token)->Array<Definition>):Array<Definition> {
         final types = new Map<String,mira.types.Type>();
         final aliases = new Map<String,mira.syntax.AliasTemplate>();
         final moduleTypes = new Map<String,Map<String,mira.types.Type>>();
@@ -32,7 +32,7 @@ class Compiler {
             if (path == "lib/gui-typed-styles.mira") importedTypedStyles = text != null && text == haxe.Resource.getString("lib/gui-typed-styles.mira");
             return text;
         };
-        final definitions = Modules.collect(source, trackedRead, entry,types,moduleTypes,interfaceData == null ? null : interfaceData.publicTypes,bindings,visibility,interfaceData == null ? null : interfaceData.reexports,interfaceData == null ? null : interfaceData.edges,providers,allowContracts,allowUnbound,null,aliases,moduleAliases,interfaceData == null ? null : interfaceData.publicTypeAliases);
+        final definitions = Modules.collect(source, trackedRead, entry,types,moduleTypes,interfaceData == null ? null : interfaceData.publicTypes,bindings,visibility,interfaceData == null ? null : interfaceData.reexports,interfaceData == null ? null : interfaceData.edges,providers,allowContracts,allowUnbound,null,aliases,moduleAliases,interfaceData == null ? null : interfaceData.publicTypeAliases,metaDeclarations);
         if (interfaceData != null) interfaceData.moduleTypes = moduleTypes;
         if (profile != null) profile.mark("collect");
         final groups = new Map<String,Array<Definition>>();
@@ -105,11 +105,11 @@ class Compiler {
     // guards and scalar representation facts can specialize native output.
     public static function transpileChecked(source:String,target:Target,?host:HostEnvironment,
         ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile,
-        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>):String {
+        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void, ?metaBody:(Definition,Symbols,Map<String,mira.types.Type>,ExpressionOrigins)->Null<mira.syntax.Expr>, ?metaDeclarations:(String,Map<String,mira.types.Type>,Token)->Array<Definition>):String {
         if (profile != null) profile.begin();
         final origins = new ExpressionOrigins();
         final visibility = new mira.types.TypeVisibility();
-        final definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile,metaBody);
+        final definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile,metaBody,metaDeclarations);
         // Trusted compiler extensions only, after resolution and before checking.
         if (beforeCheck != null) beforeCheck(definitions,origins);
         return transpileCheckedDefinitions(definitions,target,origins,visibility,host,locations,treeShake,optimization,profile);
