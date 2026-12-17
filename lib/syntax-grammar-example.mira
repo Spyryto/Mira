@@ -23,7 +23,10 @@ syntax symbol: spelling (Text) -> Parenthesis Pattern =
   PatternTerminal: {descriptor: (TokenExact: {kind: "Symbol", value: spelling}), capture: ""};
 
 word pattern (Parenthesis Pattern) = capture token: "Word", as: "name word";
-one word or more (Parenthesis Pattern) = PatternRepeat: {pattern: word pattern, min: 1, max: 0, unbounded: true};
+# Bootstrap A: use explicitly checked Integer bindings at generic sum construction.
+zero repetitions (Integer) = 0;
+one repetition (Integer) = 1;
+one word or more (Parenthesis Pattern) = PatternRepeat: {pattern: word pattern, min: one repetition, max: zero repetitions, unbounded: true};
 
 expression production (Parenthesis Production) = {identity: ExpressionContext, pattern: (PatternChoice: [
   (PatternReference: AtomContext), (PatternReference: ParenthesizedContext)
