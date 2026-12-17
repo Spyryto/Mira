@@ -7408,3 +7408,46 @@ test('Compiler Type API: constructible algebra and finite recursive references o
     assert.equal(invalid.ok,false,extra);
   }
 });
+
+test('N0.G1 grammar algebra: two instantiations, typed references and actual token descriptors on JS/PHP', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar.mira'),'utf8');
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar.mira','lib/syntax-grammar-example.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  const reference=bridge.tokens('match (total hours) "a,b"');
+  assert.equal(reference.ok,true,reference.message);
+  const tokens=JSON.parse(reference.output).map(({kind,value})=>({kind,value}));
+  assert.deepEqual(tokens.map(t=>t.kind),['Word','Symbol','Word','Word','Symbol','Text','End']);
+  const actual=runInNewContext(js.output+'\nresult',{});
+  const probe=JSON.parse(JSON.stringify(actual.probe(tokens)));
+  assert.deepEqual(probe,[
+    [true,true,false,false],[false,false,true,false],
+    [true,false,false,false],[true,false,false,false],
+    [false,false,false,false],[false,false,false,true],[false,false,false,false]
+  ]);
+  const {probe: unused,...rest}=actual;
+  const summary=JSON.parse(JSON.stringify(rest));
+  assert.deepEqual(summary,{
+    labels:[['Choice','Reference','Atom','Reference','Parenthesized'],
+      ['Choice','Terminal','Number','numeric value','Terminal','Text','text value','Repeat','Terminal','Word','name word'],
+      ['Sequence','Terminal','(','','Reference','Expression','Terminal',')','']],
+    issues:[],missing:['missing reference','missing reference'],
+    duplicate:['duplicate production','duplicate production'],
+    badTerminal:['invalid terminal'],badRepeat:['invalid repetition'],
+    otherCount:3,overlap:[true,true,false,false,false]
+  });
+  const native=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+
+    '\n$probe = $result["probe"]; unset($result["probe"]); echo json_encode([$result, $probe(json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR))], JSON_THROW_ON_ERROR);',
+    '--',JSON.stringify(tokens)],{encoding:'utf8'});
+  assert.equal(native.status,0,native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout),[summary,probe]);
+  for(const extra of [
+    'wrong reference (Parenthesis Pattern) = Pattern Reference: 7;',
+    'wrong terminal (Grammar Pattern (Text, Integer)) = Pattern Terminal: 9;'
+  ]){
+    const invalid=bridge.compile(source+'\n'+extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok,false,extra);
+  }
+});
