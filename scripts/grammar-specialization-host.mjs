@@ -7,6 +7,7 @@ import {loadProject,buildProject} from './project.mjs';
 
 export const grammarSpecializationPath='lib/syntax-grammar-specialization.mira';
 export const grammarGeneratedPath='generated/rtn-dispatch.mira';
+export const grammarCompiledPath='lib/syntax-grammar-compiled.mira';
 
 export function buildGrammarSpecialization(root,bridge,modules){
   const supplied=typeof modules==='string'?JSON.parse(modules):modules;
@@ -22,5 +23,5 @@ export function buildGrammarSpecialization(root,bridge,modules){
   const generate=runInNewContext(project.js+'\n'+name,{TextEncoder});
   const generated=JSON.parse(JSON.stringify(generate(plan)));
   if(generated.issue||!generated.source||!generated.moduleSource)throw Error('Grammar AST generation: '+generated.issue);
-  return {plan,generated,project,name,modules:JSON.stringify({...JSON.parse(planModules),[grammarGeneratedPath]:generated.moduleSource})};
+  return {plan,generated,project,name,modules:JSON.stringify({...JSON.parse(planModules),[grammarGeneratedPath]:generated.moduleSource,[grammarCompiledPath]:readFileSync(resolve(root,grammarCompiledPath),'utf8')})};
 }
