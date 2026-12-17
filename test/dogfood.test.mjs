@@ -7564,14 +7564,22 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
     ['process values ({first name: "Ada", last name: "Lovelace"});',2,false,'grouping',null,1],
     ['format name ();',2,false,'',4,0],
     ['process values ((total hours,), hourly rate);',2,false,'argument group',null,2],
-    ['format name ((,));',2,false,'grouping',null,1]
+    ['format name ((,));',2,false,'grouping',null,1],
+    ['get current handler! 10;',3,true,'nullary',4,0],
+    ['format name !;',2,false,'',3,0],
+    ['transform values (_ * (_ + hourly rate));',2,false,'grouping',12,1],
+    ['transform values (total hours, _);',2,false,'argument group',8,2],
+    ['format name (\r\n"caffè, 🎸"\r\n);',2,false,'grouping',5,1],
+    ['format name ([total hours)];',2,false,'',null,0]
   ];
-  const inputs=cases.map(([source,start,postfix])=>{
+  const locatedInputs=cases.map(([source,start,postfix])=>{
     const ref=bridge.tokens(source);assert.equal(ref.ok,true,ref.message);
     const all=JSON.parse(ref.output);assert.equal(all.at(-1).kind,'End');
-    return {tokens:all.slice(0,-1).map(({kind,value})=>({kind,value})),start,postfix};
+    return {tokens:all,start,postfix};
   });
+  const inputs=locatedInputs.map(({tokens,start,postfix})=>({tokens:tokens.slice(0,-1).map(({kind,value})=>({kind,value})),start,postfix}));
   const scans=JSON.parse(JSON.stringify(inputs.map(actual.run)));
+  const locatedScans=JSON.parse(JSON.stringify(locatedInputs.map(actual.locatedRun)));
   cases.forEach(([source,start,postfix,kind,next,count],i)=>{
     const scan=scans[i];
     assert.equal(scan.kind,kind,source);
@@ -7583,7 +7591,7 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
       const root=scan.shapes.find(shape=>shape.start===start);
       assert.ok(root,source);assert.equal(root.kind,kind,source);
       assert.equal(root.end,scan.next,source);assert.equal(root.members.length,count,source);
-      assert.equal(inputs[i].tokens[scan.next-1].value,')',source);
+      assert.ok([')', '!'].includes(inputs[i].tokens[scan.next-1].value),source);
       assert.ok(scan.captures.every(c=>c.position>=start&&c.position<scan.next),source);
     }
   });
@@ -7595,14 +7603,36 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
   assert.equal(scans[15].issue,'nullary requires postfix context');
   assert.equal(inputs[13].tokens[scans[13].next].value,'trailing');
   assert.deepEqual(scans[16].shapes.map(x=>x.kind),['argument group','argument group']);
-  const {run: unused,...rest}=actual;
+  assert.equal(scans[18].kind,scans[7].kind);
+  assert.deepEqual(scans[18].shapes[0].members,scans[7].shapes[0].members);
+  assert.equal(inputs[18].tokens[scans[18].next].value,'10');
+  assert.equal(scans[19].issue,'nullary requires postfix context');
+  assert.deepEqual(scans[20].scopes,[{position:3,scopeStart:2,scopeEnd:12},{position:6,scopeStart:5,scopeEnd:11}]);
+  assert.deepEqual(scans[21].scopes,[{position:6,scopeStart:-1,scopeEnd:-1}]);
+  assert.deepEqual(locatedScans.map(x=>x.form),scans);
+  for(let i=0;i<cases.length;i++){
+    const located=locatedScans[i], scan=scans[i], input=locatedInputs[i];
+    assert.equal(located.hasOrigin,true,cases[i][0]);
+    const good=scan.issue==='';
+    const first=input.tokens[good?input.start:scan.issue==='nullary requires postfix context'?input.start:scan.next];
+    const last=good?input.tokens[scan.next-1]:first;
+    assert.deepEqual(located.origin,{line:first.line,column:first.column,endLine:last.endLine,endColumn:last.endColumn},cases[i][0]);
+    if(!good)assert.deepEqual(located.actual,first,cases[i][0]);
+  }
+  assert.equal(locatedScans[9].actual.kind,'End');
+  assert.equal(locatedScans[10].actual.value,']');
+  assert.equal(locatedScans[22].origin.line,1);
+  assert.equal(locatedScans[22].origin.endLine,3);
+  assert.equal(locatedScans[23].actual.value,')');
+  assert.ok(!scans[23].expected.terminals.some(t=>t.tag==='TokenExact'&&t.value.value===')'));
+  const {run: unused,locatedRun: unusedLocated,...rest}=actual;
   const report=JSON.parse(JSON.stringify(rest));
   const directory=mkdtempSync(join(tmpdir(),'mira-grammar-parenthetic-'));
   try{
     const phpFile=join(directory,'program.php');
-    writeFileSync(phpFile,php.output+'\n$run=$result["run"]; unset($result["run"]); $input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode([$result,array_map($run,$input)],JSON_THROW_ON_ERROR);');
-    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify(inputs),maxBuffer:64*1024*1024,timeout:60000});
+    writeFileSync(phpFile,php.output+'\n$run=$result["run"]; $located=$result["locatedRun"]; unset($result["run"],$result["locatedRun"]); $input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode([$result,array_map($run,$input[0]),array_map($located,$input[1])],JSON_THROW_ON_ERROR);');
+    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify([inputs,locatedInputs]),maxBuffer:64*1024*1024,timeout:60000});
     assert.ifError(native.error);assert.equal(native.signal,null);assert.equal(native.status,0,native.stderr);
-    assert.deepEqual(JSON.parse(native.stdout),[report,scans]);
+    assert.deepEqual(JSON.parse(native.stdout),[report,scans,locatedScans]);
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
