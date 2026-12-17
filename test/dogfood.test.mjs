@@ -7622,6 +7622,8 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
   // G4: actual canonical AST generator, actual compiled Mira dispatcher.
   const specialization=buildGrammarSpecialization(root,bridge,modules);
   assert.equal(specialization.generated.ast.tag,'AstConditional');
+  assert.equal(specialization.generated.transitionAst.tag,'AstConditional');
+  assert.equal(specialization.generated.continuationAst.tag,'AstConditional');
   assert.match(specialization.generated.source,/generated dispatcher: dispatch request/);
   const generatedFixture=readFileSync(resolve(root,'test/fixtures/syntax-grammar-generated.mira'),'utf8');
   const generatedJs=bridge.compile(generatedFixture,'js','{}',false,specialization.modules,true,true);
@@ -7632,6 +7634,19 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
   assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(generatedApp.generated))),scans);
   assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(generatedApp.reference))),scans);
   assert.deepEqual(JSON.parse(JSON.stringify(generatedApp.decision({state:1000,kind:'Word',value:'total',follow:false}))),[]);
+  // G4b: compile a separate entry that has no reference reader dependency.
+  const compiledFixture=readFileSync(resolve(root,'test/fixtures/syntax-grammar-compiled.mira'),'utf8');
+  const compiledJs=bridge.compile(compiledFixture,'js','{}',false,specialization.modules,true,true);
+  const compiledPhp=bridge.compile(compiledFixture,'php','{}',false,specialization.modules,true,true);
+  assert.equal(compiledJs.ok,true,compiledJs.message);
+  assert.equal(compiledPhp.ok,true,compiledPhp.message);
+  const compiledApp=runInNewContext(compiledJs.output+'\nresult',{});
+  assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(compiledApp))),scans);
+  // Both emitted standalone programs must omit the RTN builder, analyzer,
+  // and outgoing-edge lookup, not just avoid calling them.
+  for(const emitted of [compiledJs.output,compiledPhp.output]){
+    assert.doesNotMatch(emitted,/\brtn_build\b|\brtn_analyze__network\b|\brtn_outgoing__from\b/);
+  }
   for(let i=0;i<cases.length;i++){
     const located=locatedScans[i], scan=scans[i], input=locatedInputs[i];
     assert.equal(located.hasOrigin,true,cases[i][0]);
@@ -7666,5 +7681,10 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
     const generatedNative=spawnSync('php',[generatedFile],{encoding:'utf8',input:JSON.stringify(inputs),maxBuffer:64*1024*1024,timeout:60000});
     assert.ifError(generatedNative.error);assert.equal(generatedNative.signal,null);assert.equal(generatedNative.status,0,generatedNative.stderr);
     assert.deepEqual(JSON.parse(generatedNative.stdout),[scans,scans]);
+    const compiledFile=join(directory,'compiled.php');
+    writeFileSync(compiledFile,compiledPhp.output+'\n$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode(array_map($result,$input),JSON_THROW_ON_ERROR);');
+    const compiledNative=spawnSync('php',[compiledFile],{encoding:'utf8',input:JSON.stringify(inputs),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(compiledNative.error);assert.equal(compiledNative.signal,null);assert.equal(compiledNative.status,0,compiledNative.stderr);
+    assert.deepEqual(JSON.parse(compiledNative.stdout),scans);
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
