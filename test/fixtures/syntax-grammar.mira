@@ -1,27 +1,27 @@
 import "lib/syntax-grammar-example.mira";
 
 # Independent checks for both generic parameters and finite recursion.
-other pattern (Grammar Pattern (Text, Integer)) = Pattern Sequence: [
-  (Pattern Terminal: "event"), (Pattern Reference: 7)
+other pattern (Grammar Pattern (Text, Integer)) = PatternSequence: [
+  (PatternTerminal: "event"), (PatternReference: 7)
 ];
 other count (Number) = fold grammar pattern: other pattern,
   with: {step ({state: Number, node: Grammar Pattern (Text, Integer)}) | (step ~ state) + 1}, from: 0;
 
-missing grammar (Parenthesis Grammar) = {entry: Expression Context, productions: [expression production]};
-duplicate grammar (Parenthesis Grammar) = {entry: Expression Context, productions: [
+missing grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [expression production]};
+duplicate grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [
   expression production, atom production, parenthesized production, atom production
 ]};
 invalid terminal pattern (Parenthesis Pattern) = capture token: "End", as: "invalid capture";
-bad repetition (Parenthesis Pattern) = Pattern Repeat: {pattern: word pattern, min: 2, max: 1, unbounded: false};
+bad repetition (Parenthesis Pattern) = PatternRepeat: {pattern: word pattern, min: 2, max: 1, unbounded: false};
 
 # Tests use real bootstrap token kind/value projections; source coordinates stay
 # in the original token stream, not in this terminal predicate.
 probe tokens: tokens ([Grammar Token View]) -> [[Boolean]] =
   collect: tokens, with: {token (Grammar Token View) | [
-    (terminal matches: (Token Kind: "Word"), token: token),
-    (terminal matches: (Token Exact: {kind: "Word", value: "match"}), token: token),
-    (terminal matches: (Token Exact: {kind: "Symbol", value: "("}), token: token),
-    (terminal matches: (Token Kind: "Text"), token: token)
+    (terminal matches: (TokenKind: "Word"), token: token),
+    (terminal matches: (TokenExact: {kind: "Word", value: "match"}), token: token),
+    (terminal matches: (TokenExact: {kind: "Symbol", value: "("}), token: token),
+    (terminal matches: (TokenKind: "Text"), token: token)
   ]};
 
 result = {
@@ -33,11 +33,11 @@ result = {
   badRepeat: (pattern issues: bad repetition, in: parenthesis grammar),
   otherCount: other count,
   overlap: [
-    (terminal overlaps: (Token Kind: "Word"), with: (Token Exact: {kind: "Word", value: "match"})),
-    (terminal overlaps: (Token Exact: {kind: "Word", value: "match"}), with: (Token Kind: "Word")),
-    (terminal overlaps: (Token Kind: "Word"), with: (Token Kind: "Number")),
-    (terminal overlaps: (Token Exact: {kind: "Symbol", value: "("}), with: (Token Exact: {kind: "Symbol", value: ")"})),
-    (terminal overlaps: (Token Kind: "End"), with: (Token Kind: "End"))
+    (terminal overlaps: (TokenKind: "Word"), with: (TokenExact: {kind: "Word", value: "match"})),
+    (terminal overlaps: (TokenExact: {kind: "Word", value: "match"}), with: (TokenKind: "Word")),
+    (terminal overlaps: (TokenKind: "Word"), with: (TokenKind: "Number")),
+    (terminal overlaps: (TokenExact: {kind: "Symbol", value: "("}), with: (TokenExact: {kind: "Symbol", value: ")"})),
+    (terminal overlaps: (TokenKind: "End"), with: (TokenKind: "End"))
   ],
   probe: (probe tokens: _)
 };
