@@ -55,14 +55,23 @@ rtn step: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (
     else (fold: viable, with: {acc (Rtn Scan), edge (Rtn Edge) | rtn select move: edge, scan: acc, token: token}, from: traced)
   };
 
-rtn execute: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]), budget: budget (Number) -> Rtn Scan =
+# A named, grammar-emitted boundary can end a local production without
+# consuming the enclosing input. Strict mode has no boundary.
+rtn execute until: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]), boundary: boundary (Text), budget: budget (Number) -> Rtn Scan =
   if ((scan ~ done) OR ((scan ~ issue) != "")) then scan
   else (if (budget <= 0) then (update: scan, with: {issue: "execution limit"})
-    else (rtn execute: network, analysis: analysis, scan: (rtn step: network, analysis: analysis, scan: scan, tokens: tokens), tokens: tokens, budget: (budget - 1)));
+    else (() >> {|
+      ended = (boundary != "") AND (any: (scan ~ captures), satisfies: {item (Rtn Capture) | (item ~ name) == boundary});
+      next = rtn step: network, analysis: analysis, scan: scan, tokens: (if ended then [] else tokens);
+      rtn execute until: network, analysis: analysis, scan: next, tokens: tokens, boundary: boundary, budget: (budget - 1)
+    }));
+
+rtn execute: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]), budget: budget (Number) -> Rtn Scan =
+  rtn execute until: network, analysis: analysis, scan: scan, tokens: tokens, boundary: "", budget: budget;
 
 # EOF is implicit; never treat an embedded End token as the end of input.
 # Build and analyze internally; arbitrary supplied networks are not trusted.
-rtn recognize: grammar (Parenthesis Grammar), tokens: tokens ([Grammar Token View]), budget: budget (Number) -> Rtn Scan =
+rtn recognize until: grammar (Parenthesis Grammar), tokens: tokens ([Grammar Token View]), boundary: boundary (Text), budget: budget (Number) -> Rtn Scan =
   () >> {|
     network = rtn build: grammar;
     analysis = rtn analyze: grammar, network: network;
@@ -70,5 +79,8 @@ rtn recognize: grammar (Parenthesis Grammar), tokens: tokens ([Grammar Token Vie
     if ((length of: tokens) > 128) then (update: initial, with: {issue: "input limit"})
     else (if (NOT (all: tokens, satisfy: {token (Grammar Token View) | grammar token kind valid: (token ~ kind)}))
       then (update: initial, with: {issue: "invalid input token"})
-      else (rtn execute: network, analysis: analysis, scan: initial, tokens: tokens, budget: (if (budget > 512) then 512 else budget)))
+      else (rtn execute until: network, analysis: analysis, scan: initial, tokens: tokens, boundary: boundary, budget: (if (budget > 512) then 512 else budget)))
   };
+
+rtn recognize: grammar (Parenthesis Grammar), tokens: tokens ([Grammar Token View]), budget: budget (Number) -> Rtn Scan =
+  rtn recognize until: grammar, tokens: tokens, boundary: "", budget: budget;
