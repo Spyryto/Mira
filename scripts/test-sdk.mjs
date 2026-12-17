@@ -17,7 +17,9 @@ try{
   }
   for(const [bin,script] of [[process.execPath,'dist/sdk/mira.js'],['php','dist/sdk/mira.php']]){
     const home=path.join(tmp,path.basename(script));const env={...process.env,MIRA_HOME:home,MIRA_VERSION:version};
-    call(bin,[script,'install',bundle],env);
+    const defaultEnv={...env}; delete defaultEnv.MIRA_VERSION;
+    assert.equal(call(bin,[script,'info'],defaultEnv).trim(),version+' '+path.join(home,'versions',version));
+    call(bin,[script,'install',bundle],defaultEnv);
     const quick=path.join(home,'versions',version,'quickstart');
     for(const target of ['js','php'])assert.match(call(bin,[script,'run',path.join(quick,'hello.mira'),target],env),/150\s*$/);
     const polymorphic=path.join(home,'poly.mira');
