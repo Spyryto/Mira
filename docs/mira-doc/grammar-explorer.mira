@@ -5,7 +5,7 @@ import "lib/syntax-grammar-parenthetic.mira";
 Grammar Explorer Config := {context: Text};
 
 grammar explorer choices ([Text]) =
-  fold: ["B — gruppo vuoto", "B — gruppo multiplo", "B — lista annidata", "B — nullario", "B — incompleto"], with: {items ([Text]), item | append: item, to: items},
+  fold: ["B — gruppo vuoto", "B — gruppo multiplo", "B — lista annidata", "B — nullario", "B — incompleto", "B — nullario !", "B — placeholder annidati"], with: {items ([Text]), item | append: item, to: items},
     from: (collect: (parenthesis grammar ~ productions), with: {production (Parenthesis Production) | context name: (production ~ identity)});
 
 grammar explorer accepts: choice (Text) -> Boolean =
@@ -71,12 +71,15 @@ b explorer tokens: choice (Text) -> [Grammar Token View] =
   else (if (choice == "B — gruppo multiplo") then [b explorer open, b explorer total, b explorer hours, b explorer comma, b explorer hourly, b explorer rate, b explorer close]
   else (if (choice == "B — lista annidata") then [b explorer open, (b explorer symbol: "["), b explorer total, b explorer hours, b explorer comma, b explorer hourly, b explorer rate, (b explorer symbol: "]"), b explorer close]
   else (if (choice == "B — nullario") then [b explorer open, b explorer close]
-  else [b explorer open, b explorer total, b explorer hours, b explorer comma])));
+  else (if (choice == "B — nullario !") then [(b explorer symbol: "!")]
+  else (if (choice == "B — placeholder annidati") then [b explorer open, (b explorer word: "_"), (b explorer symbol: "+"),
+    b explorer open, (b explorer word: "_"), (b explorer symbol: "+"), b explorer hourly, b explorer rate, b explorer close, b explorer close]
+  else [b explorer open, b explorer total, b explorer hours, b explorer comma])))));
 
 b inspector view: choice (Text) -> View (Text) =
   () >> {|
     tokens = b explorer tokens: choice;
-    form = read b parenthetic form: tokens, from: b explorer start, postfix: (choice == "B — nullario");
+    form = read b parenthetic form: tokens, from: b explorer start, postfix: ((choice == "B — nullario") OR (choice == "B — nullario !"));
     doc panel: [
       title: "Result Inspector — N0.G3",
       text: "Fixture di token, intervalli semiaperti [start, end).",
@@ -90,6 +93,9 @@ b inspector view: choice (Text) -> View (Text) =
           row: [text: "Membri", text: (length of: (shape ~ members))],
           column: (collect: (shape ~ members), with: {member (B Range) | row: [text: (member ~ start), text: (member ~ end)]})
         ]}),
+      title: "Scope candidati dei placeholder",
+      column: (collect: (form ~ scopes), with: {scope (B Placeholder Scope) |
+        row: [text: (scope ~ position), text: "→", text: (scope ~ scopeStart), text: (scope ~ scopeEnd)]}),
       title: "Terminali attesi",
       column: (collect: ((form ~ expected) ~ terminals), with: {terminal (Token Terminal) | text: (terminal label: terminal)})
     ]
