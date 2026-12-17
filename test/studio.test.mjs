@@ -3262,7 +3262,14 @@ async function docEnvironment(){
   const library=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
   const source=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
   const modules=JSON.stringify({'lib/doc.mira':library,'docs/mira-doc/checkpoint-model.mira':model});
-  docEnv=createDocStaticEnvironment(bridge,[{key:'checkpoint',source,modules,stateVersion:1},{key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules}]);
+  const grammarModules=JSON.stringify({...JSON.parse(modules),
+   'lib/syntax-grammar.mira':readFileSync(resolve(root,'lib/syntax-grammar.mira'),'utf8'),
+   'lib/syntax-grammar-example.mira':readFileSync(resolve(root,'lib/syntax-grammar-example.mira'),'utf8')});
+  docEnv=createDocStaticEnvironment(bridge,[
+   {key:'checkpoint',source,modules,stateVersion:1},
+   {key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules},
+   {key:'grammar-explorer',source:readFileSync(resolve(root,'docs/mira-doc/grammar-explorer.mira'),'utf8'),modules:grammarModules,stateVersion:1}
+  ]);
  }
  return docEnv;
 }
@@ -3595,10 +3602,10 @@ test('static Mira Doc islands: safe composable references, fallbacks and JS/PHP 
   else{
    assert.deepEqual(report.errors,[]);assert.equal(report.html.split('data-doc-program="checkpoint"').length-1,2);
    assert.doesNotMatch(report.html,/<script\b/);
-   assert.equal(report.islands.length,src===example?3:2);
+   assert.equal(report.islands.length,src===example?4:2);
   }
   if(src===valid)assert.deepEqual(report.islands,[{program:'checkpoint',initial:'<choice> & "data"',storageKey:'',suspend:false},{program:'checkpoint',initial:'<choice> & "data"',storageKey:'',suspend:false}]);
-  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial),storageKey:x.storageKey,suspend:x.suspend})),[{program:'checkpoint',initial:{elements:10000,versions:'10'},storageKey:'checkpoint-a',suspend:false},{program:'checkpoint',initial:{elements:2000,versions:'10000'},storageKey:'',suspend:true},{program:'note',initial:{message:'Ogni programma viene caricato soltanto quando serve.'},storageKey:'',suspend:false}]);
+  if(src===example)assert.deepEqual(report.islands.map(x=>({program:x.program,initial:JSON.parse(x.initial),storageKey:x.storageKey,suspend:x.suspend})),[{program:'checkpoint',initial:{elements:10000,versions:'10'},storageKey:'checkpoint-a',suspend:false},{program:'checkpoint',initial:{elements:2000,versions:'10000'},storageKey:'',suspend:true},{program:'note',initial:{message:'Ogni programma viene caricato soltanto quando serve.'},storageKey:'',suspend:false},{program:'grammar-explorer',initial:{context:'Expression'},storageKey:'',suspend:false}]);
   if(error)assert.deepEqual(report.islands,[]);
   if(src===valid)for(const expected of ['data-doc-initial="&lt;choice&gt; &amp; &quot;data&quot;"','<h3>&lt;lab&gt;</h3>','<p data-doc-fallback>&lt;script&gt; &amp; data</p>','data-doc-mount class="mira-atelier" hidden aria-label="&lt;lab&gt;"','data-doc-status role="status" hidden'])assert.ok(report.html.includes(expected),expected);
  }
