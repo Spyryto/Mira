@@ -1763,3 +1763,25 @@ schemi e ritorni, resto puntuale ora dimostrabile, parametro Integer
 che accetta un letterale intero ma non un decimale). Altre golden
 e regressioni restano da esaminare. Nessuna nuova sintassi o emissione.
 CI, benchmark e preview del candidato da verificare.
+
+## N3c — vincoli numerici condivisi nei callback (candidato)
+
+N3b 6950870: compiler 354/387, 33 falliti, tre test mirati verdi.
+Studio e full-stack superano Lesson Import e si fermano nel fixture
+GUI di Mira Doc, state iniziale 0 e callback/view con vincolo Number.
+Misure CI N3a c20d0a2: build Haxe 409.63 ms, mediane transpile small
+JS/PHP 0.318/0.232 ms, medium 3.065/3.109 ms.
+N3b: 367.47 ms, small 0.167/0.228, medium 2.155/2.208.
+Runner distinti; non prova dell'overhead del checker.
+
+Il candidato N3c raccoglie vincoli numerici concreti per variabili
+ancora libere prima dell'accettazione. Posizioni di input del callback
+invertono direzione; parametri nominali corrispondenti impongono
+identità. Se le evidenze concrete sono miste, cerca Integer oppure
+Number che soddisfi tutti i vincoli raccolti. La verifica ordinaria
+resta obbligatoria; nessuna varianza di parametri nominali, riscrittura
+di variabili risolte o specializzazione di rigidi. Il caso GUI non
+richiede cambiare il valore iniziale in 0.0. Restano costruzioni
+contestuali di somme generiche, vincoli strutturali più complessi,
+audit host e applicativo. Aggiornate golden selezionate con motivazione;
+non eliminati test negativi. CI, benchmark e preview da verificare.

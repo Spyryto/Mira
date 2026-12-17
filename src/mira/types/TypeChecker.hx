@@ -915,19 +915,50 @@ class TypeChecker {
         }
     }
 
-    // Resolve only direct, still-free shared numeric parameters before
-    // ordinary argument checking. Never rewrite a solved or rigid variable.
+    // Collect numeric constraints before binding shared, still-free
+    // parameters. +1: expected accepts actual; -1: reversed; 0: exact.
+    // Nominal arguments remain invariant; we only solve their unknowns.
     function constrainNumericArguments(parameters:Array<Type>,args:Array<Type>):Void {
-        final groups = new Map<Int,Array<Type>>();
-        for (i in 0...parameters.length) switch (prune(parameters[i])) {
-            case Variable(id) if (!rigid.exists(id)):
-                if (!groups.exists(id)) groups.set(id,[]);
-                groups.get(id).push(prune(args[i]));
-            default:
+        final groups = new Map<Int,Array<{type:Type,variance:Int}>>();
+        function collect(expected:Type,actual:Type,variance:Int):Void {
+            final wanted = prune(expected);
+            final given = prune(actual);
+            switch [wanted,given] {
+                case [Variable(id),_] if (!rigid.exists(id)):
+                    switch (given) {
+                        case Variable(other) if (!rigid.exists(other)):
+                            // The ordinary pass will relate free variables.
+                        default:
+                            if (!groups.exists(id)) groups.set(id,[]);
+                            groups.get(id).push({type:given,variance:variance});
+                    }
+                case [ListType(x),ListType(y)]: collect(x,y,variance);
+                case [FunctionType(xs,x),FunctionType(ys,y)] if (xs.length == ys.length):
+                    for (i in 0...xs.length) collect(xs[i],ys[i],-variance);
+                    collect(x,y,variance);
+                case [OpaqueType(x,xs),OpaqueType(y,ys)]
+                    | [SumType(x,_,xs),SumType(y,_,ys)]
+                    | [SumReference(x,_,xs),SumReference(y,_,ys)]
+                    | [SumType(x,_,xs),SumReference(y,_,ys)]
+                    | [SumReference(x,_,xs),SumType(y,_,ys)]
+                    | [ParametricNamedType(x,_,xs),ParametricNamedType(y,_,ys)]
+                    if (x == y && xs.length == ys.length):
+                    for (i in 0...xs.length) collect(xs[i],ys[i],0);
+                default:
+            }
         }
-        for (id => types in groups) {
-            if (numericCommon(types) == NumberType && Lambda.exists(types,type -> type == IntegerType))
-                bind(id,NumberType);
+        for (i in 0...parameters.length) collect(parameters[i],args[i],1);
+        for (id => constraints in groups) {
+            final types = [for (c in constraints) c.type];
+            if (numericCommon(types) != NumberType || !Lambda.exists(types,type -> type == IntegerType)) continue;
+            function valid(candidate:Type):Bool {
+                return Lambda.foreach(constraints,c -> c.type == candidate
+                    || (c.variance > 0 && candidate == NumberType && c.type == IntegerType)
+                    || (c.variance < 0 && candidate == IntegerType && c.type == NumberType));
+            }
+            if (valid(IntegerType)) bind(id,IntegerType);
+            else if (valid(NumberType)) bind(id,NumberType);
+            // Conflicts remain errors in the ordinary compatibility pass.
         }
     }
 
