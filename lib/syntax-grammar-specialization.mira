@@ -19,7 +19,7 @@ dispatch terminal: terminal (Token Terminal) -> Dispatch Terminal =
 dispatch zero (Integer) = 0;
 
 dispatch address: value (Number) -> Dispatch Address =
-  validate: value, as: (Integer),
+  validate: (value), as: (Integer),
     then: {index | {valid: ((index >= 0) AND (index < 128)), value: index}},
     else: {issue | {valid: false, value: dispatch zero}};
 
