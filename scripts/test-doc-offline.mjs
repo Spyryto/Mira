@@ -80,6 +80,8 @@ try{
  await grammarIsland.locator('select').selectOption('Parenthesized');
  await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Sequence$/}).waitFor();
  await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Riconosciuta$/}).waitFor();
+ await grammarIsland.locator('select').selectOption('B — nullario');
+ await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^nullary$/}).first().waitFor();
  const report=await page.evaluate(async()=>await (await fetch('island-benchmark.json')).json());
  assert.equal(report.schemaVersion,1);
  assert.ok(report.status==='not-measured'||report.metrics.mountedNodes>0);
