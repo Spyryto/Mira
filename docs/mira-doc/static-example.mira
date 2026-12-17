@@ -243,8 +243,8 @@ document ([Doc Block]) = [
         initial: (doc encode grammar explorer: {context: "Expression"}),
         storageKey: "",
         suspend: false,
-        caption: "Grammar Explorer — N0.G1",
-        fallback: "Produzioni Expression, Atom, Parenthesized. Algebra sperimentale; non ancora un parser."
+        caption: "Grammar Explorer e Result Inspector",
+        fallback: "Produzioni Expression, Atom, Parenthesized; N0.G3 sperimenta gruppi, nullario, liste annidate e risultati strutturati. Non è ancora il parser completo di B."
       }
     ]
   }
