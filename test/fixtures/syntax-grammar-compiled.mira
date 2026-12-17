@@ -1,0 +1,8 @@
+# A standalone generated path: no call to the reference recognizer.
+import "lib/syntax-grammar-compiled.mira";
+
+Compiled Test Input := {tokens: [Grammar Token View], start: Integer, postfix: Boolean};
+run compiled test: input (Compiled Test Input) -> B Form Result =
+  read specialized b form: (input ~ tokens), from: (input ~ start), postfix: (input ~ postfix);
+
+result = (run compiled test: _);
