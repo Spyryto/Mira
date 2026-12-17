@@ -7537,3 +7537,72 @@ test('N0.G2 generated RTN: fixed points, prediction, cycles, and reference execu
     rmSync(directory,{recursive:true,force:true});
   }
 });
+
+test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PHP fixtures', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar-parenthetic.mira'),'utf8');
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar.mira','lib/syntax-grammar-example.mira','lib/syntax-grammar-network.mira','lib/syntax-grammar-analysis.mira','lib/syntax-grammar-interpreter.mira','lib/syntax-grammar-parenthetic.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const actual=runInNewContext(js.output+'\nresult',{});
+  assert.equal(actual.analysis.issue,'');
+  const cases=[
+    ['format name (current person);',2,false,'grouping',6,1],
+    ['process values (,);',2,false,'argument group',5,0],
+    ['process values (total hours,);',2,false,'argument group',7,1],
+    ['process matrix (total hours, hourly rate);',2,false,'argument group',9,2],
+    ['format name ((current person));',2,false,'grouping',8,1],
+    ['process values ([total hours, hourly rate]);',2,false,'grouping',11,1],
+    ['format name ("hello, world");',2,false,'grouping',5,1],
+    ['get current handler () 10;',3,true,'nullary',5,0],
+    ['transform values (_ + hourly rate);',2,false,'grouping',8,1],
+    ['calculate fee (total hours,',2,false,'',6,0],
+    ['calculate fee (total hours];',2,false,'',null,0],
+    ['calculate fee (total hours,, hourly rate);',2,false,'',null,0],
+    ['calculate fee (total hours;',2,false,'',null,0],
+    ['format name (current person) trailing words;',2,false,'grouping',6,1],
+    ['process values ({first name: "Ada", last name: "Lovelace"});',2,false,'grouping',null,1],
+    ['format name ();',2,false,'',4,0],
+    ['process values ((total hours,), hourly rate);',2,false,'argument group',null,2],
+    ['format name ((,));',2,false,'grouping',null,1]
+  ];
+  const inputs=cases.map(([source,start,postfix])=>{
+    const ref=bridge.tokens(source);assert.equal(ref.ok,true,ref.message);
+    const all=JSON.parse(ref.output);assert.equal(all.at(-1).kind,'End');
+    return {tokens:all.slice(0,-1).map(({kind,value})=>({kind,value})),start,postfix};
+  });
+  const scans=JSON.parse(JSON.stringify(inputs.map(actual.run)));
+  cases.forEach(([source,start,postfix,kind,next,count],i)=>{
+    const scan=scans[i];
+    assert.equal(scan.kind,kind,source);
+    if(next!==null)assert.equal(scan.next,next,source);
+    if(kind===''){
+      assert.notEqual(scan.issue,'',source);assert.deepEqual(scan.shapes,[],source);
+    }else{
+      assert.equal(scan.issue,'',source);
+      const root=scan.shapes.find(shape=>shape.start===start);
+      assert.ok(root,source);assert.equal(root.kind,kind,source);
+      assert.equal(root.end,scan.next,source);assert.equal(root.members.length,count,source);
+      assert.equal(inputs[i].tokens[scan.next-1].value,')',source);
+      assert.ok(scan.captures.every(c=>c.position>=start&&c.position<scan.next),source);
+    }
+  });
+  assert.deepEqual(scans[3].shapes.at(-1).members,[{start:3,end:5},{start:6,end:8}]);
+  assert.deepEqual(scans[5].shapes.map(x=>x.kind),['list','grouping']);
+  assert.deepEqual(scans[14].shapes.map(x=>x.kind),['record','grouping']);
+  assert.deepEqual(scans[8].placeholders,[3]);
+  assert.equal(scans[9].issue,'incomplete input');
+  assert.equal(scans[15].issue,'nullary requires postfix context');
+  assert.equal(inputs[13].tokens[scans[13].next].value,'trailing');
+  assert.deepEqual(scans[16].shapes.map(x=>x.kind),['argument group','argument group']);
+  const {run: unused,...rest}=actual;
+  const report=JSON.parse(JSON.stringify(rest));
+  const directory=mkdtempSync(join(tmpdir(),'mira-grammar-parenthetic-'));
+  try{
+    const phpFile=join(directory,'program.php');
+    writeFileSync(phpFile,php.output+'\n$run=$result["run"]; unset($result["run"]); $input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode([$result,array_map($run,$input)],JSON_THROW_ON_ERROR);');
+    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify(inputs),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(native.error);assert.equal(native.signal,null);assert.equal(native.status,0,native.stderr);
+    assert.deepEqual(JSON.parse(native.stdout),[report,scans]);
+  }finally{rmSync(directory,{recursive:true,force:true});}
+});
