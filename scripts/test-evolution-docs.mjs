@@ -298,6 +298,10 @@ await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Sequence$/}).wai
 await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Reference$/}).waitFor();
 await grammarIsland.locator('select').selectOption('Atom');
 await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^numeric value$/}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Nullable: no$/}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Produttiva: sì$/}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Riconosciuta$/}).waitFor();
+await grammarIsland.getByText('RTN — transizioni generate',{exact:true}).waitFor();
 // No IntersectionObserver: progressive enhancement still works.
 const oldBrowser=await browser.newContext({serviceWorkers:'block',viewport:{width:375,height:812}});
 try {
