@@ -20,13 +20,16 @@ dispatch branch: edge (Rtn Edge), facts: facts ([Rtn Fact Row]) -> Dispatch Bran
     {nullable: fact ~ nullable, terminals: (collect: (fact ~ terminals), with: (dispatch terminal: _))}
   };
 
-dispatch states: network (Rtn Network), facts: facts ([Rtn Fact Row]), from: index (Integer), into: states ([Dispatch State]) -> [Dispatch State] =
-  if (index >= (network ~ next)) then states
+dispatch states: network (Rtn Network), facts: facts ([Rtn Fact Row]), from: index (Integer), into: states ([Dispatch State]) -> Dispatch Plan =
+  if (index >= (network ~ next)) then {issue: "", states: states}
   else (() >> {|
     outgoing = rtn outgoing: network, from: index;
     row (Dispatch State) = {state: index, branches: (collect: outgoing, with: {edge (Rtn Edge) | dispatch branch: edge, facts: facts})};
-    next index (Integer) = index + 1;
-    dispatch states: network, facts: facts, from: next index, into: (append: row, to: states)
+    # A cannot yet prove the Integer refinement of this increment.
+    # This checked boundary runs only during generation, not parsing.
+    validate: (index + 1), as: (Integer),
+      then: {next index | dispatch states: network, facts: facts, from: next index, into: (append: row, to: states)},
+      else: {issue | {issue: "invalid generated state index", states: []}}
   });
 
 dispatch plan: network (Rtn Network), analysis: analysis (Rtn Analysis) -> Dispatch Plan =
@@ -34,7 +37,7 @@ dispatch plan: network (Rtn Network), analysis: analysis (Rtn Analysis) -> Dispa
     first index (Integer) = 0;
     issue = analysis ~ issue;
     if (issue != "") then {issue: issue, states: []}
-    else {issue: "", states: (dispatch states: network, facts: (analysis ~ facts), from: first index, into: [])}
+    else (dispatch states: network, facts: (analysis ~ facts), from: first index, into: [])
   };
 
 Dispatch Selection := {index: Number, edges: [Rtn Edge]};
