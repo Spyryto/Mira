@@ -75,16 +75,22 @@ writeFileSync(resolve(usageDir,'index.html'),html('Mira Usage Index',renderUsage
 // Mira Doc specimen: checked, repository-owned reactive view. No browser compiler.
 const docSpecimen=resolve(dest,'mira-doc');
 mkdirSync(docSpecimen,{recursive:true});
-for(const file of ['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira'])
+for(const file of ['index.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','grammar-explorer.mira','inspector.js','inspector.mira','static-example.mira'])
  copyFileSync(resolve(root,'docs/mira-doc',file),resolve(docSpecimen,file));
 const docLibrary=readFileSync(resolve(root,'lib/doc.mira'),'utf8');
 writeFileSync(resolve(docSpecimen,'doc.mira'),docLibrary);
 const docSource=readFileSync(resolve(root,'docs/mira-doc/checkpoint.mira'),'utf8');
 const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.mira'),'utf8');
 const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
+const grammarLibrary=readFileSync(resolve(root,'lib/syntax-grammar.mira'),'utf8');
+const grammarExample=readFileSync(resolve(root,'lib/syntax-grammar-example.mira'),'utf8');
+const grammarModules=JSON.stringify({...JSON.parse(docModules),'lib/syntax-grammar.mira':grammarLibrary,'lib/syntax-grammar-example.mira':grammarExample});
+writeFileSync(resolve(docSpecimen,'syntax-grammar.mira'),grammarLibrary);
+writeFileSync(resolve(docSpecimen,'syntax-grammar-example.mira'),grammarExample);
 const docEnvironment=createDocStaticEnvironment(usageContext.MiraStudioCompiler,[
  {key:'checkpoint',source:docSource,modules:docModules,stateVersion:1},
- {key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules:docModules}
+ {key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules:docModules},
+ {key:'grammar-explorer',source:readFileSync(resolve(root,'docs/mira-doc/grammar-explorer.mira'),'utf8'),modules:grammarModules,stateVersion:1}
 ]);
 const {docStaticManifest,docStaticHost,catalog,catalogScript,bundles,programs}=docEnvironment;
 const semantic=usageContext.MiraStudioCompiler.semanticTokens(docSource,null,docModules);
@@ -342,5 +348,5 @@ export const docOfflineAssets=[
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
- ...['index.html','examples.html','examples.js','examples.css','example-chrome.js','example-chrome.mira','editable-examples.mira','example-hosts.json','example-compile-worker.js','example-preview.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+ ...['index.html','examples.html','examples.js','examples.css','example-chrome.js','example-chrome.mira','editable-examples.mira','example-hosts.json','example-compile-worker.js','example-preview.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','grammar-explorer.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','syntax-grammar.mira','syntax-grammar-example.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
 ].map(path=>'./docs/'+path);
