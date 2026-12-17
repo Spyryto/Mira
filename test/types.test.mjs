@@ -3437,10 +3437,12 @@ test('numeric join: concrete primitive alternatives widen without unifying ident
     'choice = Whole: count;',
     'matched = match: choice {whole: {n | n}, general: {n | n}};',
     'reverse = match: choice {general: {n | n}, whole: {n | n}};',
-    'result = [yes, no, both, matched, reverse];'
+    'selected = [yes, no, both, matched, reverse];',
+    'result = [selected, left, right, middle];'
   ].join('\n');
   const types=check(source);
-  for(const name of ['left','right','middle','result'])assert.equal(types[name],'[Number]',name);
+  for(const name of ['left','right','middle','selected'])assert.equal(types[name],'[Number]',name);
+  assert.equal(types.result,'[[Number]]');
   assert.equal(types.ints,'[Integer]');
   for(const name of ['yes','no','matched','reverse'])assert.equal(types[name],'Number',name);
   assert.equal(types.both,'Integer');
@@ -3463,7 +3465,7 @@ test('numeric join: concrete primitive alternatives widen without unifying ident
         const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
         assert.equal(out.status,0,out.stderr);
         const file=join(dir,target==='js'?'program.mjs':'program.php');
-        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify([result, left, right, middle]));':'\necho json_encode([$result, $left, $right, $middle]);'));
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
         const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
         assert.equal(run.status,0,run.stderr);
         assert.deepEqual(JSON.parse(run.stdout),[[2,2,2,2,2],[2,2.5,4],[2.5,2,4],[2,4,2.5]]);
