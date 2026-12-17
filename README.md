@@ -164,6 +164,7 @@ e agli [esempi](docs/reference/examples.md).
 | ✅ | Tutti gli stili GUI dichiarati in Mira, colori grammaticali | `0.106` | [Dettagli](docs/type-representation.md#grammar-powered-gui-colors-0106) |
 | ✅ | Refinement della cardinalità delle liste | `0.107` | [Dettagli](docs/type-representation.md#list-cardinality-0107) |
 | ✅ | Unificazione dei domini degli stili GUI | `0.108` | [Dettagli](docs/type-representation.md#unified-style-domains-0108) |
+| ✅ | Extern nativi generici e tipizzati | `0.109` | [Dettagli](docs/externs.md#mira-0109-extern-generici) |
 <!-- END GENERATED FEATURE MATRIX -->
 
 Le funzioni **host** non sono primitive incorporate nel linguaggio:
