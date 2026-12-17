@@ -1,0 +1,142 @@
+# N0.G2a — Thompson-style recursive transition network, first token consumer.
+import "lib/syntax-grammar-example.mira";
+
+Rtn Move ::
+    RtnConsume ({terminal: Syntax Terminal, next: Number})
+  | RtnCall ({context: Parenthesis Context, next: Number})
+  | RtnEpsilon (Number)
+  | RtnReturn;
+
+Rtn Node := {id: Number, owner: Parenthesis Context};
+Rtn Edge := {from: Number, move: Rtn Move};
+Rtn Network := {entry: Number, nodes: [Rtn Node], edges: [Rtn Edge], next: Number, issue: Text};
+Rtn Fragment := {network: Rtn Network, start: Number, end: Number, owner: Parenthesis Context};
+Rtn Cursor := {network: Rtn Network, position: Number};
+Rtn Build Request := {pattern: Parenthesis Pattern, fragment: Rtn Fragment};
+Rtn Builder := (Rtn Build Request) -> Rtn Network;
+Rtn Repeat Spec := {pattern: Parenthesis Pattern, min: Integer, max: Integer, unbounded: Boolean};
+
+# Three reserved entry identities for the first concrete consumer.
+rtn context entry: context (Parenthesis Context) -> Number =
+  match: context {
+    expressionContext: {| 0}, atomContext: {| 1}, parenthesizedContext: {| 2}
+  };
+
+rtn fail: network (Rtn Network), message: message (Text) -> Rtn Network =
+  if ((network ~ issue) != "") then network else (update: network, with: {issue: message});
+
+rtn allocate: network (Rtn Network), owner: owner (Parenthesis Context) -> Rtn Cursor =
+  () >> {|
+    position = network ~ next;
+    if ((network ~ issue) != "")
+    then {network: network, position: position}
+    else (if (position >= 128)
+      then {network: (rtn fail: network, message: "state limit"), position: position}
+      else {network: (update: network, with: {next: position + 1,
+        nodes: (append: {id: position, owner: owner}, to: (network ~ nodes))}), position: position})
+  };
+
+rtn link: network (Rtn Network), from: start (Number), move: move (Rtn Move) -> Rtn Network =
+  if ((network ~ issue) != "") then network
+  else (update: network, with: {edges: (append: {from: start, move: move}, to: (network ~ edges))});
+
+rtn epsilon: network (Rtn Network), from: start (Number), to: end (Number) -> Rtn Network =
+  rtn link: network, from: start, move: (RtnEpsilon: end);
+
+rtn append part: cursor (Rtn Cursor), pattern: pattern (Parenthesis Pattern), owner: owner (Parenthesis Context), using: builder (Rtn Builder) -> Rtn Cursor =
+  () >> {|
+    next = rtn allocate: (cursor ~ network), owner: owner;
+    fragment (Rtn Fragment) = {network: next ~ network, start: cursor ~ position, end: next ~ position, owner: owner};
+    {network: (({pattern: pattern, fragment: fragment} >> builder)), position: next ~ position}
+  };
+
+rtn sequence: items ([Parenthesis Pattern]), fragment: fragment (Rtn Fragment), using: builder (Rtn Builder) -> Rtn Network =
+  () >> {|
+    initial (Rtn Cursor) = {network: fragment ~ network, position: fragment ~ start};
+    cursor = fold: items, with: {acc (Rtn Cursor), item (Parenthesis Pattern) |
+      rtn append part: acc, pattern: item, owner: (fragment ~ owner), using: builder}, from: initial;
+    rtn epsilon: (cursor ~ network), from: (cursor ~ position), to: (fragment ~ end)
+  };
+
+# Separate alternative entry preserves path and capture identity.
+rtn choice: items ([Parenthesis Pattern]), fragment: fragment (Rtn Fragment), using: builder (Rtn Builder) -> Rtn Network =
+  fold: items, with: {network (Rtn Network), item (Parenthesis Pattern) |
+    branch = rtn allocate: network, owner: (fragment ~ owner);
+    linked = rtn epsilon: (branch ~ network), from: (fragment ~ start), to: (branch ~ position);
+    part (Rtn Fragment) = {network: linked, start: branch ~ position, end: fragment ~ end, owner: fragment ~ owner};
+    {pattern: item, fragment: part} >> builder
+  }, from: (fragment ~ network);
+
+rtn required: cursor (Rtn Cursor), pattern: pattern (Parenthesis Pattern), count: count (Number), owner: owner (Parenthesis Context), using: builder (Rtn Builder) -> Rtn Cursor =
+  if ((count <= 0) OR (((cursor ~ network) ~ issue) != "")) then cursor
+  else (rtn required: (rtn append part: cursor, pattern: pattern, owner: owner, using: builder),
+    pattern: pattern, count: (count - 1), owner: owner, using: builder);
+
+rtn optional: cursor (Rtn Cursor), pattern: pattern (Parenthesis Pattern), count: count (Number), end: end (Number), owner: owner (Parenthesis Context), using: builder (Rtn Builder) -> Rtn Network =
+  if ((count <= 0) OR (((cursor ~ network) ~ issue) != "")) then (cursor ~ network)
+  else (() >> {|
+    next = rtn append part: cursor, pattern: pattern, owner: owner, using: builder;
+    linked = rtn epsilon: (next ~ network), from: (next ~ position), to: end;
+    rtn optional: {network: linked, position: next ~ position}, pattern: pattern, count: (count - 1), end: end, owner: owner, using: builder
+  });
+
+rtn repeat: spec (Rtn Repeat Spec), fragment: fragment (Rtn Fragment), using: builder (Rtn Builder) -> Rtn Network =
+  if (((spec ~ min) > 16) OR ((spec ~ max) > 16))
+  then (rtn fail: (fragment ~ network), message: "repeat bound limit")
+  else (() >> {|
+    initial (Rtn Cursor) = {network: fragment ~ network, position: fragment ~ start};
+    required = rtn required: initial, pattern: (spec ~ pattern), count: (spec ~ min), owner: (fragment ~ owner), using: builder;
+    linked = rtn epsilon: (required ~ network), from: (required ~ position), to: (fragment ~ end);
+    ready (Rtn Cursor) = {network: linked, position: required ~ position};
+    if (spec ~ unbounded)
+    then (() >> {|
+      # A distinct loop entry makes enter/exit alternatives explicit.
+      loop start = rtn allocate: linked, owner: (fragment ~ owner);
+      entered = rtn epsilon: (loop start ~ network), from: (ready ~ position), to: (loop start ~ position);
+      body (Rtn Fragment) = {network: entered, start: loop start ~ position, end: ready ~ position, owner: fragment ~ owner};
+      {pattern: spec ~ pattern, fragment: body} >> builder
+    })
+    else (rtn optional: ready, pattern: (spec ~ pattern), count: ((spec ~ max) - (spec ~ min)), end: (fragment ~ end), owner: (fragment ~ owner), using: builder)
+  });
+
+rtn build body: root (Parenthesis Pattern), fragment: fragment (Rtn Fragment), using: builder (Rtn Builder) -> Rtn Network =
+  match: root {
+    patternTerminal: {terminal | rtn link: (fragment ~ network), from: (fragment ~ start),
+      move: (RtnConsume: {terminal: terminal, next: fragment ~ end})},
+    patternReference: {context | rtn link: (fragment ~ network), from: (fragment ~ start),
+      move: (RtnCall: {context: context, next: fragment ~ end})},
+    patternSequence: {items | rtn sequence: items, fragment: fragment, using: builder},
+    patternChoice: {items | rtn choice: items, fragment: fragment, using: builder},
+    patternRepeat: {spec | rtn repeat: spec, fragment: fragment, using: builder}
+  };
+
+rtn build pattern: root (Parenthesis Pattern), fragment: fragment (Rtn Fragment), depth: depth (Number) -> Rtn Network =
+  if (((fragment ~ network) ~ issue) != "") then (fragment ~ network)
+  else (if (depth > 32) then (rtn fail: (fragment ~ network), message: "pattern depth limit")
+    else (() >> {|
+      builder (Rtn Builder) = {request (Rtn Build Request) |
+        rtn build pattern: (request ~ pattern), fragment: (request ~ fragment), depth: (depth + 1)};
+      rtn build body: root, fragment: fragment, using: builder
+    }));
+
+rtn build production: network (Rtn Network), production: production (Parenthesis Production) -> Rtn Network =
+  () >> {|
+    owner = production ~ identity;
+    exit state = rtn allocate: network, owner: owner;
+    fragment (Rtn Fragment) = {network: exit state ~ network, start: (rtn context entry: owner), end: exit state ~ position, owner: owner};
+    built = rtn build pattern: (production ~ pattern), fragment: fragment, depth: 0;
+    rtn link: built, from: (exit state ~ position), move: RtnReturn
+  };
+
+rtn build: grammar (Parenthesis Grammar) -> Rtn Network =
+  () >> {|
+    nodes = collect: (grammar ~ productions), with: {production (Parenthesis Production) |
+      {id: (rtn context entry: (production ~ identity)), owner: production ~ identity}};
+    initial (Rtn Network) = {entry: (rtn context entry: (grammar ~ entry)), nodes: nodes, edges: [], next: 3, issue: ""};
+    if ((length of: (grammar issues: grammar)) > 0) then (rtn fail: initial, message: "invalid grammar")
+    else (fold: (grammar ~ productions), with: {acc (Rtn Network), production (Parenthesis Production) |
+      rtn build production: acc, production: production}, from: initial)
+  };
+
+rtn outgoing: network (Rtn Network), from: position (Number) -> [Rtn Edge] =
+  select: (network ~ edges), with: {edge (Rtn Edge) | (edge ~ from) == position};
