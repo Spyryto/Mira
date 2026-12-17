@@ -7657,10 +7657,7 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
     assert.ifError(native.error);assert.equal(native.signal,null);assert.equal(native.status,0,native.stderr);
     assert.deepEqual(JSON.parse(native.stdout),[report,scans,locatedScans]);
     const generatorFile=join(directory,'generator.php');
-    writeFileSync(generatorFile,specialization.project.php+'\n$plan=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $generate=
-  }finally{rmSync(directory,{recursive:true,force:true});}
-});
-+specialization.name+'; echo json_encode($generate($plan),JSON_THROW_ON_ERROR);');
+    writeFileSync(generatorFile,specialization.project.php+'\n$plan=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $generate=$'+specialization.name+'; echo json_encode($generate($plan),JSON_THROW_ON_ERROR);');
     const generatorNative=spawnSync('php',[generatorFile],{encoding:'utf8',input:JSON.stringify(specialization.plan),maxBuffer:64*1024*1024,timeout:60000});
     assert.ifError(generatorNative.error);assert.equal(generatorNative.signal,null);assert.equal(generatorNative.status,0,generatorNative.stderr);
     assert.deepEqual(JSON.parse(generatorNative.stdout),specialization.generated);
