@@ -62,7 +62,7 @@ rtn execute until: network (Rtn Network), analysis: analysis (Rtn Analysis), sca
   else (if (budget <= 0) then (update: scan, with: {issue: "execution limit"})
     else (() >> {|
       ended = (boundary != "") AND (any: (scan ~ captures), satisfies: {item (Rtn Capture) | (item ~ name) == boundary});
-      next = rtn step: network, analysis: analysis, scan: scan, tokens: (if ended then [] else tokens);
+      next = rtn step: network, analysis: analysis, scan: scan, tokens: (if (ended) then [] else tokens);
       rtn execute until: network, analysis: analysis, scan: next, tokens: tokens, boundary: boundary, budget: (budget - 1)
     }));
 
