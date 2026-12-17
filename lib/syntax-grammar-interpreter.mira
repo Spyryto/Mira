@@ -55,6 +55,20 @@ rtn take move: move (Rtn Move), scan: scan (Rtn Scan), token: token (Grammar Tok
 rtn select move: edge (Rtn Edge), scan: scan (Rtn Scan), token: token (Grammar Token View) -> Rtn Scan =
   rtn take move: (edge ~ move), scan: scan, token: token;
 
+# Shared stepping contract. Generated decisions replace only selection;
+# the reference and specialized paths share captures, stack and diagnostics.
+Rtn Step Input := {network: Rtn Network, analysis: Rtn Analysis, scan: Rtn Scan, tokens: [Grammar Token View]};
+Rtn Stepper := (Rtn Step Input) -> Rtn Scan;
+
+rtn finish step: scan (Rtn Scan), token: token (Grammar Token View), viable: viable ([Rtn Edge]), expected: expected (Rtn Look) -> Rtn Scan =
+  () >> {|
+    traced (Rtn Scan) = update: scan, with: {path: (append: (scan ~ state), to: (scan ~ path)), expected: expected};
+    if ((length of: viable) != 1)
+    then (update: traced, with: {issue: (if ((length of: viable) > 1) then "prediction conflict"
+      else (if ((token ~ kind) == "End") then "incomplete input" else "unexpected token"))})
+    else (fold: viable, with: {acc (Rtn Scan), edge (Rtn Edge) | rtn select move: edge, scan: acc, token: token}, from: traced)
+  };
+
 rtn step: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]) -> Rtn Scan =
   () >> {|
     token = rtn input at: (scan ~ position), in: tokens;
@@ -64,38 +78,46 @@ rtn step: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (
     viable = select: edges, with: {edge (Rtn Edge) |
       look matches: (rtn contextual predict: edge, facts: facts, follow: follow), token: token};
     expected = rtn expected: edges, facts: facts, follow: follow;
-    traced (Rtn Scan) = update: scan, with: {path: (append: (scan ~ state), to: (scan ~ path)), expected: expected};
-    if ((length of: viable) != 1)
-    then (update: traced, with: {issue: (if ((length of: viable) > 1) then "prediction conflict"
-      else (if ((token ~ kind) == "End") then "incomplete input" else "unexpected token"))})
-    else (fold: viable, with: {acc (Rtn Scan), edge (Rtn Edge) | rtn select move: edge, scan: acc, token: token}, from: traced)
+    rtn finish step: scan, token: token, viable: viable, expected: expected
   };
+
+rtn reference stepper: input (Rtn Step Input) -> Rtn Scan =
+  rtn step: (input ~ network), analysis: (input ~ analysis), scan: (input ~ scan), tokens: (input ~ tokens);
 
 # A named, grammar-emitted boundary can end a local production without
 # consuming the enclosing input. Strict mode has no boundary.
-rtn execute until: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]), boundary: boundary (Text), budget: budget (Number) -> Rtn Scan =
+rtn execute with: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]), boundary: boundary (Text), budget: budget (Number), stepper: stepper (Rtn Stepper) -> Rtn Scan =
   if ((scan ~ done) OR ((scan ~ issue) != "")) then scan
   else (if (budget <= 0) then (update: scan, with: {issue: "execution limit"})
     else (() >> {|
       ended = (boundary != "") AND (any: (scan ~ captures), satisfies: {item (Rtn Capture) | (item ~ name) == boundary});
-      next = rtn step: network, analysis: analysis, scan: scan, tokens: (if (ended) then [] else tokens);
-      rtn execute until: network, analysis: analysis, scan: next, tokens: tokens, boundary: boundary, budget: (budget - 1)
+      request (Rtn Step Input) = {network: network, analysis: analysis, scan: scan, tokens: (if (ended) then [] else tokens)};
+      next = request >> stepper;
+      rtn execute with: network, analysis: analysis, scan: next, tokens: tokens, boundary: boundary, budget: (budget - 1), stepper: stepper
     }));
+
+rtn execute until: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]), boundary: boundary (Text), budget: budget (Number) -> Rtn Scan =
+  rtn execute with: network, analysis: analysis, scan: scan, tokens: tokens, boundary: boundary, budget: budget, stepper: (rtn reference stepper: _);
 
 rtn execute: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]), budget: budget (Number) -> Rtn Scan =
   rtn execute until: network, analysis: analysis, scan: scan, tokens: tokens, boundary: "", budget: budget;
 
 # EOF is implicit; never treat an embedded End token as the end of input.
 # Build and analyze internally; arbitrary supplied networks are not trusted.
-rtn recognize until: grammar (Parenthesis Grammar), tokens: tokens ([Grammar Token View]), boundary: boundary (Text), budget: budget (Number) -> Rtn Scan =
+rtn recognize prepared: network (Rtn Network), analysis: analysis (Rtn Analysis), tokens: tokens ([Grammar Token View]), boundary: boundary (Text), budget: budget (Number), stepper: stepper (Rtn Stepper) -> Rtn Scan =
   () >> {|
-    network = rtn build: grammar;
-    analysis = rtn analyze: grammar, network: network;
     initial (Rtn Scan) = {state: network ~ entry, position: 0, stack: EmptyStack, captures: [], path: [], done: false, issue: analysis ~ issue, expected: empty look};
     if ((length of: tokens) > 128) then (update: initial, with: {issue: "input limit"})
     else (if (NOT (all: tokens, satisfy: {token (Grammar Token View) | grammar token kind valid: (token ~ kind)}))
       then (update: initial, with: {issue: "invalid input token"})
-      else (rtn execute until: network, analysis: analysis, scan: initial, tokens: tokens, boundary: boundary, budget: (if (budget > 512) then 512 else budget)))
+      else (rtn execute with: network, analysis: analysis, scan: initial, tokens: tokens, boundary: boundary, budget: (if (budget > 512) then 512 else budget), stepper: stepper))
+  };
+
+rtn recognize until: grammar (Parenthesis Grammar), tokens: tokens ([Grammar Token View]), boundary: boundary (Text), budget: budget (Number) -> Rtn Scan =
+  () >> {|
+    network = rtn build: grammar;
+    analysis = rtn analyze: grammar, network: network;
+    rtn recognize prepared: network, analysis: analysis, tokens: tokens, boundary: boundary, budget: budget, stepper: (rtn reference stepper: _)
   };
 
 rtn recognize: grammar (Parenthesis Grammar), tokens: tokens ([Grammar Token View]), budget: budget (Number) -> Rtn Scan =
