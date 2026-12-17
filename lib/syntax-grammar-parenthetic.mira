@@ -237,7 +237,10 @@ read located b form: tokens ([B Located Token]), from: start (Integer), postfix:
     form = if (valid) then (read b parenthetic form: view, from: start, postfix: postfix)
       else (b failed form: start, message: "invalid located token stream", expected: empty look);
     good = (form ~ issue) == "";
-    error position = if ((form ~ issue) == "nullary requires postfix context") then start else (form ~ next);
+    # The reader's cursor domain is Number. Widen the checked start
+    # without a cast, before joining the two branches.
+    start position (Number) = start;
+    error position (Number) = if ((form ~ issue) == "nullary requires postfix context") then start position else (form ~ next);
     actual = b located token at: (if (good) then (form ~ next) else error position), in: tokens;
     origin = if (good) then (b span for range: {start: start, end: form ~ next}, in: tokens)
       else (b span: actual, through: actual);
