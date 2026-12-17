@@ -1,11 +1,11 @@
 # N0.G1: a finite, immutable description; references are identities, not cycles.
 # Regular Grammar/refinements remain a separate contract.
 Grammar Pattern (T, C) ::
-    Pattern Terminal (T)
-  | Pattern Sequence ([Grammar Pattern (T, C)])
-  | Pattern Choice ([Grammar Pattern (T, C)])
-  | Pattern Repeat ({pattern: Grammar Pattern (T, C), min: Integer, max: Integer, unbounded: Boolean})
-  | Pattern Reference (C);
+    PatternTerminal (T)
+  | PatternSequence ([Grammar Pattern (T, C)])
+  | PatternChoice ([Grammar Pattern (T, C)])
+  | PatternRepeat ({pattern: Grammar Pattern (T, C), min: Integer, max: Integer, unbounded: Boolean})
+  | PatternReference (C);
 
 Grammar Production (T, C) := {identity: C, pattern: Grammar Pattern (T, C)};
 Syntax Grammar (T, C) := {entry: C, productions: [Grammar Production (T, C)]};
@@ -27,8 +27,8 @@ fold grammar pattern (T, C, S): root (Grammar Pattern (T, C)), with: visit (({st
 
 # A token descriptor is data, not a predicate closure. EOF is not consumed.
 Token Terminal ::
-    Token Kind (Text)
-  | Token Exact ({kind: Text, value: Text});
+    TokenKind (Text)
+  | TokenExact ({kind: Text, value: Text});
 
 Syntax Terminal := {descriptor: Token Terminal, capture: Text};
 Grammar Token View := {kind: Text, value: Text};
