@@ -1,0 +1,11 @@
+import "lib/syntax-grammar-parenthetic.mira";
+
+B Test Input := {tokens: [Grammar Token View], start: Integer, postfix: Boolean};
+
+inspect b form: input (B Test Input) -> B Form Result =
+  read b parenthetic form: (input ~ tokens), from: (input ~ start), postfix: (input ~ postfix);
+
+b network (Rtn Network) = rtn build: b parenthesis grammar;
+b analysis (Rtn Analysis) = rtn analyze: b parenthesis grammar, network: b network;
+
+result = {network: b network, analysis: b analysis, run: (inspect b form: _)};
