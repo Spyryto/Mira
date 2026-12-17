@@ -109,8 +109,7 @@ all'host; il benchmark continuo verifica se questo porta benefici reali.
 | Più avanti | Tipi strutturali/nominali e checker | Serviranno per contratti forti delle API, non per questo prototipo |
 
 Questa lista distingue i **limiti sperimentati durante lo sviluppo di
-Atlas** dalla necessità generale di una feature per Mira. Non abbiamo
-ancora bisogno di riscrivere il lexer o il parser in Mira.
+Atlas** dalla necessità generale di una feature per Mira. La valutazione storica non richiedeva ancora la riscrittura del lexer/parser. Dall'8 dicembre il self-hosting è invece un obiettivo vincolante, con Mira Compiler API come prima tappa; mantenere l'esperimento come evidenza, non come deroga alla [nuova direzione](design-notes.md#mira-come-unica-fonte-implementativa-8-dicembre-2026).
 
 ## Riproduzione e test
 
