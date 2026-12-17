@@ -5668,6 +5668,11 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const positives=[
       '1 + 2 * 3',
       'NOT true AND false OR true',
+      // N0 grammar A: common parenthesized forms, independent bootstrap comparison.
+      '(global value)',
+      '((global value))',
+      'take: (global value)',
+      '([global value, 2])',
       '[[7,7], {z: 1, a: 2}]',
       '{hours: 2} ~ hours',
       '2 >> {x | x + global value}',
