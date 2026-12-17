@@ -1,0 +1,50 @@
+import "lib/syntax-grammar-interpreter.mira";
+
+example network (Rtn Network) = rtn build: parenthesis grammar;
+example analysis (Rtn Analysis) = rtn analyze: parenthesis grammar, network: example network;
+
+empty patterns ([Parenthesis Pattern]) = [];
+empty pattern (Parenthesis Pattern) = PatternSequence: empty patterns;
+nullable grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [
+  {identity: ExpressionContext, pattern: empty pattern}
+]};
+cycle grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [
+  {identity: ExpressionContext, pattern: (PatternReference: ExpressionContext)}
+]};
+nullable loop (Parenthesis Pattern) = PatternRepeat: {pattern: empty pattern, min: zero repetitions, max: zero repetitions, unbounded: true};
+loop grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [
+  {identity: ExpressionContext, pattern: nullable loop}
+]};
+overlapping pattern (Parenthesis Pattern) = PatternTerminal: {descriptor: (TokenExact: {kind: "Word", value: "match"}), capture: "keyword value"};
+conflict grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [
+  {identity: ExpressionContext, pattern: (PatternChoice: [word pattern, overlapping pattern])}
+]};
+two words (Integer) = 2;
+bounded pattern (Parenthesis Pattern) = PatternRepeat: {pattern: word pattern, min: one repetition, max: two words, unbounded: false};
+bounded grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [
+  {identity: ExpressionContext, pattern: bounded pattern}
+]};
+
+inspect grammar: grammar (Parenthesis Grammar) -> Rtn Analysis =
+  rtn analyze: grammar, network: (rtn build: grammar);
+
+run example: tokens ([Grammar Token View]) -> Rtn Scan =
+  rtn recognize: parenthesis grammar, tokens: tokens, budget: 512;
+run bounded: tokens ([Grammar Token View]) -> Rtn Scan =
+  rtn recognize: bounded grammar, tokens: tokens, budget: 512;
+
+result = {
+  analysis: example analysis,
+  network: example network,
+  nullable: (inspect grammar: nullable grammar),
+  cycle: (inspect grammar: cycle grammar),
+  loop: (inspect grammar: loop grammar),
+  conflict: (inspect grammar: conflict grammar),
+  bounded: (inspect grammar: bounded grammar),
+  invalid: (inspect grammar: {entry: ExpressionContext, productions: [expression production]}),
+  emptyRun: (rtn recognize: nullable grammar, tokens: [], budget: 512),
+  limited: (rtn recognize: parenthesis grammar, tokens: [{kind: "Word", value: "total"}], budget: 1),
+  invalidInput: (rtn recognize: parenthesis grammar, tokens: [{kind: "End", value: ""}], budget: 512),
+  run: (run example: _),
+  boundedRun: (run bounded: _)
+};
