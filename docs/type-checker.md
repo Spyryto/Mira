@@ -1785,3 +1785,24 @@ richiede cambiare il valore iniziale in 0.0. Restano costruzioni
 contestuali di somme generiche, vincoli strutturali più complessi,
 audit host e applicativo. Aggiornate golden selezionate con motivazione;
 non eliminati test negativi. CI, benchmark e preview da verificare.
+
+## N3d — istanziazione contestuale dei produttori (candidato)
+
+N3c 549254d: compiler 374/388, 14 falliti; quattro test mirati verdi.
+Studio build, browser e docs passano; verify-static 308/324, 16 fail.
+Full-stack arriva al contratto RPC e fallisce; profiling verde.
+Build Haxe 418.85 ms; mediane transpile small JS/PHP 0.307/0.234 ms,
+medium 3.046/3.064 ms (runner distinti, non benchmark A/B checked).
+
+N3d prova a propagare il tipo atteso alle chiamate, senza re-inferire
+le espressioni. Il contesto nominale corrispondente può fissare Number
+per slot freschi del risultato di una chiamata, prima degli argomenti.
+Il parametro resta invariato una volta costruito il valore: un nome
+di tipo Option(Integer) non soddisfa Option(Number). Contesti di
+record/lista propagano il tipo dei componenti senza rebranding.
+La validazione di cardinalità usa la compatibilità degli elementi,
+non la loro identità esatta. Aggiornate golden selezionate e rese
+esplicite alcune firme di valori nominali che devono essere Number.
+Non estendere la varianza nominale per ottenere CI verde.
+Restano GUI con stato strutturale e RPC, audit e misure; CI del
+candidato e preview non ancora verificate.

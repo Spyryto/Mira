@@ -85,6 +85,11 @@ document ([Doc Block]) = [
     Paragraph: "Le variabili di tipo, i nominali, i refinement, le strutture e i contenitori annidati restano soggetti all'unificazione preesistente in questo incremento. Append, validate e composizione generica restano da valutare. Il checker bootstrap Haxe è il punto di implementazione attuale; nessun secondo checker Mira.",
     Paragraph: "Politica N3 approvata ma non implementata: il letterale intero portabile inferisce Integer, quello con parte decimale esplicita Number. Con due operandi Integer, il risultato aritmetico inferisce Integer solo se integralità e portabilità sono dimostrabili; 6 / 2 sarebbe Integer, 6 / 2.0 e 5 / 2 Number. Per ora letterali e aritmetica mantengono le regole precedenti. Test candidati JS/PHP, CI e misure da verificare."
   ]},
+  Section: {id: "numeric-producer-n3", heading: "Istanziazione contestuale dei produttori (N3d)", blocks: [
+    Paragraph: "N3c 549254d: 374/388 test compiler, 14 falliti; quattro test mirati verdi. Studio build, browser e docs passano; verify-static ha 16 fallimenti. Full-stack raggiunge il contratto RPC.",
+    Code: "Option (T) :: Some (T) | None;\na = Some: 2;\nb (Option (Number)) = Some: 2;",
+    Paragraph: "Candidato N3d: il contesto esplicito può scegliere Number per un parametro numerico fresco del produttore nominale, prima di controllare gli argomenti. La scelta non si applica al valore a già costruito: Option(Integer) rimane distinto da Option(Number). Le informazioni di contesto attraversano i costruttori, liste e record, senza alterare la sintassi o il valore runtime. Validazione di cardinalità riusa la compatibilità direzionale degli elementi. CI da verificare."
+  ]},
   Section: {id: "numeric-constraints-n3", heading: "Vincoli numerici condivisi (N3c)", blocks: [
     Paragraph: "N3b 6950870: 354/387 test, 33 falliti; tre test mirati verdi. Lesson Import supera il build; il contatore GUI di Mira Doc mostra un vincolo condiviso fra stato iniziale e View. Il candidato N3c considera insieme vincoli numerici direzionali, invertiti nei parametri dei callback, ed esatti nei parametri nominali prima di fissare una variabile ancora libera.",
     Code: "apply both (T): value (T), using: f ((T) -> T) -> T = value >> f;\na = apply both: 1, using: {x (Number) | x + 1};",

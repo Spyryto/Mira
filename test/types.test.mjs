@@ -913,13 +913,13 @@ test('types: parametric nominal sums instantiate independently and infer constru
   assert.equal(t.a,'Result (Number, Text)');
   assert.equal(t.b,'Result (Text, Number)');
   assert.equal(t.values,'[Result (Number, Text)]');
-  assert.equal(t['some number'],'Option (Number)');
+  assert.equal(t['some number'],'Option (Integer)');
   assert.equal(t['some text'],'Option (Text)');
   assert.equal(t['none text'],'Option (Text)');
   assert.equal(t['none number'],'Option (Number)');
   assert.equal(t.percent,'Option (Percentage)');
   assert.equal(t.wrapped,'Envelope (Number)');
-  assert.equal(t.inferred,"Result (Number, 'a)");
+  assert.equal(t.inferred,"Result (Integer, 'a)");
   assert.equal(t.result,'Number');
   for(const [extra,pattern] of [
     ['bad (Result (Number, Text)) = Ok: "wrong";',/expected Number, got Text/],
@@ -934,14 +934,14 @@ test('types: parametric nominal sums instantiate independently and infer constru
     ['Wrong :: Wrong One | Wrong Two; bad (Result (Number, Text)) = Wrong One;',/expected Result/]
   ])assert.throws(()=>check(src+extra),pattern,extra);
   const pair='Pair (T) :: Both ({left: T, right: T}) | Neither; good = Both: {left: 1, right: 2};';
-  assert.equal(check(pair).good,'Pair (Number)');
-  assert.throws(()=>check(pair+'bad = Both: {left: 1, right: "x"};'),/expected Number, got Text|expected Text, got Number/);
+  assert.equal(check(pair).good,'Pair (Integer)');
+  assert.throws(()=>check(pair+'bad = Both: {left: 1, right: "x"};'),/expected Integer, got Text|expected Text, got Integer/);
 });
 test('types: generic sums preserve native representation and typed match on both targets',()=>{
   const dir=mkdtempSync(join(tmpdir(),'mira-parametric-sum-'));
   try{
     const input=join(dir,'program.mira');
-    const src='Result (Success Type, Failure Type) :: Ok (Success Type) | Err (Failure Type); Option (element type) :: Some (element type) | None; a (Result (Number, Text)) = Ok: 42; b (Result (Number, Text)) = Err: "bad"; empty (Option (Number)) = None; present = Some: 7; read result: r (Result (Number, Text)) = match: r {ok: {n | n}, err: {e | 0}}; read option: o (Option (Number)) = match: o {some: {n | n}, none: {| 0}}; result = [(read result: a), (read result: b), (read option: empty), (read option: present)];';
+    const src='Result (Success Type, Failure Type) :: Ok (Success Type) | Err (Failure Type); Option (element type) :: Some (element type) | None; a (Result (Number, Text)) = Ok: 42; b (Result (Number, Text)) = Err: "bad"; empty (Option (Number)) = None; present (Option (Number)) = Some: 7; read result: r (Result (Number, Text)) = match: r {ok: {n | n}, err: {e | 0}}; read option: o (Option (Number)) = match: o {some: {n | n}, none: {| 0}}; result = [(read result: a), (read result: b), (read option: empty), (read option: present)];';
     writeFileSync(input,src);
     for(const target of ['js','php']){
       const r=spawnSync('node',['dist/mira.cjs',input,target,'--checked'],{encoding:'utf8'});
@@ -960,8 +960,8 @@ test('types: discursive type parameters use ordinary names and declaration-local
   const t=check(src);
   assert.equal(t.a,'Result (Number, Text)');
   assert.equal(t.b,'Result (Number, Text)');
-  assert.equal(t.wrapped,'Envelope (Number)');
-  assert.equal(t.pair,'Pair (Number)');
+  assert.equal(t.wrapped,'Envelope (Integer)');
+  assert.equal(t.pair,'Pair (Integer)');
   assert.equal(t.result,'Number');
   for(const [extra,pattern] of [
     ['Duplicate (item type, item type) :: One (item type) | Other;',/Invalid or duplicate type parameter/],
@@ -969,7 +969,7 @@ test('types: discursive type parameters use ordinary names and declaration-local
     ['Invalid (Result) :: One (Number) | Other;',/Invalid or duplicate type parameter/],
     ['Invalid (item type,) :: One (Number) | Other;',/Empty final selector segment/],
     ['bad (item type) = 1;',/Unknown annotation type item type/],
-    ['bad (Result (Number, Text)) = Err: 1;',/expected Text, got Number/]
+    ['bad (Result (Number, Text)) = Err: 1;',/expected Text, got Integer/]
   ])assert.throws(()=>check(src+extra),pattern,extra);
 });
 
@@ -1088,7 +1088,7 @@ test('types: first-class validation results evaluate the input once on JS and PH
 });
 
 test('types: parametric nominal records and lists preserve their identity and arguments',()=>{
-  const src='Pair (First Type, Second Type) :: {first: First Type, second: Second Type}; Bag (Element Type) :: [Element Type]; Envelope (T) :: {pair: Pair (T, Text), items: Bag (T)}; make pair (A, B): x (A), with: y (B) -> Pair (A, B) = {first: x, second: y}; first of (T, U): p (Pair (T, U)) -> T = p ~ first; a = make pair: 42, with: "Ada"; b = make pair: "Mira", with: true; c (Bag (Number)) = [1, 2]; wrapped (Envelope (Number)) = {pair: a, items: c}; result = first of: a; other = first of: b;';
+  const src='Pair (First Type, Second Type) :: {first: First Type, second: Second Type}; Bag (Element Type) :: [Element Type]; Envelope (T) :: {pair: Pair (T, Text), items: Bag (T)}; make pair (A, B): x (A), with: y (B) -> Pair (A, B) = {first: x, second: y}; first of (T, U): p (Pair (T, U)) -> T = p ~ first; a (Pair (Number, Text)) = make pair: 42, with: "Ada"; b = make pair: "Mira", with: true; c (Bag (Number)) = [1, 2]; wrapped (Envelope (Number)) = {pair: a, items: c}; result = first of: a; other = first of: b;';
   const t=check(src);
   assert.equal(t.a,'Pair (Number, Text)');
   assert.equal(t.b,'Pair (Text, Boolean)');
@@ -1132,7 +1132,7 @@ test('types: nominal parametric data erase to ordinary records and lists on both
 });
 
 test('types: recursive sum references preserve arguments and allow nested exhaustive match',()=>{
-  const src='Tree (Element Type) :: Leaf (Element Type) | Branch ([Tree (Element Type)]); Chain :: End | Link ({value: Number, next: Chain}); sum tree: tree (Tree (Number)) -> Number = match: tree {leaf: {n | n}, branch: {children | fold: children, with: {acc, child | acc + (sum tree: child)}, from: 0}}; head: chain (Chain) -> Number = match: chain {end: {| 0}, link: {node | match: (node ~ next) {end: {| node ~ value}, link: {next | next ~ value}}}}; a = Leaf: 42; b = Branch: [a, (Branch: [(Leaf: 7)])]; c = Leaf: "Mira"; chain = Link: {value: 1, next: (Link: {value: 2, next: End})}; result = sum tree: b; other = head: chain;';
+  const src='Tree (Element Type) :: Leaf (Element Type) | Branch ([Tree (Element Type)]); Chain :: End | Link ({value: Number, next: Chain}); sum tree: tree (Tree (Number)) -> Number = match: tree {leaf: {n | n}, branch: {children | fold: children, with: {acc, child | acc + (sum tree: child)}, from: 0}}; head: chain (Chain) -> Number = match: chain {end: {| 0}, link: {node | match: (node ~ next) {end: {| node ~ value}, link: {next | next ~ value}}}}; a (Tree (Number)) = Leaf: 42; b (Tree (Number)) = Branch: [a, (Branch: [(Leaf: 7)])]; c = Leaf: "Mira"; chain = Link: {value: 1, next: (Link: {value: 2, next: End})}; result = sum tree: b; other = head: chain;';
   const t=check(src);
   assert.equal(t.a,'Tree (Number)');
   assert.equal(t.b,'Tree (Number)');
@@ -1154,7 +1154,7 @@ test('types: recursive trees and chains use ordinary native sum records on JS an
   const dir=mkdtempSync(join(tmpdir(),'mira-recursive-sums-'));
   try{
     const input=join(dir,'program.mira');
-    const src='Tree (T) :: Leaf (T) | Branch ([Tree (T)]); sum tree: tree (Tree (Number)) -> Number = match: tree {leaf: {n | n}, branch: {children | fold: children, with: {acc, child | acc + (sum tree: child)}, from: 0}}; a = Branch: [(Leaf: 2), (Branch: [(Leaf: 3), (Leaf: 4)])]; result = sum tree: a;';
+    const src='Tree (T) :: Leaf (T) | Branch ([Tree (T)]); sum tree: tree (Tree (Number)) -> Number = match: tree {leaf: {n | n}, branch: {children | fold: children, with: {acc, child | acc + (sum tree: child)}, from: 0}}; a (Tree (Number)) = Branch: [(Leaf: 2), (Branch: [(Leaf: 3), (Leaf: 4)])]; result = sum tree: a;';
     writeFileSync(input,src);
     for(const target of ['js','php']){
       const r=spawnSync('node',['dist/mira.cjs',input,target,'--checked'],{encoding:'utf8'});
@@ -2956,7 +2956,7 @@ test('separate signatures: generic aliases, before or after definition, complete
  const after='increment: x = x+1; increment: :: (Number) -> Number; result = increment: 2;';
  assert.equal(check(after).result,'Number');
  const whole='Transformation (A,B) := (A) -> B; identity (T): :: Transformation (T,T); identity: x = x; n = identity: 3; s = identity: "ok";';
- const types=check(whole);assert.equal(types.n,'Number');assert.equal(types.s,'Text');
+ const types=check(whole);assert.equal(types.n,'Integer');assert.equal(types.s,'Text');
  assert.equal(check('inc: :: (Number) -> Number; inc: x (Number) -> Number = x+1; result = inc: 2;').result,'Number');
 });
 
@@ -3652,6 +3652,37 @@ test('N3 shared numeric parameters respect callback directions and nominal invar
       const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
       assert.equal(run.status,0,run.stderr);
       assert.deepEqual(JSON.parse(run.stdout),[2,2]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 contextual producer instantiation selects numeric arguments without nominal variance',()=>{
+  const base='Option (T) :: Some (T) | None; Envelope (T) :: Wrapped (Option (T)) | Missing; read: o (Option (Number)) -> Number = match: o {some: {n | n}, none: {| 0}}; ';
+  const source=base+'inferred = Some: 2; annotated (Option (Number)) = Some: 2; nested (Envelope (Number)) = Wrapped: (Some: 3); direct = read: (Some: 4); result = [read: annotated, direct];';
+  const types=check(source);
+  assert.equal(types.inferred,'Option (Integer)');
+  assert.equal(types.annotated,'Option (Number)');
+  assert.equal(types.nested,'Envelope (Number)');
+  assert.equal(types.direct,'Number');
+  for(const bad of [
+    'x = Some: 2; bad (Option (Number)) = x;',
+    'x = Some: 2; bad = read: x;',
+    'bad (Option (Integer)) = Some: 2.5;',
+    'bad (Option (Number)) = Some: "text";',
+    'Other (T) :: Another (T) | Absent; bad (Option (Number)) = Another: 2;'
+  ])assert.throws(()=>check(base+bad),/Type check/,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-contextual-producer-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,'--checked','--tree-shake'],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[2,4]);
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });

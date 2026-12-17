@@ -857,7 +857,11 @@ class TypeChecker {
                 default: [];
             };
             for (i in 0...params.length) scope.set(d.parameters[i],mono(params[i]));
-            final body = infer(d.body,scope);
+            final context:Null<Type> = d.resultAnnotation == null ? null : switch (active.get(name)) {
+                case FunctionType(_,result) if (d.isFunction()): result;
+                default: active.get(name);
+            };
+            final body = infer(d.body,scope,context);
             final type:Type = d.isFunction() ? FunctionType(params,body) : body;
             if (d.resultAnnotationOrigin != null) origin = d.resultAnnotationOrigin;
             if (d.resultAnnotation != null) {
@@ -959,6 +963,43 @@ class TypeChecker {
             if (valid(IntegerType)) bind(id,IntegerType);
             else if (valid(NumberType)) bind(id,NumberType);
             // Conflicts remain errors in the ordinary compatibility pass.
+        }
+    }
+
+    // Context may select numeric arguments of a freshly instantiated generic
+    // producer, but never changes the type of an existing nominal value.
+    function nominalArguments(type:Type):Null<Array<Type>> return switch (prune(type)) {
+        case OpaqueType(_,args) | SumType(_,_,args) | SumReference(_,_,args) | ParametricNamedType(_,_,args): args;
+        default: null;
+    };
+
+    function seedNumericContext(result:Type,context:Type,first:Int,?anchored:Bool = false):Void {
+        final inferred = prune(result);
+        final expected = prune(context);
+        switch [inferred,expected] {
+            case [Variable(id),NumberType] if (anchored && id >= first && !rigid.exists(id)):
+                bind(id,NumberType);
+            case [ListType(x),ListType(y)]: seedNumericContext(x,y,first,anchored);
+            case [RecordType(_,_),RecordType(_,_)]: 
+                final a = row(inferred);
+                final b = row(expected);
+                for (key => value in a.fields) if (b.fields.exists(key))
+                    seedNumericContext(value,b.fields.get(key),first,anchored);
+            default:
+                final a = nominalArguments(inferred);
+                final b = nominalArguments(expected);
+                if (a != null && b != null && a.length == b.length
+                    && nominalName(inferred) == nominalName(expected))
+                    for (i in 0...a.length) seedNumericContext(a[i],b[i],first,true);
+        }
+    }
+
+    function inferCall(type:Type,args:Array<Expr>,scope:Map<String,LocalScheme>,first:Int,?context:Type):Type {
+        switch (prune(type)) {
+            case FunctionType(parameters,result) if (parameters.length == args.length):
+                if (context != null) seedNumericContext(result,context,first);
+                return call(type,[for (i in 0...args.length) infer(args[i],scope,parameters[i])]);
+            default: return call(type,[for (arg in args) infer(arg,scope)]);
         }
     }
 
@@ -1255,7 +1296,7 @@ class TypeChecker {
         return fields != null && fields.indexOf(key) >= 0;
     }
 
-    function infer(expr:Expr,scope:Map<String,LocalScheme>):Type {
+    function infer(expr:Expr,scope:Map<String,LocalScheme>,?context:Type):Type {
         final previous = origin;
         final anchor = origins.get(expr);
         if (anchor != null) origin = anchor;
@@ -1266,7 +1307,7 @@ class TypeChecker {
                 inspectedOwner = moduleOwner;
             default:
         }
-        final type:Type = inferNode(expr,scope);
+        final type:Type = inferNode(expr,scope,context);
         if (collectSourceTypes && anchor != null && anchor.file == null) {
             final kind = switch (expr) {
                 case Name(_) | HostRef(_): "reference";
@@ -1384,7 +1425,7 @@ class TypeChecker {
         if (ListLengths.ofType(required) != null) {
             // Validation checks length only: item compatibility must already be proven.
             switch (representation(required)) {
-                case ListType(item): unify(ListType(item),representation(actual));
+                case ListType(item): acceptNumericShape(ListType(item),representation(actual));
                 default: fail("Expected list cardinality validation type");
             }
         }
@@ -1550,7 +1591,7 @@ class TypeChecker {
         origin = previous;
     }
 
-    function inferNode(expr:Expr,scope:Map<String,LocalScheme>):Type {
+    function inferNode(expr:Expr,scope:Map<String,LocalScheme>,?context:Type):Type {
         return switch (expr) {
             case Numeric(value):
                 final fact = NumericRange.literal(value);
@@ -1564,7 +1605,9 @@ class TypeChecker {
                     instantiate(binding.type,null,binding.quantified);
                 } else declaration(name);
             case HostRef(name): hostType(name);
-            case HostCall(name,args): call(hostType(name),[for (arg in args) infer(arg,scope)]);
+            case HostCall(name,args):
+                final first = nextId;
+                inferCall(hostType(name),args,scope,first,context);
             case HostSection(name,args):
                 final holes:Array<Type> = [];
                 final result = call(hostType(name),[for (arg in args) operand(arg,scope,holes)]);
@@ -1615,14 +1658,27 @@ class TypeChecker {
                 joinResults([accepted,rejected],[success,failure],accepted);
             case Conditional(condition,yes,no):
                 unifyAt(BooleanType,infer(condition,scope),condition);
-                final a = infer(yes,branchScope(condition,true,scope));
-                final b = infer(no,branchScope(condition,false,scope));
+                final a = infer(yes,branchScope(condition,true,scope),context);
+                final b = infer(no,branchScope(condition,false,scope),context);
                 joinResults([a,b],[yes,no],a);
             case Sequence(items):
                 final item = fresh();
-                ListType(joinResults([for (e in items) infer(e,scope)],items,item));
+                final expected = context == null ? null : switch (representation(context)) {
+                    case ListType(element): element;
+                    default: null;
+                };
+                ListType(joinResults([for (e in items) infer(e,scope,expected)],items,item));
             case Record(keys,values):
-                RecordType([for (i in 0...keys.length) keys[i] => infer(values[i],scope)],null);
+                final fields:Null<Map<String,Type>> = context == null ? null : switch (representation(context)) {
+                    case RecordType(_,_): row(representation(context)).fields;
+                    case StructuralType(_,required): required;
+                    case OptionalRecordType(required,optional):
+                        final all = required.copy();
+                        for (key => value in optional) all.set(key,value);
+                        all;
+                    default: null;
+                };
+                RecordType([for (i in 0...keys.length) keys[i] => infer(values[i],scope,fields == null ? null : fields.get(keys[i]))],null);
             case Block(parameters,body):
                 final inner = scope.copy();
                 final annotations = origins.annotations(expr);
@@ -1642,8 +1698,8 @@ class TypeChecker {
                     adjacentKeys = null;
                     switch (e) {
                     case Local(name,value):
-                        final type = infer(value,inner);
                         final annotations = origins.annotations(e);
+                        final type = infer(value,inner,annotations == null ? null : annotations[0]);
                         if (annotations != null) {
                             final previous = origin;
                             final anchor = origins.get(e);
@@ -1699,16 +1755,34 @@ class TypeChecker {
                     default: selectorCall(selector,[for (arg in args) infer(arg,scope)]);
                 }
             case Call(selector,args):
-                final types = [for (arg in args) infer(arg,scope)];
-                final result = selectorCall(selector,types);
-                if (definitions.exists(selector) && definitions.get(selector).guiPrimitive)
-                    checkGuiWidget(selector,args,types);
-                result;
+                // Core collection selectors retain their existing specialized
+                // inference. Ordinary selectors share the contextual call path.
+                switch (selector) {
+                    case "length of:" | "any:satisfies:" | "all:satisfy:" | "index:by:"
+                        | "append:to:" | "map:with:" | "collect:with:" | "filter:with:"
+                        | "select:with:" | "select:if:" | "remove:if:" | "fold:with:from:" | "update:with:":
+                        selectorCall(selector,[for (arg in args) infer(arg,scope)]);
+                    default:
+                        final first = nextId;
+                        final signature = declaration(selector);
+                        switch (prune(signature)) {
+                            case FunctionType(parameters,result) if (parameters.length == args.length):
+                                if (context != null) seedNumericContext(result,context,first);
+                                final types = [for (i in 0...args.length) infer(args[i],scope,parameters[i])];
+                                final answer = call(signature,types);
+                                if (definitions.exists(selector) && definitions.get(selector).guiPrimitive)
+                                    checkGuiWidget(selector,args,types);
+                                answer;
+                            default: call(signature,[for (arg in args) infer(arg,scope)]);
+                        }
+                }
             case Section(selector,args):
                 final holes:Array<Type> = [];
                 final result = selectorCall(selector,[for (arg in args) operand(arg,scope,holes)]);
                 FunctionType(holes,result);
-            case Apply(callee,arg): call(infer(callee,scope),arg == null ? [] : [infer(arg,scope)]);
+            case Apply(callee,arg):
+                final first = nextId;
+                inferCall(infer(callee,scope),arg == null ? [] : [arg],scope,first,context);
         };
     }
 
