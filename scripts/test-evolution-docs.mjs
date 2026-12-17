@@ -314,8 +314,12 @@ await examplesPage.addInitScript(()=>{
 try{
  const requests=[];examplesPage.on('request',req=>requests.push(new URL(req.url()).pathname));
  await examplesPage.goto(origin+'mira-doc/examples.html');
- const consoleExample=examplesPage.locator('[data-doc-example="console"]');
+ const consoleExamples=examplesPage.locator('[data-doc-example="console"]');
+ const consoleExample=consoleExamples.filter({hasText:'Trasformare una collezione'});
+ const normalizationExample=consoleExamples.filter({hasText:'N0 — Grammatica A: raggruppamento (compilatore reale)'});
  const guiExample=examplesPage.locator('[data-doc-example="gui"]');
+ assert.equal(await consoleExample.count(),1);
+ assert.equal(await normalizationExample.count(),1);
  await consoleExample.locator('.mira-ui-tabs').waitFor();
  assert.equal(requests.some(p=>p.endsWith('/compiler.js')),false,'visible editors must not load compiler');
  assert.deepEqual(await consoleExample.locator('.mira-ui-tabs button').allTextContents(),['Mira','JavaScript','PHP','Output']);
@@ -365,6 +369,17 @@ try{
  }
  await consoleExample.getByRole('button',{name:'Esegui'}).click();
  await consoleExample.locator('[data-example-output]').filter({hasText:'10'}).waitFor();
+ await normalizationExample.locator('.mira-ui-tabs').waitFor();
+ assert.deepEqual(await normalizationExample.locator('.mira-ui-tabs button').allTextContents(),['Mira','JavaScript','PHP','Output']);
+ assert.match(await normalizationExample.getByRole('textbox').inputValue(),/total hours = 12;/);
+ await normalizationExample.getByRole('button',{name:'Esegui'}).click();
+ const normalizationOutput=normalizationExample.locator('[data-example-output]');
+ await normalizationOutput.filter({hasText:/\b360\b/}).waitFor();
+ assert.equal(await normalizationExample.locator('.doc-example-diagnostic').getAttribute('data-compile-state'),'success');
+ await normalizationExample.getByRole('button',{name:'PHP',exact:true}).click();
+ await normalizationExample.locator('[data-example-generated="php"]').filter({hasText:'<?php'}).waitFor();
+ await normalizationExample.getByRole('button',{name:'JavaScript',exact:true}).click();
+ await normalizationExample.locator('[data-example-generated="js"]').waitFor();
  const guiInput=guiExample.getByRole('textbox');
  const edited=(await guiInput.inputValue()).replace('Mira counter','Mira modified');
  await guiInput.fill(edited);
