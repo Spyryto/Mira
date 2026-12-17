@@ -3,15 +3,16 @@ module Compiler / Grammar Specialization;
 interface
 # Build-time ABI; mirrors the flat RTN plan without coupling to the runtime.
 Dispatch Terminal := {kind: Text, exact: Boolean, value: Text};
-Dispatch Branch := {nullable: Boolean, terminals: [Dispatch Terminal]};
-Dispatch State := {state: Integer, branches: [Dispatch Branch]};
-Dispatch Plan := {issue: Text, states: [Dispatch State]};
-Generated Dispatch := {ast: Compiler Expression, source: Text, moduleSource: Text, issue: Text};
+Dispatch Action := {kind: Text, next: Integer, target: Integer, capture: Text, valid: Boolean};
+Dispatch Branch := {nullable: Boolean, terminals: [Dispatch Terminal], action: Dispatch Action};
+Dispatch State := {state: Integer, branches: [Dispatch Branch], nullable: Boolean, terminals: [Dispatch Terminal]};
+Dispatch Plan := {issue: Text, entry: Integer, states: [Dispatch State]};
+Generated Dispatch := {ast: Compiler Expression, transitionAst: Compiler Expression, continuationAst: Compiler Expression, source: Text, moduleSource: Text, issue: Text};
 generate dispatch: ;
 import Compiler / Expression { Compiler Expression; };
 
 implementation
-import Compiler / Expression { AstName: ; AstNumeric: ; AstText: ; AstBoolean: ; AstFieldGet: ; AstBinary: ; AstConditional: ; AstSequence: ; };
+import Compiler / Expression { AstName: ; AstNumeric: ; AstText: ; AstBoolean: ; AstFieldGet: ; AstBinary: ; AstConditional: ; AstSequence: ; AstRecord: ; };
 import Compiler / Type Expression { arity text: ; };
 import Services / Text { join text: with: ; characters of: ; };
 
@@ -38,11 +39,43 @@ dispatch branch condition: branch (Dispatch Branch) -> Compiler Expression =
   from: (if (branch ~ nullable) then (dispatch field: "follow") else (AstBoolean: false));
 
 dispatch state expression: row (Dispatch State) -> Compiler Expression =
-  AstConditional: {
-    condition: (dispatch binary: "==", left: (dispatch field: "state"), right: (AstNumeric: (arity text: (row ~ state)))),
-    whenTrue: (AstSequence: (collect: (row ~ branches), with: (dispatch branch condition: _))),
-    whenFalse: empty decision
-  };
+  AstSequence: (collect: (row ~ branches), with: (dispatch branch condition: _));
+
+dispatch terminal record: terminal (Dispatch Terminal) -> Compiler Expression =
+  AstRecord: [
+    {key: "kind", value: (AstText: (terminal ~ kind))},
+    {key: "exact", value: (AstBoolean: (terminal ~ exact))},
+    {key: "value", value: (AstText: (terminal ~ value))}
+  ];
+
+dispatch fact record: nullable (Boolean), terminals: terminals ([Dispatch Terminal]) -> Compiler Expression =
+  AstRecord: [
+    {key: "nullable", value: (AstBoolean: nullable)},
+    {key: "terminals", value: (AstSequence: (collect: terminals, with: (dispatch terminal record: _)))}
+  ];
+
+dispatch action record: action (Dispatch Action) -> Compiler Expression =
+  AstRecord: [
+    {key: "kind", value: (AstText: (action ~ kind))},
+    {key: "next", value: (AstNumeric: (arity text: (action ~ next)))},
+    {key: "target", value: (AstNumeric: (arity text: (action ~ target)))},
+    {key: "capture", value: (AstText: (action ~ capture))}
+  ];
+
+dispatch branch record: branch (Dispatch Branch) -> Compiler Expression =
+  AstRecord: [
+    {key: "selected", value: (dispatch branch condition: branch)},
+    {key: "action", value: (dispatch action record: (branch ~ action))},
+    {key: "fact", value: (dispatch fact record: (branch ~ nullable), terminals: (branch ~ terminals))}
+  ];
+
+dispatch transition expression: row (Dispatch State) -> Compiler Expression =
+  AstSequence: (collect: (row ~ branches), with: (dispatch branch record: _));
+
+dispatch continuation expression: row (Dispatch State) -> Compiler Expression =
+  dispatch fact record: (row ~ nullable), terminals: (row ~ terminals);
+
+empty continuation (Compiler Expression) = dispatch fact record: false, terminals: [];
 
 # A balanced tree avoids a deeply nested if-chain for the full state space.
 Dispatch Split := {left: [Dispatch State], right: [Dispatch State], seen: Number, pivot: Integer};
@@ -60,17 +93,26 @@ dispatch split: states ([Dispatch State]) -> Dispatch Split =
     }, from: seed
   };
 
-dispatch tree: states ([Dispatch State]) -> Compiler Expression =
+Dispatch Leaf := (Dispatch State) -> Compiler Expression;
+
+dispatch tree with: states ([Dispatch State]), leaf: leaf (Dispatch Leaf), empty: empty (Compiler Expression) -> Compiler Expression =
   if ((length of: states) <= 1)
-  then (fold: states, with: {acc (Compiler Expression), row (Dispatch State) | dispatch state expression: row}, from: empty decision)
+  then (fold: states, with: {acc (Compiler Expression), row (Dispatch State) |
+    AstConditional: {
+      condition: (dispatch binary: "==", left: (dispatch field: "state"), right: (AstNumeric: (arity text: (row ~ state)))),
+      whenTrue: (row >> leaf), whenFalse: empty
+    }}, from: empty)
   else (() >> {|
     split = dispatch split: states;
     AstConditional: {
       condition: (dispatch binary: "<", left: (dispatch field: "state"), right: (AstNumeric: (arity text: (split ~ pivot)))),
-      whenTrue: (dispatch tree: (split ~ left)),
-      whenFalse: (dispatch tree: (split ~ right))
+      whenTrue: (dispatch tree with: (split ~ left), leaf: leaf, empty: empty),
+      whenFalse: (dispatch tree with: (split ~ right), leaf: leaf, empty: empty)
     }
   });
+
+dispatch tree: states ([Dispatch State]) -> Compiler Expression =
+  dispatch tree with: states, leaf: (dispatch state expression: _), empty: empty decision;
 
 # Temporary structural printer for the generated subset of the canonical
 # Compiler Expression. No grammar decisions are made during printing.
@@ -99,7 +141,8 @@ print dispatch expression: root (Compiler Expression) -> Text =
     astCall: {node | "<unsupported AST>"},
     astApply: {node | "<unsupported AST>"},
     astApplyNullary: {node | "<unsupported AST>"},
-    astRecord: {node | "<unsupported AST>"},
+    astRecord: {fields | join text: ["{", (join text: (collect: fields, with: {field ({key: Text, value: Compiler Expression}) |
+      join text: [field ~ key, ": ", (print dispatch expression: (field ~ value))], with: ""}), with: ", "), "}"], with: ""},
     astSteps: {node | "<unsupported AST>"},
     astLocal: {node | "<unsupported AST>"},
     astFieldAccessor: {node | "<unsupported AST>"},
@@ -119,13 +162,21 @@ print dispatch expression: root (Compiler Expression) -> Text =
   };
 
 generate dispatch: plan (Dispatch Plan) -> Generated Dispatch =
-  if ((plan ~ issue) != "") then {ast: empty decision, source: "", moduleSource: "", issue: plan ~ issue}
+  if ((plan ~ issue) != "") then {ast: empty decision, transitionAst: empty decision, continuationAst: empty continuation, source: "", moduleSource: "", issue: plan ~ issue}
   else (() >> {|
     ast = dispatch tree: (plan ~ states);
+    transition ast = dispatch tree with: (plan ~ states), leaf: (dispatch transition expression: _), empty: empty decision;
+    continuation ast = dispatch tree with: (plan ~ states), leaf: (dispatch continuation expression: _), empty: empty continuation;
+    request type = "dispatch request ({state: Number, kind: Text, value: Text, follow: Boolean})";
+    fact type = "{nullable: Boolean, terminals: [{kind: Text, exact: Boolean, value: Text}]}";
+    action type = "{kind: Text, next: Number, target: Number, capture: Text}";
     source = join text: [
-      "generated dispatcher: dispatch request ({state: Number, kind: Text, value: Text, follow: Boolean}) -> [Boolean] =\n  ",
-      (print dispatch expression: ast), ";\n"
+      "generated dispatcher: ", request type, " -> [Boolean] =\n  ", (print dispatch expression: ast), ";\n",
+      "generated transition: ", request type, " -> [{selected: Boolean, action: ", action type, ", fact: ", fact type, "}] =\n  ",
+      (print dispatch expression: transition ast), ";\n",
+      "generated continuation: ", request type, " -> ", fact type, " =\n  ", (print dispatch expression: continuation ast), ";\n",
+      "generated entry (Number) = ", (print dispatch expression: (AstNumeric: (arity text: (plan ~ entry)))), ";\n"
     ], with: "";
     module source = join text: [source, "generated dispatcher source (Text) = ", (print literal: source), ";\n"], with: "";
-    {ast: ast, source: source, moduleSource: module source, issue: ""}
+    {ast: ast, transitionAst: transition ast, continuationAst: continuation ast, source: source, moduleSource: module source, issue: ""}
   });
