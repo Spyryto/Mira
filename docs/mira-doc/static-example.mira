@@ -237,7 +237,15 @@ document ([Doc Block]) = [
     heading: "Un secondo programma",
     blocks: [
       Paragraph: "Questa isola utilizza un asset distinto dal laboratorio checkpoint.",
-      (note island: "Ogni programma viene caricato soltanto quando serve.")
+      (note island: "Ogni programma viene caricato soltanto quando serve."),
+      IslandBlock: {
+        program: "grammar-explorer",
+        initial: (doc encode grammar explorer: {context: "Expression"}),
+        storageKey: "",
+        suspend: false,
+        caption: "Grammar Explorer — N0.G1",
+        fallback: "Produzioni Expression, Atom, Parenthesized. Algebra sperimentale; non ancora un parser."
+      }
     ]
   }
 ];
