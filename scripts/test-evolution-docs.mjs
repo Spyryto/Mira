@@ -435,7 +435,13 @@ const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptE
 try{
  const plainDoc=await specimenPlain.newPage();
  await plainDoc.goto(origin+'mira-doc/examples.html');
- assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),2);
+ const visibleSources=plainDoc.locator('[data-example-source]:visible');
+ assert.equal(await visibleSources.count(),3);
+ for(const caption of ['N0 — Grammatica A: raggruppamento (compilatore reale)','Trasformare una collezione','Contatore GUI']){
+  const article=plainDoc.getByRole('article').filter({hasText:caption});
+  assert.equal(await article.count(),1,caption);
+  assert.ok(await article.locator('[data-example-source]').isVisible(),caption);
+ }
  assert.equal(await plainDoc.locator('.mira-ui-tabs').count(),0);
  await plainDoc.goto(origin+'mira-doc/');
  assert.equal((await plainDoc.locator('#checkpoint-fallback .lab-result').textContent()).replace(/\D/g,''),'505000');
