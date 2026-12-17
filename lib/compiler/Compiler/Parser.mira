@@ -1,0 +1,6 @@
+module Compiler / Parser;
+
+interface
+parse bodies: :: (Text) -> Result ([Parsed Body], Parser Diagnostic);
+import Compiler / Parsed Bodies { Parsed Body; Parser Diagnostic; };
+import Data / Outcome { Result; };

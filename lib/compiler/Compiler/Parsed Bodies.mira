@@ -1,0 +1,10 @@
+module Compiler / Parsed Bodies;
+
+interface
+# Read-only projection, not a complete compilation unit.
+Source Anchor := {line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+Parsed Body := {name: Text, kind: Text, labels: [Text], parameters: [Text], origin: Source Anchor, body: Compiler Expression};
+Parser Diagnostic := {code: Text, message: Text, locations: [Source Anchor]};
+import Compiler / Expression { Compiler Expression; };
+
+implementation

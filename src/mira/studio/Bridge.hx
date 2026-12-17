@@ -7,6 +7,7 @@ import mira.MiraError;
 import mira.syntax.Expr;
 import mira.syntax.Definition;
 import mira.types.Type;
+import Type as HaxeType;
 import mira.resolve.Symbols;
 import mira.emit.SourceLocations.GeneratedLocation;
 
@@ -19,8 +20,10 @@ class Bridge {
             scopeAt: scopeAt,
             specialize: specialize,
             tokens: tokens,
+            lexRecords: lexRecords,
             semanticTokens: semanticTokens,
             ast: ast,
+            parseBodies: parseBodies,
             usages: usages,
             trace: trace,
             exploreModules: exploreModules,
@@ -150,6 +153,26 @@ class Bridge {
         return haxe.Resource.getString("lib/gui-style-contract.mira");
     }
 
+    // Temporary bootstrap ABI: project the real Haxe tokens into the structural
+    // record contract declared in lib/compiler/Compiler/Lexical Data.mira.
+    // No JSON round trip and no second lexer. Unexpected failures propagate.
+    public static function lexRecords(source:String):Dynamic {
+        try {
+            final tokens = new mira.lex.Lexer(source).tokenize();
+            return {tokens: [for (token in tokens) {
+                kind: Std.string(token.kind), value: token.value,
+                line: token.line, column: token.column,
+                endLine: token.endLine, endColumn: token.endColumn
+            }], errors: []};
+        } catch (error:MiraError) {
+            final d = error.diagnostic;
+            return {tokens: [], errors: [{
+                code: d.code, message: d.message, line: d.line,
+                column: d.column, endLine: d.endLine, endColumn: d.endColumn
+            }]};
+        }
+    }
+
     public static function tokens(source:String):Dynamic {
         return safely(function() return Compiler.inspectTokens(source));
     }
@@ -168,6 +191,68 @@ class Bridge {
             final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
             return haxe.Json.stringify(Compiler.usages(source,host,resolver(modulesJson),null,providers),null,"  ");
         });
+    }
+
+    // Temporary ABI only. Parse and resolve with the existing compiler;
+    // convert the supported expression algebra to the Mira sum representation.
+    // No checking, execution, serialization or mutation of the Haxe AST.
+    public static function parseBodies(source:String):Dynamic {
+        final origins = new mira.syntax.ExpressionOrigins();
+        try {
+            final definitions = Compiler.parse(source,HostEnvironment.empty(),null,null,origins);
+            final bodies:Array<Dynamic> = [];
+            for (d in definitions) {
+                if (d.body == null || d.isExtern() || d.scalarValue != null)
+                    throw new MiraError("Unsupported declaration in AST projection",d.origin,"unsupported_ast");
+                bodies.push({
+                    name: d.isStatement ? "<expression>" : d.isFunction() ? d.selector() : d.name,
+                    kind: d.isStatement ? "ExpressionStatement" : d.isFunction() ? "Function" : "Value",
+                    labels: d.labels, parameters: d.parameters,
+                    origin: {line:d.origin.line,column:d.origin.column,endLine:d.origin.endLine,endColumn:d.origin.endColumn},
+                    body: projectExpression(d.body,origins,d.origin)
+                });
+            }
+            return {bodies:bodies,errors:[]};
+        } catch (error:MiraError) {
+            final d = error.diagnostic;
+            return {bodies:[],errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
+                [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
+        }
+    }
+
+    static function astValue(tag:String,value:Dynamic):Dynamic return {tag:tag,value:value};
+
+    static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token):Dynamic {
+        final anchor = origins.get(e);
+        final at = anchor == null ? fallback : anchor;
+        final child = (node:Expr) -> projectExpression(node,origins,at);
+        return switch (e) {
+            case Name(name): astValue("AstName",name);
+            case Numeric(number): astValue("AstNumeric",number);
+            case Text(text): astValue("AstText",text);
+            case BooleanLiteral(value): astValue("AstBoolean",value);
+            case FieldGet(record,key): astValue("AstFieldGet",{record:child(record),key:key});
+            case Conditional(condition,whenTrue,whenFalse):
+                astValue("AstConditional",{condition:child(condition),whenTrue:child(whenTrue),whenFalse:child(whenFalse)});
+            case Sequence(items): astValue("AstSequence",[for (item in items) child(item)]);
+            case Block(parameters,body): astValue("AstBlock",{parameters:parameters,body:child(body)});
+            case Binary(symbol,left,right): astValue("AstBinary",{symbol:symbol,left:child(left),right:child(right)});
+            case Call(selector,args): astValue("AstCall",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case Apply(callee,arg):
+                if (arg == null) astValue("AstApplyNullary",child(callee))
+                else astValue("AstApply",{callee:child(callee),argument:child(arg)});
+            case Record(keys,values):
+                astValue("AstRecord",[for (i in 0...keys.length) {key:keys[i],value:child(values[i])}]);
+            case Steps(items): astValue("AstSteps",[for (item in items) child(item)]);
+            case Local(name,value): astValue("AstLocal",{name:name,value:child(value)});
+            case FieldAccessor(key): astValue("AstFieldAccessor",key);
+            case FieldSection(key): astValue("AstFieldSection",key);
+            case OperatorSection(symbol,left,right):
+                astValue("AstOperatorSection",{symbol:symbol,left:child(left),right:child(right)});
+            case Section(selector,args): astValue("AstSection",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case Placeholder: {tag:"AstPlaceholder"};
+            default: throw new MiraError("Unsupported expression in AST projection: " + HaxeType.enumConstructor(e),at,"unsupported_ast");
+        };
     }
 
     public static function ast(source:String, ?hostJson:String, ?modulesJson:String):Dynamic {

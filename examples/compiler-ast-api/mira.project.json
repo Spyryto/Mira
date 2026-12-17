@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "entry": "App.mira",
+  "moduleRoots": [
+    {
+      "root": "../../lib/compiler",
+      "include": [
+        "Compiler",
+        "Providers"
+      ]
+    },
+    {
+      "root": "../../lib/common",
+      "include": [
+        "Data"
+      ]
+    }
+  ],
+  "allowExterns": true,
+  "targets": {
+    "js": {
+      "bindings": [
+        {
+          "Compiler / Parser": {
+            "provider": "Providers / Haxe Parser"
+          }
+        }
+      ]
+    }
+  },
+  "treeShake": true
+}
