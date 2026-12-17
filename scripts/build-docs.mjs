@@ -84,7 +84,7 @@ const checkpointModel=readFileSync(resolve(root,'docs/mira-doc/checkpoint-model.
 const docModules=JSON.stringify({'lib/doc.mira':docLibrary,'docs/mira-doc/checkpoint-model.mira':checkpointModel});
 const grammarLibrary=readFileSync(resolve(root,'lib/syntax-grammar.mira'),'utf8');
 const grammarExample=readFileSync(resolve(root,'lib/syntax-grammar-example.mira'),'utf8');
-const grammarBackend=Object.fromEntries(["lib/syntax-grammar-network.mira","lib/syntax-grammar-analysis.mira","lib/syntax-grammar-interpreter.mira"].map(path=>[path,readFileSync(resolve(root,path),'utf8')]));
+const grammarBackend=Object.fromEntries(["lib/syntax-grammar-network.mira","lib/syntax-grammar-analysis.mira","lib/syntax-grammar-interpreter.mira","lib/syntax-grammar-parenthetic.mira"].map(path=>[path,readFileSync(resolve(root,path),'utf8')]));
 const grammarModules=JSON.stringify({...JSON.parse(docModules),'lib/syntax-grammar.mira':grammarLibrary,'lib/syntax-grammar-example.mira':grammarExample,...grammarBackend});
 for(const [path,source] of Object.entries(grammarBackend))writeFileSync(resolve(docSpecimen,path.split('/').pop()),source);
 writeFileSync(resolve(docSpecimen,'syntax-grammar.mira'),grammarLibrary);
@@ -350,5 +350,5 @@ export const docOfflineAssets=[
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',
- ...['index.html','examples.html','examples.js','examples.css','example-chrome.js','example-chrome.mira','editable-examples.mira','example-hosts.json','example-compile-worker.js','example-preview.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','grammar-explorer.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','syntax-grammar.mira','syntax-grammar-example.mira','syntax-grammar-network.mira','syntax-grammar-analysis.mira','syntax-grammar-interpreter.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
+ ...['index.html','examples.html','examples.js','examples.css','example-chrome.js','example-chrome.mira','editable-examples.mira','example-hosts.json','example-compile-worker.js','example-preview.html','checkpoint.js','checkpoint.mira','checkpoint-model.mira','note.mira','grammar-explorer.mira','inspector.js','inspector.mira','static-example.mira','doc.mira','doc-static.mira','graph.mira','syntax-grammar.mira','syntax-grammar-example.mira','syntax-grammar-network.mira','syntax-grammar-analysis.mira','syntax-grammar-interpreter.mira','syntax-grammar-parenthetic.mira','checkpoint-tokens.json','checkpoint-model-tokens.json','island-catalog.js','inspector-program.js','island-benchmark.json',...Object.values(catalog)].map(file=>'mira-doc/'+file)
 ].map(path=>'./docs/'+path);
