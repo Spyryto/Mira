@@ -283,19 +283,55 @@ class TypeChecker {
         }
     }
 
-    // A common result type is not type identity. For now only concrete
-    // primitive numeric alternatives can widen; generic constraints and
-    // nominal, refined and structural identities keep ordinary unification.
-    function joinResults(types:Array<Type>,expressions:Array<Expr>,seed:Type):Type {
-        var integer = false;
+    // A common result type is not type identity. Recognize only concrete
+    // primitive numbers; nominal and unresolved types never enter this join.
+    function numericCommon(types:Array<Type>):Null<Type> {
+        if (types.length == 0) return null;
         var number = false;
-        var concreteNumeric = true;
         for (type in types) switch (prune(type)) {
-            case IntegerType: integer = true;
+            case IntegerType:
             case NumberType: number = true;
-            default: concreteNumeric = false;
+            default: return null;
         }
-        if (concreteNumeric && integer && number) return NumberType;
+        return number ? NumberType : IntegerType;
+    }
+
+    function joinResults(types:Array<Type>,expressions:Array<Expr>,seed:Type):Type {
+        final numeric = numericCommon(types);
+        if (numeric != null) return numeric;
+        if (types.length > 1) {
+            // Immutable anonymous lists and closed records can join at
+            // their corresponding leaves. Do not widen nominal arguments
+            // or invent optional fields, unions, or record width subtyping.
+            final elements:Array<Type> = [];
+            final shapes:Array<{fields:Map<String,Type>,tail:Null<Type>}> = [];
+            for (type in types) switch (prune(type)) {
+                case ListType(item): elements.push(item);
+                case RecordType(_,_):
+                    final shape = row(type);
+                    if (shape.tail == null) shapes.push(shape);
+                default:
+            }
+            if (elements.length == types.length)
+                return ListType(joinResults(elements,expressions,elements[0]));
+            if (shapes.length == types.length) {
+                final keys = [for (key in shapes[0].fields.keys()) key];
+                keys.sort(Reflect.compare);
+                var same = true;
+                for (shape in shapes) {
+                    if (Lambda.count(shape.fields) != keys.length) same = false;
+                    for (key in keys) if (!shape.fields.exists(key)) same = false;
+                }
+                if (same) {
+                    final fields = new Map<String,Type>();
+                    for (key in keys) {
+                        final alternatives = [for (shape in shapes) shape.fields.get(key)];
+                        fields.set(key,joinResults(alternatives,expressions,alternatives[0]));
+                    }
+                    return RecordType(fields,null);
+                }
+            }
+        }
         for (i in 0...types.length) unifyAt(seed,types[i],expressions[i]);
         return seed;
     }
@@ -890,15 +926,8 @@ class TypeChecker {
             default:
         }
         for (id => types in groups) {
-            var integer = false;
-            var number = false;
-            var other = false;
-            for (type in types) switch (type) {
-                case IntegerType: integer = true;
-                case NumberType: number = true;
-                default: other = true;
-            }
-            if (integer && number && !other) bind(id,NumberType);
+            if (numericCommon(types) == NumberType && Lambda.exists(types,type -> type == IntegerType))
+                bind(id,NumberType);
         }
     }
 
@@ -989,11 +1018,10 @@ class TypeChecker {
                 return FunctionType([key],ListType(item));
             case "append:to:":
                 unify(ListType(item),collectionInput(args[1]));
-                final element:Type = switch [prune(item),prune(args[0])] {
-                    case [IntegerType,NumberType] | [NumberType,IntegerType]: NumberType;
-                    default: unify(item,args[0]); item;
-                };
-                return ListType(element);
+                final common = numericCommon([item,args[0]]);
+                if (common != null) return ListType(common);
+                unify(item,args[0]);
+                return ListType(item);
             case "map:with:" | "collect:with:":
                 unify(ListType(item),collectionInput(args[0])); acceptNumericShape(FunctionType([item],result),args[1]); return ListType(result);
             case "filter:with:" | "select:with:" | "select:if:" | "remove:if:":
@@ -1004,6 +1032,7 @@ class TypeChecker {
                 // the callback's first parameter. A wider return alone is unsafe.
                 switch (prune(args[1])) {
                     case FunctionType(parameters,returned) if (parameters.length == 2):
+                        constrainNumericArguments([parameters[0],parameters[0]],[args[2],returned]);
                         acceptNumericShape(parameters[0],args[2]);
                         acceptNumericShape(parameters[1],item);
                         acceptNumericShape(parameters[0],returned);

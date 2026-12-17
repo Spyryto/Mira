@@ -20,13 +20,13 @@ function check(source,host){
 }
 test('types: literals, records, homogeneous lists, conditionals',()=>{
   assert.deepEqual(check('n = 42; s = "hello"; b = true; xs = [1, 2]; r = {name: s, age: n}; result = if (b) then n else 0;'),
-    {n:'Number',s:'Text',b:'Boolean',xs:'[Number]',r:'{age: Number, name: Text}',result:'Number'});
+    {n:'Integer',s:'Text',b:'Boolean',xs:'[Integer]',r:'{age: Integer, name: Text}',result:'Integer'});
 });
 test('types: top-level polymorphism and open structural field access',()=>{
   const result=check('identity: x = x; name of: x = x ~ name; a = identity: 42; b = identity: "ok"; c = name of: {name: "Ada", age: 2}; d = name of: {name: 9};');
   assert.equal(result['identity:'],"('a) -> 'a");
   assert.equal(result['name of:'],"({name: 'a | 'b}) -> 'a");
-  assert.equal(result.a,'Number');assert.equal(result.b,'Text');assert.equal(result.c,'Text');assert.equal(result.d,'Number');
+  assert.equal(result.a,'Integer');assert.equal(result.b,'Text');assert.equal(result.c,'Text');assert.equal(result.d,'Integer');
 });
 test('types: multiple fields on the same structural row and closure capture',()=>{
   const result=check('sum fields: x = x ~ a + x ~ b; r = sum fields: {a: 2, b: 3, extra: true}; make: x = {y | x + y}; f = make: 3; y = 2 >> f;');
@@ -63,7 +63,7 @@ test('types: direct and mutual recursion are inferred before generalization',()=
 });
 test('types: dependencies respect lexical shadowing and source order',()=>{
   const result=check('a = identity: "hello"; identity: x = x; f: a = a; n = f: 42;');
-  assert.equal(result.a,'Text');assert.equal(result.n,'Number');
+  assert.equal(result.a,'Text');assert.equal(result.n,'Integer');
   assert.equal(result['f:'],"('a) -> 'a");
 });
 test('types: structural projections are stable under deterministic field permutations',()=>{
@@ -81,7 +81,7 @@ test('types: structural projections are stable under deterministic field permuta
 
 test('types: immutable local identity and projection can be polymorphic',()=>{
   const result=check('result = () >> {| id = {x | x}; get = {x | x ~ name}; {a: (1 >> id), b: ("x" >> id), c: ({name: true, age: 2} >> get), d: ({name: 7} >> get)}};');
-  assert.equal(result.result,'{a: Number, b: Text, c: Boolean, d: Number}');
+  assert.equal(result.result,'{a: Integer, b: Text, c: Boolean, d: Integer}');
 });
 test('types: local generalization never quantifies captured variables',()=>{
   const result=check('make: x = () >> {| get = {y | x}; {a: (1 >> get), b: ("x" >> get)}}; result = make: true;');
@@ -96,7 +96,7 @@ test('types: computed locals remain monomorphic under the value restriction',()=
 test('types: open record updates replace fields without losing the remaining row',()=>{
   const result=check('rename: r = update: r, with: {name: "Ada"}; a = rename: {name: 1, age: 20}; b = rename: {name: true, active: false}; bump: r = update: r, with: {hours: (r ~ hours + 1)}; c = bump: {hours: 2, paid: false};');
   assert.equal(result['rename:'],"({name: 'a | 'b}) -> {name: Text | 'b}");
-  assert.equal(result.a,'{age: Number, name: Text}');
+  assert.equal(result.a,'{age: Integer, name: Text}');
   assert.equal(result.b,'{active: Boolean, name: Text}');
   assert.equal(result['bump:'],"({hours: Number | 'a}) -> {hours: Number | 'a}");
   assert.equal(result.c,'{hours: Number, paid: Boolean}');
@@ -224,7 +224,7 @@ test('types: explicitly quantified host signatures instantiate independently',()
     'transform:with:':{forall:['a','b'],parameters:[{list:a},{parameters:[a],result:b}],result:{list:b}}
   }};
   const result=check('n = log 42; s = log "hello"; flag = log true; rec = log {name: "Ada"}; xs = transform: [1, 2], with: {x | "text"};',host);
-  assert.equal(result.n,'Number');assert.equal(result.s,'Text');assert.equal(result.flag,'Boolean');
+  assert.equal(result.n,'Integer');assert.equal(result.s,'Text');assert.equal(result.flag,'Boolean');
   assert.equal(result.rec,'{name: Text}');assert.equal(result.xs,'[Text]');
   assert.throws(()=>check('result = (log "text") + 1;',host),/Number/);
   assert.throws(()=>check('result = transform: [1, 2], with: {x | x AND true};',host),/Number|Boolean/);
@@ -280,7 +280,7 @@ test('types: structured schemas preserve variables, constraints and open rows',(
     const v=(id,scalarEq=false,row=false,lacks=[])=>({kind:'Variable',id,scalarEq,row,lacks});
     assert.deepEqual(report[0].schema,{kind:'Function',parameters:[v(0,true),v(0,true)],result:{kind:'Boolean'}});
     assert.deepEqual(report[1].schema,{kind:'Function',parameters:[{kind:'Record',fields:[{name:'name',type:v(0)}],tail:v(1,false,true,['name'])}],result:v(0)});
-    assert.deepEqual(report[2].schema,{kind:'Record',fields:[{name:'a',type:{kind:'List',item:{kind:'Number'}}},{name:'z',type:{kind:'Boolean'}}],tail:null});
+    assert.deepEqual(report[2].schema,{kind:'Record',fields:[{name:'a',type:{kind:'List',item:{kind:'Integer'}}},{name:'z',type:{kind:'Boolean'}}],tail:null});
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
@@ -575,7 +575,7 @@ test('types: static interval proofs for bounded arithmetic and typed function re
     ['bad: p (Percentage) -> Percentage = 1 / p;',/refinement not statically proven/],
     ['bad: p (Number) -> Percentage = p / 2;',/refinement not statically proven/],
     ['bad (Percentage) = 9007199254740991 + 1;',/refinement violated/],
-    ['bad (Percentage) = 10 % 3;',/refinement not statically proven/],
+    ['bad (Percentage) = 150 % 200;',/refinement violated/],
     ['bad: p (Number where _ > 0 AND _ <= 100) -> Number where _ > 0 = p / 2;',/refinement not statically proven/]
   ])assert.throws(()=>check(source+extra),pattern,extra);
 });
@@ -751,7 +751,7 @@ test('types: checked compilation emits only unresolved numerical guards and reje
         'x (Integer) = (9007199254740991 + 2) - 2;',
         'x (Integer) = 1 / 0;',
         'bad: x (Integer) -> Integer = x / 2;',
-        'f: x (Integer) = x; bad = f: 3;'
+        'f: x (Integer) = x; bad = f: 3.0;'
       ])assert.notEqual(compile(src,target).status,0,src);
     }
     assert.throws(()=>check(guarded),/refinement not statically proven/);
@@ -854,8 +854,8 @@ test('types: exhaustive contextual match types payloads and preserves user selec
   const src='Session :: {user: Text}; Connection :: Disconnected | Connecting | Connected (Session) | Failed (Text); session (Session) = {user: "Ada"}; connection = Connected: session; describe connection: c (Connection) = match: c {disconnected: {| "offline"}, connecting: {| "waiting"}, connected: {s | s ~ user}, failed: {error | error}}; match: x = x; match: x, with: y = y; process = {handlers | handlers}; ordinary = match: 42; ordinary with = match: connection, with: 7; ordinary record = match: (process {connected: {| 1}, disconnected: {| 0}}); result = describe connection: connection; direct = match: (Connected: session) {disconnected: {| 0}, connecting: {| 1}, connected: {s | 2}, failed: {e | 3}};';
   const t=check(src);
   assert.equal(t['describe connection:'],'(Connection) -> Text');assert.equal(t.result,'Text');
-  assert.equal(t.ordinary,'Number');assert.equal(t['ordinary with'],'Number');assert.equal(t.direct,'Number');
-  assert.equal(t['ordinary record'],'{connected: () -> Number, disconnected: () -> Number}');
+  assert.equal(t.ordinary,'Integer');assert.equal(t['ordinary with'],'Integer');assert.equal(t.direct,'Integer');
+  assert.equal(t['ordinary record'],'{connected: () -> Integer, disconnected: () -> Integer}');
   for(const [extra,pattern] of [
     ['bad = match: connection {disconnected: {| 0}};',/Non-exhaustive match/],
     ['bad = match: connection {disconnected: {| 0}, disconnected: {| 1}};',/Duplicate match alternative/],
@@ -3157,7 +3157,8 @@ test('scalar equality: primitive Integer and Number are comparable without unify
   assert.equal(types.count,'Integer');
   assert.equal(types.number,'Number');
   assert.equal(types.result,'[Boolean]');
-  assert.equal(check('zero = 0;').zero,'Number');
+  assert.equal(check('zero = 0;').zero,'Integer');
+  assert.equal(check('zero = 0.0;').zero,'Number');
   for(const bad of [
     'n (Integer) = 2; bad = n == "2";',
     'n (Integer) = 2; bad = false != n;',
@@ -3581,6 +3582,48 @@ test('N3 contextual numeric compatibility preserves direction and immutable shap
         const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
         assert.equal(run.status,0,run.stderr);
         assert.deepEqual(JSON.parse(run.stdout),[2,3,2,2,2]);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 structural join keeps closed shapes and nominal leaves while widening numeric alternatives',()=>{
+  const source=[
+    'Unit :: Integer;',
+    'unit (Unit) = 1;',
+    'first = {value: 0, info: {valid: false, unit: unit}, samples: [1]};',
+    'second = {value: 2.5, info: {valid: true, unit: unit}, samples: [2.5]};',
+    'selected = if (true) then first else second;',
+    'reverse = if (false) then second else first;',
+    'rows = [first, second];',
+    'nested = [[1], [2.5]];',
+    'result = [selected ~ value, reverse ~ value, (length of: rows), (length of: nested)];'
+  ].join('\n');
+  const types=check(source);
+  const shape='{info: {unit: Unit, valid: Boolean}, samples: [Number], value: Number}';
+  assert.equal(types.selected,shape);
+  assert.equal(types.reverse,shape);
+  assert.equal(types.rows,'['+shape+']');
+  assert.equal(types.nested,'[[Number]]');
+  for(const bad of [
+    'bad = if (true) then {x: 1} else {y: 2.5};',
+    'bad = [{x: 1}, {x: "text"}];',
+    'Meters :: Integer; Seconds :: Integer; m (Meters) = 2; s (Seconds) = 3; bad = [{x: m}, {x: s}];',
+    'Option (T) :: Some (T) | None; bad = [(Some: 1), (Some: 2.5)];'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-structural-numeric-join-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(out.status,0,out.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[0,0,2,2]);
       }
     }
   }finally{rmSync(dir,{recursive:true,force:true});}

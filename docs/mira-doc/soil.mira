@@ -85,6 +85,11 @@ document ([Doc Block]) = [
     Paragraph: "Le variabili di tipo, i nominali, i refinement, le strutture e i contenitori annidati restano soggetti all'unificazione preesistente in questo incremento. Append, validate e composizione generica restano da valutare. Il checker bootstrap Haxe è il punto di implementazione attuale; nessun secondo checker Mira.",
     Paragraph: "Politica N3 approvata ma non implementata: il letterale intero portabile inferisce Integer, quello con parte decimale esplicita Number. Con due operandi Integer, il risultato aritmetico inferisce Integer solo se integralità e portabilità sono dimostrabili; 6 / 2 sarebbe Integer, 6 / 2.0 e 5 / 2 Number. Per ora letterali e aritmetica mantengono le regole precedenti. Test candidati JS/PHP, CI e misure da verificare."
   ]},
+  Section: {id: "numeric-structural-n3", heading: "Tipo comune delle forme immutabili (N3b)", blocks: [
+    Paragraph: "N3a c20d0a2: 342/386 test, 44 falliti contro 75 del primo N3; entrambi i test mirati passano. Il laboratorio HTTP supera la costruzione del record iniziale; Lesson Import evidenzia un join mancante per risultati strutturali.",
+    Code: "a = {hours: 0, accepted: false};\nb = {hours: 1.5, accepted: true};\nresult = if (true) then a else b;",
+    Paragraph: "Candidato N3b: join ricorsivo per liste anonime e record chiusi con gli stessi campi, senza varianza nominale, campi opzionali inventati o unioni. Le foglie usano il join numerico condiviso o l'unificazione esatta. La stessa primitiva numerica alimenta append e vincoli diretti dei generici. Aggiornate golden selezionate solo per i cambiamenti intenzionali; CI da verificare."
+  ]},
   Section: {id: "numeric-context-n3", heading: "Compatibilità numerica contestuale (N3a)", blocks: [
     Paragraph: "Primo candidato di consolidamento: la CI N3 iniziale ha 310/385 test riusciti, 75 falliti; il test mirato passa ma Studio e full-stack non compilano il record iniziale del laboratorio HTTP. Il nuovo controllo direzionale riusa la struttura delle righe del checker, senza cambiare unify o le identità nominali.",
     Code: "Point := {x: Number, y: Number};\norigin (Point) = {x: 0, y: 0};\nvalues = collect: [1, 2], with: {x (Number) | x + 1};\ntotal = fold: [1, 2], with: (+), from: 0;",

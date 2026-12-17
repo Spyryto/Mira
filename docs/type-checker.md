@@ -1745,3 +1745,21 @@ Nessun allargamento di una variabile già risolta. Validate usa il join
 già presente per i risultati alternativi. Test candidati JS/PHP e negativi.
 Restano da verificare regressioni, golden, ABI host e contratti generici
 annidati; nessun merge prima di CI verde e review.
+
+## N3b — tipo comune delle forme immutabili (candidato)
+
+N3a c20d0a2: compiler 342/386, 44 falliti contro 75 del primo N3.
+I due test numerici mirati passano su JS/PHP. Studio e full-stack
+superano il precedente errore di costruzione di Soil HTTP ma falliscono
+in Lesson Import, dove un ramo restituisce record con campi Integer
+e l'altro campi Number. Il profiling passa. CI e dettagli nella PR 391.
+
+Il candidato N3b riusa il join numerico per append, vincoli diretti
+dei generici e risultati alternativi. Estende il join ricorsivo a
+liste anonime e record chiusi con gli stessi campi; non allarga
+argomenti nominali, non introduce unioni o campi opzionali.
+Aggiorna solo alcune golden direttamente obsolete (tipi di letterali,
+schemi e ritorni, resto puntuale ora dimostrabile, parametro Integer
+che accetta un letterale intero ma non un decimale). Altre golden
+e regressioni restano da esaminare. Nessuna nuova sintassi o emissione.
+CI, benchmark e preview del candidato da verificare.
