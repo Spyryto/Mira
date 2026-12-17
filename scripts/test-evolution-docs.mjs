@@ -292,7 +292,7 @@ try {
 const grammarIsland=page.locator('[data-doc-program="grammar-explorer"]');
 await grammarIsland.scrollIntoViewIfNeeded();
 await grammarIsland.locator('select').waitFor();
-assert.deepEqual(await grammarIsland.locator('select option').allTextContents(),['Expression','Atom','Parenthesized','B — gruppo vuoto','B — gruppo multiplo','B — lista annidata','B — nullario','B — incompleto','B — nullario !','B — placeholder annidati']);
+assert.deepEqual(await grammarIsland.locator('select option').allTextContents(),['Expression','Atom','Parenthesized','B — gruppo vuoto','B — gruppo multiplo','B — lista annidata','B — nullario','B — incompleto','B — nullario !','B — placeholder annidati','B — parser generato']);
 await grammarIsland.locator('select').selectOption('Parenthesized');
 await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Sequence$/}).waitFor();
 await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Reference$/}).waitFor();
@@ -313,6 +313,10 @@ await grammarIsland.locator('select').selectOption('B — nullario !');
 await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^nullary$/}).first().waitFor();
 await grammarIsland.locator('select').selectOption('B — placeholder annidati');
 await grammarIsland.getByText('Scope candidati dei placeholder',{exact:true}).waitFor();
+await grammarIsland.locator('select').selectOption('B — parser generato');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^argument group$/}).first().waitFor();
+await grammarIsland.getByText('Decisioni realmente generate da AST',{exact:true}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/generated dispatcher: dispatch request/}).waitFor();
 // No IntersectionObserver: progressive enhancement still works.
 const oldBrowser=await browser.newContext({serviceWorkers:'block',viewport:{width:375,height:812}});
 try {
