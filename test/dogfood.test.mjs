@@ -7483,6 +7483,27 @@ test('N0.G2 generated RTN: fixed points, prediction, cycles, and reference execu
   assert.deepEqual(report.analysis.conflicts,[]);
   assert.ok(report.network.edges.some(e=>e.move.tag==='RtnCall'));
   assert.ok(report.network.edges.some(e=>e.move.tag==='RtnReturn'));
+  // Every generated local continuation belongs to its source production;
+  // calls cross context boundaries only through their typed entry identity.
+  const nodeById=new Map(report.network.nodes.map(node=>[node.id,node]));
+  assert.equal(nodeById.size,report.network.nodes.length);
+  assert.ok(nodeById.has(report.network.entry));
+  for(const node of report.network.nodes){
+    assert.ok(Number.isInteger(node.id)&&node.id>=0&&node.id<128);
+  }
+  for(const edge of report.network.edges){
+    const from=nodeById.get(edge.from);
+    assert.ok(from,'missing edge source');
+    const move=edge.move;
+    if(move.tag==='RtnReturn')continue;
+    assert.ok(['RtnEpsilon','RtnConsume','RtnCall'].includes(move.tag),move.tag);
+    const target=nodeById.get(move.tag==='RtnEpsilon'?move.value:move.value.next);
+    assert.ok(target,'missing local continuation');
+    assert.deepEqual(target.owner,from.owner);
+    if(move.tag==='RtnCall'){
+      assert.ok(report.network.nodes.some(node=>node.id<3&&node.owner.tag===move.value.context.tag),'missing typed call entry');
+    }
+  }
   const entry=report.analysis.facts.find(r=>r.id===report.network.entry).facts;
   assert.equal(entry.nullable,false);assert.equal(entry.productive,true);
   const labels=entry.terminals.map(t=>t.tag==='TokenKind'?t.value:t.value.value).sort();
@@ -7500,9 +7521,19 @@ test('N0.G2 generated RTN: fixed points, prediction, cycles, and reference execu
   assert.equal(report.limited.issue,'execution limit');
   assert.equal(report.invalidInput.issue,'invalid input token');
   assert.equal(report.bounded.issue,'');
-  const native=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+
-    '\n$run=$result["run"]; $bounded=$result["boundedRun"]; unset($result["run"],$result["boundedRun"]); $input=json_decode($argv[1],true,512,JSON_THROW_ON_ERROR); echo json_encode([$result,array_map($run,$input[0]),array_map($bounded,$input[1])],JSON_THROW_ON_ERROR);',
-    '--',JSON.stringify([tokens,boundedInputs])],{encoding:'utf8'});
-  assert.equal(native.status,0,native.stderr);
-  assert.deepEqual(JSON.parse(native.stdout),[report,scans,boundedScans]);
+  // Match the existing module-frontend transport: source in a file, JSON on
+  // stdin. Large generated programs must not depend on OS argv limits.
+  const directory=mkdtempSync(join(tmpdir(),'mira-grammar-rtn-'));
+  try {
+    const phpFile=join(directory,'program.php');
+    writeFileSync(phpFile,php.output+
+      '\n$run=$result["run"]; $bounded=$result["boundedRun"]; unset($result["run"],$result["boundedRun"]); $input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode([$result,array_map($run,$input[0]),array_map($bounded,$input[1])],JSON_THROW_ON_ERROR);');
+    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify([tokens,boundedInputs]),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(native.error);
+    assert.equal(native.signal,null);
+    assert.equal(native.status,0,native.stderr);
+    assert.deepEqual(JSON.parse(native.stdout),[report,scans,boundedScans]);
+  } finally {
+    rmSync(directory,{recursive:true,force:true});
+  }
 });
