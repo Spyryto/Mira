@@ -1694,3 +1694,30 @@ operandi Integer producono Integer solo con prova di integralità e
 portabilità del risultato; quindi 6 / 2 inferirà Integer, 6 / 2.0 e
 5 / 2 Number. Nessuna nuova sintassi. Test candidati in types.test.mjs,
 parità JS/PHP checked e tree shaking; CI e benchmark da verificare.
+
+## N3 — inferenza numerica lessicale e dimostrativa (candidato separato)
+
+Base N2 01c51572cbf96762c6872e33e302f3bda1fb0858: CI 4/4 verde,
+384 test compiler, 85.168 s; build Haxe 514.77 ms. Benchmark transpilazione
+8 righe JS mediana 0.273 ms (p95 0.701), PHP 0.259 (0.706);
+103 righe JS 3.591 (5.710), PHP 3.632 (4.909).
+Misure di CI, non confronto A/B del checker. Studio artifact disponibile;
+Pages/Windows saltati, SDK non avviato.
+
+Il candidato N3 inferisce Integer per letterali interi portabili senza
+punto, Number per decimali. Per un'espressione aritmetica binaria con
+entrambi gli operandi di tipo intero, usa i fatti NumericRange: +, -, *,
+divisione con prova di divisibilità, resto puntuale con divisore non zero.
+Un risultato fuori dominio o non dimostrato rimane Number. I letterali
+decimali non diventano Integer per arrotondamento del parser Float.
+Una costruzione esplicita continua a usare le prove/guardie esistenti.
+Si propagano intervalli provati per binding interi immutabili locali e
+globali nello stesso modulo. Nessuna specializzazione di sezioni o
+funzioni generiche irrisolte; nessuna modifica agli emitter.
+
+Cambio intenzionale dell'inferenza, non ancora consolidato. Le golden
+storiche che assumono Number e i consumer di record invarianti, somme
+generiche, fold, append, API host e Studio richiedono audit e migrazione.
+Non allentare unificazione o nominalità per ottenere una CI verde.
+Test N3 candidati JS/PHP; benchmark comparativo e pubblicazione non
+verificati. N2 resta separato; nessun merge.

@@ -3473,3 +3473,63 @@ test('numeric join: concrete primitive alternatives widen without unifying ident
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('numeric inference N3: lexical intention, portable proofs and immutable aliases',()=>{
+  const source=[
+    'whole = 6;',
+    'divisor = 2;',
+    'decimal = 2.0;',
+    'fraction = 2.5;',
+    'quotient = 6 / 2;',
+    'mixed = 6 / 2.0;',
+    'inexact = 5 / 2;',
+    'via names = whole / divisor;',
+    'declared (Number) = 6;',
+    'widened = declared / divisor;',
+    'sum = 2 + 3;',
+    'product = 2 * 3;',
+    'remainder = 7 % 2;',
+    'decimal sum = 2.0 + 3;',
+    'rounded decimal = 2.0000000000000001;',
+    'large = 9007199254740992;',
+    'overflow = 9007199254740991 + 1;',
+    'increment: n (Integer) = n + 1;',
+    'divide: n (Integer) = n / 1;',
+    'local calculation = {| a = 6; b = 2; a / b};',
+    'converted (Integer) = 2.0;',
+    'ints = [1, 2, 3];',
+    'numbers = [1, 2.0, 3];',
+    'result = [quotient, mixed, inexact, via names, widened, sum, product, remainder, decimal sum, converted];'
+  ].join('\n');
+  const types=check(source);
+  for(const name of ['whole','divisor','quotient','via names','sum','product','remainder','converted'])assert.equal(types[name],'Integer',name);
+  for(const name of ['decimal','fraction','mixed','inexact','declared','widened','decimal sum','rounded decimal','large','overflow'])assert.equal(types[name],'Number',name);
+  assert.equal(types['increment:'],'(Integer) -> Number');
+  assert.equal(types['divide:'],'(Integer) -> Integer');
+  assert.equal(types['local calculation'],'() -> Integer');
+  assert.equal(types.ints,'[Integer]');
+  assert.equal(types.numbers,'[Number]');
+  assert.equal(types.result,'[Number]');
+  for(const bad of [
+    'bad (Integer) = 5 / 2;',
+    'bad (Integer) = 9007199254740991 + 1;',
+    'bad (Integer) = 2.0000000000000001;',
+    'take: n (Integer) = n; x (Number) = 2.5; bad = take: x;'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-inference-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(out.status,0,out.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[3,3,2.5,3,3,5,6,1,5,2]);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

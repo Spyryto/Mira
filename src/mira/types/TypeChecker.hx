@@ -39,6 +39,7 @@ class TypeChecker {
     final globalTextFacts = new Map<String,TextChoices>();
     final lengthFacts = new haxe.ds.ObjectMap<Dynamic,NumericRange>();
     final globalLengths = new Map<String,NumericRange>();
+    final globalIntegerRanges = new Map<String,NumericRange>();
     final provenPresence:Null<haxe.ds.ObjectMap<Dynamic,Bool>>;
     final integers = new haxe.ds.ObjectMap<Dynamic,Bool>();
     final wideObservations = new haxe.ds.ObjectMap<Dynamic,NumericRange>();
@@ -713,8 +714,14 @@ class TypeChecker {
         };
     }
 
+    // Preserve proved portable intervals for immutable integer bindings only.
+    function integerBindingRange(type:Type,expr:Expr):Null<NumericRange> {
+        return NumericRange.integerType(prune(type)) && integers.exists(expr) ? ranges.get(expr) : null;
+    }
+
     function localScheme(expr:Expr,type:Type,scope:Map<String,LocalScheme>):LocalScheme {
         final scheme = mono(type,presentFields.get(expr),textFacts.get(expr),lengthFacts.get(expr));
+        scheme.narrowed = integerBindingRange(type,expr);
         if (!isValue(expr)) return scheme;
         final excluded = new Map<Int,Bool>();
         for (binding in scope) {
@@ -807,6 +814,10 @@ class TypeChecker {
             if (!d.isFunction() && presentFields.exists(d.body)) globalPresence.set(name,presentFields.get(d.body));
             if (!d.isFunction() && textFacts.exists(d.body)) globalTextFacts.set(name,textFacts.get(d.body));
             if (!d.isFunction() && lengthFacts.exists(d.body)) globalLengths.set(name,lengthFacts.get(d.body));
+            if (!d.isFunction()) {
+                final range = integerBindingRange(active.get(name),d.body);
+                if (range != null) globalIntegerRanges.set(name,range);
+            }
         }
         for (name in group) {
             inferred.set(name,active.get(name));
@@ -1189,13 +1200,18 @@ class TypeChecker {
         final presence = recordPresence(expr,scope);
         if (presence != null && presence.length > 0) presentFields.set(expr,presence);
         final fact:Null<NumericRange> = switch (expr) {
-            case Numeric(value): NumericRange.literal(value);
+            case Numeric(value): ranges.exists(expr) ? ranges.get(expr) : NumericRange.literal(value);
             case Call("length of:",args) if (args.length == 1):
                 final length = lengthFacts.get(args[0]);
                 length == null ? ListLengths.domain() : length;
             case Name(name) if (scope.exists(name) && scope.get(name).narrowed != null):
                 final narrowed = scope.get(name).narrowed;
                 narrowed.portable() ? narrowed : null;
+            case Name(name) if (!scope.exists(name) && definitions.exists(name)
+                && definitions.get(name).modulePath == moduleOwner && globalIntegerRanges.exists(name)):
+                globalIntegerRanges.get(name);
+            case Steps(items) if (items.length > 0):
+                ranges.get(items[items.length-1]);
             case Conditional(_,yes,no):
                 final a = ranges.get(yes);
                 final b = ranges.get(no);
@@ -1203,7 +1219,7 @@ class TypeChecker {
             case Binary(symbol,left,right):
                 final a = ranges.get(left);
                 final b = ranges.get(right);
-                a == null || b == null ? null : NumericRange.arithmetic(symbol,a,b);
+                ranges.exists(expr) ? ranges.get(expr) : a == null || b == null ? null : NumericRange.arithmetic(symbol,a,b);
             default:
                 final known = NumericRange.ofType(prune(type));
                 known != null && known.portable() ? known : null;
@@ -1222,13 +1238,12 @@ class TypeChecker {
         if (fact != null) {
             ranges.set(expr,fact);
             final integral = NumericRange.integerType(prune(type)) || switch (expr) {
-                case Numeric(_): fact.low == Math.ffloor(fact.low);
+                case Numeric(value): NumericRange.integralLiteral(value);
+                case Steps(items) if (items.length > 0): integers.exists(items[items.length-1]);
                 case Conditional(_,yes,no): integers.exists(yes) && integers.exists(no);
                 case Binary(symbol,left,right):
                     integers.exists(left) && integers.exists(right)
-                    && (symbol == "+" || symbol == "-" || symbol == "*"
-                        || (symbol == "/" && (fact.low == fact.high && fact.low == Math.ffloor(fact.low)
-                            || (ranges.get(right).low == ranges.get(right).high && Math.abs(ranges.get(right).low) == 1))));
+                    && NumericRange.integralArithmetic(symbol,ranges.get(left),ranges.get(right),fact);
                 default: false;
             };
             if (integral) integers.set(expr,true);
@@ -1415,7 +1430,10 @@ class TypeChecker {
 
     function inferNode(expr:Expr,scope:Map<String,LocalScheme>):Type {
         return switch (expr) {
-            case Numeric(_): NumberType;
+            case Numeric(value):
+                final fact = NumericRange.literal(value);
+                if (fact != null) ranges.set(expr,fact);
+                fact != null && value.indexOf(".") < 0 && NumericRange.integralLiteral(value) ? IntegerType : NumberType;
             case Text(_): TextType;
             case BooleanLiteral(_): BooleanType;
             case Name(name):
@@ -1510,7 +1528,9 @@ class TypeChecker {
                             if (anchor != null) origin = anchor;
                             constructAnnotated(annotations[0],type,value);
                             origin = previous;
-                            inner.set(name,mono(annotations[0],presentFields.get(value),textFacts.get(value),lengthFacts.get(value)));
+                            final scheme = mono(annotations[0],presentFields.get(value),textFacts.get(value),lengthFacts.get(value));
+                            scheme.narrowed = integerBindingRange(annotations[0],value);
+                            inner.set(name,scheme);
                         } else inner.set(name,localScheme(value,type,inner));
                         final freshKeys = freshRecordKeys(value);
                         if (freshKeys != null) {
@@ -1528,7 +1548,13 @@ class TypeChecker {
                 final result = binary(symbol,a,b);
                 if (comparisons != null && (symbol == "==" || symbol == "!="))
                     comparisonInputs.push({expr:expr,type:a,owner:moduleOwner});
-                result;
+                if (result == NumberType && NumericRange.integerType(prune(a)) && NumericRange.integerType(prune(b))) {
+                    final x = ranges.get(left);
+                    final y = ranges.get(right);
+                    final fact = x == null || y == null ? null : NumericRange.arithmetic(symbol,x,y);
+                    if (fact != null) ranges.set(expr,fact);
+                    fact != null && NumericRange.integralArithmetic(symbol,x,y,fact) ? IntegerType : result;
+                } else result;
             case OperatorSection(symbol,left,right):
                 final holes:Array<Type> = [];
                 final a = operand(left,scope,holes);
