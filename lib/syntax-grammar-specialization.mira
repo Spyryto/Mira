@@ -1,0 +1,78 @@
+# N0.G4a — typed data boundary for the canonical AST generator.
+import "lib/syntax-grammar-parenthetic.mira";
+
+Dispatch Terminal := {kind: Text, exact: Boolean, value: Text};
+Dispatch Branch := {nullable: Boolean, terminals: [Dispatch Terminal]};
+Dispatch State := {state: Integer, branches: [Dispatch Branch]};
+Dispatch Plan := {issue: Text, states: [Dispatch State]};
+Dispatch Input := {state: Number, kind: Text, value: Text, follow: Boolean};
+Dispatch Function := (Dispatch Input) -> [Boolean];
+
+dispatch terminal: terminal (Token Terminal) -> Dispatch Terminal =
+  match: terminal {
+    tokenKind: {kind | {kind: kind, exact: false, value: ""}},
+    tokenExact: {exact | {kind: exact ~ kind, exact: true, value: exact ~ value}}
+  };
+
+dispatch branch: edge (Rtn Edge), facts: facts ([Rtn Fact Row]) -> Dispatch Branch =
+  () >> {|
+    fact = rtn move facts: (edge ~ move), in: facts;
+    {nullable: fact ~ nullable, terminals: (collect: (fact ~ terminals), with: (dispatch terminal: _))}
+  };
+
+dispatch states: network (Rtn Network), facts: facts ([Rtn Fact Row]), from: index (Integer), into: states ([Dispatch State]) -> [Dispatch State] =
+  if (index >= (network ~ next)) then states
+  else (() >> {|
+    outgoing = rtn outgoing: network, from: index;
+    row (Dispatch State) = {state: index, branches: (collect: outgoing, with: {edge (Rtn Edge) | dispatch branch: edge, facts: facts})};
+    next index (Integer) = index + 1;
+    dispatch states: network, facts: facts, from: next index, into: (append: row, to: states)
+  });
+
+dispatch plan: network (Rtn Network), analysis: analysis (Rtn Analysis) -> Dispatch Plan =
+  () >> {|
+    first index (Integer) = 0;
+    issue = analysis ~ issue;
+    if (issue != "") then {issue: issue, states: []}
+    else {issue: "", states: (dispatch states: network, facts: (analysis ~ facts), from: first index, into: [])}
+  };
+
+Dispatch Selection := {index: Number, edges: [Rtn Edge]};
+Dispatch Flag Lookup := {index: Number, value: Boolean};
+
+dispatch flag at: index (Number), in: flags ([Boolean]) -> Boolean =
+  (fold: flags, with: {acc (Dispatch Flag Lookup), value (Boolean) |
+    {index: (acc ~ index) + 1, value: (if ((acc ~ index) == index) then value else (acc ~ value))}
+  }, from: {index: 0, value: false}) ~ value;
+
+dispatch selected edges: edges ([Rtn Edge]), flags: flags ([Boolean]) -> [Rtn Edge] =
+  (fold: edges, with: {acc (Dispatch Selection), edge (Rtn Edge) |
+    {index: (acc ~ index) + 1, edges: (if (dispatch flag at: (acc ~ index), in: flags) then (append: edge, to: (acc ~ edges)) else (acc ~ edges))}
+  }, from: {index: 0, edges: []}) ~ edges;
+
+generated rtn step: input (Rtn Step Input), using: decide (Dispatch Function) -> Rtn Scan =
+  () >> {|
+    network = input ~ network;
+    scan = input ~ scan;
+    token = rtn input at: (scan ~ position), in: (input ~ tokens);
+    facts = (input ~ analysis) ~ facts;
+    follow = rtn stack look: (scan ~ stack), facts: facts;
+    edges = rtn outgoing: network, from: (scan ~ state);
+    request (Dispatch Input) = {state: scan ~ state, kind: token ~ kind, value: token ~ value, follow: (look matches: follow, token: token)};
+    flags = request >> decide;
+    if ((length of: flags) != (length of: edges))
+    then (update: scan, with: {issue: "generated dispatch arity mismatch"})
+    else (rtn finish step: scan, token: token, viable: (dispatch selected edges: edges, flags: flags),
+      expected: (rtn expected: edges, facts: facts, follow: follow))
+  };
+
+read generated b form: tokens ([Grammar Token View]), from: start (Integer), postfix: postfix (Boolean), using: decide (Dispatch Function) -> B Form Result =
+  () >> {|
+    network = rtn build: b parenthesis grammar;
+    analysis = rtn analyze: b parenthesis grammar, network: network;
+    reader (B Scan Reader) = {slice ([Grammar Token View]) |
+      rtn recognize prepared: network, analysis: analysis, tokens: slice, boundary: "form close", budget: 512,
+        stepper: {input (Rtn Step Input) | generated rtn step: input, using: decide}
+    };
+    read b form with: tokens, from: start, postfix: postfix, reader: reader
+  };
