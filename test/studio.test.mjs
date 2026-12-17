@@ -3265,7 +3265,7 @@ async function docEnvironment(){
   const grammarModules=JSON.stringify({...JSON.parse(modules),
    'lib/syntax-grammar.mira':readFileSync(resolve(root,'lib/syntax-grammar.mira'),'utf8'),
    'lib/syntax-grammar-example.mira':readFileSync(resolve(root,'lib/syntax-grammar-example.mira'),'utf8'),
-   ...Object.fromEntries(["lib/syntax-grammar-network.mira","lib/syntax-grammar-analysis.mira","lib/syntax-grammar-interpreter.mira"].map(path=>[path,readFileSync(resolve(root,path),'utf8')]))});
+   ...Object.fromEntries(["lib/syntax-grammar-network.mira","lib/syntax-grammar-analysis.mira","lib/syntax-grammar-interpreter.mira","lib/syntax-grammar-parenthetic.mira"].map(path=>[path,readFileSync(resolve(root,path),'utf8')]))});
   docEnv=createDocStaticEnvironment(bridge,[
    {key:'checkpoint',source,modules,stateVersion:1},
    {key:'note',source:readFileSync(resolve(root,'docs/mira-doc/note.mira'),'utf8'),modules},
