@@ -7444,8 +7444,8 @@ test('N0.G1 grammar algebra: two instantiations, typed references and actual tok
   assert.equal(native.status,0,native.stderr);
   assert.deepEqual(JSON.parse(native.stdout),[summary,probe]);
   for(const extra of [
-    'wrong reference (Parenthesis Pattern) = Pattern Reference: 7;',
-    'wrong terminal (Grammar Pattern (Text, Integer)) = Pattern Terminal: 9;'
+    'wrong reference (Parenthesis Pattern) = PatternReference: 7;',
+    'wrong terminal (Grammar Pattern (Text, Integer)) = PatternTerminal: 9;'
   ]){
     const invalid=bridge.compile(source+'\n'+extra,'js','{}',false,modules,true,true);
     assert.equal(invalid.ok,false,extra);
