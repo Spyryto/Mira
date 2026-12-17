@@ -1,0 +1,131 @@
+module Compiler / Grammar Specialization;
+
+interface
+# Build-time ABI; mirrors the flat RTN plan without coupling to the runtime.
+Dispatch Terminal := {kind: Text, exact: Boolean, value: Text};
+Dispatch Branch := {nullable: Boolean, terminals: [Dispatch Terminal]};
+Dispatch State := {state: Integer, branches: [Dispatch Branch]};
+Dispatch Plan := {issue: Text, states: [Dispatch State]};
+Generated Dispatch := {ast: Compiler Expression, source: Text, moduleSource: Text, issue: Text};
+generate dispatch: ;
+import Compiler / Expression { Compiler Expression; };
+
+implementation
+import Compiler / Expression { AstName: ; AstNumeric: ; AstText: ; AstBoolean: ; AstFieldGet: ; AstBinary: ; AstConditional: ; AstSequence: ; };
+import Compiler / Type Expression { arity text: ; };
+import Services / Text { join text: with: ; characters of: ; };
+
+empty children ([Compiler Expression]) = [];
+empty decision (Compiler Expression) = AstSequence: empty children;
+
+dispatch field: key (Text) -> Compiler Expression =
+  AstFieldGet: {record: (AstName: "dispatch request"), key: key};
+
+dispatch binary: symbol (Text), left: left (Compiler Expression), right: right (Compiler Expression) -> Compiler Expression =
+  AstBinary: {symbol: symbol, left: left, right: right};
+
+dispatch terminal condition: terminal (Dispatch Terminal) -> Compiler Expression =
+  () >> {|
+    kind test = dispatch binary: "==", left: (dispatch field: "kind"), right: (AstText: (terminal ~ kind));
+    if (terminal ~ exact)
+    then (dispatch binary: "AND", left: kind test, right: (dispatch binary: "==", left: (dispatch field: "value"), right: (AstText: (terminal ~ value))))
+    else kind test
+  };
+
+dispatch branch condition: branch (Dispatch Branch) -> Compiler Expression =
+  fold: (branch ~ terminals), with: {acc (Compiler Expression), terminal (Dispatch Terminal) |
+    dispatch binary: "OR", left: acc, right: (dispatch terminal condition: terminal)},
+  from: (if (branch ~ nullable) then (dispatch field: "follow") else (AstBoolean: false));
+
+dispatch state expression: row (Dispatch State) -> Compiler Expression =
+  AstConditional: {
+    condition: (dispatch binary: "==", left: (dispatch field: "state"), right: (AstNumeric: (arity text: (row ~ state)))),
+    whenTrue: (AstSequence: (collect: (row ~ branches), with: (dispatch branch condition: _))),
+    whenFalse: empty decision
+  };
+
+# A balanced tree avoids a deeply nested if-chain for the full state space.
+Dispatch Split := {left: [Dispatch State], right: [Dispatch State], seen: Number, pivot: Integer};
+
+dispatch split: states ([Dispatch State]) -> Dispatch Split =
+  () >> {|
+    midpoint = (length of: states) / 2;
+    zero index (Integer) = 0;
+    seed (Dispatch Split) = {left: [], right: [], seen: 0, pivot: zero index};
+    fold: states, with: {acc (Dispatch Split), row (Dispatch State) |
+      if ((acc ~ seen) < midpoint)
+      then (update: acc, with: {left: (append: row, to: (acc ~ left)), seen: (acc ~ seen) + 1})
+      else (update: acc, with: {right: (append: row, to: (acc ~ right)), seen: (acc ~ seen) + 1,
+        pivot: (if ((length of: (acc ~ right)) == 0) then (row ~ state) else (acc ~ pivot))})
+    }, from: seed
+  };
+
+dispatch tree: states ([Dispatch State]) -> Compiler Expression =
+  if ((length of: states) <= 1)
+  then (fold: states, with: {acc (Compiler Expression), row (Dispatch State) | dispatch state expression: row}, from: empty decision)
+  else (() >> {|
+    split = dispatch split: states;
+    AstConditional: {
+      condition: (dispatch binary: "<", left: (dispatch field: "state"), right: (AstNumeric: (arity text: (split ~ pivot)))),
+      whenTrue: (dispatch tree: (split ~ left)),
+      whenFalse: (dispatch tree: (split ~ right))
+    }
+  });
+
+# Temporary structural printer for the generated subset of the canonical
+# Compiler Expression. No grammar decisions are made during printing.
+# The inverse ABI cannot yet compile open ASTs or declarations directly.
+print escaped character: character (Text) -> Text =
+  if (character == "\\") then "\\\\"
+  else (if (character == "\"") then "\\\""
+  else (if (character == "\n") then "\\n"
+  else (if (character == "\r") then "\\r"
+  else (if (character == "\t") then "\\t" else character))));
+
+print literal: value (Text) -> Text =
+  join text: ["\"", (join text: (collect: (characters of: value), with: (print escaped character: _)), with: ""), "\""], with: "";
+
+print dispatch expression: root (Compiler Expression) -> Text =
+  match: root {
+    astName: {name | name},
+    astNumeric: {value | value},
+    astText: {value | print literal: value},
+    astBoolean: {value | if (value) then "true" else "false"},
+    astFieldGet: {node | join text: ["(", (print dispatch expression: (node ~ record)), " ~ ", node ~ key, ")"], with: ""},
+    astBinary: {node | join text: ["(", (print dispatch expression: (node ~ left)), " ", node ~ symbol, " ", (print dispatch expression: (node ~ right)), ")"], with: ""},
+    astConditional: {node | join text: ["(if (", (print dispatch expression: (node ~ condition)), ") then ", (print dispatch expression: (node ~ whenTrue)), " else ", (print dispatch expression: (node ~ whenFalse)), ")"], with: ""},
+    astSequence: {items | join text: ["[", (join text: (collect: items, with: (print dispatch expression: _)), with: ", "), "]"], with: ""},
+    astBlock: {node | "<unsupported AST>"},
+    astCall: {node | "<unsupported AST>"},
+    astApply: {node | "<unsupported AST>"},
+    astApplyNullary: {node | "<unsupported AST>"},
+    astRecord: {node | "<unsupported AST>"},
+    astSteps: {node | "<unsupported AST>"},
+    astLocal: {node | "<unsupported AST>"},
+    astFieldAccessor: {node | "<unsupported AST>"},
+    astFieldSection: {node | "<unsupported AST>"},
+    astOperatorSection: {node | "<unsupported AST>"},
+    astSection: {node | "<unsupported AST>"},
+    astPlaceholder: {| "<unsupported AST>"},
+    astHostRef: {node | "<unsupported AST>"},
+    astHostCall: {node | "<unsupported AST>"},
+    astHostSection: {node | "<unsupported AST>"},
+    astMatch: {node | "<unsupported AST>"},
+    astValidate: {node | "<unsupported AST>"},
+    astOptionalFieldGet: {node | "<unsupported AST>"},
+    astValidateResult: {node | "<unsupported AST>"},
+    astVariant: {node | "<unsupported AST>"},
+    astVariantNullary: {node | "<unsupported AST>"}
+  };
+
+generate dispatch: plan (Dispatch Plan) -> Generated Dispatch =
+  if ((plan ~ issue) != "") then {ast: empty decision, source: "", moduleSource: "", issue: plan ~ issue}
+  else (() >> {|
+    ast = dispatch tree: (plan ~ states);
+    source = join text: [
+      "generated dispatcher: dispatch request ({state: Number, kind: Text, value: Text, follow: Boolean}) -> [Boolean] =\n  ",
+      (print dispatch expression: ast), ";\n"
+    ], with: "";
+    module source = join text: [source, "generated dispatcher source (Text) = ", (print literal: source), ";\n"], with: "";
+    {ast: ast, source: source, moduleSource: module source, issue: ""}
+  });
