@@ -7573,8 +7573,16 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
     ['format name ([total hours)];',2,false,'',null,0]
   ];
   const locatedInputs=cases.map(([source,start,postfix])=>{
-    const ref=bridge.tokens(source);assert.equal(ref.ok,true,ref.message);
-    const all=JSON.parse(ref.output);assert.equal(all.at(-1).kind,'End');
+    // Use the existing full Compiler Token ABI, not the legacy token preview.
+    const ref=bridge.lexRecords(source);
+    assert.deepEqual(JSON.parse(JSON.stringify(ref.errors)),[],source);
+    const all=JSON.parse(JSON.stringify(ref.tokens));
+    assert.equal(all.at(-1).kind,'End',source);
+    for(const token of all){
+      for(const field of ['line','column','endLine','endColumn']){
+        assert.ok(Number.isInteger(token[field]),source+' missing coordinate '+field);
+      }
+    }
     return {tokens:all,start,postfix};
   });
   const inputs=locatedInputs.map(({tokens,start,postfix})=>({tokens:tokens.slice(0,-1).map(({kind,value})=>({kind,value})),start,postfix}));
