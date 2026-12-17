@@ -1,6 +1,6 @@
 # Real view of the shared N0.G1 grammar; no simulated parser.
 import "lib/doc.mira";
-import "lib/syntax-grammar-example.mira";
+import "lib/syntax-grammar-interpreter.mira";
 
 Grammar Explorer Config := {context: Text};
 
@@ -10,17 +10,66 @@ grammar explorer choices ([Text]) =
 grammar explorer accepts: choice (Text) -> Boolean =
   any: grammar explorer choices, satisfies: {item | item == choice};
 
+explorer network (Rtn Network) = rtn build: parenthesis grammar;
+explorer analysis (Rtn Analysis) = rtn analyze: parenthesis grammar, network: explorer network;
+explorer sample ([Grammar Token View]) = [
+  {kind: "Symbol", value: "("}, {kind: "Symbol", value: "("},
+  {kind: "Word", value: "total"}, {kind: "Word", value: "hours"},
+  {kind: "Symbol", value: ")"}, {kind: "Symbol", value: ")"}
+];
+explorer trace (Rtn Scan) = rtn recognize: parenthesis grammar, tokens: explorer sample, budget: 512;
+
+explorer edge view: edge (Rtn Edge) -> View (Text) =
+  () >> {|
+    move = edge ~ move;
+    doc panel: [
+      row: [text: "Stato", text: (edge ~ from)],
+      (match: move {
+        rtnConsume: {item | row: [text: "Consume", text: (terminal label: ((item ~ terminal) ~ descriptor)), text: (item ~ next)]},
+        rtnCall: {item | row: [text: "Call", text: (context name: (item ~ context)), text: (item ~ next)]},
+        rtnEpsilon: {next | row: [text: "Epsilon", text: next]},
+        rtnReturn: {| text: "Return"}
+      })
+    ]
+  };
+
+explorer production analysis: production (Parenthesis Production) -> View (Text) =
+  () >> {|
+    context = production ~ identity;
+    facts = rtn facts at: (rtn context entry: context), in: (explorer analysis ~ facts);
+    follow = rtn follow at: context, in: (explorer analysis ~ follows);
+    edges = select: (explorer network ~ edges), with: {edge (Rtn Edge) |
+      same grammar context: (rtn owner: (edge ~ from), in: explorer network), as: context};
+    doc panel: [
+      text: (if (facts ~ nullable) then "Nullable: sì" else "Nullable: no"),
+      text: (if (facts ~ productive) then "Produttiva: sì" else "Produttiva: no"),
+      title: "FIRST",
+      column: (collect: (facts ~ terminals), with: {terminal (Token Terminal) | text: (terminal label: terminal)}),
+      title: "FOLLOW",
+      column: (collect: (follow ~ terminals), with: {terminal (Token Terminal) | text: (terminal label: terminal)}),
+      text: (if (follow ~ eof) then "EOF ammesso" else "EOF non ammesso"),
+      title: "RTN — transizioni generate",
+      column: (collect: edges, with: {edge (Rtn Edge) | explorer edge view: edge})
+    ]
+  };
+
 explorer configured view: choice (Text) -> View (Text) =
   doc panel: [
-    title: "Grammar Explorer — N0.G1",
+    title: "Grammar Explorer — N0.G2 candidato",
     choose: "Produzione", value: choice, options: grammar explorer choices, update: {old, entered | entered},
     text: "Visita preorder del valore grammaticale; i riferimenti non vengono espansi.",
     text: (length of: (grammar issues: parenthesis grammar)),
     text: "Errori strutturali",
     (column: (collect: (select: (parenthesis grammar ~ productions), with: {production (Parenthesis Production) |
       (context name: (production ~ identity)) == choice}), with: {production (Parenthesis Production) |
-        column: (collect: (production labels: production), with: {label (Text) | text: label})
-      }))
+        doc panel: [column: (collect: (production labels: production), with: {label (Text) | text: label}), (explorer production analysis: production)]
+      })),
+    title: "Interprete RTN — fixture di token ((total hours))",
+    text: (if (explorer trace ~ done) then "Riconosciuta" else (explorer trace ~ issue)),
+    row: [text: "Token consumati", text: (explorer trace ~ position)],
+    row: [text: "Stati visitati", text: (length of: (explorer trace ~ path))],
+    row: [text: "Cicli senza consumo", text: (length of: (explorer analysis ~ cycles))],
+    row: [text: "Conflitti predittivi", text: (length of: (explorer analysis ~ conflicts))]
   ];
 
 result (Doc Stateful Component (Grammar Explorer Config, Text)) = {
