@@ -288,6 +288,16 @@ try {
  assert.ok(await independent.locator('[data-doc-fallback]').isHidden());
  assert.ok(await independent.locator('[data-doc-status]').isHidden());
 } finally { await unavailableContext.close(); }
+// Actual grammar data, same model as the JS/PHP fixture.
+const grammarIsland=page.locator('[data-doc-program="grammar-explorer"]');
+await grammarIsland.scrollIntoViewIfNeeded();
+await grammarIsland.locator('select').waitFor();
+assert.deepEqual(await grammarIsland.locator('select option').allTextContents(),['Expression','Atom','Parenthesized']);
+await grammarIsland.locator('select').selectOption('Parenthesized');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Sequence$/}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Reference$/}).waitFor();
+await grammarIsland.locator('select').selectOption('Atom');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^numeric value$/}).waitFor();
 // No IntersectionObserver: progressive enhancement still works.
 const oldBrowser=await browser.newContext({serviceWorkers:'block',viewport:{width:375,height:812}});
 try {
@@ -296,7 +306,8 @@ try {
  await eager.goto(origin+'mira-doc/');
  await eager.locator('#checkpoint-view').waitFor({state:'visible'});
  await eager.locator('[data-doc-program="note"] [data-doc-mount]').waitFor({state:'visible'});
- assert.equal(await eager.locator('#static-document [data-doc-mount]:visible').count(),3);
+ await eager.locator('[data-doc-program="grammar-explorer"] [data-doc-mount]').waitFor({state:'visible'});
+ assert.equal(await eager.locator('#static-document [data-doc-mount]:visible').count(),4);
  assert.equal(await eager.locator('script[src*="island-checkpoint.js"]').count(),1);
 } finally { await oldBrowser.close(); }
 // Real Mira GUI chrome with a native highlighted source editor.
@@ -452,6 +463,9 @@ try{
  assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
  assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
  const staticDoc=plainDoc.locator('#static-document');
+ const grammarFallback=staticDoc.locator('[data-doc-program="grammar-explorer"]');
+ assert.ok(await grammarFallback.locator('[data-doc-fallback]').isVisible());
+ assert.ok(await grammarFallback.locator('[data-doc-mount]').isHidden());
  const staticIslands=staticDoc.locator('.mira-doc-island[data-doc-program="checkpoint"]');
  assert.ok(await staticDoc.locator('[data-doc-program="note"] [data-doc-fallback]').isVisible());
  assert.ok(await staticDoc.locator('[data-doc-program="note"] [data-doc-mount]').isHidden());
