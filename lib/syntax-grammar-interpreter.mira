@@ -1,0 +1,74 @@
+# Reference interpreter for the bounded LL(1) candidate. No backtracking.
+import "lib/syntax-grammar-analysis.mira";
+
+Rtn Stack :: EmptyStack | StackFrame ({next: Number, rest: Rtn Stack});
+Rtn Capture := {name: Text, position: Number, token: Grammar Token View};
+Rtn Scan := {state: Number, position: Number, stack: Rtn Stack, captures: [Rtn Capture], path: [Number], done: Boolean, issue: Text, expected: Rtn Look};
+Rtn Input Lookup := {position: Number, token: Grammar Token View};
+rtn end token (Grammar Token View) = {kind: "End", value: ""};
+
+rtn input at: position (Number), in: tokens ([Grammar Token View]) -> Grammar Token View =
+  (fold: tokens, with: {acc (Rtn Input Lookup), token (Grammar Token View) |
+    {position: (acc ~ position) + 1, token: (if ((acc ~ position) == position) then token else (acc ~ token))}
+  }, from: {position: 0, token: rtn end token}) ~ token;
+
+look matches: look (Rtn Look), token: token (Grammar Token View) -> Boolean =
+  if ((token ~ kind) == "End") then (look ~ eof)
+  else (any: (look ~ terminals), satisfies: {terminal (Token Terminal) | terminal matches: terminal, token: token});
+
+rtn expected: edges ([Rtn Edge]), network: network (Rtn Network), analysis: analysis (Rtn Analysis) -> Rtn Look =
+  fold: edges, with: {acc (Rtn Look), edge (Rtn Edge) |
+    merge look: acc, with: (rtn predict: edge, network: network, facts: (analysis ~ facts), follows: (analysis ~ follows))
+  }, from: empty look;
+
+rtn take move: move (Rtn Move), scan: scan (Rtn Scan), token: token (Grammar Token View) -> Rtn Scan =
+  match: move {
+    rtnEpsilon: {next | update: scan, with: {state: next}},
+    rtnCall: {edge | update: scan, with: {state: (rtn context entry: (edge ~ context)), stack: (StackFrame: {next: edge ~ next, rest: scan ~ stack})}},
+    rtnConsume: {edge |
+      capture name = (edge ~ terminal) ~ capture;
+      captures = if (capture name == "") then (scan ~ captures)
+        else (append: {name: capture name, position: scan ~ position, token: token}, to: (scan ~ captures));
+      update: scan, with: {state: edge ~ next, position: (scan ~ position) + 1, captures: captures}
+    },
+    rtnReturn: {| match: (scan ~ stack) {
+      emptyStack: {| if ((token ~ kind) == "End") then (update: scan, with: {done: true})
+        else (update: scan, with: {issue: "trailing input"})},
+      stackFrame: {frame | update: scan, with: {state: frame ~ next, stack: frame ~ rest}}
+    }}
+  };
+
+rtn select move: edge (Rtn Edge), scan: scan (Rtn Scan), token: token (Grammar Token View) -> Rtn Scan =
+  rtn take move: (edge ~ move), scan: scan, token: token;
+
+rtn step: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]) -> Rtn Scan =
+  () >> {|
+    token = rtn input at: (scan ~ position), in: tokens;
+    edges = rtn outgoing: network, from: (scan ~ state);
+    viable = select: edges, with: {edge (Rtn Edge) |
+      look matches: (rtn predict: edge, network: network, facts: (analysis ~ facts), follows: (analysis ~ follows)), token: token};
+    expected = rtn expected: edges, network: network, analysis: analysis;
+    traced (Rtn Scan) = update: scan, with: {path: (append: (scan ~ state), to: (scan ~ path)), expected: expected};
+    if ((length of: viable) != 1)
+    then (update: traced, with: {issue: (if ((length of: viable) > 1) then "prediction conflict"
+      else (if ((token ~ kind) == "End") then "incomplete input" else "unexpected token"))})
+    else (fold: viable, with: {acc (Rtn Scan), edge (Rtn Edge) | rtn select move: edge, scan: acc, token: token}, from: traced)
+  };
+
+rtn execute: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (Rtn Scan), tokens: tokens ([Grammar Token View]), budget: budget (Number) -> Rtn Scan =
+  if ((scan ~ done) OR ((scan ~ issue) != "")) then scan
+  else (if (budget <= 0) then (update: scan, with: {issue: "execution limit"})
+    else (rtn execute: network, analysis: analysis, scan: (rtn step: network, analysis: analysis, scan: scan, tokens: tokens), tokens: tokens, budget: (budget - 1)));
+
+# EOF is implicit; never treat an embedded End token as the end of input.
+# Build and analyze internally; arbitrary supplied networks are not trusted.
+rtn recognize: grammar (Parenthesis Grammar), tokens: tokens ([Grammar Token View]), budget: budget (Number) -> Rtn Scan =
+  () >> {|
+    network = rtn build: grammar;
+    analysis = rtn analyze: grammar, network: network;
+    initial (Rtn Scan) = {state: network ~ entry, position: 0, stack: EmptyStack, captures: [], path: [], done: false, issue: analysis ~ issue, expected: empty look};
+    if ((length of: tokens) > 128) then (update: initial, with: {issue: "input limit"})
+    else (if (NOT (all: tokens, satisfy: {token (Grammar Token View) | grammar token kind valid: (token ~ kind)}))
+      then (update: initial, with: {issue: "invalid input token"})
+      else (rtn execute: network, analysis: analysis, scan: initial, tokens: tokens, budget: (if (budget > 512) then 512 else budget)))
+  };
