@@ -79,6 +79,12 @@ document ([Doc Block]) = [
     TableBlock: {caption: "Storage: Text Host e Text Extern (µs)", headers: ["Ambiente", "Scenario", "Host", "Extern"], rows: storage provider rows},
     RichParagraph: [ExternalLink: {label: "Progetto di esempio JS/PHP", url: "https://github.com/Spyryto/Mira/tree/main/examples/soil-storage"}, Plain: " · ", ExternalLink: {label: "Contratto e documentazione Storage", url: "https://github.com/Spyryto/Mira/tree/main/lib/storage"}]
   ]},
+  Section: {id: "numeric-join-n2", heading: "Integer e Number — tipo comune (N2)", blocks: [
+    Paragraph: "Candidato N2: liste, if e match con alternative numeriche primitive concrete ammettono Integer e Number insieme, inferendo Number senza unificare le due identità. Il risultato non dipende dall'ordine dei tipi concreti. Le alternative tutte Integer conservano Integer. Nessuna conversione o helper runtime nuovo.",
+    Code: "count (Integer) = 2;\namount (Number) = 2.5;\nvalues = [count, amount];\nvalue = if (true) then count else amount;",
+    Paragraph: "Le variabili di tipo, i nominali, i refinement, le strutture e i contenitori annidati restano soggetti all'unificazione preesistente in questo incremento. Append, validate e composizione generica restano da valutare. Il checker bootstrap Haxe è il punto di implementazione attuale; nessun secondo checker Mira.",
+    Paragraph: "Politica N3 approvata ma non implementata: il letterale intero portabile inferisce Integer, quello con parte decimale esplicita Number. Con due operandi Integer, il risultato aritmetico inferisce Integer solo se integralità e portabilità sono dimostrabili; 6 / 2 sarebbe Integer, 6 / 2.0 e 5 / 2 Number. Per ora letterali e aritmetica mantengono le regole precedenti. Test candidati JS/PHP, CI e misure da verificare."
+  ]},
   Section: {id: "number", heading: "Soil Number", blocks: [
     Paragraph: "Primo contratto sperimentale: finite number, safe integer, absolute value, floor of, ceiling of, minimum, maximum e try clamp. Il provider extern riusa le API native; confronti, composizione e policy di clamp restano Mira. Nessun adapter separato e nessuna nuova primitiva.",
     TableBlock: {caption: "Confine numerico", headers: ["Caso", "Comportamento"], rows: [["NaN, infinito, non Number", "Rifiutato"], ["Intero sicuro", "Da -9007199254740991 a 9007199254740991"], ["PHP int oltre limite sicuro", "Rifiutato al confine"], ["Float finito oltre limite", "Ammesso, non safe integer"], ["Clamp con intervallo invertito", "None"]]},
