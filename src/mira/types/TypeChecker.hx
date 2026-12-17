@@ -282,6 +282,23 @@ class TypeChecker {
         }
     }
 
+    // A common result type is not type identity. For now only concrete
+    // primitive numeric alternatives can widen; generic constraints and
+    // nominal, refined and structural identities keep ordinary unification.
+    function joinResults(types:Array<Type>,expressions:Array<Expr>,seed:Type):Type {
+        var integer = false;
+        var number = false;
+        var concreteNumeric = true;
+        for (type in types) switch (prune(type)) {
+            case IntegerType: integer = true;
+            case NumberType: number = true;
+            default: concreteNumeric = false;
+        }
+        if (concreteNumeric && integer && number) return NumberType;
+        for (i in 0...types.length) unifyAt(seed,types[i],expressions[i]);
+        return seed;
+    }
+
     // Equality is symmetric; passing a subtype to a consumer is directional.
     // Named data have closed representations, not inheritance of behavior.
     function representation(type:Type):Type {
@@ -1267,6 +1284,7 @@ class TypeChecker {
                     scalarMatches.set(expr,[for (tag in tags) codes.get(tag)]);
                 }
                 final result = fresh();
+                final results:Array<Type> = [];
                 for (i in 0...tags.length) {
                     final handler = handlers[i];
                     final expected = alternatives.get(tags[i]);
@@ -1278,11 +1296,11 @@ class TypeChecker {
                                 fail("Match handler parameters are typed by the alternative");
                             final inner = scope.copy();
                             if (expected != null) inner.set(parameters[0],mono(expected));
-                            unifyAt(result,infer(body,inner),handler);
+                            results.push(infer(body,inner));
                         default: fail("Expected match handler");
                     }
                 }
-                result;
+                joinResults(results,handlers,result);
             default: fail("Match requires a known sum type; annotate the scrutinee if necessary");
         };
     }
@@ -1458,12 +1476,11 @@ class TypeChecker {
             case Conditional(condition,yes,no):
                 unifyAt(BooleanType,infer(condition,scope),condition);
                 final a = infer(yes,branchScope(condition,true,scope));
-                unifyAt(a,infer(no,branchScope(condition,false,scope)),no);
-                a;
+                final b = infer(no,branchScope(condition,false,scope));
+                joinResults([a,b],[yes,no],a);
             case Sequence(items):
                 final item = fresh();
-                for (e in items) unifyAt(item,infer(e,scope),e);
-                ListType(item);
+                ListType(joinResults([for (e in items) infer(e,scope)],items,item));
             case Record(keys,values):
                 RecordType([for (i in 0...keys.length) keys[i] => infer(values[i],scope)],null);
             case Block(parameters,body):

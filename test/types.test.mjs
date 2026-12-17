@@ -3161,7 +3161,6 @@ test('scalar equality: primitive Integer and Number are comparable without unify
   for(const bad of [
     'n (Integer) = 2; bad = n == "2";',
     'n (Integer) = 2; bad = false != n;',
-    'n (Integer) = 2; bad = [n, 2];',
     'Meters :: Integer; Seconds :: Number; m (Meters) = 2; s (Seconds) = 2; bad = m == s;',
     'Meters :: Integer; m (Meters) = 2; bad = m == 2;',
     'Meters :: Number; m (Meters) = 2; n (Integer) = 2; bad = n != m;',
@@ -3417,6 +3416,59 @@ test('checked forwarding recognizes host callable applications, preserves late d
         assert.deepEqual(execute(b.stdout),[15,['replace','new']]);
         const bad=build('module App; result = native tick 3;',target,shake);
         assert.notEqual(bad.status,0,'Optimization must not grant source-level access to scoped native capabilities');
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('numeric join: concrete primitive alternatives widen without unifying identities',()=>{
+  const source=[
+    'count (Integer) = 2;',
+    'other (Integer) = 4;',
+    'amount (Number) = 2.5;',
+    'ints = [count, other];',
+    'left = [count, amount, other];',
+    'right = [amount, count, other];',
+    'middle = [count, other, amount];',
+    'yes = if (true) then count else amount;',
+    'no = if (false) then amount else count;',
+    'both = if (true) then count else other;',
+    'Choice :: Whole (Integer) | General (Number);',
+    'choice = Whole: count;',
+    'matched = match: choice {whole: {n | n}, general: {n | n}};',
+    'reverse = match: choice {general: {n | n}, whole: {n | n}};',
+    'selected = [yes, no, both, matched, reverse];',
+    'result = [selected, left, right, middle];'
+  ].join('\n');
+  const types=check(source);
+  for(const name of ['left','right','middle','selected'])assert.equal(types[name],'[Number]',name);
+  assert.equal(types.result,'[[Number]]');
+  assert.equal(types.ints,'[Integer]');
+  for(const name of ['yes','no','matched','reverse'])assert.equal(types[name],'Number',name);
+  assert.equal(types.both,'Integer');
+  assert.equal(types.count,'Integer');
+  assert.equal(types.amount,'Number');
+  for(const bad of [
+    'n (Integer) = 2; bad = [n, 2.5, "no"];',
+    'n (Integer) = 2; bad = if (true) then n else "no";',
+    'Meters :: Integer; Seconds :: Integer; m (Meters) = 2; s (Seconds) = 3; bad = [m, s];',
+    'Meters :: Integer; m (Meters) = 2; bad = [m, 2.5];',
+    'n (Integer) = 2; bad (Integer) = if (true) then n else 2.5;',
+    'take: n (Integer) = n; x (Number) = 2.5; bad = take: x;'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-join-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(out.status,0,out.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[[2,2,2,2,2],[2,2.5,4],[2.5,2,4],[2,4,2.5]]);
       }
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
