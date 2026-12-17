@@ -1,11 +1,12 @@
 # Real view of the shared N0.G1 grammar; no simulated parser.
 import "lib/doc.mira";
-import "lib/syntax-grammar-interpreter.mira";
+import "lib/syntax-grammar-parenthetic.mira";
 
 Grammar Explorer Config := {context: Text};
 
 grammar explorer choices ([Text]) =
-  collect: (parenthesis grammar ~ productions), with: {production (Parenthesis Production) | context name: (production ~ identity)};
+  fold: ["B — gruppo vuoto", "B — gruppo multiplo", "B — lista annidata", "B — nullario", "B — incompleto"], with: {items ([Text]), item | append: item, to: items},
+    from: (collect: (parenthesis grammar ~ productions), with: {production (Parenthesis Production) | context name: (production ~ identity)});
 
 grammar explorer accepts: choice (Text) -> Boolean =
   any: grammar explorer choices, satisfies: {item | item == choice};
@@ -53,10 +54,53 @@ explorer production analysis: production (Parenthesis Production) -> View (Text)
     ]
   };
 
+# Token fixtures, not a second lexer. The real B reader runs in the island.
+b explorer symbol: value (Text) -> Grammar Token View = {kind: "Symbol", value: value};
+b explorer word: value (Text) -> Grammar Token View = {kind: "Word", value: value};
+b explorer start (Integer) = 0;
+b explorer open (Grammar Token View) = b explorer symbol: "(";
+b explorer close (Grammar Token View) = b explorer symbol: ")";
+b explorer comma (Grammar Token View) = b explorer symbol: ",";
+b explorer total (Grammar Token View) = b explorer word: "total";
+b explorer hours (Grammar Token View) = b explorer word: "hours";
+b explorer hourly (Grammar Token View) = b explorer word: "hourly";
+b explorer rate (Grammar Token View) = b explorer word: "rate";
+
+b explorer tokens: choice (Text) -> [Grammar Token View] =
+  if (choice == "B — gruppo vuoto") then [b explorer open, b explorer comma, b explorer close]
+  else (if (choice == "B — gruppo multiplo") then [b explorer open, b explorer total, b explorer hours, b explorer comma, b explorer hourly, b explorer rate, b explorer close]
+  else (if (choice == "B — lista annidata") then [b explorer open, (b explorer symbol: "["), b explorer total, b explorer hours, b explorer comma, b explorer hourly, b explorer rate, (b explorer symbol: "]"), b explorer close]
+  else (if (choice == "B — nullario") then [b explorer open, b explorer close]
+  else [b explorer open, b explorer total, b explorer hours, b explorer comma])));
+
+b inspector view: choice (Text) -> View (Text) =
+  () >> {|
+    tokens = b explorer tokens: choice;
+    form = read b parenthetic form: tokens, from: b explorer start, postfix: (choice == "B — nullario");
+    doc panel: [
+      title: "Result Inspector — N0.G3",
+      text: "Fixture di token, intervalli semiaperti [start, end).",
+      column: (collect: tokens, with: {token (Grammar Token View) | text: (token ~ value)}),
+      text: (if ((form ~ issue) == "") then (form ~ kind) else (form ~ issue)),
+      row: [text: "Cursore finale", text: (form ~ next)],
+      column: (collect: (form ~ shapes), with: {shape (B Delimited Shape) |
+        doc panel: [
+          text: (shape ~ kind),
+          row: [text: "Intervallo", text: (shape ~ start), text: (shape ~ end)],
+          row: [text: "Membri", text: (length of: (shape ~ members))],
+          column: (collect: (shape ~ members), with: {member (B Range) | row: [text: (member ~ start), text: (member ~ end)]})
+        ]}),
+      title: "Terminali attesi",
+      column: (collect: ((form ~ expected) ~ terminals), with: {terminal (Token Terminal) | text: (terminal label: terminal)})
+    ]
+  };
+
 explorer configured view: choice (Text) -> View (Text) =
   doc panel: [
-    title: "Grammar Explorer — N0.G2 candidato",
+    title: "Grammar Explorer — N0.G3 candidato",
     choose: "Produzione", value: choice, options: grammar explorer choices, update: {old, entered | entered},
+    (if (any: (parenthesis grammar ~ productions), satisfies: {production (Parenthesis Production) | (context name: (production ~ identity)) == choice})
+    then (doc panel: [
     text: "Visita preorder del valore grammaticale; i riferimenti non vengono espansi.",
     text: (length of: (grammar issues: parenthesis grammar)),
     text: "Errori strutturali",
@@ -70,6 +114,7 @@ explorer configured view: choice (Text) -> View (Text) =
     row: [text: "Stati visitati", text: (length of: (explorer trace ~ path))],
     row: [text: "Cicli senza consumo", text: (length of: (explorer analysis ~ cycles))],
     row: [text: "Conflitti predittivi", text: (length of: (explorer analysis ~ conflicts))]
+    ]) else (b inspector view: choice))
   ];
 
 result (Doc Stateful Component (Grammar Explorer Config, Text)) = {
