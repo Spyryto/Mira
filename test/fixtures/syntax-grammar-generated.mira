@@ -1,0 +1,8 @@
+import "lib/syntax-grammar-specialization.mira";
+import "generated/rtn-dispatch.mira";
+Generated Test Input := {tokens: [Grammar Token View], start: Integer, postfix: Boolean};
+run generated test: input (Generated Test Input) -> B Form Result =
+  read generated b form: (input ~ tokens), from: (input ~ start), postfix: (input ~ postfix), using: (generated dispatcher: _);
+run reference test: input (Generated Test Input) -> B Form Result =
+  read b parenthetic form: (input ~ tokens), from: (input ~ start), postfix: (input ~ postfix);
+result = {generated: (run generated test: _), reference: (run reference test: _), decision: (generated dispatcher: _)};
