@@ -16,9 +16,23 @@ look matches: look (Rtn Look), token: token (Grammar Token View) -> Boolean =
   if ((token ~ kind) == "End") then (look ~ eof)
   else (any: (look ~ terminals), satisfies: {terminal (Token Terminal) | terminal matches: terminal, token: token});
 
-rtn expected: edges ([Rtn Edge]), network: network (Rtn Network), analysis: analysis (Rtn Analysis) -> Rtn Look =
+# Runtime lookahead uses the actual return stack, not the global FOLLOW
+# union. The static analysis still rejects conflicts conservatively.
+rtn stack look: stack (Rtn Stack), facts: facts ([Rtn Fact Row]) -> Rtn Look =
+  match: stack {
+    emptyStack: {| {terminals: [], eof: true}},
+    stackFrame: {frame |
+      suffix = rtn facts at: (frame ~ next), in: facts;
+      rtn extend look: suffix, with: (rtn stack look: (frame ~ rest), facts: facts)
+    }
+  };
+
+rtn contextual predict: edge (Rtn Edge), facts: facts ([Rtn Fact Row]), follow: follow (Rtn Look) -> Rtn Look =
+  rtn extend look: (rtn move facts: (edge ~ move), in: facts), with: follow;
+
+rtn expected: edges ([Rtn Edge]), facts: facts ([Rtn Fact Row]), follow: follow (Rtn Look) -> Rtn Look =
   fold: edges, with: {acc (Rtn Look), edge (Rtn Edge) |
-    merge look: acc, with: (rtn predict: edge, network: network, facts: (analysis ~ facts), follows: (analysis ~ follows))
+    merge look: acc, with: (rtn contextual predict: edge, facts: facts, follow: follow)
   }, from: empty look;
 
 rtn take move: move (Rtn Move), scan: scan (Rtn Scan), token: token (Grammar Token View) -> Rtn Scan =
@@ -45,9 +59,11 @@ rtn step: network (Rtn Network), analysis: analysis (Rtn Analysis), scan: scan (
   () >> {|
     token = rtn input at: (scan ~ position), in: tokens;
     edges = rtn outgoing: network, from: (scan ~ state);
+    facts = analysis ~ facts;
+    follow = rtn stack look: (scan ~ stack), facts: facts;
     viable = select: edges, with: {edge (Rtn Edge) |
-      look matches: (rtn predict: edge, network: network, facts: (analysis ~ facts), follows: (analysis ~ follows)), token: token};
-    expected = rtn expected: edges, network: network, analysis: analysis;
+      look matches: (rtn contextual predict: edge, facts: facts, follow: follow), token: token};
+    expected = rtn expected: edges, facts: facts, follow: follow;
     traced (Rtn Scan) = update: scan, with: {path: (append: (scan ~ state), to: (scan ~ path)), expected: expected};
     if ((length of: viable) != 1)
     then (update: traced, with: {issue: (if ((length of: viable) > 1) then "prediction conflict"
