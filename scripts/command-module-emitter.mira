@@ -1,0 +1,47 @@
+module Command Module Emitter;
+interface
+result;
+import Services / Text { join text: with: ; };
+implementation
+# The build boundary validates names and supplies ordered unique imports.
+Command Entry := {capability: Text, tag: Text, parameters: Text, reply: Text};
+Command Import := {module name: Text, names: [Text]};
+Command Plan := {entries: [Command Entry], imports: [Command Import]};
+
+cat: parts ([Text]) -> Text = join text: parts, with: "";
+lines: parts ([Text]) -> Text = join text: parts, with: "\n";
+
+reply type: entry (Command Entry) -> Text =
+  cat: ["Reply Command (", entry ~ parameters, ", ", entry ~ reply, ", Message)"];
+
+declaration: entry (Command Entry) -> Text =
+  cat: ["pack ", entry ~ capability, " command (Message): :: (", (reply type: entry), ") -> Cmd (Message);"];
+
+variant: entry (Command Entry), single: single (Boolean) -> Text =
+  if single then (cat: ["{tag: Text, value: ", (reply type: entry), "}"])
+  else (cat: [entry ~ tag, " (", (reply type: entry), ")"]);
+
+render packer: entry (Command Entry), single: single (Boolean) -> Text =
+  cat: ["pack ", entry ~ capability, " command: command = ",
+    (if single then (cat: ["{tag: \"", entry ~ tag, "\", value: command}"])
+      else (cat: [entry ~ tag, ": command"])), ";"];
+
+render import: item (Command Import) -> Text =
+  cat: ["import ", item ~ module name, " { ",
+    (join text: (collect: (item ~ names), with: {name | cat: [name, ";"]}), with: " "), " };"];
+
+render plan: plan (Command Plan) -> Text = () >> {|
+  entries = plan ~ entries;
+  single = (length of: entries) == 1;
+  if ((length of: entries) == 0) then "" else
+    (lines: ["module Services / Rpc Commands;", "interface", "Cmd (Message);",
+      (lines: (collect: entries, with: (declaration: _))),
+      "import Data / Effects { Reply Command; };",
+      (lines: (collect: (plan ~ imports), with: (render import: _))),
+      "implementation",
+      (cat: ["Cmd (Message) :: ", (join text: (collect: entries, with: {entry | variant: entry, single: single}), with: " | "), ";"]),
+      (lines: (collect: entries, with: {entry | render packer: entry, single: single})),
+      ""])
+};
+
+result = {render: {plan | render plan: plan}};

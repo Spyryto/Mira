@@ -12,6 +12,7 @@ import {generateRpcContract} from '../scripts/rpc-contract.mjs';
 import {buildQuoteClient} from '../scripts/quote-client.mjs';
 import {miraDataType,createDataTypeGraph,compileDataTypeEmitter,dataTypeEmitterResultName} from '../scripts/data-schema.mjs';
 import {generateRpcClientModules} from '../scripts/rpc-client-modules.mjs';
+import {compileCommandModuleEmitter,commandModuleEmitterResultName,renderCommandModule} from '../scripts/command-modules.mjs';
 import {commandRequirements} from '../scripts/command-requirements.mjs';
 import {selectCommandAdapters} from '../scripts/command-adapters.mjs';
 import {loadProject,loadProjectConfig,buildProject} from '../scripts/project.mjs';
@@ -1433,4 +1434,45 @@ test('checked Mira type emitter preserves source formatting and rejects invalid 
     [record([{name:'x}; injected = 1; #',type:text}]),/Unsupported Mira field name/],
     [{kind:'Function'},/concrete data types/]
   ])assert.throws(()=>miraDataType(schema,compiler),error);
+});
+
+test('checked Mira command emitter preserves historical single and sum module text in JS and PHP',()=>{
+  const context={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),context);
+  const compiler=context.MiraStudioCompiler;
+  const quote={capability:'quote',tag:'PackedQuote',parameters:'Quote Parameters',reply:'Quote Reply'};
+  const estimate={capability:'estimate',tag:'PackedEstimate',parameters:'Estimate Parameters',reply:'Estimate Reply'};
+  const imports=[{'module name':'Services / Quote Types',names:['Quote Parameters','Quote Reply']}];
+  const multiImports=[...imports,{'module name':'Services / Estimate Types',names:['Estimate Parameters','Estimate Reply']}];
+  // Fixed historical formatting, including the final newline.
+  const single=[
+    'module Services / Rpc Commands;','interface','Cmd (Message);',
+    'pack quote command (Message): :: (Reply Command (Quote Parameters, Quote Reply, Message)) -> Cmd (Message);',
+    'import Data / Effects { Reply Command; };',
+    'import Services / Quote Types { Quote Parameters; Quote Reply; };',
+    'implementation','Cmd (Message) :: {tag: Text, value: Reply Command (Quote Parameters, Quote Reply, Message)};',
+    'pack quote command: command = {tag: "PackedQuote", value: command};',''
+  ].join('\n');
+  const multi=[
+    'module Services / Rpc Commands;','interface','Cmd (Message);',
+    'pack quote command (Message): :: (Reply Command (Quote Parameters, Quote Reply, Message)) -> Cmd (Message);',
+    'pack estimate command (Message): :: (Reply Command (Estimate Parameters, Estimate Reply, Message)) -> Cmd (Message);',
+    'import Data / Effects { Reply Command; };',
+    'import Services / Quote Types { Quote Parameters; Quote Reply; };',
+    'import Services / Estimate Types { Estimate Parameters; Estimate Reply; };',
+    'implementation','Cmd (Message) :: PackedQuote (Reply Command (Quote Parameters, Quote Reply, Message)) | PackedEstimate (Reply Command (Estimate Parameters, Estimate Reply, Message));',
+    'pack quote command: command = PackedQuote: command;',
+    'pack estimate command: command = PackedEstimate: command;',''
+  ].join('\n');
+  const php=compileCommandModuleEmitter(compiler,'php');
+  for(const [plan,expected] of [
+    [{entries:[quote],imports},single],
+    [{entries:[quote,estimate],imports:multiImports},multi],
+    [{entries:[],imports:[]},'']
+  ]){
+    assert.equal(renderCommandModule(compiler,plan),expected);
+    const encoded=Buffer.from(JSON.stringify(plan)).toString('base64');
+    const run=spawnSync('php',['-r',php.replace(/^<\?php/,'')+'\n$g=json_decode(base64_decode("'+encoded+'"),true,512,JSON_THROW_ON_ERROR);echo $'+commandModuleEmitterResultName+'["render"]($g);'],{encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    assert.equal(run.stdout,expected);
+  }
 });
