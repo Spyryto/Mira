@@ -5,7 +5,8 @@ The JavaScript host requires Node 22+, the PHP host PHP CLI 8.3+ (proc_open,
 HTTPS streams with OpenSSL enabled for downloads). The Node bootstrap works in CommonJS and ES module projects.
 
 Set MIRA_VERSION to select a version, MIRA_HOME to choose a cache directory.
-Default: 0.108, ~/.mira/versions/0.108. No silent update. A release contains
+Release assets default to their own version, cached in ~/.mira/versions/<version>.
+Source checkout bootstraps retain a pinned previously released default. No silent update. A release contains
 mira-sdk.json, mira-sdk.json.sha256, mira.js, mira.php. SHA-256 detects
 corruption, not a malicious release publisher. Only use trusted releases.
 Offline: install /path/to/mira-sdk.json with the adjacent .sha256 file.
@@ -43,3 +44,21 @@ The PHP compiler host and both local GUI servers are verified by CI. The release
 ### Log tipizzato
 
 I manifest console e GUI dichiarano `log` con firma universale `(a) -> a`. Il provider SDK stampa il valore e lo restituisce invariato; il formato testuale rimane quello del target. Una firma non valida è un errore in modalità checked; non viene introdotto alcun runtime di tipizzazione.
+
+### Intentional SDK releases
+
+Ordinary pushes to main do not run SDK distribution. The permanent `sdk-release`
+branch is a distribution pointer, not a development branch. After the approved
+release version is integrated, select the exact main commit whose push CI has
+completed successfully (not a subsequent generated-docs-only bot commit).
+Advance `sdk-release` to that SHA with a non-forced fast-forward, e.g. through
+the GitHub connector. Do not merge development work into this branch.
+
+The existing SDK workflow checks that the revision belongs to main and that
+its compiler, full-stack and Studio push workflows succeeded, plus reference
+and performance workflows when present. It then builds and tests the SDK on
+Linux and Windows; only after both pass does it publish the immutable
+`sdk-v<version>` GitHub release. The pointer can be initialized once at an older
+main revision, then advanced to the chosen verified revision. The manual main
+workflow and tag-triggered verification remain available. No tag or release is
+created by a PR build. Repeated publication of an existing version is a no-op.
