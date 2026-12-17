@@ -1,0 +1,208 @@
+# Finite monotone analysis over generated RTN states. No stack erasure in execution.
+import "lib/syntax-grammar-network.mira";
+
+Rtn Facts := {nullable: Boolean, productive: Boolean, terminals: [Token Terminal]};
+Rtn Fact Row := {id: Number, facts: Rtn Facts};
+Rtn Look := {terminals: [Token Terminal], eof: Boolean};
+Rtn Follow Row := {context: Parenthesis Context, look: Rtn Look};
+Rtn Analysis := {facts: [Rtn Fact Row], follows: [Rtn Follow Row], reachable: [Number], cycles: [Number], conflicts: [Number], issue: Text};
+
+empty facts (Rtn Facts) = {nullable: false, productive: false, terminals: []};
+empty look (Rtn Look) = {terminals: [], eof: false};
+
+# Equality, not overlap, is the set identity for descriptors.
+same terminal: left (Token Terminal), as: right (Token Terminal) -> Boolean =
+  match: left {
+    tokenKind: {kind | match: right {
+      tokenKind: {other | kind == other}, tokenExact: {exact | false}
+    }},
+    tokenExact: {exact | match: right {
+      tokenKind: {kind | false}, tokenExact: {other | ((exact ~ kind) == (other ~ kind)) AND ((exact ~ value) == (other ~ value))}
+    }}
+  };
+
+terminal union: left ([Token Terminal]), with: right ([Token Terminal]) -> [Token Terminal] =
+  fold: right, with: {known ([Token Terminal]), item (Token Terminal) |
+    if (any: known, satisfies: {other (Token Terminal) | same terminal: item, as: other})
+    then known else (append: item, to: known)
+  }, from: left;
+
+merge facts: left (Rtn Facts), with: right (Rtn Facts) -> Rtn Facts =
+  {nullable: (left ~ nullable) OR (right ~ nullable),
+   productive: (left ~ productive) OR (right ~ productive),
+   terminals: (terminal union: (left ~ terminals), with: (right ~ terminals))};
+
+merge look: left (Rtn Look), with: right (Rtn Look) -> Rtn Look =
+  {terminals: (terminal union: (left ~ terminals), with: (right ~ terminals)), eof: (left ~ eof) OR (right ~ eof)};
+
+rtn facts at: position (Number), in: rows ([Rtn Fact Row]) -> Rtn Facts =
+  fold: rows, with: {found (Rtn Facts), item (Rtn Fact Row) |
+    if ((item ~ id) == position) then (item ~ facts) else found}, from: empty facts;
+
+rtn follow at: context (Parenthesis Context), in: rows ([Rtn Follow Row]) -> Rtn Look =
+  fold: rows, with: {found (Rtn Look), item (Rtn Follow Row) |
+    if (same grammar context: (item ~ context), as: context) then (item ~ look) else found}, from: empty look;
+
+# Each fact describes paths from this state to a Return in its own invocation.
+rtn move facts: move (Rtn Move), in: rows ([Rtn Fact Row]) -> Rtn Facts =
+  match: move {
+    rtnReturn: {| {nullable: true, productive: true, terminals: []}},
+    rtnEpsilon: {next | rtn facts at: next, in: rows},
+    rtnConsume: {edge |
+      suffix = rtn facts at: (edge ~ next), in: rows;
+      {nullable: false, productive: suffix ~ productive,
+       terminals: (if (suffix ~ productive) then [(edge ~ terminal) ~ descriptor] else [])}
+    },
+    rtnCall: {edge |
+      callee = rtn facts at: (rtn context entry: (edge ~ context)), in: rows;
+      suffix = rtn facts at: (edge ~ next), in: rows;
+      if ((callee ~ productive) AND (suffix ~ productive))
+      then {nullable: (callee ~ nullable) AND (suffix ~ nullable), productive: true,
+        terminals: (terminal union: (callee ~ terminals), with: (if (callee ~ nullable) then (suffix ~ terminals) else []))}
+      else empty facts
+    }
+  };
+
+rtn state facts: network (Rtn Network), node: node (Rtn Node), from: rows ([Rtn Fact Row]) -> Rtn Fact Row =
+  {id: node ~ id, facts: (fold: (rtn outgoing: network, from: (node ~ id)), with: {acc (Rtn Facts), edge (Rtn Edge) |
+    merge facts: acc, with: (rtn move facts: (edge ~ move), in: rows)}, from: empty facts)};
+
+rtn facts weight: rows ([Rtn Fact Row]) -> Number =
+  fold: rows, with: {total (Number), row (Rtn Fact Row) |
+    value = row ~ facts;
+    total + (length of: (value ~ terminals)) + (if (value ~ nullable) then 1 else 0) + (if (value ~ productive) then 1 else 0)
+  }, from: 0;
+
+Rtn Facts Pass := {rows: [Rtn Fact Row], stable: Boolean};
+
+rtn close facts: network (Rtn Network), pass: pass (Rtn Facts Pass), budget: budget (Number) -> Rtn Facts Pass =
+  if ((pass ~ stable) OR (budget <= 0)) then pass
+  else (() >> {|
+    rows = collect: (network ~ nodes), with: {node (Rtn Node) | rtn state facts: network, node: node, from: (pass ~ rows)};
+    next (Rtn Facts Pass) = {rows: rows, stable: (rtn facts weight: rows) == (rtn facts weight: (pass ~ rows))};
+    rtn close facts: network, pass: next, budget: (budget - 1)
+  });
+
+rtn owner: position (Number), in: network (Rtn Network) -> Parenthesis Context =
+  fold: (network ~ nodes), with: {owner (Parenthesis Context), node (Rtn Node) |
+    if ((node ~ id) == position) then (node ~ owner) else owner}, from: ExpressionContext;
+
+# FIRST of a suffix and the owner's FOLLOW if that suffix is nullable.
+rtn extend look: facts (Rtn Facts), with: follow (Rtn Look) -> Rtn Look =
+  merge look: {terminals: facts ~ terminals, eof: false}, with: (if (facts ~ nullable) then follow else empty look);
+
+rtn follow row: context (Parenthesis Context), network: network (Rtn Network), facts: facts ([Rtn Fact Row]), from: rows ([Rtn Follow Row]) -> Rtn Follow Row =
+  () >> {|
+    seed (Rtn Look) = {terminals: [], eof: (rtn context entry: context) == (network ~ entry)};
+    look = fold: (network ~ edges), with: {acc (Rtn Look), edge (Rtn Edge) |
+      match: (edge ~ move) {
+        rtnCall: {call |
+          if (same grammar context: (call ~ context), as: context)
+          then (merge look: acc, with: (rtn extend look: (rtn facts at: (call ~ next), in: facts),
+            with: (rtn follow at: (rtn owner: (edge ~ from), in: network), in: rows)))
+          else acc
+        },
+        rtnConsume: {consume | acc}, rtnEpsilon: {next | acc}, rtnReturn: {| acc}
+      }
+    }, from: seed;
+    {context: context, look: look}
+  };
+
+rtn follow weight: rows ([Rtn Follow Row]) -> Number =
+  fold: rows, with: {total (Number), row (Rtn Follow Row) |
+    total + (length of: ((row ~ look) ~ terminals)) + (if ((row ~ look) ~ eof) then 1 else 0)}, from: 0;
+
+Rtn Follow Pass := {rows: [Rtn Follow Row], stable: Boolean};
+
+rtn close follow: network (Rtn Network), facts: facts ([Rtn Fact Row]), pass: pass (Rtn Follow Pass), budget: budget (Number) -> Rtn Follow Pass =
+  if ((pass ~ stable) OR (budget <= 0)) then pass
+  else (() >> {|
+    rows = collect: (pass ~ rows), with: {row (Rtn Follow Row) |
+      rtn follow row: (row ~ context), network: network, facts: facts, from: (pass ~ rows)};
+    next (Rtn Follow Pass) = {rows: rows, stable: (rtn follow weight: rows) == (rtn follow weight: (pass ~ rows))};
+    rtn close follow: network, facts: facts, pass: next, budget: (budget - 1)
+  });
+
+# Graph closure follows the same finite-set invariant as Grammar Closure.
+# A Call enters its callee; its continuation is zero-width only if the
+# callee can return without consumption. Return is not a jump to all callers.
+rtn state member: position (Number), in: states ([Number]) -> Boolean =
+  any: states, satisfies: {item (Number) | item == position};
+
+rtn add state: position (Number), to: states ([Number]) -> [Number] =
+  if (rtn state member: position, in: states) then states else (append: position, to: states);
+
+rtn successors: move (Rtn Move), facts: facts ([Rtn Fact Row]), zero only: zero only (Boolean) -> [Number] =
+  match: move {
+    rtnReturn: {| []},
+    rtnEpsilon: {next | [next]},
+    rtnConsume: {edge | if (zero only) then [] else [edge ~ next]},
+    rtnCall: {edge |
+      entry = rtn context entry: (edge ~ context);
+      if ((NOT zero only) OR ((rtn facts at: entry, in: facts) ~ nullable))
+      then [entry, edge ~ next] else [entry]
+    }
+  };
+
+rtn reach pass: network (Rtn Network), facts: facts ([Rtn Fact Row]), seeds: seeds ([Number]), zero only: zero only (Boolean) -> [Number] =
+  fold: (network ~ edges), with: {seen ([Number]), edge (Rtn Edge) |
+    if (rtn state member: (edge ~ from), in: seen)
+    then (fold: (rtn successors: (edge ~ move), facts: facts, zero only: zero only),
+      with: {acc ([Number]), position (Number) | rtn add state: position, to: acc}, from: seen)
+    else seen}, from: seeds;
+
+rtn reach: network (Rtn Network), facts: facts ([Rtn Fact Row]), seeds: seeds ([Number]), zero only: zero only (Boolean) -> [Number] =
+  () >> {|
+    next = rtn reach pass: network, facts: facts, seeds: seeds, zero only: zero only;
+    if ((length of: next) == (length of: seeds)) then next
+    else (rtn reach: network, facts: facts, seeds: next, zero only: zero only)
+  };
+
+rtn cycle at: node (Rtn Node), network: network (Rtn Network), facts: facts ([Rtn Fact Row]) -> Boolean =
+  () >> {|
+    seeds = fold: (rtn outgoing: network, from: (node ~ id)), with: {seen ([Number]), edge (Rtn Edge) |
+      fold: (rtn successors: (edge ~ move), facts: facts, zero only: true),
+        with: {acc ([Number]), position (Number) | rtn add state: position, to: acc}, from: seen}, from: [];
+    rtn state member: (node ~ id), in: (rtn reach: network, facts: facts, seeds: seeds, zero only: true)
+  };
+
+rtn predict: edge (Rtn Edge), network: network (Rtn Network), facts: facts ([Rtn Fact Row]), follows: follows ([Rtn Follow Row]) -> Rtn Look =
+  rtn extend look: (rtn move facts: (edge ~ move), in: facts),
+    with: (rtn follow at: (rtn owner: (edge ~ from), in: network), in: follows);
+
+look overlaps: left (Rtn Look), with: right (Rtn Look) -> Boolean =
+  ((left ~ eof) AND (right ~ eof)) OR
+  (any: (left ~ terminals), satisfies: {a (Token Terminal) |
+    any: (right ~ terminals), satisfies: {b (Token Terminal) | terminal overlaps: a, with: b}});
+
+Rtn Conflict Scan := {seen: Rtn Look, conflict: Boolean};
+
+rtn conflict at: node (Rtn Node), network: network (Rtn Network), facts: facts ([Rtn Fact Row]), follows: follows ([Rtn Follow Row]) -> Boolean =
+  (fold: (rtn outgoing: network, from: (node ~ id)), with: {acc (Rtn Conflict Scan), edge (Rtn Edge) |
+    look = rtn predict: edge, network: network, facts: facts, follows: follows;
+    {seen: (merge look: (acc ~ seen), with: look), conflict: (acc ~ conflict) OR (look overlaps: (acc ~ seen), with: look)}
+  }, from: {seen: empty look, conflict: false}) ~ conflict;
+
+rtn analyze: grammar (Parenthesis Grammar), network: network (Rtn Network) -> Rtn Analysis =
+  if ((network ~ issue) != "")
+  then {facts: [], follows: [], reachable: [], cycles: [], conflicts: [], issue: network ~ issue}
+  else (() >> {|
+    initial facts (Rtn Facts Pass) = {rows: [], stable: false};
+    fact pass = rtn close facts: network, pass: initial facts, budget: 256;
+    facts = fact pass ~ rows;
+    initial follow (Rtn Follow Pass) = {rows: (collect: (grammar ~ productions), with: {production (Parenthesis Production) |
+      {context: production ~ identity, look: empty look}}), stable: false};
+    follow pass = rtn close follow: network, facts: facts, pass: initial follow, budget: 256;
+    follows = follow pass ~ rows;
+    reachable states = rtn reach: network, facts: facts, seeds: [network ~ entry], zero only: false;
+    reached = select: (network ~ nodes), with: {node (Rtn Node) | rtn state member: (node ~ id), in: reachable states};
+    cycles = collect: (select: reached, with: {node (Rtn Node) | rtn cycle at: node, network: network, facts: facts}),
+      with: {node (Rtn Node) | node ~ id};
+    conflicts = collect: (select: reached, with: {node (Rtn Node) | rtn conflict at: node, network: network, facts: facts, follows: follows}),
+      with: {node (Rtn Node) | node ~ id};
+    issue = if (NOT ((fact pass ~ stable) AND (follow pass ~ stable))) then "analysis limit"
+      else (if ((length of: cycles) > 0) then "zero consumption cycle"
+      else (if (NOT ((rtn facts at: (network ~ entry), in: facts) ~ productive)) then "unproductive entry"
+      else (if ((length of: conflicts) > 0) then "prediction conflict" else "")));
+    {facts: facts, follows: follows, reachable: reachable states, cycles: cycles, conflicts: conflicts, issue: issue}
+  });
