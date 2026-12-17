@@ -1,5 +1,5 @@
 {
-  "version": "0.108",
+  "version": "0.109",
   "features": [
     {
       "id": "values",
@@ -2454,6 +2454,12 @@
       "title": "Unificazione dei domini degli stili GUI",
       "since": "0.108",
       "doc": "docs/type-representation.md#unified-style-domains-0108"
+    },
+    {
+      "id": "generic-native-externs",
+      "title": "Extern nativi generici e tipizzati",
+      "since": "0.109",
+      "doc": "docs/externs.md#mira-0109-extern-generici"
     }
   ]
 }

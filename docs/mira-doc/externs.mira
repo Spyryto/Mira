@@ -8,12 +8,17 @@ document ([Doc Block]) = [
     Code: "sum below: n (Integer) -> Number = extern {\n  JS body: \"\"\"\n    let total = 0;\n    for (let i = 0; i < n; i++) total += i;\n    return total;\n  \"\"\",\n  PHP body: \"\"\"\n    $total = 0;\n    for ($i = 0; $i < $n; $i++) $total += $i;\n    return $total;\n  \"\"\"\n};",
     Paragraph: "Expression emette un return; body emette le istruzioni native. La prima versione usa testo raw delimitato da tre doppi apici (o testo JSON escapato), non il parsing di JS o PHP. Le due implementazioni condividono la stessa firma. Il target mancante è un errore per una definizione emessa."
   ]},
+  Section: {id: "generic-externs", heading: "Mira 0.109 — extern generici", blocks: [
+    Paragraph: "La candidata 0.109 riusa le firme parametriche ordinarie. Nessuna nuova sintassi: il type checker verifica le istanziazioni e le firme dei provider; un corpo per target, senza dispatch dinamico.",
+    Code: "native identity (T): x (T) -> T = extern {\n  JS expression: \"x\",\n  PHP expression: \"$x\"\n};\nnative concat (T): left ([T]), with: right ([T]) -> [T] = extern {\n  JS expression: \"left.concat(right)\",\n  PHP expression: \"array_merge($left,$right)\"\n};\nnumbers = native concat: [1,2], with: [3];\ntexts = native concat: [\"a\"], with: [\"b\"];",
+    Paragraph: "Le annotazioni devono essere complete. Il codice nativo resta un confine fidato: checked e allowExterns sono obbligatori; non sono garantite purezza, equivalenza JS/PHP o correttezza semantica dei corpi. Test differenziali e negativi su entrambi i target; CI della release da verificare."
+  ]},
   Section: {id: "emission", heading: "Emissione e costi", blocks: [
     FlowBlock: {caption: "Il percorso statico", steps: [
       {label: "Mira", detail: "Risoluzione del selettore e controllo degli argomenti."},
       {label: "Extern", detail: "Selezione del corpo JS o PHP a compile time."},
       {label: "Target", detail: "Funzione nativa emessa una volta, senza dispatch nella tabella host."}
-    ], note: "L'inlining dell'espressione non è ancora implementato. Non è una promessa di costo zero.", source: "docs/externs.md."}
+    ], note: "L'inlining arbitrario delle espressioni non è implementato; alcuni builtin PHP hanno percorsi specializzati documentati sotto. Non è una promessa di costo zero.", source: "docs/externs.md."}
   ]},
   Section: {id: "trust", heading: "Confine di fiducia", blocks: [
     Paragraph: "Il corpo nativo è opaco per il compilatore: non viene eseguito durante l'analisi e il tipo dichiarato del risultato è una promessa, non una prova. Il chiamante deve abilitare allowExterns nel manifest host e compilare checked. Non abilitare su sorgenti non fidati.",
