@@ -51,10 +51,17 @@ try{
  await context.setOffline(true);
  offlinePhase=true;
  await page.goto(origin+'docs/mira-doc/examples.html');
- const example=page.locator('[data-doc-example="console"]');
+ const consoleExample=()=>page.locator('[data-doc-example="console"]').filter({hasText:'Trasformare una collezione'});
+ const normalizationExample=()=>page.locator('[data-doc-example="console"]').filter({hasText:'N0 — Grammatica A: raggruppamento (compilatore reale)'});
+ const example=consoleExample();
+ assert.equal(await example.count(),1);
+ assert.equal(await normalizationExample().count(),1);
  await example.getByRole('textbox').fill('result = 21 * 2;');
  await example.getByRole('button',{name:'Esegui'}).click();
  await example.locator('[data-example-output]').filter({hasText:'42'}).waitFor();
+ const normalization=normalizationExample();
+ await normalization.getByRole('button',{name:'Esegui'}).click();
+ await normalization.locator('[data-example-output]').filter({hasText:/\b360\b/}).waitFor();
  await page.goto(origin+'docs/');
  await page.getByRole('link',{name:'Mira Doc — sistema documentale a componenti'}).click();
  await page.locator('h1').filter({hasText:'Mira Doc'}).waitFor();
@@ -108,7 +115,7 @@ try{
  await page.evaluate(async()=>{const reg=await navigator.serviceWorker.getRegistration();await reg.update();});
  const update=page.getByRole('button',{name:'Aggiorna documento'});
  await update.waitFor({timeout:60000});
- const draft=page.locator('[data-doc-example="console"] textarea');
+ const draft=consoleExample().getByRole('textbox');
  await draft.fill('result = 123;');
  page.once('dialog',d=>d.dismiss());
  await update.click();
@@ -116,7 +123,8 @@ try{
  page.once('dialog',d=>d.accept());
  await update.click();
  await page.waitForFunction(version=>document.querySelector('meta[name="mira-doc-build"]')?.content===version,replacementEdition,{timeout:60000});
- await page.locator('[data-doc-example="console"] textarea').waitFor();
+ await consoleExample().getByRole('textbox').waitFor();
+ await normalizationExample().getByRole('textbox').waitFor();
  await context.close();
  console.log('Offline document cache and uncached-before-disconnect island activation verified');
 }finally{
