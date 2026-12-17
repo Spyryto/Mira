@@ -19,6 +19,7 @@ class Bridge {
             scopeAt: scopeAt,
             specialize: specialize,
             tokens: tokens,
+            lexRecords: lexRecords,
             semanticTokens: semanticTokens,
             ast: ast,
             usages: usages,
@@ -148,6 +149,26 @@ class Bridge {
 
     public static function styleContractSource():Null<String> {
         return haxe.Resource.getString("lib/gui-style-contract.mira");
+    }
+
+    // Temporary bootstrap ABI: project the real Haxe tokens into the structural
+    // record contract declared in lib/compiler/Compiler/Lexical Data.mira.
+    // No JSON round trip and no second lexer. Unexpected failures propagate.
+    public static function lexRecords(source:String):Dynamic {
+        try {
+            final tokens = new mira.lex.Lexer(source).tokenize();
+            return {tokens: [for (token in tokens) {
+                kind: Std.string(token.kind), value: token.value,
+                line: token.line, column: token.column,
+                endLine: token.endLine, endColumn: token.endColumn
+            }], errors: []};
+        } catch (error:MiraError) {
+            final d = error.diagnostic;
+            return {tokens: [], errors: [{
+                code: d.code, message: d.message, line: d.line,
+                column: d.column, endLine: d.endLine, endColumn: d.endColumn
+            }]};
+        }
     }
 
     public static function tokens(source:String):Dynamic {
