@@ -8,4 +8,8 @@ inspect b form: input (B Test Input) -> B Form Result =
 b network (Rtn Network) = rtn build: b parenthesis grammar;
 b analysis (Rtn Analysis) = rtn analyze: b parenthesis grammar, network: b network;
 
-result = {network: b network, analysis: b analysis, run: (inspect b form: _)};
+B Located Test Input := {tokens: [B Located Token], start: Integer, postfix: Boolean};
+inspect located b form: input (B Located Test Input) -> B Located Result =
+  read located b form: (input ~ tokens), from: (input ~ start), postfix: (input ~ postfix);
+
+result = {network: b network, analysis: b analysis, run: (inspect b form: _), locatedRun: (inspect located b form: _)};
