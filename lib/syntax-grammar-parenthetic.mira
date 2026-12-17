@@ -204,3 +204,44 @@ read b parenthetic form: tokens ([Grammar Token View]), from: start (Integer), p
         expected: empty look, issue: ""}
     })
   });
+
+# Same structural token ABI as Compiler / Lexical Data. The flat bootstrap
+# library uses an alias rather than importing a named compiler module.
+B Located Token := {kind: Text, value: Text, line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+B Source Span := {line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+B Located Shape := {shape: B Delimited Shape, origin: B Source Span};
+B Located Result := {form: B Form Result, hasOrigin: Boolean, origin: B Source Span, shapes: [B Located Shape], actual: B Located Token};
+B Located Lookup := {position: Number, token: B Located Token};
+
+b no coordinate (Integer) = 0;
+b no token (B Located Token) = {kind: "", value: "", line: b no coordinate, column: b no coordinate, endLine: b no coordinate, endColumn: b no coordinate};
+
+b located token at: position (Number), in: tokens ([B Located Token]) -> B Located Token =
+  (fold: tokens, with: {acc (B Located Lookup), token (B Located Token) |
+    {position: (acc ~ position) + 1, token: (if ((acc ~ position) == position) then token else (acc ~ token))}
+  }, from: {position: 0, token: b no token}) ~ token;
+
+b span: first token (B Located Token), through: last token (B Located Token) -> B Source Span =
+  {line: first token ~ line, column: first token ~ column, endLine: last token ~ endLine, endColumn: last token ~ endColumn};
+
+b span for range: range (B Range), in: tokens ([B Located Token]) -> B Source Span =
+  b span: (b located token at: (range ~ start), in: tokens), through: (b located token at: ((range ~ end) - 1), in: tokens);
+
+read located b form: tokens ([B Located Token]), from: start (Integer), postfix: postfix (Boolean) -> B Located Result =
+  () >> {|
+    end token = b located token at: ((length of: tokens) - 1), in: tokens;
+    eof count = length of: (select: tokens, with: {token (B Located Token) | (token ~ kind) == "End"});
+    valid = ((end token ~ kind) == "End") AND (eof count == 1);
+    view ([Grammar Token View]) = collect: (select: tokens, with: {token (B Located Token) | (token ~ kind) != "End"}),
+      with: {token (B Located Token) | {kind: token ~ kind, value: token ~ value}};
+    form = if (valid) then (read b parenthetic form: view, from: start, postfix: postfix)
+      else (b failed form: start, message: "invalid located token stream", expected: empty look);
+    good = (form ~ issue) == "";
+    error position = if ((form ~ issue) == "nullary requires postfix context") then start else (form ~ next);
+    actual = b located token at: (if (good) then (form ~ next) else error position), in: tokens;
+    origin = if (good) then (b span for range: {start: start, end: form ~ next}, in: tokens)
+      else (b span: actual, through: actual);
+    {form: form, hasOrigin: (valid AND ((actual ~ kind) != "")), origin: origin, actual: actual,
+     shapes: (collect: (form ~ shapes), with: {shape (B Delimited Shape) |
+       {shape: shape, origin: (b span for range: {start: shape ~ start, end: shape ~ end}, in: tokens)}})}
+  };
