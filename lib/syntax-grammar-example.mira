@@ -1,0 +1,96 @@
+# First consumer: a bounded grammar description, not a parser.
+import "lib/syntax-grammar.mira";
+
+Parenthesis Context :: Expression Context | Atom Context | Parenthesized Context;
+Parenthesis Pattern := Grammar Pattern (Syntax Terminal, Parenthesis Context);
+Parenthesis Production := Grammar Production (Syntax Terminal, Parenthesis Context);
+Parenthesis Grammar := Syntax Grammar (Syntax Terminal, Parenthesis Context);
+
+context name: context (Parenthesis Context) -> Text =
+  match: context {
+    expressionContext: {| "Expression"},
+    atomContext: {| "Atom"},
+    parenthesizedContext: {| "Parenthesized"}
+  };
+
+same grammar context: first context (Parenthesis Context), as: second context (Parenthesis Context) -> Boolean =
+  (context name: first context) == (context name: second context);
+
+capture token: token kind (Text), as: capture name (Text) -> Parenthesis Pattern =
+  Pattern Terminal: {descriptor: (Token Kind: token kind), capture: capture name};
+
+syntax symbol: spelling (Text) -> Parenthesis Pattern =
+  Pattern Terminal: {descriptor: (Token Exact: {kind: "Symbol", value: spelling}), capture: ""};
+
+word pattern (Parenthesis Pattern) = capture token: "Word", as: "name word";
+one word or more (Parenthesis Pattern) = Pattern Repeat: {pattern: word pattern, min: 1, max: 0, unbounded: true};
+
+expression production (Parenthesis Production) = {identity: Expression Context, pattern: (Pattern Choice: [
+  (Pattern Reference: Atom Context), (Pattern Reference: Parenthesized Context)
+])};
+
+atom production (Parenthesis Production) = {identity: Atom Context, pattern: (Pattern Choice: [
+  (capture token: "Number", as: "numeric value"),
+  (capture token: "Text", as: "text value"),
+  one word or more
+])};
+
+parenthesized production (Parenthesis Production) = {identity: Parenthesized Context, pattern: (Pattern Sequence: [
+  (syntax symbol: "("), (Pattern Reference: Expression Context), (syntax symbol: ")")
+])};
+
+parenthesis grammar (Parenthesis Grammar) = {entry: Expression Context, productions: [
+  expression production, atom production, parenthesized production
+]};
+
+context productions: grammar (Parenthesis Grammar), for: context (Parenthesis Context) -> [Parenthesis Production] =
+  select: (grammar ~ productions), with: {production | same grammar context: (production ~ identity), as: context};
+
+# Audit declarations and symbolic references without unfolding them.
+pattern issues: root (Parenthesis Pattern), in: grammar (Parenthesis Grammar) -> [Text] =
+  fold grammar pattern: root, with: {step ({state: [Text], node: Parenthesis Pattern}) |
+    issues = step ~ state;
+    match: (step ~ node) {
+      patternTerminal: {terminal | if (terminal valid: (terminal ~ descriptor)) then issues else (append: "invalid terminal", to: issues)},
+      patternSequence: {items | issues},
+      patternChoice: {items | issues},
+      patternRepeat: {spec |
+        if (((spec ~ min) >= 0) AND ((spec ~ max) >= 0) AND
+          (if (spec ~ unbounded) then ((spec ~ max) == 0) else ((spec ~ max) >= (spec ~ min))))
+        then issues else (append: "invalid repetition", to: issues)},
+      patternReference: {context | if ((length of: (context productions: grammar, for: context)) == 0)
+        then (append: "missing reference", to: issues) else issues}
+    }
+  }, from: [];
+
+grammar issues: grammar (Parenthesis Grammar) -> [Text] =
+  fold: (grammar ~ productions), with: {issues ([Text]), production (Parenthesis Production) |
+    local issues = pattern issues: (production ~ pattern), in: grammar;
+    checked issues = if ((length of: (context productions: grammar, for: (production ~ identity))) > 1)
+      then (append: "duplicate production", to: issues) else issues;
+    fold: local issues, with: {acc ([Text]), issue | append: issue, to: acc}, from: checked issues
+  }, from: (if ((length of: (context productions: grammar, for: (grammar ~ entry))) == 0) then ["missing entry"] else []);
+
+# Shared projection of the actual algebra for the Explorer and tests.
+terminal label: descriptor (Token Terminal) -> Text =
+  match: descriptor {
+    tokenKind: {kind | kind},
+    tokenExact: {exact | exact ~ value}
+  };
+
+pattern labels: root (Parenthesis Pattern) -> [Text] =
+  fold grammar pattern: root, with: {step ({state: [Text], node: Parenthesis Pattern}) |
+    prior = step ~ state;
+    match: (step ~ node) {
+      patternTerminal: {terminal | fold: ["Terminal", (terminal label: (terminal ~ descriptor)), (terminal ~ capture)],
+        with: {items ([Text]), label | append: label, to: items}, from: prior},
+      patternSequence: {items | append: "Sequence", to: prior},
+      patternChoice: {items | append: "Choice", to: prior},
+      patternRepeat: {spec | append: "Repeat", to: prior},
+      patternReference: {context | fold: ["Reference", (context name: context)],
+        with: {items ([Text]), label | append: label, to: items}, from: prior}
+    }
+  }, from: [];
+
+production labels: production (Parenthesis Production) -> [Text] =
+  pattern labels: (production ~ pattern);
