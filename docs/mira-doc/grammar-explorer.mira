@@ -1,0 +1,31 @@
+# Real view of the shared N0.G1 grammar; no simulated parser.
+import "lib/doc.mira";
+import "lib/syntax-grammar-example.mira";
+
+Grammar Explorer Config := {context: Text};
+
+grammar explorer choices ([Text]) =
+  collect: (parenthesis grammar ~ productions), with: {production (Parenthesis Production) | context name: (production ~ identity)};
+
+grammar explorer accepts: choice (Text) -> Boolean =
+  any: grammar explorer choices, satisfies: {item | item == choice};
+
+explorer configured view: choice (Text) -> View (Text) =
+  doc panel: [
+    title: "Grammar Explorer — N0.G1",
+    choose: "Produzione", value: choice, options: grammar explorer choices, update: {old, entered | entered},
+    text: "Visita preorder del valore grammaticale; i riferimenti non vengono espansi.",
+    text: (length of: (grammar issues: parenthesis grammar)),
+    text: "Errori strutturali",
+    (column: (collect: (select: (parenthesis grammar ~ productions), with: {production (Parenthesis Production) |
+      (context name: (production ~ identity)) == choice}), with: {production (Parenthesis Production) |
+        column: (collect: (production labels: production), with: {label (Text) | text: label})
+      }))
+  ];
+
+result (Doc Stateful Component (Grammar Explorer Config, Text)) = {
+  accepts: {config | grammar explorer accepts: (config ~ context)},
+  initial: {config | config ~ context},
+  acceptsState: {config, choice | grammar explorer accepts: choice},
+  view: {config, choice | explorer configured view: choice}
+};
