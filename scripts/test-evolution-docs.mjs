@@ -316,6 +316,7 @@ await grammarIsland.getByText('Scope candidati dei placeholder',{exact:true}).wa
 await grammarIsland.locator('select').selectOption('B — parser generato');
 await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^argument group$/}).first().waitFor();
 await grammarIsland.getByText('Decisioni realmente generate da AST',{exact:true}).waitFor();
+await grammarIsland.getByText('Transizioni e continuazioni generate; nessuna ricostruzione RTN durante questa lettura.',{exact:true}).waitFor();
 await grammarIsland.locator('p.mira-ui-text').filter({hasText:/generated dispatcher: dispatch request/}).waitFor();
 // No IntersectionObserver: progressive enhancement still works.
 const oldBrowser=await browser.newContext({serviceWorkers:'block',viewport:{width:375,height:812}});
