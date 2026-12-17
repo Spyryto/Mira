@@ -33,10 +33,13 @@ group contents pattern (Parenthesis Pattern) = PatternChoice: [
 
 # Root form may recognize empty parens; the public reader enforces postfix
 # context. Nested ordinary parentheses require group contents.
-b form production (Parenthesis Production) = {identity: FormContext, pattern: (PatternSequence: [
-  (symbol capture: "(", as: "form open"),
-  (PatternChoice: [group contents pattern, (PatternSequence: [])]),
-  (symbol capture: ")", as: "form close")
+b form production (Parenthesis Production) = {identity: FormContext, pattern: (PatternChoice: [
+  (PatternSequence: [
+    (symbol capture: "(", as: "form open"),
+    (PatternChoice: [group contents pattern, (PatternSequence: [])]),
+    (symbol capture: ")", as: "form close")
+  ]),
+  (symbol capture: "!", as: "form close")
 ])};
 b parenthesized production (Parenthesis Production) = {identity: ParenthesizedContext, pattern: (PatternSequence: [
   (symbol capture: "(", as: "parenthesis open"), group contents pattern,
@@ -149,15 +152,27 @@ b project capture: projection (B Projection), capture: capture (Rtn Capture), of
       frame (B Frame) = {kind: (b frame kind: role), start: position, memberStart: position + 1, members: [], commas: 0};
       update: projection, with: {stack: (BFrame: {frame: frame, rest: projection ~ stack})}
     })
+    else (if ((role == "form close") AND (((capture ~ token) ~ value) == "!"))
+      then (update: projection, with: {shapes: (append: {kind: "nullary", start: position, end: position + 1, members: [], commas: 0}, to: (projection ~ shapes))})
     else (if (b closing role: role) then (b project close: projection, at: position)
     else (if (b comma role: role) then (b project comma: projection, at: position)
     else (if ((role == "name word") AND (((capture ~ token) ~ value) == "_"))
       then (update: projection, with: {placeholders: (append: position, to: (projection ~ placeholders))})
-      else projection)))
+      else projection))))
   };
 
 B Token Slice := {position: Number, tokens: [Grammar Token View]};
-B Form Result := {kind: Text, next: Number, shapes: [B Delimited Shape], placeholders: [Number], captures: [Rtn Capture], expected: Rtn Look, issue: Text};
+# Scope candidates are structural only: no binding ID or section lowering.
+# Shapes are emitted innermost-first. A comma group is not a scope.
+B Placeholder Scope := {position: Number, scopeStart: Number, scopeEnd: Number};
+B Form Result := {kind: Text, next: Number, shapes: [B Delimited Shape], placeholders: [Number], scopes: [B Placeholder Scope], captures: [Rtn Capture], expected: Rtn Look, issue: Text};
+
+b placeholder scope: position (Number), in: shapes ([B Delimited Shape]) -> B Placeholder Scope =
+  fold: shapes, with: {scope (B Placeholder Scope), shape (B Delimited Shape) |
+    if (((scope ~ scopeStart) < 0) AND ((shape ~ kind) == "grouping") AND ((shape ~ start) < position) AND ((shape ~ end) > position))
+    then {position: position, scopeStart: shape ~ start, scopeEnd: shape ~ end}
+    else scope
+  }, from: {position: position, scopeStart: 0 - 1, scopeEnd: 0 - 1};
 
 b token slice: tokens ([Grammar Token View]), from: start (Integer) -> [Grammar Token View] =
   (fold: tokens, with: {acc (B Token Slice), token (Grammar Token View) |
@@ -165,7 +180,7 @@ b token slice: tokens ([Grammar Token View]), from: start (Integer) -> [Grammar 
   }, from: {position: 0, tokens: []}) ~ tokens;
 
 b failed form: start (Number), message: message (Text), expected: expected (Rtn Look) -> B Form Result =
-  {kind: "", next: start, shapes: [], placeholders: [], captures: [], expected: expected, issue: message};
+  {kind: "", next: start, shapes: [], placeholders: [], scopes: [], captures: [], expected: expected, issue: message};
 
 read b parenthetic form: tokens ([Grammar Token View]), from: start (Integer), postfix: postfix (Boolean) -> B Form Result =
   if ((start < 0) OR (start >= (length of: tokens)))
@@ -184,6 +199,7 @@ read b parenthetic form: tokens ([Grammar Token View]), from: start (Integer), p
       issue = if ((root kind == "nullary") AND (NOT postfix)) then "nullary requires postfix context" else (projection ~ issue);
       if (issue != "") then (b failed form: next, message: issue, expected: empty look)
       else {kind: root kind, next: next, shapes: projection ~ shapes, placeholders: projection ~ placeholders,
+        scopes: (collect: (projection ~ placeholders), with: {position (Number) | b placeholder scope: position, in: (projection ~ shapes)}),
         captures: (collect: (scan ~ captures), with: {item (Rtn Capture) | update: item, with: {position: (item ~ position) + start}}),
         expected: empty look, issue: ""}
     })
