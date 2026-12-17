@@ -311,6 +311,23 @@ class TypeChecker {
         };
     }
 
+    // Narrow, directional compatibility for immutable shapes. Do not reveal
+    // nominal identities or relax unification of row tails and type arguments.
+    function acceptNumericShape(expected:Type,actual:Type):Void {
+        final wanted = prune(expected);
+        final given = prune(actual);
+        switch [wanted,given] {
+            case [NumberType,IntegerType]:
+            case [ListType(x),ListType(y)]: acceptNumericShape(x,y);
+            case [RecordType(_,_),RecordType(_,_)]: unifyRecords(wanted,given,true);
+            case [FunctionType(xs,x),FunctionType(ys,y)]:
+                if (xs.length != ys.length) fail("function arity mismatch");
+                for (i in 0...xs.length) acceptNumericShape(ys[i],xs[i]);
+                acceptNumericShape(x,y);
+            default: unify(wanted,given);
+        }
+    }
+
     function accept(expected:Type,actual:Type):Void {
         final wanted = visibility.reveal(prune(expected),moduleOwner);
         final given = visibility.reveal(prune(actual),moduleOwner);
@@ -336,7 +353,8 @@ class TypeChecker {
             case [_,GrammarRefinedType(_,_)]: accept(wanted,TextType);
             case [_,NamedType(_,base)] | [_,ParametricNamedType(_,base,_)] | [_,RefinedType(base,_)] | [_,TextRefinedType(base,_)]: accept(wanted,base);
             case [ListType(x),ListType(y)]: accept(x,y);
-            // Records with named fields are invariant in this first increment.
+            case [RecordType(_,_),RecordType(_,_)]: unifyRecords(wanted,given,true);
+            case [FunctionType(_,_),FunctionType(_,_)]: acceptNumericShape(wanted,given);
             default: unify(wanted,given);
         }
     }
@@ -361,7 +379,7 @@ class TypeChecker {
 
     // Directional assignment to a closed schema. A possibly absent field
     // is never evidence of a required field. Unknown rows cannot prove that
-    // no extra keys are present. Keep field types invariant as in records.
+    // no extra keys are present. Only directional numeric shape compatibility is added.
     function acceptOptionalRecord(required:Map<String,Type>,optional:Map<String,Type>,actual:Type):Void {
         final shape = representation(actual);
         final present:Map<String,Type> = switch (shape) {
@@ -385,7 +403,7 @@ class TypeChecker {
         for (key in keys) {
             final expected = required.exists(key) ? required.get(key) : optional.get(key);
             if (expected == null) fail("unknown record field " + key);
-            unify(expected,present.exists(key) ? present.get(key) : maybe.get(key));
+            acceptNumericShape(expected,present.exists(key) ? present.get(key) : maybe.get(key));
         }
     }
 
@@ -612,14 +630,16 @@ class TypeChecker {
         return {fields:fields,tail:null};
     }
 
-    function unifyRecords(a:Type,b:Type):Void {
+    function unifyRecords(a:Type,b:Type,?directional:Bool = false):Void {
         final x = row(a);
         final y = row(b);
         final onlyX = new Map<String,Type>();
         final onlyY = new Map<String,Type>();
         for (key => value in x.fields) {
-            if (y.fields.exists(key)) unify(value,y.fields.get(key));
-            else onlyX.set(key,value);
+            if (y.fields.exists(key)) {
+                if (directional) acceptNumericShape(value,y.fields.get(key));
+                else unify(value,y.fields.get(key));
+            } else onlyX.set(key,value);
         }
         for (key => value in y.fields) if (!x.fields.exists(key)) onlyY.set(key,value);
         final missingX = [for (key in onlyX.keys()) key];
@@ -859,10 +879,34 @@ class TypeChecker {
         }
     }
 
+    // Resolve only direct, still-free shared numeric parameters before
+    // ordinary argument checking. Never rewrite a solved or rigid variable.
+    function constrainNumericArguments(parameters:Array<Type>,args:Array<Type>):Void {
+        final groups = new Map<Int,Array<Type>>();
+        for (i in 0...parameters.length) switch (prune(parameters[i])) {
+            case Variable(id) if (!rigid.exists(id)):
+                if (!groups.exists(id)) groups.set(id,[]);
+                groups.get(id).push(prune(args[i]));
+            default:
+        }
+        for (id => types in groups) {
+            var integer = false;
+            var number = false;
+            var other = false;
+            for (type in types) switch (type) {
+                case IntegerType: integer = true;
+                case NumberType: number = true;
+                default: other = true;
+            }
+            if (integer && number && !other) bind(id,NumberType);
+        }
+    }
+
     function call(type:Type,args:Array<Type>):Type {
         switch (prune(type)) {
             case FunctionType(parameters,result):
                 if (parameters.length != args.length) fail("function arity mismatch");
+                constrainNumericArguments(parameters,args);
                 for (i in 0...args.length) accept(parameters[i],args[i]);
                 return result;
             default:
@@ -934,23 +978,41 @@ class TypeChecker {
             case "length of:":
                 unify(ListType(item),collectionInput(args[0])); return IntegerType;
             case "any:satisfies:" | "all:satisfy:":
-                unify(ListType(item),collectionInput(args[0])); unify(FunctionType([item],BooleanType),args[1]); return BooleanType;
+                unify(ListType(item),collectionInput(args[0])); acceptNumericShape(FunctionType([item],BooleanType),args[1]); return BooleanType;
             case "index:by:":
                 final key = fresh();
                 unify(ListType(item),collectionInput(args[0]));
-                unify(FunctionType([item],key),args[1]);
+                acceptNumericShape(FunctionType([item],key),args[1]);
                 // Resolve the projection's result before checking its Text base.
                 // Keep a concrete nominal key rather than erasing it to Text.
                 accept(TextType,key);
                 return FunctionType([key],ListType(item));
             case "append:to:":
-                unify(item,args[0]); unify(ListType(item),collectionInput(args[1])); return ListType(item);
+                unify(ListType(item),collectionInput(args[1]));
+                final element = switch [prune(item),prune(args[0])] {
+                    case [IntegerType,NumberType] | [NumberType,IntegerType]: NumberType;
+                    default: unify(item,args[0]); item;
+                };
+                return ListType(element);
             case "map:with:" | "collect:with:":
-                unify(ListType(item),collectionInput(args[0])); unify(FunctionType([item],result),args[1]); return ListType(result);
+                unify(ListType(item),collectionInput(args[0])); acceptNumericShape(FunctionType([item],result),args[1]); return ListType(result);
             case "filter:with:" | "select:with:" | "select:if:" | "remove:if:":
-                unify(ListType(item),collectionInput(args[0])); unify(FunctionType([item],BooleanType),args[1]); return ListType(item);
+                unify(ListType(item),collectionInput(args[0])); acceptNumericShape(FunctionType([item],BooleanType),args[1]); return ListType(item);
             case "fold:with:from:":
-                unify(ListType(item),collectionInput(args[0])); unify(result,args[2]); unify(FunctionType([result,item],result),args[1]); return result;
+                unify(ListType(item),collectionInput(args[0]));
+                // The seed and every returned accumulator must be accepted by
+                // the callback's first parameter. A wider return alone is unsafe.
+                switch (prune(args[1])) {
+                    case FunctionType(parameters,returned) if (parameters.length == 2):
+                        acceptNumericShape(parameters[0],args[2]);
+                        acceptNumericShape(parameters[1],item);
+                        acceptNumericShape(parameters[0],returned);
+                        return parameters[0];
+                    default:
+                        unify(result,args[2]);
+                        unify(FunctionType([result,item],result),args[1]);
+                        return result;
+                }
             case "update:with:":
                 return updateRecord(args[0],args[1]);
             default: return call(declaration(selector),args);
@@ -977,7 +1039,7 @@ class TypeChecker {
                 for (key in keys) {
                     final expected = required.exists(key) ? required.get(key) : optional.get(key);
                     if (expected == null) return fail("unknown record field " + key);
-                    unify(expected,changes.fields.get(key));
+                    acceptNumericShape(expected,changes.fields.get(key));
                 }
                 return base;
             default:
@@ -1489,8 +1551,8 @@ class TypeChecker {
             case Validate(value,required,success,failure):
                 checkValidationInput(infer(value,scope),required);
                 final accepted = validationResult(success,required,scope);
-                unifyAt(accepted,validationResult(failure,TextType,scope),failure);
-                accepted;
+                final rejected = validationResult(failure,TextType,scope);
+                joinResults([accepted,rejected],[success,failure],accepted);
             case Conditional(condition,yes,no):
                 unifyAt(BooleanType,infer(condition,scope),condition);
                 final a = infer(yes,branchScope(condition,true,scope));

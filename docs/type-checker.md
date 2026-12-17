@@ -1721,3 +1721,27 @@ generiche, fold, append, API host e Studio richiedono audit e migrazione.
 Non allentare unificazione o nominalità per ottenere una CI verde.
 Test N3 candidati JS/PHP; benchmark comparativo e pubblicazione non
 verificati. N2 resta separato; nessun merge.
+
+## N3a — compatibilità numerica contestuale (candidato)
+
+Il primo N3 c0c33e6 ha 310/385 test riusciti, 75 falliti. Il test
+dedicato passa su JS/PHP; Studio e full-stack falliscono sul record
+iniziale di examples/soil-http/App.mira (campi Number, letterali Integer).
+N2 rimane verde e separato. Dettagli e misure nella PR 391.
+
+Il candidato N3a distingue compatibilità direzionale di forme immutabili
+da unificazione. Riusa unifyRecords con controllo direzionale dei campi
+comuni e conserva il controllo esatto delle righe e delle identità.
+Nessuna conversione Number -> Integer, nessun rebranding nominale,
+nessuna varianza di parametri nominali. Per le funzioni il controllo
+dei parametri è in direzione inversa e quello del risultato in direzione
+diretta, limitatamente alla compatibilità numerica strutturale.
+Append usa il dominio numerico comune; fold verifica seme e risultato
+rispetto al parametro accumulatore, evitando un accumulatore troppo
+stretto. Collect, select e index controllano i callback direzionalmente.
+I parametri generici direttamente condivisi, non rigidi e ancora liberi,
+possono risolversi a Number per argomenti numerici concreti misti.
+Nessun allargamento di una variabile già risolta. Validate usa il join
+già presente per i risultati alternativi. Test candidati JS/PHP e negativi.
+Restano da verificare regressioni, golden, ABI host e contratti generici
+annidati; nessun merge prima di CI verde e review.

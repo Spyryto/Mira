@@ -3533,3 +3533,55 @@ test('numeric inference N3: lexical intention, portable proofs and immutable ali
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('N3 contextual numeric compatibility preserves direction and immutable shape identities',()=>{
+  const source=[
+    'Point := {x: Number, y: Number};',
+    'origin (Point) = {x: 0, y: 0};',
+    'read: p (Point) -> Number = p ~ x;',
+    'raw = {x: 2, y: 3};',
+    'read raw = read: raw;',
+    'mapped = collect: [1,2], with: {x (Number) | x + 1};',
+    'total = fold: [1,2], with: (+), from: 0;',
+    'mixed = append: 2.5, to: [1];',
+    'reverse = append: 1, to: [2.5];',
+    'same: a, as: b = a == b;',
+    'equal = same: 2, as: 2.0;',
+    'equal reverse = same: 2.0, as: 2;',
+    'result = [read raw, total, (length of: mapped), (length of: mixed), (length of: reverse)];'
+  ].join('\n');
+  const types=check(source);
+  assert.equal(types.raw,'{x: Integer, y: Integer}');
+  assert.equal(types['read raw'],'Number');
+  assert.equal(types.mapped,'[Number]');
+  assert.equal(types.total,'Number');
+  assert.equal(types.mixed,'[Number]');
+  assert.equal(types.reverse,'[Number]');
+  assert.equal(types.equal,'Boolean');
+  assert.equal(types['equal reverse'],'Boolean');
+  for(const bad of [
+    'read: p ({x: Integer}) = p ~ x; bad = read: {x: 2.5};',
+    'read: p ({x: Number}) = p ~ x; bad = read: {x: 2, y: 3};',
+    'Meters :: Integer; Seconds :: Integer; m (Meters) = 2; read: p ({x: Seconds}) = p ~ x; bad = read: {x: m};',
+    'bad = collect: [2.5], with: {x (Integer) | x};',
+    'bad = fold: [1,2], with: {acc (Integer), x (Integer) | acc + x}, from: 0;',
+    'bad = fold: [1,2], with: {acc (Integer), x (Integer) | acc}, from: 0.5;',
+    'bad = append: "x", to: [1];'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-context-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(out.status,0,out.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[2,3,2,2,2]);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
