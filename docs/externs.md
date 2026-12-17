@@ -1,4 +1,27 @@
-# Native extern — primo incremento sperimentale
+# Native extern — interoperabilità statica
+
+## Mira 0.109: extern generici
+
+La candidata 0.109 estende il supporto già presente agli extern con parametri di tipo espliciti, senza una nuova sintassi. Si riusano le normali firme parametriche, il checker e la selezione statica del target.
+
+```mira
+native identity (T): x (T) -> T = extern {
+  JS expression: "x",
+  PHP expression: "$x"
+};
+
+native concat (T): left ([T]), with: right ([T]) -> [T] = extern {
+  JS expression: "left.concat(right)",
+  PHP expression: "array_merge($left,$right)"
+};
+
+numbers = native concat: [1,2], with: [3];
+texts = native concat: ["a"], with: ["b"];
+```
+
+Il compilatore verifica le istanziazioni di T e la compatibilità dei contratti dei provider; un solo corpo nativo per target serve tutti i tipi ammessi. Non sono introdotti dispatch dinamico o specializzazioni runtime. Il corpo resta fidato e opaco: il checker non dimostra che implementi la firma, che sia puro o che preservi le invarianti. Restano obbligatori checked e `allowExterns: true`. Le firme devono essere completamente annotate. Test positivi e negativi JS/PHP sono ripresi dal ramo self-hosting; la CI della release è da verificare prima della pubblicazione.
+
+## Primo incremento storico
 
 La dichiarazione resta una normale funzione Mira: `= extern { ... }` è una forma speciale del corpo, non un modificatore della firma né un'espressione generale. Una firma, una o più implementazioni target. La sintassi iniziale delimita il codice con Text (anche raw multilinea con tre doppi apici), anziché tentare di analizzare delimitatori di JavaScript e PHP con il lexer Mira.
 
@@ -22,9 +45,9 @@ sum below: n (Integer) -> Number = extern {
 };
 ```
 
-Solo compilazione checked e autorizzazione esplicita del chiamante con host JSON `{"allowExterns":true}`. Non impostare questa autorizzazione per sorgenti non fidati: il corpo nativo può eseguire qualsiasi operazione disponibile al target. Il compilatore non esegue né interpreta il corpo, non dimostra che soddisfi il contratto, non lo rende sandboxed. I parametri sono identificatori semplici non rimappati; PHP usa il prefisso $. Una sola definizione per selector, niente generici espliciti in questo incremento. Un target mancante è un errore in emissione se il selector rimane nel programma. Il codice raw non può contenere il delimitatore di tre doppi apici; usare Text JSON escapato se necessario.
+Solo compilazione checked e autorizzazione esplicita del chiamante con host JSON `{"allowExterns":true}`. Non impostare questa autorizzazione per sorgenti non fidati: il corpo nativo può eseguire qualsiasi operazione disponibile al target. Il compilatore non esegue né interpreta il corpo, non dimostra che soddisfi il contratto, non lo rende sandboxed. I parametri sono identificatori semplici non rimappati; PHP usa il prefisso $. Una sola definizione per selector; i generici espliciti non erano ammessi nell'incremento storico (vedere 0.109 sopra). Un target mancante è un errore in emissione se il selector rimane nel programma. Il codice raw non può contenere il delimitatore di tre doppi apici; usare Text JSON escapato se necessario.
 
-Si riusano firme, risoluzione dei selettori, moduli, provider e tree shaking. Ogni extern rimasto dopo pruning emette una funzione del target, con return per expression e corpo verbatim per body. Non usa __miraHost. Non viene ancora effettuato inlining delle espressioni: valutazione degli argomenti ed effetti restano quelli di una normale chiamata. Il corpo non può riferire simboli Mira impliciti; solo i parametri e le API del target sono il contratto supportato. Le capability dinamiche restano disponibili. Il bridge di Studio permette compilazione/check soltanto quando il chiamante fornisce il permesso; non abilitiamo gli extern nelle UI non fidate.
+Si riusano firme, risoluzione dei selettori, moduli, provider e tree shaking. Ogni extern rimasto dopo pruning emette una funzione del target, con return per expression e corpo verbatim per body. Non usa __miraHost. In questo incremento storico non veniva ancora effettuato inlining delle espressioni: valutazione degli argomenti ed effetti restano quelli di una normale chiamata. Il corpo non può riferire simboli Mira impliciti; solo i parametri e le API del target sono il contratto supportato. Le capability dinamiche restano disponibili. Il bridge di Studio permette compilazione/check soltanto quando il chiamante fornisce il permesso; non abilitiamo gli extern nelle UI non fidate.
 
 PR #299 verificata con cinque workflow verdi; PR #300 verifica il provider Text e il manifest di progetto. Prossimi incrementi: misure con riferimento nativo, integrazione progressiva dei consumer fidati, eventuale emissione diretta per espressioni con ordine/numero di valutazioni preservati. La forma prefissa `extern nome: ...` del primo prototipo è sostituita, senza alias di compatibilità.
 
