@@ -1,3 +1,4 @@
+import {buildGrammarSpecialization} from '../scripts/grammar-specialization-host.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
@@ -7618,6 +7619,19 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
   assert.deepEqual(scans[20].scopes,[{position:3,scopeStart:2,scopeEnd:12},{position:6,scopeStart:5,scopeEnd:11}]);
   assert.deepEqual(scans[21].scopes,[{position:6,scopeStart:-1,scopeEnd:-1}]);
   assert.deepEqual(locatedScans.map(x=>x.form),scans);
+  // G4: actual canonical AST generator, actual compiled Mira dispatcher.
+  const specialization=buildGrammarSpecialization(root,bridge,modules);
+  assert.equal(specialization.generated.ast.tag,'AstConditional');
+  assert.match(specialization.generated.source,/generated dispatcher: dispatch request/);
+  const generatedFixture=readFileSync(resolve(root,'test/fixtures/syntax-grammar-generated.mira'),'utf8');
+  const generatedJs=bridge.compile(generatedFixture,'js','{}',false,specialization.modules,true,true);
+  const generatedPhp=bridge.compile(generatedFixture,'php','{}',false,specialization.modules,true,true);
+  assert.equal(generatedJs.ok,true,generatedJs.message);
+  assert.equal(generatedPhp.ok,true,generatedPhp.message);
+  const generatedApp=runInNewContext(generatedJs.output+'\nresult',{});
+  assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(generatedApp.generated))),scans);
+  assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(generatedApp.reference))),scans);
+  assert.deepEqual(JSON.parse(JSON.stringify(generatedApp.decision({state:1000,kind:'Word',value:'total',follow:false}))),[]);
   for(let i=0;i<cases.length;i++){
     const located=locatedScans[i], scan=scans[i], input=locatedInputs[i];
     assert.equal(located.hasOrigin,true,cases[i][0]);
@@ -7642,5 +7656,18 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
     const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify([inputs,locatedInputs]),maxBuffer:64*1024*1024,timeout:60000});
     assert.ifError(native.error);assert.equal(native.signal,null);assert.equal(native.status,0,native.stderr);
     assert.deepEqual(JSON.parse(native.stdout),[report,scans,locatedScans]);
+    const generatorFile=join(directory,'generator.php');
+    writeFileSync(generatorFile,specialization.project.php+'\n$plan=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $generate=
+  }finally{rmSync(directory,{recursive:true,force:true});}
+});
++specialization.name+'; echo json_encode($generate($plan),JSON_THROW_ON_ERROR);');
+    const generatorNative=spawnSync('php',[generatorFile],{encoding:'utf8',input:JSON.stringify(specialization.plan),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(generatorNative.error);assert.equal(generatorNative.signal,null);assert.equal(generatorNative.status,0,generatorNative.stderr);
+    assert.deepEqual(JSON.parse(generatorNative.stdout),specialization.generated);
+    const generatedFile=join(directory,'generated.php');
+    writeFileSync(generatedFile,generatedPhp.output+'\n$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode([array_map($result["generated"],$input),array_map($result["reference"],$input)],JSON_THROW_ON_ERROR);');
+    const generatedNative=spawnSync('php',[generatedFile],{encoding:'utf8',input:JSON.stringify(inputs),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(generatedNative.error);assert.equal(generatedNative.signal,null);assert.equal(generatedNative.status,0,generatedNative.stderr);
+    assert.deepEqual(JSON.parse(generatedNative.stdout),[scans,scans]);
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
