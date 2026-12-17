@@ -332,7 +332,10 @@ class TypeChecker {
                 }
             }
         }
-        for (i in 0...types.length) unifyAt(seed,types[i],expressions[i]);
+        for (i in 0...types.length) {
+            if (expressions == null) unify(seed,types[i]);
+            else unifyAt(seed,types[i],expressions[i]);
+        }
         return seed;
     }
 
@@ -953,6 +956,22 @@ class TypeChecker {
         }
         for (i in 0...parameters.length) collect(parameters[i],args[i],1);
         for (id => constraints in groups) {
+            if (bindings.exists(id)) continue;
+            // A structural invariant anchor is an equality constraint, not
+            // a widening of an already constructed nominal value.
+            // Ordinary acceptance still checks ALL the other constraints.
+            if (constraints.length > 1) {
+                var anchor:Null<Type> = null;
+                for (c in constraints) if (c.variance == 0) switch (prune(c.type)) {
+                    case RecordType(_,_) | OptionalRecordType(_,_) | ListType(_) if (!occurs(id,c.type)):
+                        if (anchor == null) anchor = c.type;
+                    default:
+                }
+                if (anchor != null) {
+                    bind(id,anchor);
+                    continue;
+                }
+            }
             final types = [for (c in constraints) c.type];
             if (numericCommon(types) != NumberType || !Lambda.exists(types,type -> type == IntegerType)) continue;
             function valid(candidate:Type):Bool {
@@ -1090,10 +1109,7 @@ class TypeChecker {
                 return FunctionType([key],ListType(item));
             case "append:to:":
                 unify(ListType(item),collectionInput(args[1]));
-                final common = numericCommon([item,args[0]]);
-                if (common != null) return ListType(common);
-                unify(item,args[0]);
-                return ListType(item);
+                return ListType(joinResults([item,args[0]],null,item));
             case "map:with:" | "collect:with:":
                 unify(ListType(item),collectionInput(args[0])); acceptNumericShape(FunctionType([item],result),args[1]); return ListType(result);
             case "filter:with:" | "select:with:" | "select:if:" | "remove:if:":

@@ -3686,3 +3686,28 @@ test('N3 contextual producer instantiation selects numeric arguments without nom
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('N3 invariant structural anchors guide immutable state and append uses the common shape',()=>{
+  const base='Option (T) :: Some (T) | None; pick (T): fallback (T), from: option (Option (T)) -> T = match: option {some: {x | x}, none: {| fallback}}; ';
+  const source=base+'wide ({hours: Number}) = {hours: 2}; option = Some: wide; chosen = pick: {hours: 0}, from: option; mixed = append: {hours: 0}, to: [wide]; result = [chosen ~ hours, (length of: mixed)];';
+  const types=check(source);
+  assert.equal(types.chosen,'{hours: Number}');
+  assert.equal(types.mixed,'[{hours: Number}]');
+  assert.throws(()=>check(base+'narrow = Some: {hours: 2}; bad = pick: {hours: 1.5}, from: narrow;'),/Type check/);
+  assert.throws(()=>check('bad = append: {hours: "wrong"}, to: [{hours: 2}];'),/Type check/);
+  assert.throws(()=>check('bad = append: {extra: true, hours: 2}, to: [{hours: 2.5}];'),/Type check/);
+  const dir=mkdtempSync(join(tmpdir(),'mira-structural-anchor-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,'--checked','--tree-shake'],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[2,2]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

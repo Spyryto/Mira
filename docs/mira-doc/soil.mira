@@ -85,6 +85,10 @@ document ([Doc Block]) = [
     Paragraph: "Le variabili di tipo, i nominali, i refinement, le strutture e i contenitori annidati restano soggetti all'unificazione preesistente in questo incremento. Append, validate e composizione generica restano da valutare. Il checker bootstrap Haxe è il punto di implementazione attuale; nessun secondo checker Mira.",
     Paragraph: "Politica N3 approvata ma non implementata: il letterale intero portabile inferisce Integer, quello con parte decimale esplicita Number. Con due operandi Integer, il risultato aritmetico inferisce Integer solo se integralità e portabilità sono dimostrabili; 6 / 2 sarebbe Integer, 6 / 2.0 e 5 / 2 Number. Per ora letterali e aritmetica mantengono le regole precedenti. Test candidati JS/PHP, CI e misure da verificare."
   ]},
+  Section: {id: "numeric-state-n3", heading: "Ancore strutturali e stato persistente (N3e)", blocks: [
+    Paragraph: "N3d e716ff6: compiler 386/389, tre fallimenti; cinque test mirati verdi. Studio verify-static 317/324. Full-stack raggiunge ancora il contratto RPC ma fallisce sul reducer Ledger.",
+    Paragraph: "Candidato N3e: una struttura imposta in posizione nominale invariante risolve per prima il parametro ancora libero; gli altri argomenti devono comunque superare il controllo ordinario. Append riusa il join delle forme immutabili. Ledger dichiara il dominio numerico del modello persistente invece di dedurlo dai valori iniziali. Il test di lookup del grafo mantiene invarianti gli argomenti nominali Integer e Number. Aggiornate golden mirate dello Studio. Test JS/PHP e CI da verificare."
+  ]},
   Section: {id: "numeric-producer-n3", heading: "Istanziazione contestuale dei produttori (N3d)", blocks: [
     Paragraph: "N3c 549254d: 374/388 test compiler, 14 falliti; quattro test mirati verdi. Studio build, browser e docs passano; verify-static ha 16 fallimenti. Full-stack raggiunge il contratto RPC.",
     Code: "Option (T) :: Some (T) | None;\na = Some: 2;\nb (Option (Number)) = Some: 2;",

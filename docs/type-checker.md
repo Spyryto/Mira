@@ -1806,3 +1806,23 @@ esplicite alcune firme di valori nominali che devono essere Number.
 Non estendere la varianza nominale per ottenere CI verde.
 Restano GUI con stato strutturale e RPC, audit e misure; CI del
 candidato e preview non ancora verificate.
+
+## N3e — ancore strutturali e stato persistente (candidato)
+
+N3d e716ff6: compiler 386/389, tre fallimenti; cinque test mirati verdi.
+Studio verify-static 317/324; build, browser e docs passano.
+Full-stack fallisce nel contratto RPC per il reducer Ledger.
+Profiling N3d verde: Haxe 377.33 ms, transpile median small JS/PHP
+0.186/0.175 ms, medium 2.082/2.203 (runner distinti, non A/B checked).
+
+N3e risolve prima un vincolo strutturale invariante, se il parametro
+è ancora libero e condivide altri vincoli. L'ancora di uguaglianza
+non cambia la nominalità e il passaggio ordinario verifica comunque
+tutti gli argomenti. Append riusa joinResults anche per le forme
+immutabili. Il modello persistente Ledger riceve una firma esplicita
+per il suo dominio Number (revisioni, identificativi, ore), evitando
+che la prima costruzione domini l'intero stato. Il test del grafo
+richiede Node Lookup(Integer) per nodi inferiti Integer e verifica
+anche che Node Lookup(Number) non sia intercambiabile.
+Golden Studio aggiornate solo per i tipi ora inferiti Integer;
+test GUI negativi conservati. CI, benchmark e preview N3e da verificare.

@@ -1122,7 +1122,7 @@ test('GUI ABI is pinned to exact library, not selector names or caller-controlle
   assert.equal(result.ok,false);
   const ordinary=compiler.check('column: xs = xs; result = column: [1, 2];');
   assert.equal(ordinary.ok,true,ordinary.message);
-  assert.equal(JSON.parse(ordinary.output).find(r=>r.name==='result').type,'[Number]');
+  assert.equal(JSON.parse(ordinary.output).find(r=>r.name==='result').type,'[Integer]');
 });
 
 }

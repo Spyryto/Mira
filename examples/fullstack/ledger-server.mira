@@ -1,4 +1,8 @@
 # Pure server reducer; the PHP adapter owns storage and HTTP.
+# The persistent model's numeric domain is Number: arithmetic must not
+# specialize a state field to the type of its initial literal.
+Ledger Lesson := {id: Number, student: Text, hours: Number, paid: Boolean};
+Ledger Model := {revision: Number, next id: Number, lessons: [Ledger Lesson]};
 change hours: item, for: identity = if (item ~ id == identity) then (
   update: item, with: {hours: (item ~ hours + 1)}
 ) else item;
@@ -7,7 +11,7 @@ toggle paid: item, for: identity = if (item ~ id == identity) then (
   update: item, with: {paid: (if (item ~ paid) then false else true)}
 ) else item;
 
-apply command: model, command: cmd = if (cmd ~ action == "load") then model else (
+apply command: model (Ledger Model), command: cmd -> Ledger Model = if (cmd ~ action == "load") then model else (
   update: model, with: {
     revision: (model ~ revision + 1),
     next id: (if (cmd ~ action == "add") then (model ~ next id + 1) else (model ~ next id)),
