@@ -989,7 +989,7 @@ class TypeChecker {
                 return FunctionType([key],ListType(item));
             case "append:to:":
                 unify(ListType(item),collectionInput(args[1]));
-                final element = switch [prune(item),prune(args[0])] {
+                final element:Type = switch [prune(item),prune(args[0])] {
                     case [IntegerType,NumberType] | [NumberType,IntegerType]: NumberType;
                     default: unify(item,args[0]); item;
                 };
