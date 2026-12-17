@@ -242,7 +242,7 @@ read located b form: tokens ([B Located Token]), from: start (Integer), postfix:
     start position (Number) = start;
     error position (Number) = if ((form ~ issue) == "nullary requires postfix context") then start position else (form ~ next);
     actual = b located token at: (if (good) then (form ~ next) else error position), in: tokens;
-    origin = if (good) then (b span for range: {start: start, end: form ~ next}, in: tokens)
+    origin = if (good) then (b span for range: {start: start position, end: form ~ next}, in: tokens)
       else (b span: actual, through: actual);
     {form: form, hasOrigin: (valid AND ((actual ~ kind) != "")), origin: origin, actual: actual,
      shapes: (collect: (form ~ shapes), with: {shape (B Delimited Shape) |
