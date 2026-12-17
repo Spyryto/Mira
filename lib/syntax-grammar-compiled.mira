@@ -1,0 +1,12 @@
+# Thin binding of the generated program; all semantics remain in Mira.
+import "lib/syntax-grammar-specialization.mira";
+import "generated/rtn-dispatch.mira";
+
+compiled parenthesis program (Generated Program) = {
+  entry: generated entry,
+  transition: (generated transition: _),
+  continuation: (generated continuation: _)
+};
+
+read specialized b form: tokens ([Grammar Token View]), from: start (Integer), postfix: postfix (Boolean) -> B Form Result =
+  read compiled b form: tokens, from: start, postfix: postfix, using: compiled parenthesis program;
