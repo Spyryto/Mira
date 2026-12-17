@@ -1,7 +1,7 @@
 # First consumer: a bounded grammar description, not a parser.
 import "lib/syntax-grammar.mira";
 
-Parenthesis Context :: ExpressionContext | AtomContext | ParenthesizedContext;
+Parenthesis Context :: ExpressionContext | AtomContext | ParenthesizedContext | FormContext | GroupBodyContext | ListContext | RecordContext | FieldContext;
 Parenthesis Pattern := Grammar Pattern (Syntax Terminal, Parenthesis Context);
 Parenthesis Production := Grammar Production (Syntax Terminal, Parenthesis Context);
 Parenthesis Grammar := Syntax Grammar (Syntax Terminal, Parenthesis Context);
@@ -10,7 +10,9 @@ context name: context (Parenthesis Context) -> Text =
   match: context {
     expressionContext: {| "Expression"},
     atomContext: {| "Atom"},
-    parenthesizedContext: {| "Parenthesized"}
+    parenthesizedContext: {| "Parenthesized"},
+    formContext: {| "Form"}, groupBodyContext: {| "Group body"},
+    listContext: {| "List"}, recordContext: {| "Record"}, fieldContext: {| "Field"}
   };
 
 same grammar context: first context (Parenthesis Context), as: second context (Parenthesis Context) -> Boolean =
