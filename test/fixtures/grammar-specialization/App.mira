@@ -1,0 +1,6 @@
+module App;
+interface
+result;
+import Compiler / Grammar Specialization { Dispatch Plan; generate dispatch: ; };
+implementation
+result = {grammar plan (Dispatch Plan) | generate dispatch: grammar plan};
