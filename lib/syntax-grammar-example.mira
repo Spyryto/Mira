@@ -1,7 +1,7 @@
 # First consumer: a bounded grammar description, not a parser.
 import "lib/syntax-grammar.mira";
 
-Parenthesis Context :: Expression Context | Atom Context | Parenthesized Context;
+Parenthesis Context :: ExpressionContext | AtomContext | ParenthesizedContext;
 Parenthesis Pattern := Grammar Pattern (Syntax Terminal, Parenthesis Context);
 Parenthesis Production := Grammar Production (Syntax Terminal, Parenthesis Context);
 Parenthesis Grammar := Syntax Grammar (Syntax Terminal, Parenthesis Context);
@@ -17,29 +17,29 @@ same grammar context: first context (Parenthesis Context), as: second context (P
   (context name: first context) == (context name: second context);
 
 capture token: token kind (Text), as: capture name (Text) -> Parenthesis Pattern =
-  Pattern Terminal: {descriptor: (Token Kind: token kind), capture: capture name};
+  PatternTerminal: {descriptor: (TokenKind: token kind), capture: capture name};
 
 syntax symbol: spelling (Text) -> Parenthesis Pattern =
-  Pattern Terminal: {descriptor: (Token Exact: {kind: "Symbol", value: spelling}), capture: ""};
+  PatternTerminal: {descriptor: (TokenExact: {kind: "Symbol", value: spelling}), capture: ""};
 
 word pattern (Parenthesis Pattern) = capture token: "Word", as: "name word";
-one word or more (Parenthesis Pattern) = Pattern Repeat: {pattern: word pattern, min: 1, max: 0, unbounded: true};
+one word or more (Parenthesis Pattern) = PatternRepeat: {pattern: word pattern, min: 1, max: 0, unbounded: true};
 
-expression production (Parenthesis Production) = {identity: Expression Context, pattern: (Pattern Choice: [
-  (Pattern Reference: Atom Context), (Pattern Reference: Parenthesized Context)
+expression production (Parenthesis Production) = {identity: ExpressionContext, pattern: (PatternChoice: [
+  (PatternReference: AtomContext), (PatternReference: ParenthesizedContext)
 ])};
 
-atom production (Parenthesis Production) = {identity: Atom Context, pattern: (Pattern Choice: [
+atom production (Parenthesis Production) = {identity: AtomContext, pattern: (PatternChoice: [
   (capture token: "Number", as: "numeric value"),
   (capture token: "Text", as: "text value"),
   one word or more
 ])};
 
-parenthesized production (Parenthesis Production) = {identity: Parenthesized Context, pattern: (Pattern Sequence: [
-  (syntax symbol: "("), (Pattern Reference: Expression Context), (syntax symbol: ")")
+parenthesized production (Parenthesis Production) = {identity: ParenthesizedContext, pattern: (PatternSequence: [
+  (syntax symbol: "("), (PatternReference: ExpressionContext), (syntax symbol: ")")
 ])};
 
-parenthesis grammar (Parenthesis Grammar) = {entry: Expression Context, productions: [
+parenthesis grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [
   expression production, atom production, parenthesized production
 ]};
 
