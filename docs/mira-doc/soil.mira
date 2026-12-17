@@ -10,6 +10,7 @@ document ([Doc Block]) = [
       {label: "Interpreter", detail: "Riferimento eseguibile e origini"},
       {label: "Generator", detail: "Parser Mira tipizzato, JS e PHP"}
     ], note: "Architettura approvata, non implementazione esistente. Riuso NFA/DFA per il contratto regolare.", source: "docs/grammar-normalization-spec.md; docs/grammar-normalization-n0.md"},
+    Paragraph: "N0.G1 candidato: Grammar Pattern (T, C), produzioni finite, riferimenti nominali, terminali Token Kind / Token Exact con capture e audit strutturale. Il Grammar Explorer nel capitolo Mira Doc usa la stessa grammatica del primo consumer. Nessuna RTN o riconoscimento di B ancora.",
     Paragraph: "Gate differenziale: usare la proiezione bootstrap indipendente e il trasporto JS/PHP esistente per AST, cursori, origini, binding, annotazioni e diagnostica. Per sintassi B nuova usare fixture normative indipendenti. Nessuna equivalenza o misura nuova dichiarata prima della CI."
   ]},
   Section: {id: "architecture", heading: "Core e Soil", blocks: [
