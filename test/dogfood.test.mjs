@@ -7451,3 +7451,58 @@ test('N0.G1 grammar algebra: two instantiations, typed references and actual tok
     assert.equal(invalid.ok,false,extra);
   }
 });
+
+test('N0.G2 generated RTN: fixed points, prediction, cycles, and reference execution on JS/PHP', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar-rtn.mira'),'utf8');
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar.mira','lib/syntax-grammar-example.mira','lib/syntax-grammar-network.mira','lib/syntax-grammar-analysis.mira','lib/syntax-grammar-interpreter.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  const actual=runInNewContext(js.output+'\nresult',{});
+  const inputs=['total hours','((total hours))','(1)','"a,b"','(total hours','(total hours]','(total hours) extra','(total hours, hourly rate)','','()'];
+  const tokens=inputs.map(source=>{
+    const ref=bridge.tokens(source);assert.equal(ref.ok,true,ref.message);
+    const all=JSON.parse(ref.output);assert.equal(all.at(-1).kind,'End');
+    return all.slice(0,-1).map(({kind,value})=>({kind,value}));
+  });
+  const scans=JSON.parse(JSON.stringify(tokens.map(actual.run)));
+  assert.deepEqual(scans.map(x=>x.done),[true,true,true,true,false,false,false,false,false,false]);
+  for(let i=0;i<4;i++){assert.equal(scans[i].issue,'');assert.equal(scans[i].position,tokens[i].length);}
+  for(let i=4;i<scans.length;i++)assert.notEqual(scans[i].issue,'');
+  assert.equal(scans[4].issue,'incomplete input');
+  assert.deepEqual(scans[1].captures.map(x=>[x.name,x.position,x.token.value]),[['name word',2,'total'],['name word',3,'hours']]);
+  assert.ok(scans[1].path.length>scans[0].path.length);
+  const boundedInputs=tokens.slice(0,1).concat([[{kind:'Word',value:'total'}],[{kind:'Word',value:'total'},{kind:'Word',value:'extra'},{kind:'Word',value:'hours'}],[]]);
+  const boundedScans=JSON.parse(JSON.stringify(boundedInputs.map(actual.boundedRun)));
+  assert.deepEqual(boundedScans.map(x=>x.done),[true,true,false,false]);
+  const {run: unused,boundedRun: unusedBounded,...rest}=actual;
+  const report=JSON.parse(JSON.stringify(rest));
+  assert.equal(report.analysis.issue,'');
+  assert.deepEqual(report.analysis.cycles,[]);
+  assert.deepEqual(report.analysis.conflicts,[]);
+  assert.ok(report.network.edges.some(e=>e.move.tag==='RtnCall'));
+  assert.ok(report.network.edges.some(e=>e.move.tag==='RtnReturn'));
+  const entry=report.analysis.facts.find(r=>r.id===report.network.entry).facts;
+  assert.equal(entry.nullable,false);assert.equal(entry.productive,true);
+  const labels=entry.terminals.map(t=>t.tag==='TokenKind'?t.value:t.value.value).sort();
+  assert.deepEqual(labels,['(','Number','Text','Word']);
+  const rootFollow=report.analysis.follows.find(r=>r.context.tag==='ExpressionContext').look;
+  assert.equal(rootFollow.eof,true);
+  assert.ok(rootFollow.terminals.some(t=>t.tag==='TokenExact'&&t.value.value===')'));
+  assert.equal(report.nullable.issue,'');
+  assert.equal(report.nullable.facts.find(r=>r.id===0).facts.nullable,true);
+  assert.equal(report.emptyRun.done,true);
+  assert.equal(report.cycle.issue,'zero consumption cycle');
+  assert.equal(report.loop.issue,'zero consumption cycle');
+  assert.equal(report.conflict.issue,'prediction conflict');
+  assert.equal(report.invalid.issue,'invalid grammar');
+  assert.equal(report.limited.issue,'execution limit');
+  assert.equal(report.invalidInput.issue,'invalid input token');
+  assert.equal(report.bounded.issue,'');
+  const native=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+
+    '\n$run=$result["run"]; $bounded=$result["boundedRun"]; unset($result["run"],$result["boundedRun"]); $input=json_decode($argv[1],true,512,JSON_THROW_ON_ERROR); echo json_encode([$result,array_map($run,$input[0]),array_map($bounded,$input[1])],JSON_THROW_ON_ERROR);',
+    '--',JSON.stringify([tokens,boundedInputs])],{encoding:'utf8'});
+  assert.equal(native.status,0,native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout),[report,scans,boundedScans]);
+});
