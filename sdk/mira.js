@@ -5,7 +5,7 @@ const {createRequire} = await import('node:module');
 const require = createRequire(process.cwd() + '/mira-bootstrap.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const crypto = require('node:crypto'), cp = require('node:child_process');
-const version = process.env.MIRA_VERSION || '0.108';
+const version = process.env.MIRA_VERSION || '0.109';
 const home = path.resolve(process.env.MIRA_HOME || path.join(os.homedir(), '.mira'));
 const root = path.join(home, 'versions', version);
 if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw Error('Invalid MIRA_VERSION');

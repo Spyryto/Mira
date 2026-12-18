@@ -1,5 +1,13 @@
 # Mira SDK — Kaizen 0 (experimental)
 
+## 0.109.1 — documentation consolidation
+
+This patch packages the offline Markdown reference and manuals, the checked
+native-extern quickstart, and the complete operational guide introduced by
+PR #392. It changes no language semantics or runtime behavior. The versioned
+release assets default to 0.109.1; the source checkout remains pinned to the
+previously published 0.109 unless MIRA_VERSION overrides it.
+
 Two bootstrap scripts, same commands; no npm/Composer dependency at runtime.
 The JavaScript host requires Node 22+, the PHP host PHP CLI 8.3+ (proc_open,
 HTTPS streams with OpenSSL enabled for downloads). The Node bootstrap works in CommonJS and ES module projects.

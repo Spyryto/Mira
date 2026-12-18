@@ -22,11 +22,11 @@ const data=JSON.parse(readFileSync(join(root,'docs/evolution/data.json'),'utf8')
 assert.equal(data.ere.length,9);assert.equal(data.roadmap.length,21);assert.equal(data.alternative.length,11);
 const versions=data.ere.flatMap(e=>e.versioni);assert.equal(new Set(versions.map(v=>v.versione)).size,versions.length);assert.ok(versions.some(v=>v.versione==='0.108'));assert.ok(data.ecosistema.length>=12);
 const evidence=JSON.parse(readFileSync(join(root,'docs/evolution/evidence.json'),'utf8'));
-assert.equal(evidence.pullRequest.length,205);
+assert.equal(evidence.pullRequest.length,206);
 assert.equal(data.pullRequestEsaminate,evidence.pullRequest.length);
 assert.equal(data.versioneAttuale,JSON.parse(readFileSync('package.json','utf8')).version);
 assert.equal(versions.at(-1).versione,data.versioneAttuale);
-assert.deepEqual(evidence.pullRequest.slice(203).map(p=>p.numero),[388,390]);
+assert.deepEqual(evidence.pullRequest.slice(203).map(p=>p.numero),[388,390,392]);
 assert.deepEqual(evidence.pullRequest.slice(176,203).map(p=>p.numero),Array.from({length:27},(_,i)=>177+i));
 assert.ok(evidence.pullRequest.slice(176,203).every(p=>p.collocazione==='ecosistema-post-0.108'));
 assert.equal(evidence.pullRequest.find(p=>p.numero===203).stato,'aperta');
@@ -39,6 +39,7 @@ assert.equal(graph.archi.length,graph.nodi.length-1);assert.equal(new Set(graph.
 assert.equal(graph.nodi.filter(n=>n.tipoNodo==='diramazione').length,data.albero.rami.length);
 assert.ok(graph.nodi.some(n=>n.versioneIpotizzata==='0.109'&&n.stato==='non-integrato'));
 assert.deepEqual(graph.nodi.find(n=>n.id==='v-0.109').pullRequest.map(p=>p.numero),[388,390]);
+assert.deepEqual(graph.nodi.find(n=>n.id==='v-0.109.1').pullRequest.map(p=>p.numero),[392]);
 assert.ok(graph.nodi.some(n=>n.versioneIpotizzata==='0.93'&&n.tipo==='piano-numerato'));
 assert.ok(graph.nodi.some(n=>n.versioneIpotizzata==='0.94'&&n.stato==='riprogrammata'));
 const safety=graph.nodi.find(n=>n.id==='ramo-r21');

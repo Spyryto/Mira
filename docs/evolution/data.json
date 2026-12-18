@@ -2,16 +2,17 @@
   "schemaVersion": 1,
   "lingua": "it",
   "titolo": "Mira — Atlante dell’evoluzione",
-  "periodo": "Dal 22 al 30 novembre 2026 · addendum del 17 dicembre 2026",
-  "fotografia": "2026-12-17",
-  "versioneAttuale": "0.109",
-  "pullRequestEsaminate": 205,
+  "periodo": "Dal 22 al 30 novembre 2026 · addendum del 17–18 dicembre 2026",
+  "fotografia": "2026-12-18",
+  "versioneAttuale": "0.109.1",
+  "pullRequestEsaminate": 206,
   "provenienza": "Redazione assistita da IA; trasposizione della ricostruzione nella conversazione Mira del 29 novembre 2026.",
   "introduzione": [
     "Ho ricostruito la storia di Mira incrociando le 176 pull request del repository, la documentazione delle decisioni architetturali, il registro delle questioni aperte e le nostre conversazioni di progettazione.",
     "La storia di Mira è particolarmente interessante perché non segue una roadmap lineare: spesso abbiamo iniziato a sviluppare una funzionalità, incontrato un limite architetturale, approfondito un’altra area del linguaggio e successivamente ripreso il percorso originale.",
     "Consolidamento del 30 novembre: aggiunte le PR 177–203 e i percorsi Knowledge Graph → Core Library → Usage Index → tipi funzione, alias, firme, GUI e vincoli. Le nove ere e le venti roadmap originali restano una fotografia editoriale; nessuna nuova versione è inventata.",
-    "Addendum mirato del 17 dicembre: Mira 0.109 integra gli extern nativi generici e tipizzati (PR #388); la PR #390 introduce la pubblicazione SDK intenzionale e automatica, completata con CI verde Linux/Windows. Le PR 204–387 e 389 non sono state ricostruite in questo addendum; le precedenti voci conservano gli stati storici."
+    "Addendum mirato del 17 dicembre: Mira 0.109 integra gli extern nativi generici e tipizzati (PR #388); la PR #390 introduce la pubblicazione SDK intenzionale e automatica, completata con CI verde Linux/Windows. Le PR 204–387 e 389 non sono state ricostruite in questo addendum; le precedenti voci conservano gli stati storici.",
+    "Addendum mirato del 18 dicembre: la PR #392 integra la documentazione consolidata e il pacchetto SDK con manuali offline, quickstart checked e verifiche di coerenza. La versione 0.109.1 prepara la distribuzione di queste modifiche senza cambiare la semantica del linguaggio; la pubblicazione SDK è un passo separato."
   ],
   "legenda": {
     "integrato": "Implementato",
@@ -600,15 +601,19 @@
     {
       "id": "IX",
       "titolo": "L’ecosistema Mira",
-      "date": "27 nov–17 dic",
-      "intervallo": "Post 0.108 · 0.109",
+      "date": "27 nov–18 dic",
+      "intervallo": "Post 0.108 · 0.109.1",
       "versioni": [
         {
           "versione": "0.109",
           "innovazione": "Extern nativi generici e tipizzati (JS/PHP); SDK 0.109 pubblicato"
+        },
+        {
+          "versione": "0.109.1",
+          "innovazione": "Consolidamento documentale, manuali SDK offline e quickstart checked; nessuna modifica semantica"
         }
       ],
-      "commento": "Lo sviluppo dell’ecosistema prosegue a versione invariata fino alla release 0.109 del 17 dicembre: una firma parametrica Mira, corpi nativi opachi per target, checked e autorizzazione esplicita. Il percorso è distinto dalla proposta storica di rimozione degli stili legacy."
+      "commento": "Lo sviluppo dell’ecosistema prosegue a versione invariata fino alla release 0.109 del 17 dicembre: una firma parametrica Mira, corpi nativi opachi per target, checked e autorizzazione esplicita. Il percorso è distinto dalla proposta storica di rimozione degli stili legacy. La patch 0.109.1 documenta e confeziona il lavoro della PR #392; non introduce nuove funzionalità del linguaggio."
     }
   ],
   "mappa": [
@@ -1201,6 +1206,13 @@
       "pr": "390",
       "stato": "integrato",
       "nota": "Release pubblicata il 17 dicembre 2026, run 50177990681."
+    },
+    {
+      "titolo": "SDK 0.109.1 — documentazione offline",
+      "descrizione": "Riferimento rigenerato dalla revisione, manuali Markdown, quickstart checked e verifiche di coerenza e installazione su Linux/Windows.",
+      "pr": "392",
+      "stato": "integrato",
+      "nota": "PR #392 integrata il 18 dicembre. La pubblicazione della nuova versione è distinta dall'integrazione."
     }
   ],
   "alternative": [
@@ -1410,6 +1422,10 @@
     {
       "titolo": "SDK 0.109 — CI della pubblicazione",
       "url": "https://github.com/Spyryto/Mira/actions/runs/50177990681"
+    },
+    {
+      "titolo": "Consolidamento documentale e manuale SDK offline — PR #392",
+      "url": "https://github.com/Spyryto/Mira/pull/392"
     }
   ],
   "limiti": [
@@ -1417,7 +1433,8 @@
     "Non ho modificato il repository. (Nota storica riferita alla ricostruzione originale; questa pubblicazione è invece una modifica documentale.)",
     "L'aggiornamento del 30 novembre non pretende di trascrivere ogni turno delle conversazioni. Le proposte non ricevono date inventate; associazione editoriale non significa implementazione.",
     "Addendum 1 dicembre 2026: r21 e ramo-r21 recuperano la decisione checked/unsafe del 27 novembre. La fotografia delle versioni e delle 203 PR esaminate il 30 novembre resta invariata; il nuovo ramo non documenta una release.",
-    "Addendum 17 dicembre: le due PR sono un aggiornamento puntuale, non un audit dell'intera storia dopo il 30 novembre; gli stati delle precedenti PR, proposte e questioni restano quelli della fotografia storica."
+    "Addendum 17 dicembre: le due PR sono un aggiornamento puntuale, non un audit dell'intera storia dopo il 30 novembre; gli stati delle precedenti PR, proposte e questioni restano quelli della fotografia storica.",
+    "Addendum 18 dicembre: aggiunta la PR #392; non si tratta di un audit delle PR intermedie."
   ],
   "conclusione": "La cosa che più emerge da questa storia è che Mira sta evolvendo attraverso cicli di approfondimento e ritorno: partiamo da un’esigenza applicativa, sviluppiamo una soluzione generale nel linguaggio e torniamo all’applicazione con strumenti più potenti. Visualizzare questi cicli ci permetterebbe di conservare la memoria progettuale senza perdere nessuna delle strade già intraprese.",
   "relazioni": [

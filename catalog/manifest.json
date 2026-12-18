@@ -1,5 +1,5 @@
 {
-  "version": "0.109",
+  "version": "0.109.1",
   "features": [
     {
       "id": "values",
@@ -2460,6 +2460,12 @@
       "title": "Extern nativi generici e tipizzati",
       "since": "0.109",
       "doc": "docs/externs.md#mira-0109-extern-generici"
+    },
+    {
+      "id": "sdk-offline-documentation",
+      "title": "Manuali SDK offline e quickstart checked",
+      "since": "0.109.1",
+      "doc": "docs/reference/README.md#manuali-offline-nellsdk"
     }
   ]
 }
