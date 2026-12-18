@@ -1,6 +1,10 @@
 /* This cache version is stamped with the Git commit during the PWA build. */
 const CACHE = 'mira-studio-__CACHE_VERSION__';
 const VERSION = '__CACHE_VERSION__';
+const IDE_BUILD = /* MIRA_IDE_BUILD */ null;
+const IDE_ASSETS = /* MIRA_IDE_ASSETS */ [];
+const IDE_CACHE_PREFIX = 'ide-assets-mira-studio-';
+const IDE_CACHE = 'ide-assets-'+CACHE;
 const DOC_ASSETS = /* MIRA_DOC_ASSETS */ [];
 const DOC_SHARED = ['./atelier-tokens.css','./mira-atelier.css','./ui-host.js','./typed-data.js','./persistent-state.js','./compiler.js','./worker.js','./cozy-palette.js','./gui-specialize.js','./ui-preview.js','./syntax-highlight.js'];
 const docPaths = new Set(DOC_ASSETS.map(path=>path.slice(2)));
@@ -143,6 +147,15 @@ self.addEventListener('install', event => {
     }
     const cache=await caches.open(CACHE);
     await cache.addAll([...new Set(assets)].map(path=>new Request(path,{cache:'reload'})));
+    if(IDE_ASSETS.length){
+      const shell=await cache.match('./ide.html');
+      if(!shell||!(await shell.text()).includes('name="mira-ide-build" content="'+IDE_BUILD+'"'))
+        throw Error('IDE shell does not match the installing edition');
+      try{
+        const ideCache=await caches.open(IDE_CACHE);
+        await ideCache.addAll(IDE_ASSETS.map(path=>new Request(path,{cache:'reload'})));
+      }catch(error){await caches.delete(IDE_CACHE);throw error;}
+    }
   })());
 });
 
@@ -152,11 +165,22 @@ self.addEventListener('activate', event => {
     await Promise.all(keys
       .filter(key => key.startsWith('mira-studio-') && key !== CACHE)
       .map(key => caches.delete(key)));
+    if(IDE_ASSETS.length){
+      // A second tab may be unable to reload (open folder or storage
+      // conflict). Retain the previous immutable IDE edition, not its
+      // floating Studio cache. Never retain caches of other preview scopes.
+      const previous=keys.filter(key=>key.startsWith(IDE_CACHE_PREFIX)&&key!==IDE_CACHE);
+      await Promise.all(previous.slice(0,-1).map(key=>caches.delete(key)));
+    }
     await self.clients.claim();
   })());
 });
 
 self.addEventListener('message', event => {
+  if(event.data?.type==='GET_IDE_BUILD'){
+    event.ports[0]?.postMessage(IDE_BUILD);
+    return;
+  }
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
@@ -169,6 +193,26 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   const scope = new URL('./', self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  // URLs contain the immutable edition directory. Don't use the generic
+  // navigation fallback for a pinned iframe, nor substitute a root asset.
+  if(relative.startsWith('ide-build/')){
+    event.respondWith((async()=>{
+      const keys=await caches.keys();
+      for(const key of [IDE_CACHE,...keys.filter(k=>k!==IDE_CACHE&&k.startsWith(IDE_CACHE_PREFIX)).reverse()]){
+        if(!keys.includes(key))continue;
+        const hit=await (await caches.open(key)).match(request);
+        if(hit)return hit;
+      }
+      return fetch(request);
+    })());
+    return;
+  }
+  if(IDE_BUILD&&request.mode==='navigate'&&relative==='ide.html'){
+    // An installed IDE opens as one edition, even if Pages has just changed.
+    // The lifecycle adapter activates the fully precached replacement.
+    event.respondWith(caches.open(CACHE).then(cache=>cache.match('./ide.html')).then(hit=>hit||fetch(request)));
+    return;
+  }
   // Known documentation resources are one immutable installed edition.
   const relative=url.pathname.slice(scope.pathname.length);
   const docPath=relative==='docs'?'docs/index.html':
