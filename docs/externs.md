@@ -2,7 +2,7 @@
 
 ## Mira 0.109: extern generici
 
-La candidata 0.109 estende il supporto già presente agli extern con parametri di tipo espliciti, senza una nuova sintassi. Si riusano le normali firme parametriche, il checker e la selezione statica del target.
+Mira 0.109 estende il supporto già presente agli extern con parametri di tipo espliciti, senza una nuova sintassi. Si riusano le normali firme parametriche, il checker e la selezione statica del target.
 
 ```mira
 native identity (T): x (T) -> T = extern {
@@ -19,7 +19,7 @@ numbers = native concat: [1,2], with: [3];
 texts = native concat: ["a"], with: ["b"];
 ```
 
-Il compilatore verifica le istanziazioni di T e la compatibilità dei contratti dei provider; un solo corpo nativo per target serve tutti i tipi ammessi. Non sono introdotti dispatch dinamico o specializzazioni runtime. Il corpo resta fidato e opaco: il checker non dimostra che implementi la firma, che sia puro o che preservi le invarianti. Restano obbligatori checked e `allowExterns: true`. Le firme devono essere completamente annotate. Test positivi e negativi JS/PHP sono ripresi dal ramo self-hosting; la CI della release è da verificare prima della pubblicazione.
+Il compilatore verifica le istanziazioni di T e la compatibilità dei contratti dei provider; un solo corpo nativo per target serve tutti i tipi ammessi. Non sono introdotti dispatch dinamico o specializzazioni runtime. Il corpo resta fidato e opaco: il checker non dimostra che implementi la firma, che sia puro o che preservi le invarianti. Restano obbligatori checked e `allowExterns: true`. Le firme devono essere completamente annotate. I test positivi e negativi JS/PHP sono ripresi dal ramo self-hosting. La PR [#388](https://github.com/Spyryto/Mira/pull/388) è integrata; la [release SDK 0.109](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.109) è stata pubblicata il 17 dicembre 2026 dopo [CI Linux e Windows verde](https://github.com/Spyryto/Mira/actions/runs/50177990681). Il bootstrap resta sperimentale; per gli extern usare direttamente il compilatore checked e un manifest fidato. Vedi [il manuale SDK](../sdk/README.md#checked-compilation-and-native-externs) nel repository.
 
 ## Primo incremento storico
 

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "lingua": "it",
-  "fotografia": "2026-11-30",
-  "nota": "Metadati GitHub delle PR 1–176, titoli originali; associazioni editoriali esplicite per PR prive di numero versione. Registro originale del 27 novembre (baseline 0.89.3): gli stati sono storici, non un audit attuale. Gli identificativi SYN/TYPE ecc. sono proposte o questioni documentate, non PR GitHub create. Estensione del 30 novembre: metadati GitHub delle PR 177–203; conservate le 176 voci e le questioni storiche. 0.108 è l'ancora editoriale post-release, non una nuova versione attribuita alle PR.",
+  "fotografia": "2026-12-17",
+  "nota": "Metadati GitHub delle PR 1–176, titoli originali; associazioni editoriali esplicite per PR prive di numero versione. Registro originale del 27 novembre (baseline 0.89.3): gli stati sono storici, non un audit attuale. Gli identificativi SYN/TYPE ecc. sono proposte o questioni documentate, non PR GitHub create. Estensione del 30 novembre: metadati GitHub delle PR 177–203; conservate le 176 voci e le questioni storiche. 0.108 è l'ancora editoriale post-release, non una nuova versione attribuita alle PR. Addendum 17 dicembre: PR #388 e #390 integrate; non sono censite tutte le PR intermedie. Gli stati originali restano storici.",
   "fonteRegistro": "https://github.com/Spyryto/Mira/blob/0054bd70f98caa60305769300a42ea5ab7613374/docs/open-questions.md",
   "pullRequest": [
     {
@@ -2034,6 +2034,26 @@
       "integrata": null,
       "versione": "0.108",
       "collocazione": "ecosistema-post-0.108"
+    },
+    {
+      "numero": 388,
+      "titolo": "Mira 0.109 — Typed Native Interoperability",
+      "url": "https://github.com/Spyryto/Mira/pull/388",
+      "stato": "integrata",
+      "creata": "2026-12-17T21:59:06Z",
+      "integrata": "2026-12-17T22:30:59Z",
+      "versione": "0.109",
+      "collocazione": "versione-esplicita"
+    },
+    {
+      "numero": 390,
+      "titolo": "CI: intentional connector-driven SDK publication",
+      "url": "https://github.com/Spyryto/Mira/pull/390",
+      "stato": "integrata",
+      "creata": "2026-12-17T22:37:04Z",
+      "integrata": "2026-12-17T22:52:20Z",
+      "versione": "0.109",
+      "collocazione": "associazione-editoriale"
     }
   ],
   "questioni": [

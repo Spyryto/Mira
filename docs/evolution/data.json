@@ -2,15 +2,16 @@
   "schemaVersion": 1,
   "lingua": "it",
   "titolo": "Mira — Atlante dell’evoluzione",
-  "periodo": "Dal 22 al 30 novembre 2026",
-  "fotografia": "2026-11-30",
-  "versioneAttuale": "0.108",
-  "pullRequestEsaminate": 203,
+  "periodo": "Dal 22 al 30 novembre 2026 · addendum del 17 dicembre 2026",
+  "fotografia": "2026-12-17",
+  "versioneAttuale": "0.109",
+  "pullRequestEsaminate": 205,
   "provenienza": "Redazione assistita da IA; trasposizione della ricostruzione nella conversazione Mira del 29 novembre 2026.",
   "introduzione": [
     "Ho ricostruito la storia di Mira incrociando le 176 pull request del repository, la documentazione delle decisioni architetturali, il registro delle questioni aperte e le nostre conversazioni di progettazione.",
     "La storia di Mira è particolarmente interessante perché non segue una roadmap lineare: spesso abbiamo iniziato a sviluppare una funzionalità, incontrato un limite architetturale, approfondito un’altra area del linguaggio e successivamente ripreso il percorso originale.",
-    "Consolidamento del 30 novembre: aggiunte le PR 177–203 e i percorsi Knowledge Graph → Core Library → Usage Index → tipi funzione, alias, firme, GUI e vincoli. Le nove ere e le venti roadmap originali restano una fotografia editoriale; nessuna nuova versione è inventata."
+    "Consolidamento del 30 novembre: aggiunte le PR 177–203 e i percorsi Knowledge Graph → Core Library → Usage Index → tipi funzione, alias, firme, GUI e vincoli. Le nove ere e le venti roadmap originali restano una fotografia editoriale; nessuna nuova versione è inventata.",
+    "Addendum mirato del 17 dicembre: Mira 0.109 integra gli extern nativi generici e tipizzati (PR #388); la PR #390 introduce la pubblicazione SDK intenzionale e automatica, completata con CI verde Linux/Windows. Le PR 204–387 e 389 non sono state ricostruite in questo addendum; le precedenti voci conservano gli stati storici."
   ],
   "legenda": {
     "integrato": "Implementato",
@@ -599,10 +600,15 @@
     {
       "id": "IX",
       "titolo": "L’ecosistema Mira",
-      "date": "27–28 novembre",
-      "intervallo": "Post 0.108",
-      "versioni": [],
-      "commento": "Il numero di versione del linguaggio rimane invariato, ma lo sviluppo prosegue in molte altre direzioni."
+      "date": "27 nov–17 dic",
+      "intervallo": "Post 0.108 · 0.109",
+      "versioni": [
+        {
+          "versione": "0.109",
+          "innovazione": "Extern nativi generici e tipizzati (JS/PHP); SDK 0.109 pubblicato"
+        }
+      ],
+      "commento": "Lo sviluppo dell’ecosistema prosegue a versione invariata fino alla release 0.109 del 17 dicembre: una firma parametrica Mira, corpi nativi opachi per target, checked e autorizzazione esplicita. Il percorso è distinto dalla proposta storica di rimozione degli stili legacy."
     }
   ],
   "mappa": [
@@ -1188,6 +1194,13 @@
       "pr": "203",
       "stato": "aperto",
       "nota": "Fotografia della PR, non promessa di integrazione."
+    },
+    {
+      "titolo": "SDK 0.109 — pubblicazione intenzionale",
+      "descrizione": "Puntatore sdk-release, verifica della revisione main, SDK su Linux e Windows, pubblicazione GitHub Releases.",
+      "pr": "390",
+      "stato": "integrato",
+      "nota": "Release pubblicata il 17 dicembre 2026, run 50177990681."
     }
   ],
   "alternative": [
@@ -1286,6 +1299,10 @@
     {
       "data": "29 nov",
       "minor": 108
+    },
+    {
+      "data": "17 dic",
+      "minor": 109
     }
   ],
   "ritmo": "Dal 25 al 27 novembre si è verificata un’accelerazione enorme, concentrata soprattutto sul sistema di tipi, sull’architettura modulare e sulle astrazioni dichiarative. Successivamente lo sviluppo si è spostato dal linguaggio agli strumenti e all’ecosistema.",
@@ -1381,13 +1398,26 @@
     {
       "titolo": "Knowledge Graph, Core Library e tipi — percorso progettuale",
       "url": "https://github.com/Spyryto/Mira/blob/main/docs/knowledge/trajectory.md"
+    },
+    {
+      "titolo": "Mira 0.109 — PR #388",
+      "url": "https://github.com/Spyryto/Mira/pull/388"
+    },
+    {
+      "titolo": "SDK 0.109 — release",
+      "url": "https://github.com/Spyryto/Mira/releases/tag/sdk-v0.109"
+    },
+    {
+      "titolo": "SDK 0.109 — CI della pubblicazione",
+      "url": "https://github.com/Spyryto/Mira/actions/runs/50177990681"
     }
   ],
   "limiti": [
     "Ho verificato i titoli e gli stati delle PR e approfondito quelle rilevanti per i rami incompiuti, ma non ho riesaminato ogni singolo diff né rieseguito tutte le CI storiche. La suddivisione in nove ere e il raggruppamento delle venti roadmap sono mie scelte editoriali. Qualche idea discussa ma mai documentata potrebbe ancora mancare.",
     "Non ho modificato il repository. (Nota storica riferita alla ricostruzione originale; questa pubblicazione è invece una modifica documentale.)",
     "L'aggiornamento del 30 novembre non pretende di trascrivere ogni turno delle conversazioni. Le proposte non ricevono date inventate; associazione editoriale non significa implementazione.",
-    "Addendum 1 dicembre 2026: r21 e ramo-r21 recuperano la decisione checked/unsafe del 27 novembre. La fotografia delle versioni e delle 203 PR esaminate il 30 novembre resta invariata; il nuovo ramo non documenta una release."
+    "Addendum 1 dicembre 2026: r21 e ramo-r21 recuperano la decisione checked/unsafe del 27 novembre. La fotografia delle versioni e delle 203 PR esaminate il 30 novembre resta invariata; il nuovo ramo non documenta una release.",
+    "Addendum 17 dicembre: le due PR sono un aggiornamento puntuale, non un audit dell'intera storia dopo il 30 novembre; gli stati delle precedenti PR, proposte e questioni restano quelli della fotografia storica."
   ],
   "conclusione": "La cosa che più emerge da questa storia è che Mira sta evolvendo attraverso cicli di approfondimento e ritorno: partiamo da un’esigenza applicativa, sviluppiamo una soluzione generale nel linguaggio e torniamo all’applicazione con strumenti più potenti. Visualizzare questi cicli ci permetterebbe di conservare la memoria progettuale senza perdere nessuna delle strade già intraprese.",
   "relazioni": [

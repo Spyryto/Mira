@@ -1,0 +1,18 @@
+native concat (T): left ([T]), with: right ([T]) -> [T] = extern {
+  JS expression: "left.concat(right)",
+  PHP expression: "array_merge($left,$right)"
+};
+
+native print (T): value (T) -> T = extern {
+  JS body: """
+    console.log(JSON.stringify(value));
+    return value;
+  """,
+  PHP body: """
+    echo json_encode($value, JSON_THROW_ON_ERROR), PHP_EOL;
+    return $value;
+  """
+};
+
+numbers = native print: (native concat: [1,2], with: [3]);
+texts = native print: (native concat: ["a"], with: ["b"]);
