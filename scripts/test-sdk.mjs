@@ -6,6 +6,29 @@ import {spawnSync} from 'node:child_process';
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'mira-sdk-test-'));
 const version=JSON.parse(fs.readFileSync('package.json','utf8')).version;
 const bundle=path.resolve('dist/sdk/mira-sdk.json');
+const archive=JSON.parse(fs.readFileSync(bundle,'utf8'));
+const catalog=JSON.parse(fs.readFileSync('catalog/manifest.json','utf8'));
+assert.equal(archive.version,version);
+assert.equal(catalog.version,version);
+assert.ok(archive.files['docs/reference/language.md'].startsWith('# Guida a Mira '+version+'\n'));
+assert.match(archive.files['docs/reference/language.md'],/Altre funzionalità documentate/);
+for(const item of catalog.additionalCapabilities??[]){
+  const [doc]=item.doc.split('#');
+  assert.ok(archive.files[doc], 'Missing offline capability documentation: '+doc);
+  assert.ok(archive.files['docs/reference/language.md'].includes('../'+item.doc.slice(5)), 'Missing capability reference link: '+item.id);
+}
+for(const name of ['README.md','sdk/README.md','docs/reference/README.md','docs/reference/examples.md','docs/reference/api.md','docs/externs.md','docs/ci.md','quickstart/extern.mira','quickstart/extern-host.json']){
+  assert.ok(archive.files[name]?.length,'Missing offline SDK file: '+name);
+}
+for(const [,link] of archive.files['README.md'].matchAll(/\]\((docs\/[^)#]+)(?:#[^)]*)?\)/g)){
+  assert.ok(archive.files[link], 'Broken SDK manual link: '+link);
+}
+const reject=(bin,args,env)=>{
+  const r=spawnSync(bin,args,{encoding:'utf8',env});
+  assert.notEqual(r.status,0,'Unexpected success: '+args.join(' '));
+  assert.equal(r.error,undefined);
+  return r;
+};
 const call=(bin,args,env=process.env)=>{const r=spawnSync(bin,args,{encoding:'utf8',env});assert.equal(r.status,0,r.stderr+'\n'+r.stdout);return r.stdout;};
 try{
   // Differential compiler output, independent of the bootstrap.
@@ -23,7 +46,32 @@ try{
     assert.equal(info.slice(0,separator),version);
     assert.equal(path.normalize(info.slice(separator+1)),path.join(home,'versions',version));
     call(bin,[script,'install',bundle],defaultEnv);
-    const quick=path.join(home,'versions',version,'quickstart');
+    const installed=path.join(home,'versions',version);
+    const quick=path.join(installed,'quickstart');
+    for(const [name,content] of Object.entries(archive.files).filter(([name])=>name.endsWith('.md')||name.startsWith('quickstart/'))){
+      assert.equal(fs.readFileSync(path.join(installed,name),'utf8'),content,'Installed file differs: '+name);
+    }
+    // Use the documented direct compiler entry points on installed files only.
+    // The local archive and manifest are sufficient; no checkout or network.
+    const host=path.join(quick,'extern-host.json');
+    const source=path.join(quick,'extern.mira');
+    const bad=path.join(home,'bad.mira');
+    fs.writeFileSync(bad,fs.readFileSync(source,'utf8').replace('with: [3]','with: ["wrong"]'));
+    for(const [compiler,entry] of [[process.execPath,'compiler/mira.cjs'],['php','compiler/php/index.php']]){
+      const compilerPath=path.join(installed,entry);
+      const checked=JSON.parse(call(compiler,[compilerPath,source,'--check-json','--host',host],env));
+      assert.equal(checked.ok,true,JSON.stringify(checked));
+      const failure=reject(compiler,[compilerPath,bad,'--check-json','--host',host],env);
+      assert.equal(JSON.parse(failure.stdout).ok,false);
+      for(const target of ['js','php']){
+        const output=path.join(home,target==='js'?'extern.mjs':'extern.php');
+        call(compiler,[compilerPath,source,target,output,'--checked','--host',host],env);
+        const lines=call(target==='js'?process.execPath:'php',[output],env).trim().replace(/\r\n/g,'\n').split('\n');
+        assert.deepEqual(lines,['[1,2,3]','["a","b"]']);
+        reject(compiler,[compilerPath,source,target,'--checked'],env);
+        reject(compiler,[compilerPath,source,target,'--host',host],env);
+      }
+    }
     for(const target of ['js','php'])assert.match(call(bin,[script,'run',path.join(quick,'hello.mira'),target],env),/150\s*$/);
     const polymorphic=path.join(home,'poly.mira');
     fs.writeFileSync(polymorphic,'n = log 2; s = log "hello"; log (n + 3); log s;');
