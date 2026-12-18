@@ -210,7 +210,7 @@ function languageMarkdown(examples) {
     'Le capacità seguenti sono documentate nelle guide tematiche; non tutte hanno esempi interattivi nel catalogo.', '',
     '| Funzionalità | Dalla versione | Guida |', '| --- | --- | --- |');
   for (const item of (manifest.additionalCapabilities ?? []).slice().sort((a,b) => compareVersions(a.since,b.since))) {
-    lines.push('| ' + item.title.replaceAll('|', '\\|') + ' | ' + item.since + ' | [Dettagli](' + relative(join(root,'docs/reference'),join(root,item.doc)).replaceAll('\\\\','/') + ') |');
+    lines.push('| ' + item.title.replaceAll('|', '\\|') + ' | ' + item.since + ' | [Dettagli](../' + item.doc.slice('docs/'.length) + ') |');
   }
   lines.push('');
   return lines.join('\n') + '\n';
