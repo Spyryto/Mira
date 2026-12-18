@@ -1,4 +1,4 @@
-# Guida a Mira 0.109
+# Guida a Mira 0.109.1
 
 Generata automaticamente da catalog/manifest.json e dai programmi di catalog/examples/.
 Le firme API sono estratte dal sorgente Haxe, non ricopiate manualmente.
@@ -669,4 +669,5 @@ Le capacità seguenti sono documentate nelle guide tematiche; non tutte hanno es
 | Refinement della cardinalità delle liste | 0.107 | [Dettagli](../type-representation.md#list-cardinality-0107) |
 | Unificazione dei domini degli stili GUI | 0.108 | [Dettagli](../type-representation.md#unified-style-domains-0108) |
 | Extern nativi generici e tipizzati | 0.109 | [Dettagli](../externs.md#mira-0109-extern-generici) |
+| Manuali SDK offline e quickstart checked | 0.109.1 | [Dettagli](../reference/README.md#manuali-offline-nellsdk) |
 
