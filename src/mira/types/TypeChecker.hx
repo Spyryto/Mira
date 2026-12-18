@@ -295,14 +295,16 @@ class TypeChecker {
 
     // A common result type is not type identity. Recognize only concrete
     // primitive numbers; nominal and unresolved types never enter this join.
-    function numericCommon(types:Array<Type>):Null<Type> {
+    function numericCommon(types:Array<Type>,?onWiden:Void->Void):Null<Type> {
         if (types.length == 0) return null;
         var number = false;
+        var integer = false;
         for (type in types) switch (peek(type)) {
-            case IntegerType:
+            case IntegerType: integer = true;
             case NumberType: number = true;
             default: return null;
         }
+        if (onWiden != null && number && integer) onWiden();
         return number ? NumberType : IntegerType;
     }
 
@@ -310,41 +312,38 @@ class TypeChecker {
     // a committed ordinary join or a read-only candidate search. No solver
     // mutation is performed by the traversal itself.
     function joinShape(types:Array<Type>,seed:Type,leaf:(Array<Type>,Type)->Type,?onWiden:Void->Void):Type {
-        final numeric = numericCommon(types);
-        if (numeric != null) {
-            if (onWiden != null && numeric == NumberType && Lambda.exists(types,type -> peek(type) == IntegerType))
-                onWiden();
-            return numeric;
-        }
-        if (types.length > 1) {
-            final elements:Array<Type> = [];
-            final shapes:Array<Map<String,Type>> = [];
-            for (type in types) switch (peek(type)) {
-                case ListType(item): elements.push(item);
-                case RecordType(_,_):
-                    final shape = row(type,true);
-                    if (shape.tail == null) shapes.push(shape.fields);
-                default:
-            }
-            if (elements.length == types.length)
+        final numeric = numericCommon(types,onWiden);
+        if (numeric != null) return numeric;
+        if (types.length > 1) switch (peek(types[0])) {
+            case ListType(_):
+                final elements:Array<Type> = [];
+                for (type in types) switch (peek(type)) {
+                    case ListType(item): elements.push(item);
+                    default: return leaf(types,seed);
+                }
                 return ListType(joinShape(elements,elements[0],leaf,onWiden));
-            if (shapes.length == types.length) {
+            case RecordType(_,_):
+                final shapes:Array<Map<String,Type>> = [];
+                for (type in types) switch (peek(type)) {
+                    case RecordType(_,_):
+                        final shape = row(type,true);
+                        if (shape.tail != null) return leaf(types,seed);
+                        shapes.push(shape.fields);
+                    default: return leaf(types,seed);
+                }
                 final keys = [for (key in shapes[0].keys()) key];
                 keys.sort(Reflect.compare);
-                var same = true;
                 for (shape in shapes) {
-                    if (Lambda.count(shape) != keys.length) same = false;
-                    for (key in keys) if (!shape.exists(key)) same = false;
+                    if (Lambda.count(shape) != keys.length) return leaf(types,seed);
+                    for (key in keys) if (!shape.exists(key)) return leaf(types,seed);
                 }
-                if (same) {
-                    final fields = new Map<String,Type>();
-                    for (key in keys) {
-                        final alternatives = [for (shape in shapes) shape.get(key)];
-                        fields.set(key,joinShape(alternatives,alternatives[0],leaf,onWiden));
-                    }
-                    return RecordType(fields,null);
+                final fields = new Map<String,Type>();
+                for (key in keys) {
+                    final alternatives = [for (shape in shapes) shape.get(key)];
+                    fields.set(key,joinShape(alternatives,alternatives[0],leaf,onWiden));
                 }
-            }
+                return RecordType(fields,null);
+            default:
         }
         return leaf(types,seed);
     }
@@ -402,14 +401,72 @@ class TypeChecker {
         };
     }
 
-    function covariantJoinCandidate(types:Array<Type>):Null<Type> {
+    // A local witness for ordinary flexible leaves. Never mutate the
+    // checker's substitution, row restrictions or proof facts while deciding.
+    // Unknowns can alias or acquire an already concrete type; conflicting
+    // anchors decline the candidate instead of speculatively unifying them.
+    function covariantJoinCandidate(types:Array<Type>,root:Int):Null<Type> {
         var widened = false;
         var established = true;
-        final candidate = joinShape(types,types[0],function(alternatives,seed) {
-            for (type in alternatives) if (!sameConcrete(seed,type)) established = false;
-            return seed;
-        },function() { widened = true; });
-        return widened && established ? candidate : null;
+        var evidence:Null<Map<Int,Type>> = null;
+        function flexible(id:Int):Bool return id != root && !rigid.exists(id)
+            && !lacks.exists(id) && !scalarEq.exists(id) && !guiState.exists(id);
+        function resolve(type:Type):Type {
+            var current = peek(type);
+            while (evidence != null) switch (current) {
+                case Variable(id) if (evidence.exists(id)): current = peek(evidence.get(id));
+                default: return current;
+            }
+            return current;
+        }
+        function relate(a:Type,b:Type):Bool {
+            final x = resolve(a);
+            final y = resolve(b);
+            if (evidence == null) evidence = new Map<Int,Type>();
+            return switch [x,y] {
+                case [Variable(i),Variable(j)] if (flexible(i) && flexible(j)):
+                    if (i != j) evidence.set(i > j ? i : j,i > j ? y : x);
+                    true;
+                case [Variable(i),_] if (flexible(i)):
+                    // A planned anchor must be concrete (no recursive or
+                    // partial substitution inside invariant leaves).
+                    if (!sameConcrete(y,y)) false else { evidence.set(i,y); true; }
+                case [_,Variable(j)] if (flexible(j)):
+                    if (!sameConcrete(x,x)) false else { evidence.set(j,x); true; }
+                default: sameConcrete(x,y);
+            };
+        }
+        function noteWiden():Void { widened = true; }
+        function leaf(alternatives:Array<Type>,seed:Type):Type {
+            if (!established) return seed;
+            final unknown:Array<Type> = [];
+            final known:Array<Type> = [];
+            for (type in alternatives) switch (peek(type)) {
+                case Variable(id) if (flexible(id)): unknown.push(peek(type));
+                default: known.push(type);
+            }
+            if (unknown.length == 0) {
+                for (type in alternatives) if (!sameConcrete(seed,type)) established = false;
+                return seed;
+            }
+            final anchor = known.length == 0 ? unknown[0]
+                : known.length == 1 ? known[0] : joinShape(known,known[0],leaf,noteWiden);
+            for (type in unknown) if (!relate(type,anchor)) established = false;
+            return anchor;
+        }
+        // Only the proposed result is reconstructed; the actual arguments
+        // will still be accepted normally, resolving their real variables.
+        function materialize(type:Type):Type {
+            final value = resolve(type);
+            return switch (value) {
+                case ListType(item): ListType(materialize(item));
+                case RecordType(fields,null): RecordType([for (key => field in fields) key => materialize(field)],null);
+                default: value;
+            }
+        }
+        final candidate = joinShape(types,types[0],leaf,noteWiden);
+        if (!widened || !established) return null;
+        return evidence == null ? candidate : materialize(candidate);
     }
 
     // Equality is symmetric; passing a subtype to a consumer is directional.
@@ -725,6 +782,12 @@ class TypeChecker {
     // Flatten row extensions before comparison. A projection introduces an open
     // row, while a record literal closes it. Shared fields must agree.
     function row(type:Type,?readOnly:Bool = false):{fields:Map<String,Type>,tail:Null<Type>} {
+        // A closed immutable row can be borrowed by read-only consumers.
+        // The default path still copies for callers that edit a row.
+        if (readOnly) switch (peek(type)) {
+            case RecordType(fields,null): return {fields:fields,tail:null};
+            default:
+        }
         final fields = new Map<String,Type>();
         var current:Null<Type> = type;
         while (current != null) {
@@ -743,8 +806,8 @@ class TypeChecker {
     }
 
     function unifyRecords(a:Type,b:Type,?directional:Bool = false):Void {
-        final x = row(a);
-        final y = row(b);
+        final x = row(a,true);
+        final y = row(b,true);
         final onlyX = new Map<String,Type>();
         final onlyY = new Map<String,Type>();
         for (key => value in x.fields) {
@@ -1050,7 +1113,7 @@ class TypeChecker {
             // when its leaf equalities are already proved. Mixed variance
             // and nominal equality anchors continue through the old solver.
             if (constraints.length > 1 && Lambda.foreach(constraints,c -> c.variance > 0)) {
-                final candidate = covariantJoinCandidate(types);
+                final candidate = covariantJoinCandidate(types,id);
                 if (candidate != null) {
                     bind(id,candidate);
                     continue;

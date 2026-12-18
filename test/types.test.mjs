@@ -3774,3 +3774,46 @@ test('N3 symmetric covariant structural constraints reuse a read-only common sha
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('N3 symmetric structural constraints plan flexible leaf evidence without mutating the solver',()=>{
+  const base='pick (T): a (T), or: b (T) -> T = a;\n';
+  const source=base+[
+    'left = pick: {x: 1, data: []}, or: {x: 2.5, data: [1]};',
+    'right = pick: {x: 2.5, data: [1]}, or: {x: 1, data: []};',
+    'empty left = pick: {x: 1, data: []}, or: {x: 2.5, data: []};',
+    'empty right = pick: {x: 2.5, data: []}, or: {x: 1, data: []};',
+    'nested = pick: {x: 1, data: [[]]}, or: {x: 2.5, data: [[1]]};',
+    'from: x = pick: {a: x, b: x, n: 1}, or: {a: 1, b: 2, n: 2.5};',
+    'from reverse: x = pick: {a: 1, b: 2, n: 2.5}, or: {a: x, b: x, n: 1};',
+    'alias: x, and: y = pick: {a: x, b: x, n: 1}, or: {a: y, b: 1, n: 2.5};',
+    'alias reverse: x, and: y = pick: {a: y, b: 1, n: 2.5}, or: {a: x, b: x, n: 1};',
+    'example = from: 4;',
+    'result = [left ~ x, right ~ x, (length of: (left ~ data)), (length of: (right ~ data)), (length of: (empty left ~ data)), example ~ a];'
+  ].join('\n');
+  const types=check(source);
+  for(const name of ['left','right'])assert.equal(types[name],'{data: [Integer], x: Number}',name);
+  for(const name of ['empty left','empty right'])assert.equal(types[name],"{data: ['a], x: Number}",name);
+  assert.equal(types.nested,'{data: [[Integer]], x: Number}');
+  for(const name of ['from:','from reverse:'])assert.equal(types[name],'(Integer) -> {a: Integer, b: Integer, n: Number}',name);
+  for(const name of ['alias:and:','alias reverse:and:'])assert.equal(types[name],'(Integer, Integer) -> {a: Integer, b: Integer, n: Number}',name);
+  for(const [a,b] of [
+    ['{a: x, b: x, n: 1}','{a: 1, b: "bad", n: 2.5}'],
+    ['{a: x, b: x, n: 1}','{a: [1], b: "bad", n: 2.5}']
+  ])for(const [x,y] of [[a,b],[b,a]])assert.throws(()=>check(base+'bad: x = pick: '+x+', or: '+y+';'),/Type check/);
+  assert.throws(()=>check(base+'rigid (T): x (T) -> T = (pick: {a: x, n: 1}, or: {a: 2, n: 2.5}) ~ a;'),/Type check/);
+  assert.throws(()=>check(base+'bad = pick: {x: 1, data: []}, or: {y: 2.5, data: [1]};'),/Type check/);
+  const dir=mkdtempSync(join(tmpdir(),'mira-symmetric-flexible-leaves-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php'])for(const flags of [['--checked'],['--checked','--tree-shake']]){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[1,2.5,0,1,0,4]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
