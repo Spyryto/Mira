@@ -1826,3 +1826,142 @@ richiede Node Lookup(Integer) per nodi inferiti Integer e verifica
 anche che Node Lookup(Number) non sia intercambiabile.
 Golden Studio aggiornate solo per i tipi ora inferiti Integer;
 test GUI negativi conservati. CI, benchmark e preview N3e da verificare.
+
+## N3f — CI completa e revisione del sistema numerico
+
+Commit 10547e64c3fa63eb11c9da9b777a71fe1635c89f (18 dicembre 2026).
+N3e aveva 390/390 test del compilatore e Studio verdi; full-stack 14/15.
+Il solo fallimento rimasto era il fixture di estensione dello schema RPC:
+`discount: 0` ora inferisce Integer, che il sottoinsieme wire esistente
+non supporta. N3f usa `discount: 0.0` per il dominio Number previsto,
+e verifica esplicitamente il rifiuto di Integer. Non si aggiunge una
+conversione implicita, né si estende il contratto di rete senza la
+validazione corrispondente. I limiti dei parametri RPC restano una
+policy separata di frontiera.
+
+Attestazioni del candidato N3f:
+
+- [Compilatore, test e tempi](https://github.com/Spyryto/Mira/actions/runs/50304036703).
+- [Studio, browser, documentazione e Windows](https://github.com/Spyryto/Mira/actions/runs/50304036796).
+- [Full-stack JS/PHP/SQLite](https://github.com/Spyryto/Mira/actions/runs/50304036815).
+- [Profiling](https://github.com/Spyryto/Mira/actions/runs/50304037022).
+
+Tutte le quattro workflow completate con successo. Il test CodeMirror
+su telefono è inizialmente fallito per timeout durante il completamento
+e poi passato al retry senza variazioni di codice. Il candidato ha
+[un'anteprima scaricabile](https://github.com/Spyryto/Mira/actions/runs/50304036796/artifacts/17229809113);
+la pubblicazione Pages non è verificata. Non è stato eseguito alcun merge.
+
+### Benchmark A/B controllato N2 → N3f
+
+Non confrontiamo le mediane di runner diversi. Usiamo i compiler.js
+prodotti realmente dalla CI di N2 01c5157 (artifact 17171357950) e
+N3f 10547e6 (artifact 17229971774). Verificato che il compiler.js
+N3e è identico a N3f. Bundle: 585825 e 609966 byte (+4,12%).
+
+```sh
+node scripts/benchmark-checked-ab.mjs n2/compiler.js n3f/compiler.js > report.json
+```
+
+Due contesti VM, stesso processo Node v24.24.0, warm-up, 12 batch per
+build/caso/modalità; 100 iterazioni/batch per small, 30 per gli altri.
+L'ordine alterna AB/BA. La mediana è calcolata sui tempi medi dei batch,
+non su latenze individuali; il p95 è anch'esso relativo ai batch.
+Check comprende parsing, checker e serializzazione; compile esegue
+anche emissione checked/tree shaking. Nessuna soglia temporale di CI.
+
+| Carico | Modalità | N2 ms | N3f ms | Delta |
+| --- | --- | ---: | ---: | ---: |
+| 7 righe | check | 1,417 | 1,493 | +5,4% |
+| 7 righe | JS | 1,551 | 1,631 | +5,2% |
+| 7 righe | PHP | 1,578 | 1,627 | +3,1% |
+| 103 righe | check | 6,490 | 7,165 | +10,4% |
+| 103 righe | JS | 7,519 | 7,827 | +4,1% |
+| 103 righe | PHP | 7,479 | 8,219 | +9,9% |
+| 57 righe, record e generici | check | 4,049 | 4,288 | +5,9% |
+| 57 righe, record e generici | JS | 5,012 | 5,040 | +0,6% |
+| 57 righe, record e generici | PHP | 5,964 | 6,599 | +10,6% |
+
+Replica con lo script archiviato, medesimi hash e carichi: delta check
++0,9%, +2,6%, +13,5%; JS +0,7%, +15,5%, +6,6%; PHP +2,2%, -2,3%, -0,2%.
+La dispersione vieta di attribuire ogni differenza temporale al checker.
+Misure indicative, non un profilo isolato del risolutore o della memoria.
+
+Codice emesso identico byte per byte in entrambe le sessioni:
+JS 234/4124/2938 byte e PHP 206/4835/4764 byte rispettivamente
+per i tre carichi. Nessun costo runtime aggiunto da N3 su questi
+programmi; non è una garanzia per tutti i programmi. Hash SHA-256
+dei bundle (N2, N3f):
+
+```text
+bd2c30e2c089b7c8c0e19450343152c31dd31ab2bffffda8c2880e1aae52c8ca
+7b9d5fc04663c3f0ef87a1b9877e2ea93b56f7c8cff89ee4eef123b4c620f290
+```
+
+### Revisione architetturale: quattro domande distinte
+
+| Operazione | Domanda | Proprietà |
+| --- | --- | --- |
+| unify | I tipi possono essere identici? | Simmetrica; lega variabili; nominalità invariante |
+| accept / acceptNumericShape | Il valore soddisfa il tipo richiesto? | Direzionale; input di funzione contravarianti |
+| joinResults | Qual è il tipo comune di alternative immutabili? | Simmetrico sui concreti; non rebrandizza valori |
+| NumericRange | Quali proprietà del valore sono dimostrate? | Prova di range e integrità; conservativa |
+
+Questa separazione va mantenuta. NumericRange è già riutilizzato per
+refinement e inferenza; gli emitter non devono apprendere una seconda
+semantica numerica. Le prove degli estremi portabili, della divisione
+esatta e della nominalità sono state ricontrollate anche invocando
+il compiler.js del candidato. N3 resta conservativo per incrementi di
+Integer non limitati, che possono uscire dal dominio portabile.
+
+Limite riprodotto nella revisione: i vincoli covarianti su una variabile
+generica fresca risolvono il dominio numerico comune dei primitivi, ma non
+sempre quello delle forme anonime. Con il compiler.js N3f:
+
+```mira
+pick (T): a (T), or: b (T) -> T = a;
+result = pick: {x: 1}, or: {x: 2.5};
+```
+
+Si ottiene un errore expected Integer, got Number. Invertendo gli
+argomenti il risultato è {x: Number}. Lo stesso succede con [1] e
+[2.5]. È una limitazione d'inferenza, non un aggiramento dimostrato
+della sicurezza nominale. Va risolta prima di considerare consolidata
+la compatibilità strutturale e generica. La distinzione tra costruzione
+contestuale di Some: 2 come Option(Number) e un valore già costruito
+Option(Integer) rimane verificata.
+
+Proposta per il prossimo incremento, senza introdurre nuovo runtime:
+
+1. Separare la ricerca del candidato comune, senza mutazioni del
+   risolutore, dall'applicazione dei vincoli. Riutilizzarla in joinResults
+   e nei vincoli covarianti concordi su variabili fresche; vincoli di
+   uguaglianza, contravarianza, rigidi e nominalità restano prioritari.
+   Non rendere joinResults un'unificazione permissiva e non chiamare
+   speculativamente una funzione che può legare variabili.
+2. Unificare il percorso contestuale dei selettori ordinari e di inferCall
+   preservando il controllo GUI; lasciare separati i nuclei collection
+   già specializzati. Oggi la logica di seedNumericContext e di inferenza
+   degli argomenti è duplicata.
+3. Profilare e poi ridurre le traversate/allocazioni evitabili:
+   constrainNumericArguments raccoglie vincoli anche nelle chiamate senza
+   variabili risolvibili; joinResults ricostruisce mappe e liste per le
+   forme; la produzione delle prove numeriche può calcolare separatamente
+   range portabile e osservazione larga. Una sola classificazione
+   del fatto numerico potrebbe evitare ricalcoli senza esporre fatti
+   fuori dominio come prove.
+4. Test di simmetria delle forme, nominalità, refinement, funzioni
+   contravarianti, callback, record aperti e tipi irrisolti. Ripetere
+   benchmark A/B e verificare codice generato e sentinelle applicative.
+
+TypeChecker.hx è passato da 1708 a 1946 righe fisiche (esclusa riga
+vuota terminale). La crescita non è, da sola, un motivo di riscrittura:
+misurare i vantaggi del riuso e conservare diagnostica e correttezza.
+Il benchmark è un piccolo harness Node nativo (94 righe) perché misura
+due bundle effettivi in contesti VM, senza duplicare alcun algoritmo
+Mira. La correzione N3f è soltanto nel fixture/test RPC, nessun nuovo
+codice target applicativo.
+
+**Stato:** candidato N3f con CI verde ma review non chiusa, con un limite
+riproducibile d'inferenza. Nessun merge. N2 invariato; verificare anche
+l'anteprima di un candidato con review chiusa prima dell'integrazione.
