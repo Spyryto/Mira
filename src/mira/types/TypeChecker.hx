@@ -17,6 +17,11 @@ private typedef LocalScheme = {
     var length:Null<NumericRange>;
 }
 
+private typedef JoinPlan = {
+    var widened:Bool;
+    var equalities:Array<{seed:Type,types:Array<Type>}>;
+}
+
 // Experimental, target-independent inference. No code generation or evaluation.
 class TypeChecker {
     final bindings = new Map<Int, Type>();
@@ -283,12 +288,22 @@ class TypeChecker {
         }
     }
 
+    // Read through the substitution without path compression. Planning a
+    // common type must not change bindings, including aliases.
+    function peek(type:Type):Type {
+        var current = type;
+        while (true) switch (current) {
+            case Variable(id) if (bindings.exists(id)): current = bindings.get(id);
+            default: return current;
+        }
+    }
+
     // A common result type is not type identity. Recognize only concrete
     // primitive numbers; nominal and unresolved types never enter this join.
     function numericCommon(types:Array<Type>):Null<Type> {
         if (types.length == 0) return null;
         var number = false;
-        for (type in types) switch (prune(type)) {
+        for (type in types) switch (peek(type)) {
             case IntegerType:
             case NumberType: number = true;
             default: return null;
@@ -296,47 +311,109 @@ class TypeChecker {
         return number ? NumberType : IntegerType;
     }
 
-    function joinResults(types:Array<Type>,expressions:Array<Expr>,seed:Type):Type {
+    // Plan the common shape without unifying anything. Non-joinable leaves
+    // keep their original seed and record the ordinary equality obligation.
+    // The same plan serves alternatives and fresh covariant call constraints.
+    function planJoin(types:Array<Type>,seed:Type,plan:JoinPlan):Type {
         final numeric = numericCommon(types);
-        if (numeric != null) return numeric;
+        if (numeric != null) {
+            if (numeric == NumberType && Lambda.exists(types,type -> peek(type) == IntegerType))
+                plan.widened = true;
+            return numeric;
+        }
         if (types.length > 1) {
-            // Immutable anonymous lists and closed records can join at
-            // their corresponding leaves. Do not widen nominal arguments
-            // or invent optional fields, unions, or record width subtyping.
             final elements:Array<Type> = [];
-            final shapes:Array<{fields:Map<String,Type>,tail:Null<Type>}> = [];
-            for (type in types) switch (prune(type)) {
+            final shapes:Array<Map<String,Type>> = [];
+            for (type in types) switch (peek(type)) {
                 case ListType(item): elements.push(item);
                 case RecordType(_,_):
-                    final shape = row(type);
-                    if (shape.tail == null) shapes.push(shape);
+                    final shape = row(type,true);
+                    if (shape.tail == null) shapes.push(shape.fields);
                 default:
             }
             if (elements.length == types.length)
-                return ListType(joinResults(elements,expressions,elements[0]));
+                return ListType(planJoin(elements,elements[0],plan));
             if (shapes.length == types.length) {
-                final keys = [for (key in shapes[0].fields.keys()) key];
+                final keys = [for (key in shapes[0].keys()) key];
                 keys.sort(Reflect.compare);
                 var same = true;
                 for (shape in shapes) {
-                    if (Lambda.count(shape.fields) != keys.length) same = false;
-                    for (key in keys) if (!shape.fields.exists(key)) same = false;
+                    if (Lambda.count(shape) != keys.length) same = false;
+                    for (key in keys) if (!shape.exists(key)) same = false;
                 }
                 if (same) {
                     final fields = new Map<String,Type>();
                     for (key in keys) {
-                        final alternatives = [for (shape in shapes) shape.fields.get(key)];
-                        fields.set(key,joinResults(alternatives,expressions,alternatives[0]));
+                        final alternatives = [for (shape in shapes) shape.get(key)];
+                        fields.set(key,planJoin(alternatives,alternatives[0],plan));
                     }
                     return RecordType(fields,null);
                 }
             }
         }
-        for (i in 0...types.length) {
-            if (expressions == null) unify(seed,types[i]);
-            else unifyAt(seed,types[i],expressions[i]);
-        }
+        plan.equalities.push({seed:seed,types:types});
         return seed;
+    }
+
+    function joinResults(types:Array<Type>,expressions:Array<Expr>,seed:Type):Type {
+        final plan:JoinPlan = {widened:false,equalities:[]};
+        final result = planJoin(types,seed,plan);
+        // This is the committed ordinary join, not a speculative candidate.
+        for (eq in plan.equalities) for (i in 0...eq.types.length) {
+            if (expressions == null) unify(eq.seed,eq.types[i]);
+            else unifyAt(eq.seed,eq.types[i],expressions[i]);
+        }
+        return result;
+    }
+
+    // Conservative proof of already established equality. Unlike unify,
+    // this may decline unresolved variables and open rows; it never binds,
+    // reveals a nominal representation, widens nominal arguments, or
+    // invents a common refinement or function signature.
+    function sameConcrete(a:Type,b:Type):Bool {
+        function sameArguments(xs:Array<Type>,ys:Array<Type>):Bool {
+            if (xs.length != ys.length) return false;
+            for (i in 0...xs.length) if (!sameConcrete(xs[i],ys[i])) return false;
+            return true;
+        }
+        function sameFields(xs:Map<String,Type>,ys:Map<String,Type>):Bool {
+            if (Lambda.count(xs) != Lambda.count(ys)) return false;
+            for (key => value in xs) if (!ys.exists(key) || !sameConcrete(value,ys.get(key))) return false;
+            return true;
+        }
+        return switch [peek(a),peek(b)] {
+            case [IntegerType,IntegerType] | [NumberType,NumberType] | [TextType,TextType] | [BooleanType,BooleanType]: true;
+            case [NamedType(x,_),NamedType(y,_)]: x == y;
+            case [OpaqueType(x,xs),OpaqueType(y,ys)]
+                | [ParametricNamedType(x,_,xs),ParametricNamedType(y,_,ys)]
+                | [SumType(x,_,xs),SumType(y,_,ys)]
+                | [SumReference(x,_,xs),SumReference(y,_,ys)]
+                | [SumType(x,_,xs),SumReference(y,_,ys)]
+                | [SumReference(x,_,xs),SumType(y,_,ys)]:
+                x == y && sameArguments(xs,ys);
+            case [RefinedType(x,r),RefinedType(y,s)] | [ListRefinedType(x,r),ListRefinedType(y,s)]:
+                r.equal(s) && sameConcrete(x,y);
+            case [TextRefinedType(x,r),TextRefinedType(y,s)]: r.equal(s) && sameConcrete(x,y);
+            case [GrammarRefinedType(_,x),GrammarRefinedType(_,y)]: x.equal(y);
+            case [ListType(x),ListType(y)]: sameConcrete(x,y);
+            case [FunctionType(xs,x),FunctionType(ys,y)]: sameArguments(xs,ys) && sameConcrete(x,y);
+            case [RecordType(_,_),RecordType(_,_)]: 
+                final x = row(a,true);
+                final y = row(b,true);
+                x.tail == null && y.tail == null && sameFields(x.fields,y.fields);
+            case [OptionalRecordType(ar,ao),OptionalRecordType(br,bo)]:
+                sameFields(ar,br) && sameFields(ao,bo);
+            default: false;
+        };
+    }
+
+    function covariantJoinCandidate(types:Array<Type>):Null<Type> {
+        final plan:JoinPlan = {widened:false,equalities:[]};
+        final candidate = planJoin(types,types[0],plan);
+        if (!plan.widened) return null;
+        for (eq in plan.equalities) for (type in eq.types)
+            if (!sameConcrete(eq.seed,type)) return null;
+        return candidate;
     }
 
     // Equality is symmetric; passing a subtype to a consumer is directional.
@@ -651,18 +728,18 @@ class TypeChecker {
 
     // Flatten row extensions before comparison. A projection introduces an open
     // row, while a record literal closes it. Shared fields must agree.
-    function row(type:Type):{fields:Map<String,Type>,tail:Null<Type>} {
+    function row(type:Type,?readOnly:Bool = false):{fields:Map<String,Type>,tail:Null<Type>} {
         final fields = new Map<String,Type>();
         var current:Null<Type> = type;
         while (current != null) {
-            switch (prune(current)) {
+            switch (readOnly ? peek(current) : prune(current)) {
                 case RecordType(part,tail):
                     for (key => value in part) {
                         if (fields.exists(key)) fail("duplicate record row field " + key);
                         fields.set(key,value);
                     }
                     current = tail;
-                case Variable(_): return {fields:fields,tail:prune(current)};
+                case Variable(_): return {fields:fields,tail:readOnly ? peek(current) : prune(current)};
                 default: return fail("invalid record row");
             }
         }
@@ -972,7 +1049,17 @@ class TypeChecker {
                     continue;
                 }
             }
-            final types = [for (c in constraints) c.type];
+            final types = [for (c in constraints) peek(c.type)];
+            // Only lower bounds: the least common closed shape can be chosen
+            // when its leaf equalities are already proved. Mixed variance
+            // and nominal equality anchors continue through the old solver.
+            if (constraints.length > 1 && Lambda.foreach(constraints,c -> c.variance > 0)) {
+                final candidate = covariantJoinCandidate(types);
+                if (candidate != null) {
+                    bind(id,candidate);
+                    continue;
+                }
+            }
             if (numericCommon(types) != NumberType || !Lambda.exists(types,type -> type == IntegerType)) continue;
             function valid(candidate:Type):Bool {
                 return Lambda.foreach(constraints,c -> c.type == candidate

@@ -3711,3 +3711,61 @@ test('N3 invariant structural anchors guide immutable state and append uses the 
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('N3 symmetric covariant structural constraints reuse a read-only common shape',()=>{
+  const base=[
+    'Unit :: Integer;',
+    'Other :: Integer;',
+    'Positive :: Integer where _ > 0;',
+    'unit (Unit) = 2;',
+    'other (Other) = 2;',
+    'positive (Positive) = 3;',
+    'Option (T) :: Some (T) | None;',
+    'choice = Some: 1;',
+    'pick (T): a (T), or: b (T) -> T = a;',
+    'pick three (T): a (T), or: b (T), otherwise: c (T) -> T = a;',
+    'consume (T): value (T), using: f ((T) -> Number) -> Number = value >> f;'
+  ].join('\n');
+  const source=base+'\n'+[
+    'low = {x: 1, data: [{amount: 2, label: "a", unit: unit, proof: positive, option: choice}]};',
+    'high = {x: 2.5, data: [{amount: 3.5, label: "b", unit: unit, proof: positive, option: choice}]};',
+    'left = pick: low, or: high;',
+    'right = pick: high, or: low;',
+    'left list = pick: [1], or: [2.5];',
+    'right list = pick: [2.5], or: [1];',
+    'three = pick three: low, or: high, otherwise: low;',
+    'three reverse = pick three: high, or: low, otherwise: high;',
+    'alternatives = [low, high];',
+    'safe = consume: {x: 1}, using: {r ({x: Number}) | r ~ x};',
+    'result = [left ~ x, right ~ x, (length of: left list), (length of: right list), three ~ x, three reverse ~ x, safe];'
+  ].join('\n');
+  const types=check(source);
+  const shape='{data: [{amount: Number, label: Text, option: Option (Integer), proof: Positive, unit: Unit}], x: Number}';
+  for(const name of ['left','right','three','three reverse'])assert.equal(types[name],shape,name);
+  for(const name of ['left list','right list'])assert.equal(types[name],'[Number]',name);
+  assert.equal(types.alternatives,'['+shape+']');
+  assert.equal(types.low,'{data: [{amount: Integer, label: Text, option: Option (Integer), proof: Positive, unit: Unit}], x: Integer}');
+  for(const [a,b] of [
+    ['{x: 1}','{y: 2.5}'],
+    ['{x: 1, proof: unit}','{x: 2.5, proof: other}'],
+    ['{x: 1, proof: positive}','{x: 2.5, proof: 3}'],
+    ['{x: 1, option: choice}','{x: 2.5, option: (Some: 2.5)}'],
+    ['{x: 1, data: [1]}','{x: 2.5, data: ["a"]}'],
+    ['{x: 1, f: {n (Integer) | n}}','{x: 2.5, f: {n (Number) | n}}']
+  ])for(const [x,y] of [[a,b],[b,a]])assert.throws(()=>check(base+'\nbad = pick: '+x+', or: '+y+';'),/Type check/,x+' / '+y);
+  assert.throws(()=>check(base+'\nbad = consume: {x: 2.5}, using: {r ({x: Integer}) | r ~ x};'),/Type check/);
+  const dir=mkdtempSync(join(tmpdir(),'mira-symmetric-structural-constraints-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php'])for(const flags of [['--checked'],['--checked','--tree-shake']]){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[1,2.5,1,1,1,2.5,1]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
