@@ -23,7 +23,7 @@ try{
   await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
   assert.deepEqual(await page.locator('#ide-layout>.mira-ui-row > *').evaluateAll(nodes=>nodes.map(n=>n.tagName)),['DETAILS','SECTION','DETAILS']);
   assert.equal(await page.locator('#workspace-tree').evaluate(e=>e.open),name==='desktop');
-  assert.equal(await page.locator('#inspector-panel').evaluate(e=>e.open),name==='desktop');
+  assert.equal(await page.locator('#inspector-panel').evaluate(e=>e.open),false);
   await page.evaluate(()=>{window.originalEditor=document.querySelector('.cm-editor');window.originalApi=document.querySelector('#api-search');});
   await page.locator('#inspector-panel > summary').click();
   await page.locator('#inspector-panel > summary').click();
@@ -740,6 +740,42 @@ try{
   assert.equal(await page.locator('#files button.selected').textContent(),'Music/Intervals.mira');
   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),snapshot);
   if(captureScreenshots) await page.screenshot({path:resolve(out,name+'-ide-widget-lab.png'),fullPage:true});
+  await context.close();
+ }
+ for(const [name,width,height] of [['phone',390,600],['desktop',1440,900]]){
+  const context=await browser.newContext({viewport:{width,height},isMobile:name==='phone',hasTouch:name==='phone',serviceWorkers:'block'});
+  const page=await context.newPage();
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto('http://127.0.0.1:'+server.address().port+'/editor.html');
+  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
+  assert.equal(await page.locator('#shell-tools').isHidden(),true);
+  assert.equal(await page.locator('#workspace-tree').isHidden(),true);
+  assert.equal(await page.locator('#inspector-panel').isHidden(),true);
+  const geometry=await page.locator('#editor').evaluate(el=>({height:el.getBoundingClientRect().height,top:el.getBoundingClientRect().top,viewport:innerHeight,scroll:document.documentElement.scrollHeight}));
+  assert.ok(geometry.height/geometry.viewport>=.72,JSON.stringify(geometry));
+  assert.ok(geometry.top<70,JSON.stringify(geometry));
+  assert.ok(geometry.scroll<=geometry.viewport+2,JSON.stringify(geometry));
+  await page.evaluate(()=>window.originalEditor=document.querySelector('.cm-editor'));
+  const source=await page.locator('.cm-content').innerText();
+  await page.locator('#shell-navigation').getByRole('button',{name:'File',exact:true}).click();
+  assert.equal(await page.locator('#workspace-tree').isVisible(),true);
+  assert.equal(await page.locator('#editor').isVisible(),name==='desktop');
+  await page.locator('#shell-navigation').getByRole('button',{name:'Ispeziona',exact:true}).click();
+  assert.equal(await page.locator('#inspector-panel').isVisible(),true);
+  await page.locator('#shell-more button').click();
+  assert.equal(await page.locator('#studio-theme').isVisible(),true);
+  assert.equal(await page.locator('#build-target').isVisible(),true);
+  await page.locator('#shell-navigation').getByRole('button',{name:'Codice',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
+  assert.equal(await page.locator('.cm-content').innerText(),source);
+  await page.locator('#shell-primary button').click();
+  await page.locator('#build-status').filter({hasText:'Esecuzione riuscita'}).waitFor();
+  assert.equal(await page.locator('#shell-output').isVisible(),true);
+  await page.locator('#shell-navigation').getByRole('button',{name:'Codice',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.originalEditor===document.querySelector('.cm-editor')),true);
+  assert.equal(await page.locator('.cm-content').innerText(),source);
+  assert.deepEqual(errors,[]);
+  if(captureScreenshots)await page.screenshot({path:resolve(out,name+'-editor-shell.png')});
   await context.close();
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}

@@ -130,7 +130,7 @@ for(const target of ['js','php']){
   assert.equal(run.status,0,run.stderr);layoutValues.push(JSON.parse(run.stdout));
  }
 }
-assert.deepEqual(layoutValues[0],layoutValues[1]);assert.deepEqual(layoutValues[0],{type:'row',children:[{type:'collapsible',label:'Workspace',initial:true,content:{type:'native',slot:'workspace'}},{type:'native',slot:'editor'},{type:'collapsible',label:'Inspector',initial:true,content:{type:'native',slot:'inspector'}}]});
+assert.deepEqual(layoutValues[0],layoutValues[1]);assert.deepEqual(layoutValues[0],{type:'row',children:[{type:'collapsible',label:'Workspace',initial:true,content:{type:'native',slot:'workspace'}},{type:'native',slot:'editor'},{type:'collapsible',label:'Inspector',initial:false,content:{type:'native',slot:'inspector'}}]});
 assert.equal(c.MiraStudioCompiler.compile(layoutSource,'js',null,false,null,true).ok,false);
 assert.equal(c.MiraStudioCompiler.compile(layoutSource.replace('"workspace"','42'),'js',layoutHost,false,null,true).ok,false);
 console.log('Verified checked native-slot GUI composition on JS and PHP.');

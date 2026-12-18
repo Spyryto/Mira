@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {spawnSync} from 'node:child_process';
-import {fieldContext,fieldRows} from '../studio/ide/field-context.js';
+import {fieldContext,dotFieldContext,fieldRows} from '../studio/ide/field-context.js';
 import {editor_fields__prefix__from as fields,editor_field_lookup__name__from as lookup,editor_field_tooltip as tooltip,editor_signature__returning as namedSignature} from '../dist/ide/editor-services.js';
 const ctx={};runInNewContext(readFileSync('dist/studio/compiler.js','utf8'),ctx);
 const base='Invoice :: {hours: Number, note?: Text, client: {name: Text}};\ninvoice (Invoice) = {hours: 2, client: {name: "A"}};';
@@ -43,3 +43,13 @@ assert.deepEqual(lexical(prior,'z +'),{x:'Number',y:'Number',z:'Number'});
 const probeSource='double: amount (Number) -> Number = 0 + 1;';
 assert.deepEqual(lexical(probeSource,'0 +'),{amount:'Number'});
 console.log('Verified compiler lexical environments: parameter binding, nested shadowing, sequential locals and completion probe.');
+
+// A dot is a shortcut for a verified field site, not a decimal rewrite.
+for(const suffix of ['result = invoice.','result = invoice~client.na'.replace('.na','.na')]){
+ const s=base+suffix,site=dotFieldContext(s,s.length);
+ assert.ok(site,s);assert.equal(s[site.from],'.');
+ assert.ok(fields(site.receiver,site.prefix,rows).length>0);
+}
+for(const suffix of ['result = 3.','result = "invoice.','result = invoice; # invoice.','result = invoice~3.']){
+ const s=base+suffix;assert.equal(dotFieldContext(s,s.length),null,s);
+}
