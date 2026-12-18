@@ -193,6 +193,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   const scope = new URL('./', self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  const relative=url.pathname.slice(scope.pathname.length);
   // URLs contain the immutable edition directory. Don't use the generic
   // navigation fallback for a pinned iframe, nor substitute a root asset.
   if(relative.startsWith('ide-build/')){
@@ -214,7 +215,6 @@ self.addEventListener('fetch', event => {
     return;
   }
   // Known documentation resources are one immutable installed edition.
-  const relative=url.pathname.slice(scope.pathname.length);
   const docPath=relative==='docs'?'docs/index.html':
     relative.endsWith('/')?relative+'index.html':
     docPaths.has(relative+'/index.html')?relative+'/index.html':relative;
