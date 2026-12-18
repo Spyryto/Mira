@@ -2989,13 +2989,13 @@ test('Knowledge Graph historical import: exact source rows, states, associations
  for(const [version,qs] of Object.entries(evidence.questioniPerVersione))for(const q of qs)
   assert.ok(graph.edges.some(e=>rel(e,'Question At')&&e.source==='proposal-'+q&&e.target==='v-'+version));
  assert.ok(nodes.has('v-0.109'));
- assert.equal(nodes.get('v-0.109').value.description,versions.at(-1).innovazione);
+ assert.equal(nodes.get('v-0.109').value.description,versions.find(v=>v.versione==='0.109').innovazione);
  for(const number of [388,390]){
   assert.equal(nodes.get('pr-'+number).value.state.tag,'Integrated');
   assert.ok(graph.edges.some(e=>rel(e,'Associated')&&e.source==='pr-'+number&&e.target==='v-0.109'));
  }
  // #152 was an alternative proposal, not the actual 0.109 release.
- assert.equal(nodes.get('pr-152').value.state,'Open');
+ assert.equal(nodes.get('pr-152').value.state.tag??nodes.get('pr-152').value.state,'Open');
  assert.ok(graph.edges.some(e=>rel(e,'Documents')&&e.source==='pr-127'&&e.target==='v-0.89.3'));
  assert.ok(graph.edges.some(e=>rel(e,'Resumes')&&e.source==='pr-173'&&e.target==='proposal-TOOL-01'));
 });
