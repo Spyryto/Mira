@@ -6,7 +6,10 @@ export function evolutionTree(data,evidence) {
   const qById=new Map(evidence.questioni.map(q=>[q.id,q]));
   const questions=ids=>(ids??[]).map(id=>{if(!qById.has(id))throw Error('Questione sconosciuta '+id);return qById.get(id)});
   for(const n of trunk){
-    n.pullRequest=evidence.pullRequest.filter(p=>p.versione===n.versione);
+    // A proposed version number can later be used by a different release.
+    // Keep an unmerged PR explicitly attached to a hypothetical branch there.
+    const hypothetical=new Set(data.albero.rami.filter(b=>b.versioneIpotizzata===n.versione).flatMap(b=>evidence.prPerRamo[b.id]??[]));
+    n.pullRequest=evidence.pullRequest.filter(p=>p.versione===n.versione&&(p.stato==='integrata'||!hypothetical.has(p.numero)));
     n.questioni=questions(evidence.questioniPerVersione[n.versione]);
   }
   const targets=new Set([...byId,...data.roadmap.map(r=>r.id),...data.alternative.map(a=>'pr-'+a.pr),...data.ere.map(e=>'era-'+e.id)]);
