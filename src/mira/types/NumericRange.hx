@@ -79,6 +79,23 @@ class NumericRange {
         return Math.isFinite(n) ? result : null;
     }
 
+    // Source spelling, not a rounded host Float, proves integral literal syntax.
+    public static function integralLiteral(text:String):Bool
+        return ~/^(0|[1-9][0-9]*)(\.0+)?$/.match(text);
+
+    // Inputs must already be proved integral.
+    public static function integralArithmetic(op:String,a:Null<NumericRange>,b:Null<NumericRange>,result:NumericRange):Bool {
+        if (a == null || b == null || !result.portable()) return false;
+        return switch (op) {
+            case "+" | "-" | "*": true;
+            case "/":
+                b.low == b.high && b.low != 0
+                    && (Math.abs(b.low) == 1 || (a.low == a.high && a.low % b.low == 0));
+            case "%": a.low == a.high && b.low == b.high && b.low != 0;
+            default: false;
+        };
+    }
+
     public static function literal(text:String):Null<NumericRange> {
         final result = literalBounds(text);
         return result != null && result.portable() ? result : null;
@@ -88,7 +105,14 @@ class NumericRange {
         if (!a.portable() || !b.portable()) return null;
         // A divisor approaching zero is deliberately not analysed, even if
         // its zero endpoint is open. No assumptions about overflow or NaN.
-        if (op == "/" && b.low <= 0 && b.high >= 0) return null;
+        if ((op == "/" || op == "%") && b.low <= 0 && b.high >= 0) return null;
+        // Exact singleton remainder only; endpoint bounds are not enough
+        // for the discontinuous remainder function.
+        if (op == "%") {
+            if (a.low != a.high || b.low != b.high) return null;
+            final value = a.low % b.low;
+            return Math.isFinite(value) ? new NumericRange(value,value,true,true) : null;
+        }
         var low = Math.POSITIVE_INFINITY;
         var high = Math.NEGATIVE_INFINITY;
         for (x in [a.low,a.high]) for (y in [b.low,b.high]) {

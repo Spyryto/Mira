@@ -20,13 +20,13 @@ function check(source,host){
 }
 test('types: literals, records, homogeneous lists, conditionals',()=>{
   assert.deepEqual(check('n = 42; s = "hello"; b = true; xs = [1, 2]; r = {name: s, age: n}; result = if (b) then n else 0;'),
-    {n:'Number',s:'Text',b:'Boolean',xs:'[Number]',r:'{age: Number, name: Text}',result:'Number'});
+    {n:'Integer',s:'Text',b:'Boolean',xs:'[Integer]',r:'{age: Integer, name: Text}',result:'Integer'});
 });
 test('types: top-level polymorphism and open structural field access',()=>{
   const result=check('identity: x = x; name of: x = x ~ name; a = identity: 42; b = identity: "ok"; c = name of: {name: "Ada", age: 2}; d = name of: {name: 9};');
   assert.equal(result['identity:'],"('a) -> 'a");
   assert.equal(result['name of:'],"({name: 'a | 'b}) -> 'a");
-  assert.equal(result.a,'Number');assert.equal(result.b,'Text');assert.equal(result.c,'Text');assert.equal(result.d,'Number');
+  assert.equal(result.a,'Integer');assert.equal(result.b,'Text');assert.equal(result.c,'Text');assert.equal(result.d,'Integer');
 });
 test('types: multiple fields on the same structural row and closure capture',()=>{
   const result=check('sum fields: x = x ~ a + x ~ b; r = sum fields: {a: 2, b: 3, extra: true}; make: x = {y | x + y}; f = make: 3; y = 2 >> f;');
@@ -40,9 +40,9 @@ test('types: sections, collection map and fold, immutable closed update',()=>{
 test('types: invalid programs are rejected, not coerced',()=>{
   for(const [source,pattern] of [
     ['n = 1 + "x";',/expected Number, got Text/],
-    ['x = if (1) then 2 else 3;',/expected Boolean, got Number/],
-    ['x = if (true) then 2 else "no";',/expected Number, got Text/],
-    ['xs = [1, "x"];',/expected Number, got Text/],
+    ['x = if (1) then 2 else 3;',/expected Boolean, got Integer/],
+    ['x = if (true) then 2 else "no";',/expected Integer, got Text/],
+    ['xs = [1, "x"];',/expected Integer, got Text/],
     ['f: x = x ~ name; result = f: {age: 2};',/missing record field name/],
     ['xs = select: [1, 2], with: {x | x + 1};',/expected Boolean, got Number/],
     ['x = x;',/recursive value dependency not supported/],
@@ -58,12 +58,12 @@ test('types: direct and mutual recursion are inferred before generalization',()=
   assert.equal(result['even:'],'(Number) -> Boolean');
   assert.equal(result['odd:'],'(Number) -> Boolean');
   assert.equal(result.x,'Number');assert.equal(result.y,'Boolean');
-  assert.throws(()=>check('bad: x = if (true) then (bad: 1) else (bad: "x");'),/expected Number, got Text|expected Text, got Number/);
+  assert.throws(()=>check('bad: x = if (true) then (bad: 1) else (bad: "x");'),/expected Integer, got Text|expected Text, got Integer/);
   assert.throws(()=>check('a = b; b = a;'),/recursive value dependency not supported/);
 });
 test('types: dependencies respect lexical shadowing and source order',()=>{
   const result=check('a = identity: "hello"; identity: x = x; f: a = a; n = f: 42;');
-  assert.equal(result.a,'Text');assert.equal(result.n,'Number');
+  assert.equal(result.a,'Text');assert.equal(result.n,'Integer');
   assert.equal(result['f:'],"('a) -> 'a");
 });
 test('types: structural projections are stable under deterministic field permutations',()=>{
@@ -81,22 +81,22 @@ test('types: structural projections are stable under deterministic field permuta
 
 test('types: immutable local identity and projection can be polymorphic',()=>{
   const result=check('result = () >> {| id = {x | x}; get = {x | x ~ name}; {a: (1 >> id), b: ("x" >> id), c: ({name: true, age: 2} >> get), d: ({name: 7} >> get)}};');
-  assert.equal(result.result,'{a: Number, b: Text, c: Boolean, d: Number}');
+  assert.equal(result.result,'{a: Integer, b: Text, c: Boolean, d: Integer}');
 });
 test('types: local generalization never quantifies captured variables',()=>{
   const result=check('make: x = () >> {| get = {y | x}; {a: (1 >> get), b: ("x" >> get)}}; result = make: true;');
   assert.equal(result['make:'],"('a) -> {a: 'a, b: 'a}");
   assert.equal(result.result,'{a: Boolean, b: Boolean}');
-  assert.throws(()=>check('bad: f = () >> {| alias = f; a = 1 >> alias; "x" >> alias};'),/expected Number, got Text|expected Text, got Number/);
+  assert.throws(()=>check('bad: f = () >> {| alias = f; a = 1 >> alias; "x" >> alias};'),/expected Integer, got Text|expected Text, got Integer/);
   assert.throws(()=>check('bad: x = () >> {| get = {y | x}; a = (1 >> get) + 2; if ("x" >> get) then a else 0};'),/expected Boolean, got Number|expected Number, got Boolean/);
 });
 test('types: computed locals remain monomorphic under the value restriction',()=>{
-  assert.throws(()=>check('result = () >> {| id = () >> {| {x | x}}; a = 1 >> id; "x" >> id};'),/expected Number, got Text|expected Text, got Number/);
+  assert.throws(()=>check('result = () >> {| id = () >> {| {x | x}}; a = 1 >> id; "x" >> id};'),/expected Integer, got Text|expected Text, got Integer/);
 });
 test('types: open record updates replace fields without losing the remaining row',()=>{
   const result=check('rename: r = update: r, with: {name: "Ada"}; a = rename: {name: 1, age: 20}; b = rename: {name: true, active: false}; bump: r = update: r, with: {hours: (r ~ hours + 1)}; c = bump: {hours: 2, paid: false};');
   assert.equal(result['rename:'],"({name: 'a | 'b}) -> {name: Text | 'b}");
-  assert.equal(result.a,'{age: Number, name: Text}');
+  assert.equal(result.a,'{age: Integer, name: Text}');
   assert.equal(result.b,'{active: Boolean, name: Text}');
   assert.equal(result['bump:'],"({hours: Number | 'a}) -> {hours: Number | 'a}");
   assert.equal(result.c,'{hours: Number, paid: Boolean}');
@@ -127,7 +127,7 @@ test('types: constrained record fields and captured variables retain their restr
   assert.equal(result['same field:as:'],"({value: 'a | 'b}, {value: 'a | 'c}) -> Boolean where 'a: ScalarEq");
   assert.equal(result['capture:'],"('a) -> ('a) -> Boolean where 'a: ScalarEq");
   assert.throws(()=>check('same field: r, as: s = r ~ value == s ~ value; bad = same field: {value: [1]}, as: {value: [2]};'),/ScalarEq requires/);
-  assert.throws(()=>check('bad: x = () >> {| eq = {y | x == y}; first = 1 >> eq; "a" >> eq};'),/expected Number, got Text|expected Text, got Number/);
+  assert.throws(()=>check('bad: x = () >> {| eq = {y | x == y}; first = 1 >> eq; "a" >> eq};'),/expected Integer, got Text|expected Text, got Integer/);
 });
 test('types: scalar predicates reject incompatible types regardless of alias direction',()=>{
   for(const source of [
@@ -137,7 +137,7 @@ test('types: scalar predicates reject incompatible types regardless of alias dir
     'same: a, as: b = a == b; x = same: {x | x}, as: {y | y};',
     'bad: x = () >> {| a = x == x; x ~ name};',
     'bad: x = () >> {| a = x ~ name; x == x};'
-  ])assert.throws(()=>check(source),/ScalarEq requires|expected Number, got Text|expected Text, got Number/);
+  ])assert.throws(()=>check(source),/ScalarEq requires|expected Integer, got Text|expected Text, got Integer/);
 });
 test('types: scalar constraints resolve through arithmetic and recursive groups',()=>{
   const result=check('positive: x = if (x == x) then (x + 1) else 0; first: x, with: y = if (x == y) then true else (second: y, with: x); second: x, with: y = first: y, with: x; n = first: 1, with: 1;');
@@ -181,7 +181,7 @@ test('types: CLI reports expression anchors with machine-readable token ranges',
     writeFileSync(input,'x = 1;');
     r=spawnSync('node',['dist/mira.cjs',input,'--check-json'],{encoding:'utf8'});
     assert.equal(r.status,0);
-    assert.equal(JSON.parse(r.stdout).types[0].type,'Number');
+    assert.equal(JSON.parse(r.stdout).types[0].type,'Integer');
     assert.deepEqual(JSON.parse(r.stdout).diagnostics,[]);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
@@ -224,7 +224,7 @@ test('types: explicitly quantified host signatures instantiate independently',()
     'transform:with:':{forall:['a','b'],parameters:[{list:a},{parameters:[a],result:b}],result:{list:b}}
   }};
   const result=check('n = log 42; s = log "hello"; flag = log true; rec = log {name: "Ada"}; xs = transform: [1, 2], with: {x | "text"};',host);
-  assert.equal(result.n,'Number');assert.equal(result.s,'Text');assert.equal(result.flag,'Boolean');
+  assert.equal(result.n,'Integer');assert.equal(result.s,'Text');assert.equal(result.flag,'Boolean');
   assert.equal(result.rec,'{name: Text}');assert.equal(result.xs,'[Text]');
   assert.throws(()=>check('result = (log "text") + 1;',host),/Number/);
   assert.throws(()=>check('result = transform: [1, 2], with: {x | x AND true};',host),/Number|Boolean/);
@@ -280,7 +280,7 @@ test('types: structured schemas preserve variables, constraints and open rows',(
     const v=(id,scalarEq=false,row=false,lacks=[])=>({kind:'Variable',id,scalarEq,row,lacks});
     assert.deepEqual(report[0].schema,{kind:'Function',parameters:[v(0,true),v(0,true)],result:{kind:'Boolean'}});
     assert.deepEqual(report[1].schema,{kind:'Function',parameters:[{kind:'Record',fields:[{name:'name',type:v(0)}],tail:v(1,false,true,['name'])}],result:v(0)});
-    assert.deepEqual(report[2].schema,{kind:'Record',fields:[{name:'a',type:{kind:'List',item:{kind:'Number'}}},{name:'z',type:{kind:'Boolean'}}],tail:null});
+    assert.deepEqual(report[2].schema,{kind:'Record',fields:[{name:'a',type:{kind:'List',item:{kind:'Integer'}}},{name:'z',type:{kind:'Boolean'}}],tail:null});
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
@@ -297,13 +297,13 @@ test('types: annotations remain structural, exact and checked in recursive group
   const result=check('even: n (Number) -> Boolean = if (n <= 0) then true else (odd: (n - 1)); odd: n = if (n <= 0) then false else (even: (n - 1)); x = even: 2;');
   assert.equal(result['odd:'],'(Number) -> Boolean');
   for(const [source,pattern] of [
-    ['x (Text) = 1;',/expected Text, got Number/],
+    ['x (Text) = 1;',/expected Text, got Integer/],
     ['f: x (Text) = x + 1;',/expected Number, got Text/],
     ['f: x (Number) -> Boolean = x + 1;',/expected Boolean, got Number/],
     ['f: r ({name: Text}) = r ~ age;',/missing record field age/],
     ['f: r ({name: Text}) = r ~ name; a = f: {name: "Ada", age: 1};',/missing record field age/],
-    ['even: n (Number) -> Boolean = odd: n; odd: n = 1;',/expected Boolean, got Number/],
-    ['xs ([Text]) = [1];',/expected Text, got Number/],
+    ['even: n (Number) -> Boolean = odd: n; odd: n = 1;',/expected Boolean, got Integer/],
+    ['xs ([Text]) = [1];',/expected Text, got Integer/],
     ['x (Dynamic) = 1;',/Unknown annotation type Dynamic/],
     ['f: x ({a: Number, a: Text}) = x;',/Duplicate type field a/],
     ['f: x (Number, y: Text) = x;',/Unexpected token in type annotation/]
@@ -359,7 +359,7 @@ test('types: local annotations check initializers, preserve scope and reject inv
   for(const [source,pattern] of [
     ['f = {x (Text) | x + 1};',/expected Number, got Text/],
     ['f = {x (Number) | x}; r = "a" >> f;',/expected Number, got Text/],
-    ['r = () >> {| values ([Text]) = [1]; values};',/expected Text, got Number/],
+    ['r = () >> {| values ([Text]) = [1]; values};',/expected Text, got Integer/],
     ['r = () >> {| first = later; later (Number) = 1; first};',/used before its declaration/],
     ['f = {x (Number) | x (Text) = "a"; x};',/Duplicate or shadowed local name/],
     ['f = {x (Number), x (Text) | x};',/Duplicate or conflicting block parameter/],
@@ -367,8 +367,8 @@ test('types: local annotations check initializers, preserve scope and reject inv
     ['r = () >> {| x () = 1; x};',/Expected a type annotation/],
     ['r = () >> {| x (Number) = 1;};',/end with a value expression/]
   ])assert.throws(()=>check(source),pattern,source);
-  assert.equal(check('f = {x | x}; r = () >> {| f (1 + 2)};').r,'Number');
-  assert.equal(check('r = () >> {| id = {x | x}; {a: (1 >> id), b: ("a" >> id)}};').r,'{a: Number, b: Text}');
+  assert.equal(check('f = {x | x}; r = () >> {| f (1 + 2)};').r,'Integer');
+  assert.equal(check('r = () >> {| id = {x | x}; {a: (1 >> id), b: ("a" >> id)}};').r,'{a: Integer, b: Text}');
 });
 test('types: typed blocks and locals erase identically in JS and PHP',()=>{
   const dir=mkdtempSync(join(tmpdir(),'mira-local-annotations-'));
@@ -514,7 +514,7 @@ test('types: anonymous numeric refinements accept only proven input and reject i
 });
 test('types: word operators support boolean conjunction with comparison precedence and short circuit',()=>{
   assert.deepEqual(check('a = 1 < 2 AND 3 <= 4; both: x, and: y = x AND y; b = both: true, and: false;'),{a:'Boolean','both:and:':'(Boolean, Boolean) -> Boolean',b:'Boolean'});
-  assert.throws(()=>check('x = 1 AND true;'),/expected Boolean, got Number/);
+  assert.throws(()=>check('x = 1 AND true;'),/expected Boolean, got Integer/);
   const dir=mkdtempSync(join(tmpdir(),'mira-logic-'));
   try{
     const input=join(dir,'program.mira');
@@ -575,7 +575,7 @@ test('types: static interval proofs for bounded arithmetic and typed function re
     ['bad: p (Percentage) -> Percentage = 1 / p;',/refinement not statically proven/],
     ['bad: p (Number) -> Percentage = p / 2;',/refinement not statically proven/],
     ['bad (Percentage) = 9007199254740991 + 1;',/refinement violated/],
-    ['bad (Percentage) = 10 % 3;',/refinement not statically proven/],
+    ['bad (Percentage) = 150 % 200;',/refinement violated/],
     ['bad: p (Number where _ > 0 AND _ <= 100) -> Number where _ > 0 = p / 2;',/refinement not statically proven/]
   ])assert.throws(()=>check(source+extra),pattern,extra);
 });
@@ -751,7 +751,7 @@ test('types: checked compilation emits only unresolved numerical guards and reje
         'x (Integer) = (9007199254740991 + 2) - 2;',
         'x (Integer) = 1 / 0;',
         'bad: x (Integer) -> Integer = x / 2;',
-        'f: x (Integer) = x; bad = f: 3;'
+        'f: x (Integer) = x; bad = f: 3.0;'
       ])assert.notEqual(compile(src,target).status,0,src);
     }
     assert.throws(()=>check(guarded),/refinement not statically proven/);
@@ -854,14 +854,14 @@ test('types: exhaustive contextual match types payloads and preserves user selec
   const src='Session :: {user: Text}; Connection :: Disconnected | Connecting | Connected (Session) | Failed (Text); session (Session) = {user: "Ada"}; connection = Connected: session; describe connection: c (Connection) = match: c {disconnected: {| "offline"}, connecting: {| "waiting"}, connected: {s | s ~ user}, failed: {error | error}}; match: x = x; match: x, with: y = y; process = {handlers | handlers}; ordinary = match: 42; ordinary with = match: connection, with: 7; ordinary record = match: (process {connected: {| 1}, disconnected: {| 0}}); result = describe connection: connection; direct = match: (Connected: session) {disconnected: {| 0}, connecting: {| 1}, connected: {s | 2}, failed: {e | 3}};';
   const t=check(src);
   assert.equal(t['describe connection:'],'(Connection) -> Text');assert.equal(t.result,'Text');
-  assert.equal(t.ordinary,'Number');assert.equal(t['ordinary with'],'Number');assert.equal(t.direct,'Number');
-  assert.equal(t['ordinary record'],'{connected: () -> Number, disconnected: () -> Number}');
+  assert.equal(t.ordinary,'Integer');assert.equal(t['ordinary with'],'Integer');assert.equal(t.direct,'Integer');
+  assert.equal(t['ordinary record'],'{connected: () -> Integer, disconnected: () -> Integer}');
   for(const [extra,pattern] of [
     ['bad = match: connection {disconnected: {| 0}};',/Non-exhaustive match/],
     ['bad = match: connection {disconnected: {| 0}, disconnected: {| 1}};',/Duplicate match alternative/],
     ['bad = match: connection {missing: {| 0}};',/Unknown match alternative/],
     ['bad = match: connection {disconnected: {| 0}, connecting: {| 1}, connected: {| 2}, failed: {e | 3}};',/Wrong match handler arity/],
-    ['bad = match: connection {disconnected: {| 0}, connecting: {| 1}, connected: {s | 2}, failed: {e | e}};',/expected Number, got Text/],
+    ['bad = match: connection {disconnected: {| 0}, connecting: {| 1}, connected: {s | 2}, failed: {e | e}};',/expected Integer, got Text/],
     ['bad = match: 42 {disconnected: {| 0}};',/requires a known sum type/],
     ['bad = match: connection {disconnected: {| 0}, connecting: {| 1}, connected: {s (Text) | 2}, failed: {e | 3}};',/Match handler parameters are typed/]
   ])assert.throws(()=>check(src+extra),pattern,extra);
@@ -913,13 +913,13 @@ test('types: parametric nominal sums instantiate independently and infer constru
   assert.equal(t.a,'Result (Number, Text)');
   assert.equal(t.b,'Result (Text, Number)');
   assert.equal(t.values,'[Result (Number, Text)]');
-  assert.equal(t['some number'],'Option (Number)');
+  assert.equal(t['some number'],'Option (Integer)');
   assert.equal(t['some text'],'Option (Text)');
   assert.equal(t['none text'],'Option (Text)');
   assert.equal(t['none number'],'Option (Number)');
   assert.equal(t.percent,'Option (Percentage)');
   assert.equal(t.wrapped,'Envelope (Number)');
-  assert.equal(t.inferred,"Result (Number, 'a)");
+  assert.equal(t.inferred,"Result (Integer, 'a)");
   assert.equal(t.result,'Number');
   for(const [extra,pattern] of [
     ['bad (Result (Number, Text)) = Ok: "wrong";',/expected Number, got Text/],
@@ -934,14 +934,14 @@ test('types: parametric nominal sums instantiate independently and infer constru
     ['Wrong :: Wrong One | Wrong Two; bad (Result (Number, Text)) = Wrong One;',/expected Result/]
   ])assert.throws(()=>check(src+extra),pattern,extra);
   const pair='Pair (T) :: Both ({left: T, right: T}) | Neither; good = Both: {left: 1, right: 2};';
-  assert.equal(check(pair).good,'Pair (Number)');
-  assert.throws(()=>check(pair+'bad = Both: {left: 1, right: "x"};'),/expected Number, got Text|expected Text, got Number/);
+  assert.equal(check(pair).good,'Pair (Integer)');
+  assert.throws(()=>check(pair+'bad = Both: {left: 1, right: "x"};'),/expected Integer, got Text|expected Text, got Integer/);
 });
 test('types: generic sums preserve native representation and typed match on both targets',()=>{
   const dir=mkdtempSync(join(tmpdir(),'mira-parametric-sum-'));
   try{
     const input=join(dir,'program.mira');
-    const src='Result (Success Type, Failure Type) :: Ok (Success Type) | Err (Failure Type); Option (element type) :: Some (element type) | None; a (Result (Number, Text)) = Ok: 42; b (Result (Number, Text)) = Err: "bad"; empty (Option (Number)) = None; present = Some: 7; read result: r (Result (Number, Text)) = match: r {ok: {n | n}, err: {e | 0}}; read option: o (Option (Number)) = match: o {some: {n | n}, none: {| 0}}; result = [(read result: a), (read result: b), (read option: empty), (read option: present)];';
+    const src='Result (Success Type, Failure Type) :: Ok (Success Type) | Err (Failure Type); Option (element type) :: Some (element type) | None; a (Result (Number, Text)) = Ok: 42; b (Result (Number, Text)) = Err: "bad"; empty (Option (Number)) = None; present (Option (Number)) = Some: 7; read result: r (Result (Number, Text)) = match: r {ok: {n | n}, err: {e | 0}}; read option: o (Option (Number)) = match: o {some: {n | n}, none: {| 0}}; result = [(read result: a), (read result: b), (read option: empty), (read option: present)];';
     writeFileSync(input,src);
     for(const target of ['js','php']){
       const r=spawnSync('node',['dist/mira.cjs',input,target,'--checked'],{encoding:'utf8'});
@@ -960,8 +960,8 @@ test('types: discursive type parameters use ordinary names and declaration-local
   const t=check(src);
   assert.equal(t.a,'Result (Number, Text)');
   assert.equal(t.b,'Result (Number, Text)');
-  assert.equal(t.wrapped,'Envelope (Number)');
-  assert.equal(t.pair,'Pair (Number)');
+  assert.equal(t.wrapped,'Envelope (Integer)');
+  assert.equal(t.pair,'Pair (Integer)');
   assert.equal(t.result,'Number');
   for(const [extra,pattern] of [
     ['Duplicate (item type, item type) :: One (item type) | Other;',/Invalid or duplicate type parameter/],
@@ -969,7 +969,7 @@ test('types: discursive type parameters use ordinary names and declaration-local
     ['Invalid (Result) :: One (Number) | Other;',/Invalid or duplicate type parameter/],
     ['Invalid (item type,) :: One (Number) | Other;',/Empty final selector segment/],
     ['bad (item type) = 1;',/Unknown annotation type item type/],
-    ['bad (Result (Number, Text)) = Err: 1;',/expected Text, got Number/]
+    ['bad (Result (Number, Text)) = Err: 1;',/expected Text, got Integer/]
   ])assert.throws(()=>check(src+extra),pattern,extra);
 });
 
@@ -1008,10 +1008,10 @@ test('types: explicitly generic functions are universally checked and independen
   const src='Option (Element Type) :: Some (Element Type) | None; identity (Value Type): x (Value Type) -> Value Type = x; singleton (element type): value (element type) -> [element type] = [value]; choose (Item Type): option (Option (Item Type)), fallback: value (Item Type) -> Item Type = match: option {some: {x | x}, none: {| value}}; pair (Left Type, Right Type): x (Left Type), with: y (Right Type) -> {left: Left Type, right: Right Type} = {left: x, right: y}; a = identity: 42; b = identity: "Ada"; c = singleton: "Mira"; d = choose: (Some: 7), fallback: 0; e = choose: None, fallback: "empty"; f = pair: 1, with: "x";';
   const t=check(src);
   assert.equal(t['identity:'],"('a) -> 'a");
-  assert.equal(t.a,'Number');
+  assert.equal(t.a,'Integer');
   assert.equal(t.b,'Text');
   assert.equal(t.c,'[Text]');
-  assert.equal(t.d,'Number');
+  assert.equal(t.d,'Integer');
   assert.equal(t.e,'Text');
   for(const [extra,pattern] of [
     ['bad (T): x (T) -> T = 1;',/Cannot specialize explicit type parameter/],
@@ -1024,7 +1024,7 @@ test('types: explicitly generic functions are universally checked and independen
     ['bad (T, T): x (T) -> T = x;',/Invalid or duplicate type parameter/],
     ['bad (Value Type) = 1;',/Unknown annotation type Value Type/],
     ['bad (T): x (T) -> T = bad: x;',/Recursive explicitly generic/],
-    ['bad = choose: (Some: 1), fallback: "wrong";',/expected Number, got Text|expected Text, got Number/]
+    ['bad = choose: (Some: 1), fallback: "wrong";',/expected Integer, got Text|expected Text, got Integer/]
   ]) assert.throws(()=>check(src+extra),pattern,extra);
 });
 test('types: explicit generic function signatures are erased on JS and PHP',()=>{
@@ -1088,7 +1088,7 @@ test('types: first-class validation results evaluate the input once on JS and PH
 });
 
 test('types: parametric nominal records and lists preserve their identity and arguments',()=>{
-  const src='Pair (First Type, Second Type) :: {first: First Type, second: Second Type}; Bag (Element Type) :: [Element Type]; Envelope (T) :: {pair: Pair (T, Text), items: Bag (T)}; make pair (A, B): x (A), with: y (B) -> Pair (A, B) = {first: x, second: y}; first of (T, U): p (Pair (T, U)) -> T = p ~ first; a = make pair: 42, with: "Ada"; b = make pair: "Mira", with: true; c (Bag (Number)) = [1, 2]; wrapped (Envelope (Number)) = {pair: a, items: c}; result = first of: a; other = first of: b;';
+  const src='Pair (First Type, Second Type) :: {first: First Type, second: Second Type}; Bag (Element Type) :: [Element Type]; Envelope (T) :: {pair: Pair (T, Text), items: Bag (T)}; make pair (A, B): x (A), with: y (B) -> Pair (A, B) = {first: x, second: y}; first of (T, U): p (Pair (T, U)) -> T = p ~ first; a (Pair (Number, Text)) = make pair: 42, with: "Ada"; b = make pair: "Mira", with: true; c (Bag (Number)) = [1, 2]; wrapped (Envelope (Number)) = {pair: a, items: c}; result = first of: a; other = first of: b;';
   const t=check(src);
   assert.equal(t.a,'Pair (Number, Text)');
   assert.equal(t.b,'Pair (Text, Boolean)');
@@ -1132,7 +1132,7 @@ test('types: nominal parametric data erase to ordinary records and lists on both
 });
 
 test('types: recursive sum references preserve arguments and allow nested exhaustive match',()=>{
-  const src='Tree (Element Type) :: Leaf (Element Type) | Branch ([Tree (Element Type)]); Chain :: End | Link ({value: Number, next: Chain}); sum tree: tree (Tree (Number)) -> Number = match: tree {leaf: {n | n}, branch: {children | fold: children, with: {acc, child | acc + (sum tree: child)}, from: 0}}; head: chain (Chain) -> Number = match: chain {end: {| 0}, link: {node | match: (node ~ next) {end: {| node ~ value}, link: {next | next ~ value}}}}; a = Leaf: 42; b = Branch: [a, (Branch: [(Leaf: 7)])]; c = Leaf: "Mira"; chain = Link: {value: 1, next: (Link: {value: 2, next: End})}; result = sum tree: b; other = head: chain;';
+  const src='Tree (Element Type) :: Leaf (Element Type) | Branch ([Tree (Element Type)]); Chain :: End | Link ({value: Number, next: Chain}); sum tree: tree (Tree (Number)) -> Number = match: tree {leaf: {n | n}, branch: {children | fold: children, with: {acc, child | acc + (sum tree: child)}, from: 0}}; head: chain (Chain) -> Number = match: chain {end: {| 0}, link: {node | match: (node ~ next) {end: {| node ~ value}, link: {next | next ~ value}}}}; a (Tree (Number)) = Leaf: 42; b (Tree (Number)) = Branch: [a, (Branch: [(Leaf: 7)])]; c = Leaf: "Mira"; chain = Link: {value: 1, next: (Link: {value: 2, next: End})}; result = sum tree: b; other = head: chain;';
   const t=check(src);
   assert.equal(t.a,'Tree (Number)');
   assert.equal(t.b,'Tree (Number)');
@@ -1154,7 +1154,7 @@ test('types: recursive trees and chains use ordinary native sum records on JS an
   const dir=mkdtempSync(join(tmpdir(),'mira-recursive-sums-'));
   try{
     const input=join(dir,'program.mira');
-    const src='Tree (T) :: Leaf (T) | Branch ([Tree (T)]); sum tree: tree (Tree (Number)) -> Number = match: tree {leaf: {n | n}, branch: {children | fold: children, with: {acc, child | acc + (sum tree: child)}, from: 0}}; a = Branch: [(Leaf: 2), (Branch: [(Leaf: 3), (Leaf: 4)])]; result = sum tree: a;';
+    const src='Tree (T) :: Leaf (T) | Branch ([Tree (T)]); sum tree: tree (Tree (Number)) -> Number = match: tree {leaf: {n | n}, branch: {children | fold: children, with: {acc, child | acc + (sum tree: child)}, from: 0}}; a (Tree (Number)) = Branch: [(Leaf: 2), (Branch: [(Leaf: 3), (Leaf: 4)])]; result = sum tree: a;';
     writeFileSync(input,src);
     for(const target of ['js','php']){
       const r=spawnSync('node',['dist/mira.cjs',input,target,'--checked'],{encoding:'utf8'});
@@ -1182,9 +1182,9 @@ test('0.65 module identities preserve local names, constructors, sections and re
   const t=check(src);
   const prefix='Music / Jazz Harmony / ';
   assert.equal(t[prefix+'a'],prefix+'Note');
-  assert.equal(t[prefix+'tree'],prefix+'Tree (Number)');
+  assert.equal(t[prefix+'tree'],prefix+'Tree (Integer)');
   assert.equal(t[prefix+'result'],'Number');
-  assert.equal(t[prefix+'shadow'],'Number');
+  assert.equal(t[prefix+'shadow'],'Integer');
   assert.equal(t[prefix+'valid'],prefix+'Result ('+prefix+'Pitch, Text)');
   assert.equal(check('module name = "legacy"; result = module name;').result,'Text');
 });
@@ -1232,9 +1232,9 @@ test('0.66 flat interfaces accept inferred selectors, values and public nominal 
   assert.equal(t[p+'square:'],'(Number) -> Number');
   assert.equal(t[p+'add:by:'],'(Number, Number) -> Number');
   assert.equal(t[p+'a'],p+'Pair (Number, Text)');
-  assert.equal(t[p+'b'],p+'Option (Number)');
+  assert.equal(t[p+'b'],p+'Option (Integer)');
   assert.equal(t[p+'result'],'Number');
-  assert.equal(check('module M; interface implementation x = 1;')['M / x'],'Number');
+  assert.equal(check('module M; interface implementation x = 1;')['M / x'],'Integer');
   for(const [source,pattern] of [
     ['interface missing:; implementation x = 1;',/Unknown interface export missing:/],
     ['interface add:by:; add: by: ; implementation add: a, by: b = a + b;',/Duplicate interface export add:by:/],
@@ -1323,8 +1323,8 @@ test('0.68 public contracts supply parameter and result annotations without repe
   assert.equal(t[p+'square:'],'(Number) -> Number');
   assert.equal(t[p+'add:by:'],'(Number, Number) -> Number');
   assert.equal(t[p+'identity:'],"('a) -> 'a");
-  assert.equal(t[p+'a'],'Number');assert.equal(t[p+'b'],'Text');
-  assert.equal(t[p+'c'],'{first: Number, second: Text}');
+  assert.equal(t[p+'a'],'Integer');assert.equal(t[p+'b'],'Text');
+  assert.equal(t[p+'c'],'{first: Integer, second: Text}');
   assert.equal(t[p+'result'],p+'Amount');
   assert.equal(t[p+'double:'],'(Number) -> Number');
   assert.equal(check('module M; interface f: :: (Number) -> Number; implementation f: x (Number) -> Number = x;')['M / f:'],'(Number) -> Number');
@@ -2956,7 +2956,7 @@ test('separate signatures: generic aliases, before or after definition, complete
  const after='increment: x = x+1; increment: :: (Number) -> Number; result = increment: 2;';
  assert.equal(check(after).result,'Number');
  const whole='Transformation (A,B) := (A) -> B; identity (T): :: Transformation (T,T); identity: x = x; n = identity: 3; s = identity: "ok";';
- const types=check(whole);assert.equal(types.n,'Number');assert.equal(types.s,'Text');
+ const types=check(whole);assert.equal(types.n,'Integer');assert.equal(types.s,'Text');
  assert.equal(check('inc: :: (Number) -> Number; inc: x (Number) -> Number = x+1; result = inc: 2;').result,'Number');
 });
 
@@ -3157,7 +3157,8 @@ test('scalar equality: primitive Integer and Number are comparable without unify
   assert.equal(types.count,'Integer');
   assert.equal(types.number,'Number');
   assert.equal(types.result,'[Boolean]');
-  assert.equal(check('zero = 0;').zero,'Number');
+  assert.equal(check('zero = 0;').zero,'Integer');
+  assert.equal(check('zero = 0.0;').zero,'Number');
   for(const bad of [
     'n (Integer) = 2; bad = n == "2";',
     'n (Integer) = 2; bad = false != n;',
@@ -3470,6 +3471,349 @@ test('numeric join: concrete primitive alternatives widen without unifying ident
         assert.equal(run.status,0,run.stderr);
         assert.deepEqual(JSON.parse(run.stdout),[[2,2,2,2,2],[2,2.5,4],[2.5,2,4],[2,4,2.5]]);
       }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('numeric inference N3: lexical intention, portable proofs and immutable aliases',()=>{
+  const source=[
+    'whole = 6;',
+    'divisor = 2;',
+    'decimal = 2.0;',
+    'fraction = 2.5;',
+    'quotient = 6 / 2;',
+    'mixed = 6 / 2.0;',
+    'inexact = 5 / 2;',
+    'via names = whole / divisor;',
+    'declared (Number) = 6;',
+    'widened = declared / divisor;',
+    'sum = 2 + 3;',
+    'product = 2 * 3;',
+    'remainder = 7 % 2;',
+    'decimal sum = 2.0 + 3;',
+    'rounded decimal = 2.0000000000000001;',
+    'large = 9007199254740992;',
+    'overflow = 9007199254740991 + 1;',
+    'increment: n (Integer) = n + 1;',
+    'divide: n (Integer) = n / 1;',
+    'local calculation = {| a = 6; b = 2; a / b};',
+    'converted (Integer) = 2.0;',
+    'ints = [1, 2, 3];',
+    'numbers = [1, 2.0, 3];',
+    'result = [quotient, mixed, inexact, via names, widened, sum, product, remainder, decimal sum, converted];'
+  ].join('\n');
+  const types=check(source);
+  for(const name of ['whole','divisor','quotient','via names','sum','product','remainder','converted'])assert.equal(types[name],'Integer',name);
+  for(const name of ['decimal','fraction','mixed','inexact','declared','widened','decimal sum','rounded decimal','large','overflow'])assert.equal(types[name],'Number',name);
+  assert.equal(types['increment:'],'(Integer) -> Number');
+  assert.equal(types['divide:'],'(Integer) -> Integer');
+  assert.equal(types['local calculation'],'() -> Integer');
+  assert.equal(types.ints,'[Integer]');
+  assert.equal(types.numbers,'[Number]');
+  assert.equal(types.result,'[Number]');
+  for(const bad of [
+    'bad (Integer) = 5 / 2;',
+    'bad (Integer) = 9007199254740991 + 1;',
+    'bad (Integer) = 2.0000000000000001;',
+    'take: n (Integer) = n; x (Number) = 2.5; bad = take: x;'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-inference-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(out.status,0,out.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[3,3,2.5,3,3,5,6,1,5,2]);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 contextual numeric compatibility preserves direction and immutable shape identities',()=>{
+  const source=[
+    'Point := {x: Number, y: Number};',
+    'origin (Point) = {x: 0, y: 0};',
+    'read: p (Point) -> Number = p ~ x;',
+    'raw = {x: 2, y: 3};',
+    'read raw = read: raw;',
+    'mapped = collect: [1,2], with: {x (Number) | x + 1};',
+    'total = fold: [1,2], with: (+), from: 0;',
+    'mixed = append: 2.5, to: [1];',
+    'reverse = append: 1, to: [2.5];',
+    'same: a, as: b = a == b;',
+    'equal = same: 2, as: 2.0;',
+    'equal reverse = same: 2.0, as: 2;',
+    'result = [read raw, total, (length of: mapped), (length of: mixed), (length of: reverse)];'
+  ].join('\n');
+  const types=check(source);
+  assert.equal(types.raw,'{x: Integer, y: Integer}');
+  assert.equal(types['read raw'],'Number');
+  assert.equal(types.mapped,'[Number]');
+  assert.equal(types.total,'Number');
+  assert.equal(types.mixed,'[Number]');
+  assert.equal(types.reverse,'[Number]');
+  assert.equal(types.equal,'Boolean');
+  assert.equal(types['equal reverse'],'Boolean');
+  for(const bad of [
+    'read: p ({x: Integer}) = p ~ x; bad = read: {x: 2.5};',
+    'read: p ({x: Number}) = p ~ x; bad = read: {x: 2, y: 3};',
+    'Meters :: Integer; Seconds :: Integer; m (Meters) = 2; read: p ({x: Seconds}) = p ~ x; bad = read: {x: m};',
+    'bad = collect: [2.5], with: {x (Integer) | x};',
+    'bad = fold: [1,2], with: {acc (Integer), x (Integer) | acc + x}, from: 0;',
+    'bad = fold: [1,2], with: {acc (Integer), x (Integer) | acc}, from: 0.5;',
+    'bad = append: "x", to: [1];'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-context-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(out.status,0,out.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[2,3,2,2,2]);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 structural join keeps closed shapes and nominal leaves while widening numeric alternatives',()=>{
+  const source=[
+    'Unit :: Integer;',
+    'unit (Unit) = 1;',
+    'first = {value: 0, info: {valid: false, unit: unit}, samples: [1]};',
+    'second = {value: 2.5, info: {valid: true, unit: unit}, samples: [2.5]};',
+    'selected = if (true) then first else second;',
+    'reverse = if (false) then second else first;',
+    'rows = [first, second];',
+    'nested = [[1], [2.5]];',
+    'result = [selected ~ value, reverse ~ value, (length of: rows), (length of: nested)];'
+  ].join('\n');
+  const types=check(source);
+  const shape='{info: {unit: Unit, valid: Boolean}, samples: [Number], value: Number}';
+  assert.equal(types.selected,shape);
+  assert.equal(types.reverse,shape);
+  assert.equal(types.rows,'['+shape+']');
+  assert.equal(types.nested,'[[Number]]');
+  for(const bad of [
+    'bad = if (true) then {x: 1} else {y: 2.5};',
+    'bad = [{x: 1}, {x: "text"}];',
+    'Meters :: Integer; Seconds :: Integer; m (Meters) = 2; s (Seconds) = 3; bad = [{x: m}, {x: s}];',
+    'Option (T) :: Some (T) | None; bad = [(Some: 1), (Some: 2.5)];'
+  ])assert.throws(()=>check(bad),undefined,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-structural-numeric-join-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      for(const flags of [['--checked'],['--checked','--tree-shake']]){
+        const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+        assert.equal(out.status,0,out.stderr);
+        const file=join(dir,target==='js'?'program.mjs':'program.php');
+        writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+        const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+        assert.equal(run.status,0,run.stderr);
+        assert.deepEqual(JSON.parse(run.stdout),[0,0,2,2]);
+      }
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 shared numeric parameters respect callback directions and nominal invariant anchors',()=>{
+  const base='apply both (T): value (T), using: f ((T) -> T) -> T = value >> f; ';
+  const source=base+'a = apply both: 1, using: {x (Number) | x + 1}; b = apply both: 2, using: {x (Integer) | x}; result = [a,b];';
+  const types=check(source);
+  assert.equal(types.a,'Number');
+  assert.equal(types.b,'Integer');
+  assert.equal(types.result,'[Number]');
+  assert.throws(()=>check(base+'bad = apply both: 1.5, using: {x (Integer) | x};'),/Type check/);
+  const option='Option (T) :: Some (T) | None; choose (T): option (Option (T)), fallback: value (T) -> T = match: option {some: {x | x}, none: {| value}}; ';
+  assert.equal(check(option+'a = choose: (Some: 2.0), fallback: 0;').a,'Number');
+  assert.throws(()=>check(option+'bad = choose: (Some: 2), fallback: 0.5;'),/Type check/);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-shared-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,'--checked','--tree-shake'],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[2,2]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 contextual producer instantiation selects numeric arguments without nominal variance',()=>{
+  const base='Option (T) :: Some (T) | None; Envelope (T) :: Wrapped (Option (T)) | Missing; read: o (Option (Number)) -> Number = match: o {some: {n | n}, none: {| 0}}; ';
+  const source=base+'inferred = Some: 2; annotated (Option (Number)) = Some: 2; nested (Envelope (Number)) = Wrapped: (Some: 3); direct = read: (Some: 4); result = [read: annotated, direct];';
+  const types=check(source);
+  assert.equal(types.inferred,'Option (Integer)');
+  assert.equal(types.annotated,'Option (Number)');
+  assert.equal(types.nested,'Envelope (Number)');
+  assert.equal(types.direct,'Number');
+  for(const bad of [
+    'x = Some: 2; bad (Option (Number)) = x;',
+    'x = Some: 2; bad = read: x;',
+    'bad (Option (Integer)) = Some: 2.5;',
+    'bad (Option (Number)) = Some: "text";',
+    'Other (T) :: Another (T) | Absent; bad (Option (Number)) = Another: 2;'
+  ])assert.throws(()=>check(base+bad),/Type check/,bad);
+  const dir=mkdtempSync(join(tmpdir(),'mira-numeric-contextual-producer-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,'--checked','--tree-shake'],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[2,4]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 invariant structural anchors guide immutable state and append uses the common shape',()=>{
+  const base='Option (T) :: Some (T) | None; pick (T): fallback (T), from: option (Option (T)) -> T = match: option {some: {x | x}, none: {| fallback}}; ';
+  const source=base+'wide ({hours: Number}) = {hours: 2}; option = Some: wide; chosen = pick: {hours: 0}, from: option; mixed = append: {hours: 0}, to: [wide]; result = [chosen ~ hours, (length of: mixed)];';
+  const types=check(source);
+  assert.equal(types.chosen,'{hours: Number}');
+  assert.equal(types.mixed,'[{hours: Number}]');
+  assert.throws(()=>check(base+'narrow = Some: {hours: 2}; bad = pick: {hours: 1.5}, from: narrow;'),/Type check/);
+  assert.throws(()=>check('bad = append: {hours: "wrong"}, to: [{hours: 2}];'),/Type check/);
+  assert.throws(()=>check('bad = append: {extra: true, hours: 2}, to: [{hours: 2.5}];'),/Type check/);
+  const dir=mkdtempSync(join(tmpdir(),'mira-structural-anchor-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,'--checked','--tree-shake'],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[2,2]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 symmetric covariant structural constraints reuse a read-only common shape',()=>{
+  const base=[
+    'Unit :: Integer;',
+    'Other :: Integer;',
+    'Positive :: Integer where _ > 0;',
+    'unit (Unit) = 2;',
+    'other (Other) = 2;',
+    'positive (Positive) = 3;',
+    'Option (T) :: Some (T) | None;',
+    'choice = Some: 1;',
+    'pick (T): a (T), or: b (T) -> T = a;',
+    'pick three (T): a (T), or: b (T), otherwise: c (T) -> T = a;',
+    'consume (T): value (T), using: f ((T) -> Number) -> Number = value >> f;'
+  ].join('\n');
+  const source=base+'\n'+[
+    'low = {x: 1, data: [{amount: 2, label: "a", unit: unit, proof: positive, option: choice}]};',
+    'high = {x: 2.5, data: [{amount: 3.5, label: "b", unit: unit, proof: positive, option: choice}]};',
+    'left = pick: low, or: high;',
+    'right = pick: high, or: low;',
+    'left list = pick: [1], or: [2.5];',
+    'right list = pick: [2.5], or: [1];',
+    'three = pick three: low, or: high, otherwise: low;',
+    'three reverse = pick three: high, or: low, otherwise: high;',
+    'alternatives = [low, high];',
+    'shared narrow: x = if (true) then {a: x, b: x} else {a: 1, b: 2.5};',
+    'shared wide: x = if (true) then {a: x, b: x} else {a: 2.5, b: 1};',
+    'safe = consume: {x: 1}, using: {r ({x: Number}) | r ~ x};',
+    'result = [left ~ x, right ~ x, (length of: left list), (length of: right list), three ~ x, three reverse ~ x, safe];'
+  ].join('\n');
+  const types=check(source);
+  const shape='{data: [{amount: Number, label: Text, option: Option (Integer), proof: Positive, unit: Unit}], x: Number}';
+  for(const name of ['left','right','three','three reverse'])assert.equal(types[name],shape,name);
+  for(const name of ['left list','right list'])assert.equal(types[name],'[Number]',name);
+  assert.equal(types.alternatives,'['+shape+']');
+  // Ordinary joins must retain incremental inference of shared variables.
+  assert.equal(types['shared narrow:'],'(Integer) -> {a: Integer, b: Number}');
+  assert.equal(types['shared wide:'],'(Number) -> {a: Number, b: Number}');
+  assert.equal(types.low,'{data: [{amount: Integer, label: Text, option: Option (Integer), proof: Positive, unit: Unit}], x: Integer}');
+  for(const [a,b] of [
+    ['{x: 1}','{y: 2.5}'],
+    ['{x: 1, proof: unit}','{x: 2.5, proof: other}'],
+    ['{x: 1, proof: positive}','{x: 2.5, proof: 3}'],
+    ['{x: 1, option: choice}','{x: 2.5, option: (Some: 2.5)}'],
+    ['{x: 1, data: [1]}','{x: 2.5, data: ["a"]}'],
+    ['{x: 1, f: {n (Integer) | n}}','{x: 2.5, f: {n (Number) | n}}']
+  ])for(const [x,y] of [[a,b],[b,a]])assert.throws(()=>check(base+'\nbad = pick: '+x+', or: '+y+';'),/Type check/,x+' / '+y);
+  assert.throws(()=>check(base+'\nbad = consume: {x: 2.5}, using: {r ({x: Integer}) | r ~ x};'),/Type check/);
+  const dir=mkdtempSync(join(tmpdir(),'mira-symmetric-structural-constraints-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php'])for(const flags of [['--checked'],['--checked','--tree-shake']]){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[1,2.5,1,1,1,2.5,1]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('N3 symmetric structural constraints plan flexible leaf evidence without mutating the solver',()=>{
+  const base='pick (T): a (T), or: b (T) -> T = a;\n';
+  const source=base+[
+    'left = pick: {x: 1, data: []}, or: {x: 2.5, data: [1]};',
+    'right = pick: {x: 2.5, data: [1]}, or: {x: 1, data: []};',
+    'empty left = pick: {x: 1, data: []}, or: {x: 2.5, data: []};',
+    'empty right = pick: {x: 2.5, data: []}, or: {x: 1, data: []};',
+    'nested = pick: {x: 1, data: [[]]}, or: {x: 2.5, data: [[1]]};',
+    'from: x = pick: {a: x, b: x, n: 1}, or: {a: 1, b: 2, n: 2.5};',
+    'from reverse: x = pick: {a: 1, b: 2, n: 2.5}, or: {a: x, b: x, n: 1};',
+    'alias: x, and: y = pick: {a: x, b: x, n: 1}, or: {a: y, b: 1, n: 2.5};',
+    'alias reverse: x, and: y = pick: {a: y, b: 1, n: 2.5}, or: {a: x, b: x, n: 1};',
+    'example = from: 4;',
+    'result = [left ~ x, right ~ x, (length of: (left ~ data)), (length of: (right ~ data)), (length of: (empty left ~ data)), example ~ a];'
+  ].join('\n');
+  const types=check(source);
+  for(const name of ['left','right'])assert.equal(types[name],'{data: [Integer], x: Number}',name);
+  for(const name of ['empty left','empty right'])assert.equal(types[name],"{data: ['a], x: Number}",name);
+  assert.equal(types.nested,'{data: [[Integer]], x: Number}');
+  for(const name of ['from:','from reverse:'])assert.equal(types[name],'(Integer) -> {a: Integer, b: Integer, n: Number}',name);
+  for(const name of ['alias:and:','alias reverse:and:'])assert.equal(types[name],'(Integer, Integer) -> {a: Integer, b: Integer, n: Number}',name);
+  for(const [a,b] of [
+    ['{a: x, b: x, n: 1}','{a: 1, b: "bad", n: 2.5}'],
+    ['{a: x, b: x, n: 1}','{a: [1], b: "bad", n: 2.5}']
+  ])for(const [x,y] of [[a,b],[b,a]])assert.throws(()=>check(base+'bad: x = pick: '+x+', or: '+y+';'),/Type check/);
+  assert.throws(()=>check(base+'rigid (T): x (T) -> T = (pick: {a: x, n: 1}, or: {a: 2, n: 2.5}) ~ a;'),/Type check/);
+  assert.throws(()=>check(base+'bad = pick: {x: 1, data: []}, or: {y: 2.5, data: [1]};'),/Type check/);
+  const dir=mkdtempSync(join(tmpdir(),'mira-symmetric-flexible-leaves-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php'])for(const flags of [['--checked'],['--checked','--tree-shake']]){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[1,2.5,0,1,0,4]);
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
