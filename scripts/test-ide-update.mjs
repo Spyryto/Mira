@@ -61,7 +61,7 @@ try{
  await replaceEditorSource(page,'App.mira','result = 31;','result = 42;');
  await page.locator('#status').filter({hasText:'Verificato'}).waitFor();
  const saved=await page.evaluate(key=>localStorage.getItem(key),key);
- assert.deepEqual(JSON.parse(saved).files,snapshot('result = 42;').files);
+ assert.deepEqual(Object.fromEntries(JSON.parse(saved).files.map(f=>[f.path,f.source])),{'App.mira':'result = 42;','Other.mira':'result = 7;'});
 
  const other=await context.newPage();
  await other.goto(url);
