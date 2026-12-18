@@ -17,11 +17,6 @@ private typedef LocalScheme = {
     var length:Null<NumericRange>;
 }
 
-private typedef JoinPlan = {
-    var widened:Bool;
-    var equalities:Array<{seed:Type,types:Array<Type>}>;
-}
-
 // Experimental, target-independent inference. No code generation or evaluation.
 class TypeChecker {
     final bindings = new Map<Int, Type>();
@@ -311,14 +306,14 @@ class TypeChecker {
         return number ? NumberType : IntegerType;
     }
 
-    // Plan the common shape without unifying anything. Non-joinable leaves
-    // keep their original seed and record the ordinary equality obligation.
-    // The same plan serves alternatives and fresh covariant call constraints.
-    function planJoin(types:Array<Type>,seed:Type,plan:JoinPlan):Type {
+    // Common shape traversal. The leaf strategy determines whether this is
+    // a committed ordinary join or a read-only candidate search. No solver
+    // mutation is performed by the traversal itself.
+    function joinShape(types:Array<Type>,seed:Type,leaf:(Array<Type>,Type)->Type,?onWiden:Void->Void):Type {
         final numeric = numericCommon(types);
         if (numeric != null) {
-            if (numeric == NumberType && Lambda.exists(types,type -> peek(type) == IntegerType))
-                plan.widened = true;
+            if (onWiden != null && numeric == NumberType && Lambda.exists(types,type -> peek(type) == IntegerType))
+                onWiden();
             return numeric;
         }
         if (types.length > 1) {
@@ -332,7 +327,7 @@ class TypeChecker {
                 default:
             }
             if (elements.length == types.length)
-                return ListType(planJoin(elements,elements[0],plan));
+                return ListType(joinShape(elements,elements[0],leaf,onWiden));
             if (shapes.length == types.length) {
                 final keys = [for (key in shapes[0].keys()) key];
                 keys.sort(Reflect.compare);
@@ -345,25 +340,25 @@ class TypeChecker {
                     final fields = new Map<String,Type>();
                     for (key in keys) {
                         final alternatives = [for (shape in shapes) shape.get(key)];
-                        fields.set(key,planJoin(alternatives,alternatives[0],plan));
+                        fields.set(key,joinShape(alternatives,alternatives[0],leaf,onWiden));
                     }
                     return RecordType(fields,null);
                 }
             }
         }
-        plan.equalities.push({seed:seed,types:types});
-        return seed;
+        return leaf(types,seed);
     }
 
     function joinResults(types:Array<Type>,expressions:Array<Expr>,seed:Type):Type {
-        final plan:JoinPlan = {widened:false,equalities:[]};
-        final result = planJoin(types,seed,plan);
-        // This is the committed ordinary join, not a speculative candidate.
-        for (eq in plan.equalities) for (i in 0...eq.types.length) {
-            if (expressions == null) unify(eq.seed,eq.types[i]);
-            else unifyAt(eq.seed,eq.types[i],expressions[i]);
-        }
-        return result;
+        // This is the committed ordinary join: earlier leaf equalities can
+        // resolve shared variables before the next leaf is classified.
+        return joinShape(types,seed,function(alternatives,initial) {
+            for (i in 0...alternatives.length) {
+                if (expressions == null) unify(initial,alternatives[i]);
+                else unifyAt(initial,alternatives[i],expressions[i]);
+            }
+            return initial;
+        });
     }
 
     // Conservative proof of already established equality. Unlike unify,
@@ -408,12 +403,13 @@ class TypeChecker {
     }
 
     function covariantJoinCandidate(types:Array<Type>):Null<Type> {
-        final plan:JoinPlan = {widened:false,equalities:[]};
-        final candidate = planJoin(types,types[0],plan);
-        if (!plan.widened) return null;
-        for (eq in plan.equalities) for (type in eq.types)
-            if (!sameConcrete(eq.seed,type)) return null;
-        return candidate;
+        var widened = false;
+        var established = true;
+        final candidate = joinShape(types,types[0],function(alternatives,seed) {
+            for (type in alternatives) if (!sameConcrete(seed,type)) established = false;
+            return seed;
+        },function() { widened = true; });
+        return widened && established ? candidate : null;
     }
 
     // Equality is symmetric; passing a subtype to a consumer is directional.

@@ -3736,6 +3736,8 @@ test('N3 symmetric covariant structural constraints reuse a read-only common sha
     'three = pick three: low, or: high, otherwise: low;',
     'three reverse = pick three: high, or: low, otherwise: high;',
     'alternatives = [low, high];',
+    'shared narrow: x = if (true) then {a: x, b: x} else {a: 1, b: 2.5};',
+    'shared wide: x = if (true) then {a: x, b: x} else {a: 2.5, b: 1};',
     'safe = consume: {x: 1}, using: {r ({x: Number}) | r ~ x};',
     'result = [left ~ x, right ~ x, (length of: left list), (length of: right list), three ~ x, three reverse ~ x, safe];'
   ].join('\n');
@@ -3744,6 +3746,9 @@ test('N3 symmetric covariant structural constraints reuse a read-only common sha
   for(const name of ['left','right','three','three reverse'])assert.equal(types[name],shape,name);
   for(const name of ['left list','right list'])assert.equal(types[name],'[Number]',name);
   assert.equal(types.alternatives,'['+shape+']');
+  // Ordinary joins must retain incremental inference of shared variables.
+  assert.equal(types['shared narrow:'],'(Integer) -> {a: Integer, b: Number}');
+  assert.equal(types['shared wide:'],'(Number) -> {a: Number, b: Number}');
   assert.equal(types.low,'{data: [{amount: Integer, label: Text, option: Option (Integer), proof: Positive, unit: Unit}], x: Integer}');
   for(const [a,b] of [
     ['{x: 1}','{y: 2.5}'],
