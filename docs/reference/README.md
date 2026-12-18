@@ -19,4 +19,8 @@ quando i cataloghi o il sorgente Haxe cambiano. Se la scrittura tramite
 GitHub Actions è bloccata dalle impostazioni del repository, i documenti
 restano comunque generati e scaricabili come artefatto della CI.
 
+## Manuali offline nell'SDK
+
+Dalla 0.109.1 la distribuzione include il riferimento, le guide Markdown e il quickstart checked per gli extern tipizzati: una patch di documentazione e distribuzione, non di semantica del linguaggio. Vedi il [manuale operativo SDK](../../sdk/README.md).
+
 Il bundle SDK rigenera questi riferimenti dalla revisione in uso e include le guide Markdown. Nell'archivio installato apri `README.md` nella radice per le istruzioni CLI. Mira Studio interattivo, gli artefatti di benchmark e i link esterni non fanno parte del pacchetto SDK.

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 // Standalone PHP CLI bootstrap; no Composer. Requires a trusted workspace.
-$version = getenv('MIRA_VERSION') ?: '0.108';
+$version = getenv('MIRA_VERSION') ?: '0.109';
 if (!preg_match('/^\d+\.\d+(\.\d+)?$/D', $version)) { fwrite(STDERR,"Invalid version\n"); exit(1); }
 $home = getenv('MIRA_HOME') ?: ((getenv('USERPROFILE') ?: getenv('HOME') ?: __DIR__) . '/.mira');
 $root = $home . '/versions/' . $version;
