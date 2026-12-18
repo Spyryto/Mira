@@ -288,6 +288,36 @@ try {
  assert.ok(await independent.locator('[data-doc-fallback]').isHidden());
  assert.ok(await independent.locator('[data-doc-status]').isHidden());
 } finally { await unavailableContext.close(); }
+// Actual grammar data, same model as the JS/PHP fixture.
+const grammarIsland=page.locator('[data-doc-program="grammar-explorer"]');
+await grammarIsland.scrollIntoViewIfNeeded();
+await grammarIsland.locator('select').waitFor();
+assert.deepEqual(await grammarIsland.locator('select option').allTextContents(),['Expression','Atom','Parenthesized','B — gruppo vuoto','B — gruppo multiplo','B — lista annidata','B — nullario','B — incompleto','B — nullario !','B — placeholder annidati','B — parser generato']);
+await grammarIsland.locator('select').selectOption('Parenthesized');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Sequence$/}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Reference$/}).waitFor();
+await grammarIsland.locator('select').selectOption('Atom');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^numeric value$/}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Nullable: no$/}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Produttiva: sì$/}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^Riconosciuta$/}).waitFor();
+await grammarIsland.getByText('RTN — transizioni generate',{exact:true}).waitFor();
+await grammarIsland.locator('select').selectOption('B — gruppo multiplo');
+await grammarIsland.getByText('Result Inspector — N0.G3',{exact:true}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^argument group$/}).first().waitFor();
+await grammarIsland.locator('select').selectOption('B — lista annidata');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^list$/}).waitFor();
+await grammarIsland.locator('select').selectOption('B — incompleto');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^incomplete input$/}).waitFor();
+await grammarIsland.locator('select').selectOption('B — nullario !');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^nullary$/}).first().waitFor();
+await grammarIsland.locator('select').selectOption('B — placeholder annidati');
+await grammarIsland.getByText('Scope candidati dei placeholder',{exact:true}).waitFor();
+await grammarIsland.locator('select').selectOption('B — parser generato');
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/^argument group$/}).first().waitFor();
+await grammarIsland.getByText('Decisioni realmente generate da AST',{exact:true}).waitFor();
+await grammarIsland.getByText('Transizioni e continuazioni generate; nessuna ricostruzione RTN durante questa lettura.',{exact:true}).waitFor();
+await grammarIsland.locator('p.mira-ui-text').filter({hasText:/generated dispatcher: dispatch request/}).waitFor();
 // No IntersectionObserver: progressive enhancement still works.
 const oldBrowser=await browser.newContext({serviceWorkers:'block',viewport:{width:375,height:812}});
 try {
@@ -296,7 +326,8 @@ try {
  await eager.goto(origin+'mira-doc/');
  await eager.locator('#checkpoint-view').waitFor({state:'visible'});
  await eager.locator('[data-doc-program="note"] [data-doc-mount]').waitFor({state:'visible'});
- assert.equal(await eager.locator('#static-document [data-doc-mount]:visible').count(),3);
+ await eager.locator('[data-doc-program="grammar-explorer"] [data-doc-mount]').waitFor({state:'visible'});
+ assert.equal(await eager.locator('#static-document [data-doc-mount]:visible').count(),4);
  assert.equal(await eager.locator('script[src*="island-checkpoint.js"]').count(),1);
 } finally { await oldBrowser.close(); }
 // Real Mira GUI chrome with a native highlighted source editor.
@@ -314,8 +345,12 @@ await examplesPage.addInitScript(()=>{
 try{
  const requests=[];examplesPage.on('request',req=>requests.push(new URL(req.url()).pathname));
  await examplesPage.goto(origin+'mira-doc/examples.html');
- const consoleExample=examplesPage.locator('[data-doc-example="console"]');
+ const consoleExamples=examplesPage.locator('[data-doc-example="console"]');
+ const consoleExample=consoleExamples.filter({hasText:'Trasformare una collezione'});
+ const normalizationExample=consoleExamples.filter({hasText:'N0 — Grammatica A: raggruppamento (compilatore reale)'});
  const guiExample=examplesPage.locator('[data-doc-example="gui"]');
+ assert.equal(await consoleExample.count(),1);
+ assert.equal(await normalizationExample.count(),1);
  await consoleExample.locator('.mira-ui-tabs').waitFor();
  assert.equal(requests.some(p=>p.endsWith('/compiler.js')),false,'visible editors must not load compiler');
  assert.deepEqual(await consoleExample.locator('.mira-ui-tabs button').allTextContents(),['Mira','JavaScript','PHP','Output']);
@@ -365,6 +400,17 @@ try{
  }
  await consoleExample.getByRole('button',{name:'Esegui'}).click();
  await consoleExample.locator('[data-example-output]').filter({hasText:'10'}).waitFor();
+ await normalizationExample.locator('.mira-ui-tabs').waitFor();
+ assert.deepEqual(await normalizationExample.locator('.mira-ui-tabs button').allTextContents(),['Mira','JavaScript','PHP','Output']);
+ assert.match(await normalizationExample.getByRole('textbox').inputValue(),/total hours = 12;/);
+ await normalizationExample.getByRole('button',{name:'Esegui'}).click();
+ const normalizationOutput=normalizationExample.locator('[data-example-output]');
+ await normalizationOutput.filter({hasText:/\b360\b/}).waitFor();
+ assert.equal(await normalizationExample.locator('.doc-example-diagnostic').getAttribute('data-compile-state'),'success');
+ await normalizationExample.getByRole('button',{name:'PHP',exact:true}).click();
+ await normalizationExample.locator('[data-example-generated="php"]').filter({hasText:'<?php'}).waitFor();
+ await normalizationExample.getByRole('button',{name:'JavaScript',exact:true}).click();
+ await normalizationExample.locator('[data-example-generated="js"]').waitFor();
  const guiInput=guiExample.getByRole('textbox');
  const edited=(await guiInput.inputValue()).replace('Mira counter','Mira modified');
  await guiInput.fill(edited);
@@ -420,7 +466,13 @@ const specimenPlain=await browser.newContext({serviceWorkers:'block',javaScriptE
 try{
  const plainDoc=await specimenPlain.newPage();
  await plainDoc.goto(origin+'mira-doc/examples.html');
- assert.equal(await plainDoc.locator('[data-example-source]:visible').count(),2);
+ const visibleSources=plainDoc.locator('[data-example-source]:visible');
+ assert.equal(await visibleSources.count(),3);
+ for(const caption of ['N0 — Grammatica A: raggruppamento (compilatore reale)','Trasformare una collezione','Contatore GUI']){
+  const article=plainDoc.getByRole('article').filter({hasText:caption});
+  assert.equal(await article.count(),1,caption);
+  assert.ok(await article.locator('[data-example-source]').isVisible(),caption);
+ }
  assert.equal(await plainDoc.locator('.mira-ui-tabs').count(),0);
  await plainDoc.goto(origin+'mira-doc/');
  assert.equal((await plainDoc.locator('#checkpoint-fallback .lab-result').textContent()).replace(/\D/g,''),'505000');
@@ -431,6 +483,9 @@ try{
  assert.equal(await plainDoc.locator('#checkpoint-view select').count(),0);
  assert.ok(await plainDoc.locator('#componenti .summary').isVisible());
  const staticDoc=plainDoc.locator('#static-document');
+ const grammarFallback=staticDoc.locator('[data-doc-program="grammar-explorer"]');
+ assert.ok(await grammarFallback.locator('[data-doc-fallback]').isVisible());
+ assert.ok(await grammarFallback.locator('[data-doc-mount]').isHidden());
  const staticIslands=staticDoc.locator('.mira-doc-island[data-doc-program="checkpoint"]');
  assert.ok(await staticDoc.locator('[data-doc-program="note"] [data-doc-fallback]').isVisible());
  assert.ok(await staticDoc.locator('[data-doc-program="note"] [data-doc-mount]').isHidden());

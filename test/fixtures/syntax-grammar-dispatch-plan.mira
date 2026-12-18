@@ -1,0 +1,4 @@
+import "lib/syntax-grammar-specialization.mira";
+b dispatch network (Rtn Network) = rtn build: b parenthesis grammar;
+b dispatch analysis (Rtn Analysis) = rtn analyze: b parenthesis grammar, network: b dispatch network;
+result = dispatch plan: b dispatch network, analysis: b dispatch analysis;

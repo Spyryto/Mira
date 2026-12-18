@@ -1,0 +1,66 @@
+# Specialized recognizer: dependencies limited to runtime and projection.
+import "lib/syntax-grammar-projection.mira";
+
+Dispatch Terminal := {kind: Text, exact: Boolean, value: Text};
+Dispatch Input := {state: Number, kind: Text, value: Text, follow: Boolean};
+
+# Generated execution ABI: numeric continuations and explicit actions, no
+# grammar, network or fixed-point analysis supplied at runtime.
+Generated Action := {kind: Text, next: Number, target: Number, capture: Text};
+Generated Fact := {nullable: Boolean, terminals: [Dispatch Terminal]};
+Generated Branch := {selected: Boolean, action: Generated Action, fact: Generated Fact};
+Generated Transition := (Dispatch Input) -> [Generated Branch];
+Generated Continuation := (Dispatch Input) -> Generated Fact;
+Generated Program := {entry: Number, transition: Generated Transition, continuation: Generated Continuation};
+
+dispatch descriptor: terminal (Dispatch Terminal) -> Token Terminal =
+  if (terminal ~ exact)
+  then (TokenExact: {kind: terminal ~ kind, value: terminal ~ value})
+  else (TokenKind: (terminal ~ kind));
+
+generated extend look: fact (Generated Fact), with: follow (Rtn Look) -> Rtn Look =
+  rtn extend look: {nullable: fact ~ nullable, productive: true,
+    terminals: (collect: (fact ~ terminals), with: (dispatch descriptor: _))}, with: follow;
+
+generated stack look: stack (Rtn Stack), using: continuation (Generated Continuation) -> Rtn Look =
+  match: stack {
+    emptyStack: {| {terminals: [], eof: true}},
+    stackFrame: {frame |
+      request (Dispatch Input) = {state: frame ~ next, kind: "", value: "", follow: false};
+      suffix = request >> continuation;
+      generated extend look: suffix, with: (generated stack look: (frame ~ rest), using: continuation)
+    }
+  };
+
+generated take action: action (Generated Action), scan: scan (Rtn Scan), token: token (Grammar Token View) -> Rtn Scan =
+  if ((action ~ kind) == "epsilon") then (rtn advance: scan, to: (action ~ next))
+  else (if ((action ~ kind) == "call") then (rtn enter: scan, at: (action ~ target), returning: (action ~ next))
+  else (if ((action ~ kind) == "consume") then (rtn acquire: scan, token: token, capture: (action ~ capture), to: (action ~ next))
+  else (if ((action ~ kind) == "return") then (rtn leave: scan, token: token)
+  else (update: scan, with: {issue: "invalid generated action"}))));
+
+generated direct step: input (Rtn Runtime Input), using: program (Generated Program) -> Rtn Scan =
+  () >> {|
+    scan = input ~ scan;
+    token = rtn input at: (scan ~ position), in: (input ~ tokens);
+    follow = generated stack look: (scan ~ stack), using: (program ~ continuation);
+    request (Dispatch Input) = {state: scan ~ state, kind: token ~ kind, value: token ~ value, follow: (look matches: follow, token: token)};
+    branches = request >> (program ~ transition);
+    expected = fold: branches, with: {acc (Rtn Look), branch (Generated Branch) |
+      merge look: acc, with: (generated extend look: (branch ~ fact), with: follow)}, from: empty look;
+    viable = select: branches, with: {branch (Generated Branch) | branch ~ selected};
+    traced = rtn trace step: scan, expected: expected;
+    if ((length of: viable) != 1)
+    then (rtn reject step: traced, token: token, count: (length of: viable))
+    else (fold: viable, with: {acc (Rtn Scan), branch (Generated Branch) |
+      generated take action: (branch ~ action), scan: acc, token: token}, from: traced)
+  };
+
+read compiled b form: tokens ([Grammar Token View]), from: start (Integer), postfix: postfix (Boolean), using: program (Generated Program) -> B Form Result =
+  () >> {|
+    reader (B Scan Reader) = {slice ([Grammar Token View]) |
+      rtn recognize runtime: (program ~ entry), issue: "", tokens: slice, boundary: "form close", budget: 512,
+        stepper: {input (Rtn Runtime Input) | generated direct step: input, using: program}
+    };
+    read b form with: tokens, from: start, postfix: postfix, reader: reader
+  };

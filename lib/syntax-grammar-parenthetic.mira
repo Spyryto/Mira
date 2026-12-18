@@ -1,0 +1,145 @@
+# N0.G3 — First factored B delimiter grammar, not the full expression grammar.
+import "lib/syntax-grammar-interpreter.mira";
+import "lib/syntax-grammar-projection.mira";
+
+symbol capture: spelling (Text), as: capture name (Text) -> Parenthesis Pattern =
+  PatternTerminal: {descriptor: (TokenExact: {kind: "Symbol", value: spelling}), capture: capture name};
+
+group comma pattern (Parenthesis Pattern) = symbol capture: ",", as: "group comma";
+list comma pattern (Parenthesis Pattern) = symbol capture: ",", as: "list comma";
+record comma pattern (Parenthesis Pattern) = symbol capture: ",", as: "record comma";
+expression reference (Parenthesis Pattern) = PatternReference: ExpressionContext;
+atom reference (Parenthesis Pattern) = PatternReference: AtomContext;
+
+syntax many: item (Parenthesis Pattern) -> Parenthesis Pattern =
+  PatternRepeat: {pattern: item, min: zero repetitions, max: zero repetitions, unbounded: true};
+
+# A comma tail is factored: after a nonempty first member, each comma
+# either introduces another member or is the final comma. No backtracking.
+# To avoid a shared comma prefix in a repeat/optional decision, use a
+# right-recursive GroupBody context after the first comma.
+# GroupBody ::= Expression (',' GroupBody? )? ; the final comma is retained.
+group after comma (Parenthesis Pattern) = PatternChoice: [
+  (PatternReference: GroupBodyContext), (PatternSequence: [])
+];
+group nonempty pattern (Parenthesis Pattern) = PatternSequence: [
+  expression reference,
+  (PatternChoice: [(PatternSequence: [group comma pattern, group after comma]), (PatternSequence: [])])
+];
+b group body production (Parenthesis Production) = {identity: GroupBodyContext, pattern: group nonempty pattern};
+
+group contents pattern (Parenthesis Pattern) = PatternChoice: [
+  group comma pattern, (PatternReference: GroupBodyContext)
+];
+
+# Root form may recognize empty parens; the public reader enforces postfix
+# context. Nested ordinary parentheses require group contents.
+b form production (Parenthesis Production) = {identity: FormContext, pattern: (PatternChoice: [
+  (PatternSequence: [
+    (symbol capture: "(", as: "form open"),
+    (PatternChoice: [group contents pattern, (PatternSequence: [])]),
+    (symbol capture: ")", as: "form close")
+  ]),
+  (symbol capture: "!", as: "form close")
+])};
+b parenthesized production (Parenthesis Production) = {identity: ParenthesizedContext, pattern: (PatternSequence: [
+  (symbol capture: "(", as: "parenthesis open"), group contents pattern,
+  (symbol capture: ")", as: "parenthesis close")
+])};
+
+# Explicit small expression slice: atoms and arithmetic operator spines.
+# No precedence, name resolution, postfix application or lowering here.
+operator pattern (Parenthesis Pattern) = PatternChoice: [
+  (symbol capture: "+", as: "operator"), (symbol capture: "-", as: "operator"),
+  (symbol capture: "*", as: "operator"), (symbol capture: "/", as: "operator"),
+  (symbol capture: "%", as: "operator")
+];
+b expression production (Parenthesis Production) = {identity: ExpressionContext, pattern: (PatternSequence: [
+  atom reference, (syntax many: (PatternSequence: [operator pattern, atom reference]))
+])};
+b atom production (Parenthesis Production) = {identity: AtomContext, pattern: (PatternChoice: [
+  (capture token: "Number", as: "numeric value"),
+  (capture token: "Text", as: "text value"),
+  one word or more,
+  (PatternReference: ParenthesizedContext),
+  (PatternReference: ListContext),
+  (PatternReference: RecordContext)
+])};
+
+list members pattern (Parenthesis Pattern) = PatternSequence: [
+  expression reference, (syntax many: (PatternSequence: [list comma pattern, expression reference]))
+];
+b list production (Parenthesis Production) = {identity: ListContext, pattern: (PatternSequence: [
+  (symbol capture: "[", as: "list open"),
+  (PatternChoice: [list members pattern, (PatternSequence: [])]),
+  (symbol capture: "]", as: "list close")
+])};
+field name pattern (Parenthesis Pattern) = capture token: "Word", as: "field word";
+field name repeat (Parenthesis Pattern) = PatternRepeat: {pattern: field name pattern, min: one repetition, max: zero repetitions, unbounded: true};
+b field production (Parenthesis Production) = {identity: FieldContext, pattern: (PatternSequence: [
+  field name repeat, (symbol capture: ":", as: "field colon"), expression reference
+])};
+field reference (Parenthesis Pattern) = PatternReference: FieldContext;
+record members pattern (Parenthesis Pattern) = PatternSequence: [
+  field reference, (syntax many: (PatternSequence: [record comma pattern, field reference]))
+];
+b record production (Parenthesis Production) = {identity: RecordContext, pattern: (PatternSequence: [
+  (symbol capture: "{", as: "record open"),
+  (PatternChoice: [record members pattern, (PatternSequence: [])]),
+  (symbol capture: "}", as: "record close")
+])};
+
+b parenthesis grammar (Parenthesis Grammar) = {entry: FormContext, productions: [
+  b form production, b group body production, b expression production, b atom production,
+  b parenthesized production, b list production, b record production, b field production
+]};
+
+read b reference scan: tokens ([Grammar Token View]) -> Rtn Scan =
+  rtn recognize until: b parenthesis grammar, tokens: tokens, boundary: "form close", budget: 512;
+
+read b parenthetic form: tokens ([Grammar Token View]), from: start (Integer), postfix: postfix (Boolean) -> B Form Result =
+  read b form with: tokens, from: start, postfix: postfix, reader: (read b reference scan: _);
+
+# Same structural token ABI as Compiler / Lexical Data. The flat bootstrap
+# library uses an alias rather than importing a named compiler module.
+B Located Token := {kind: Text, value: Text, line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+B Source Span := {line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+B Located Shape := {shape: B Delimited Shape, origin: B Source Span};
+B Located Result := {form: B Form Result, hasOrigin: Boolean, origin: B Source Span, shapes: [B Located Shape], actual: B Located Token};
+B Located Lookup := {position: Number, token: B Located Token};
+
+b no coordinate (Integer) = 0;
+b no token (B Located Token) = {kind: "", value: "", line: b no coordinate, column: b no coordinate, endLine: b no coordinate, endColumn: b no coordinate};
+
+b located token at: position (Number), in: tokens ([B Located Token]) -> B Located Token =
+  (fold: tokens, with: {acc (B Located Lookup), token (B Located Token) |
+    {position: (acc ~ position) + 1, token: (if ((acc ~ position) == position) then token else (acc ~ token))}
+  }, from: {position: 0, token: b no token}) ~ token;
+
+b span: first token (B Located Token), through: last token (B Located Token) -> B Source Span =
+  {line: first token ~ line, column: first token ~ column, endLine: last token ~ endLine, endColumn: last token ~ endColumn};
+
+b span for range: range (B Range), in: tokens ([B Located Token]) -> B Source Span =
+  b span: (b located token at: (range ~ start), in: tokens), through: (b located token at: ((range ~ end) - 1), in: tokens);
+
+read located b form: tokens ([B Located Token]), from: start (Integer), postfix: postfix (Boolean) -> B Located Result =
+  () >> {|
+    end token = b located token at: ((length of: tokens) - 1), in: tokens;
+    eof count = length of: (select: tokens, with: {token (B Located Token) | (token ~ kind) == "End"});
+    valid = ((end token ~ kind) == "End") AND (eof count == 1);
+    view ([Grammar Token View]) = collect: (select: tokens, with: {token (B Located Token) | (token ~ kind) != "End"}),
+      with: {token (B Located Token) | {kind: token ~ kind, value: token ~ value}};
+    form = if (valid) then (read b parenthetic form: view, from: start, postfix: postfix)
+      else (b failed form: start, message: "invalid located token stream", expected: empty look);
+    good = (form ~ issue) == "";
+    # The reader's cursor domain is Number. Widen the checked start
+    # without a cast, before joining the two branches.
+    start position (Number) = start;
+    error position (Number) = if ((form ~ issue) == "nullary requires postfix context") then start position else (form ~ next);
+    actual = b located token at: (if (good) then (form ~ next) else error position), in: tokens;
+    origin = if (good) then (b span for range: {start: start position, end: form ~ next}, in: tokens)
+      else (b span: actual, through: actual);
+    {form: form, hasOrigin: (valid AND ((actual ~ kind) != "")), origin: origin, actual: actual,
+     shapes: (collect: (form ~ shapes), with: {shape (B Delimited Shape) |
+       {shape: shape, origin: (b span for range: {start: shape ~ start, end: shape ~ end}, in: tokens)}})}
+  };

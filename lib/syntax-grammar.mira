@@ -1,0 +1,27 @@
+# N0.G1: a finite, immutable description; references are identities, not cycles.
+# Regular Grammar/refinements remain a separate contract.
+import "lib/syntax-grammar-token.mira";
+Grammar Pattern (T, C) ::
+    PatternTerminal (T)
+  | PatternSequence ([Grammar Pattern (T, C)])
+  | PatternChoice ([Grammar Pattern (T, C)])
+  | PatternRepeat ({pattern: Grammar Pattern (T, C), min: Integer, max: Integer, unbounded: Boolean})
+  | PatternReference (C);
+
+Grammar Production (T, C) := {identity: C, pattern: Grammar Pattern (T, C)};
+Syntax Grammar (T, C) := {entry: C, productions: [Grammar Production (T, C)]};
+
+# Immediate syntactic children; never expand a reference here.
+grammar pattern children (T, C): root (Grammar Pattern (T, C)) -> [Grammar Pattern (T, C)] =
+  match: root {
+    patternTerminal: {terminal | []},
+    patternSequence: {items | items},
+    patternChoice: {items | items},
+    patternRepeat: {spec | [spec ~ pattern]},
+    patternReference: {identity | []}
+  };
+
+fold grammar pattern (T, C, S): root (Grammar Pattern (T, C)), with: visit (({state: S, node: Grammar Pattern (T, C)}) -> S), from: seed (S) -> S =
+  fold: (grammar pattern children: root),
+    with: {state, child | fold grammar pattern: child, with: visit, from: state},
+    from: ({state: seed, node: root} >> visit);

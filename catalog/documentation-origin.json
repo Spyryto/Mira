@@ -42,6 +42,18 @@
       "kind": "ai_assisted",
       "note": "Documentazione editoriale del primo incremento extern, con assistenza IA e sintassi concordata con l'utente."
     },
+    "docs/grammar-architecture-approved-snapshot.md": {
+      "kind": "ai_assisted",
+      "note": "Snapshot integrale della specifica G01-G08 consolidata con assistenza IA e approvata dall'autore; non documentazione generata dal tooling."
+    },
+    "docs/grammar-normalization-n0.md": {
+      "kind": "ai_assisted",
+      "note": "Contratto editoriale N0 con baseline, risultati CI storici e gate di verifica."
+    },
+    "docs/grammar-normalization-spec.md": {
+      "kind": "ai_assisted",
+      "note": "Specifica normativa integrata P/R/G consolidata con assistenza IA dalle decisioni approvate dall'autore; preservata integralmente."
+    },
     "docs/grammar.md": {
       "kind": "unverified",
       "note": "Origine redazionale storica non certificata per intero."

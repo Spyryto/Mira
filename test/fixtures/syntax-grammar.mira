@@ -1,0 +1,45 @@
+import "lib/syntax-grammar-example.mira";
+
+# Independent checks for both generic parameters and finite recursion.
+other context (Integer) = 7;
+other pattern (Grammar Pattern (Text, Integer)) = PatternSequence: [
+  (PatternTerminal: "event"), (PatternReference: other context)
+];
+other count (Number) = fold grammar pattern: other pattern,
+  with: {step ({state: Number, node: Grammar Pattern (Text, Integer)}) | (step ~ state) + 1}, from: 0;
+
+missing grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [expression production]};
+duplicate grammar (Parenthesis Grammar) = {entry: ExpressionContext, productions: [
+  expression production, atom production, parenthesized production, atom production
+]};
+invalid terminal pattern (Parenthesis Pattern) = capture token: "End", as: "invalid capture";
+two repetitions (Integer) = 2;
+bad repetition (Parenthesis Pattern) = PatternRepeat: {pattern: word pattern, min: two repetitions, max: one repetition, unbounded: false};
+
+# Tests use real bootstrap token kind/value projections; source coordinates stay
+# in the original token stream, not in this terminal predicate.
+probe tokens: tokens ([Grammar Token View]) -> [[Boolean]] =
+  collect: tokens, with: {token (Grammar Token View) | [
+    (terminal matches: (TokenKind: "Word"), token: token),
+    (terminal matches: (TokenExact: {kind: "Word", value: "match"}), token: token),
+    (terminal matches: (TokenExact: {kind: "Symbol", value: "("}), token: token),
+    (terminal matches: (TokenKind: "Text"), token: token)
+  ]};
+
+result = {
+  labels: (collect: (parenthesis grammar ~ productions), with: (production labels: _)),
+  issues: (grammar issues: parenthesis grammar),
+  missing: (grammar issues: missing grammar),
+  duplicate: (grammar issues: duplicate grammar),
+  badTerminal: (pattern issues: invalid terminal pattern, in: parenthesis grammar),
+  badRepeat: (pattern issues: bad repetition, in: parenthesis grammar),
+  otherCount: other count,
+  overlap: [
+    (terminal overlaps: (TokenKind: "Word"), with: (TokenExact: {kind: "Word", value: "match"})),
+    (terminal overlaps: (TokenExact: {kind: "Word", value: "match"}), with: (TokenKind: "Word")),
+    (terminal overlaps: (TokenKind: "Word"), with: (TokenKind: "Number")),
+    (terminal overlaps: (TokenExact: {kind: "Symbol", value: "("}), with: (TokenExact: {kind: "Symbol", value: ")"})),
+    (terminal overlaps: (TokenKind: "End"), with: (TokenKind: "End"))
+  ],
+  probe: (probe tokens: _)
+};

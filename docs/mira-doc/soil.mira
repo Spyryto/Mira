@@ -2,6 +2,17 @@ import "lib/doc-static.mira";
 import "docs/mira-doc/soil-measures.mira";
 
 document ([Doc Block]) = [
+  Section: {id: "grammar-normalization-n0", heading: "Mira Grammar — Normalizzazione N0", blocks: [
+    Paragraph: "Specifica P/R/G approvata; grammatica A congelata alla revisione 3158fbe1c8492ce7664534bf174e4f21cbe5717c (0.108). Cinque workflow storici verdi. N0 non modifica il parser né introduce sintassi B.",
+    FlowBlock: {caption: "Percorso sperimentale N0.G", steps: [
+      {label: "Grammar", detail: "Algebra e terminali dichiarativi"},
+      {label: "Analyzer / RTN", detail: "Analisi, stati, chiamate e continuazioni"},
+      {label: "Interpreter", detail: "Riferimento eseguibile e origini"},
+      {label: "Generator", detail: "Parser Mira tipizzato, JS e PHP"}
+    ], note: "Architettura approvata, non implementazione esistente. Riuso NFA/DFA per il contratto regolare.", source: "docs/grammar-normalization-spec.md; docs/grammar-normalization-n0.md"},
+    Paragraph: "N0.G1 candidato: Grammar Pattern (T, C), produzioni finite, riferimenti nominali, terminali Token Kind / Token Exact con capture e audit strutturale. Il Grammar Explorer nel capitolo Mira Doc usa la stessa grammatica del primo consumer. Nessuna RTN o riconoscimento di B ancora.",
+    Paragraph: "Gate differenziale: usare la proiezione bootstrap indipendente e il trasporto JS/PHP esistente per AST, cursori, origini, binding, annotazioni e diagnostica. Per sintassi B nuova usare fixture normative indipendenti. Nessuna equivalenza o misura nuova dichiarata prima della CI."
+  ]},
   Section: {id: "architecture", heading: "Core e Soil", blocks: [
     Paragraph: "Core indica il nucleo semantico del linguaggio: AST e tipi fondamentali. Soil è la libreria fondamentale, non un nuovo runtime.",
     Paragraph: "Decisione 8 dicembre 2026: tutta la libreria standard, compresi provider e binding, deve essere scritta in Mira o generata da Mira. Riutilizzare le API native senza riscriverne gli internals; la logica applicativa negli adapter o negli extern raw è debito transitorio da migrare, non un obiettivo architetturale. Mira Compiler API è la prima tappa del self-hosting: il primo incremento candidato espone la tokenizzazione, non ancora l'AST bidirezionale.",

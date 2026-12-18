@@ -1,3 +1,4 @@
+import {buildGrammarSpecialization} from '../scripts/grammar-specialization-host.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
@@ -5668,6 +5669,11 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const positives=[
       '1 + 2 * 3',
       'NOT true AND false OR true',
+      // N0 grammar A: common parenthesized forms, independent bootstrap comparison.
+      '(global value)',
+      '((global value))',
+      'take: (global value)',
+      '([global value, 2])',
       '[[7,7], {z: 1, a: 2}]',
       '{hours: 2} ~ hours',
       '2 >> {x | x + global value}',
@@ -7402,4 +7408,294 @@ test('Compiler Type API: constructible algebra and finite recursive references o
     const invalid=bridge.compile(source+'\n'+extra,'js','{}',false,modules,true,true);
     assert.equal(invalid.ok,false,extra);
   }
+});
+
+test('N0.G1 grammar algebra: two instantiations, typed references and actual token descriptors on JS/PHP', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar.mira'),'utf8');
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar-token.mira','lib/syntax-grammar.mira','lib/syntax-grammar-example.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  const reference=bridge.tokens('match (total hours) "a,b"');
+  assert.equal(reference.ok,true,reference.message);
+  const tokens=JSON.parse(reference.output).map(({kind,value})=>({kind,value}));
+  assert.deepEqual(tokens.map(t=>t.kind),['Word','Symbol','Word','Word','Symbol','Text','End']);
+  const actual=runInNewContext(js.output+'\nresult',{});
+  const probe=JSON.parse(JSON.stringify(actual.probe(tokens)));
+  assert.deepEqual(probe,[
+    [true,true,false,false],[false,false,true,false],
+    [true,false,false,false],[true,false,false,false],
+    [false,false,false,false],[false,false,false,true],[false,false,false,false]
+  ]);
+  const {probe: unused,...rest}=actual;
+  const summary=JSON.parse(JSON.stringify(rest));
+  assert.deepEqual(summary,{
+    labels:[['Choice','Reference','Atom','Reference','Parenthesized'],
+      ['Choice','Terminal','Number','numeric value','Terminal','Text','text value','Repeat','Terminal','Word','name word'],
+      ['Sequence','Terminal','(','','Reference','Expression','Terminal',')','']],
+    issues:[],missing:['missing reference','missing reference'],
+    duplicate:['duplicate production','duplicate production'],
+    badTerminal:['invalid terminal'],badRepeat:['invalid repetition'],
+    otherCount:3,overlap:[true,true,false,false,false]
+  });
+  const native=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+
+    '\n$probe = $result["probe"]; unset($result["probe"]); echo json_encode([$result, $probe(json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR))], JSON_THROW_ON_ERROR);',
+    '--',JSON.stringify(tokens)],{encoding:'utf8'});
+  assert.equal(native.status,0,native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout),[summary,probe]);
+  for(const extra of [
+    'wrong reference (Parenthesis Pattern) = PatternReference: 7;',
+    'wrong terminal (Grammar Pattern (Text, Integer)) = PatternTerminal: 9;'
+  ]){
+    const invalid=bridge.compile(source+'\n'+extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok,false,extra);
+  }
+});
+
+test('N0.G2 generated RTN: fixed points, prediction, cycles, and reference execution on JS/PHP', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar-rtn.mira'),'utf8');
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar-token.mira','lib/syntax-grammar.mira','lib/syntax-grammar-example.mira','lib/syntax-grammar-network.mira','lib/syntax-grammar-runtime.mira','lib/syntax-grammar-analysis.mira','lib/syntax-grammar-interpreter.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  const actual=runInNewContext(js.output+'\nresult',{});
+  const inputs=['total hours','((total hours))','(1)','"a,b"','(total hours','(total hours]','(total hours) extra','(total hours, hourly rate)','','()'];
+  const tokens=inputs.map(source=>{
+    const ref=bridge.tokens(source);assert.equal(ref.ok,true,ref.message);
+    const all=JSON.parse(ref.output);assert.equal(all.at(-1).kind,'End');
+    return all.slice(0,-1).map(({kind,value})=>({kind,value}));
+  });
+  const scans=JSON.parse(JSON.stringify(tokens.map(actual.run)));
+  assert.deepEqual(scans.map(x=>x.done),[true,true,true,true,false,false,false,false,false,false]);
+  for(let i=0;i<4;i++){assert.equal(scans[i].issue,'');assert.equal(scans[i].position,tokens[i].length);}
+  for(let i=4;i<scans.length;i++)assert.notEqual(scans[i].issue,'');
+  assert.equal(scans[4].issue,'incomplete input');
+  assert.deepEqual(scans[1].captures.map(x=>[x.name,x.position,x.token.value]),[['name word',2,'total'],['name word',3,'hours']]);
+  assert.ok(scans[1].path.length>scans[0].path.length);
+  const boundedInputs=tokens.slice(0,1).concat([[{kind:'Word',value:'total'}],[{kind:'Word',value:'total'},{kind:'Word',value:'extra'},{kind:'Word',value:'hours'}],[]]);
+  const boundedScans=JSON.parse(JSON.stringify(boundedInputs.map(actual.boundedRun)));
+  assert.deepEqual(boundedScans.map(x=>x.done),[true,true,false,false]);
+  const {run: unused,boundedRun: unusedBounded,...rest}=actual;
+  const report=JSON.parse(JSON.stringify(rest));
+  assert.equal(report.analysis.issue,'');
+  assert.deepEqual(report.analysis.cycles,[]);
+  assert.deepEqual(report.analysis.conflicts,[]);
+  assert.ok(report.network.edges.some(e=>e.move.tag==='RtnCall'));
+  assert.ok(report.network.edges.some(e=>e.move.tag==='RtnReturn'));
+  // Every generated local continuation belongs to its source production;
+  // calls cross context boundaries only through their typed entry identity.
+  const nodeById=new Map(report.network.nodes.map(node=>[node.id,node]));
+  assert.equal(nodeById.size,report.network.nodes.length);
+  assert.ok(nodeById.has(report.network.entry));
+  for(const node of report.network.nodes){
+    assert.ok(Number.isInteger(node.id)&&node.id>=0&&node.id<128);
+  }
+  for(const edge of report.network.edges){
+    const from=nodeById.get(edge.from);
+    assert.ok(from,'missing edge source');
+    const move=edge.move;
+    if(move.tag==='RtnReturn')continue;
+    assert.ok(['RtnEpsilon','RtnConsume','RtnCall'].includes(move.tag),move.tag);
+    const target=nodeById.get(move.tag==='RtnEpsilon'?move.value:move.value.next);
+    assert.ok(target,'missing local continuation');
+    assert.deepEqual(target.owner,from.owner);
+    if(move.tag==='RtnCall'){
+      assert.ok(report.network.nodes.some(node=>node.id<3&&node.owner.tag===move.value.context.tag),'missing typed call entry');
+    }
+  }
+  const entry=report.analysis.facts.find(r=>r.id===report.network.entry).facts;
+  assert.equal(entry.nullable,false);assert.equal(entry.productive,true);
+  const labels=entry.terminals.map(t=>t.tag==='TokenKind'?t.value:t.value.value).sort();
+  assert.deepEqual(labels,['(','Number','Text','Word']);
+  const rootFollow=report.analysis.follows.find(r=>r.context.tag==='ExpressionContext').look;
+  assert.equal(rootFollow.eof,true);
+  assert.ok(rootFollow.terminals.some(t=>t.tag==='TokenExact'&&t.value.value===')'));
+  assert.equal(report.nullable.issue,'');
+  assert.equal(report.nullable.facts.find(r=>r.id===0).facts.nullable,true);
+  assert.equal(report.emptyRun.done,true);
+  assert.equal(report.cycle.issue,'zero consumption cycle');
+  assert.equal(report.loop.issue,'zero consumption cycle');
+  assert.equal(report.conflict.issue,'prediction conflict');
+  assert.equal(report.invalid.issue,'invalid grammar');
+  assert.equal(report.limited.issue,'execution limit');
+  assert.equal(report.invalidInput.issue,'invalid input token');
+  assert.equal(report.bounded.issue,'');
+  // Match the existing module-frontend transport: source in a file, JSON on
+  // stdin. Large generated programs must not depend on OS argv limits.
+  const directory=mkdtempSync(join(tmpdir(),'mira-grammar-rtn-'));
+  try {
+    const phpFile=join(directory,'program.php');
+    writeFileSync(phpFile,php.output+
+      '\n$run=$result["run"]; $bounded=$result["boundedRun"]; unset($result["run"],$result["boundedRun"]); $input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode([$result,array_map($run,$input[0]),array_map($bounded,$input[1])],JSON_THROW_ON_ERROR);');
+    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify([tokens,boundedInputs]),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(native.error);
+    assert.equal(native.signal,null);
+    assert.equal(native.status,0,native.stderr);
+    assert.deepEqual(JSON.parse(native.stdout),[report,scans,boundedScans]);
+  } finally {
+    rmSync(directory,{recursive:true,force:true});
+  }
+});
+
+test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PHP fixtures', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar-parenthetic.mira'),'utf8');
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar-token.mira','lib/syntax-grammar.mira','lib/syntax-grammar-example.mira','lib/syntax-grammar-network.mira','lib/syntax-grammar-runtime.mira','lib/syntax-grammar-analysis.mira','lib/syntax-grammar-interpreter.mira','lib/syntax-grammar-projection.mira','lib/syntax-grammar-generated-runtime.mira','lib/syntax-grammar-parenthetic.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
+  const actual=runInNewContext(js.output+'\nresult',{});
+  assert.equal(actual.analysis.issue,'');
+  const cases=[
+    ['format name (current person);',2,false,'grouping',6,1],
+    ['process values (,);',2,false,'argument group',5,0],
+    ['process values (total hours,);',2,false,'argument group',7,1],
+    ['process matrix (total hours, hourly rate);',2,false,'argument group',9,2],
+    ['format name ((current person));',2,false,'grouping',8,1],
+    ['process values ([total hours, hourly rate]);',2,false,'grouping',11,1],
+    ['format name ("hello, world");',2,false,'grouping',5,1],
+    ['get current handler () 10;',3,true,'nullary',5,0],
+    ['transform values (_ + hourly rate);',2,false,'grouping',8,1],
+    ['calculate fee (total hours,',2,false,'',6,0],
+    ['calculate fee (total hours];',2,false,'',null,0],
+    ['calculate fee (total hours,, hourly rate);',2,false,'',null,0],
+    ['calculate fee (total hours;',2,false,'',null,0],
+    ['format name (current person) trailing words;',2,false,'grouping',6,1],
+    ['process values ({first name: "Ada", last name: "Lovelace"});',2,false,'grouping',null,1],
+    ['format name ();',2,false,'',4,0],
+    ['process values ((total hours,), hourly rate);',2,false,'argument group',null,2],
+    ['format name ((,));',2,false,'grouping',null,1],
+    ['get current handler! 10;',3,true,'nullary',4,0],
+    ['format name !;',2,false,'',3,0],
+    ['transform values (_ * (_ + hourly rate));',2,false,'grouping',12,1],
+    ['transform values (total hours, _);',2,false,'argument group',8,2],
+    ['format name (\r\n"caffè, 🎸"\r\n);',2,false,'grouping',5,1],
+    ['format name ([total hours)];',2,false,'',null,0]
+  ];
+  const locatedInputs=cases.map(([source,start,postfix])=>{
+    // Use the existing full Compiler Token ABI, not the legacy token preview.
+    const ref=bridge.lexRecords(source);
+    assert.deepEqual(JSON.parse(JSON.stringify(ref.errors)),[],source);
+    const all=JSON.parse(JSON.stringify(ref.tokens));
+    assert.equal(all.at(-1).kind,'End',source);
+    for(const token of all){
+      for(const field of ['line','column','endLine','endColumn']){
+        assert.ok(Number.isInteger(token[field]),source+' missing coordinate '+field);
+      }
+    }
+    return {tokens:all,start,postfix};
+  });
+  const inputs=locatedInputs.map(({tokens,start,postfix})=>({tokens:tokens.slice(0,-1).map(({kind,value})=>({kind,value})),start,postfix}));
+  const scans=JSON.parse(JSON.stringify(inputs.map(actual.run)));
+  const locatedScans=JSON.parse(JSON.stringify(locatedInputs.map(actual.locatedRun)));
+  cases.forEach(([source,start,postfix,kind,next,count],i)=>{
+    const scan=scans[i];
+    assert.equal(scan.kind,kind,source);
+    if(next!==null)assert.equal(scan.next,next,source);
+    if(kind===''){
+      assert.notEqual(scan.issue,'',source);assert.deepEqual(scan.shapes,[],source);
+    }else{
+      assert.equal(scan.issue,'',source);
+      const root=scan.shapes.find(shape=>shape.start===start);
+      assert.ok(root,source);assert.equal(root.kind,kind,source);
+      assert.equal(root.end,scan.next,source);assert.equal(root.members.length,count,source);
+      assert.ok([')', '!'].includes(inputs[i].tokens[scan.next-1].value),source);
+      assert.ok(scan.captures.every(c=>c.position>=start&&c.position<scan.next),source);
+    }
+  });
+  assert.deepEqual(scans[3].shapes.at(-1).members,[{start:3,end:5},{start:6,end:8}]);
+  assert.deepEqual(scans[5].shapes.map(x=>x.kind),['list','grouping']);
+  assert.deepEqual(scans[14].shapes.map(x=>x.kind),['record','grouping']);
+  assert.deepEqual(scans[8].placeholders,[3]);
+  assert.equal(scans[9].issue,'incomplete input');
+  assert.equal(scans[15].issue,'nullary requires postfix context');
+  assert.equal(inputs[13].tokens[scans[13].next].value,'trailing');
+  assert.deepEqual(scans[16].shapes.map(x=>x.kind),['argument group','argument group']);
+  assert.equal(scans[18].kind,scans[7].kind);
+  assert.deepEqual(scans[18].shapes[0].members,scans[7].shapes[0].members);
+  assert.equal(inputs[18].tokens[scans[18].next].value,'10');
+  assert.equal(scans[19].issue,'nullary requires postfix context');
+  assert.deepEqual(scans[20].scopes,[{position:3,scopeStart:2,scopeEnd:12},{position:6,scopeStart:5,scopeEnd:11}]);
+  assert.deepEqual(scans[21].scopes,[{position:6,scopeStart:-1,scopeEnd:-1}]);
+  assert.deepEqual(locatedScans.map(x=>x.form),scans);
+  // G4: actual canonical AST generator, actual compiled Mira dispatcher.
+  const specialization=buildGrammarSpecialization(root,bridge,modules);
+  assert.equal(specialization.generated.ast.tag,'AstConditional');
+  assert.equal(specialization.generated.transitionAst.tag,'AstConditional');
+  assert.equal(specialization.generated.continuationAst.tag,'AstConditional');
+  assert.match(specialization.generated.source,/generated dispatcher: dispatch request/);
+  const generatedFixture=readFileSync(resolve(root,'test/fixtures/syntax-grammar-generated.mira'),'utf8');
+  const generatedJs=bridge.compile(generatedFixture,'js','{}',false,specialization.modules,true,true);
+  const generatedPhp=bridge.compile(generatedFixture,'php','{}',false,specialization.modules,true,true);
+  assert.equal(generatedJs.ok,true,generatedJs.message);
+  assert.equal(generatedPhp.ok,true,generatedPhp.message);
+  const generatedApp=runInNewContext(generatedJs.output+'\nresult',{});
+  assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(generatedApp.generated))),scans);
+  assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(generatedApp.reference))),scans);
+  assert.deepEqual(JSON.parse(JSON.stringify(generatedApp.decision({state:1000,kind:'Word',value:'total',follow:false}))),[]);
+  // G4b: compile a separate entry that has no reference reader dependency.
+  const compiledFixture=readFileSync(resolve(root,'test/fixtures/syntax-grammar-compiled.mira'),'utf8');
+  const allModules=JSON.parse(specialization.modules);
+  // Supply only runtime imports. If the reader accidentally depends on the
+  // builder, the compiler must fail even before inspecting emitted symbols.
+  const runtimePaths=['lib/syntax-grammar-token.mira','lib/syntax-grammar-runtime.mira','lib/syntax-grammar-projection.mira','lib/syntax-grammar-generated-runtime.mira','lib/syntax-grammar-compiled.mira','generated/rtn-dispatch.mira'];
+  for(const path of runtimePaths)assert.equal(typeof allModules[path],'string',path);
+  const runtimeModules=JSON.stringify(Object.fromEntries(runtimePaths.map(path=>[path,allModules[path]])));
+  const compiledJs=bridge.compile(compiledFixture,'js','{}',false,runtimeModules,true,true);
+  const compiledPhp=bridge.compile(compiledFixture,'php','{}',false,runtimeModules,true,true);
+  assert.equal(compiledJs.ok,true,compiledJs.message);
+  assert.equal(compiledPhp.ok,true,compiledPhp.message);
+  const compiledApp=runInNewContext(compiledJs.output+'\nresult',{});
+  assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(compiledApp))),scans);
+  // Both emitted standalone programs must omit the RTN builder, analyzer,
+  // and outgoing-edge lookup, not just avoid calling them.
+  for(const [target,reference,standalone] of [['js',generatedJs.output,compiledJs.output],['php',generatedPhp.output,compiledPhp.output]]){
+    for(const symbol of ['rtn_build','rtn_analyze__network','rtn_outgoing__from']){
+      const pattern=new RegExp('\\b'+symbol+'\\b');
+      assert.ok(pattern.test(reference),target+' positive control missing '+symbol);
+      assert.ok(!pattern.test(standalone),target+' standalone retained '+symbol);
+    }
+    console.log('G4b '+target+' emitted UTF-8 bytes: standalone='+Buffer.byteLength(standalone)+'; reference+decision='+Buffer.byteLength(reference));
+  }
+  for(let i=0;i<cases.length;i++){
+    const located=locatedScans[i], scan=scans[i], input=locatedInputs[i];
+    assert.equal(located.hasOrigin,true,cases[i][0]);
+    const good=scan.issue==='';
+    const first=input.tokens[good?input.start:scan.issue==='nullary requires postfix context'?input.start:scan.next];
+    const last=good?input.tokens[scan.next-1]:first;
+    assert.deepEqual(located.origin,{line:first.line,column:first.column,endLine:last.endLine,endColumn:last.endColumn},cases[i][0]);
+    if(!good)assert.deepEqual(located.actual,first,cases[i][0]);
+  }
+  assert.equal(locatedScans[9].actual.kind,'End');
+  assert.equal(locatedScans[10].actual.value,']');
+  assert.equal(locatedScans[22].origin.line,1);
+  assert.equal(locatedScans[22].origin.endLine,3);
+  assert.equal(locatedScans[23].actual.value,')');
+  assert.ok(!scans[23].expected.terminals.some(t=>t.tag==='TokenExact'&&t.value.value===')'));
+  const {run: unused,locatedRun: unusedLocated,...rest}=actual;
+  const report=JSON.parse(JSON.stringify(rest));
+  const directory=mkdtempSync(join(tmpdir(),'mira-grammar-parenthetic-'));
+  try{
+    const phpFile=join(directory,'program.php');
+    writeFileSync(phpFile,php.output+'\n$run=$result["run"]; $located=$result["locatedRun"]; unset($result["run"],$result["locatedRun"]); $input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode([$result,array_map($run,$input[0]),array_map($located,$input[1])],JSON_THROW_ON_ERROR);');
+    const native=spawnSync('php',[phpFile],{encoding:'utf8',input:JSON.stringify([inputs,locatedInputs]),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(native.error);assert.equal(native.signal,null);assert.equal(native.status,0,native.stderr);
+    assert.deepEqual(JSON.parse(native.stdout),[report,scans,locatedScans]);
+    const generatorFile=join(directory,'generator.php');
+    writeFileSync(generatorFile,specialization.project.php+'\n$plan=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); $generate=$'+specialization.name+'; echo json_encode($generate($plan),JSON_THROW_ON_ERROR);');
+    const generatorNative=spawnSync('php',[generatorFile],{encoding:'utf8',input:JSON.stringify(specialization.plan),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(generatorNative.error);assert.equal(generatorNative.signal,null);assert.equal(generatorNative.status,0,generatorNative.stderr);
+    assert.deepEqual(JSON.parse(generatorNative.stdout),specialization.generated);
+    const generatedFile=join(directory,'generated.php');
+    writeFileSync(generatedFile,generatedPhp.output+'\n$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode([array_map($result["generated"],$input),array_map($result["reference"],$input)],JSON_THROW_ON_ERROR);');
+    const generatedNative=spawnSync('php',[generatedFile],{encoding:'utf8',input:JSON.stringify(inputs),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(generatedNative.error);assert.equal(generatedNative.signal,null);assert.equal(generatedNative.status,0,generatedNative.stderr);
+    assert.deepEqual(JSON.parse(generatedNative.stdout),[scans,scans]);
+    const compiledFile=join(directory,'compiled.php');
+    writeFileSync(compiledFile,compiledPhp.output+'\n$input=json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR); echo json_encode(array_map($result,$input),JSON_THROW_ON_ERROR);');
+    const compiledNative=spawnSync('php',[compiledFile],{encoding:'utf8',input:JSON.stringify(inputs),maxBuffer:64*1024*1024,timeout:60000});
+    assert.ifError(compiledNative.error);assert.equal(compiledNative.signal,null);assert.equal(compiledNative.status,0,compiledNative.stderr);
+    assert.deepEqual(JSON.parse(compiledNative.stdout),scans);
+  }finally{rmSync(directory,{recursive:true,force:true});}
 });

@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "entry": "App.mira",
+  "moduleRoots": [
+    {
+      "root": "../../../lib/compiler",
+      "include": [
+        "Compiler"
+      ]
+    },
+    {
+      "root": "../../../lib/common",
+      "include": [
+        "Data"
+      ]
+    },
+    {
+      "root": "../../../lib/collections",
+      "include": [
+        "Data",
+        "Services",
+        "Providers"
+      ]
+    },
+    {
+      "root": "../../../lib/text",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    },
+    {
+      "root": "../../../lib/number",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    }
+  ],
+  "allowExterns": true,
+  "targets": {
+    "js": {
+      "bindings": [
+        {
+          "Services / Text": {
+            "provider": "Providers / Text Extern"
+          }
+        },
+        {
+          "Services / Number": {
+            "provider": "Providers / Number Extern"
+          }
+        },
+        {
+          "Services / Lists": {
+            "provider": "Providers / Lists Reference"
+          }
+        }
+      ]
+    },
+    "php": {
+      "bindings": [
+        {
+          "Services / Text": {
+            "provider": "Providers / Text Extern"
+          }
+        },
+        {
+          "Services / Number": {
+            "provider": "Providers / Number Extern"
+          }
+        },
+        {
+          "Services / Lists": {
+            "provider": "Providers / Lists Reference"
+          }
+        }
+      ]
+    }
+  },
+  "treeShake": true
+}
