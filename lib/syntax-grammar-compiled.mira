@@ -1,5 +1,5 @@
 # Thin binding of the generated program; all semantics remain in Mira.
-import "lib/syntax-grammar-specialization.mira";
+import "lib/syntax-grammar-generated-runtime.mira";
 import "generated/rtn-dispatch.mira";
 
 compiled parenthesis program (Generated Program) = {

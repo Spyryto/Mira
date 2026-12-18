@@ -7412,7 +7412,7 @@ test('Compiler Type API: constructible algebra and finite recursive references o
 
 test('N0.G1 grammar algebra: two instantiations, typed references and actual token descriptors on JS/PHP', () => {
   const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar.mira'),'utf8');
-  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar.mira','lib/syntax-grammar-example.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar-token.mira','lib/syntax-grammar.mira','lib/syntax-grammar-example.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
   const js=bridge.compile(source,'js','{}',false,modules,true,true);
   const php=bridge.compile(source,'php','{}',false,modules,true,true);
   assert.equal(js.ok,true,js.message);
@@ -7455,7 +7455,7 @@ test('N0.G1 grammar algebra: two instantiations, typed references and actual tok
 
 test('N0.G2 generated RTN: fixed points, prediction, cycles, and reference execution on JS/PHP', () => {
   const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar-rtn.mira'),'utf8');
-  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar.mira','lib/syntax-grammar-example.mira','lib/syntax-grammar-network.mira','lib/syntax-grammar-analysis.mira','lib/syntax-grammar-interpreter.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar-token.mira','lib/syntax-grammar.mira','lib/syntax-grammar-example.mira','lib/syntax-grammar-network.mira','lib/syntax-grammar-runtime.mira','lib/syntax-grammar-analysis.mira','lib/syntax-grammar-interpreter.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
   const js=bridge.compile(source,'js','{}',false,modules,true,true);
   const php=bridge.compile(source,'php','{}',false,modules,true,true);
   assert.equal(js.ok,true,js.message);
@@ -7541,7 +7541,7 @@ test('N0.G2 generated RTN: fixed points, prediction, cycles, and reference execu
 
 test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PHP fixtures', () => {
   const source=readFileSync(resolve(root,'test/fixtures/syntax-grammar-parenthetic.mira'),'utf8');
-  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar.mira','lib/syntax-grammar-example.mira','lib/syntax-grammar-network.mira','lib/syntax-grammar-analysis.mira','lib/syntax-grammar-interpreter.mira','lib/syntax-grammar-parenthetic.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
+  const modules=JSON.stringify(Object.fromEntries(['lib/syntax-grammar-token.mira','lib/syntax-grammar.mira','lib/syntax-grammar-example.mira','lib/syntax-grammar-network.mira','lib/syntax-grammar-runtime.mira','lib/syntax-grammar-analysis.mira','lib/syntax-grammar-interpreter.mira','lib/syntax-grammar-projection.mira','lib/syntax-grammar-generated-runtime.mira','lib/syntax-grammar-parenthetic.mira'].map(path=>[path,readFileSync(resolve(root,path),'utf8')])));
   const js=bridge.compile(source,'js','{}',false,modules,true,true);
   const php=bridge.compile(source,'php','{}',false,modules,true,true);
   assert.equal(js.ok,true,js.message);assert.equal(php.ok,true,php.message);
@@ -7636,16 +7636,27 @@ test('N0.G3 parenthetic B: local boundaries, nested groups and independent JS/PH
   assert.deepEqual(JSON.parse(JSON.stringify(generatedApp.decision({state:1000,kind:'Word',value:'total',follow:false}))),[]);
   // G4b: compile a separate entry that has no reference reader dependency.
   const compiledFixture=readFileSync(resolve(root,'test/fixtures/syntax-grammar-compiled.mira'),'utf8');
-  const compiledJs=bridge.compile(compiledFixture,'js','{}',false,specialization.modules,true,true);
-  const compiledPhp=bridge.compile(compiledFixture,'php','{}',false,specialization.modules,true,true);
+  const allModules=JSON.parse(specialization.modules);
+  // Supply only runtime imports. If the reader accidentally depends on the
+  // builder, the compiler must fail even before inspecting emitted symbols.
+  const runtimePaths=['lib/syntax-grammar-token.mira','lib/syntax-grammar-runtime.mira','lib/syntax-grammar-projection.mira','lib/syntax-grammar-generated-runtime.mira','lib/syntax-grammar-compiled.mira','generated/rtn-dispatch.mira'];
+  for(const path of runtimePaths)assert.equal(typeof allModules[path],'string',path);
+  const runtimeModules=JSON.stringify(Object.fromEntries(runtimePaths.map(path=>[path,allModules[path]])));
+  const compiledJs=bridge.compile(compiledFixture,'js','{}',false,runtimeModules,true,true);
+  const compiledPhp=bridge.compile(compiledFixture,'php','{}',false,runtimeModules,true,true);
   assert.equal(compiledJs.ok,true,compiledJs.message);
   assert.equal(compiledPhp.ok,true,compiledPhp.message);
   const compiledApp=runInNewContext(compiledJs.output+'\nresult',{});
   assert.deepEqual(JSON.parse(JSON.stringify(inputs.map(compiledApp))),scans);
   // Both emitted standalone programs must omit the RTN builder, analyzer,
   // and outgoing-edge lookup, not just avoid calling them.
-  for(const emitted of [compiledJs.output,compiledPhp.output]){
-    assert.doesNotMatch(emitted,/\brtn_build\b|\brtn_analyze__network\b|\brtn_outgoing__from\b/);
+  for(const [target,reference,standalone] of [['js',generatedJs.output,compiledJs.output],['php',generatedPhp.output,compiledPhp.output]]){
+    for(const symbol of ['rtn_build','rtn_analyze__network','rtn_outgoing__from']){
+      const pattern=new RegExp('\\b'+symbol+'\\b');
+      assert.ok(pattern.test(reference),target+' positive control missing '+symbol);
+      assert.ok(!pattern.test(standalone),target+' standalone retained '+symbol);
+    }
+    console.log('G4b '+target+' emitted UTF-8 bytes: standalone='+Buffer.byteLength(standalone)+'; reference+decision='+Buffer.byteLength(reference));
   }
   for(let i=0;i<cases.length;i++){
     const located=locatedScans[i], scan=scans[i], input=locatedInputs[i];

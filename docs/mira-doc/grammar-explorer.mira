@@ -1,5 +1,6 @@
 # Real view of the shared N0.G1 grammar; no simulated parser.
 import "lib/doc.mira";
+import "lib/syntax-grammar-specialization.mira";
 import "lib/syntax-grammar-compiled.mira";
 
 Grammar Explorer Config := {context: Text};
@@ -99,7 +100,7 @@ b inspector view: choice (Text) -> View (Text) =
       column: (collect: (form ~ scopes), with: {scope (B Placeholder Scope) |
         row: [text: (scope ~ position), text: "→", text: (scope ~ scopeStart), text: (scope ~ scopeEnd)]}),
       (if (choice == "B — parser generato")
-        then (doc panel: [title: "Decisioni realmente generate da AST", text: "Transizioni e continuazioni generate; nessuna ricostruzione RTN durante questa lettura.", text: generated dispatcher source])
+        then (doc panel: [title: "Decisioni realmente generate da AST", text: "Transizioni e continuazioni generate; nessuna ricostruzione RTN durante questa lettura.", text: "Il lettore autonomo importa solo token, runtime, proiezione e programma generato. Il builder e l’analizzatore appartengono al percorso di riferimento.", text: generated dispatcher source])
         else (text: "")),
       title: "Terminali attesi",
       column: (collect: ((form ~ expected) ~ terminals), with: {terminal (Token Terminal) | text: (terminal label: terminal)})

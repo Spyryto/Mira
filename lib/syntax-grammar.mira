@@ -1,5 +1,6 @@
 # N0.G1: a finite, immutable description; references are identities, not cycles.
 # Regular Grammar/refinements remain a separate contract.
+import "lib/syntax-grammar-token.mira";
 Grammar Pattern (T, C) ::
     PatternTerminal (T)
   | PatternSequence ([Grammar Pattern (T, C)])
@@ -24,41 +25,3 @@ fold grammar pattern (T, C, S): root (Grammar Pattern (T, C)), with: visit (({st
   fold: (grammar pattern children: root),
     with: {state, child | fold grammar pattern: child, with: visit, from: state},
     from: ({state: seed, node: root} >> visit);
-
-# A token descriptor is data, not a predicate closure. EOF is not consumed.
-Token Terminal ::
-    TokenKind (Text)
-  | TokenExact ({kind: Text, value: Text});
-
-Syntax Terminal := {descriptor: Token Terminal, capture: Text};
-Grammar Token View := {kind: Text, value: Text};
-
-grammar token kind valid: token kind (Text) -> Boolean =
-  any: ["Word", "Number", "Text", "Symbol"], satisfies: {kind | kind == token kind};
-
-terminal valid: descriptor (Token Terminal) -> Boolean =
-  match: descriptor {
-    tokenKind: {kind | grammar token kind valid: kind},
-    tokenExact: {exact | (grammar token kind valid: (exact ~ kind)) AND
-      (((exact ~ kind) == "Text") OR ((exact ~ value) != ""))}
-  };
-
-terminal matches: descriptor (Token Terminal), token: token (Grammar Token View) -> Boolean =
-  if (terminal valid: descriptor)
-  then (match: descriptor {
-    tokenKind: {kind | kind == (token ~ kind)},
-    tokenExact: {exact | ((exact ~ kind) == (token ~ kind)) AND ((exact ~ value) == (token ~ value))}
-  })
-  else false;
-
-# Exact intersection test for this concrete descriptor family; no priority.
-terminal overlaps: first terminal (Token Terminal), with: second terminal (Token Terminal) -> Boolean =
-  if ((terminal valid: first terminal) AND (terminal valid: second terminal))
-  then (match: first terminal {
-    tokenKind: {kind | match: second terminal {
-      tokenKind: {other | kind == other},
-      tokenExact: {exact | kind == (exact ~ kind)}
-    }},
-    tokenExact: {exact | terminal matches: second terminal, token: exact}
-  })
-  else false;

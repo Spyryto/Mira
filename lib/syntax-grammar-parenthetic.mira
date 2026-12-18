@@ -1,5 +1,6 @@
 # N0.G3 — First factored B delimiter grammar, not the full expression grammar.
 import "lib/syntax-grammar-interpreter.mira";
+import "lib/syntax-grammar-projection.mira";
 
 symbol capture: spelling (Text), as: capture name (Text) -> Parenthesis Pattern =
   PatternTerminal: {descriptor: (TokenExact: {kind: "Symbol", value: spelling}), capture: capture name};
@@ -92,120 +93,6 @@ b parenthesis grammar (Parenthesis Grammar) = {entry: FormContext, productions: 
   b form production, b group body production, b expression production, b atom production,
   b parenthesized production, b list production, b record production, b field production
 ]};
-
-# Project grammar-emitted captures into half-open ranges. This does not read
-# token spelling to decide grammar branches and never re-recognizes input.
-B Range := {start: Number, end: Number};
-B Delimited Shape := {kind: Text, start: Number, end: Number, members: [B Range], commas: Number};
-B Frame := {kind: Text, start: Number, memberStart: Number, members: [B Range], commas: Number};
-B Frame Stack :: BEmpty | BFrame ({frame: B Frame, rest: B Frame Stack});
-B Projection := {stack: B Frame Stack, shapes: [B Delimited Shape], placeholders: [Number], issue: Text};
-
-b opening role: role (Text) -> Boolean =
-  any: ["form open", "parenthesis open", "list open", "record open"], satisfies: {item | item == role};
-b closing role: role (Text) -> Boolean =
-  any: ["form close", "parenthesis close", "list close", "record close"], satisfies: {item | item == role};
-b comma role: role (Text) -> Boolean =
-  any: ["group comma", "list comma", "record comma"], satisfies: {item | item == role};
-
-b frame kind: role (Text) -> Text =
-  if (role == "list open") then "list"
-  else (if (role == "record open") then "record" else "parenthesis");
-
-b append member: frame (B Frame), until: position (Number) -> [B Range] =
-  if ((frame ~ memberStart) < position)
-  then (append: {start: frame ~ memberStart, end: position}, to: (frame ~ members))
-  else (frame ~ members);
-
-b shape kind: frame (B Frame), members: members ([B Range]) -> Text =
-  if ((frame ~ kind) != "parenthesis") then (frame ~ kind)
-  else (if ((frame ~ commas) > 0) then "argument group"
-    else (if ((length of: members) == 0) then "nullary" else "grouping"));
-
-b project comma: projection (B Projection), at: position (Number) -> B Projection =
-  match: (projection ~ stack) {
-    bEmpty: {| update: projection, with: {issue: "capture without frame"}},
-    bFrame: {entry |
-      frame = entry ~ frame;
-      next (B Frame) = update: frame, with: {members: (b append member: frame, until: position), memberStart: position + 1, commas: (frame ~ commas) + 1};
-      update: projection, with: {stack: (BFrame: {frame: next, rest: entry ~ rest})}
-    }
-  };
-
-b project close: projection (B Projection), at: position (Number) -> B Projection =
-  match: (projection ~ stack) {
-    bEmpty: {| update: projection, with: {issue: "capture without frame"}},
-    bFrame: {entry |
-      frame = entry ~ frame;
-      members = b append member: frame, until: position;
-      shape (B Delimited Shape) = {kind: (b shape kind: frame, members: members), start: frame ~ start, end: position + 1, members: members, commas: frame ~ commas};
-      update: projection, with: {stack: entry ~ rest, shapes: (append: shape, to: (projection ~ shapes))}
-    }
-  };
-
-b project capture: projection (B Projection), capture: capture (Rtn Capture), offset: offset (Number) -> B Projection =
-  () >> {|
-    role = capture ~ name;
-    position = (capture ~ position) + offset;
-    if (b opening role: role)
-    then (() >> {|
-      frame (B Frame) = {kind: (b frame kind: role), start: position, memberStart: position + 1, members: [], commas: 0};
-      update: projection, with: {stack: (BFrame: {frame: frame, rest: projection ~ stack})}
-    })
-    else (if ((role == "form close") AND (((capture ~ token) ~ value) == "!"))
-      then (update: projection, with: {shapes: (append: {kind: "nullary", start: position, end: position + 1, members: [], commas: 0}, to: (projection ~ shapes))})
-    else (if (b closing role: role) then (b project close: projection, at: position)
-    else (if (b comma role: role) then (b project comma: projection, at: position)
-    else (if ((role == "name word") AND (((capture ~ token) ~ value) == "_"))
-      then (update: projection, with: {placeholders: (append: position, to: (projection ~ placeholders))})
-      else projection))))
-  };
-
-B Token Slice := {position: Number, tokens: [Grammar Token View]};
-# Scope candidates are structural only: no binding ID or section lowering.
-# Shapes are emitted innermost-first. A comma group is not a scope.
-B Placeholder Scope := {position: Number, scopeStart: Number, scopeEnd: Number};
-B Form Result := {kind: Text, next: Number, shapes: [B Delimited Shape], placeholders: [Number], scopes: [B Placeholder Scope], captures: [Rtn Capture], expected: Rtn Look, issue: Text};
-
-b placeholder scope: position (Number), in: shapes ([B Delimited Shape]) -> B Placeholder Scope =
-  fold: shapes, with: {scope (B Placeholder Scope), shape (B Delimited Shape) |
-    if (((scope ~ scopeStart) < 0) AND ((shape ~ kind) == "grouping") AND ((shape ~ start) < position) AND ((shape ~ end) > position))
-    then {position: position, scopeStart: shape ~ start, scopeEnd: shape ~ end}
-    else scope
-  }, from: {position: position, scopeStart: 0 - 1, scopeEnd: 0 - 1};
-
-b token slice: tokens ([Grammar Token View]), from: start (Integer) -> [Grammar Token View] =
-  (fold: tokens, with: {acc (B Token Slice), token (Grammar Token View) |
-    {position: (acc ~ position) + 1, tokens: (if ((acc ~ position) >= start) then (append: token, to: (acc ~ tokens)) else (acc ~ tokens))}
-  }, from: {position: 0, tokens: []}) ~ tokens;
-
-b failed form: start (Number), message: message (Text), expected: expected (Rtn Look) -> B Form Result =
-  {kind: "", next: start, shapes: [], placeholders: [], scopes: [], captures: [], expected: expected, issue: message};
-
-B Scan Reader := ([Grammar Token View]) -> Rtn Scan;
-
-read b form with: tokens ([Grammar Token View]), from: start (Integer), postfix: postfix (Boolean), reader: reader (B Scan Reader) -> B Form Result =
-  if ((start < 0) OR (start >= (length of: tokens)))
-  then (b failed form: start, message: "invalid start", expected: empty look)
-  else (() >> {|
-    scan = (b token slice: tokens, from: start) >> reader;
-    next = start + (scan ~ position);
-    if (NOT (scan ~ done))
-    then (b failed form: next, message: (scan ~ issue), expected: (scan ~ expected))
-    else (() >> {|
-      initial (B Projection) = {stack: BEmpty, shapes: [], placeholders: [], issue: ""};
-      projection = fold: (scan ~ captures), with: {acc (B Projection), item (Rtn Capture) |
-        b project capture: acc, capture: item, offset: start}, from: initial;
-      root kind = fold: (projection ~ shapes), with: {kind (Text), shape (B Delimited Shape) |
-        if ((shape ~ start) == start) then (shape ~ kind) else kind}, from: "";
-      issue = if ((root kind == "nullary") AND (NOT postfix)) then "nullary requires postfix context" else (projection ~ issue);
-      if (issue != "") then (b failed form: next, message: issue, expected: empty look)
-      else {kind: root kind, next: next, shapes: projection ~ shapes, placeholders: projection ~ placeholders,
-        scopes: (collect: (projection ~ placeholders), with: {position (Number) | b placeholder scope: position, in: (projection ~ shapes)}),
-        captures: (collect: (scan ~ captures), with: {item (Rtn Capture) | update: item, with: {position: (item ~ position) + start}}),
-        expected: empty look, issue: ""}
-    })
-  });
 
 read b reference scan: tokens ([Grammar Token View]) -> Rtn Scan =
   rtn recognize until: b parenthesis grammar, tokens: tokens, boundary: "form close", budget: 512;

@@ -1,39 +1,16 @@
 # Finite monotone analysis over generated RTN states. No stack erasure in execution.
 import "lib/syntax-grammar-network.mira";
+import "lib/syntax-grammar-runtime.mira";
 
-Rtn Facts := {nullable: Boolean, productive: Boolean, terminals: [Token Terminal]};
 Rtn Fact Row := {id: Number, facts: Rtn Facts};
-Rtn Look := {terminals: [Token Terminal], eof: Boolean};
 Rtn Follow Row := {context: Parenthesis Context, look: Rtn Look};
 Rtn Analysis := {facts: [Rtn Fact Row], follows: [Rtn Follow Row], reachable: [Number], cycles: [Number], conflicts: [Number], issue: Text};
 
 empty facts (Rtn Facts) = {nullable: false, productive: false, terminals: []};
-empty look (Rtn Look) = {terminals: [], eof: false};
-
-# Equality, not overlap, is the set identity for descriptors.
-same terminal: left (Token Terminal), as: right (Token Terminal) -> Boolean =
-  match: left {
-    tokenKind: {kind | match: right {
-      tokenKind: {other | kind == other}, tokenExact: {exact | false}
-    }},
-    tokenExact: {exact | match: right {
-      tokenKind: {kind | false}, tokenExact: {other | ((exact ~ kind) == (other ~ kind)) AND ((exact ~ value) == (other ~ value))}
-    }}
-  };
-
-terminal union: left ([Token Terminal]), with: right ([Token Terminal]) -> [Token Terminal] =
-  fold: right, with: {known ([Token Terminal]), item (Token Terminal) |
-    if (any: known, satisfies: {other (Token Terminal) | same terminal: item, as: other})
-    then known else (append: item, to: known)
-  }, from: left;
-
 merge facts: left (Rtn Facts), with: right (Rtn Facts) -> Rtn Facts =
   {nullable: (left ~ nullable) OR (right ~ nullable),
    productive: (left ~ productive) OR (right ~ productive),
    terminals: (terminal union: (left ~ terminals), with: (right ~ terminals))};
-
-merge look: left (Rtn Look), with: right (Rtn Look) -> Rtn Look =
-  {terminals: (terminal union: (left ~ terminals), with: (right ~ terminals)), eof: (left ~ eof) OR (right ~ eof)};
 
 rtn facts at: position (Number), in: rows ([Rtn Fact Row]) -> Rtn Facts =
   fold: rows, with: {found (Rtn Facts), item (Rtn Fact Row) |
@@ -86,10 +63,6 @@ rtn close facts: network (Rtn Network), pass: pass (Rtn Facts Pass), budget: bud
 rtn owner: position (Number), in: network (Rtn Network) -> Parenthesis Context =
   fold: (network ~ nodes), with: {owner (Parenthesis Context), node (Rtn Node) |
     if ((node ~ id) == position) then (node ~ owner) else owner}, from: ExpressionContext;
-
-# FIRST of a suffix and the owner's FOLLOW if that suffix is nullable.
-rtn extend look: facts (Rtn Facts), with: follow (Rtn Look) -> Rtn Look =
-  merge look: {terminals: facts ~ terminals, eof: false}, with: (if (facts ~ nullable) then follow else empty look);
 
 rtn follow row: context (Parenthesis Context), network: network (Rtn Network), facts: facts ([Rtn Fact Row]), from: rows ([Rtn Follow Row]) -> Rtn Follow Row =
   () >> {|
