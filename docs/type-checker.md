@@ -1965,3 +1965,149 @@ codice target applicativo.
 **Stato:** candidato N3f con CI verde ma review non chiusa, con un limite
 riproducibile d'inferenza. Nessun merge. N2 invariato; verificare anche
 l'anteprima di un candidato con review chiusa prima dell'integrazione.
+
+## N3g/N3h — join strutturale condiviso e verifica incrementale
+
+N3g 721660c4838b58ae0d21fed0b804b15588307120 ha introdotto la ricerca
+del tipo comune nelle chiamate generiche con almeno due vincoli
+covarianti. La CI completa ha superato 391 test compiler e le sentinelle,
+ma la review ha trovato una regressione: anticipare tutti gli obblighi
+di uguaglianza di un join ordinario a prima della loro risoluzione
+perdeva l'informazione progressiva su variabili condivise, ad esempio:
+
+```mira
+shared narrow: x =
+  if (true) then {a: x, b: x} else {a: 1, b: 2.5};
+shared wide: x =
+  if (true) then {a: x, b: x} else {a: 2.5, b: 1};
+```
+
+N3h c8f8bed257aa12280a6971a4c194de46e2f0f333 conserva il comportamento
+N3f: rispettivamente (Integer) -> {a: Integer, b: Number} e
+(Number) -> {a: Number, b: Number}. I due casi diventano regressioni
+esplicite nella suite.
+
+Un solo percorso di visita, joinShape, tratta numeri primitivi,
+liste immutabili e record anonimi chiusi con gli stessi campi.
+La strategia delle foglie è passata come funzione:
+
+- joinResults: verifica ordinaria, già impegnata, unifica le foglie
+  in ordine; può risolvere variabili condivise prima di classificare
+  la foglia successiva. Non è un tentativo speculativo.
+- covariantJoinCandidate: usa peek e row in sola lettura (nemmeno
+  compressione dei binding), controlla uguaglianze già dimostrate con
+  sameConcrete e segnala un effettivo ampliamento Integer -> Number.
+  Soltanto se il candidato è dimostrato e tutti i vincoli del gruppo
+  sono covarianti, lo si applica al binding fresco una volta.
+  La verifica ordinaria di ogni argomento resta obbligatoria.
+
+Non si aggiungono conversioni runtime, rebranding, campi opzionali,
+record width subtyping o unioni. Le priorità degli ancoraggi invarianti
+e il solver primitivo a varianza mista restano invariati. SameConcrete
+è una verifica conservativa, non un nuovo risolutore: non apre
+rappresentazioni nominali, non unifica tipi parametrici, non inventa
+refinement comuni, non sceglie una firma di funzione meno precisa.
+Quando non stabilisce un'uguaglianza si rinuncia al candidato e si
+mantiene la verifica ordinaria.
+
+### Esempio verificato
+
+```mira
+pick (T): a (T), or: b (T) -> T = a;
+
+left  = pick: {x: 1}, or: {x: 2.5};
+right = pick: {x: 2.5}, or: {x: 1};
+```
+
+Entrambi hanno tipo {x: Number}. La suite verifica anche liste, tre
+argomenti, record annidati con foglie Text, nominali, Option(Integer)
+e Positive, il tipo originale del valore narrow, confronto con il join
+di una lista di alternative, ed esecuzione JS/PHP checked con e senza
+tree shaking. Test negativi in entrambi gli ordini: campi diversi,
+fratelli nominali, perdita di raffinamento, parametri nominali diversi,
+liste eterogenee e firma di funzione incompatibile. Un callback che
+richiede Integer non accetta un record con Number.
+
+### Limite esplicito, non ancora risolto
+
+La ricerca del candidato copre forme concrete, non l'intero problema
+di inferenza con variabili libere nelle foglie. È ancora riproducibile
+un caso asimmetrico con una lista vuota non annotata:
+
+```mira
+pick (T): a (T), or: b (T) -> T = a;
+r = pick: {x: 1, data: []}, or: {x: 2.5, data: [1]};
+```
+
+L'ordine mostrato non viene accettato da N3h; l'ordine inverso inferisce
+{data: [Integer], x: Number}. Non è una regressione rispetto a N3f.
+Non mascherare questo limite con un legame speculativo o la cancellazione
+di vincoli. Un'eventuale estensione dovrà pianificare uguaglianze
+irrisolte senza alterare la semantica dei rigidi e dei record aperti.
+
+### Evidenza CI N3h
+
+- [Compilatore e 391/391 test](https://github.com/Spyryto/Mira/actions/runs/50356395371).
+- [Studio, browser, documentazione e Windows](https://github.com/Spyryto/Mira/actions/runs/50356395178).
+- [Full-stack, 15/15 test](https://github.com/Spyryto/Mira/actions/runs/50356402581).
+- [Profiling](https://github.com/Spyryto/Mira/actions/runs/50356395159).
+
+Quattro workflow verdi. [Anteprima Studio scaricabile](https://github.com/Spyryto/Mira/actions/runs/50356395178/artifacts/17254420183).
+Pages non verificato. Il ramo N2 rimane immutato e la PR 391 in draft.
+
+### Benchmark A/B N3f → N3h
+
+Stesso harness Node v24.24.0, due contesti VM, warm-up, 12 batch
+alternati AB/BA; 1200 invocazioni per small e 360 per gli altri carichi
+in ciascuna modalità/build. Estensione del benchmark con 40 chiamate
+al generico pick su record annidati in 44 righe (wide-first, accettato
+da entrambi i compilatori). L'ordine inverso resta un test di
+correttezza, non un confronto prestazionale impossibile con N3f.
+
+Artifact CI N3f 17229971774, N3h 17252478622; compiler.js 609966 →
+617048 byte (+1,16%). Hash SHA-256 rispettivamente:
+
+```text
+7b9d5fc04663c3f0ef87a1b9877e2ea93b56f7c8cff89ee4eef123b4c620f290
+a26143b23246edae10b7948d48509dc591609ec3b750916d90b31d9d0e49a089
+```
+
+| Carico | Modalità | N3f ms | N3h ms | Delta |
+| --- | --- | ---: | ---: | ---: |
+| 7 righe | check | 1,600 | 1,543 | -3,6% |
+| 7 righe | js | 1,634 | 1,584 | -3,1% |
+| 7 righe | php | 1,683 | 1,611 | -4,3% |
+| 103 righe | check | 8,136 | 8,103 | -0,4% |
+| 103 righe | js | 10,082 | 10,264 | +1,8% |
+| 103 righe | php | 9,076 | 9,061 | -0,2% |
+| 57 righe | check | 5,434 | 5,315 | -2,2% |
+| 57 righe | js | 5,918 | 6,113 | +3,3% |
+| 57 righe | php | 5,793 | 5,714 | -1,4% |
+| 44 righe / 40 chiamate | check | 4,699 | 5,496 | +17,0% |
+| 44 righe / 40 chiamate | js | 5,314 | 6,279 | +18,2% |
+| 44 righe / 40 chiamate | php | 5,378 | 6,141 | +14,2% |
+
+Output identico byte per byte in tutti i carichi, anche nei report
+dei tipi: JS 234/4124/2938/2063 byte e PHP 206/4835/4764/2444 byte.
+I tre carichi precedenti non mostrano un peggioramento sistematico;
+il carico mirato segnala invece un overhead di circa 17% nel check,
+18% in compile JS e 14% in compile PHP. Una sessione, mediane dei
+batch, non un profilo isolato di CPU o allocazioni; nessuna soglia
+automatica. L'aumento è nel compilatore, non nel codice emesso da
+questi programmi.
+
+La prossima ottimizzazione deve misurare la visita e la prova
+sameConcrete, evitando ricalcoli e mappe quando possibile senza perdere
+la verifica. La verifica di identità conservativa condivide oggi
+parte della casistica di unify: mantenere l'uguaglianza canonica coerente,
+senza confondere prova read-only e azione di risoluzione.
+
+Scope: TypeChecker.hx 1946 → 2029 righe fisiche (esclusa riga terminale);
+nessuna modifica a sorgenti Mira applicativi, emitter o runtime JS/PHP.
+Il test aggiunge casi Mira in un harness esistente; lo script di misura
+Node passa da 94 a 105 righe. Non riscrivere il runtime per ottimizzare
+un lavoro interamente statico.
+
+**Stato:** CI N3h verde, correzione concreta verificata e regressioni
+N3g ripristinate. Review non chiusa sul caso con foglie irrisolte e
+sul costo della nuova ricerca; nessun merge.

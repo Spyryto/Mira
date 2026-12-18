@@ -44,6 +44,17 @@ const structural = [
   'result = [read: wrapped_24, value_24, (length of: rows)];'
 ].join('\n');
 
+// Wide-first is accepted by both N3f and N3h; the opposite order is
+// deliberately reserved for the correctness test (N3f rejects it).
+const shared = [
+  'pick (T): a (T), or: b (T) -> T = a;',
+  'wide = {x: 2.5, data: [{amount: 3.5, label: "wide"}]};',
+  'narrow = {x: 1, data: [{amount: 2, label: "narrow"}]};',
+  ...Array.from({length: 40}, (_, i) =>
+    'value_' + i + ' = pick: wide, or: narrow;'),
+  'result = value_39 ~ x;'
+].join('\n');
+
 const rounded = x => +x.toFixed(5);
 // Nearest-rank percentile of BATCH means, not individual latency samples.
 const percentile = (values, p) => [...values].sort((a, b) => a - b)[Math.ceil(p * values.length) - 1];
@@ -53,7 +64,7 @@ const report = {
   cases: []
 };
 
-for (const [name, source, batch] of [['small', small, 100], ['medium', medium, 30], ['structural', structural, 30]]) {
+for (const [name, source, batch] of [['small', small, 100], ['medium', medium, 30], ['structural', structural, 30], ['shared', shared, 30]]) {
   for (const mode of ['check', 'js', 'php']) {
     const invoke = compiler => mode === 'check'
       ? compiler.check(source)
