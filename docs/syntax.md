@@ -141,6 +141,15 @@ same hours = lesson >> (_ ~ hours);
 variabili. Dalla 0.6.1 ammette **identificatori composti** senza virgolette:
 `lesson ~ total hours` è equivalente a `lesson ~ "total hours"`.
 Le parole consecutive terminano al successivo operatore o delimitatore.
+
+**Difetto aperto (SYN-10, 9 dicembre 2026):** un nome composto
+come `false node` non dovrebbe essere vietato a causa del suo primo
+termine. Oggi il parser può interpretare `false` come letterale prima
+di risolvere l'identificatore completo. Il comportamento desiderato è
+che i nomi composti dichiarati siano riconosciuti contestualmente,
+conservando il significato delle parole riservate isolate e della
+sintassi esistente. Vedi [SYN-10](open-questions.md#sintassi-e-grammatica--syn).
+La correzione non è ancora implementata.
 La stessa regola vale nella costruzione dei record: `{total hours: 3}`
 è equivalente a `{"total hours": 3}`. Non servono dichiarazioni di tipo.
 Se manca il campo, JS/PHP generano un errore.

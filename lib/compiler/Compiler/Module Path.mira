@@ -1,0 +1,59 @@
+module Compiler / Module Path;
+
+interface
+# Same grammar as the bootstrap ModulePath.read. The input is the token
+# stream, not source text; start/next are zero-based token indices.
+Module Path Read := {path: Text, next: Integer};
+read module path: from: ;
+import Compiler / Lexical Data { Compiler Token; };
+import Compiler / Parsed Bodies { Parser Diagnostic; };
+import Data / Outcome { Result; };
+
+implementation
+import Data / Outcome { Ok: ; Err: ; };
+import Services / Text { join text: with: ; };
+
+Path State := {next: Integer, segments: [Text], words: [Text], done: Boolean, issues: [Parser Diagnostic]};
+
+path issue: message (Text), at: token (Compiler Token) -> Parser Diagnostic =
+  {code: "source_error", message: message, locations: [
+    {line: token ~ line, column: token ~ column, endLine: token ~ endLine, endColumn: token ~ endColumn}
+  ]};
+
+reject path: state (Path State), message: message (Text), at: token (Compiler Token) -> Path State =
+  update: state, with: {issues: [(path issue: message, at: token)]};
+
+# Preserve Integer at the record-update boundary: ordinary arithmetic infers Number.
+next token index: index (Integer) -> Integer = index + 1;
+
+advance path: state (Path State), token: token (Compiler Token), from: start (Integer) -> Path State =
+  if ((state ~ done) OR ((length of: (state ~ issues)) > 0))
+  then state
+  else (if ((state ~ next) < start)
+    then (update: state, with: {next: (next token index: (state ~ next))})
+    else (if (((token ~ kind) == "Word") AND ((token ~ value) != "_"))
+      then (update: state, with: {next: (next token index: (state ~ next)), words: (append: (token ~ value), to: (state ~ words))})
+      else (if (((token ~ kind) == "Symbol") AND ((token ~ value) == "/") AND ((length of: (state ~ words)) > 0))
+        then (update: state, with: {next: (next token index: (state ~ next)), segments: (append: (join text: (state ~ words), with: " "), to: (state ~ segments)), words: []})
+        else (if (((token ~ kind) == "End") OR (((token ~ kind) == "Symbol") AND ((token ~ value) == ";")))
+          then (if ((((length of: (state ~ words)) > 0) AND ((token ~ kind) == "Symbol")) AND ((token ~ value) == ";"))
+            then (update: state, with: {next: (next token index: (state ~ next)), done: true, segments: (append: (join text: (state ~ words), with: " "), to: (state ~ segments)), words: []})
+            else (reject path: state, message: "Expected module path and terminating ;", at: token))
+          else (reject path: state, message: "Expected discursive module path segment", at: token)))));
+
+invalid token stream (Parser Diagnostic) = {code: "invalid_token_stream", message: "Module path requires a valid token stream and start index", locations: []};
+
+finish path: state (Path State) -> Result (Module Path Read, Parser Diagnostic) =
+  if (state ~ done)
+  then (Ok: {path: (join text: (state ~ segments), with: " / "), next: state ~ next})
+  else (fold: (state ~ issues), with: {acc, issue | Err: issue}, from: (Err: invalid token stream));
+
+read module path: tokens ([Compiler Token]), from: start (Integer) -> Result (Module Path Read, Parser Diagnostic) =
+  if ((start >= 0) AND (start < (length of: tokens)))
+  then (() >> {|
+    zero (Integer) = 0;
+    initial (Path State) = {next: zero, segments: [], words: [], done: false, issues: []};
+    state = fold: tokens, with: {acc (Path State), token (Compiler Token) | advance path: acc, token: token, from: start}, from: initial;
+    finish path: state
+  })
+  else (Err: invalid token stream);

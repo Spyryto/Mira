@@ -1,0 +1,8 @@
+module App;
+interface
+result;
+import Compiler / Module Path { read module path: from: ; };
+import Compiler / Lexical Data { Compiler Token; };
+implementation
+
+result = {read: {tokens ([Compiler Token]), start (Integer) | read module path: tokens, from: start}};

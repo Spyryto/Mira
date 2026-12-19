@@ -1,0 +1,33 @@
+module Providers / Haxe Parser;
+implements Compiler / Parser;
+
+implementation
+import Data / Outcome { Ok: ; Err: ; };
+
+# Trusted bootstrap JS ABI. The public Result is constructed in Mira.
+native parse projection: source (Text), with host: names (Parser Host Names) -> {projection: Parsed Projection, errors: [Parser Diagnostic]} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.parseBodies(source,names)"""
+};
+
+parse projection: source =
+  parse projection: source, with host: {values: [], callables: [], selectors: []};
+
+parse projection: source, with host: names = () >> {|
+  batch = native parse projection: source, with host: names;
+  fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ projection))
+};
+
+# Do not silently drop sum-map context from the legacy body-only view.
+body view: projection (Parsed Projection) -> Result ([Parsed Body], Parser Diagnostic) =
+  if (any: (projection ~ sumMaps), satisfies: {entry | true})
+  then (Err: {code: "unsupported_ast", message: "Sum context requires parse projection:", locations: []})
+  else (Ok: (projection ~ bodies));
+
+parse bodies: source =
+  parse bodies: source, with host: {values: [], callables: [], selectors: []};
+
+parse bodies: source, with host: names =
+  match: (parse projection: source, with host: names) {
+    ok: {projection | body view: projection},
+    err: {issue | Err: issue}
+  };
