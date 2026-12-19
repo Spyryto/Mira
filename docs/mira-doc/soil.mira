@@ -4,12 +4,104 @@ import "docs/mira-doc/soil-measures.mira";
 document ([Doc Block]) = [
   Section: {id: "architecture", heading: "Core e Soil", blocks: [
     Paragraph: "Core indica il nucleo semantico del linguaggio: AST e tipi fondamentali. Soil è la libreria fondamentale, non un nuovo runtime.",
+    Paragraph: "Decisione 8 dicembre 2026: tutta la libreria standard, compresi provider e binding, deve essere scritta in Mira o generata da Mira. Riutilizzare le API native senza riscriverne gli internals; la logica applicativa negli adapter o negli extern raw è debito transitorio da migrare, non un obiettivo architetturale. Mira Compiler API è la prima tappa del self-hosting: il primo incremento candidato espone la tokenizzazione, non ancora l'AST bidirezionale.",
     FlowBlock: {caption: "Dalla applicazione alla piattaforma", steps: [
       {label: "Applicazioni, Studio, Doc, GUI", detail: "Consumano contratti e componenti Mira."},
       {label: "Mira Soil", detail: "Text, Number, Collections, Grammar, Date, Storage, JSON, HTTP."},
       {label: "Provider Mira", detail: "Semantica, policy, composizione e risultati."},
-      {label: "Adapter nativo", detail: "API della piattaforma, confini di fiducia e risorse."}
-    ], note: "Portabilità progressiva, non obbligatoria. Il flusso non impone una gerarchia di import.", source: "AGENTS.md; docs/core-library.md."}
+      {label: "Binding Mira e API native", detail: "API della piattaforma riusate direttamente; adapter manuali transitori con confini di fiducia preservati."}
+    ], note: "Fonte Mira obbligatoria, portabilità progressiva. Il flusso non impone una gerarchia di import.", source: "AGENTS.md; docs/core-library.md."}
+  ]},
+  Section: {id: "compiler-api", heading: "Mira Compiler API — C1.1", blocks: [
+    Paragraph: "Primo incremento verificato con CI 5/5: contratto lessicale Mira, provider bootstrap Haxe via un extern diretto, risultato nominale condiviso Result. Il lexer reale restituisce token e diagnostica a record senza serializzazione JSON.",
+    Code: "tokenize: :: (Text) -> Result ([Compiler Token], Lexer Diagnostic);",
+    FlowBlock: {caption: "Primo consumer Mira", steps: [
+      {label: "App.mira", detail: "Match su Result e proiezione dei kind con collect."},
+      {label: "Compiler / Lexer", detail: "Contratto checked e provider statico."},
+      {label: "Providers / Haxe Lexer", detail: "Una chiamata nativa; conversione del risultato in Mira."},
+      {label: "Lexer Haxe reale", detail: "Confine temporaneo, nessun parser duplicato."}
+    ], note: "JS fidato con bridge caricato. PHP non supportato dal provider; nessuna API AST bidirezionale ancora.", source: "lib/compiler/README.md; examples/compiler-api/App.mira."},
+    Paragraph: "Coordinate UTF-16 a base uno, token End incluso, primo errore lessicale strutturato. Test differenziali e fixture Mira indipendenti; campione CI run 48167137360: 0,165 ms legacy JSON contro 0,068 ms Mira record per chiamata, 2704 byte JS emessi. Non è una misura isolata del confine. Il bridge Haxe residuo è debito della fase bootstrap, non fonte definitiva."
+  ]},
+  Section: {id: "compiler-ast", heading: "Mira AST Toolkit — C2.1", blocks: [
+    Paragraph: "Modello costruttivo verificato con CI 5/5: 12 alternative ricorsive in Compiler / Expression, senza nuovo codice host. Numero rappresentato dal lessico Text originale, applicazione nullaria distinta da quella unaria.",
+    Code: "Compiler Expression :: AstName (Text) | AstNumeric (Text) | AstBinary ({symbol: Text, left: Compiler Expression, right: Compiler Expression}) | ...;",
+    TableBlock: {caption: "Operazioni scritte in Mira", headers: ["Operazione", "Contratto"], rows: [
+      ["expression children:", "Figli immediati in ordine strutturale"],
+      ["map expression children:with:", "Ricostruzione di un solo livello"],
+      ["fold expression:with:from:", "Accumulo generico preorder"],
+      ["rewrite expression:with:", "Riscrittura postorder, una visita per occorrenza"]
+    ]},
+    Paragraph: "Dogfooding TYPE-09: il fold richiede ricorsione generica diretta monomorfa. La revisione 3e08c33 verificata riusa la firma rigida del checker bootstrap; le chiamate esterne restano indipendenti. Ricorsione polimorfica e mutua generica non ammesse, nessuna prova di terminazione.",
+    Paragraph: "La firma illustrativa sopra mostra solo tre alternative. Fixture Mira su JS/PHP verificate. Il candidato C2.2 sotto collega il parser reale; mancano alternative rimanenti, origini per nodo, tipi e simboli: non è un AST pronto per la pipeline. Nessuna riscrittura di produzione."
+  ]},
+  Section: {id: "compiler-parser", heading: "Compiler API — C2.2", blocks: [
+    Paragraph: "Proiezione verificata con CI 5/5 su ea56026 dei corpi risolti del parser reale: una chiamata al Compiler.parse, conversione delle 12 forme AST in record tag/value, niente JSON e nessun parser duplicato.",
+    Code: "parse bodies: :: (Text) -> Result ([Parsed Body], Parser Diagnostic);",
+    FlowBlock: {caption: "Dal sorgente al consumer Mira", steps: [
+      {label: "Compiler.parse", detail: "Parser e risolutore Haxe reali, nessuna esecuzione."},
+      {label: "Provider Haxe Parser", detail: "Conversione ABI temporanea, Result in Mira."},
+      {label: "Compiler Expression", detail: "Somma ricorsiva tipizzata."},
+      {label: "Consumer Mira", detail: "Fold e rewrite postorder su sorgente reale."}
+    ], note: "Sorgente senza resolver o host forniti, JS fidato. Err per forme non supportate, nessun risultato parziale.", source: "lib/compiler/README.md; examples/compiler-ast-api/App.mira."},
+    Paragraph: "Ancore delle dichiarazioni conservate, non ancora origini per nodo, tipi e identità dei binding. Il consumer riscrive il lessico numerico senza reinserire il risultato nel compilatore. Test C2.2 verificati. Il candidato C2.3a estende il modello sintattico."
+  ]},
+  Section: {id: "compiler-ast-extended", heading: "Mira AST Toolkit — C2.3a", blocks: [
+    Paragraph: "Estensione verificata 5/5 su d0d65fe da 12 a 20 costruttori Mira, corrispondenti a 19 delle 27 forme Expr Haxe. Apply ha due costruttori distinti. La proiezione conserva l'ordine dei campi, istruzioni e argomenti.",
+    TableBlock: {caption: "Nuove alternative", headers: ["Forma", "Informazione conservata"], rows: [
+      ["AstRecord", "Lista ordinata di coppie chiave/valore"],
+      ["AstSteps e AstLocal", "Sequenza e nome del binding"],
+      ["AstFieldAccessor e AstFieldSection", "Chiave del campo"],
+      ["AstOperatorSection e AstSection", "Operatore o selettore, argomenti e buchi"],
+      ["AstPlaceholder", "Tag nullario senza payload"]
+    ]},
+    Paragraph: "Attraversamento e riscrittura in Mira, conversione ABI Haxe temporanea. Fixture Mira su JS/PHP e test del parser reale verificati. Origini per nodo, tipi, identità e rimanenti forme ancora da implementare; nessun pass di produzione."
+  ]},
+  Section: {id: "compiler-match-host", heading: "Mira AST Toolkit — C2.3b", blocks: [
+    Paragraph: "Quattro forme verificate 5/5 su 8aa4577: AstMatch, AstHostRef, AstHostCall e AstHostSection. Totale 24 costruttori Mira per 23 delle 27 forme Expr Haxe.",
+    Code: "parse bodies: with host: :: (Text, Parser Host Names) -> Result ([Parsed Body], Parser Diagnostic);",
+    Paragraph: "Match conserva input, tag canonici e handler ordinati. Parser Host Names dichiara soltanto nomi per la risoluzione: values, callables e selectors. Nessuna esecuzione, nessuna autorizzazione extern o type check del sorgente analizzato.",
+    Paragraph: "Fold e rewrite Mira su JS/PHP, proiezione del parser su JS fidato, test positivi e negativi verificati. Restano quattro forme Expr contenenti Type Haxe, quindi il prossimo obiettivo è modellare i tipi semantici, preservando identità nominali e riferimenti ricorsivi finiti."
+  ]},
+  Section: {id: "compiler-type", heading: "Compiler Type API — C2.3c.1", blocks: [
+    Paragraph: "Algebra costruttiva verificata 5/5 su d7811bc in Compiler / Type: 19 costruttori per 18 delle 19 forme Type Haxe; RecordType distingue record aperti e chiusi. GrammarMachine resta da modellare.",
+    Code: "Compiler Bound :: BelowAll | FiniteBound (Number) | AboveAll;",
+    TableBlock: {caption: "Informazioni strutturali", headers: ["Forma", "Rappresentazione"], rows: [
+      ["Nominali e parametrici", "Nome, base, argomenti"],
+      ["Somme e riferimenti", "Chiave dichiarativa, argomenti, tag e payload"],
+      ["Refinement", "Estremi espliciti, apertura/chiusura, scelte testuali"],
+      ["Record e funzioni", "Campi, coda aperta, opzionali, parametri e risultato"]
+    ]},
+    Paragraph: "Type children e fold type attraversano in Mira, senza espandere ricorsivamente le dichiarazioni nominali. La chiave richiede un futuro registro che conservi l'identità reale; nessuna proiezione Type, validazione o unificazione ancora. Fixture costruttive JS/PHP verificate. Nessun nuovo codice Haxe in C2.3c.1."
+  ]},
+  Section: {id: "compiler-type-projection", heading: "Compiler Type API — C2.3c.2", blocks: [
+    Paragraph: "Primo collegamento verificato 5/5 su 0267203 tra AST e Type reali: AstValidate conserva input, required, success e failure. Il tipo resta invariato durante la riscrittura delle espressioni.",
+    Code: "AstValidate ({input: Compiler Expression, required: Compiler Type, success: Compiler Expression, failure: Compiler Expression});",
+    Paragraph: "Conversione ABI Haxe temporanea dei tipi non-somma e non-grammaticali. Fixture Mira JS/PHP e test parser JS per Number e refinement numerici, testuali e di lista. Test verificati; copertura reale del converter ancora parziale.",
+    Paragraph: "Restano OptionalFieldGet, ValidateResult e Variant. Le somme richiedono un registro che distingua identità nominale da condivisione delle mappe dei template e delle istanze; GrammarMachine e origini restano da modellare. Nessun checker o pass bidirezionale in Mira ancora."
+  ]},
+  Section: {id: "compiler-sum-context", heading: "Compiler Type API — C2.3c.3", blocks: [
+    Paragraph: "Registro verificato 5/5 su 1c81ca5 per le mappe dei tipi somma: chiavi locali alla proiezione e nome nominale canonico distinti. Una reference ricorsiva contiene la chiave e gli argomenti, non una nuova espansione del template.",
+    Code: "parse projection: :: (Text) -> Result (Parsed Projection, Parser Diagnostic);",
+    FlowBlock: {caption: "Contesto delle somme", steps: [
+      {label: "Compiler.parse", detail: "Mappe originali di template e istanze."},
+      {label: "TypeProjection", detail: "Chiave per identità di mappa, riservata prima dei payload."},
+      {label: "Parsed Projection", detail: "Corpi e sumMaps insieme."},
+      {label: "Mira rewrite", detail: "Riscrittura dei corpi mantenendo il registro."}
+    ], note: "La vista parse bodies rifiuta la perdita del contesto.", source: "lib/compiler/README.md."},
+    Paragraph: "29 costruttori Mira per tutte le 27 forme Expr Haxe, verificati. GrammarRefinedType e metadati delle dichiarazioni non ancora completi. Fixture JS/PHP e parser JS verificati. Nessun pass bidirezionale."
+  ]},
+  Section: {id: "compiler-grammar-machine", heading: "Compiler Type API — C2.3c.4", blocks: [
+    Paragraph: "CtGrammarRefined aggiunge la rappresentazione verificata 5/5 su a7a54cb della macchina grammaticale reale. 20 costruttori Mira per 19 forme Type Haxe.",
+    Code: "Compiler Grammar Machine := {rows: [[Integer]], accepting: [Boolean], nfaStates: Integer};",
+    Paragraph: "Stati zero-based, 128 colonne ASCII e -1 per rifiuto. Copia diretta delle tabelle senza JSON; nessuna ricompilazione o nuovo riconoscitore. Il fold dei tipi considera il nodo foglia. Fixture Mira JS/PHP e confronto del parser JS con AST legacy e Grammar Lab verificati.",
+    Paragraph: "La rappresentazione non prova validita della macchina o identita di condivisione. Restano origini, binding, annotazioni e conversione inversa."
+  ]},
+  Section: {id: "compiler-origins", heading: "Compiler API — C2.4a", blocks: [
+    Paragraph: "Origini per occorrenza candidate in Parsed Projection. Indice del corpo e percorso strutturale zero-based distinguono nodi uguali in posizioni differenti.",
+    Code: "Expression Origin := {bodyIndex: Integer, path: [Integer], anchor: [Source Anchor], extent: [Source Anchor], selectorLabels: [Source Anchor]};",
+    Paragraph: "Anchor diagnostico, extent composito esplicito, label registrate dal parser. Coordinate semiaperte 1-based UTF-16. Assenza conservata per i placeholder e i nodi sintetici senza origine; nessun fallback inventato.",
+    Paragraph: "Il demo conserva la provenienza originale per la sola riscrittura a forma invariata. I path non sono ID persistenti e una trasformazione strutturale deve aggiornarli o scartarli. Test Mira e parser JS, CI da verificare. Binding, annotazioni e conversione inversa restano aperti."
   ]},
   Section: {id: "text", heading: "Text", blocks: [
     TableBlock: {caption: "Primitive e funzioni disponibili", headers: ["Selettore", "Responsabilità"], rows: [
