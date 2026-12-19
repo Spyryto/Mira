@@ -13,6 +13,17 @@ document ([Doc Block]) = [
     Code: "native identity (T): x (T) -> T = extern {\n  JS expression: \"x\",\n  PHP expression: \"$x\"\n};\nnative concat (T): left ([T]), with: right ([T]) -> [T] = extern {\n  JS expression: \"left.concat(right)\",\n  PHP expression: \"array_merge($left,$right)\"\n};\nnumbers = native concat: [1,2], with: [3];\ntexts = native concat: [\"a\"], with: [\"b\"];",
     Paragraph: "Le annotazioni devono essere complete. Il codice nativo resta un confine fidato: checked e allowExterns sono obbligatori; non sono garantite purezza, equivalenza JS/PHP o correttezza semantica dei corpi. Test differenziali e negativi su entrambi i target. PR #388 integrata; SDK 0.109 pubblicato il 17 dicembre 2026 dopo CI Linux e Windows verde (run 50177990681). Il bootstrap resta sperimentale: per gli extern usare direttamente il compilatore checked con un manifest fidato."
   ]},
+  Section: {id: "vscode-ls1", heading: "Dogfooding: Mira per VS Code (LS1 sperimentale)", blocks: [
+    Paragraph: "VS Code è l'ambiente di sviluppo quotidiano prioritario. Workbench, IDE ed Editor rimangono laboratori: LS1 riutilizza il Bridge del compilatore 0.109.1 e i servizi Mira di IDE, senza un nuovo parser.",
+    FlowBlock: {caption: "Language Server installabile", steps: [
+      {label: "VS Code", detail: "Client LSP e lifecycle generati da Mira checked."},
+      {label: "Server Mira", detail: "Diagnostica sui buffer non salvati e completamento dei binding."},
+      {label: "Compiler Bridge", detail: "Type checker e scope esistenti, compilati dalla revisione 0.109.1."}
+    ], note: "Gli extern dichiarano solo espressioni native. Nessun nuovo file JavaScript scritto a mano; JSON, TextMate e script di build/test sono separati.", source: "editors/vscode; docs/studio.md."},
+    Code: "cd editors/vscode\nnpm ci --ignore-scripts\npython build.py\nnpm run package\npython test_lsp.py",
+    Paragraph: "Il test apre il server estratto dal VSIX con JSON-RPC su stdio, verifica diagnostica, edit non salvato, shadowing lessicale, chiusura e shutdown. Il workflow prepara candidati Linux e Windows; Marketplace non coinvolto. La prova in un vero host VS Code resta necessaria.",
+    Paragraph: "Limiti: file singoli, non scopre host/provider e dipendenze di progetto; sorgente incompleto può non avere completamenti. Colorazione TextMate lessicale; cache incrementale, hover, snippet discorsivi, navigazione e refactoring sono successivi."
+  ]},
   Section: {id: "emission", heading: "Emissione e costi", blocks: [
     FlowBlock: {caption: "Il percorso statico", steps: [
       {label: "Mira", detail: "Risoluzione del selettore e controllo degli argomenti."},

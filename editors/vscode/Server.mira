@@ -1,0 +1,145 @@
+# Native handles are opaque to the server's logic; their properties are accessed
+# only through extern declarations. No application logic is inside JS bodies.
+Connection :: {};
+Documents :: {};
+Document :: {};
+Native Subscription :: {};
+Native Notification :: {};
+Compiler :: {};
+Compiler Reply :: {};
+Compiler Diagnostic :: {};
+Position := {line: Number, character: Number};
+Range := {start: Position, end: Position};
+Diagnostic := {range: Range, severity: Number, source: Text, message: Text};
+Diagnostic Batch := {uri: Text, version: Integer, diagnostics: [Diagnostic]};
+Document Event := {document: Document};
+Completion Request := {textDocument: {uri: Text}, position: Position};
+Completion Item := {label: Text, detail: Text, kind: Number, insertText: Text};
+Initialize Reply := {capabilities: {textDocumentSync: Number, completionProvider: {}}};
+Type Row := {name: Text, type: Text};
+Scope Report := {found: Boolean, bindings: [Type Row]};
+
+# Transport, compiler and exact native API calls.
+new connection: library (Text) -> Connection = extern {JS expression: "require(library).createConnection()"};
+new documents: library (Text) -> Documents = extern {
+  JS expression: "new (require('vscode-languageserver/node').TextDocuments)(require(library).TextDocument)"
+};
+load compiler: path (Text) -> {} = extern {JS expression: "require(path)"};
+compiler bridge: ignored (Boolean) -> Compiler = extern {JS expression: "globalThis.MiraStudioCompiler"};
+compiler version: compiler (Compiler) -> Text = extern {JS expression: "compiler.version"};
+check source: source (Text), with: compiler (Compiler) -> Compiler Reply = extern {JS expression: "compiler.check(source)"};
+scope source: source (Text), at: position (Position), with: compiler (Compiler) -> Compiler Reply = extern {
+  JS expression: "compiler.scopeAt(source, position.line, position.character)"
+};
+reply ok: reply (Compiler Reply) -> Boolean = extern {JS expression: "reply.ok"};
+reply message: reply (Compiler Reply) -> Text = extern {JS expression: "reply.message"};
+reply output: reply (Compiler Reply) -> Text = extern {JS expression: "reply.output"};
+has diagnostic: reply (Compiler Reply) -> Boolean = extern {JS expression: "Boolean(reply.diagnostic)"};
+reply diagnostic: reply (Compiler Reply) -> Compiler Diagnostic = extern {JS expression: "reply.diagnostic"};
+entry diagnostic: diagnostic (Compiler Diagnostic) -> Boolean = extern {JS expression: "diagnostic.file === null"};
+diagnostic message: diagnostic (Compiler Diagnostic) -> Text = extern {JS expression: "diagnostic.message"};
+diagnostic field: field (Text), from: diagnostic (Compiler Diagnostic) -> Integer = extern {JS expression: "diagnostic[field]"};
+has diagnostic field: field (Text), in: diagnostic (Compiler Diagnostic) -> Boolean = extern {JS expression: "Number.isSafeInteger(diagnostic[field])"};
+# JSON originates exclusively from the pinned compiler, not arbitrary clients.
+entry row: row (Type Row) -> Boolean = extern {JS expression: "row.file === null"};
+type rows: output (Text) -> [Type Row] = extern {JS expression: "JSON.parse(output)"};
+scope report: output (Text) -> Scope Report = extern {JS expression: "JSON.parse(output)"};
+starts with: prefix (Text), in: value (Text) -> Boolean = extern {JS expression: "value.startsWith(prefix)"};
+contains text: needle (Text), in: value (Text) -> Boolean = extern {JS expression: "value.includes(needle)"};
+
+text length: value (Text) -> Number = extern {JS expression: "value.length"};
+document text: document (Document) -> Text = extern {JS expression: "document.getText()"};
+document uri: document (Document) -> Text = extern {JS expression: "document.uri"};
+document version: document (Document) -> Integer = extern {JS expression: "document.version"};
+document offset: position (Position), in: document (Document) -> Integer = extern {JS expression: "document.offsetAt(position)"};
+document position: offset (Integer), in: document (Document) -> Position = extern {JS expression: "document.positionAt(offset)"};
+all documents: documents (Documents) -> [Document] = extern {JS expression: "documents.all()"};
+publish: batch (Diagnostic Batch), on: connection (Connection) -> Native Notification = extern {JS expression: "connection.sendDiagnostics(batch)"};
+on initialize: connection (Connection), callback: callback (() -> Initialize Reply) -> Native Subscription = extern {JS expression: "connection.onInitialize(callback)"};
+on change: documents (Documents), callback: callback ((Document Event) -> Native Notification) -> Native Subscription = extern {JS expression: "documents.onDidChangeContent(callback)"};
+on close: documents (Documents), callback: callback ((Document Event) -> Native Notification) -> Native Subscription = extern {JS expression: "documents.onDidClose(callback)"};
+on completion: connection (Connection), callback: callback ((Completion Request) -> [Completion Item]) -> Native Subscription = extern {JS expression: "connection.onCompletion(callback)"};
+listen documents: documents (Documents), on: connection (Connection) -> Native Subscription = extern {JS expression: "documents.listen(connection)"};
+listen connection: connection (Connection) -> {} = extern {JS expression: "connection.listen()"};
+require version: actual (Text), expected: expected (Text) -> {} = extern {JS expression: "require('node:assert/strict').equal(actual, expected)"};
+
+# Mira owns all positions, policy and actual rendering of language results.
+zero position (Position) = {line: 0, character: 0};
+zero range (Range) = {start: zero position, end: zero position};
+to editor: coordinate (Number) -> Number =
+  if (coordinate > 0) then (coordinate - 1) else 0;
+from editor: coordinate (Number) -> Number = coordinate + 1;
+compiler position: position (Position) -> Position =
+  {line: (from editor: (position ~ line)), character: (from editor: (position ~ character))};
+clip position: position (Position), in: document (Document) -> Position =
+  document position: (document offset: position, in: document), in: document;
+source position: d (Compiler Diagnostic), line: linekey (Text), column: colkey (Text), in: document (Document) -> Position =
+  if ((has diagnostic field: linekey, in: d) AND (has diagnostic field: colkey, in: d))
+  then (clip position: {line: (to editor: (diagnostic field: linekey, from: d)), character: (to editor: (diagnostic field: colkey, from: d))}, in: document)
+  else zero position;
+range for: d (Compiler Diagnostic), in: document (Document) -> Range = () >> {|
+  start = source position: d, line: "line", column: "column", in: document;
+  end = source position: d, line: "endLine", column: "endColumn", in: document;
+  {start: start, end: (if ((document offset: end, in: document) >= (document offset: start, in: document)) then end else start)}
+};
+diagnostics for: reply (Compiler Reply), in: document (Document) -> [Diagnostic] =
+  if (reply ok: reply) then [] else (
+    if (has diagnostic: reply) then (() >> {|
+      d = reply diagnostic: reply;
+      [{range: (if (entry diagnostic: d) then (range for: d, in: document) else zero range), severity: 1, source: "Mira", message: (if (entry diagnostic: d) then (diagnostic message: d) else (reply message: reply))}]
+    }) else [{range: zero range, severity: 1, source: "Mira", message: (reply message: reply)}]
+  );
+
+# Existing Studio Suggestion, editor complete and editor visible are assembled
+# unchanged from studio/ide/editor-services.mira. Only visible names are offered
+# in this first increment: do not insert an invalid multi-label call.
+suggestion from: row (Type Row), origin: origin (Text) -> Suggestion =
+  {label: row ~ name, first: row ~ name, signature: row ~ type, summary: "", snippet: "", origin: origin, kind: "variable"};
+suggestions: rows ([Type Row]), origin: origin (Text) -> [Suggestion] =
+  collect: (select: rows, with: {row (Type Row) | (NOT (contains text: ":", in: (row ~ name))) AND (NOT (contains text: " / ", in: (row ~ name)))}), with: {row (Type Row) |
+    suggestion from: row, origin: origin
+  };
+source limit = 1000000;
+
+within limit: document (Document) -> Boolean = (text length: (document text: document)) <= source limit;
+document diagnostics: document (Document), with: compiler (Compiler) -> [Diagnostic] =
+  if (within limit: document) then (diagnostics for: (check source: (document text: document), with: compiler), in: document)
+  else [{range: zero range, severity: 2, source: "Mira", message: "Analysis skipped: document exceeds 1000000 UTF-16 units."}];
+
+global suggestions: reply (Compiler Reply) -> [Suggestion] =
+  if (reply ok: reply) then (suggestions: (select: (type rows: (reply output: reply)), with: {row (Type Row) | entry row: row}), origin: "Mira checked") else [];
+local suggestions: reply (Compiler Reply) -> [Suggestion] =
+  if (reply ok: reply) then (() >> {|
+    report = scope report: (reply output: reply);
+    if (report ~ found) then (suggestions: (report ~ bindings), origin: "Mira lexical scope") else []
+  }) else [];
+completions for: document (Document), at: position (Position), with: compiler (Compiler) -> [Completion Item] = () >> {|
+  source = document text: document;
+  globals = global suggestions: (check source: source, with: compiler);
+  locals = local suggestions: (scope source: source, at: (compiler position: position), with: compiler);
+  items = editor complete: "", from: (editor visible: locals, globals: globals);
+  collect: items, with: {item (Suggestion) | {label: item ~ label, detail: item ~ signature, kind: 6, insertText: item ~ label}}
+};
+
+load compiler: "./compiler.cjs";
+compiler = compiler bridge: true;
+require version: (compiler version: compiler), expected: "0.109.1";
+connection = new connection: "vscode-languageserver/node";
+documents = new documents: "vscode-languageserver-textdocument";
+on initialize: connection, callback: {| {capabilities: {textDocumentSync: 2, completionProvider: {}}}};
+on change: documents, callback: {event (Document Event) |
+  document = event ~ document;
+  publish: {uri: (document uri: document), version: (document version: document), diagnostics: (document diagnostics: document, with: compiler)}, on: connection
+};
+on close: documents, callback: {event (Document Event) |
+  document = event ~ document;
+  publish: {uri: (document uri: document), version: (document version: document), diagnostics: []}, on: connection
+};
+on completion: connection, callback: {request (Completion Request) |
+  fold: (all documents: documents), with: {items ([Completion Item]), document (Document) |
+    if (((document uri: document) == (request ~ textDocument ~ uri)) AND (within limit: document))
+    then (completions for: document, at: (request ~ position), with: compiler) else items
+  }, from: []
+};
+listen documents: documents, on: connection;
+listen connection: connection;

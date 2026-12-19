@@ -1,0 +1,29 @@
+# The extension host owns the native client. VS Code calls the exported lifecycle.
+Language Client :: {};
+Lifecycle Task :: {};
+Server Options := {module: Text, transport: Integer};
+Client Options := {documentSelector: [{language: Text}]};
+
+server path: filename (Text) -> Text = extern {
+  JS expression: "require('node:path').join(__dirname, filename)"
+};
+stdio transport: library (Text) -> Integer = extern {
+  JS expression: "require(library).TransportKind.stdio"
+};
+new language client: id (Text), name: name (Text), server: server (Server Options), options: options (Client Options) -> Language Client = extern {
+  JS expression: "new (require('vscode-languageclient/node').LanguageClient)(id, name, server, options)"
+};
+start client: client (Language Client) -> Lifecycle Task = extern {
+  JS expression: "client.start()"
+};
+stop client: client (Language Client) -> Lifecycle Task = extern {
+  JS expression: "client.stop()"
+};
+publish lifecycle (T): api (T) -> T = extern {
+  JS expression: "Object.assign(module.exports, api)"
+};
+
+client = new language client: "mira", name: "Mira 0.109.1",
+  server: {module: (server path: "server.cjs"), transport: (stdio transport: "vscode-languageclient/node")},
+  options: {documentSelector: [{language: "mira"}]};
+publish lifecycle: {activate: {| start client: client}, deactivate: {| stop client: client}};
