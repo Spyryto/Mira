@@ -23,12 +23,15 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+          extensions: pdo_sqlite
+      - name: Verify the shared development toolchain
+        run: npm run codex:verify
       - name: Build Haxe and measure compiler duration
         run: npm run build
       - name: Generate reference and documentation provenance
         run: npm run docs
       - name: Execute correctness and example tests
-        run: node --test test/mira.test.mjs test/catalog.test.mjs test/documentation-origin.test.mjs test/effects.test.mjs test/types.test.mjs test/knowledge-graph.test.mjs test/usage-index.test.mjs test/ci-scope.test.mjs
+        run: npm run ci:core
       - name: Verify generated JavaScript and PHP
         run: |
           node dist/mira.cjs examples/arithmetic.mira js > /tmp/mira-generated.mjs
