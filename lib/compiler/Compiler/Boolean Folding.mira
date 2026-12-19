@@ -1,0 +1,92 @@
+module Compiler / Boolean Folding;
+
+interface
+fold boolean constants: ;
+import Compiler / Expression { Compiler Expression; };
+
+implementation
+import Compiler / Expression { AstBoolean: ; rewrite expression: with: ; };
+import Data / Outcome { Option; Some: ; None; };
+
+# Recognize literal booleans only. Do not evaluate an arbitrary expression.
+boolean literal: root (Compiler Expression) -> Option (Boolean) =
+  match: root {
+    astBoolean: {value | Some: value},
+    astBinary: {value | None},
+    astName: {value | None},
+    astNumeric: {value | None},
+    astText: {value | None},
+    astFieldGet: {value | None},
+    astConditional: {value | None},
+    astSequence: {value | None},
+    astBlock: {value | None},
+    astCall: {value | None},
+    astApply: {value | None},
+    astApplyNullary: {value | None},
+    astRecord: {value | None},
+    astSteps: {value | None},
+    astLocal: {value | None},
+    astFieldAccessor: {value | None},
+    astFieldSection: {value | None},
+    astOperatorSection: {value | None},
+    astSection: {value | None},
+    astPlaceholder: {| None},
+    astHostRef: {value | None},
+    astHostCall: {value | None},
+    astHostSection: {value | None},
+    astMatch: {value | None},
+    astValidate: {value | None},
+    astOptionalFieldGet: {value | None},
+    astValidateResult: {value | None},
+    astVariant: {value | None},
+    astVariantNullary: {value | None}
+  };
+
+# A pre-check rewrite must not hide a type error in a discarded operand.
+# Both operands must already be Boolean literals, and only AND/OR qualify.
+fold pair: root (Compiler Expression), symbol: symbol (Text), left: left (Compiler Expression), right: right (Compiler Expression) -> Compiler Expression =
+  if ((symbol == "AND") OR (symbol == "OR"))
+  then (match: (boolean literal: left) {
+    some: {a | match: (boolean literal: right) {
+      some: {b | AstBoolean: (if (symbol == "AND") then (a AND b) else (a OR b))},
+      none: {| root}
+    }},
+    none: {| root}
+  })
+  else root;
+
+fold boolean node: root (Compiler Expression) -> Compiler Expression =
+  match: root {
+    astBinary: {node | fold pair: root, symbol: (node ~ symbol), left: (node ~ left), right: (node ~ right)},
+    astBoolean: {value | root},
+    astName: {value | root},
+    astNumeric: {value | root},
+    astText: {value | root},
+    astFieldGet: {value | root},
+    astConditional: {value | root},
+    astSequence: {value | root},
+    astBlock: {value | root},
+    astCall: {value | root},
+    astApply: {value | root},
+    astApplyNullary: {value | root},
+    astRecord: {value | root},
+    astSteps: {value | root},
+    astLocal: {value | root},
+    astFieldAccessor: {value | root},
+    astFieldSection: {value | root},
+    astOperatorSection: {value | root},
+    astSection: {value | root},
+    astPlaceholder: {| root},
+    astHostRef: {value | root},
+    astHostCall: {value | root},
+    astHostSection: {value | root},
+    astMatch: {value | root},
+    astValidate: {value | root},
+    astOptionalFieldGet: {value | root},
+    astValidateResult: {value | root},
+    astVariant: {value | root},
+    astVariantNullary: {value | root}
+  };
+
+fold boolean constants: root (Compiler Expression) -> Compiler Expression =
+  rewrite expression: root, with: (fold boolean node: _);
