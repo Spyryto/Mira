@@ -218,3 +218,677 @@ test('both host manifests and inspector remain offline-cacheable', () => {
     assert.ok(readFileSync(resolve(studio, name)).length > 0, name);
   }
 });
+
+test('Compiler API C1: checked Mira consumer uses the real lexer without a JSON round trip', async t => {
+  // Existing JS test runner is the temporary executable/ABI comparison harness.
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const project = loadProject(resolve(root, 'examples/compiler-api/mira.project.json'));
+  const d = buildProject(bridge, project);
+  assert.equal(d.php, undefined);
+  assert.match(d.js, /MiraStudioCompiler\.lexRecords/);
+  assert.doesNotMatch(d.js, /__miraHost|JSON\.parse/);
+  const name = '__miraModule_v_417070202F20726573756C74';
+  // A fresh realm contains the actual Haxe-built compiler and Mira-built program.
+  const ctx = {};
+  runInNewContext(readFileSync(resolve(studio, 'compiler.js'), 'utf8'), ctx);
+  const program = runInNewContext(d.js + '\n' + name, ctx);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(program.example), ['Word', 'Symbol', 'Number', 'Symbol', 'End']);
+  for (const source of ['', '# comment\nx = 42;', 'x = "Caffè 🎸";', 'a = """one\ntwo""";', 'x >= 2 AND y != 3;']) {
+    const reference = bridge.tokens(source);
+    assert.equal(reference.ok, true, reference.message);
+    const actual = plain(program.scan(source));
+    assert.equal(actual.tag, 'Ok');
+    assert.deepEqual(actual.value.map(({kind,value,line,column}) => ({kind,value,line,column})), JSON.parse(reference.output));
+    assert.deepEqual(plain(program.kinds(source)), actual.value.map(token => token.kind));
+    for (const token of actual.value) {
+      assert.ok(Number.isInteger(token.endLine) && Number.isInteger(token.endColumn));
+      assert.ok(token.endLine > token.line || (token.endLine === token.line && token.endColumn >= token.column));
+    }
+  }
+  for (const source of ['# comment\n@', 'x = "unterminated', 'x = """unterminated', 'x = "\\q";']) {
+    const reference = bridge.tokens(source);
+    const actual = plain(program.scan(source));
+    assert.equal(reference.ok, false);
+    assert.equal(actual.tag, 'Err');
+    const {code,message,line,column,endLine,endColumn} = reference.diagnostic;
+    assert.deepEqual(actual.value, {code,message,line,column,endLine,endColumn});
+  }
+  const fixture = readFileSync(resolve(root, 'test/fixtures/compiler-api.mira'), 'utf8');
+  const checked = bridge.compile(fixture, 'js', d.host, false, d.modules, true, true, d.jsBindings);
+  assert.equal(checked.ok, true, checked.message);
+  const fixtureCtx = {};
+  runInNewContext(readFileSync(resolve(studio, 'compiler.js'), 'utf8'), fixtureCtx);
+  assert.deepEqual(plain(runInNewContext(checked.output + '\n' + name, fixtureCtx)), [true,true,true]);
+  assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
+  assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  const invalid = project.source + '\nbad = tokenize: 12;';
+  assert.equal(bridge.compile(invalid,'js',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  // Exploratory end-to-end timings, not a regression gate or isolated boundary cost.
+  const sample = 'x = 42;\n'.repeat(100);
+  const measure = fn => {
+    for(let i=0;i<20;i++)fn(sample);
+    const start=process.hrtime.bigint();
+    for(let i=0;i<100;i++)fn(sample);
+    return Number(process.hrtime.bigint()-start)/100/1e6;
+  };
+  t.diagnostic(JSON.stringify({scope:'100 lines, ms/call, exploratory; legacy JSON versus typed record result', legacy:measure(s=>ctx.MiraStudioCompiler.tokens(s)), mira:measure(program.scan), emittedBytes:Buffer.byteLength(d.js)}));
+});
+
+test('Compiler AST Toolkit: recursive constructors, preorder fold and postorder rewrite on JS/PHP', () => {
+  // Host code only loads/compiles/runs and checks independent golden values.
+  const source = readFileSync(resolve(root, 'test/fixtures/compiler-ast.mira'), 'utf8');
+  const model = readFileSync(resolve(root, 'lib/compiler/Compiler/Expression.mira'), 'utf8');
+  const typeModel = readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');
+  const modules = JSON.stringify({'Compiler / Expression': model,'Compiler / Type':typeModel});
+  const name = '__miraModule_v_417070202F20726573756C74';
+  const js = bridge.compile(source, 'js', '{}', false, modules, true, true);
+  assert.equal(js.ok, true, js.message);
+  const php = bridge.compile(source, 'php', '{}', false, modules, true, true);
+  assert.equal(php.ok, true, php.message);
+  for (const out of [js,php]) assert.doesNotMatch(out.output, /__miraHost|MiraStudioCompiler|JSON\.parse/);
+  const actual = JSON.parse(JSON.stringify(runInNewContext(js.output + '\n' + name, {})));
+  const native = spawnSync('php', ['-r', php.output.replace(/^<\?php/, '') + '\necho json_encode($' + name + ', JSON_THROW_ON_ERROR);'], {encoding:'utf8'});
+  assert.equal(native.status, 0, native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout), actual);
+  assert.deepEqual(actual.checks, [true,true,true,true,true,true,true,true]);
+  assert.deepEqual(actual.closedChecks,[true,true,false,false,false]);
+  assert.deepEqual(actual.sumIdentity,actual.sumOriginal);
+  assert.deepEqual(actual.sumTrace,[4,1,0,1,0,1,0,0]);
+  assert.equal(actual.sumCount,8);
+  assert.equal(actual.sumRewrittenCount,16);
+  assert.deepEqual(actual.sumOriginal.value[3].value,{sum:actual.sumOriginal.value[2].value.sum,tag:'None'});
+  assert.deepEqual(actual.validationIdentity,actual.validationOriginal);
+  assert.deepEqual(actual.validationTrace,[3,0,1,2,2,1,0,0,0,0]);
+  assert.deepEqual(actual.validationMapped.value.required,actual.validationOriginal.value.required);
+  assert.equal(actual.validationMapped.value.input.tag,'AstSequence');
+  assert.equal(actual.validationMapped.value.success.tag,'AstSequence');
+  assert.equal(actual.validationMapped.value.failure.tag,'AstSequence');
+  assert.deepEqual(actual.hostMatchIdentity,actual.hostMatchOriginal);
+  assert.deepEqual(actual.hostMatchTrace,[3,0,1,1,0,1,2,0,0]);
+  assert.equal(actual.hostMatchCount,9);
+  assert.equal(actual.hostMatchRewrittenCount,18);
+  assert.deepEqual(actual.hostMatchOriginal.value.alternatives.map(arm=>arm.tag),['Some','None']);
+  assert.deepEqual(actual.extendedIdentity,actual.extendedOriginal);
+  assert.deepEqual(actual.extendedTrace,[5,1,2,0,0,0,0,2,0,0,2,0,0]);
+  assert.equal(actual.extendedCount,13);
+  assert.equal(actual.extendedRewrittenCount,26);
+  assert.deepEqual(actual.extendedOriginal.value[0].value.value.value.map(field=>field.key),['z','a']);
+  assert.deepEqual(actual.extendedOriginal.value[3].value.left,{tag:'AstPlaceholder'});
+  assert.deepEqual(actual.extendedOriginal.value[4].value.arguments[0],{tag:'AstPlaceholder'});
+  assert.deepEqual(actual.identity, actual.original);
+  assert.deepEqual(actual.originalTrace, [2,3,0,2,1,2,2,1,0,0,0,0,1,0,0]);
+  assert.equal(actual.originalCount, 15);
+  assert.equal(actual.rewrittenCount, 30);
+  // Golden shape on a specific one-layer rewrite: non-child data stays exact.
+  assert.deepEqual(actual.immediate, {
+    tag:'AstBinary', value:{symbol:'*',
+      left:{tag:'AstSequence',value:[{tag:'AstFieldGet',value:{record:{tag:'AstName',value:'lesson'},key:'hours'}}]},
+      right:{tag:'AstSequence',value:[{tag:'AstNumeric',value:'2.50'}]}
+    }
+  });
+  assert.equal(actual.rewritten.tag, 'AstSequence');
+  assert.equal(actual.rewritten.value[0].tag, 'AstSequence');
+  // Recursive nominal types and callback result types must not be bypassed.
+  for (const extra of [
+    'bad = AstBinary: {symbol:"+",left:1,right:number node};',
+    'bad = rewrite expression: tree, with: {node | 1};',
+    'bad = match: tree {astName: {x | x}};'
+  ]) {
+    const invalid = bridge.compile(source + '\n' + extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok, false, extra);
+  }
+});
+
+test('Compiler API C2.2: real parsed bodies feed Mira traversal and rewrite', async t => {
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const project = loadProject(resolve(root, 'examples/compiler-ast-api/mira.project.json'));
+  const d = buildProject(bridge, project);
+  assert.match(d.js, /MiraStudioCompiler\.parseBodies/);
+  assert.doesNotMatch(d.js, /__miraHost|JSON\.parse/);
+  const name = '__miraModule_v_417070202F20726573756C74';
+  const ctx = {};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app = runInNewContext(d.js+'\n'+name,ctx);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const source = '# heading\nresult = 2.50 + 3 * 4;';
+  const num = value => ({tag:'AstNumeric',value});
+  const binary = (symbol,left,right) => ({tag:'AstBinary',value:{symbol,left,right}});
+  // Mira arithmetic groups left to right, regardless of mathematical precedence.
+  const body = binary('*',binary('+',num('2.50'),num('3')),num('4'));
+  const parsed = plain(app.parse(source));
+  assert.equal(parsed.tag,'Ok');
+  assert.equal(parsed.value.length,1);
+  assert.deepEqual(parsed.value[0],{name:'result',kind:'Value',labels:[],parameters:[],origin:{line:2,column:1,endLine:2,endColumn:7},body});
+  assert.deepEqual(plain(app.counts(source)),{tag:'Ok',value:[5]});
+  assert.deepEqual(plain(app.rewrite(source)),{tag:'Ok',value:[binary('*',binary('+',num('2.75'),num('3')),num('4'))]});
+  assert.match(d.js,/MiraStudioCompiler\.roundTripExpression/);
+  assert.deepEqual(plain(app.roundTrip(body)),{tag:'Ok',value:body});
+  assert.deepEqual(plain(app.roundTripRewrite(body)),{tag:'Ok',value:binary('*',binary('+',num('2.75'),num('3')),num('4'))});
+  const roundTree={tag:'AstConditional',value:{
+    condition:{tag:'AstBoolean',value:true},
+    whenTrue:{tag:'AstSequence',value:[num('2.50'),{tag:'AstText',value:'Caffè 🎸'}]},
+    whenFalse:{tag:'AstFieldGet',value:{key:'z',record:{tag:'AstRecord',value:[
+      {key:'z',value:num('1')},{key:'a',value:num('2')}
+    ]}}}
+  }};
+  // Every admitted constructor, exact lexemes and record order; inputs are not mutated.
+  const snapshot=plain(roundTree);
+  assert.deepEqual(plain(app.roundTrip(roundTree)),{tag:'Ok',value:snapshot});
+  assert.deepEqual(roundTree,snapshot);
+  assert.deepEqual(plain(app.roundTrip({tag:'AstSequence',value:[]})),{tag:'Ok',value:{tag:'AstSequence',value:[]}});
+  const closedParsed=plain(app.parse('result = if (true) then [2.50, 3] else [4];'));
+  assert.equal(closedParsed.tag,'Ok',JSON.stringify(closedParsed));
+  const realClosed=closedParsed.value[0].body;
+  assert.deepEqual(plain(app.roundTrip(realClosed)),{tag:'Ok',value:realClosed});
+  const rawRoundTrip=ctx.MiraStudioCompiler.roundTripExpression;
+  let inverseCalls=0;
+  ctx.MiraStudioCompiler.roundTripExpression=root=>{inverseCalls++;return rawRoundTrip(root);};
+  for(const rejected of [
+    {tag:'AstName',value:'x'},
+    {tag:'AstSequence',value:[num('1'),{tag:'AstName',value:'x'}]},
+    {tag:'AstHostRef',value:'external'},
+    {tag:'AstPlaceholder'},
+    {tag:'AstBlock',value:{parameters:[],body:num('1')}}
+  ]) {
+    const failure=plain(app.roundTrip(rejected));
+    assert.equal(failure.tag,'Err');
+    assert.equal(failure.value.code,'unsupported_ast');
+    assert.deepEqual(failure.value.locations,[]);
+    assert.equal(rawRoundTrip(rejected).errors[0].code,'unsupported_ast');
+  }
+  assert.equal(inverseCalls,0); // Mira policy rejects before the native ABI
+  assert.deepEqual(plain(app.roundTrip(body)),{tag:'Ok',value:body});
+  assert.equal(inverseCalls,1);
+  ctx.MiraStudioCompiler.roundTripExpression=rawRoundTrip;
+  assert.deepEqual(plain(app.parse(source)),parsed);
+  // Same real parser, independent legacy projection and constructed goldens.
+  const legacy=JSON.parse(bridge.ast(source).output);
+  assert.equal(legacy.definitions[0].body.symbol,'*');
+  assert.equal(legacy.definitions[0].body.left.symbol,'+');
+  assert.equal(legacy.definitions[0].body.left.left.value,'2.50');
+  // Explicit grouping remains distinct from the default association.
+  assert.equal(plain(app.parse('result = 2.50 + (3 * 4);')).value[0].body.value.symbol,'+');
+  assert.deepEqual(plain(app.parse('')),{tag:'Ok',value:[]});
+  const span=(line,column,endLine,endColumn)=>({line,column,endLine,endColumn});
+  const projectedOrigins=plain(app.projection(source)).value.origins;
+  assert.deepEqual(projectedOrigins.map(o=>o.path),[[],[0],[0,0],[0,1],[1]]);
+  assert.ok(projectedOrigins.every(o=>o.bodyIndex===0));
+  assert.deepEqual(projectedOrigins[0].anchor,[span(2,19,2,20)]);
+  assert.deepEqual(projectedOrigins[0].extent,[span(2,10,2,22)]);
+  assert.deepEqual(projectedOrigins[1].anchor,[span(2,15,2,16)]);
+  assert.deepEqual(projectedOrigins[1].extent,[span(2,10,2,18)]);
+  assert.deepEqual(projectedOrigins[2].anchor,[span(2,10,2,14)]);
+  assert.deepEqual(projectedOrigins[2].extent,[]);
+  assert.deepEqual(plain(app.rewriteProjection(source)).value.origins,projectedOrigins);
+  assert.deepEqual(plain(app.projection('')).value.origins,[]);
+  const repeated=plain(app.projection('result = [7, 7];')).value.origins;
+  assert.deepEqual(repeated.map(o=>o.path),[[],[0],[1]]);
+  assert.deepEqual(repeated[1].anchor,[span(1,11,1,12)]);
+  assert.deepEqual(repeated[2].anchor,[span(1,14,1,15)]);
+  const multi=plain(app.projection('a = 1; b = 2;')).value.origins;
+  assert.deepEqual(multi.map(o=>[o.bodyIndex,o.path]),[[0,[]],[1,[]]]);
+  const holes=plain(app.projection('result = (_ + 2);')).value.origins;
+  assert.deepEqual(holes.map(o=>o.path),[[],[0],[1]]);
+  assert.deepEqual(holes[1].anchor,[]);
+  assert.deepEqual(holes[1].extent,[]);
+  const callOrigins=plain(app.projection('add: x, and: y = x + y; result = add: 2, and: 3;')).value.origins;
+  const callRoot=callOrigins.find(o=>o.bodyIndex===1&&o.path.length===0);
+  assert.equal(callRoot.selectorLabels.length,4);
+  const simpleBindings=plain(app.projection('f: x = x;')).value;
+  assert.deepEqual(simpleBindings.bindings,[{id:0,name:'x',kind:'parameter',anchor:span(1,4,1,5)}]);
+  assert.deepEqual(simpleBindings.bindingOccurrences,[
+    {bindingId:0,declaration:true,tokens:[span(1,4,1,5)]},
+    {bindingId:0,declaration:false,tokens:[span(1,8,1,9)]}
+  ]);
+  assert.deepEqual(simpleBindings.globalReferences,[]);
+  assert.deepEqual(simpleBindings.bindingSites,[{bindingId:0,bodyIndex:0,path:[],kind:'FunctionParameter',slot:0}]);
+  assert.deepEqual(simpleBindings.origins.map(o=>[o.path,o.bindingId]),[[[],[0]]]);
+  assert.ok(projectedOrigins.every(o=>o.bindingId.length===0));
+  assert.ok(holes.every(o=>o.bindingId.length===0));
+  const shadowSource='outer: x = () >> {| y = x; a = 1 >> {x | x + y}; a + x};';
+  const shadow=plain(app.projection(shadowSource));
+  assert.equal(shadow.tag,'Ok',JSON.stringify(shadow));
+  const scope=shadow.value;
+  assert.deepEqual(scope.bindings.map(b=>[b.id,b.name,b.kind]),[
+    [0,'x','parameter'],[1,'y','local'],[2,'x','parameter'],[3,'a','local']
+  ]);
+  assert.deepEqual(scope.bindingOccurrences.map(o=>[o.bindingId,o.declaration]),[
+    [0,true],[0,false],[1,true],[2,true],[2,false],[1,false],[3,true],[3,false],[0,false]
+  ]);
+  assert.deepEqual(plain(app.bindingSummaries(shadowSource)),{tag:'Ok',value:[
+    {id:0,name:'x',references:2},{id:1,name:'y',references:1},
+    {id:2,name:'x',references:1},{id:3,name:'a',references:1}
+  ]});
+  assert.deepEqual(plain(app.projection(shadowSource)),shadow);
+  assert.deepEqual(scope.bindingSites,[
+    {bindingId:0,bodyIndex:0,path:[],kind:'FunctionParameter',slot:0},
+    {bindingId:1,bodyIndex:0,path:[0,0,0],kind:'Local',slot:0},
+    {bindingId:3,bodyIndex:0,path:[0,0,1],kind:'Local',slot:0},
+    {bindingId:2,bodyIndex:0,path:[0,0,1,0,0],kind:'BlockParameter',slot:0}
+  ]);
+  assert.deepEqual(scope.bindingSites.map(s=>s.bindingId).sort((a,b)=>a-b),scope.bindings.map(b=>b.id));
+  const resolvedNodes=scope.origins.filter(o=>o.bindingId.length);
+  assert.deepEqual(resolvedNodes.map(o=>[o.path,o.bindingId]),[
+    [[0,0,0,0],[0]],
+    [[0,0,1,0,0,0,0],[2]],
+    [[0,0,1,0,0,0,1],[1]],
+    [[0,0,2,0],[3]],
+    [[0,0,2,1],[0]]
+  ]);
+  assert.deepEqual(resolvedNodes.map(o=>[o.bindingId[0],o.anchor[0]]),
+    scope.bindingOccurrences.filter(o=>!o.declaration).map(o=>[o.bindingId,o.tokens[0]]));
+  const explicitHole=plain(app.projection('result = {_ | _};')).value;
+  assert.deepEqual(explicitHole.origins.filter(o=>o.bindingId.length).map(o=>[o.path,o.bindingId]),[[[0],[0]]]);
+  const multipleBodies=plain(app.projection('f: x = x; g: x = x;')).value;
+  assert.deepEqual(multipleBodies.origins.filter(o=>o.bindingId.length).map(o=>[o.bodyIndex,o.path,o.bindingId]),[[0,[],[0]],[1,[],[1]]]);
+  // A function header and a root block may share [] but are different owners.
+  const siteSlots=plain(app.projection('f: x, with: y = {x, z | local (Number) = 2; [x, y, z, local]};')).value;
+  assert.deepEqual(siteSlots.bindingSites,[
+    {bindingId:0,bodyIndex:0,path:[],kind:'FunctionParameter',slot:0},
+    {bindingId:1,bodyIndex:0,path:[],kind:'FunctionParameter',slot:1},
+    {bindingId:2,bodyIndex:0,path:[],kind:'BlockParameter',slot:0},
+    {bindingId:3,bodyIndex:0,path:[],kind:'BlockParameter',slot:1},
+    {bindingId:4,bodyIndex:0,path:[0,0],kind:'Local',slot:0}
+  ]);
+  assert.deepEqual(multipleBodies.bindingSites.map(s=>[s.bindingId,s.bodyIndex,s.path]),[[0,0,[]],[1,1,[]]]);
+  assert.deepEqual(explicitHole.bindingSites,[{bindingId:0,bodyIndex:0,path:[],kind:'BlockParameter',slot:0}]);
+  const globalSource='global value = 2; f: x = x + global value; result = f: 1;';
+  const globals=plain(app.projection(globalSource)).value;
+  assert.equal(globals.globalReferences.length,1);
+  assert.equal(globals.globalReferences[0].name,'global value');
+  assert.equal(globals.globalReferences[0].tokens.length,2);
+  assert.deepEqual(globals.origins.filter(o=>o.bindingId.length).map(o=>[o.bodyIndex,o.path,o.bindingId]),[[1,[0],[0]]]);
+  const multiword=plain(app.projection('read: total hours = total hours;')).value;
+  assert.equal(multiword.bindings[0].name,'total hours');
+  assert.ok(multiword.bindingOccurrences.every(o=>o.tokens.length===2));
+  assert.deepEqual(multiword.origins[0].bindingId,[0]);
+  const unused=plain(app.bindingSummaries('f: x = 1;'));
+  assert.deepEqual(unused,{tag:'Ok',value:[{id:0,name:'x',references:0}]});
+  const rewrittenScope=plain(app.rewriteProjection(shadowSource)).value;
+  for(const key of ['bindings','bindingOccurrences','globalReferences','origins','bindingSites'])
+    assert.deepEqual(rewrittenScope[key],scope[key]);
+  // Preserve partial annotations without claiming inference or checking.
+  const annotationsSource='value (Integer) = 2; f: x (Text), with: y -> Number = y; identity (T): x (T) -> T = x; result = {hours (Number), other | rate (Number) = 30; hours * rate};';
+  const annotated=plain(app.projection(annotationsSource));
+  assert.equal(annotated.tag,'Ok',JSON.stringify(annotated));
+  const declarations=annotated.value.declarationAnnotations;
+  const ctNumber={tag:'CtNumber'},ctText={tag:'CtText'},ctInteger={tag:'CtInteger'},ctVariable={tag:'CtVariable',value:-1};
+  assert.deepEqual(declarations.map(d=>d.bodyIndex),[0,1,2,3]);
+  assert.deepEqual(declarations[0].resultType,[ctInteger]);
+  assert.deepEqual(declarations[0].parameterTypes,[]);
+  assert.deepEqual(declarations[1].parameterTypes,[[ctText],[]]);
+  assert.deepEqual(declarations[1].resultType,[ctNumber]);
+  assert.equal(declarations[1].parameterAnchors.length,2);
+  assert.deepEqual(declarations[2].typeParameters,['T']);
+  assert.deepEqual(declarations[2].parameterTypes,[[ctVariable]]);
+  assert.deepEqual(declarations[2].resultType,[ctVariable]);
+  assert.deepEqual(declarations[3].resultType,[]);
+  assert.deepEqual(declarations[3].resultAnchor,[]);
+  assert.deepEqual(annotated.value.expressionAnnotations,[
+    {bodyIndex:3,path:[],types:[[ctNumber],[]]},
+    {bodyIndex:3,path:[0,0],types:[[ctNumber]]}
+  ]);
+  assert.deepEqual(declarations[0].resultAnchor,[span(1,8,1,15)]);
+  const separate=plain(app.projection('inc: :: (Number) -> Number; inc: x = x + 1;'));
+  assert.equal(separate.tag,'Ok',JSON.stringify(separate));
+  assert.deepEqual(separate.value.declarationAnnotations[0].parameterTypes,[[ctNumber]]);
+  assert.deepEqual(separate.value.declarationAnnotations[0].resultType,[ctNumber]);
+  assert.equal(separate.value.declarationAnnotations[0].publicSignature,false);
+  const annotationRewrite=plain(app.rewriteProjection(annotationsSource)).value;
+  for(const key of ['declarationAnnotations','expressionAnnotations','sumMaps'])
+    assert.deepEqual(annotationRewrite[key],annotated.value[key]);
+  const sumAnnotation=plain(app.projection('Option (T) :: Some (T) | None; f: x (Option (Number)) -> Option (Number) = x;'));
+  assert.equal(sumAnnotation.tag,'Ok',JSON.stringify(sumAnnotation));
+  const fIndex=sumAnnotation.value.bodies.findIndex(b=>b.name==='f:');
+  const annotatedSumType=sumAnnotation.value.declarationAnnotations[fIndex].parameterTypes[0][0];
+  assert.equal(annotatedSumType.tag,'CtSum');
+  assert.deepEqual(annotatedSumType.value.arguments,[ctNumber]);
+  assert.ok(sumAnnotation.value.sumMaps.some(m=>m.key===annotatedSumType.value.declaration));
+  assert.equal(plain(app.projection('f: x (Missing) = x;')).tag,'Err');
+  const noBindings=plain(app.projection('result = 1;')).value;
+  for(const key of ['bindings','bindingOccurrences','globalReferences','bindingSites'])
+    assert.deepEqual(noBindings[key],[]);
+  assert.equal(plain(app.projection('result = () >> {| x = missing; x};')).tag,'Err');
+  const examples=[
+    ['read: x = x ~ hours;','AstFieldGet'],
+    ['result = if (true) then "yes" else "no";','AstConditional'],
+    ['result = [1,2];','AstSequence'],
+    ['result = {x | x};','AstBlock'],
+    ['double: x = x * 2; result = double: 3;','AstCall'],
+    ['result = 3 >> {x | x};','AstApply'],
+    ['result = () >> {| 7};','AstApplyNullary'],
+    ['result = {hours: 2};','AstRecord'],
+    ['result = field "hours";','AstFieldAccessor'],
+    ['result = (_ ~ hours);','AstFieldSection'],
+    ['result = (_ + 2);','AstOperatorSection'],
+    ['add: x, and: y = x + y; result = (add: _, and: 2);','AstSection']
+  ];
+  for (const [input,tag] of examples) {
+    const actual=plain(app.parse(input));
+    assert.equal(actual.tag,'Ok',input+': '+JSON.stringify(actual));
+    assert.equal(actual.value.at(-1).body.tag,tag,input);
+  }
+  const record=plain(app.parse('result = {z: 2.50, a: "Mira"};')).value[0].body;
+  assert.deepEqual(record,{tag:'AstRecord',value:[{key:'z',value:num('2.50')},{key:'a',value:{tag:'AstText',value:'Mira'}}]});
+  assert.deepEqual(plain(app.rewrite('result = {z: 2.50, a: "Mira"};')).value[0].value[0],{key:'z',value:num('2.75')});
+  const local=plain(app.parse('result = () >> {| x = 2.50; x};')).value[0].body;
+  assert.deepEqual(local,{tag:'AstApplyNullary',value:{tag:'AstBlock',value:{parameters:[],body:{tag:'AstSteps',value:[{tag:'AstLocal',value:{name:'x',value:num('2.50')}},{tag:'AstName',value:'x'}]}}}});
+  const op=plain(app.parse('result = (_ + 2.50);')).value[0].body;
+  assert.deepEqual(op,{tag:'AstOperatorSection',value:{symbol:'+',left:{tag:'AstPlaceholder'},right:num('2.50')}});
+  // Match projection is syntax/resolution only; no claim of exhaustiveness.
+  const matchSource='read: x = match: x {some: {n | 2.50}, none: {| 0}};';
+  const matched=plain(app.parse(matchSource)).value[0].body;
+  assert.deepEqual(matched,{tag:'AstMatch',value:{input:{tag:'AstName',value:'x'},alternatives:[
+    {tag:'Some',handler:{tag:'AstBlock',value:{parameters:['n'],body:num('2.50')}}},
+    {tag:'None',handler:{tag:'AstBlock',value:{parameters:[],body:num('0')}}}
+  ]}});
+  assert.equal(plain(app.rewrite(matchSource)).value[0].value.alternatives[0].handler.value.body.value,'2.75');
+  const names={values:['external value'],callables:['probe'],selectors:['add:and:']};
+  const hostParse=input=>plain(app.parseWithHost(input,names));
+  assert.deepEqual(hostParse('result = external value;').value[0].body,{tag:'AstHostRef',value:'external value'});
+  assert.deepEqual(hostParse('result = probe 2.50;').value[0].body,{tag:'AstApply',value:{callee:{tag:'AstHostRef',value:'probe'},argument:num('2.50')}});
+  assert.deepEqual(hostParse('result = add: 2.50, and: 3;').value[0].body,{tag:'AstHostCall',value:{selector:'add:and:',arguments:[num('2.50'),num('3')]}});
+  assert.deepEqual(hostParse('result = (add: _, and: 3);').value[0].body,{tag:'AstHostSection',value:{selector:'add:and:',arguments:[{tag:'AstPlaceholder'},num('3')]}});
+  assert.equal(plain(app.parse('result = external value;')).tag,'Err');
+  assert.equal(plain(app.parseWithHost('result = 1;',{values:['invalid!'],callables:[],selectors:[]})).tag,'Err');
+  assert.equal(plain(app.parseWithHost('native: x (Number) -> Number = extern { JS expression: """x""" };',names)).tag,'Err');
+  const validation='result = validate: (2.50), as: (Number), then: {n | n}, else: {e | 0};';
+  const validated=plain(app.parse(validation));
+  assert.equal(validated.tag,'Ok');
+  const val=validated.value[0].body;
+  assert.deepEqual(val,{tag:'AstValidate',value:{input:num('2.50'),required:{tag:'CtNumber'},
+    success:{tag:'AstBlock',value:{parameters:['n'],body:{tag:'AstName',value:'n'}}},
+    failure:{tag:'AstBlock',value:{parameters:['e'],body:num('0')}}
+  }});
+  assert.deepEqual(plain(app.rewrite(validation)).value[0].value.required,val.value.required);
+  assert.deepEqual(plain(app.rewrite(validation)).value[0].value.input,num('2.75'));
+  const refined='Percentage :: Number where _ >= 0 AND _ < 100; result = validate: (42), as: (Percentage), then: {n | n}, else: {e | 0};';
+  const bounded=plain(app.parse(refined));
+  assert.equal(bounded.tag,'Ok',JSON.stringify(bounded));
+  const required=bounded.value.at(-1).body.value.required;
+  assert.deepEqual(required,{tag:'CtNamed',value:{name:'Percentage',base:{tag:'CtRefined',value:{
+    base:{tag:'CtNumber'},range:{low:{tag:'FiniteBound',value:0},high:{tag:'FiniteBound',value:100},lowClosed:true,highClosed:false}
+  }}}});
+  const textRefined=plain(app.parse('Alignment :: Text where _ == "start" OR _ == "end"; result = validate: ("start"), as: (Alignment), then: {n | n}, else: {e | ""};'));
+  assert.equal(textRefined.tag,'Ok',JSON.stringify(textRefined));
+  assert.deepEqual(textRefined.value.at(-1).body.value.required,{tag:'CtNamed',value:{name:'Alignment',base:{tag:'CtTextRefined',value:{base:{tag:'CtText'},choices:['end','start']}}}});
+  const listRefined=plain(app.parse('Small :: [Number] where (length of: _) >= 1 AND (length of: _) <= 3; result = validate: ([1]), as: (Small), then: {n | n}, else: {e | []};'));
+  assert.equal(listRefined.tag,'Ok',JSON.stringify(listRefined));
+  assert.deepEqual(listRefined.value.at(-1).body.value.required,{tag:'CtNamed',value:{name:'Small',base:{tag:'CtListRefined',value:{
+    base:{tag:'CtList',value:{tag:'CtNumber'}},length:{low:{tag:'FiniteBound',value:1},high:{tag:'FiniteBound',value:3},lowClosed:true,highClosed:true}
+  }}}});
+  // A body-only view must not discard the registry.
+  const treeSource='Tree (T) :: Leaf (T) | Branch ([Tree (T)]) | Empty; result = Leaf: 1;';
+  const treeProjection=plain(app.projection(treeSource));
+  assert.equal(treeProjection.tag,'Ok',JSON.stringify(treeProjection));
+  const unit=treeProjection.value;
+  assert.equal(unit.sumMaps.length,1);
+  assert.ok(unit.origins.every(o=>o.bindingId.length===0)); // synthesized constructor payloads are not source references
+  assert.deepEqual(unit.bindingSites,[]);
+  const registry=unit.sumMaps[0];
+  assert.equal(registry.name,'Tree');
+  assert.deepEqual(registry.nullary,['Empty']);
+  assert.deepEqual(registry.payloads,[
+    {tag:'Branch',type:{tag:'CtList',value:{tag:'CtSumReference',value:{name:'Tree',declaration:registry.key,arguments:[{tag:'CtVariable',value:-1}]}}}},
+    {tag:'Leaf',type:{tag:'CtVariable',value:-1}}
+  ]);
+  const constructors=unit.bodies.filter(b=>b.body.tag==='AstVariant'||b.body.tag==='AstVariantNullary');
+  assert.equal(constructors.length,3);
+  assert.ok(constructors.every(b=>b.body.value.sum.value.declaration===registry.key));
+  assert.ok(constructors.some(b=>b.body.tag==='AstVariantNullary'&&b.body.value.tag==='Empty'));
+  assert.deepEqual(plain(app.projection(treeSource)),treeProjection);
+  assert.deepEqual(plain(app.projection('result = 1;')).value.sumMaps,[]);
+  assert.equal(plain(app.parse(treeSource)).tag,'Err');
+  assert.equal(plain(app.parse(treeSource)).value.code,'unsupported_ast');
+  assert.equal(plain(app.rewrite(treeSource)).tag,'Err');
+  const shortSource='Result (T, E) :: Ok (T) | Err (E); a = validate: (2.50), as: (Number); b = validate: (3), as: (Integer);';
+  const short=plain(app.projection(shortSource));
+  assert.equal(short.tag,'Ok',JSON.stringify(short));
+  const a=short.value.bodies.find(b=>b.name==='a').body;
+  const b=short.value.bodies.find(b=>b.name==='b').body;
+  assert.equal(a.tag,'AstValidateResult');
+  assert.equal(b.tag,'AstValidateResult');
+  assert.deepEqual(a.value.required,{tag:'CtNumber'});
+  assert.deepEqual(a.value.result.value.arguments,[{tag:'CtNumber'},{tag:'CtText'}]);
+  assert.deepEqual(b.value.result.value.arguments,[{tag:'CtInteger'},{tag:'CtText'}]);
+  assert.equal(a.value.result.value.name,b.value.result.value.name);
+  assert.notEqual(a.value.result.value.declaration,b.value.result.value.declaration);
+  assert.equal(short.value.sumMaps.length,3);
+  for(const node of [a,b]) {
+    const map=short.value.sumMaps.find(m=>m.key===node.value.result.value.declaration);
+    assert.equal(map.name,'Result');
+    assert.deepEqual(map.payloads,node.value.result.value.payloads);
+  }
+  const shortRewrite=plain(app.rewriteProjection(shortSource));
+  assert.equal(shortRewrite.tag,'Ok');
+  assert.deepEqual(shortRewrite.value.sumMaps,short.value.sumMaps);
+  assert.deepEqual(shortRewrite.value.bodies.find(b=>b.name==='a').body.value.input,num('2.75'));
+  assert.deepEqual(shortRewrite.value.bodies.find(b=>b.name==='a').body.value.result,a.value.result);
+  // Inline the real grammar library, keeping this parser API resolver-free.
+  const grammarDefinition='digit = character in: "0123456789"; digits = one or more of: digit;';
+  const grammarSource=bridge.grammarSource()+'\n'+grammarDefinition+' Digits :: Text where matches: _, grammar: digits; result = validate: ("123"), as: (Digits), then: {n | n}, else: {e | ""};';
+  const grammarProjection=plain(app.projection(grammarSource));
+  assert.equal(grammarProjection.tag,'Ok',JSON.stringify(grammarProjection));
+  const grammarBody=grammarProjection.value.bodies.find(b=>b.name==='result').body;
+  assert.equal(grammarBody.tag,'AstValidate');
+  assert.equal(grammarBody.value.required.tag,'CtNamed');
+  assert.equal(grammarBody.value.required.value.name,'Digits');
+  const grammarType=grammarBody.value.required.value.base;
+  assert.equal(grammarType.tag,'CtGrammarRefined');
+  assert.equal(grammarType.value.name,'digits');
+  const machine=grammarType.value.machine;
+  assert.equal(machine.rows.length,machine.accepting.length);
+  assert.ok(machine.rows.every(row=>row.length===128&&row.every(state=>Number.isInteger(state)&&state>=-1&&state<machine.rows.length)));
+  // Independent public Haxe projections: compare every transition and NFA count.
+  const legacyGrammar=bridge.ast(grammarSource);
+  assert.equal(legacyGrammar.ok,true,legacyGrammar.message);
+  const oldMachine=JSON.parse(legacyGrammar.output).definitions.find(b=>b.name==='result').body.grammar;
+  assert.deepEqual({rows:machine.rows,accepting:machine.accepting},oldMachine);
+  for(const [input,expected] of [['',false],['123',true],['0',true],['12a',false],['é',false]]) {
+    const report=bridge.grammarAnalyze(grammarDefinition,'digits',input);
+    assert.equal(report.ok,true,report.message);
+    const trace=JSON.parse(report.output);
+    assert.equal(trace.nfaStates,machine.nfaStates);
+    assert.equal(trace.dfaStates,machine.rows.length);
+    assert.equal(trace.accepted,expected);
+    let state=0;
+    const path=[state];
+    for(const char of input) {
+      const code=char.charCodeAt(0);
+      state=code<128?machine.rows[state][code]:-1;
+      path.push(state);
+      if(state<0)break;
+    }
+    assert.deepEqual(path,trace.path);
+    assert.equal(state>=0&&machine.accepting[state],expected);
+  }
+  const grammarRewrite=plain(app.rewriteProjection(grammarSource));
+  assert.equal(grammarRewrite.tag,'Ok');
+  assert.deepEqual(grammarRewrite.value.bodies.find(b=>b.name==='result').body.value.required,grammarBody.value.required);
+  const optionSource='Option (T) :: Some (T) | None; Style :: {padding?: Number}; s (Style) = {}; result = s ~? padding;';
+  const optional=plain(app.projection(optionSource));
+  assert.equal(optional.tag,'Ok',JSON.stringify(optional));
+  const access=optional.value.bodies.at(-1).body;
+  assert.equal(access.tag,'AstOptionalFieldGet');
+  assert.equal(access.value.key,'padding');
+  assert.equal(access.value.option.value.declaration,optional.value.sumMaps[0].key);
+  assert.deepEqual(access.value.option.value.arguments,[{tag:'CtVariable',value:-1}]);
+  assert.equal(plain(app.projection('native: x (Number) -> Number = extern { JS expression: """x""" };')).tag,'Err');
+  for(const input of ['result = @;','result = missing;','import "missing.mira"; result = 1;']) {
+    const actual=plain(app.parse(input));
+    assert.equal(actual.tag,'Err',input);
+    assert.equal(actual.value.code,'source_error');
+    assert.ok(actual.value.locations.length<=1);
+  }
+  const fixture=readFileSync(resolve(root,'test/fixtures/compiler-parser.mira'),'utf8');
+  const checked=bridge.compile(fixture,'js',d.host,false,d.modules,true,true,d.jsBindings);
+  assert.equal(checked.ok,true,checked.message);
+  const fixtureCtx={};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),fixtureCtx);
+  assert.deepEqual(plain(runInNewContext(checked.output+'\n'+name,fixtureCtx)),[true,true,true,true,true,true,true]);
+  assert.equal(bridge.compile(project.source,'js','{}',false,d.modules,true,true,d.jsBindings).ok,false);
+  assert.equal(bridge.compile(project.source,'php',d.host,false,d.modules,true,true,d.jsBindings).ok,false);
+  const measure=fn=>{
+    for(let i=0;i<20;i++)fn(source);
+    const start=process.hrtime.bigint();
+    for(let i=0;i<100;i++)fn(source);
+    return Number(process.hrtime.bigint()-start)/100/1e6;
+  };
+  t.diagnostic(JSON.stringify({scope:'one expression; exploratory ms/call, non-identical legacy and typed projections',legacy:measure(s=>ctx.MiraStudioCompiler.ast(s)),typed:measure(app.parse),rewrite:measure(app.rewrite),emittedBytes:Buffer.byteLength(d.js)}));
+});
+
+test('Compiler API C2.5b: checked emission from Mira AST on JS/PHP', async () => {
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const project = loadProject(resolve(root,'examples/compiler-ast-api/mira.project.json'));
+  const d = buildProject(bridge,project);
+  assert.match(d.js,/MiraStudioCompiler\.compileClosedExpression/);
+  const ctx = {};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app = runInNewContext(d.js+'\n__miraModule_v_417070202F20726573756C74',ctx);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const num = value => ({tag:'AstNumeric',value});
+  const binary = (symbol,left,right) => ({tag:'AstBinary',value:{symbol,left,right}});
+  const bodyOf = source => {
+    const parsed=plain(app.parse(source));
+    assert.equal(parsed.tag,'Ok',JSON.stringify(parsed));
+    return parsed.value[0].body;
+  };
+  const evaluate = (source,target) => {
+    if(target==='js') return plain(runInNewContext(source+'\nresult',{}));
+    const native=spawnSync('php',['-r',source.replace(/^<\?php/,'')+'\necho json_encode($result, JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+    assert.equal(native.status,0,native.stderr);
+    return JSON.parse(native.stdout);
+  };
+  const cases=[
+    ['result = 2.50 + 3 * 4;',22],
+    ['result = if (true) then [2.50, 3] else [4];',[2.5,3]],
+    ['result = {hours: 2, rate: 30} ~ hours;',2],
+    ['result = {z: "Caffè 🎸", a: true};',{z:'Caffè 🎸',a:true}],
+    ['result = 3 == 3;',true],
+    ['result = 9 / 2;',4.5]
+  ];
+  for(const [source,expected] of cases) {
+    const root=bodyOf(source);
+    for(const target of ['js','php']) {
+      const emitted=plain(app.compileClosed(root,target));
+      assert.equal(emitted.tag,'Ok',JSON.stringify(emitted));
+      const reference=bridge.compile(source,target,'{}',false,undefined,true,false);
+      assert.equal(reference.ok,true,reference.message);
+      assert.equal(emitted.value,reference.output);
+      assert.deepEqual(evaluate(emitted.value,target),expected);
+    }
+  }
+  for(const target of ['js','php']) {
+    const root=bodyOf('result = 2.50 + 3 * 4;');
+    const changed=plain(app.compileRewrite(root,target));
+    assert.equal(changed.tag,'Ok',JSON.stringify(changed));
+    assert.deepEqual(evaluate(changed.value,target),23);
+    const reference=bridge.compile('result = 2.75 + 3 * 4;',target,'{}',false,undefined,true,false);
+    assert.equal(reference.ok,true,reference.message);
+    assert.equal(changed.value,reference.output);
+    for(const bad of [
+      binary('+',{tag:'AstBoolean',value:true},num('1')),
+      binary('invalid',num('1'),num('2')),
+      {tag:'AstFieldGet',value:{record:{tag:'AstRecord',value:[]},key:'missing'}}
+    ]) {
+      const rejected=plain(app.compileClosed(bad,target));
+      assert.equal(rejected.tag,'Err',JSON.stringify(rejected));
+      assert.deepEqual(rejected.value.locations,[]);
+    }
+    for(const lexeme of ['1; 2','1\n','01','1e3','1.','9'.repeat(400)]) {
+      const rejected=plain(app.compileClosed(num(lexeme),target));
+      assert.equal(rejected.tag,'Err',lexeme);
+      assert.equal(rejected.value.code,'invalid_ast');
+    }
+    const duplicate={tag:'AstRecord',value:[{key:'a',value:num('1')},{key:'a',value:num('2')}]};
+    assert.equal(plain(app.compileClosed(duplicate,target)).value.code,'invalid_ast');
+    assert.equal(plain(app.compileClosed({tag:'AstName',value:'x'},target)).value.code,'unsupported_ast');
+  }
+  assert.equal(plain(app.compileClosed(num('1'),'unknown')).value.code,'unsupported_target');
+});
+
+test('Compiler API C3.1: trusted Mira callback between resolution and checking', async () => {
+  const {loadProject, buildProject} = await import('../scripts/project.mjs');
+  const d=buildProject(bridge,loadProject(resolve(root,'examples/compiler-ast-api/mira.project.json')));
+  const ctx={};
+  runInNewContext(readFileSync(resolve(studio,'compiler.js'),'utf8'),ctx);
+  const app=runInNewContext(d.js+'\n__miraModule_v_417070202F20726573756C74',ctx);
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  const num=value=>({tag:'AstNumeric',value});
+  const source='result = 2.50 + 3 * 4;';
+  for(const target of ['js','php']) {
+    const ordinary=bridge.compile(source,target,'{}',false,undefined,true,false);
+    assert.equal(ordinary.ok,true,ordinary.message);
+    let visits=0;
+    const kept=plain(app.compilePass(source,target,root=>{visits++;return root;}));
+    assert.deepEqual(kept,{tag:'Ok',value:ordinary.output});
+    assert.equal(visits,1);
+    const changed=plain(app.compilePassRewrite(source,target));
+    assert.equal(changed.tag,'Ok',JSON.stringify(changed));
+    const expected=bridge.compile('result = 2.75 + 3 * 4;',target,'{}',false,undefined,true,false);
+    assert.equal(expected.ok,true,expected.message);
+    assert.equal(changed.value,expected.output);
+    if(target==='js') assert.equal(runInNewContext(changed.value+'\nresult',{}),23);
+    else {
+      const native=spawnSync('php',['-r',changed.value.replace(/^<\?php/,'')+'\necho json_encode($result, JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+      assert.equal(native.status,0,native.stderr);
+      assert.equal(JSON.parse(native.stdout),23);
+    }
+    // Preserve the actual result annotation; checking must occur AFTER the callback.
+    const fixed=plain(app.compilePass('result (Text) = 2;',target,()=>({tag:'AstText',value:'fixed'})));
+    assert.equal(fixed.tag,'Ok',JSON.stringify(fixed));
+    const fixedExpected=bridge.compile('result (Text) = "fixed";',target,'{}',false,undefined,true,false);
+    assert.equal(fixedExpected.ok,true,fixedExpected.message);
+    assert.equal(fixed.value,fixedExpected.output);
+    const invalid=plain(app.compilePass('result (Text) = "valid";',target,()=>num('2')));
+    assert.equal(invalid.tag,'Err',JSON.stringify(invalid));
+    assert.ok(invalid.value.locations.length<=1);
+    assert.equal(plain(app.compilePass(source,target,()=>num('1; 2'))).value.code,'invalid_ast');
+    assert.equal(plain(app.compilePass(source,target,()=>({tag:'AstName',value:'missing'}))).value.code,'unsupported_ast');
+    for(const bad of ['result = @;','result = missing;','result = {x | x};','a = 1; result = 2;','f: x = x;']) {
+      let called=false;
+      const failure=plain(app.compilePass(bad,target,root=>{called=true;return root;}));
+      assert.equal(failure.tag,'Err',JSON.stringify(failure));
+      assert.equal(called,false,bad);
+    }
+    assert.equal(plain(app.compilePass(source,'invalid',()=>num('1'))).value.code,'unsupported_target');
+    assert.equal(bridge.compile(source,target,'{}',false,undefined,true,false).output,ordinary.output);
+  }
+});
+
+test('Compiler Type API: constructible algebra and finite recursive references on JS/PHP', () => {
+  const source=readFileSync(resolve(root,'test/fixtures/compiler-type.mira'),'utf8');
+  const model=readFileSync(resolve(root,'lib/compiler/Compiler/Type.mira'),'utf8');
+  const modules=JSON.stringify({'Compiler / Type':model});
+  const name='__miraModule_v_417070202F20726573756C74';
+  const js=bridge.compile(source,'js','{}',false,modules,true,true);
+  const php=bridge.compile(source,'php','{}',false,modules,true,true);
+  assert.equal(js.ok,true,js.message);
+  assert.equal(php.ok,true,php.message);
+  for(const out of [js,php]) assert.doesNotMatch(out.output,/__miraHost|MiraStudioCompiler|JSON\.parse/);
+  const actual=JSON.parse(JSON.stringify(runInNewContext(js.output+'\n'+name,{})));
+  const native=spawnSync('php',['-r',php.output.replace(/^<\?php/,'')+'\necho json_encode($'+name+', JSON_THROW_ON_ERROR);'],{encoding:'utf8'});
+  assert.equal(native.status,0,native.stderr);
+  assert.deepEqual(JSON.parse(native.stdout),actual);
+  assert.deepEqual(actual.checks,[true,true]);
+  assert.deepEqual(actual.counts,[1,1,1,1,1,2,2,4,6,2,2,2,2,2,3,4,2,3,3,1]);
+  assert.deepEqual(actual.samples[19],{tag:'CtGrammarRefined',value:{name:'empty grammar',machine:{
+    rows:[Array(128).fill(-1)],accepting:[true],nfaStates:1
+  }}});
+  assert.deepEqual(actual.recursiveTrace,[3,0,0,1,1,0]);
+  assert.deepEqual(actual.referenceTrace,[1,0]);
+  assert.deepEqual(actual.samples[9],{tag:'CtSumReference',value:{name:'Tree',declaration:'tree',arguments:[{tag:'CtVariable',value:-1}]}});
+  assert.deepEqual(actual.samples[10].value.range,{low:{tag:'FiniteBound',value:0},high:{tag:'AboveAll'},lowClosed:true,highClosed:false});
+  assert.deepEqual(actual.unbounded,{low:{tag:'BelowAll'},high:{tag:'AboveAll'},lowClosed:false,highClosed:false});
+  for(const extra of [
+    'bad = CtGrammarRefined: {name:"bad",machine:{rows:["bad"],accepting:[true],nfaStates:1}};',
+    'bad = CtList: 1;',
+    'bad = CtSumReference: {name:"Tree",declaration:"tree",arguments:["Text"]};',
+    'bad = CtOpenRecord: {fields:[],tail:1};',
+    'bad = match: variable {ctVariable: {id | id}};'
+  ]) {
+    const invalid=bridge.compile(source+'\n'+extra,'js','{}',false,modules,true,true);
+    assert.equal(invalid.ok,false,extra);
+  }
+});
