@@ -24,6 +24,8 @@ SYN-08 [P, 0.59/0.75] — Disambiguazioni residue: scrutinee record non parentet
 
 SYN-09 [A, 0.1–0.60.2] — Mangling generale reversibile e anticollisione tra identificatori discorsivi, nomi nativi e riservati JS/PHP. La protezione di alcuni nomi host e la diagnostica delle collisioni esistono; verificare collisioni di maiuscole PHP e identificatori Unicode. Preservare compatibilità di emissione quando utile.
 
+SYN-10 [A, 9 dicembre 2026, PR #380] — Parole riservate all'interno di identificatori composti. Il fallimento `Unexpected token node at 96:60` della fixture compiler-ast.mira mostra che `false node` viene interpretato come il letterale `false` seguito da un token inatteso. Decisione: un identificatore composto dichiarato e risolvibile non deve essere respinto soltanto perché una sua parola coincide con una keyword o un letterale. Il nome completo è distinto dalla singola parola riservata. Correggere il riconoscimento contestuale nel lexer/parser/resolver esistenti, preservando la grammatica deterministica e senza dipendere dai tipi inferiti; niente quoting obbligatorio per aggirare il difetto. Caso minimo da rendere valido: `false node = false; result = false node;`. Verificare anche true node, keyword in posizione interna, parametri/locali, shadowing, selettori e chiavi; distinguere i reali delimitatori/operatori e le ambiguità grammaticali senza rompere true/false isolati o if/then/else e AND/OR/NOT. Test positivi e negativi, JS/PHP, diagnostica e Studio. L'esatta strategia di disambiguazione resta da definire; non è una feature già implementata. La rinomina temporanea in off node (6d974e2) non risolve SYN-10.
+
 Fonti: syntax.md, grammar.md, decisions.md, design-notes.md, module-design.md, type-checker.md, mira04.md, discussioni Grammar Lab.
 
 ## Compilatore, metaprogrammazione e target — COMP
@@ -38,7 +40,7 @@ COMP-04 [R, discussioni Go] — Eventuale backend Go con casi concreti, definire
 
 COMP-05 [R, discussioni PHX-VM] — Possibile backend sperimentale Mira → IR/bytecode PHX-VM, non frontend ufficiale. Funzioni statiche/interi prima, closure/sezioni/pipeline dinamiche e CALL_INDIRECT o specializzazione dopo; parità semantica con JS/PHP. Decisione non presa.
 
-COMP-06 [R, 0.1/Atlas] — Dogfooding più profondo del compilatore in Mira, eventuale self-hosting. Nessuna esigenza di riscrivere lexer/parser oggi; riusare Haxe e trasformazioni Mira dove concretamente utili.
+COMP-06 [A, decisione 8 dicembre 2026; già R in 0.1/Atlas] — Self-hosting completo e fonte Mira obbligatoria per il codice di progetto. Prima tappa C1: candidato C1.1 con contratto tokenize:, provider Haxe bootstrap e consumer Mira in examples/compiler-api (JS fidato; CI da verificare); poi AST Toolkit, pass bidirezionali, migrazione delle trasformazioni, metaprogrammazione e resto del compilatore. Test semantici indipendenti, parità target e bootstrap verificato; congelare Haxe dopo la transizione. Le esigenze emerse guidano Mira Static, senza bloccare main. [Direzione e criteri C1–C6](design-notes.md#mira-come-unica-fonte-implementativa-8-dicembre-2026).
 
 ## Tipi, prove e diagnostica — TYPE
 
@@ -58,7 +60,7 @@ TYPE-07 [A, 0.57/0.62] — Validazione ricorsiva di record/liste, messaggi strut
 
 TYPE-08 [P, 0.58–0.64] — Tipi somma: match contestuale con scrutinee già noto, inferenza bidirezionale dei callback, pattern più ricchi/annidati quando utili; tipi somma ricorsivi diretti regolari implementati, mutua ricorsione tra dichiarazioni, ricorsione non regolare e tipi nominali non somma ricorsivi restano aperti. Non promettere terminazione.
 
-TYPE-09 [P, 0.60–0.64] — Generici espliciti: ricorsione, vincoli sui parametri, alias arbitrari (Box (T) :: T), refinement parametrici e proiezione strutturale parametrica. Record/liste nominali parametrici e somme regolari esistono. Valutare astrazioni sulle operazioni solo da casi concreti; niente typeclass generale implicita.
+TYPE-09 [P, 0.60–0.64 + C2.1 candidato] — Generici espliciti: ricorsione diretta monomorfa candidata nel bootstrap per il fold AST; ricorsione polimorfica e mutua, visibilità dei parametri di tipo nei blocchi annidati, vincoli sui parametri, alias arbitrari (Box (T) :: T), refinement parametrici e proiezione strutturale parametrica. Record/liste nominali parametrici e somme regolari esistono. Valutare astrazioni sulle operazioni solo da casi concreti; niente typeclass generale implicita.
 
 TYPE-10 [A, 0.85–0.89] — Option e Result comuni, identità nominale condivisa, import/re-export nei contratti indipendenti; distinguere assenza, errori prevedibili e violazioni invarianti. Migrazione compatibile di JSON, Date e Storage e dell'envelope ABI. Vedi consolidation-089.md. Non dichiarare già disponibile un prelude comune.
 

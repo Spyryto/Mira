@@ -61,6 +61,7 @@ class Compiler {
                     final binding:mira.syntax.ExpressionOrigins.LexicalBinding = {name:definition.parameters[i],kind:"parameter",anchor:anchor};
                     bindingScope.set(binding.name,binding);
                     origins.recordBinding(binding,i < definition.parameterTokens.length ? definition.parameterTokens[i] : [anchor],true);
+                    origins.recordSite(definition.origin,binding,"FunctionParameter",i);
                 }
             }
             definition.body = new ExpressionParser(definition.bodyTokens, scopes.get(key), locals, false, null, origins,localTypes,key == "" ? aliases : moduleAliases.get(key),bindingScope).parse();
@@ -94,11 +95,22 @@ class Compiler {
     // The same parsed AST reaches checking and emission. Proven numeric
     // guards and scalar representation facts can specialize native output.
     public static function transpileChecked(source:String,target:Target,?host:HostEnvironment,
-        ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile):String {
+        ?locations:Array<GeneratedLocation>,?readModule:String->Null<String>,?entry:String, ?treeShake:Bool = false, ?optimization:Dynamic, ?providers:mira.resolve.ProviderBindings, ?profile:mira.CompileProfile,
+        ?beforeCheck:(Array<Definition>,ExpressionOrigins)->Void):String {
         if (profile != null) profile.begin();
         final origins = new ExpressionOrigins();
         final visibility = new mira.types.TypeVisibility();
-        var definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile);
+        final definitions = parse(source,host,readModule,entry,origins,visibility,providers,true,false,null,profile);
+        // Trusted compiler extensions only, after resolution and before checking.
+        if (beforeCheck != null) beforeCheck(definitions,origins);
+        return transpileCheckedDefinitions(definitions,target,origins,visibility,host,locations,treeShake,optimization,profile);
+    }
+
+    // Internal trusted, resolved-AST entry. Callers must uphold the frontend
+    // invariants. Never expose this unrestricted entry as a native extern.
+    public static function transpileCheckedDefinitions(definitions:Array<Definition>,target:Target,
+        origins:ExpressionOrigins,visibility:mira.types.TypeVisibility,?host:HostEnvironment,
+        ?locations:Array<GeneratedLocation>,treeShake:Bool = false,?optimization:Dynamic,?profile:mira.CompileProfile):String {
         final guards = new haxe.ds.ObjectMap<Dynamic,mira.types.NumericGuard>();
         final comparisons = target == Php ? new haxe.ds.ObjectMap<Dynamic,mira.types.ScalarComparison>() : null;
         final scalarMatches = new haxe.ds.ObjectMap<Dynamic,Array<mira.types.NativeVariants.NativeCase>>();
