@@ -8,10 +8,10 @@
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
 | Generata automaticamente dal tooling | 36.293 | 25,1% | 4 |
-| Redatta con assistenza IA (dichiarata) | 98.573 | 68,3% | 28 |
+| Redatta con assistenza IA (dichiarata) | 98.599 | 68,3% | 28 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9528 | 6,6% | 3 |
-| **Totale** | **144.394** | **100%** | **34** |
+| **Totale** | **144.420** | **100%** | **34** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -49,7 +49,7 @@ arrotondamenti).
 | [`docs/studio-cozy-roadmap.md`](../docs/studio-cozy-roadmap.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 530 | — |
 | [`docs/studio-ide.md`](../docs/studio-ide.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7141 | — |
 | [`docs/studio-previews.md`](../docs/studio-previews.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 681 | — |
-| [`docs/studio.md`](../docs/studio.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7816 | — |
+| [`docs/studio.md`](../docs/studio.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7842 | — |
 | [`docs/syntax.md`](../docs/syntax.md) | Intero documento | Provenienza non verificata | 1838 | — |
 | [`docs/theme.md`](../docs/theme.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2103 | — |
 | [`docs/type-checker.md`](../docs/type-checker.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 12.416 | — |
@@ -97,5 +97,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **1.064.734 byte UTF-8**,
+Dimensione totale classificata: **1.064.907 byte UTF-8**,
 in **34 documenti** e **35 sezioni attribuite**.

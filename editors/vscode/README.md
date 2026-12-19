@@ -13,9 +13,12 @@ project manifests, host bindings or local imported modules; code depending on
 these may produce diagnostics. The current compiler may return only the first
 error; incomplete syntax can suppress semantic completions. No incremental
 compiler, semantic-token provider, hover, rename or formatter yet.
-The compiler is the 0.109.1 source build (not a downloaded release asset).
+The compiler and shared Bridge are built from pinned revision a3169cf
+(0.109.1 source build, not a downloaded release asset). A shallow clone
+must fetch that revision before building. This does not depend on the
+version of the current main checkout.
 
-Build from this checkout: Haxe 4.3.7, Node 22+, Python 3 and npm.
+Build from this checkout: Haxe 4.3.7, Node 22+, Python 3.12+ and npm.
 In this directory run:
 
 ```sh

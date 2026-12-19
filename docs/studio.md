@@ -589,11 +589,13 @@ Il client VS Code e il server sono scritti in Mira 0.109.1 checked. Gli extern
 contengono esclusivamente espressioni di binding native, non corpi JS o policy.
 Le librerie vscode-languageclient, vscode-languageserver e
 vscode-languageserver-textdocument sono dipendenze native con versioni fissate.
-Il bridge Haxe già esistente viene compilato nella stessa revisione e inserito
+Il bridge Haxe già esistente viene compilato dalla revisione fissata a3169cf e inserito
 nel VSIX come asset generato; non si costruisce l'intera PWA. La release
 sdk-v0.109.1 non era disponibile al momento del lavoro, quindi questa prova
 usa il sorgente 0.109.1 già presente su main, non dichiara di aver scaricato
-l'SDK distribuito. Il server controlla la versione dichiarata del bridge.
+l'SDK distribuito. La build estrae il compilatore e le risorse con git archive
+dal commit fissato, indipendentemente dalla versione futura di main;
+il server controlla la versione dichiarata del bridge.
 
 Il server pubblica la diagnostica effettiva del compilatore sui buffer non
 salvati, con versione del documento, posizioni UTF-16 convertite da base 1 a
@@ -614,7 +616,7 @@ testi LSP non equivale a compilazione incrementale.
 
 Build e prova: `cd editors/vscode`, `npm ci --ignore-scripts`,
 `python build.py`, `npm run package`, `python test_lsp.py` (Haxe 4.3.7,
-Node 22+, Python 3). Il workflow candidato Linux/Windows produce il VSIX senza
+Node 22+, Python 3.12+, storia Git contenente a3169cf). Il workflow candidato Linux/Windows produce il VSIX senza
 pubblicarlo nel Marketplace. Il test estrae proprio il VSIX e avvia il server
 su stdio: initialize, errore di tipo, edit incrementale non salvato, scope
 locale che oscura un globale, errore di sintassi, chiusura e shutdown.
