@@ -49,10 +49,10 @@ class ExpressionParser {
         return origins == null ? expr : origins.rememberRange(expr,token,tokens[first],tokens[position-1]);
     }
 
-    function recordReference(name:String,first:Int):Void {
+    function recordReference(name:String,first:Int,expr:Expr):Void {
         if (bindingScope == null || origins == null) return;
         final binding = bindingScope.get(name);
-        if (binding != null) origins.recordBinding(binding,tokens.slice(first,position),false);
+        if (binding != null) origins.recordBinding(binding,tokens.slice(first,position),false,expr);
     }
 
     public function parse():Expr {
@@ -285,8 +285,9 @@ class ExpressionParser {
             // lexical variable, not a new implicit section parameter.
             if (localNames.indexOf("_") >= 0) {
                 consume();
-                recordReference("_",first);
-                return at(Name("_"),token);
+                final reference = at(Name("_"),token);
+                recordReference("_",first,reference);
+                return reference;
             }
             if (operatorDepth > 0 || allowOperatorArgument) {
                 consume();
@@ -327,9 +328,10 @@ class ExpressionParser {
             }
             final local = localNames.indexOf(name) >= 0;
             final resolved = local ? name : symbols.resolvedName(name);
-            if (local) recordReference(name,first);
+            final reference = atRange(Name(resolved),token,first);
+            if (local) recordReference(name,first,reference);
             else if (origins != null && origins.trackBindings) origins.recordGlobal(resolved,tokens.slice(first,position));
-            return atRange(Name(resolved),token,first);
+            return reference;
         }
         for (future in pendingLocals) {
             if (Symbols.matchesWords(tokens, position, future)) {
