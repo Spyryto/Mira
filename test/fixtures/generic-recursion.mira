@@ -1,0 +1,9 @@
+# Direct recursion is monomorphic in the body and independently instantiated
+# at external calls. The type checker does not prove termination.
+repeat value (T): value (T), steps: remaining (Number) -> T =
+  if (remaining <= 0) then value
+  else (repeat value: value, steps: (remaining - 1));
+
+number = repeat value: 42, steps: 3;
+word = repeat value: "Mira", steps: 4;
+result = {number: number, word: word, checks: [(number == 42), (word == "Mira")]};

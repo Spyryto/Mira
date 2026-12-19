@@ -1674,3 +1674,15 @@ Run 47571004830, CI 5/5 verde: le composizioni riducono JS 5968 → 5500 byte, P
 ### Builtin Text PHP con ordine di valutazione conservato
 
 Run 47571607117 CI 5/5 verde: strlen diretto PHP 10410 → 10093 ns, 5783 → 5414 byte; JS 5500 byte identici, tempi variabili. Nuovo incremento: quattro forme esatte di expression PHP (tre str_* a due parametri invertiti, preg_split Unicode a un parametro con costanti). Le prime emettono argomenti nominati needle e haystack, nell'ordine originario dei parametri Mira. Non si riordina la valutazione e il primo errore impedisce la valutazione del secondo argomento. Il pattern split usa flag costante; le funzioni native sono qualificate assolutamente. La prova di emissione e la potatura già esistenti vengono riutilizzate. Test positivi e negativi, section, traccia degli effetti e benchmark controllato con baseline 461b160. Nessuna nuova sintassi, JS non cambia. Nuova CI da verificare.
+
+## Generici espliciti — ricorsione diretta monomorfa (candidato, C2.1)
+
+Il dogfooding di `Compiler / Expression` richiede un fold ricorsivo con accumulatore generico. Il checker bootstrap finora rifiutava esplicitamente qualsiasi funzione generica ricorsiva. Per un componente fortemente connesso con una sola dichiarazione, il candidato riusa la firma con variabili rigide già presente in `active`: durante il corpo una chiamata ricorsiva non crea una nuova istanza. Solo dopo il controllo, `inferred` rende disponibile la firma generalizzata per chiamate esterne indipendenti. Nessuna modifica di rappresentazione runtime o di emissione JS/PHP.
+
+```mira
+repeat value (T): value (T), steps: remaining (Number) -> T =
+  if (remaining <= 0) then value
+  else (repeat value: value, steps: (remaining - 1));
+```
+
+Non ammettiamo ricorsione polimorfica che cambi il tipo T durante il corpo, né componenti mutualmente ricorsivi con generici espliciti. Nessuna prova di terminazione. Le annotazioni di parametri generici nei blocchi annidati restano un limite separato: il fold usa inferenza contestuale. Test positivi a due istanze, negativi su cambio di tipo e mutua ricorsione, esecuzione JS/PHP e consumer reale AST Toolkit. CI da verificare. La modifica di bootstrap Haxe è circoscritta al gate di checkGroup, da sostituire quando il checker sarà migrato in Mira (C6); non è un nuovo algoritmo nel linguaggio ospite.

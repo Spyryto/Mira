@@ -1,6 +1,8 @@
 # Dogfooding 01 — oggetto Host e AST Inspector scritto in Mira
 
-Questa PR è sperimentale: non è bootstrap e non va integrata in main senza revisione.
+Nota del 8 dicembre 2026: il testo seguente conserva il primo esperimento storico, non la politica attuale. Il dogfooding è ora vincolante per il codice di progetto; il self-hosting parte da Mira Compiler API. Non è sufficiente esporre un AST in lettura o delegarne la visita a JavaScript. [Direttiva e roadmap C1–C6](design-notes.md#mira-come-unica-fonte-implementativa-8-dicembre-2026).
+
+Questa PR storica è sperimentale: non è bootstrap e non va integrata in main senza revisione.
 
 ## Un ambiente di funzioni, senza extern
 
