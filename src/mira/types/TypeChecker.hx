@@ -748,7 +748,12 @@ class TypeChecker {
                 continue;
             }
             if (d.typeParameters.length > 0) {
-                if (recursive) fail("Recursive explicitly generic functions are not yet supported");
+                // A direct self-reference uses the same rigid signature in active.
+                // Generalization happens only after checking the whole body.
+                // This permits monomorphic recursion, not polymorphic recursion
+                // or mutually recursive explicitly generic declarations.
+                if (recursive && group.length != 1)
+                    fail("Mutually recursive explicitly generic functions are not yet supported");
                 final slots = new Map<Int,Type>();
                 for (i in 0...d.typeParameters.length) {
                     final id = nextId++;
