@@ -1,0 +1,25 @@
+{
+  "name": "mira-language",
+  "displayName": "Mira Language",
+  "description": "Mira 0.109.1 language support (experimental)",
+  "version": "0.1.0",
+  "publisher": "Spyryto",
+  "license": "MIT",
+  "repository": {"type":"git","url":"https://github.com/Spyryto/Mira.git"},
+  "engines": {"vscode": "^1.85.0"},
+  "categories": ["Programming Languages"],
+  "main": "./dist/extension.cjs",
+  "activationEvents": ["onLanguage:mira"],
+  "capabilities": {"untrustedWorkspaces": {"supported": true}},
+  "contributes": {
+    "languages": [{"id":"mira","aliases":["Mira","mira"],"extensions":[".mira"],"configuration":"./language-configuration.json"}],
+    "grammars": [{"language":"mira","scopeName":"source.mira","path":"./syntaxes/mira.tmLanguage.json"}]
+  },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1",
+    "vscode-languageserver": "9.0.1",
+    "vscode-languageserver-textdocument": "1.0.12"
+  },
+  "devDependencies": {"@vscode/vsce": "3.6.2"},
+  "scripts": {"package":"vsce package --allow-missing-repository --out dist/mira-language-0.1.0.vsix"}
+}

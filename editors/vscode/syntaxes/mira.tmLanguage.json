@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Mira",
+  "scopeName": "source.mira",
+  "patterns": [
+    {
+      "name": "comment.line.number-sign.mira",
+      "match": "#.*$"
+    },
+    {
+      "name": "string.quoted.triple.mira",
+      "begin": "\"\"\"",
+      "end": "\"\"\""
+    },
+    {
+      "name": "string.quoted.double.mira",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.mira",
+          "match": "\\\\."
+        }
+      ]
+    },
+    {
+      "name": "constant.numeric.mira",
+      "match": "\\b\\d+(?:\\.\\d+)?\\b"
+    },
+    {
+      "name": "constant.language.mira",
+      "match": "\\b(?:true|false)\\b"
+    },
+    {
+      "name": "keyword.control.mira",
+      "match": "\\b(?:module|import|interface|implementation|export|extern|where|match|if|then|else|AND|OR|NOT)\\b"
+    },
+    {
+      "name": "keyword.operator.mira",
+      "match": "::|:=|->|>>|~\\?|~|[+*/=<>!-]"
+    }
+  ]
+}

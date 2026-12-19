@@ -183,7 +183,7 @@ La tabella generata descrive funzionalità implementate entro i limiti documenta
 | Moduli | Contratti, opacità e provider statici presenti; cache incrementale e compilazione separata non implementate |
 | Interoperabilità | Firme host e validazione RPC presenti; moduli host tipizzati e adattatori portabili da consolidare |
 | GUI | Rendering generico e specializzato, binding e identità presenti; verifica statica completa, generazione anticipata degli updater e lifecycle generale da sviluppare |
-| Tooling | Studio e Module Explorer presenti; workspace multifile, diagnostica continua e language server da sviluppare |
+| Tooling | Studio e Module Explorer presenti; [VS Code LS1 sperimentale](docs/studio.md#vs-code-come-ambiente-principale--candidato-ls1-01091) per file singoli; risoluzione progetti, recupero errori e cache incrementale da consolidare |
 | Sintassi | Currying generalizzato, operatori personalizzati e Grammar Lab ancora aperti |
 | Metaprogrammazione | Macro e import compile time non implementati |
 | Applicazioni | Piloti locali e full-stack verificati in CI; deploy produttivo, backup e autenticazione non forniti dal pilota |

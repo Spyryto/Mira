@@ -571,3 +571,58 @@ IDE e Workbench adottano la palette approvata di Atelier (workspace ardesia, tes
 ### Provenienza della UI
 
 Atelier è ora un materiale dei descrittori GUI esistenti (`mira-atelier.css`), non soltanto una skin dell'IDE. Vedi `docs/theme.md` per l'inventario iniziale. La UI legacy non è promossa per somiglianza visiva: `data-ui-status=provisional` / `mixed` e `studio-ui-status.css` rendono esplicito il debito. Le conversioni a funzioni Mira avvengono per incrementi testati, senza ricreare CodeMirror o inventare nuovi widget.
+
+## VS Code come ambiente principale — candidato LS1 (0.109.1)
+
+L'estensione sperimentale `editors/vscode` dà priorità all'uso quotidiano di
+Mira in VS Code, senza dismettere Workbench, IDE, Editor o Mira Studio.
+L'audit del tronco a3169cf ha individuato questi riusi:
+
+| Strumento | Riutilizzo in LS1 |
+| --- | --- |
+| Workbench | Lo stesso bridge del compilatore, già usato per AST, check e ispezioni; nessun editor DOM o layout trasferito. |
+| IDE | `studio/ide/editor-services.mira` assemblato invariato nella build: Suggestion, precedenza dello scope e selezione suggerimenti. |
+| Editor strutturale / Projection Lab | Conservato come laboratorio; le identità lessicali e le posizioni del compilatore saranno la base della navigazione/refactoring, non un nuovo parser. |
+| Studio | Documentazione e laboratori restano disponibili. Il workspace multifile e le politiche di revisione saranno ripresi quando si introdurrà il supporto progetti LSP. |
+
+Il client VS Code e il server sono scritti in Mira 0.109.1 checked. Gli extern
+contengono esclusivamente espressioni di binding native, non corpi JS o policy.
+Le librerie vscode-languageclient, vscode-languageserver e
+vscode-languageserver-textdocument sono dipendenze native con versioni fissate.
+Il bridge Haxe già esistente viene compilato dalla revisione fissata a3169cf e inserito
+nel VSIX come asset generato; non si costruisce l'intera PWA. La release
+sdk-v0.109.1 non era disponibile al momento del lavoro, quindi questa prova
+usa il sorgente 0.109.1 già presente su main, non dichiara di aver scaricato
+l'SDK distribuito. La build estrae il compilatore e le risorse con git archive
+dal commit fissato, indipendentemente dalla versione futura di main;
+il server controlla la versione dichiarata del bridge.
+
+Il server pubblica la diagnostica effettiva del compilatore sui buffer non
+salvati, con versione del documento, posizioni UTF-16 convertite da base 1 a
+base 0, e cancellazione degli errori alla correzione/chiusura. Offre
+completamenti dei valori globali dichiarati nel file e dei binding lessicali
+controllati, con precedenza dello scope locale; non propone come testo
+selettori multilabel che non sarebbero invocazioni valide. La grammatica
+TextMate fornisce colorazione lessicale, non semantic highlighting LSP.
+
+L'analisi non esegue sorgenti utente, non abilita extern sui buffer non
+fidati, non carica manifest o provider dal workspace e non legge file importati
+dal disco. Limite per buffer: 1 000 000 unità UTF-16. Singola diagnostica
+quando il compilatore si ferma al primo errore; completamento semantico
+limitato ai sorgenti analizzabili. Nessuna cache analitica incrementale,
+debounce, semantic tokens LSP, hover, snippet discorsivi, navigazione,
+refactoring o build di progetto in LS1. La sincronizzazione incrementale dei
+testi LSP non equivale a compilazione incrementale.
+
+Build e prova: `cd editors/vscode`, `npm ci --ignore-scripts`,
+`python build.py`, `npm run package`, `python test_lsp.py` (Haxe 4.3.7,
+Node 22+, Python 3.12+, storia Git contenente a3169cf). Il workflow candidato Linux/Windows produce il VSIX senza
+pubblicarlo nel Marketplace. Il test estrae proprio il VSIX e avvia il server
+su stdio: initialize, errore di tipo, edit incrementale non salvato, scope
+locale che oscura un globale, errore di sintassi, chiusura e shutdown.
+La prova di apertura in un vero extension host VS Code resta da eseguire.
+
+La prossima priorità è rendere il servizio utile durante l'editing incompleto
+e nei progetti reali: configurazione degli host e risoluzione multifile,
+snapshot semantico/versionato, recupero degli errori e riuso degli snippet
+esistenti. Nessuna nuova sintassi e nessun nuovo front-end.

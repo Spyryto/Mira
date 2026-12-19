@@ -1,0 +1,6 @@
+**/*.mira
+**/*.py
+host.json
+package-lock.json
+dist/*.vsix
+dist/build/**
