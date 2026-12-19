@@ -1,0 +1,110 @@
+module Compiler / Expression;
+
+interface
+# Initial constructible subset of the canonical Expr algebra.
+# Preserve numeric lexemes, child order and nullary versus unary application.
+Compiler Expression ::
+  AstName (Text) |
+  AstNumeric (Text) |
+  AstText (Text) |
+  AstBoolean (Boolean) |
+  AstFieldGet ({record: Compiler Expression, key: Text}) |
+  AstConditional ({condition: Compiler Expression, whenTrue: Compiler Expression, whenFalse: Compiler Expression}) |
+  AstSequence ([Compiler Expression]) |
+  AstBlock ({parameters: [Text], body: Compiler Expression}) |
+  AstBinary ({symbol: Text, left: Compiler Expression, right: Compiler Expression}) |
+  AstCall ({selector: Text, arguments: [Compiler Expression]}) |
+  AstApply ({callee: Compiler Expression, argument: Compiler Expression}) |
+  AstApplyNullary (Compiler Expression) |
+  AstRecord ([{key: Text, value: Compiler Expression}]) |
+  AstSteps ([Compiler Expression]) |
+  AstLocal ({name: Text, value: Compiler Expression}) |
+  AstFieldAccessor (Text) |
+  AstFieldSection (Text) |
+  AstOperatorSection ({symbol: Text, left: Compiler Expression, right: Compiler Expression}) |
+  AstSection ({selector: Text, arguments: [Compiler Expression]}) |
+  AstPlaceholder |
+  AstHostRef (Text) |
+  AstHostCall ({selector: Text, arguments: [Compiler Expression]}) |
+  AstHostSection ({selector: Text, arguments: [Compiler Expression]}) |
+  AstMatch ({input: Compiler Expression, alternatives: [{tag: Text, handler: Compiler Expression}]});
+
+expression children: ;
+map expression children: with: ;
+fold expression: with: from: ;
+rewrite expression: with: ;
+
+implementation
+
+# Immediate children in source order. No reflection, dynamic tag or host call.
+expression children: root (Compiler Expression) -> [Compiler Expression] =
+  match: root {
+    astName: {value | []},
+    astNumeric: {value | []},
+    astText: {value | []},
+    astBoolean: {value | []},
+    astFieldGet: {node | [node ~ record]},
+    astConditional: {node | [node ~ condition, node ~ whenTrue, node ~ whenFalse]},
+    astSequence: {items | items},
+    astBlock: {node | [node ~ body]},
+    astBinary: {node | [node ~ left, node ~ right]},
+    astCall: {node | node ~ arguments},
+    astApply: {node | [node ~ callee, node ~ argument]},
+    astApplyNullary: {callee | [callee]},
+    astRecord: {fields | collect: fields, with: {field ({key: Text, value: Compiler Expression}) | field ~ value}},
+    astSteps: {items | items},
+    astLocal: {node | [node ~ value]},
+    astFieldAccessor: {key | []},
+    astFieldSection: {key | []},
+    astOperatorSection: {node | [node ~ left, node ~ right]},
+    astSection: {node | node ~ arguments},
+    astPlaceholder: {| []},
+    astHostRef: {name | []},
+    astHostCall: {node | node ~ arguments},
+    astHostSection: {node | node ~ arguments},
+    astMatch: {node |
+      fold: (node ~ alternatives), with: {children ([Compiler Expression]), arm ({tag: Text, handler: Compiler Expression}) |
+        append: (arm ~ handler), to: children}, from: [node ~ input]}
+  };
+
+# Rebuild only one layer. Keep non-child metadata exactly as received.
+map expression children: root (Compiler Expression), with: transform ((Compiler Expression) -> Compiler Expression) -> Compiler Expression =
+  match: root {
+    astName: {value | root},
+    astNumeric: {value | root},
+    astText: {value | root},
+    astBoolean: {value | root},
+    astFieldGet: {node | AstFieldGet: {record: ((node ~ record) >> transform), key: node ~ key}},
+    astConditional: {node | AstConditional: {condition: ((node ~ condition) >> transform), whenTrue: ((node ~ whenTrue) >> transform), whenFalse: ((node ~ whenFalse) >> transform)}},
+    astSequence: {items | AstSequence: (collect: items, with: transform)},
+    astBlock: {node | AstBlock: {parameters: node ~ parameters, body: ((node ~ body) >> transform)}},
+    astBinary: {node | AstBinary: {symbol: node ~ symbol, left: ((node ~ left) >> transform), right: ((node ~ right) >> transform)}},
+    astCall: {node | AstCall: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
+    astApply: {node | AstApply: {callee: ((node ~ callee) >> transform), argument: ((node ~ argument) >> transform)}},
+    astApplyNullary: {callee | AstApplyNullary: (callee >> transform)},
+    astRecord: {fields | AstRecord: (collect: fields, with: {field ({key: Text, value: Compiler Expression}) | {key: field ~ key, value: ((field ~ value) >> transform)}})},
+    astSteps: {items | AstSteps: (collect: items, with: transform)},
+    astLocal: {node | AstLocal: {name: node ~ name, value: ((node ~ value) >> transform)}},
+    astFieldAccessor: {key | root},
+    astFieldSection: {key | root},
+    astOperatorSection: {node | AstOperatorSection: {symbol: node ~ symbol, left: ((node ~ left) >> transform), right: ((node ~ right) >> transform)}},
+    astSection: {node | AstSection: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
+    astPlaceholder: {| root},
+    astHostRef: {name | root},
+    astHostCall: {node | AstHostCall: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
+    astHostSection: {node | AstHostSection: {selector: node ~ selector, arguments: (collect: (node ~ arguments), with: transform)}},
+    astMatch: {node | AstMatch: {input: ((node ~ input) >> transform),
+      alternatives: (collect: (node ~ alternatives), with: {arm ({tag: Text, handler: Compiler Expression}) |
+        {tag: arm ~ tag, handler: ((arm ~ handler) >> transform)}})}}
+  };
+
+# Preorder fold. A unary record callback is explicit: >> is unary.
+fold expression (T): root (Compiler Expression), with: visit (({state: T, node: Compiler Expression}) -> T), from: seed (T) -> T =
+  fold: (expression children: root),
+    with: {state, child | fold expression: child, with: visit, from: state},
+    from: ({state: seed, node: root} >> visit);
+
+# Postorder rewrite. The callback sees rewritten children, once per original
+# node. Newly returned nodes are not recursively visited by this invocation.
+rewrite expression: root (Compiler Expression), with: transform ((Compiler Expression) -> Compiler Expression) -> Compiler Expression =
+  (map expression children: root, with: {child (Compiler Expression) | rewrite expression: child, with: transform}) >> transform;

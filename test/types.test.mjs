@@ -1023,9 +1023,31 @@ test('types: explicitly generic functions are universally checked and independen
     ['bad (T): x (T) = x;',/require all parameter and result annotations/],
     ['bad (T, T): x (T) -> T = x;',/Invalid or duplicate type parameter/],
     ['bad (Value Type) = 1;',/Unknown annotation type Value Type/],
-    ['bad (T): x (T) -> T = bad: x;',/Recursive explicitly generic/],
+    ['bad (T): x (T) -> T = bad: [x];',/Cannot specialize explicit type parameter|infinite type/],
+    ['bad (T): x (T) -> T = bad: 1;',/Cannot specialize explicit type parameter/],
+    ['bad (T): x (T) -> T = peer: x; peer: x = bad: x;',/Mutually recursive explicitly generic/],
     ['bad = choose: (Some: 1), fallback: "wrong";',/expected Number, got Text|expected Text, got Number/]
   ]) assert.throws(()=>check(src+extra),pattern,extra);
+});
+test('types: direct generic recursion shares rigid parameters internally and generalizes externally',()=>{
+  const source=readFileSync(new URL('./fixtures/generic-recursion.mira',import.meta.url),'utf8');
+  const t=check(source);
+  assert.equal(t.number,'Number');
+  assert.equal(t.word,'Text');
+  const dir=mkdtempSync(join(tmpdir(),'mira-generic-recursion-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php']){
+      const r=spawnSync('node',['dist/mira.cjs',input,target,'--checked'],{encoding:'utf8'});
+      assert.equal(r.status,0,r.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,r.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result, JSON_THROW_ON_ERROR);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),{number:42,word:'Mira',checks:[true,true]});
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 test('types: explicit generic function signatures are erased on JS and PHP',()=>{
   const dir=mkdtempSync(join(tmpdir(),'mira-generic-functions-'));
