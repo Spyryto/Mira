@@ -19,8 +19,10 @@ class Bridge {
             scopeAt: scopeAt,
             specialize: specialize,
             tokens: tokens,
+            lexRecords: lexRecords,
             semanticTokens: semanticTokens,
             ast: ast,
+            parseBodies: parseBodies,
             usages: usages,
             trace: trace,
             exploreModules: exploreModules,
@@ -150,6 +152,26 @@ class Bridge {
         return haxe.Resource.getString("lib/gui-style-contract.mira");
     }
 
+    // Temporary bootstrap ABI: project the real Haxe tokens into the structural
+    // record contract declared in lib/compiler/Compiler/Lexical Data.mira.
+    // No JSON round trip and no second lexer. Unexpected failures propagate.
+    public static function lexRecords(source:String):Dynamic {
+        try {
+            final tokens = new mira.lex.Lexer(source).tokenize();
+            return {tokens: [for (token in tokens) {
+                kind: Std.string(token.kind), value: token.value,
+                line: token.line, column: token.column,
+                endLine: token.endLine, endColumn: token.endColumn
+            }], errors: []};
+        } catch (error:MiraError) {
+            final d = error.diagnostic;
+            return {tokens: [], errors: [{
+                code: d.code, message: d.message, line: d.line,
+                column: d.column, endLine: d.endLine, endColumn: d.endColumn
+            }]};
+        }
+    }
+
     public static function tokens(source:String):Dynamic {
         return safely(function() return Compiler.inspectTokens(source));
     }
@@ -168,6 +190,143 @@ class Bridge {
             final providers = bindingsJson == null ? null : mira.resolve.ProviderBindings.fromJson(bindingsJson);
             return haxe.Json.stringify(Compiler.usages(source,host,resolver(modulesJson),null,providers),null,"  ");
         });
+    }
+
+    // Temporary ABI only. Parse and resolve with the existing compiler;
+    // convert the supported expression algebra to the Mira sum representation.
+    // No checking, execution, serialization or mutation of the Haxe AST.
+    public static function parseBodies(source:String, ?names:{values:Array<String>,callables:Array<String>,selectors:Array<String>}):Dynamic {
+        final origins = new mira.syntax.ExpressionOrigins(true);
+        try {
+            // Resolution descriptors only; allowExterns remains false.
+            final host = names == null ? HostEnvironment.empty() : new HostEnvironment(names.values,names.callables,names.selectors);
+            final definitions = Compiler.parse(source,host,null,null,origins);
+            final bodies:Array<Dynamic> = [];
+            final types = new TypeProjection();
+            final occurrences:Array<Dynamic> = [];
+            final declarationAnnotations:Array<Dynamic> = [];
+            final expressionAnnotations:Array<Dynamic> = [];
+            // Project the resolver's identities, never infer them from names.
+            final bindingIds = new haxe.ds.ObjectMap<Dynamic,Int>();
+            final bindings:Array<Dynamic> = [];
+            final bindingOccurrences:Array<Dynamic> = [];
+            for (event in origins.bindingOccurrences) {
+                final binding = event.binding;
+                if (!bindingIds.exists(binding)) {
+                    final id = bindings.length;
+                    bindingIds.set(binding,id);
+                    bindings.push({id:id,name:binding.name,kind:binding.kind,anchor:projectAnchor(binding.anchor)});
+                }
+                bindingOccurrences.push({bindingId:bindingIds.get(binding),declaration:event.declaration,
+                    tokens:[for (token in event.tokens) projectAnchor(token)]});
+            }
+            final globalReferences = [for (event in origins.globalReferences)
+                {name:event.name,tokens:[for (token in event.tokens) projectAnchor(token)]}];
+            for (d in definitions) {
+                if (d.body == null || d.isExtern() || d.scalarValue != null)
+                    throw new MiraError("Unsupported declaration in AST projection",d.origin,"unsupported_ast");
+                // Keep body projection first, preserving the existing sum-map key order.
+                final bodyIndex = bodies.length;
+                final body = projectExpression(d.body,origins,d.origin,types,occurrences,bodyIndex,[],expressionAnnotations,bindingIds);
+                declarationAnnotations.push({
+                    bodyIndex:bodyIndex,typeParameters:d.typeParameters,
+                    parameterTypes:[for (annotation in d.parameterAnnotations) projectOptionalType(annotation,types,d.origin)],
+                    resultType:projectOptionalType(d.resultAnnotation,types,d.resultAnnotationOrigin == null ? d.origin : d.resultAnnotationOrigin),
+                    resultAnchor:d.resultAnnotationOrigin == null ? [] : [projectAnchor(d.resultAnnotationOrigin)],
+                    parameterAnchors:[for (token in d.parameterOrigins) projectAnchor(token)],
+                    publicSignature:d.hasPublicSignature
+                });
+                bodies.push({
+                    name: d.isStatement ? "<expression>" : d.isFunction() ? d.selector() : d.name,
+                    kind: d.isStatement ? "ExpressionStatement" : d.isFunction() ? "Function" : "Value",
+                    labels: d.labels, parameters: d.parameters,
+                    origin: {line:d.origin.line,column:d.origin.column,endLine:d.origin.endLine,endColumn:d.origin.endColumn},
+                    body: body
+                });
+            }
+            return {projection:{bodies:bodies,sumMaps:types.sumMaps,origins:occurrences,
+                bindings:bindings,bindingOccurrences:bindingOccurrences,globalReferences:globalReferences,
+                declarationAnnotations:declarationAnnotations,expressionAnnotations:expressionAnnotations},errors:[]};
+        } catch (error:MiraError) {
+            final d = error.diagnostic;
+            return {projection:{bodies:[],sumMaps:[],origins:[],bindings:[],bindingOccurrences:[],globalReferences:[],declarationAnnotations:[],expressionAnnotations:[]},errors:[{code:d.code,message:d.message,locations:d.line == null ? [] :
+                [{line:d.line,column:d.column,endLine:d.endLine,endColumn:d.endColumn}]}]};
+        }
+    }
+
+    static function astValue(tag:String,value:Dynamic):Dynamic return {tag:tag,value:value};
+
+    static function projectAnchor(token:mira.lex.Token):Dynamic return {
+        line:token.line,column:token.column,endLine:token.endLine,endColumn:token.endColumn
+    };
+
+    static function projectOptionalType(annotation:Null<Type>,types:TypeProjection,at:mira.lex.Token):Array<Dynamic>
+        return annotation == null ? [] : [types.project(annotation,at)];
+
+    static function projectExpression(e:Expr,origins:mira.syntax.ExpressionOrigins,fallback:mira.lex.Token,types:TypeProjection,
+        occurrences:Array<Dynamic>,bodyIndex:Int,path:Array<Int>,expressionAnnotations:Array<Dynamic>,bindingIds:haxe.ds.ObjectMap<Dynamic,Int>):Dynamic {
+        final anchor = origins.get(e);
+        final at = anchor == null ? fallback : anchor;
+        final labels = origins.labelsOf(e);
+        // Fallback anchors are for errors only, never attributed to a source occurrence.
+        final extent = anchor == null ? null : anchor.expression;
+        final binding = origins.bindingOf(e);
+        final bindingId = binding == null ? null : bindingIds.get(binding);
+        occurrences.push({
+            bodyIndex:bodyIndex,path:path,
+            anchor:anchor == null ? [] : [projectAnchor(anchor)],
+            extent:extent == null ? [] : [{line:extent.line,column:extent.column,endLine:extent.endLine,endColumn:extent.endColumn}],
+            selectorLabels:labels == null ? [] : [for (label in labels) projectAnchor(label)],
+            bindingId:bindingId == null ? [] : [bindingId]
+        });
+        final annotations = origins.annotations(e);
+        if (annotations != null) expressionAnnotations.push({
+            bodyIndex:bodyIndex,path:path,types:[for (annotation in annotations) projectOptionalType(annotation,types,at)]
+        });
+        var ordinal = 0;
+        final child = (node:Expr) -> projectExpression(node,origins,at,types,occurrences,bodyIndex,path.concat([ordinal++]),expressionAnnotations,bindingIds);
+        return switch (e) {
+            case Name(name): astValue("AstName",name);
+            case Numeric(number): astValue("AstNumeric",number);
+            case Text(text): astValue("AstText",text);
+            case BooleanLiteral(value): astValue("AstBoolean",value);
+            case FieldGet(record,key): astValue("AstFieldGet",{record:child(record),key:key});
+            case Conditional(condition,whenTrue,whenFalse):
+                astValue("AstConditional",{condition:child(condition),whenTrue:child(whenTrue),whenFalse:child(whenFalse)});
+            case Sequence(items): astValue("AstSequence",[for (item in items) child(item)]);
+            case Block(parameters,body): astValue("AstBlock",{parameters:parameters,body:child(body)});
+            case Binary(symbol,left,right): astValue("AstBinary",{symbol:symbol,left:child(left),right:child(right)});
+            case Call(selector,args): astValue("AstCall",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case Apply(callee,arg):
+                if (arg == null) astValue("AstApplyNullary",child(callee))
+                else astValue("AstApply",{callee:child(callee),argument:child(arg)});
+            case Record(keys,values):
+                astValue("AstRecord",[for (i in 0...keys.length) {key:keys[i],value:child(values[i])}]);
+            case Steps(items): astValue("AstSteps",[for (item in items) child(item)]);
+            case Local(name,value): astValue("AstLocal",{name:name,value:child(value)});
+            case FieldAccessor(key): astValue("AstFieldAccessor",key);
+            case FieldSection(key): astValue("AstFieldSection",key);
+            case OperatorSection(symbol,left,right):
+                astValue("AstOperatorSection",{symbol:symbol,left:child(left),right:child(right)});
+            case Section(selector,args): astValue("AstSection",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case Placeholder: {tag:"AstPlaceholder"};
+            case HostRef(name): astValue("AstHostRef",name);
+            case HostCall(selector,args): astValue("AstHostCall",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case HostSection(selector,args): astValue("AstHostSection",{selector:selector,arguments:[for (arg in args) child(arg)]});
+            case Match(input,tags,handlers):
+                astValue("AstMatch",{input:child(input),alternatives:[for (i in 0...tags.length) {tag:tags[i],handler:child(handlers[i])}]});
+            case Validate(input,required,success,failure):
+                astValue("AstValidate",{input:child(input),required:types.project(required,at),success:child(success),failure:child(failure)});
+            case OptionalFieldGet(record,key,option):
+                astValue("AstOptionalFieldGet",{record:child(record),key:key,option:types.project(option,at)});
+            case ValidateResult(input,required,result):
+                astValue("AstValidateResult",{input:child(input),required:types.project(required,at),result:types.project(result,at)});
+            case Variant(sum,tag,payload):
+                final projected = types.project(sum,at);
+                if (payload == null) astValue("AstVariantNullary",{sum:projected,tag:tag})
+                else astValue("AstVariant",{sum:projected,tag:tag,payload:child(payload)});
+
+        };
     }
 
     public static function ast(source:String, ?hostJson:String, ?modulesJson:String):Dynamic {

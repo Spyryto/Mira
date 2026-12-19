@@ -19,14 +19,20 @@ class ExpressionOrigins {
     final anchors = new ObjectMap<Dynamic,Token>();
     final selectorLabels = new ObjectMap<Dynamic,Array<Token>>();
     final bindingTypes = new ObjectMap<Dynamic,Array<Null<Type>>>();
+    final referenceBindings = new ObjectMap<Dynamic,LexicalBinding>();
 
     public function new(trackBindings:Bool = false) {
         this.trackBindings = trackBindings;
     }
 
-    public function recordBinding(binding:LexicalBinding,tokens:Array<Token>,declaration:Bool):Void {
-        if (trackBindings && tokens.length > 0) bindingOccurrences.push({binding:binding,tokens:tokens,declaration:declaration});
+    public function recordBinding(binding:LexicalBinding,tokens:Array<Token>,declaration:Bool,?reference:Expr):Void {
+        if (trackBindings && tokens.length > 0) {
+            bindingOccurrences.push({binding:binding,tokens:tokens,declaration:declaration});
+            if (!declaration && reference != null) referenceBindings.set(reference,binding);
+        }
     }
+
+    public function bindingOf(reference:Expr):Null<LexicalBinding> return referenceBindings.get(reference);
 
     public function recordGlobal(name:String,tokens:Array<Token>):Void {
         if (trackBindings && tokens.length > 0) globalReferences.push({name:name,tokens:tokens});
