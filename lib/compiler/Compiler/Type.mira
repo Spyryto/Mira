@@ -1,0 +1,69 @@
+module Compiler / Type;
+
+interface
+# Bounds are values, not non-finite target numbers.
+Compiler Bound :: BelowAll | FiniteBound (Number) | AboveAll;
+Compiler Interval := {low: Compiler Bound, high: Compiler Bound, lowClosed: Boolean, highClosed: Boolean};
+
+# Constructible structural projection of Type.hx. A reference is finite:
+# declaration is a context-local map key, not a nominal name or persistent ID.
+Compiler Type ::
+  CtNumber | CtInteger | CtText | CtBoolean |
+  CtVariable (Integer) |
+  CtNamed ({name: Text, base: Compiler Type}) |
+  CtOpaque ({name: Text, arguments: [Compiler Type]}) |
+  CtParametricNamed ({name: Text, base: Compiler Type, arguments: [Compiler Type]}) |
+  CtSum ({name: Text, declaration: Text, arguments: [Compiler Type], nullary: [Text], payloads: [{tag: Text, type: Compiler Type}]}) |
+  CtSumReference ({name: Text, declaration: Text, arguments: [Compiler Type]}) |
+  CtRefined ({base: Compiler Type, range: Compiler Interval}) |
+  CtTextRefined ({base: Compiler Type, choices: [Text]}) |
+  CtStructural ({name: Text, fields: [{key: Text, type: Compiler Type}]}) |
+  CtList (Compiler Type) |
+  CtListRefined ({base: Compiler Type, length: Compiler Interval}) |
+  CtFunction ({parameters: [Compiler Type], result: Compiler Type}) |
+  CtClosedRecord ([{key: Text, type: Compiler Type}]) |
+  CtOpenRecord ({fields: [{key: Text, type: Compiler Type}], tail: Compiler Type}) |
+  CtOptionalRecord ({required: [{key: Text, type: Compiler Type}], optional: [{key: Text, type: Compiler Type}]});
+
+Compiler Sum Map := {key: Text, name: Text, nullary: [Text], payloads: [{tag: Text, type: Compiler Type}]};
+
+type children: ;
+fold type: with: from: ;
+
+implementation
+
+field types: fields ([{key: Text, type: Compiler Type}]) -> [Compiler Type] =
+  collect: fields, with: {field ({key: Text, type: Compiler Type}) | field ~ type};
+
+payload types: entries ([{tag: Text, type: Compiler Type}]) -> [Compiler Type] =
+  collect: entries, with: {entry ({tag: Text, type: Compiler Type}) | entry ~ type};
+
+# Stable structural traversal; a reference never unfolds its declaration.
+# Metadata (names, tags, ranges, declaration keys) is not a child type.
+type children: root (Compiler Type) -> [Compiler Type] =
+  match: root {
+    ctNumber: {| []},
+    ctInteger: {| []},
+    ctText: {| []},
+    ctBoolean: {| []},
+    ctVariable: {id | []},
+    ctNamed: {node | [node ~ base]},
+    ctOpaque: {node | node ~ arguments},
+    ctParametricNamed: {node | fold: (node ~ arguments), with: {items ([Compiler Type]), item | append: item, to: items}, from: [node ~ base]},
+    ctSum: {node | fold: (payload types: (node ~ payloads)), with: {items ([Compiler Type]), item | append: item, to: items}, from: (node ~ arguments)},
+    ctSumReference: {node | node ~ arguments},
+    ctRefined: {node | [node ~ base]},
+    ctTextRefined: {node | [node ~ base]},
+    ctStructural: {node | field types: (node ~ fields)},
+    ctList: {item | [item]},
+    ctListRefined: {node | [node ~ base]},
+    ctFunction: {node | append: (node ~ result), to: (node ~ parameters)},
+    ctClosedRecord: {fields | field types: fields},
+    ctOpenRecord: {node | append: (node ~ tail), to: (field types: (node ~ fields))},
+    ctOptionalRecord: {node | fold: (field types: (node ~ optional)), with: {items ([Compiler Type]), item | append: item, to: items}, from: (field types: (node ~ required))}
+  };
+
+fold type (T): root (Compiler Type), with: visit (({state: T, node: Compiler Type}) -> T), from: seed (T) -> T =
+  fold: (type children: root),
+    with: {state, child | fold type: child, with: visit, from: state},
+    from: ({state: seed, node: root} >> visit);
