@@ -1,0 +1,8 @@
+module Compiler / Lexical Data;
+
+interface
+# Transparent structural boundary, not the internal Haxe class representation.
+Compiler Token := {kind: Text, value: Text, line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+Lexer Diagnostic := {code: Text, message: Text, line: Integer, column: Integer, endLine: Integer, endColumn: Integer};
+
+implementation

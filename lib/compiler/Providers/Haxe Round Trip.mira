@@ -1,0 +1,18 @@
+module Providers / Haxe Round Trip;
+implements Compiler / Round Trip;
+
+implementation
+import Compiler / Expression { closed expression subset: ; };
+import Data / Outcome { Ok: ; Err: ; };
+
+native round trip: root (Compiler Expression) -> {expression: Compiler Expression, errors: [Parser Diagnostic]} = extern {
+  JS expression: """globalThis.MiraStudioCompiler.roundTripExpression(root)"""
+};
+
+round trip expression: root =
+  if (closed expression subset: root)
+  then (() >> {|
+    batch = native round trip: root;
+    fold: (batch ~ errors), with: {acc, issue | Err: issue}, from: (Ok: (batch ~ expression))
+  })
+  else (Err: {code: "unsupported_ast", message: "Expression is outside the closed structural round-trip subset", locations: []});
