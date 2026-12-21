@@ -65,6 +65,15 @@ const flexible = [
   'result = value_39 ~ x;'
 ].join('\n');
 
+// The formerly accepted order lets N3i and N3j compare the cost of
+// repeated shared upper bounds; the other order belongs to correctness tests.
+const sharedBounds = [
+  'pick (T): a (T), or: b (T) -> T = a;',
+  ...Array.from({length: 40}, (_, i) =>
+    'probe_' + i + ': x = pick: {a: 1, b: 2.5, n: 2.5}, or: {a: x, b: x, n: 1};'),
+  'result = (probe_39: 3) ~ b;'
+].join('\n');
+
 const rounded = x => +x.toFixed(5);
 // Nearest-rank percentile of BATCH means, not individual latency samples.
 const percentile = (values, p) => [...values].sort((a, b) => a - b)[Math.ceil(p * values.length) - 1];
@@ -74,7 +83,7 @@ const report = {
   cases: []
 };
 
-for (const [name, source, batch] of [['small', small, 100], ['medium', medium, 30], ['structural', structural, 30], ['shared', shared, 30], ['flexible', flexible, 30]]) {
+for (const [name, source, batch] of [['small', small, 100], ['medium', medium, 30], ['structural', structural, 30], ['shared', shared, 30], ['flexible', flexible, 30], ['shared-bounds', sharedBounds, 30]]) {
   for (const mode of ['check', 'js', 'php']) {
     const invoke = compiler => mode === 'check'
       ? compiler.check(source)

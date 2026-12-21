@@ -3817,3 +3817,66 @@ test('N3 symmetric structural constraints plan flexible leaf evidence without mu
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('N3 shared flexible numeric leaves meet upper bounds independently of traversal order',()=>{
+  const base=[
+    'pick (T): a (T), or: b (T) -> T = a;',
+    'pick three (T): a (T), or: b (T), otherwise: c (T) -> T = a;'
+  ].join('\n')+'\n';
+  const source=base+[
+    'from mixed: x = pick: {a: x, b: x, n: 1}, or: {a: 1, b: 2.5, n: 2.5};',
+    'from mixed reverse: x = pick: {a: 1, b: 2.5, n: 2.5}, or: {a: x, b: x, n: 1};',
+    'from swapped: x = pick: {a: x, b: x, n: 1}, or: {a: 2.5, b: 1, n: 2.5};',
+    'from swapped reverse: x = pick: {a: 2.5, b: 1, n: 2.5}, or: {a: x, b: x, n: 1};',
+    'without extra: x = pick: {a: x, b: x}, or: {a: 1, b: 2.5};',
+    'without extra reverse: x = pick: {a: 1, b: 2.5}, or: {a: x, b: x};',
+    'early alias: x, and: y = pick: {a: x, b: x, c: y}, or: {a: y, b: 2.5, c: 1};',
+    'early alias reverse: x, and: y = pick: {a: y, b: 2.5, c: 1}, or: {a: x, b: x, c: y};',
+    'late alias: x, and: y = pick: {a: x, b: y, c: x}, or: {a: 2.5, b: 1, c: y};',
+    'late alias reverse: x, and: y = pick: {a: 2.5, b: 1, c: y}, or: {a: x, b: y, c: x};',
+    'nested upper: x = pick: {a: [x], b: {value: x}}, or: {a: [2.5], b: {value: 1}};',
+    'nested upper reverse: x = pick: {a: [2.5], b: {value: 1}}, or: {a: [x], b: {value: x}};',
+    'three upper: x = pick three: {a: x, b: x}, or: {a: 1, b: 1}, otherwise: {a: 2.5, b: 2};',
+    'three upper reverse: x = pick three: {a: 2.5, b: 2}, or: {a: 1, b: 1}, otherwise: {a: x, b: x};',
+    'mixed = from mixed: 4;',
+    'reversed = from mixed reverse: 4;',
+    'swapped = from swapped: 5;',
+    'aliased = early alias: 6, and: 7;',
+    'late = late alias reverse: 8, and: 9;',
+    'nested = nested upper: 10;',
+    'triple = three upper reverse: 11;',
+    'result = [mixed ~ a, mixed ~ b, reversed ~ b, swapped ~ a, aliased ~ c, late ~ a, (nested ~ b) ~ value, triple ~ a];'
+  ].join('\n');
+  const types=check(source);
+  for(const name of ['from mixed:','from mixed reverse:'])assert.equal(types[name],'(Integer) -> {a: Integer, b: Number, n: Number}',name);
+  for(const name of ['from swapped:','from swapped reverse:'])assert.equal(types[name],'(Integer) -> {a: Number, b: Integer, n: Number}',name);
+  for(const name of ['without extra:','without extra reverse:'])assert.equal(types[name],'(Integer) -> {a: Integer, b: Number}',name);
+  for(const name of ['early alias:and:','early alias reverse:and:'])assert.equal(types[name],'(Integer, Integer) -> {a: Integer, b: Number, c: Integer}',name);
+  for(const name of ['late alias:and:','late alias reverse:and:'])assert.equal(types[name],'(Integer, Integer) -> {a: Number, b: Integer, c: Integer}',name);
+  for(const name of ['nested upper:','nested upper reverse:'])assert.equal(types[name],'(Integer) -> {a: [Number], b: {value: Integer}}',name);
+  for(const name of ['three upper:','three upper reverse:'])assert.equal(types[name],'(Integer) -> {a: Number, b: Integer}',name);
+  assert.throws(()=>check(source+'\nbad fraction = from mixed: 2.5;'),/Type check/);
+  assert.throws(()=>check(source+'\nbad fraction = from mixed reverse: 2.5;'),/Type check/);
+  const identity=base+'Unit :: Integer; Other :: Integer; Positive :: Integer where _ > 0; unit (Unit) = 2; other (Other) = 2; positive (Positive) = 3;\n';
+  for(const [a,b] of [
+    ['{a:x,b:x,n:1}','{a:unit,b:other,n:2.5}'],
+    ['{a:x,b:x,n:1}','{a:positive,b:2,n:2.5}'],
+    ['{a:x,b:x,n:1}','{a:1,b:"incompatible",n:2.5}']
+  ])for(const [x,y] of [[a,b],[b,a]])assert.throws(()=>check(identity+'bad: x = pick: '+x+', or: '+y+';'),/Type check/);
+  assert.throws(()=>check(base+'rigid (T): x (T) -> T = (pick: {a:x,b:x}, or:{a:1,b:2.5}) ~ a;'),/Type check/);
+  const dir=mkdtempSync(join(tmpdir(),'mira-shared-numeric-upper-bounds-'));
+  try{
+    const input=join(dir,'program.mira');
+    writeFileSync(input,source);
+    for(const target of ['js','php'])for(const flags of [['--checked'],['--checked','--tree-shake']]){
+      const out=spawnSync('node',['dist/mira.cjs',input,target,...flags],{encoding:'utf8'});
+      assert.equal(out.status,0,out.stderr);
+      const file=join(dir,target==='js'?'program.mjs':'program.php');
+      writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
+      const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
+      assert.equal(run.status,0,run.stderr);
+      assert.deepEqual(JSON.parse(run.stdout),[4,4,2.5,5,7,2.5,10,2.5]);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});

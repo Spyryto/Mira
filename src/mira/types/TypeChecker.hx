@@ -17,6 +17,18 @@ private typedef LocalScheme = {
     var length:Null<NumericRange>;
 }
 
+// Local plan metadata, never entries in the checker's substitution.
+private typedef JoinLeafEvidence = {
+    var parent:Int;
+    var upper:Null<Type>;
+    var mixedNumeric:Bool;
+}
+
+private typedef CovariantJoinPlan = {
+    var type:Type;
+    var narrow:Null<Array<Int>>;
+}
+
 // Experimental, target-independent inference. No code generation or evaluation.
 class TypeChecker {
     final bindings = new Map<Int, Type>();
@@ -401,40 +413,67 @@ class TypeChecker {
         };
     }
 
-    // A local witness for ordinary flexible leaves. Never mutate the
-    // checker's substitution, row restrictions or proof facts while deciding.
-    // Unknowns can alias or acquire an already concrete type; conflicting
-    // anchors decline the candidate instead of speculatively unifying them.
-    function covariantJoinCandidate(types:Array<Type>,root:Int):Null<Type> {
+    // A local witness for ordinary flexible leaves. Aliases represent
+    // equalities; concrete leaf anchors are upper bounds for the actual
+    // flexible variable. Only primitive numeric upper bounds may differ.
+    // No checker binding or proof fact is mutated while planning.
+    function covariantJoinCandidate(types:Array<Type>,root:Int):Null<CovariantJoinPlan> {
         var widened = false;
         var established = true;
-        var evidence:Null<Map<Int,Type>> = null;
+        var evidence:Null<Map<Int,JoinLeafEvidence>> = null;
         function flexible(id:Int):Bool return id != root && !rigid.exists(id)
             && !lacks.exists(id) && !scalarEq.exists(id) && !guiState.exists(id);
-        function resolve(type:Type):Type {
-            var current = peek(type);
-            while (evidence != null) switch (current) {
-                case Variable(id) if (evidence.exists(id)): current = peek(evidence.get(id));
-                default: return current;
+        function component(id:Int):JoinLeafEvidence {
+            if (evidence == null) evidence = new Map<Int,JoinLeafEvidence>();
+            var item = evidence.get(id);
+            if (item == null) {
+                item = {parent:id,upper:null,mixedNumeric:false};
+                evidence.set(id,item);
             }
-            return current;
+            while (item.parent != id) {
+                id = item.parent;
+                item = evidence.get(id);
+            }
+            return item;
+        }
+        // The least common result is a join; a shared input must instead
+        // satisfy EVERY upper bound. Integer is the tighter numeric bound.
+        // For all other concrete types retain exact equality.
+        function addUpper(item:JoinLeafEvidence,bound:Type):Bool {
+            if (!sameConcrete(bound,bound)) return false;
+            if (item.upper == null) {
+                item.upper = bound;
+                return true;
+            }
+            return switch [item.upper,bound] {
+                case [IntegerType,NumberType] | [NumberType,IntegerType]:
+                    item.upper = IntegerType;
+                    item.mixedNumeric = true;
+                    widened = true;
+                    true;
+                default: sameConcrete(item.upper,bound);
+            };
         }
         function relate(a:Type,b:Type):Bool {
-            final x = resolve(a);
-            final y = resolve(b);
-            if (evidence == null) evidence = new Map<Int,Type>();
+            final x = peek(a);
+            final y = peek(b);
             return switch [x,y] {
                 case [Variable(i),Variable(j)] if (flexible(i) && flexible(j)):
-                    if (i != j) evidence.set(i > j ? i : j,i > j ? y : x);
-                    true;
-                case [Variable(i),_] if (flexible(i)):
-                    // A planned anchor must be concrete (no recursive or
-                    // partial substitution inside invariant leaves).
-                    if (!sameConcrete(y,y)) false else { evidence.set(i,y); true; }
-                case [_,Variable(j)] if (flexible(j)):
-                    if (!sameConcrete(x,x)) false else { evidence.set(j,x); true; }
+                    final left = component(i);
+                    final right = component(j);
+                    if (left.parent == right.parent) true else {
+                        final keep = left.parent < right.parent ? left : right;
+                        final drop = left.parent < right.parent ? right : left;
+                        if (drop.upper != null && !addUpper(keep,drop.upper)) false else {
+                            keep.mixedNumeric = keep.mixedNumeric || drop.mixedNumeric;
+                            drop.parent = keep.parent;
+                            true;
+                        }
+                    }
+                case [Variable(i),_] if (flexible(i)): addUpper(component(i),y);
+                case [_,Variable(j)] if (flexible(j)): addUpper(component(j),x);
                 default: sameConcrete(x,y);
-            };
+            }
         }
         function noteWiden():Void { widened = true; }
         function leaf(alternatives:Array<Type>,seed:Type):Type {
@@ -454,11 +493,14 @@ class TypeChecker {
             for (type in unknown) if (!relate(type,anchor)) established = false;
             return anchor;
         }
-        // Only the proposed result is reconstructed; the actual arguments
-        // will still be accepted normally, resolving their real variables.
+        // Materialize the proposed result with each leaf's own upper bound.
+        // Alias-only leaves resolve through the local component.
         function materialize(type:Type):Type {
-            final value = resolve(type);
+            final value = peek(type);
             return switch (value) {
+                case Variable(id) if (evidence != null && evidence.exists(id)):
+                    final item = component(id);
+                    item.upper == null ? Variable(item.parent) : item.upper;
                 case ListType(item): ListType(materialize(item));
                 case RecordType(fields,null): RecordType([for (key => field in fields) key => materialize(field)],null);
                 default: value;
@@ -466,7 +508,17 @@ class TypeChecker {
         }
         final candidate = joinShape(types,types[0],leaf,noteWiden);
         if (!widened || !established) return null;
-        return evidence == null ? candidate : materialize(candidate);
+        // Only mixed numeric components require an explicit commitment before
+        // ordinary acceptance: otherwise visiting a Number field first can
+        // specialize a shared actual variable too widely. Other evidence is
+        // still realized by the ordinary solver, as before.
+        var narrow:Null<Array<Int>> = null;
+        if (evidence != null) for (id in evidence.keys()) if (component(id).mixedNumeric) {
+            if (narrow == null) narrow = [];
+            narrow.push(id);
+        }
+        if (narrow != null) narrow.sort((a,b) -> a - b);
+        return {type:evidence == null ? candidate : materialize(candidate),narrow:narrow};
     }
 
     // Equality is symmetric; passing a subtype to a consumer is directional.
@@ -1110,12 +1162,17 @@ class TypeChecker {
             }
             final types = [for (c in constraints) peek(c.type)];
             // Only lower bounds: the least common closed shape can be chosen
-            // when its leaf equalities are already proved. Mixed variance
+            // when its leaf equalities and upper bounds are proved. Mixed variance
             // and nominal equality anchors continue through the old solver.
             if (constraints.length > 1 && Lambda.foreach(constraints,c -> c.variance > 0)) {
                 final candidate = covariantJoinCandidate(types,id);
                 if (candidate != null) {
-                    bind(id,candidate);
+                    bind(id,candidate.type);
+                    // The complete local candidate is now selected; use the
+                    // normal unifier to commit its tighter shared inputs.
+                    // All arguments still go through ordinary acceptance.
+                    if (candidate.narrow != null) for (leaf in candidate.narrow)
+                        unify(Variable(leaf),IntegerType);
                     continue;
                 }
             }

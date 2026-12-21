@@ -2414,3 +2414,62 @@ strutturali con foglie condivise. Raccomandazione: chiudere questo
 caso mirato prima dell'integrazione se tale simmetria è il requisito;
 in alternativa accettare esplicitamente il limite e la migrazione.
 N2 resta immutato. Nessun merge prima di review e approvazione.
+
+
+## N3j — limiti covarianti delle foglie condivise (candidato)
+
+Il gate precedente 058ffaf è verde su tutte le cinque workflow:
+[compiler](https://github.com/Spyryto/Mira/actions/runs/50898681254),
+[full-stack](https://github.com/Spyryto/Mira/actions/runs/50898681316),
+[Studio](https://github.com/Spyryto/Mira/actions/runs/50898681240),
+[profiling](https://github.com/Spyryto/Mira/actions/runs/50898681283),
+[Soil e documentazione misurata](https://github.com/Spyryto/Mira/actions/runs/50898681232).
+Il test della pagina Soil statica è conservato; preview
+[scaricabile](https://github.com/Spyryto/Mira/actions/runs/50898681240/artifacts/17478359826),
+deploy Pages saltato.
+
+N3j affronta il controesempio della review ed56e36 senza ampliare
+il solver ordinario. La mappa locale di evidenze di N3i distingue
+ora il rappresentante di uguaglianza fra foglie flessibili dal
+limite superiore imposto da una foglia concreta del candidato.
+Se lo stesso input deve soddisfare Integer e Number, il limite
+comune è Integer (meet), mentre ciascuna foglia del risultato
+mantiene il proprio tipo comune (join). Per gli altri tipi
+l'ancoraggio rimane una prova conservativa di identità; niente
+widening di nominali, refinement o firme di funzione. Il candidato
+viene scartato su incompatibilità, senza modificare il solver.
+
+```mira
+pick (T): a (T), or: b (T) -> T = a;
+
+left: x = pick: {a: x, b: x, n: 1}, or: {a: 1, b: 2.5, n: 2.5};
+right: x = pick: {a: 1, b: 2.5, n: 2.5}, or: {a: x, b: x, n: 1};
+```
+
+Tipi attesi entrambi (Integer) -> {a: Integer, b: Number,
+n: Number}. Anche scambiando i campi, senza il campo numerico
+aggiuntivo, con alias prima/dopo gli ancoraggi, con liste annidate
+o tre alternative, il piano non dipende dall'ordine testato.
+
+Solo dopo la selezione del candidato completo, il solver ordinario
+impegna il vincolo Integer per le componenti con limiti numerici
+misti; questo evita che una verifica del campo Number anticipi
+quella del campo Integer. Le altre evidenze vengono ancora
+realizzate dall'accettazione ordinaria. Non si riscrive un binding
+già risolto, non si rilassano i vincoli rigidi, nominali, di riga,
+scalarEq o guiState. Tutti gli argomenti devono comunque superare
+la normale accettazione. La scelta non costituisce un risolutore
+generale di vincoli globali; i gruppi di varianza mista e le forme
+aperte o invarianti restano fuori dal nuovo percorso.
+
+Aggiunto test con tipi attesi, rifiuto di input decimale,
+ancoraggi incompatibili, nominalità e rigidi; esecuzione prevista
+JS/PHP checked con e senza tree shaking. I test precedenti per
+refinement e contravarianza restano intatti. Una traduzione
+temporanea del piano nel bundle JS N3i ha superato la matrice di
+prova; non è il compilatore CI N3j e non costituisce attestazione
+del build Haxe o della parità PHP. Il benchmark riproducibile
+aggiunge 40 chiamate con ancoraggi condivisi nell'ordine accettato
+anche da N3i; le misure si raccolgono sui bundle CI, non sul prototipo.
+Nessuna nuova dipendenza, sintassi, emitter o runtime.
+CI e preview del candidato da verificare prima della review.
