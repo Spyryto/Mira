@@ -863,7 +863,7 @@ test('effects pilot is built and offline-cacheable',()=>{
 test('type laboratory is available offline and uses the real compiler',()=>{
   const result=bridge.check('identity: x = x; a = identity: 1; b = identity: "ok";');
   assert.equal(result.ok,true,result.message);
-  assert.deepEqual(JSON.parse(result.output).map(x=>x.type),["('a) -> 'a","Number","Text"]);
+  assert.deepEqual(JSON.parse(result.output).map(x=>x.type),["('a) -> 'a","Integer","Text"]);
   const bad=bridge.check('a = 1 + "oops";');
   assert.equal(bad.ok,false);
   assert.match(bad.message,/expected Number, got Text/);
@@ -883,7 +883,7 @@ test('browser checker infers mutually recursive functions',()=>{
 test('browser checker supports local polymorphism and open record updates',()=>{
   const result=bridge.check('rename: r = update: r, with: {name: "Ada"}; result = () >> {| id = {x | x}; {n: (1 >> id), s: ("x" >> id), r: (rename: {name: true, age: 20})}};');
   assert.equal(result.ok,true,result.message);
-  assert.equal(JSON.parse(result.output).at(-1).type,'{n: Number, r: {age: Number, name: Text}, s: Text}');
+  assert.equal(JSON.parse(result.output).at(-1).type,'{n: Integer, r: {age: Integer, name: Text}, s: Text}');
 });
 
 test('browser checker exposes inferred scalar predicates',()=>{
@@ -1249,7 +1249,7 @@ test('Studio exposes nominal parametric record schemas and executes the compiled
 });
 
 test('Studio exposes finite recursive sum schemas and checks nested alternatives',()=>{
-  const src='Tree (Element Type) :: Leaf (Element Type) | Branch ([Tree (Element Type)]); a = Branch: [(Leaf: 42)]; result = match: a {leaf: {n | n}, branch: {children | fold: children, with: {acc, child (Tree (Number)) | acc + (match: child {leaf: {n | n}, branch: {rest | 0}})}, from: 0}};';
+  const src='Tree (Element Type) :: Leaf (Element Type) | Branch ([Tree (Element Type)]); a (Tree (Number)) = Branch: [(Leaf: 42)]; result = match: a {leaf: {n | n}, branch: {children | fold: children, with: {acc, child (Tree (Number)) | acc + (match: child {leaf: {n | n}, branch: {rest | 0}})}, from: 0}};';
   const report=bridge.check(src);assert.equal(report.ok,true,report.message);
   const a=JSON.parse(report.output).find(x=>x.name==='a');
   assert.equal(a.type,'Tree (Number)');
@@ -3207,10 +3207,10 @@ test('semantic source types use final inference and distinguish polymorphic call
   assert.equal(rows.length,1,JSON.stringify(rows));return rows[0].type;
  };
  assert.equal(typeAt(1,'reference'),'Number');
- assert.equal(typeAt(4,'field'),'Number');
+ assert.equal(typeAt(4,'field'),'Integer');
  assert.equal(typeAt(4,'call-result'),'Number');
  assert.equal(typeAt(5,'call-result'),'Text');
- assert.equal(typeAt(6,'call-result'),'Number');
+ assert.equal(typeAt(6,'call-result'),'Integer');
  assert.equal(report.ranges.find(x=>x.line===4&&x.symbol==='double:'&&x.inferredType).typeRole,'call-result');
  const source='result = 1 + "text";';
  const invalid=JSON.parse(bridge.semanticTokens(source).output);

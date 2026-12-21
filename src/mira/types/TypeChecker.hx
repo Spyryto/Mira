@@ -17,6 +17,18 @@ private typedef LocalScheme = {
     var length:Null<NumericRange>;
 }
 
+// Local plan metadata, never entries in the checker's substitution.
+private typedef JoinLeafEvidence = {
+    var parent:Int;
+    var upper:Null<Type>;
+    var mixedNumeric:Bool;
+}
+
+private typedef CovariantJoinPlan = {
+    var type:Type;
+    var narrow:Null<Array<Int>>;
+}
+
 // Experimental, target-independent inference. No code generation or evaluation.
 class TypeChecker {
     final bindings = new Map<Int, Type>();
@@ -39,6 +51,7 @@ class TypeChecker {
     final globalTextFacts = new Map<String,TextChoices>();
     final lengthFacts = new haxe.ds.ObjectMap<Dynamic,NumericRange>();
     final globalLengths = new Map<String,NumericRange>();
+    final globalIntegerRanges = new Map<String,NumericRange>();
     final provenPresence:Null<haxe.ds.ObjectMap<Dynamic,Bool>>;
     final integers = new haxe.ds.ObjectMap<Dynamic,Bool>();
     final wideObservations = new haxe.ds.ObjectMap<Dynamic,NumericRange>();
@@ -282,21 +295,230 @@ class TypeChecker {
         }
     }
 
-    // A common result type is not type identity. For now only concrete
-    // primitive numeric alternatives can widen; generic constraints and
-    // nominal, refined and structural identities keep ordinary unification.
-    function joinResults(types:Array<Type>,expressions:Array<Expr>,seed:Type):Type {
-        var integer = false;
+    // Read through the substitution without path compression. Planning a
+    // common type must not change bindings, including aliases.
+    function peek(type:Type):Type {
+        var current = type;
+        while (true) switch (current) {
+            case Variable(id) if (bindings.exists(id)): current = bindings.get(id);
+            default: return current;
+        }
+    }
+
+    // A common result type is not type identity. Recognize only concrete
+    // primitive numbers; nominal and unresolved types never enter this join.
+    function numericCommon(types:Array<Type>,?onWiden:Void->Void):Null<Type> {
+        if (types.length == 0) return null;
         var number = false;
-        var concreteNumeric = true;
-        for (type in types) switch (prune(type)) {
+        var integer = false;
+        for (type in types) switch (peek(type)) {
             case IntegerType: integer = true;
             case NumberType: number = true;
-            default: concreteNumeric = false;
+            default: return null;
         }
-        if (concreteNumeric && integer && number) return NumberType;
-        for (i in 0...types.length) unifyAt(seed,types[i],expressions[i]);
-        return seed;
+        if (onWiden != null && number && integer) onWiden();
+        return number ? NumberType : IntegerType;
+    }
+
+    // Common shape traversal. The leaf strategy determines whether this is
+    // a committed ordinary join or a read-only candidate search. No solver
+    // mutation is performed by the traversal itself.
+    function joinShape(types:Array<Type>,seed:Type,leaf:(Array<Type>,Type)->Type,?onWiden:Void->Void):Type {
+        final numeric = numericCommon(types,onWiden);
+        if (numeric != null) return numeric;
+        if (types.length > 1) switch (peek(types[0])) {
+            case ListType(_):
+                final elements:Array<Type> = [];
+                for (type in types) switch (peek(type)) {
+                    case ListType(item): elements.push(item);
+                    default: return leaf(types,seed);
+                }
+                return ListType(joinShape(elements,elements[0],leaf,onWiden));
+            case RecordType(_,_):
+                final shapes:Array<Map<String,Type>> = [];
+                for (type in types) switch (peek(type)) {
+                    case RecordType(_,_):
+                        final shape = row(type,true);
+                        if (shape.tail != null) return leaf(types,seed);
+                        shapes.push(shape.fields);
+                    default: return leaf(types,seed);
+                }
+                final keys = [for (key in shapes[0].keys()) key];
+                keys.sort(Reflect.compare);
+                for (shape in shapes) {
+                    if (Lambda.count(shape) != keys.length) return leaf(types,seed);
+                    for (key in keys) if (!shape.exists(key)) return leaf(types,seed);
+                }
+                final fields = new Map<String,Type>();
+                for (key in keys) {
+                    final alternatives = [for (shape in shapes) shape.get(key)];
+                    fields.set(key,joinShape(alternatives,alternatives[0],leaf,onWiden));
+                }
+                return RecordType(fields,null);
+            default:
+        }
+        return leaf(types,seed);
+    }
+
+    function joinResults(types:Array<Type>,expressions:Array<Expr>,seed:Type):Type {
+        // This is the committed ordinary join: earlier leaf equalities can
+        // resolve shared variables before the next leaf is classified.
+        return joinShape(types,seed,function(alternatives,initial) {
+            for (i in 0...alternatives.length) {
+                if (expressions == null) unify(initial,alternatives[i]);
+                else unifyAt(initial,alternatives[i],expressions[i]);
+            }
+            return initial;
+        });
+    }
+
+    // Conservative proof of already established equality. Unlike unify,
+    // this may decline unresolved variables and open rows; it never binds,
+    // reveals a nominal representation, widens nominal arguments, or
+    // invents a common refinement or function signature.
+    function sameConcrete(a:Type,b:Type):Bool {
+        function sameArguments(xs:Array<Type>,ys:Array<Type>):Bool {
+            if (xs.length != ys.length) return false;
+            for (i in 0...xs.length) if (!sameConcrete(xs[i],ys[i])) return false;
+            return true;
+        }
+        function sameFields(xs:Map<String,Type>,ys:Map<String,Type>):Bool {
+            if (Lambda.count(xs) != Lambda.count(ys)) return false;
+            for (key => value in xs) if (!ys.exists(key) || !sameConcrete(value,ys.get(key))) return false;
+            return true;
+        }
+        return switch [peek(a),peek(b)] {
+            case [IntegerType,IntegerType] | [NumberType,NumberType] | [TextType,TextType] | [BooleanType,BooleanType]: true;
+            case [NamedType(x,_),NamedType(y,_)]: x == y;
+            case [OpaqueType(x,xs),OpaqueType(y,ys)]
+                | [ParametricNamedType(x,_,xs),ParametricNamedType(y,_,ys)]
+                | [SumType(x,_,xs),SumType(y,_,ys)]
+                | [SumReference(x,_,xs),SumReference(y,_,ys)]
+                | [SumType(x,_,xs),SumReference(y,_,ys)]
+                | [SumReference(x,_,xs),SumType(y,_,ys)]:
+                x == y && sameArguments(xs,ys);
+            case [RefinedType(x,r),RefinedType(y,s)] | [ListRefinedType(x,r),ListRefinedType(y,s)]:
+                r.equal(s) && sameConcrete(x,y);
+            case [TextRefinedType(x,r),TextRefinedType(y,s)]: r.equal(s) && sameConcrete(x,y);
+            case [GrammarRefinedType(_,x),GrammarRefinedType(_,y)]: x.equal(y);
+            case [ListType(x),ListType(y)]: sameConcrete(x,y);
+            case [FunctionType(xs,x),FunctionType(ys,y)]: sameArguments(xs,ys) && sameConcrete(x,y);
+            case [RecordType(_,_),RecordType(_,_)]: 
+                final x = row(a,true);
+                final y = row(b,true);
+                x.tail == null && y.tail == null && sameFields(x.fields,y.fields);
+            case [OptionalRecordType(ar,ao),OptionalRecordType(br,bo)]:
+                sameFields(ar,br) && sameFields(ao,bo);
+            default: false;
+        };
+    }
+
+    // A local witness for ordinary flexible leaves. Aliases represent
+    // equalities; concrete leaf anchors are upper bounds for the actual
+    // flexible variable. Only primitive numeric upper bounds may differ.
+    // No checker binding or proof fact is mutated while planning.
+    function covariantJoinCandidate(types:Array<Type>,root:Int):Null<CovariantJoinPlan> {
+        var widened = false;
+        var established = true;
+        var evidence:Null<Map<Int,JoinLeafEvidence>> = null;
+        function flexible(id:Int):Bool return id != root && !rigid.exists(id)
+            && !lacks.exists(id) && !scalarEq.exists(id) && !guiState.exists(id);
+        function component(id:Int):JoinLeafEvidence {
+            if (evidence == null) evidence = new Map<Int,JoinLeafEvidence>();
+            var item = evidence.get(id);
+            if (item == null) {
+                item = {parent:id,upper:null,mixedNumeric:false};
+                evidence.set(id,item);
+            }
+            while (item.parent != id) {
+                id = item.parent;
+                item = evidence.get(id);
+            }
+            return item;
+        }
+        // The least common result is a join; a shared input must instead
+        // satisfy EVERY upper bound. Integer is the tighter numeric bound.
+        // For all other concrete types retain exact equality.
+        function addUpper(item:JoinLeafEvidence,bound:Type):Bool {
+            if (!sameConcrete(bound,bound)) return false;
+            if (item.upper == null) {
+                item.upper = bound;
+                return true;
+            }
+            return switch [item.upper,bound] {
+                case [IntegerType,NumberType] | [NumberType,IntegerType]:
+                    item.upper = IntegerType;
+                    item.mixedNumeric = true;
+                    widened = true;
+                    true;
+                default: sameConcrete(item.upper,bound);
+            };
+        }
+        function relate(a:Type,b:Type):Bool {
+            final x = peek(a);
+            final y = peek(b);
+            return switch [x,y] {
+                case [Variable(i),Variable(j)] if (flexible(i) && flexible(j)):
+                    final left = component(i);
+                    final right = component(j);
+                    if (left.parent == right.parent) true else {
+                        final keep = left.parent < right.parent ? left : right;
+                        final drop = left.parent < right.parent ? right : left;
+                        if (drop.upper != null && !addUpper(keep,drop.upper)) false else {
+                            keep.mixedNumeric = keep.mixedNumeric || drop.mixedNumeric;
+                            drop.parent = keep.parent;
+                            true;
+                        }
+                    }
+                case [Variable(i),_] if (flexible(i)): addUpper(component(i),y);
+                case [_,Variable(j)] if (flexible(j)): addUpper(component(j),x);
+                default: sameConcrete(x,y);
+            }
+        }
+        function noteWiden():Void { widened = true; }
+        function leaf(alternatives:Array<Type>,seed:Type):Type {
+            if (!established) return seed;
+            final unknown:Array<Type> = [];
+            final known:Array<Type> = [];
+            for (type in alternatives) switch (peek(type)) {
+                case Variable(id) if (flexible(id)): unknown.push(peek(type));
+                default: known.push(type);
+            }
+            if (unknown.length == 0) {
+                for (type in alternatives) if (!sameConcrete(seed,type)) established = false;
+                return seed;
+            }
+            final anchor = known.length == 0 ? unknown[0]
+                : known.length == 1 ? known[0] : joinShape(known,known[0],leaf,noteWiden);
+            for (type in unknown) if (!relate(type,anchor)) established = false;
+            return anchor;
+        }
+        // Materialize the proposed result with each leaf's own upper bound.
+        // Alias-only leaves resolve through the local component.
+        function materialize(type:Type):Type {
+            final value = peek(type);
+            return switch (value) {
+                case Variable(id) if (evidence != null && evidence.exists(id)):
+                    final item = component(id);
+                    item.upper == null ? Variable(item.parent) : item.upper;
+                case ListType(item): ListType(materialize(item));
+                case RecordType(fields,null): RecordType([for (key => field in fields) key => materialize(field)],null);
+                default: value;
+            }
+        }
+        final candidate = joinShape(types,types[0],leaf,noteWiden);
+        if (!widened || !established) return null;
+        // Only mixed numeric components require an explicit commitment before
+        // ordinary acceptance: otherwise visiting a Number field first can
+        // specialize a shared actual variable too widely. Other evidence is
+        // still realized by the ordinary solver, as before.
+        var narrow:Null<Array<Int>> = null;
+        if (evidence != null) for (id in evidence.keys()) if (component(id).mixedNumeric) {
+            if (narrow == null) narrow = [];
+            narrow.push(id);
+        }
+        if (narrow != null) narrow.sort((a,b) -> a - b);
+        return {type:evidence == null ? candidate : materialize(candidate),narrow:narrow};
     }
 
     // Equality is symmetric; passing a subtype to a consumer is directional.
@@ -308,6 +530,23 @@ class TypeChecker {
             case GrammarRefinedType(_,_): TextType;
             default: visible;
         };
+    }
+
+    // Narrow, directional compatibility for immutable shapes. Do not reveal
+    // nominal identities or relax unification of row tails and type arguments.
+    function acceptNumericShape(expected:Type,actual:Type):Void {
+        final wanted = prune(expected);
+        final given = prune(actual);
+        switch [wanted,given] {
+            case [NumberType,IntegerType]:
+            case [ListType(x),ListType(y)]: acceptNumericShape(x,y);
+            case [RecordType(_,_),RecordType(_,_)]: unifyRecords(wanted,given,true);
+            case [FunctionType(xs,x),FunctionType(ys,y)]:
+                if (xs.length != ys.length) fail("function arity mismatch");
+                for (i in 0...xs.length) acceptNumericShape(ys[i],xs[i]);
+                acceptNumericShape(x,y);
+            default: unify(wanted,given);
+        }
     }
 
     function accept(expected:Type,actual:Type):Void {
@@ -335,7 +574,8 @@ class TypeChecker {
             case [_,GrammarRefinedType(_,_)]: accept(wanted,TextType);
             case [_,NamedType(_,base)] | [_,ParametricNamedType(_,base,_)] | [_,RefinedType(base,_)] | [_,TextRefinedType(base,_)]: accept(wanted,base);
             case [ListType(x),ListType(y)]: accept(x,y);
-            // Records with named fields are invariant in this first increment.
+            case [RecordType(_,_),RecordType(_,_)]: unifyRecords(wanted,given,true);
+            case [FunctionType(_,_),FunctionType(_,_)]: acceptNumericShape(wanted,given);
             default: unify(wanted,given);
         }
     }
@@ -360,7 +600,7 @@ class TypeChecker {
 
     // Directional assignment to a closed schema. A possibly absent field
     // is never evidence of a required field. Unknown rows cannot prove that
-    // no extra keys are present. Keep field types invariant as in records.
+    // no extra keys are present. Only directional numeric shape compatibility is added.
     function acceptOptionalRecord(required:Map<String,Type>,optional:Map<String,Type>,actual:Type):Void {
         final shape = representation(actual);
         final present:Map<String,Type> = switch (shape) {
@@ -384,7 +624,7 @@ class TypeChecker {
         for (key in keys) {
             final expected = required.exists(key) ? required.get(key) : optional.get(key);
             if (expected == null) fail("unknown record field " + key);
-            unify(expected,present.exists(key) ? present.get(key) : maybe.get(key));
+            acceptNumericShape(expected,present.exists(key) ? present.get(key) : maybe.get(key));
         }
     }
 
@@ -593,32 +833,40 @@ class TypeChecker {
 
     // Flatten row extensions before comparison. A projection introduces an open
     // row, while a record literal closes it. Shared fields must agree.
-    function row(type:Type):{fields:Map<String,Type>,tail:Null<Type>} {
+    function row(type:Type,?readOnly:Bool = false):{fields:Map<String,Type>,tail:Null<Type>} {
+        // A closed immutable row can be borrowed by read-only consumers.
+        // The default path still copies for callers that edit a row.
+        if (readOnly) switch (peek(type)) {
+            case RecordType(fields,null): return {fields:fields,tail:null};
+            default:
+        }
         final fields = new Map<String,Type>();
         var current:Null<Type> = type;
         while (current != null) {
-            switch (prune(current)) {
+            switch (readOnly ? peek(current) : prune(current)) {
                 case RecordType(part,tail):
                     for (key => value in part) {
                         if (fields.exists(key)) fail("duplicate record row field " + key);
                         fields.set(key,value);
                     }
                     current = tail;
-                case Variable(_): return {fields:fields,tail:prune(current)};
+                case Variable(_): return {fields:fields,tail:readOnly ? peek(current) : prune(current)};
                 default: return fail("invalid record row");
             }
         }
         return {fields:fields,tail:null};
     }
 
-    function unifyRecords(a:Type,b:Type):Void {
-        final x = row(a);
-        final y = row(b);
+    function unifyRecords(a:Type,b:Type,?directional:Bool = false):Void {
+        final x = row(a,true);
+        final y = row(b,true);
         final onlyX = new Map<String,Type>();
         final onlyY = new Map<String,Type>();
         for (key => value in x.fields) {
-            if (y.fields.exists(key)) unify(value,y.fields.get(key));
-            else onlyX.set(key,value);
+            if (y.fields.exists(key)) {
+                if (directional) acceptNumericShape(value,y.fields.get(key));
+                else unify(value,y.fields.get(key));
+            } else onlyX.set(key,value);
         }
         for (key => value in y.fields) if (!x.fields.exists(key)) onlyY.set(key,value);
         final missingX = [for (key in onlyX.keys()) key];
@@ -713,8 +961,14 @@ class TypeChecker {
         };
     }
 
+    // Preserve proved portable intervals for immutable integer bindings only.
+    function integerBindingRange(type:Type,expr:Expr):Null<NumericRange> {
+        return NumericRange.integerType(prune(type)) && integers.exists(expr) ? ranges.get(expr) : null;
+    }
+
     function localScheme(expr:Expr,type:Type,scope:Map<String,LocalScheme>):LocalScheme {
         final scheme = mono(type,presentFields.get(expr),textFacts.get(expr),lengthFacts.get(expr));
+        scheme.narrowed = integerBindingRange(type,expr);
         if (!isValue(expr)) return scheme;
         final excluded = new Map<Int,Bool>();
         for (binding in scope) {
@@ -794,7 +1048,11 @@ class TypeChecker {
                 default: [];
             };
             for (i in 0...params.length) scope.set(d.parameters[i],mono(params[i]));
-            final body = infer(d.body,scope);
+            final context:Null<Type> = d.resultAnnotation == null ? null : switch (active.get(name)) {
+                case FunctionType(_,result) if (d.isFunction()): result;
+                default: active.get(name);
+            };
+            final body = infer(d.body,scope,context);
             final type:Type = d.isFunction() ? FunctionType(params,body) : body;
             if (d.resultAnnotationOrigin != null) origin = d.resultAnnotationOrigin;
             if (d.resultAnnotation != null) {
@@ -807,6 +1065,10 @@ class TypeChecker {
             if (!d.isFunction() && presentFields.exists(d.body)) globalPresence.set(name,presentFields.get(d.body));
             if (!d.isFunction() && textFacts.exists(d.body)) globalTextFacts.set(name,textFacts.get(d.body));
             if (!d.isFunction() && lengthFacts.exists(d.body)) globalLengths.set(name,lengthFacts.get(d.body));
+            if (!d.isFunction()) {
+                final range = integerBindingRange(active.get(name),d.body);
+                if (range != null) globalIntegerRanges.set(name,range);
+            }
         }
         for (name in group) {
             inferred.set(name,active.get(name));
@@ -848,10 +1110,126 @@ class TypeChecker {
         }
     }
 
+    // Collect numeric constraints before binding shared, still-free
+    // parameters. +1: expected accepts actual; -1: reversed; 0: exact.
+    // Nominal arguments remain invariant; we only solve their unknowns.
+    function constrainNumericArguments(parameters:Array<Type>,args:Array<Type>):Void {
+        final groups = new Map<Int,Array<{type:Type,variance:Int}>>();
+        function collect(expected:Type,actual:Type,variance:Int):Void {
+            final wanted = prune(expected);
+            final given = prune(actual);
+            switch [wanted,given] {
+                case [Variable(id),_] if (!rigid.exists(id)):
+                    switch (given) {
+                        case Variable(other) if (!rigid.exists(other)):
+                            // The ordinary pass will relate free variables.
+                        default:
+                            if (!groups.exists(id)) groups.set(id,[]);
+                            groups.get(id).push({type:given,variance:variance});
+                    }
+                case [ListType(x),ListType(y)]: collect(x,y,variance);
+                case [FunctionType(xs,x),FunctionType(ys,y)] if (xs.length == ys.length):
+                    for (i in 0...xs.length) collect(xs[i],ys[i],-variance);
+                    collect(x,y,variance);
+                case [OpaqueType(x,xs),OpaqueType(y,ys)]
+                    | [SumType(x,_,xs),SumType(y,_,ys)]
+                    | [SumReference(x,_,xs),SumReference(y,_,ys)]
+                    | [SumType(x,_,xs),SumReference(y,_,ys)]
+                    | [SumReference(x,_,xs),SumType(y,_,ys)]
+                    | [ParametricNamedType(x,_,xs),ParametricNamedType(y,_,ys)]
+                    if (x == y && xs.length == ys.length):
+                    for (i in 0...xs.length) collect(xs[i],ys[i],0);
+                default:
+            }
+        }
+        for (i in 0...parameters.length) collect(parameters[i],args[i],1);
+        for (id => constraints in groups) {
+            if (bindings.exists(id)) continue;
+            // A structural invariant anchor is an equality constraint, not
+            // a widening of an already constructed nominal value.
+            // Ordinary acceptance still checks ALL the other constraints.
+            if (constraints.length > 1) {
+                var anchor:Null<Type> = null;
+                for (c in constraints) if (c.variance == 0) switch (prune(c.type)) {
+                    case RecordType(_,_) | OptionalRecordType(_,_) | ListType(_) if (!occurs(id,c.type)):
+                        if (anchor == null) anchor = c.type;
+                    default:
+                }
+                if (anchor != null) {
+                    bind(id,anchor);
+                    continue;
+                }
+            }
+            final types = [for (c in constraints) peek(c.type)];
+            // Only lower bounds: the least common closed shape can be chosen
+            // when its leaf equalities and upper bounds are proved. Mixed variance
+            // and nominal equality anchors continue through the old solver.
+            if (constraints.length > 1 && Lambda.foreach(constraints,c -> c.variance > 0)) {
+                final candidate = covariantJoinCandidate(types,id);
+                if (candidate != null) {
+                    bind(id,candidate.type);
+                    // The complete local candidate is now selected; use the
+                    // normal unifier to commit its tighter shared inputs.
+                    // All arguments still go through ordinary acceptance.
+                    if (candidate.narrow != null) for (leaf in candidate.narrow)
+                        unify(Variable(leaf),IntegerType);
+                    continue;
+                }
+            }
+            if (numericCommon(types) != NumberType || !Lambda.exists(types,type -> type == IntegerType)) continue;
+            function valid(candidate:Type):Bool {
+                return Lambda.foreach(constraints,c -> c.type == candidate
+                    || (c.variance > 0 && candidate == NumberType && c.type == IntegerType)
+                    || (c.variance < 0 && candidate == IntegerType && c.type == NumberType));
+            }
+            if (valid(IntegerType)) bind(id,IntegerType);
+            else if (valid(NumberType)) bind(id,NumberType);
+            // Conflicts remain errors in the ordinary compatibility pass.
+        }
+    }
+
+    // Context may select numeric arguments of a freshly instantiated generic
+    // producer, but never changes the type of an existing nominal value.
+    function nominalArguments(type:Type):Null<Array<Type>> return switch (prune(type)) {
+        case OpaqueType(_,args) | SumType(_,_,args) | SumReference(_,_,args) | ParametricNamedType(_,_,args): args;
+        default: null;
+    };
+
+    function seedNumericContext(result:Type,context:Type,first:Int,?anchored:Bool = false):Void {
+        final inferred = prune(result);
+        final expected = prune(context);
+        switch [inferred,expected] {
+            case [Variable(id),NumberType] if (anchored && id >= first && !rigid.exists(id)):
+                bind(id,NumberType);
+            case [ListType(x),ListType(y)]: seedNumericContext(x,y,first,anchored);
+            case [RecordType(_,_),RecordType(_,_)]: 
+                final a = row(inferred);
+                final b = row(expected);
+                for (key => value in a.fields) if (b.fields.exists(key))
+                    seedNumericContext(value,b.fields.get(key),first,anchored);
+            default:
+                final a = nominalArguments(inferred);
+                final b = nominalArguments(expected);
+                if (a != null && b != null && a.length == b.length
+                    && nominalName(inferred) == nominalName(expected))
+                    for (i in 0...a.length) seedNumericContext(a[i],b[i],first,true);
+        }
+    }
+
+    function inferCall(type:Type,args:Array<Expr>,scope:Map<String,LocalScheme>,first:Int,?context:Type):Type {
+        switch (prune(type)) {
+            case FunctionType(parameters,result) if (parameters.length == args.length):
+                if (context != null) seedNumericContext(result,context,first);
+                return call(type,[for (i in 0...args.length) infer(args[i],scope,parameters[i])]);
+            default: return call(type,[for (arg in args) infer(arg,scope)]);
+        }
+    }
+
     function call(type:Type,args:Array<Type>):Type {
         switch (prune(type)) {
             case FunctionType(parameters,result):
                 if (parameters.length != args.length) fail("function arity mismatch");
+                constrainNumericArguments(parameters,args);
                 for (i in 0...args.length) accept(parameters[i],args[i]);
                 return result;
             default:
@@ -923,23 +1301,38 @@ class TypeChecker {
             case "length of:":
                 unify(ListType(item),collectionInput(args[0])); return IntegerType;
             case "any:satisfies:" | "all:satisfy:":
-                unify(ListType(item),collectionInput(args[0])); unify(FunctionType([item],BooleanType),args[1]); return BooleanType;
+                unify(ListType(item),collectionInput(args[0])); acceptNumericShape(FunctionType([item],BooleanType),args[1]); return BooleanType;
             case "index:by:":
                 final key = fresh();
                 unify(ListType(item),collectionInput(args[0]));
-                unify(FunctionType([item],key),args[1]);
+                acceptNumericShape(FunctionType([item],key),args[1]);
                 // Resolve the projection's result before checking its Text base.
                 // Keep a concrete nominal key rather than erasing it to Text.
                 accept(TextType,key);
                 return FunctionType([key],ListType(item));
             case "append:to:":
-                unify(item,args[0]); unify(ListType(item),collectionInput(args[1])); return ListType(item);
+                unify(ListType(item),collectionInput(args[1]));
+                return ListType(joinResults([item,args[0]],null,item));
             case "map:with:" | "collect:with:":
-                unify(ListType(item),collectionInput(args[0])); unify(FunctionType([item],result),args[1]); return ListType(result);
+                unify(ListType(item),collectionInput(args[0])); acceptNumericShape(FunctionType([item],result),args[1]); return ListType(result);
             case "filter:with:" | "select:with:" | "select:if:" | "remove:if:":
-                unify(ListType(item),collectionInput(args[0])); unify(FunctionType([item],BooleanType),args[1]); return ListType(item);
+                unify(ListType(item),collectionInput(args[0])); acceptNumericShape(FunctionType([item],BooleanType),args[1]); return ListType(item);
             case "fold:with:from:":
-                unify(ListType(item),collectionInput(args[0])); unify(result,args[2]); unify(FunctionType([result,item],result),args[1]); return result;
+                unify(ListType(item),collectionInput(args[0]));
+                // The seed and every returned accumulator must be accepted by
+                // the callback's first parameter. A wider return alone is unsafe.
+                switch (prune(args[1])) {
+                    case FunctionType(parameters,returned) if (parameters.length == 2):
+                        constrainNumericArguments([parameters[0],parameters[0]],[args[2],returned]);
+                        acceptNumericShape(parameters[0],args[2]);
+                        acceptNumericShape(parameters[1],item);
+                        acceptNumericShape(parameters[0],returned);
+                        return parameters[0];
+                    default:
+                        unify(result,args[2]);
+                        unify(FunctionType([result,item],result),args[1]);
+                        return result;
+                }
             case "update:with:":
                 return updateRecord(args[0],args[1]);
             default: return call(declaration(selector),args);
@@ -966,7 +1359,7 @@ class TypeChecker {
                 for (key in keys) {
                     final expected = required.exists(key) ? required.get(key) : optional.get(key);
                     if (expected == null) return fail("unknown record field " + key);
-                    unify(expected,changes.fields.get(key));
+                    acceptNumericShape(expected,changes.fields.get(key));
                 }
                 return base;
             default:
@@ -1122,7 +1515,7 @@ class TypeChecker {
         return fields != null && fields.indexOf(key) >= 0;
     }
 
-    function infer(expr:Expr,scope:Map<String,LocalScheme>):Type {
+    function infer(expr:Expr,scope:Map<String,LocalScheme>,?context:Type):Type {
         final previous = origin;
         final anchor = origins.get(expr);
         if (anchor != null) origin = anchor;
@@ -1133,7 +1526,7 @@ class TypeChecker {
                 inspectedOwner = moduleOwner;
             default:
         }
-        final type:Type = inferNode(expr,scope);
+        final type:Type = inferNode(expr,scope,context);
         if (collectSourceTypes && anchor != null && anchor.file == null) {
             final kind = switch (expr) {
                 case Name(_) | HostRef(_): "reference";
@@ -1189,13 +1582,18 @@ class TypeChecker {
         final presence = recordPresence(expr,scope);
         if (presence != null && presence.length > 0) presentFields.set(expr,presence);
         final fact:Null<NumericRange> = switch (expr) {
-            case Numeric(value): NumericRange.literal(value);
+            case Numeric(value): ranges.exists(expr) ? ranges.get(expr) : NumericRange.literal(value);
             case Call("length of:",args) if (args.length == 1):
                 final length = lengthFacts.get(args[0]);
                 length == null ? ListLengths.domain() : length;
             case Name(name) if (scope.exists(name) && scope.get(name).narrowed != null):
                 final narrowed = scope.get(name).narrowed;
                 narrowed.portable() ? narrowed : null;
+            case Name(name) if (!scope.exists(name) && definitions.exists(name)
+                && definitions.get(name).modulePath == moduleOwner && globalIntegerRanges.exists(name)):
+                globalIntegerRanges.get(name);
+            case Steps(items) if (items.length > 0):
+                ranges.get(items[items.length-1]);
             case Conditional(_,yes,no):
                 final a = ranges.get(yes);
                 final b = ranges.get(no);
@@ -1203,7 +1601,7 @@ class TypeChecker {
             case Binary(symbol,left,right):
                 final a = ranges.get(left);
                 final b = ranges.get(right);
-                a == null || b == null ? null : NumericRange.arithmetic(symbol,a,b);
+                ranges.exists(expr) ? ranges.get(expr) : a == null || b == null ? null : NumericRange.arithmetic(symbol,a,b);
             default:
                 final known = NumericRange.ofType(prune(type));
                 known != null && known.portable() ? known : null;
@@ -1222,13 +1620,12 @@ class TypeChecker {
         if (fact != null) {
             ranges.set(expr,fact);
             final integral = NumericRange.integerType(prune(type)) || switch (expr) {
-                case Numeric(_): fact.low == Math.ffloor(fact.low);
+                case Numeric(value): NumericRange.integralLiteral(value);
+                case Steps(items) if (items.length > 0): integers.exists(items[items.length-1]);
                 case Conditional(_,yes,no): integers.exists(yes) && integers.exists(no);
                 case Binary(symbol,left,right):
                     integers.exists(left) && integers.exists(right)
-                    && (symbol == "+" || symbol == "-" || symbol == "*"
-                        || (symbol == "/" && (fact.low == fact.high && fact.low == Math.ffloor(fact.low)
-                            || (ranges.get(right).low == ranges.get(right).high && Math.abs(ranges.get(right).low) == 1))));
+                    && NumericRange.integralArithmetic(symbol,ranges.get(left),ranges.get(right),fact);
                 default: false;
             };
             if (integral) integers.set(expr,true);
@@ -1247,7 +1644,7 @@ class TypeChecker {
         if (ListLengths.ofType(required) != null) {
             // Validation checks length only: item compatibility must already be proven.
             switch (representation(required)) {
-                case ListType(item): unify(ListType(item),representation(actual));
+                case ListType(item): acceptNumericShape(ListType(item),representation(actual));
                 default: fail("Expected list cardinality validation type");
             }
         }
@@ -1413,9 +1810,12 @@ class TypeChecker {
         origin = previous;
     }
 
-    function inferNode(expr:Expr,scope:Map<String,LocalScheme>):Type {
+    function inferNode(expr:Expr,scope:Map<String,LocalScheme>,?context:Type):Type {
         return switch (expr) {
-            case Numeric(_): NumberType;
+            case Numeric(value):
+                final fact = NumericRange.literal(value);
+                if (fact != null) ranges.set(expr,fact);
+                fact != null && value.indexOf(".") < 0 && NumericRange.integralLiteral(value) ? IntegerType : NumberType;
             case Text(_): TextType;
             case BooleanLiteral(_): BooleanType;
             case Name(name):
@@ -1424,7 +1824,9 @@ class TypeChecker {
                     instantiate(binding.type,null,binding.quantified);
                 } else declaration(name);
             case HostRef(name): hostType(name);
-            case HostCall(name,args): call(hostType(name),[for (arg in args) infer(arg,scope)]);
+            case HostCall(name,args):
+                final first = nextId;
+                inferCall(hostType(name),args,scope,first,context);
             case HostSection(name,args):
                 final holes:Array<Type> = [];
                 final result = call(hostType(name),[for (arg in args) operand(arg,scope,holes)]);
@@ -1471,18 +1873,31 @@ class TypeChecker {
             case Validate(value,required,success,failure):
                 checkValidationInput(infer(value,scope),required);
                 final accepted = validationResult(success,required,scope);
-                unifyAt(accepted,validationResult(failure,TextType,scope),failure);
-                accepted;
+                final rejected = validationResult(failure,TextType,scope);
+                joinResults([accepted,rejected],[success,failure],accepted);
             case Conditional(condition,yes,no):
                 unifyAt(BooleanType,infer(condition,scope),condition);
-                final a = infer(yes,branchScope(condition,true,scope));
-                final b = infer(no,branchScope(condition,false,scope));
+                final a = infer(yes,branchScope(condition,true,scope),context);
+                final b = infer(no,branchScope(condition,false,scope),context);
                 joinResults([a,b],[yes,no],a);
             case Sequence(items):
                 final item = fresh();
-                ListType(joinResults([for (e in items) infer(e,scope)],items,item));
+                final expected = context == null ? null : switch (representation(context)) {
+                    case ListType(element): element;
+                    default: null;
+                };
+                ListType(joinResults([for (e in items) infer(e,scope,expected)],items,item));
             case Record(keys,values):
-                RecordType([for (i in 0...keys.length) keys[i] => infer(values[i],scope)],null);
+                final fields:Null<Map<String,Type>> = context == null ? null : switch (representation(context)) {
+                    case RecordType(_,_): row(representation(context)).fields;
+                    case StructuralType(_,required): required;
+                    case OptionalRecordType(required,optional):
+                        final all = required.copy();
+                        for (key => value in optional) all.set(key,value);
+                        all;
+                    default: null;
+                };
+                RecordType([for (i in 0...keys.length) keys[i] => infer(values[i],scope,fields == null ? null : fields.get(keys[i]))],null);
             case Block(parameters,body):
                 final inner = scope.copy();
                 final annotations = origins.annotations(expr);
@@ -1502,15 +1917,17 @@ class TypeChecker {
                     adjacentKeys = null;
                     switch (e) {
                     case Local(name,value):
-                        final type = infer(value,inner);
                         final annotations = origins.annotations(e);
+                        final type = infer(value,inner,annotations == null ? null : annotations[0]);
                         if (annotations != null) {
                             final previous = origin;
                             final anchor = origins.get(e);
                             if (anchor != null) origin = anchor;
                             constructAnnotated(annotations[0],type,value);
                             origin = previous;
-                            inner.set(name,mono(annotations[0],presentFields.get(value),textFacts.get(value),lengthFacts.get(value)));
+                            final scheme = mono(annotations[0],presentFields.get(value),textFacts.get(value),lengthFacts.get(value));
+                            scheme.narrowed = integerBindingRange(annotations[0],value);
+                            inner.set(name,scheme);
                         } else inner.set(name,localScheme(value,type,inner));
                         final freshKeys = freshRecordKeys(value);
                         if (freshKeys != null) {
@@ -1528,7 +1945,13 @@ class TypeChecker {
                 final result = binary(symbol,a,b);
                 if (comparisons != null && (symbol == "==" || symbol == "!="))
                     comparisonInputs.push({expr:expr,type:a,owner:moduleOwner});
-                result;
+                if (result == NumberType && NumericRange.integerType(prune(a)) && NumericRange.integerType(prune(b))) {
+                    final x = ranges.get(left);
+                    final y = ranges.get(right);
+                    final fact = x == null || y == null ? null : NumericRange.arithmetic(symbol,x,y);
+                    if (fact != null) ranges.set(expr,fact);
+                    fact != null && NumericRange.integralArithmetic(symbol,x,y,fact) ? IntegerType : result;
+                } else result;
             case OperatorSection(symbol,left,right):
                 final holes:Array<Type> = [];
                 final a = operand(left,scope,holes);
@@ -1551,16 +1974,34 @@ class TypeChecker {
                     default: selectorCall(selector,[for (arg in args) infer(arg,scope)]);
                 }
             case Call(selector,args):
-                final types = [for (arg in args) infer(arg,scope)];
-                final result = selectorCall(selector,types);
-                if (definitions.exists(selector) && definitions.get(selector).guiPrimitive)
-                    checkGuiWidget(selector,args,types);
-                result;
+                // Core collection selectors retain their existing specialized
+                // inference. Ordinary selectors share the contextual call path.
+                switch (selector) {
+                    case "length of:" | "any:satisfies:" | "all:satisfy:" | "index:by:"
+                        | "append:to:" | "map:with:" | "collect:with:" | "filter:with:"
+                        | "select:with:" | "select:if:" | "remove:if:" | "fold:with:from:" | "update:with:":
+                        selectorCall(selector,[for (arg in args) infer(arg,scope)]);
+                    default:
+                        final first = nextId;
+                        final signature = declaration(selector);
+                        switch (prune(signature)) {
+                            case FunctionType(parameters,result) if (parameters.length == args.length):
+                                if (context != null) seedNumericContext(result,context,first);
+                                final types = [for (i in 0...args.length) infer(args[i],scope,parameters[i])];
+                                final answer = call(signature,types);
+                                if (definitions.exists(selector) && definitions.get(selector).guiPrimitive)
+                                    checkGuiWidget(selector,args,types);
+                                answer;
+                            default: call(signature,[for (arg in args) infer(arg,scope)]);
+                        }
+                }
             case Section(selector,args):
                 final holes:Array<Type> = [];
                 final result = selectorCall(selector,[for (arg in args) operand(arg,scope,holes)]);
                 FunctionType(holes,result);
-            case Apply(callee,arg): call(infer(callee,scope),arg == null ? [] : [infer(arg,scope)]);
+            case Apply(callee,arg):
+                final first = nextId;
+                inferCall(infer(callee,scope),arg == null ? [] : [arg],scope,first,context);
         };
     }
 

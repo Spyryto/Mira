@@ -83,7 +83,103 @@ document ([Doc Block]) = [
     Paragraph: "Candidato N2: liste, if e match con alternative numeriche primitive concrete ammettono Integer e Number insieme, inferendo Number senza unificare le due identità. Il risultato non dipende dall'ordine dei tipi concreti. Le alternative tutte Integer conservano Integer. Nessuna conversione o helper runtime nuovo.",
     Code: "count (Integer) = 2;\namount (Number) = 2.5;\nvalues = [count, amount];\nvalue = if (true) then count else amount;",
     Paragraph: "Le variabili di tipo, i nominali, i refinement, le strutture e i contenitori annidati restano soggetti all'unificazione preesistente in questo incremento. Append, validate e composizione generica restano da valutare. Il checker bootstrap Haxe è il punto di implementazione attuale; nessun secondo checker Mira.",
-    Paragraph: "Politica N3 approvata ma non implementata: il letterale intero portabile inferisce Integer, quello con parte decimale esplicita Number. Con due operandi Integer, il risultato aritmetico inferisce Integer solo se integralità e portabilità sono dimostrabili; 6 / 2 sarebbe Integer, 6 / 2.0 e 5 / 2 Number. Per ora letterali e aritmetica mantengono le regole precedenti. Test candidati JS/PHP, CI e misure da verificare."
+    Paragraph: "Nel solo stadio storico N2, la politica N3 era approvata ma non implementata: il letterale intero portabile inferisce Integer, quello con parte decimale esplicita Number. Con due operandi Integer, il risultato aritmetico inferisce Integer solo se integralità e portabilità sono dimostrabili; 6 / 2 sarebbe Integer, 6 / 2.0 e 5 / 2 Number. N2 manteneva le regole precedenti per letterali e aritmetica; il successivo N3i è descritto nella review qui sotto."
+  ]},
+  Section: {id: "numeric-review-n3", heading: "N3i — review, misure e compatibilità", blocks: [
+    Paragraph: "CI 4/4 verde per ed56e36: compiler 392/392, full-stack 15/15, Studio verify-static 324/324, browser, documentazione, Windows e profiling. PR #391 ancora in draft sulla base N2: non integrata in main. I risultati storici N3–N3e registrano fasi precedenti, non lo stato corrente.",
+    Paragraph: "Stesso tipo comune nei due ordini, anche con una lista vuota. Esempio verificato, copiabile in Mira Studio; Soil resta una pagina statica offline senza caricamento del compilatore.",
+    Code: "pick (T): a (T), or: b (T) -> T = a;\nleft = pick: {x: 1, data: []}, or: {x: 2.5, data: [1]};\nright = pick: {x: 2.5, data: [1]}, or: {x: 1, data: []};\nresult = [left ~ x, right ~ x];",
+    Paragraph: "Left e right inferiscono {data: [Integer], x: Number}. Una sola visita di liste e record chiusi; join ordinario impegnato e ricerca del candidato usano strategie diverse per le foglie. Il candidato pianifica alias e ancoraggi in una mappa locale, senza mutazioni speculative del solver. La verifica ordinaria rimane obbligatoria. Nominalità, refinement e contravarianza non sono allargati.",
+    TableBlock: {caption: "N2 → N3i: benchmark diretto del compilatore (millisecondi)", headers: ["Carico", "Modalità", "N2", "N3i", "Delta"], rows: [
+      ["Piccolo (7 righe)", "check", "1,479", "1,517", "+2,6%"],
+      ["Piccolo (7 righe)", "js", "1,617", "1,580", "-2,3%"],
+      ["Piccolo (7 righe)", "php", "1,611", "1,679", "+4,3%"],
+      ["Medio (103 righe)", "check", "7,778", "7,363", "-5,3%"],
+      ["Medio (103 righe)", "js", "8,293", "8,462", "+2,0%"],
+      ["Medio (103 righe)", "php", "8,011", "8,145", "+1,7%"],
+      ["Strutture (57 righe)", "check", "4,229", "4,491", "+6,2%"],
+      ["Strutture (57 righe)", "js", "4,967", "5,029", "+1,2%"],
+      ["Strutture (57 righe)", "php", "4,886", "5,092", "+4,2%"],
+      ["40 join strutturali", "check", "4,327", "4,986", "+15,2%"],
+      ["40 join strutturali", "js", "4,961", "5,350", "+7,8%"],
+      ["40 join strutturali", "php", "5,309", "5,653", "+6,5%"],
+      ["40 join flessibili", "check", "3,633", "4,140", "+13,9%"],
+      ["40 join flessibili", "js", "4,261", "4,634", "+8,7%"],
+      ["40 join flessibili", "php", "4,066", "4,638", "+14,1%"]
+    ]},
+    ChartBlock: {caption: "Type checking, 40 join strutturali e 40 join con foglie libere", unit: "µs", points: [
+      {label: "Strutture N2", value: 4327}, {label: "Strutture N3i", value: 4986},
+      {label: "Foglie libere N2", value: 3633}, {label: "Foglie libere N3i", value: 4140}
+    ], note: "Mediane arrotondate in microsecondi, meno è meglio. Stesso ambiente e bundle CI; i 40 join con foglie libere sono wide-first, accettati da entrambi.", source: "N2 01c5157 e N3 ed56e36, artifact 17171357950 e 17479931259; docs/type-checker.md."},
+    Paragraph: "Node v24.24.0, due contesti VM, 12 batch alternati, 1200 invocazioni small e 360 per gli altri casi per modalità/build. I cinque report dei tipi differiscono come previsto; i dieci output JS/PHP sono identici byte per byte. Il bundle del compilatore aumenta da 585825 a 621260 byte (+6,05%). Misure indicative, non di memoria o runtime delle app. Rispetto a N3h, N3i riduce il check dei 40 join concreti del 9,3%; nel profilo i campioni di row scendono da 334 a 171.",
+    ComparisonBlock: {caption: "Migrazione della firma nominale inferita", before: {label: "N2", code: "Option (T) :: Some (T) | None;\nvalue = Some: 2;"}, after: {label: "N3: dominio esplicito", code: "Option (T) :: Some (T) | None;\nvalue (Option (Number)) = Some: 2;"}, note: "N3 inferisce Option(Integer) senza annotazione; un valore nominale già costruito non può essere ritipizzato Option(Number). La costruzione contestuale è ammessa."},
+    Paragraph: "Restano limiti conservativi: rigidi e variabili vincolate, record aperti, foglie interne a parametri nominali invarianti, ancoraggi distinti della medesima variabile. La review ha riprodotto il caso seguente: N2 lo accetta; N3 rifiuta l'ordine mostrato, accetta l'inverso con x Integer.",
+    Code: "pick (T): a (T), or: b (T) -> T = a;\nfrom: x = pick: {a: x, b: x, n: 1}, or: {a: 1, b: 2.5, n: 2.5};",
+    Paragraph: "Annotare x (Number) compila in entrambi gli ordini. Non promettere simmetria globale. Il prossimo incremento eventualmente necessario distingue ancoraggi di uguaglianza da limiti covarianti, senza legami speculativi. Il gate applicativo è verde ma questo limite va risolto o esplicitamente accettato prima dell'integrazione.",
+    Paragraph: "Ledger dichiara il dominio Number del modello persistente; la fixture di estensione RPC usa discount: 0.0 perché il protocollo corrente non supporta Integer. Nessuna modifica ai runtime o emitter. I test includono persistenza locale al reload, Chromium + PHP + SQLite reali, Storage JS/PHP e HTTP Lab con esiti e cancellazione.",
+    RichParagraph: [ExternalLink: {label: "Review tecnica e benchmark riproducibili", url: "https://github.com/Spyryto/Mira/blob/feature/numeric-inference-n3/docs/type-checker.md"}, Plain: " · ", ExternalLink: {label: "CI Studio / anteprima scaricabile", url: "https://github.com/Spyryto/Mira/actions/runs/50896651439/artifacts/17480260032"}]
+  ]},
+  Section: {id: "numeric-bounds-n3j", heading: "N3j — limiti covarianti condivisi", blocks: [
+    Paragraph: "CI del candidato precedente 058ffaf verde su cinque workflow, incluso Soil misurato e pagina statica. N3j estende la mappa locale di evidenza distinguendo alias di uguaglianza e limiti superiori delle foglie flessibili. Un input condiviso deve soddisfare entrambi i limiti Integer e Number: si sceglie Integer, mentre ogni campo del risultato mantiene il proprio tipo comune.",
+    Code: "pick (T): a (T), or: b (T) -> T = a;\nleft: x = pick: {a: x, b: x, n: 1}, or: {a: 1, b: 2.5, n: 2.5};\nright: x = pick: {a: 1, b: 2.5, n: 2.5}, or: {a: x, b: x, n: 1};",
+    Paragraph: "Firma verificata in entrambi gli ordini: (Integer) -> {a: Integer, b: Number, n: Number}. Nessuna mutazione durante la ricerca; solo dopo aver selezionato il candidato il solver ordinario impegna i limiti numerici misti, poi verifica tutti gli argomenti. Conservate uguaglianze nominali e refinement, contravarianza e restrizioni esistenti. Test di alias, campi scambiati, strutture annidate, tre alternative e rifiuto di input non compatibili; CI JS/PHP e benchmark nel capitolo seguente."
+  ]},
+  Section: {id: "numeric-bounds-n3j-results", heading: "N3j — verifica effettiva e benchmark", blocks: [
+    Paragraph: "Commit e3f1807: CI 5/5 verde, compiler 393/393, full-stack 15/15, Studio verify-static 324/324, browser, documentazione, Windows, profiling e Soil misurato. Il test nuovo esegue JS/PHP con e senza tree shaking. Ulteriore probe sul bundle CI: 216 permutazioni di campi e argomenti, tre scenari e firme attese, tutte riuscite.",
+    TableBlock: {caption: "N3i → N3j: compilatore, mediane in millisecondi", headers: ["Carico", "Modalità", "N3i", "N3j", "Delta"], rows: [
+      ["7 righe", "check", "1,514", "1,519", "+0,3%"],
+      ["7 righe", "js", "1,594", "1,523", "-4,4%"],
+      ["7 righe", "php", "1,714", "1,729", "+0,9%"],
+      ["103 righe", "check", "7,368", "7,261", "-1,5%"],
+      ["103 righe", "js", "9,107", "8,985", "-1,3%"],
+      ["103 righe", "php", "8,990", "8,601", "-4,3%"],
+      ["57 righe", "check", "4,823", "4,612", "-4,4%"],
+      ["57 righe", "js", "5,458", "5,365", "-1,7%"],
+      ["57 righe", "php", "5,482", "5,405", "-1,4%"],
+      ["40 join concreti", "check", "5,334", "5,255", "-1,5%"],
+      ["40 join concreti", "js", "5,470", "5,620", "+2,8%"],
+      ["40 join concreti", "php", "5,731", "5,631", "-1,7%"],
+      ["40 join flessibili", "check", "4,143", "4,361", "+5,3%"],
+      ["40 join flessibili", "js", "4,527", "4,445", "-1,8%"],
+      ["40 join flessibili", "php", "4,612", "4,920", "+6,7%"],
+      ["40 limiti condivisi", "check", "5,135", "5,473", "+6,6%"],
+      ["40 limiti condivisi", "js", "5,899", "6,365", "+7,9%"],
+      ["40 limiti condivisi", "php", "6,103", "6,093", "-0,2%"]
+    ]},
+    ChartBlock: {caption: "Check di 40 limiti condivisi", unit: "µs", points: [{label: "N3i", value: 5135}, {label: "N3j", value: 5473}], note: "Confronto nell'ordine accettato da entrambi, mediane arrotondate; l'opposto si verifica nei test.", source: "Artifact CI 17480531035, 17479929641; docs/type-checker.md."},
+    Paragraph: "Node v24.24.0, due contesti VM, 12 batch alternati, 1200 invocazioni small/360 altre per modalità e build. Tutti i 18 output, inclusi i report dei tipi e i programmi JS/PHP, sono identici byte per byte su questi carichi. Bundle del compilatore 621260 → 623048 byte (+0,29%). Il check mirato costa +6,6%, il PHP checked -0,2% e il JS checked +7,9%. Nessuna misurazione di heap o tempi di esecuzione applicativa, nessuna soglia temporale in CI.",
+    Paragraph: "Il controesempio N3i è risolto nel perimetro delle foglie numeriche condivise; non promettere simmetria globale per forme aperte, tipi invarianti o vincoli misti fra gruppi. Nessun emitter o runtime nuovo. PR #391 ancora in draft, nessun merge.",
+    RichParagraph: [ExternalLink: {label: "Review e comando riproducibile", url: "https://github.com/Spyryto/Mira/blob/feature/numeric-inference-n3/docs/type-checker.md"}, Plain: " · ", ExternalLink: {label: "Anteprima Studio verificata e scaricabile", url: "https://github.com/Spyryto/Mira/actions/runs/50901490539/artifacts/17482000578"}]
+  ]},
+  Section: {id: "numeric-state-n3", heading: "Ancore strutturali e stato persistente (N3e)", blocks: [
+    Paragraph: "N3d e716ff6: compiler 386/389, tre fallimenti; cinque test mirati verdi. Studio verify-static 317/324. Full-stack raggiunge ancora il contratto RPC ma fallisce sul reducer Ledger.",
+    Paragraph: "Candidato N3e: una struttura imposta in posizione nominale invariante risolve per prima il parametro ancora libero; gli altri argomenti devono comunque superare il controllo ordinario. Append riusa il join delle forme immutabili. Ledger dichiara il dominio numerico del modello persistente invece di dedurlo dai valori iniziali. Il test di lookup del grafo mantiene invarianti gli argomenti nominali Integer e Number. Aggiornate golden mirate dello Studio. Test JS/PHP e CI da verificare."
+  ]},
+  Section: {id: "numeric-producer-n3", heading: "Istanziazione contestuale dei produttori (N3d)", blocks: [
+    Paragraph: "N3c 549254d: 374/388 test compiler, 14 falliti; quattro test mirati verdi. Studio build, browser e docs passano; verify-static ha 16 fallimenti. Full-stack raggiunge il contratto RPC.",
+    Code: "Option (T) :: Some (T) | None;\na = Some: 2;\nb (Option (Number)) = Some: 2;",
+    Paragraph: "Candidato N3d: il contesto esplicito può scegliere Number per un parametro numerico fresco del produttore nominale, prima di controllare gli argomenti. La scelta non si applica al valore a già costruito: Option(Integer) rimane distinto da Option(Number). Le informazioni di contesto attraversano i costruttori, liste e record, senza alterare la sintassi o il valore runtime. Validazione di cardinalità riusa la compatibilità direzionale degli elementi. CI da verificare."
+  ]},
+  Section: {id: "numeric-constraints-n3", heading: "Vincoli numerici condivisi (N3c)", blocks: [
+    Paragraph: "N3b 6950870: 354/387 test, 33 falliti; tre test mirati verdi. Lesson Import supera il build; il contatore GUI di Mira Doc mostra un vincolo condiviso fra stato iniziale e View. Il candidato N3c considera insieme vincoli numerici direzionali, invertiti nei parametri dei callback, ed esatti nei parametri nominali prima di fissare una variabile ancora libera.",
+    Code: "apply both (T): value (T), using: f ((T) -> T) -> T = value >> f;\na = apply both: 1, using: {x (Number) | x + 1};",
+    Paragraph: "Nessuna conversione di View(Integer) in View(Number), nessuna riscrittura di tipi già risolti o rigidi. Non risolve la costruzione contestuale di somme generiche. Test candidati e migrazione mirata di golden diagnostiche; CI da verificare."
+  ]},
+  Section: {id: "numeric-structural-n3", heading: "Tipo comune delle forme immutabili (N3b)", blocks: [
+    Paragraph: "N3a c20d0a2: 342/386 test, 44 falliti contro 75 del primo N3; entrambi i test mirati passano. Il laboratorio HTTP supera la costruzione del record iniziale; Lesson Import evidenzia un join mancante per risultati strutturali.",
+    Code: "a = {hours: 0, accepted: false};\nb = {hours: 1.5, accepted: true};\nresult = if (true) then a else b;",
+    Paragraph: "Candidato N3b: join ricorsivo per liste anonime e record chiusi con gli stessi campi, senza varianza nominale, campi opzionali inventati o unioni. Le foglie usano il join numerico condiviso o l'unificazione esatta. La stessa primitiva numerica alimenta append e vincoli diretti dei generici. Aggiornate golden selezionate solo per i cambiamenti intenzionali; CI da verificare."
+  ]},
+  Section: {id: "numeric-context-n3", heading: "Compatibilità numerica contestuale (N3a)", blocks: [
+    Paragraph: "Primo candidato di consolidamento: la CI N3 iniziale ha 310/385 test riusciti, 75 falliti; il test mirato passa ma Studio e full-stack non compilano il record iniziale del laboratorio HTTP. Il nuovo controllo direzionale riusa la struttura delle righe del checker, senza cambiare unify o le identità nominali.",
+    Code: "Point := {x: Number, y: Number};\norigin (Point) = {x: 0, y: 0};\nvalues = collect: [1, 2], with: {x (Number) | x + 1};\ntotal = fold: [1, 2], with: (+), from: 0;",
+    Paragraph: "Compatibilità limitata ai tipi primitivi numerici e alle loro posizioni in forme immutabili, inclusi parametri dei callback in direzione inversa e risultati in direzione diretta. Fold verifica seme e risultato contro il tipo dell'accumulatore; append allarga solo il dominio numerico comune. I parametri generici direttamente condivisi ancora liberi possono risolversi a Number quando tutti gli argomenti sono numerici concreti. Nessuna riscrittura di un tipo già fissato o rigido. Test, CI e misurazioni del candidato da verificare."
+  ]},
+  Section: {id: "numeric-inference-n3", heading: "Integer e Number — inferenza (N3)", blocks: [
+    Paragraph: "Candidato separato, basato su N2 verde 01c5157 (4 workflow, 384 test del compilatore). Il lessico intero portabile inferisce Integer, il lessico con punto Number. La semantica del valore non cambia: 2 == 2.0 resta true. L'annotazione Number conserva l'intenzione.",
+    Code: "a = 6 / 2;\nb = 6 / 2.0;\nc = 5 / 2;\nx = 6;\ny = 2;\nd = x / y;",
+    Paragraph: "Tipi attesi: Integer, Number, Number, Integer per a, b, c, d rispettivamente. Le prove riusano NumericRange e intervalli dei binding interi immutabili; divisione puntuale richiede divisibilità, resto puntuale divisore non nullo. Non dedurre Integer dalla sola approssimazione di un decimale. Nessuna nuova sintassi o conversione runtime.",
+    Paragraph: "Cambio intenzionalmente incompatibile per firme inferite. Verifiche e migrazione di record invarianti, fold, generici, sezioni, contratti e consumer ancora necessarie. Non integrare prima della CI completa e della review; non modificare N2 verde."
   ]},
   Section: {id: "number", heading: "Soil Number", blocks: [
     Paragraph: "Primo contratto sperimentale: finite number, safe integer, absolute value, floor of, ceiling of, minimum, maximum e try clamp. Il provider extern riusa le API native; confronti, composizione e policy di clamp restano Mira. Nessun adapter separato e nessuna nuova primitiva.",

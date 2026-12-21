@@ -118,7 +118,10 @@ test('checked RPC quote client agrees with server schema and preserves the sched
   }
   const drift=generateRpcContract(compiler,services,server.replace('total: (params ~ hours * 30)','cost: (params ~ hours * 30)'));
   assert.throws(()=>buildQuoteClient(compiler,source,effects,drift),/Quote client/);
-  const extended=generateRpcContract(compiler,services,server.replace('total: (params ~ hours * 30)','total: (params ~ hours * 30), discount: 0'));
+  // RPC wire schemas still expose Number, not the compiler's Integer proof.
+  // Keep the intended discount domain explicit; reject unsupported wire kinds.
+  assert.throws(()=>generateRpcContract(compiler,services,server.replace('total: (params ~ hours * 30)','total: (params ~ hours * 30), discount: 0')),/Data schema: Schema requires concrete data types, got Integer/);
+  const extended=generateRpcContract(compiler,services,server.replace('total: (params ~ hours * 30)','total: (params ~ hours * 30), discount: 0.0'));
   const expanded=buildQuoteClient(compiler,source,effects,extended);
   assert.match(expanded.typesSource,/discount: Number/);
   const expandedProgram=new Function(expanded.js+'\nreturn '+name+';')();
