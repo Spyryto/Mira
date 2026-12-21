@@ -2275,3 +2275,142 @@ Il limite riprodotto N3h è risolto, il costo del join concreto ridotto.
 Non estendere automaticamente questa ricerca a un solver completo:
 chiudere la review del perimetro attuale, con i limiti sopra documentati,
 prima di decidere eventuali ulteriori incrementi. Nessun merge.
+
+
+## Review N3 — confronto N2 e compatibilità applicativa (21 dicembre 2026)
+
+Revisione del ramo candidato PR 391, base N2 01c51572cbf96762c6872e33e302f3bda1fb0858
+(PR 389, ancora aperta e non integrata). Head verificato
+ed56e36026253a531472d8e5b04d71688a6941a2; 14 commit sopra N2, nessun
+commit mancante dalla base nel confronto. Non è una verifica su main.
+
+### Gate applicativo della revisione ed56e36
+
+- [Compilatore, 392/392](https://github.com/Spyryto/Mira/actions/runs/50896651440):
+  inclusi limiti numerici portabili, negative test per nominalità,
+  refinement e contravarianza, esecuzione JS/PHP checked con tree shaking.
+- [Full-stack, 15/15](https://github.com/Spyryto/Mira/actions/runs/50896651481):
+  Ledger reale con Chromium, JS/PHP e SQLite; app relazionale con
+  join, aggregazioni, persistenza fra processi e RPC su HTTP;
+  generazione contratti e registry; rifiuto dei tipi wire non supportati.
+- [Studio, verify-static 324/324, browser, docs e Windows](https://github.com/Spyryto/Mira/actions/runs/50896651439):
+  Ledger locale con reload, JSON corrotto ed errori di scrittura,
+  provider Storage Browser/Files, Lesson Import, HTTP Lab con esiti
+  tipizzati e cancellazione, effect scheduler e renderer, artefatti
+  Studio e documentazione. Valgono gli scenari effettivamente esercitati;
+  non si afferma copertura generale di ogni app o ciclo di vita.
+- [Profiling](https://github.com/Spyryto/Mira/actions/runs/50896651465):
+  workflow completata con successo.
+
+Quattro workflow verdi. [Studio PWA scaricabile della revisione](https://github.com/Spyryto/Mira/actions/runs/50896651439/artifacts/17480260032);
+pubblicazione artifact riuscita, deploy Pages saltato. La prova
+riguarda ed56e36, non un commit di documentazione successivo.
+
+### Confronto diretto N2 -> N3, senza concatenare benchmark diversi
+
+Bundle effettivi della CI: N2 artifact 17171357950, N3 ed56e36
+artifact 17479931259. SHA-256 rispettivamente:
+
+```text
+bd2c30e2c089b7c8c0e19450343152c31dd31ab2bffffda8c2880e1aae52c8ca
+7d99d4cd2774c14a81e9c63238726d65257465743209e767b221820b722dd7c3
+```
+
+Il secondo hash coincide con N3i de506c3. Stesso processo Node
+v24.24.0, due contesti VM, 12 batch alternati, warm-up; 1200
+invocazioni per il carico piccolo e 360 per ciascuno degli altri,
+per build/modalità. Mediane dei tempi medi dei batch (ms).
+
+| Carico | Modalità | N2 ms | N3 ms | Delta |
+| --- | --- | ---: | ---: | ---: |
+| 7 righe | check | 1,479 | 1,517 | +2,6% |
+| 7 righe | js | 1,617 | 1,580 | -2,3% |
+| 7 righe | php | 1,611 | 1,679 | +4,3% |
+| 103 righe | check | 7,778 | 7,363 | -5,3% |
+| 103 righe | js | 8,293 | 8,462 | +2,0% |
+| 103 righe | php | 8,011 | 8,145 | +1,7% |
+| 57 righe | check | 4,229 | 4,491 | +6,2% |
+| 57 righe | js | 4,967 | 5,029 | +1,2% |
+| 57 righe | php | 4,886 | 5,092 | +4,2% |
+| 44 righe / 40 join | check | 4,327 | 4,986 | +15,2% |
+| 44 righe / 40 join | js | 4,961 | 5,350 | +7,8% |
+| 44 righe / 40 join | php | 5,309 | 5,653 | +6,5% |
+| 43 righe / 40 join flessibili | check | 3,633 | 4,140 | +13,9% |
+| 43 righe / 40 join flessibili | js | 4,261 | 4,634 | +8,7% |
+| 43 righe / 40 join flessibili | php | 4,066 | 4,638 | +14,1% |
+
+Check diverso byte per byte per tutti e cinque i carichi, come
+previsto dalla nuova inferenza delle firme. Tutti i dieci output
+checked JS/PHP identici, stesse dimensioni; bundle compiler.js
+585825 -> 621260 byte (+6,05%). Sul calcolo del tipo comune il costo
+residuo è misurabile (+13,9–15,2% check nei due carichi mirati).
+Gli altri check vanno da -5,3% a +6,2%. Una sessione, senza soglia
+CI; non è un benchmark del runtime dell'applicazione né una misura
+di memoria. Non dichiarare overhead statico zero.
+
+### Architettura e migrazione
+
+N3 mantiene distinti uguaglianza (unify), compatibilità
+(accept / acceptNumericShape), tipo comune (joinShape e strategie
+di foglia) e prova (NumericRange). Le rappresentazioni nominali,
+la contravarianza dei callback e la verifica dei refinement non
+sono allargate per ottenere CI verde. La ricerca di evidenza resta
+in sola lettura rispetto al solver; la normale applicazione dei
+vincoli è successiva. Nessun emitter o runtime modificato.
+
+Rispetto a N2 il diff registra +441/-57 righe TypeChecker.hx,
++25/-1 NumericRange.hx. Sorgente applicativo Mira nel diff:
+Ledger server +5/-1, annotando il dominio del modello persistente;
+documentazione Mira, harness Node e test sono categorie separate.
+Non ci sono nuove dipendenze né un duplicato del checker.
+Il fixture RPC con discount usa 0.0, non 0: il sottoinsieme wire
+attuale ammette Number ma non Integer e la CI verifica espressamente
+il rifiuto. Non si amplia il protocollo in questa PR.
+
+Il cambiamento è intenzionalmente incompatibile per firme inferite.
+Per esempio N2 accetta un valore prodotto da Some: 2 come
+Option(Number); N3 inferisce Option(Integer), dunque l'annotazione
+deve appartenere al momento della produzione:
+
+```mira
+Option (T) :: Some (T) | None;
+consume: o (Option (Number)) = match: o {some: {x | x}, none: {| 0.0}};
+value (Option (Number)) = Some: 2;
+result = consume: value;
+```
+
+Verificato direttamente sui due bundle: senza annotazione su value,
+N3 rifiuta il passaggio a consume; l'annotazione compila in entrambi.
+Anche la costruzione diretta consume: (Some: 2) è accettata da N3
+per istanziazione contestuale. Non si modifica un valore già costruito.
+
+### Limite residuo riprodotto nella review, decisione richiesta
+
+Nonostante la regressione N3h con liste vuote sia risolta, il
+fallback per due ancoraggi diversi della stessa variabile è ancora
+sensibile all'ordine. Verificato con il bridge effettivo ed56e36:
+
+```mira
+pick (T): a (T), or: b (T) -> T = a;
+
+from: x = pick: {a: x, b: x, n: 1}, or: {a: 1, b: 2.5, n: 2.5};
+```
+
+N2 accetta (Number) -> {a: Number, b: Number, n: Number}.
+N3 rifiuta questo ordine (expected Integer, got Number); quello
+inverso inferisce (Integer) -> {a: Integer, b: Number, n: Number}.
+È la conseguenza concreta del rifiuto conservativo di ancoraggi
+distinti, non un ampliamento nominale o un caso di sicurezza
+compromessa dimostrato. Annotare x (Number) compila in entrambi gli
+ordini, con tutti i campi Number. Non promettere simmetria globale:
+per risolvere anche il caso non annotato serve distinguere uguaglianze
+e limiti covarianti, con applicazione coerente delle evidenze,
+non modificare il solver durante la ricerca.
+
+Review: CI e sentinelle applicative verdi, costo statico quantificato,
+migrazione delle firme e limiti espliciti. N3i è migliorato rispetto
+a N3h ma non soddisfa una promessa di simmetria per tutti i vincoli
+strutturali con foglie condivise. Raccomandazione: chiudere questo
+caso mirato prima dell'integrazione se tale simmetria è il requisito;
+in alternativa accettare esplicitamente il limite e la migrazione.
+N2 resta immutato. Nessun merge prima di review e approvazione.
