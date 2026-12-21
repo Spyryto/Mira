@@ -1,4 +1,4 @@
-# Guida a Mira 0.109
+# Guida a Mira 0.109.1
 
 Generata automaticamente da catalog/manifest.json e dai programmi di catalog/examples/.
 Le firme API sono estratte dal sorgente Haxe, non ricopiate manualmente.
@@ -561,4 +561,113 @@ API collegata: [`mira.HostEnvironment`](api.md#api-mira-hostenvironment)
 - [Stili verificati](examples.md#example-gui-checked-styles) — Anteprima interattiva (browser JS; PHP compilato soltanto)
 - [Widget verificati](examples.md#example-gui-checked-widgets) — Anteprima interattiva (browser JS; PHP compilato soltanto)
 - [Transizioni e binding tipizzati](examples.md#example-gui-checked-callbacks) — Anteprima interattiva (browser JS; PHP compilato soltanto)
+
+## Altre funzionalità documentate
+
+Le capacità seguenti sono documentate nelle guide tematiche; non tutte hanno esempi interattivi nel catalogo.
+
+| Funzionalità | Dalla versione | Guida |
+| --- | --- | --- |
+| Applicazione funzionale per giustapposizione (`log "ciao"`) | 0.3 | [Dettagli](../dogfooding.md#nuove-regole-sintattiche-sperimentali) |
+| Istruzioni-espressione terminate da `;` | 0.3 | [Dettagli](../dogfooding.md#nuove-regole-sintattiche-sperimentali) |
+| Interop: riferimenti a funzioni/valori dell'host | 0.3 | [Dettagli](../dogfooding.md#che-cosa-contiene-il-manifest) |
+| Benchmark GUI sul DOM reale | 0.18 | [Dettagli](../browser-interop.md#mira-018-misure-sul-dom-reale) |
+| Specializzazione sperimentale GUI su AST | 0.19 | [Dettagli](../browser-interop.md#mira-019-specializzazione-sperimentale-di-view-fisse) |
+| Specializzazione GUI con record e stili dinamici | 0.20 | [Dettagli](../browser-interop.md#mira-020-record-e-stili-dinamici) |
+| Binding dei controlli GUI specializzati | 0.21 | [Dettagli](../browser-interop.md#mira-021-binding-specializzato) |
+| Specializzazione di componenti GUI componibili | 0.22 | [Dettagli](../browser-interop.md#mira-022-componenti-componibili) |
+| Rendering ibrido a regioni con stato condiviso | 0.23 | [Dettagli](../browser-interop.md#mira-023-rendering-ibrido) |
+| Riconoscimento automatico delle regioni GUI | 0.24 | [Dettagli](../browser-interop.md#mira-024-selezione-automatica-del-renderer) |
+| Anteprima GUI automatica e ispettore di specializzazione | 0.25 | [Dettagli](../browser-interop.md#mira-025-anteprima-e-ispettore) |
+| Benchmark dei nodi testuali persistenti | 0.26 | [Dettagli](../browser-interop.md#mira-026-text-node-persistenti) |
+| Benchmark del raggruppamento dei commit DOM | 0.27 | [Dettagli](../browser-interop.md#mira-027-raggruppamento-dei-commit) |
+| Benchmark CSS containment e content-visibility | 0.28 | [Dettagli](../browser-interop.md#mira-028-css-containment) |
+| Layout differito delle schede Laboratory | 0.29 | [Dettagli](../studio.md#laboratory-layout-differito-029) |
+| Import statici di file Mira | 0.30 | [Dettagli](../grammar.md#mira-030-import-statici) |
+| Registro lezioni con persistenza locale | 0.34 | [Dettagli](../studio.md#registro-lezioni-persistente-034) |
+| Effetti asincroni e servizio HTTP JSON | 0.35 | [Dettagli](../browser-interop.md#mira-035-effetti-asincroni-pilota) |
+| Registro full-stack Mira JS/PHP con SQLite | 0.36 | [Dettagli](../studio.md#registro-full-stack-036) |
+| Servizi RPC JSON riutilizzabili tra JS e PHP | 0.37 | [Dettagli](../browser-interop.md#mira-037-rpc-json) |
+| Contratti RPC dichiarativi Mira e registrazioni generate | 0.38 | [Dettagli](../browser-interop.md#mira-038-contratti-di-servizio) |
+| Inferenza strutturale sperimentale, opt-in | 0.39 | [Dettagli](../type-checker.md) |
+| Inferenza ricorsiva per componenti e vincoli sulle righe | 0.40 | [Dettagli](../type-checker.md#040-gruppi-ricorsivi-e-vincoli-sulle-righe) |
+| Polimorfismo locale e aggiornamento strutturale dei record | 0.41 | [Dettagli](../type-checker.md#041-polimorfismo-locale-e-aggiornamenti) |
+| Inferenza vincolata ScalarEq per uguaglianza generica | 0.42 | [Dettagli](../type-checker.md#042-vincoli-di-tipo) |
+| Diagnostica dei tipi con ancore sorgente e JSON | 0.43 | [Dettagli](../type-checker.md#043-diagnostica-delle-espressioni) |
+| Firme host strutturali e verifica delle chiamate | 0.44 | [Dettagli](../type-checker.md#044-firme-host) |
+| Schemi strutturati dei tipi e specializzazione | 0.45 | [Dettagli](../type-checker.md#045-esportazione-dei-tipi) |
+| Validazione runtime dei contratti inferiti JS/PHP | 0.46 | [Dettagli](../type-checker.md#046-validazione-runtime-rpc) |
+| Annotazioni esplicite per parametri, valori e risultati | 0.47 | [Dettagli](../type-checker.md#047-annotazioni-esplicite) |
+| Annotazioni uniformi nei blocchi e valori locali | 0.48 | [Dettagli](../type-checker.md#048-annotazioni-locali) |
+| Dichiarazioni nominali :: e compatibilità direzionale | 0.49 | [Dettagli](../type-checker.md#049-tipi-nominali) |
+| Proiezione strutturale aperta ~ Tipo | 0.50 | [Dettagli](../type-checker.md#050-proiezione-strutturale) |
+| Refinement numerici where | 0.51 | [Dettagli](../type-checker.md#051-refinement-numerici) |
+| AND, OR, NOT e operatori come funzioni | 0.51 | [Dettagli](../type-checker.md#051-refinement-numerici) |
+| Dimostrazione statica di intervalli aritmetici | 0.52 | [Dettagli](../type-checker.md#052-prove-aritmetiche) |
+| Integer portabile e prove di integrità | 0.53 | [Dettagli](../type-checker.md#053-integer-portabile) |
+| Narrowing numerico lessicale nei condizionali | 0.54 | [Dettagli](../type-checker.md#054-narrowing-numerico) |
+| Diagnostica di prove numeriche e overflow certo | 0.55 | [Dettagli](../type-checker.md#055-esiti-delle-prove-numeriche) |
+| Compilazione checked con guardie numeriche selettive | 0.56 | [Dettagli](../type-checker.md#056-guardie-numeriche) |
+| Validazione numerica fallibile con handler tipizzati | 0.57 | [Dettagli](../type-checker.md#057-validazione-fallibile) |
+| Tipi somma nominali chiusi e costruttori | 0.58 | [Dettagli](../type-checker.md#058-tipi-somma-nominali) |
+| Match contestuale esaustivo e payload tipizzati | 0.59 | [Dettagli](../type-checker.md#059-match-esaustivo) |
+| Tipi somma parametrici e costruttori polimorfici | 0.60 | [Dettagli](../type-checker.md#060-tipi-somma-parametrici) |
+| Parametri di tipo con nomi discorsivi | 0.60.1 | [Dettagli](../type-checker.md#0601-parametri-di-tipo-discorsivi) |
+| Protezione statica dei nomi nativi dei target | 0.60.2 | [Dettagli](../type-checker.md#0602-protezione-dei-nomi-host) |
+| Funzioni parametriche esplicite con nomi discorsivi | 0.61 | [Dettagli](../type-checker.md#061-funzioni-parametriche-esplicite) |
+| Validazione numerica fallibile con Result | 0.62 | [Dettagli](../type-checker.md#062-validazione-con-result) |
+| Record e liste nominali parametrici | 0.63 | [Dettagli](../type-checker.md#063-record-e-liste-nominali-parametrici) |
+| Tipi somma ricorsivi regolari | 0.64 | [Dettagli](../type-checker.md#064-tipi-somma-ricorsivi) |
+| Percorsi logici discorsivi e scope isolati | 0.65 | [Dettagli](../grammar.md#mira-065-percorsi-logici-e-scope-isolati) |
+| Sezioni piatte interface e implementation | 0.66 | [Dettagli](../grammar.md#mira-066-interfaccia-e-implementazione-piatte) |
+| Import logici selettivi, completi e alias statici | 0.67 | [Dettagli](../grammar.md#mira-067-import-selettivi-e-alias) |
+| Firme pubbliche esplicite e inferite dei moduli | 0.68 | [Dettagli](../grammar.md#mira-068-firme-pubbliche-esplicite-e-inferite) |
+| Tipi opachi monomorfi e controllo delle firme pubbliche | 0.69 | [Dettagli](../grammar.md#mira-069-tipi-opachi-monomorfi-e-controllo-delle-firme-pubbliche) |
+| Tipi opachi parametrici e riferimenti pubblici annidati | 0.69.1 | [Dettagli](../grammar.md#mira-0691-tipi-opachi-parametrici) |
+| Riesportazione statica con alias e identità originale | 0.70 | [Dettagli](../grammar.md#mira-070-riesportazione-statica) |
+| Tree shaking conservativo checked e misure in Studio | 0.70.1 | [Dettagli](../grammar.md#mira-0701-tree-shaking-conservativo) |
+| Module Explorer: dipendenze, contratti e identità | 0.71 | [Dettagli](../grammar.md#mira-071-module-explorer) |
+| Verifica sperimentale di contratti indipendenti | 0.72 | [Dettagli](../grammar.md#mira-072-verifica-sperimentale-dei-contratti-indipendenti) |
+| Selezione statica di provider tramite contratto | 0.73 | [Dettagli](../grammar.md#mira-073-selezione-statica-del-provider) |
+| Contratti come moduli e implementazione ereditata | 0.74 | [Dettagli](../grammar.md#mira-074-contratti-come-moduli-senza-implementazione) |
+| Verifica statica dei contratti senza provider | 0.75 | [Dettagli](../grammar.md#mira-075-verifica-di-contratti-senza-provider) |
+| Identità nominali persistenti dei contratti | 0.76 | [Dettagli](../grammar.md#mira-076-identita-nominali-persistenti-dei-contratti) |
+| Interfacce elaborate e impronte semantiche | 0.77 | [Dettagli](../grammar.md#mira-077-impronte-semantiche-delle-interfacce) |
+| Confronto delle interfacce e impatto sulle dipendenze | 0.78 | [Dettagli](../grammar.md#mira-078-confronto-delle-interfacce-e-impatto-potenziale) |
+| Impronte dei sorgenti letti e confronto del collegamento | 0.79 | [Dettagli](../grammar.md#mira-079-impronte-dei-sorgenti-e-collegamenti) |
+| Profilazione delle fasi di compilazione checked | 0.80 | [Dettagli](../performance.md#mira-080-profilazione-della-pipeline-checked) |
+| Capability host tipizzate con scope di modulo | 0.81 | [Dettagli](../grammar.md#mira-081-capability-host-con-scope-di-modulo) |
+| Host Module Lab: contratti e provider nativi | 0.82 | [Dettagli](../studio.md#mira-082-host-module-lab) |
+| Servizio Text portabile con adapter nativi | 0.83 | [Dettagli](../studio.md#mira-083-servizio-text) |
+| Decoder JSON da contratti Mira tipizzati | 0.84 | [Dettagli](../studio.md#mira-084-json-tipizzato) |
+| Decoder JSON fallibile con Result e pattern matching | 0.85 | [Dettagli](../studio.md#mira-085-json-fallibile) |
+| Date civili opache con provider nativi | 0.86 | [Dettagli](../studio.md#mira-086-date-civili) |
+| Persistenza testuale con provider Browser e Files | 0.87 | [Dettagli](../studio.md#mira-087-persistenza-chiave-valore) |
+| Effetti HTTP GET testuali con adapter nativi | 0.88 | [Dettagli](../studio.md#mira-088-http-testuale) |
+| App checked di importazione e persistenza di una lezione | 0.89 | [Dettagli](../studio.md#mira-089-importa-una-lezione) |
+| Consolidamento HTTP e importazione lezione con verifica browser | 0.89.1 | [Dettagli](../studio.md#mira-0891-consolidamento-dei-servizi) |
+| Uguaglianza scalare portabile con specializzazione checked | 0.89.2 | [Dettagli](../type-checker.md#mira-0892-uguaglianza-scalare-portabile) |
+| Resto frazionario portabile e matrice aritmetica differenziale | 0.89.3 | [Dettagli](../type-checker.md#mira-0893-resto-numerico-e-matrice-differenziale) |
+| Option e Result nominali condivisi e import di tipi nei contratti | 0.89.4 | [Dettagli](../grammar.md#mira-0894-import-selettivi-di-tipi-nei-contratti-indipendenti) |
+| Storage fallibile con Option, Result ed errori nominali | 0.89.5 | [Dettagli](../studio.md#mira-0895-persistenza-fallibile) |
+| Date fallibili con identità opaca ed errori nominali | 0.89.6 | [Dettagli](../studio.md#mira-0896-costruzione-e-aritmetica-date-fallibili) |
+| Decoder JSON condivisi e radici logiche CLI esplicite | 0.89.7 | [Dettagli](../studio.md#mira-0897-decoder-json-consolidati) |
+| Configurazione multifile e build di progetto condivisa | 0.90 | [Dettagli](../studio.md#mira-090-progetto-multifile-dichiarativo) |
+| Nucleo indipendente di validazione e codec JSON tipizzati | 0.91 | [Dettagli](../studio.md#mira-091-nucleo-dati-tipizzati-indipendente) |
+| Dati dichiarativi a compile time | 0.96 | [Dettagli](../declarative-contracts.md) |
+| Varianti scalari nominali | 0.97 | [Dettagli](../type-representation.md#scalar-variants-097) |
+| Varianti scalari nei contratti modulari | 0.97.1 | [Dettagli](../type-representation.md#modular-scalar-variants-0971) |
+| Varianti con payload nativi disgiunti | 0.98 | [Dettagli](../type-representation.md#native-variants-098) |
+| Record chiusi con campi opzionali | 0.99 | [Dettagli](../type-representation.md#optional-record-fields-099) |
+| Accesso sicuro ai campi opzionali con Option | 0.100 | [Dettagli](../type-representation.md#safe-optional-access-0100) |
+| Inferenza statica della presenza dei campi | 0.101 | [Dettagli](../type-representation.md#static-presence-inference-0101) |
+| Refinement testuali a insieme finito | 0.102 | [Dettagli](../type-representation.md#text-refinements-0102) |
+| Stili GUI dichiarati mediante tipi Mira | 0.103 | [Dettagli](../type-representation.md#typed-gui-styles-0103) |
+| Grammatiche componibili e automi deterministici | 0.104 | [Dettagli](../type-representation.md#composable-grammars-0104) |
+| Refinement testuali mediante grammatiche Mira | 0.105 | [Dettagli](../type-representation.md#grammar-refinements-0105) |
+| Tutti gli stili GUI dichiarati in Mira, colori grammaticali | 0.106 | [Dettagli](../type-representation.md#grammar-powered-gui-colors-0106) |
+| Refinement della cardinalità delle liste | 0.107 | [Dettagli](../type-representation.md#list-cardinality-0107) |
+| Unificazione dei domini degli stili GUI | 0.108 | [Dettagli](../type-representation.md#unified-style-domains-0108) |
+| Extern nativi generici e tipizzati | 0.109 | [Dettagli](../externs.md#mira-0109-extern-generici) |
+| Manuali SDK offline e quickstart checked | 0.109.1 | [Dettagli](../reference/README.md#manuali-offline-nellsdk) |
 

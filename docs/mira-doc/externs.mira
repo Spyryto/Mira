@@ -9,9 +9,9 @@ document ([Doc Block]) = [
     Paragraph: "Expression emette un return; body emette le istruzioni native. La prima versione usa testo raw delimitato da tre doppi apici (o testo JSON escapato), non il parsing di JS o PHP. Le due implementazioni condividono la stessa firma. Il target mancante è un errore per una definizione emessa."
   ]},
   Section: {id: "generic-externs", heading: "Mira 0.109 — extern generici", blocks: [
-    Paragraph: "La candidata 0.109 riusa le firme parametriche ordinarie. Nessuna nuova sintassi: il type checker verifica le istanziazioni e le firme dei provider; un corpo per target, senza dispatch dinamico.",
+    Paragraph: "Mira 0.109 riusa le firme parametriche ordinarie. Nessuna nuova sintassi: il type checker verifica le istanziazioni e le firme dei provider; un corpo per target, senza dispatch dinamico.",
     Code: "native identity (T): x (T) -> T = extern {\n  JS expression: \"x\",\n  PHP expression: \"$x\"\n};\nnative concat (T): left ([T]), with: right ([T]) -> [T] = extern {\n  JS expression: \"left.concat(right)\",\n  PHP expression: \"array_merge($left,$right)\"\n};\nnumbers = native concat: [1,2], with: [3];\ntexts = native concat: [\"a\"], with: [\"b\"];",
-    Paragraph: "Le annotazioni devono essere complete. Il codice nativo resta un confine fidato: checked e allowExterns sono obbligatori; non sono garantite purezza, equivalenza JS/PHP o correttezza semantica dei corpi. Test differenziali e negativi su entrambi i target; CI della release da verificare."
+    Paragraph: "Le annotazioni devono essere complete. Il codice nativo resta un confine fidato: checked e allowExterns sono obbligatori; non sono garantite purezza, equivalenza JS/PHP o correttezza semantica dei corpi. Test differenziali e negativi su entrambi i target. PR #388 integrata; SDK 0.109 pubblicato il 17 dicembre 2026 dopo CI Linux e Windows verde (run 50177990681). Il bootstrap resta sperimentale: per gli extern usare direttamente il compilatore checked con un manifest fidato."
   ]},
   Section: {id: "emission", heading: "Emissione e costi", blocks: [
     FlowBlock: {caption: "Il percorso statico", steps: [

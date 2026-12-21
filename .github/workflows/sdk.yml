@@ -5,8 +5,10 @@ on:
       - 'sdk/**'
       - 'scripts/build-sdk.mjs'
       - 'scripts/test-sdk*.mjs'
+      - 'scripts/sdk-release-gate.mjs'
       - '.github/workflows/sdk.yml'
   push:
+    branches: [sdk-release]
     tags: ['sdk-v*']
   workflow_dispatch:
 permissions:
@@ -16,7 +18,31 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  preflight:
+    # Only an intentional advance of the distribution branch needs this gate.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/sdk-release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Require an exact main revision with green push CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
+          gh api --paginate --slurp "repos/$GH_REPO/actions/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" | node scripts/sdk-release-gate.mjs "$GITHUB_SHA"
   verify:
+    needs: preflight
+    if: ${{ !cancelled() && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped') }}
     strategy:
       matrix:
         os: [ubuntu-24.04, windows-2022]
@@ -28,6 +54,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test release gate policy
+        run: node --test scripts/test-sdk-release.mjs
       - name: Determine affected checks
         id: scope
         run: node scripts/ci-scope.mjs
@@ -70,8 +98,11 @@ jobs:
           path: dist/sdk/
           if-no-files-found: error
   release:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/sdk-release')
     needs: verify
+    concurrency:
+      group: mira-sdk-publication
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -89,5 +120,10 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release already exists; immutable version retained."
             exit 0
+          fi
+          # A pre-existing tag must identify this exact revision, never another build.
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG")
+          if jq -e --arg ref "refs/tags/$TAG" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
           fi
           gh release create "$TAG" sdk/* --target "$GITHUB_SHA" --title "Mira SDK $TAG" --notes "Verified Node/PHP console and browser GUI bootstrap SDK."
