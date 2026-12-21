@@ -2111,3 +2111,167 @@ un lavoro interamente statico.
 **Stato:** CI N3h verde, correzione concreta verificata e regressioni
 N3g ripristinate. Review non chiusa sul caso con foglie irrisolte e
 sul costo della nuova ricerca; nessun merge.
+
+
+## N3i — evidenza locale per foglie flessibili e profilo del join
+
+Commit verificato de506c39fba6c1f7aa051c2355e30eeb78ead60a.
+Risolto il limite riprodotto nella sezione N3h per forme chiuse
+con foglie flessibili. Con il selettore già esistente:
+
+```mira
+pick (T): a (T), or: b (T) -> T = a;
+
+left = pick: {x: 1, data: []}, or: {x: 2.5, data: [1]};
+right = pick: {x: 2.5, data: [1]}, or: {x: 1, data: []};
+```
+
+Entrambi i risultati hanno tipo {data: [Integer], x: Number}.
+Non si convertono i dati: la lista vuota rimane vuota. Due liste
+vuote senza altre evidenze mantengono un elemento generico.
+Sono verificati anche liste annidate, variabili condivise fra
+campi, alias fra parametri e ancoraggi coerenti nei due ordini.
+
+### Evidenza prima dell'impegno
+
+- joinShape rimane la visita condivisa: numeri primitivi, liste
+  immutabili e record anonimi chiusi con gli stessi campi.
+- La strategia covariantJoinCandidate raccoglie in una mappa
+  locale, creata solo se necessaria, alias e ancoraggi delle
+  variabili flessibili. Gli alias fra variabili usano un rappresentante
+  deterministico (ID minore); gli ancoraggi devono essere concreti e
+  identici secondo sameConcrete. La mappa non è la sostituzione del
+  solver e non modifica binding, row restrictions o fatti di prova.
+- Soltanto in presenza di un ampliamento numerico effettivo e di
+  evidenze coerenti viene materializzato il candidato delle forme
+  chiuse; la normale applicazione del vincolo alla variabile radice
+  e la verifica di tutti gli argomenti rimangono obbligatorie.
+- Non sono flessibili la radice stessa, i rigidi e le variabili
+  con restrizioni di riga, scalarEq o guiState. Non si apre una
+  rappresentazione nominale, non si modifica un argomento
+  invariante, non si sintetizzano un refinement o una firma
+  contravariante. Ancoraggi incompatibili fanno rinunciare al
+  candidato. Le altre forme e i gruppi di varianza mista restano
+  affidati al solver ordinario.
+
+Questo non è un risolutore generale dei vincoli strutturali:
+ad esempio due ancoraggi distinti della medesima variabile,
+anche se Integer e Number sono compatibili direzionalmente,
+non costituiscono una prova di uguaglianza. Non sono garantiti
+join di record aperti o foglie parzialmente risolte all'interno di
+argomenti nominali invarianti. La rinuncia è conservativa;
+non promettere completezza o simmetria globale dell'inferenza.
+La policy di joinResults ordinario, incluso l'ordine delle
+risoluzioni condivise preservato da N3h, non cambia.
+
+### Ottimizzazione guidata dal profilo
+
+La prima misura CPU di N3h ha mostrato attività significativa
+nella costruzione delle mappe di riga. N3i usa le mappe di record
+direttamente chiusi in sola lettura dove il chiamante non le edita;
+la variante di row che serve ai chiamanti mutanti continua a
+copiare. joinShape evita due classificazioni/allocazioni
+intermedie, scegliendo la forma dal primo elemento e verificando
+poi tutte le alternative; numericCommon segnala l'ampliamento
+nel passaggio già necessario.
+
+Profilazione Node --cpu-prof, stesso sorgente di 44 righe e
+40 chiamate, 100 invocazioni di warm-up e 500 di check misurate.
+Replica N3h e N3i in processi distinti sullo stesso ambiente;
+hitCount aggregato per nome di funzione (campioni, non tempi esclusivi
+perfetti né conteggi di allocazioni):
+
+| Funzione | N3h | N3i |
+| --- | ---: | ---: |
+| row | 334 | 171 |
+| haxe_ds_StringMap | 162 | 118 |
+| unifyRecords | 171 | 162 |
+| joinShape | 80 | 67 |
+| Campioni totali | 3195 | 3074 |
+
+La riduzione della quota di campioni di row (10,5% -> 5,6%)
+è coerente con la rimozione delle copie; non è una dimostrazione
+della causalità di ogni cambiamento temporale. Non è stato misurato
+l'heap. Lo script riproducibile è scripts/profile-checked-shared.cjs.
+
+```sh
+node --cpu-prof scripts/profile-checked-shared.cjs baseline/compiler.js
+node --cpu-prof scripts/profile-checked-shared.cjs candidate/compiler.js
+```
+
+### Benchmark A/B N3h -> N3i
+
+Medesimo ambiente Node v24.24.0, due contesti VM e ordine alternato
+AB/BA. Warm-up e 12 batch per ogni build/modalità (1200 invocazioni
+small, 360 altre). Mediane delle medie dei batch, millisecondi.
+Bundle effettivi Studio CI: N3h artifact 17252478622 e N3i artifact
+17263254444; 617048 -> 621260 byte (+0,68%). SHA-256:
+
+```text
+a26143b23246edae10b7948d48509dc591609ec3b750916d90b31d9d0e49a089
+7d99d4cd2774c14a81e9c63238726d65257465743209e767b221820b722dd7c3
+```
+
+Lo script scripts/benchmark-checked-ab.mjs aggiunge il carico
+wide-first con 40 record contenenti liste vuote anonime: così
+il sorgente è accettato anche da N3h. L'ordine precedentemente
+rifiutato si verifica nei test, non nel confronto temporale.
+
+| Carico | Modalità | N3h ms | N3i ms | Delta |
+| --- | --- | ---: | ---: | ---: |
+| 7 righe | check | 1,550 | 1,506 | -2,8% |
+| 7 righe | js | 1,660 | 1,626 | -2,1% |
+| 7 righe | php | 1,633 | 1,664 | +1,9% |
+| 103 righe | check | 7,054 | 6,947 | -1,5% |
+| 103 righe | js | 8,286 | 8,452 | +2,0% |
+| 103 righe | php | 8,319 | 8,211 | -1,3% |
+| 57 righe | check | 4,662 | 4,620 | -0,9% |
+| 57 righe | js | 5,427 | 5,479 | +1,0% |
+| 57 righe | php | 5,591 | 5,963 | +6,6% |
+| 44 righe / 40 chiamate | check | 5,735 | 5,200 | -9,3% |
+| 44 righe / 40 chiamate | js | 6,027 | 5,807 | -3,7% |
+| 44 righe / 40 chiamate | php | 5,628 | 5,417 | -3,7% |
+| 43 righe / 40 chiamate, foglie libere | check | 3,960 | 4,190 | +5,8% |
+| 43 righe / 40 chiamate, foglie libere | js | 4,404 | 4,332 | -1,6% |
+| 43 righe / 40 chiamate, foglie libere | php | 4,522 | 4,349 | -3,8% |
+
+Il carico shared recupera una parte del costo della precedente
+estensione (check -9,3%, JS -3,7%, PHP -3,7% rispetto a N3h);
+il carico flexible ha check +5,8%, ma emissione checked JS/PHP
+-1,6% e -3,8%. Gli altri casi variano tra -2,8% e +6,6%.
+Sessione singola: non confrontare direttamente i millisecondi con
+i runner delle fasi precedenti, non attribuire le variazioni minori
+al solo join e non proclamare recuperato tutto l'overhead N3f.
+Non si introduce una soglia di CI.
+
+Tutti e 15 gli output (check, JS, PHP per cinque carichi) sono
+identici byte per byte. Dimensioni JS 234/4124/2938/2063/2597
+e PHP 206/4835/4764/2444/3082 byte. Nessun costo runtime aggiunto
+nei programmi misurati; tempi di esecuzione dei programmi
+e allocazioni non misurati. Il benchmark misura il compilatore
+Studio JS che controlla ed emette per entrambi i target, non
+l'esecuzione di PHP: la parità di esecuzione è verificata dai test CI.
+
+### Verifiche e decisione
+
+- [Compilatore, 392/392 test](https://github.com/Spyryto/Mira/actions/runs/50381598230).
+- [Full-stack, 15/15 test JS/PHP/SQLite](https://github.com/Spyryto/Mira/actions/runs/50381598220).
+- [Studio, browser, documentazione e Windows](https://github.com/Spyryto/Mira/actions/runs/50381598241).
+- [Profiling CI](https://github.com/Spyryto/Mira/actions/runs/50381598248).
+
+Quattro workflow verdi per il commit di codice N3i. La nuova regressione
+controlla esecuzione JS/PHP checked con e senza tree shaking
+(output [1,2.5,0,1,0,4]), alias e ancoraggi in entrambi gli ordini,
+rigidi, ancoraggi incompatibili e campi diversi. I precedenti test
+di nominalità, refinement e contravarianza rimangono presenti.
+[Anteprima scaricabile](https://github.com/Spyryto/Mira/actions/runs/50381598241/artifacts/17263949287);
+deployment Pages non verificato (job deploy saltato).
+Scope: TypeChecker.hx 2029 -> 2092 righe fisiche, nessun cambiamento
+in sorgenti Mira applicativi, emitter o runtime JS/PHP. Harness Node
+per misurare i bundle reali; nessun algoritmo Mira portato in JavaScript.
+
+**Stato:** candidato N3i verificato; PR 391 ancora in draft.
+Il limite riprodotto N3h è risolto, il costo del join concreto ridotto.
+Non estendere automaticamente questa ricerca a un solver completo:
+chiudere la review del perimetro attuale, con i limiti sopra documentati,
+prima di decidere eventuali ulteriori incrementi. Nessun merge.

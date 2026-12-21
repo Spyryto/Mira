@@ -55,6 +55,16 @@ const shared = [
   'result = value_39 ~ x;'
 ].join('\n');
 
+// Wide-first keeps the partially inferred workload comparable to N3h.
+// The reverse order is tested for correctness in the compiler suite.
+const flexible = [
+  'pick (T): a (T), or: b (T) -> T = a;',
+  'wide = {x: 2.5, data: [1]};',
+  ...Array.from({length: 40}, (_, i) =>
+    'value_' + i + ' = pick: wide, or: {x: 1, data: []};'),
+  'result = value_39 ~ x;'
+].join('\n');
+
 const rounded = x => +x.toFixed(5);
 // Nearest-rank percentile of BATCH means, not individual latency samples.
 const percentile = (values, p) => [...values].sort((a, b) => a - b)[Math.ceil(p * values.length) - 1];
@@ -64,7 +74,7 @@ const report = {
   cases: []
 };
 
-for (const [name, source, batch] of [['small', small, 100], ['medium', medium, 30], ['structural', structural, 30], ['shared', shared, 30]]) {
+for (const [name, source, batch] of [['small', small, 100], ['medium', medium, 30], ['structural', structural, 30], ['shared', shared, 30], ['flexible', flexible, 30]]) {
   for (const mode of ['check', 'js', 'php']) {
     const invoke = compiler => mode === 'check'
       ? compiler.check(source)
