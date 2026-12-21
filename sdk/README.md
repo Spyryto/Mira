@@ -54,7 +54,7 @@ serve listens on loopback only. Use trusted sources; this is not a sandbox.
 
 Current scope: log and basic GUI, not general-purpose project manifests,
 filesystem/HTTP capability packaging, checked GUI compilation or Cozy offline.
-The PHP compiler host and both local GUI servers are verified by CI. The release workflow publishes a version after Windows and Linux checks and does not overwrite an existing release.
+The PHP compiler host and both local GUI servers are verified by CI. The release workflow builds and tests on Windows and Linux, then tests the exact Linux publication archive on Windows (both bootstraps, compiler hosts, target runtimes and browser servers) without rebuilding it. Publication requires all these checks and does not overwrite an existing release.
 
 
 ## Command reference

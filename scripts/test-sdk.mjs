@@ -31,13 +31,6 @@ const reject=(bin,args,env)=>{
 };
 const call=(bin,args,env=process.env)=>{const r=spawnSync(bin,args,{encoding:'utf8',env});assert.equal(r.status,0,r.stderr+'\n'+r.stdout);return r.stdout;};
 try{
-  // Differential compiler output, independent of the bootstrap.
-  for(const file of ['examples/arithmetic.mira','sdk/quickstart/hello.mira']){
-    for(const target of ['js','php']){
-      const args=[file,target,...(file.includes('hello')?['--host','sdk/console-host.json']:[])];
-      assert.equal(call('php',['dist/compiler-php/index.php',...args]).replace(/\r\n/g,'\n'),call(process.execPath,['dist/mira.cjs',...args]).replace(/\r\n/g,'\n'));
-    }
-  }
   for(const [bin,script] of [[process.execPath,'dist/sdk/mira.js'],['php','dist/sdk/mira.php']]){
     const home=path.join(tmp,path.basename(script));const env={...process.env,MIRA_HOME:home,MIRA_VERSION:version};
     const defaultEnv={...env}; delete defaultEnv.MIRA_VERSION;
@@ -59,6 +52,14 @@ try{
     assert.equal(fs.readFileSync(oldMarker,'utf8'),'retain previous cache');
     const installed=path.join(home,'versions',version);
     const quick=path.join(installed,'quickstart');
+    // Compare the actual installed compilers, not the checkout's dist/ build.
+    // This also permits testing the exact Linux publication artifact on Windows.
+    for(const [file,manifest] of [[path.resolve('examples/arithmetic.mira'),null],[path.join(quick,'hello.mira'),path.join(installed,'console-host.json')]]){
+      for(const target of ['js','php']){
+        const args=[file,target,...(manifest?['--host',manifest]:[])];
+        assert.equal(call('php',[path.join(installed,'compiler/php/index.php'),...args],env).replace(/\r\n/g,'\n'),call(process.execPath,[path.join(installed,'compiler/mira.cjs'),...args],env).replace(/\r\n/g,'\n'));
+      }
+    }
     for(const [name,content] of Object.entries(archive.files).filter(([name])=>name.endsWith('.md')||name.startsWith('quickstart/'))){
       assert.equal(fs.readFileSync(path.join(installed,name),'utf8'),content,'Installed file differs: '+name);
     }
