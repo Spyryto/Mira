@@ -1457,10 +1457,10 @@ fraction = 2.5 == count;
 | fraction | false |
 | count == "2" | Errore di tipo |
 | false != count | Errore di tipo |
-| [count, 2] | Errore di unificazione della lista |
+| [count, 2] | Errore nella PR #258 storica; [Number] nel candidato N2 |
 | Meters == Seconds (valori di identità nominali distinte) | Errore di tipo |
 
-La lista è volutamente omogenea; il confronto non modifica la sua inferenza.
+Nella PR #258 storica la lista era volutamente omogenea; il confronto non modificava la sua inferenza. Il candidato N2 introduce una relazione distinta di tipo comune, descritta sotto.
 Non si usa la rappresentazione sottostante per cancellare identità nominali.
 Anche il confronto tra un nominale numerico e un primitivo resta soggetto
 alla precedente regola di unificazione.
@@ -1674,3 +1674,23 @@ Run 47571004830, CI 5/5 verde: le composizioni riducono JS 5968 → 5500 byte, P
 ### Builtin Text PHP con ordine di valutazione conservato
 
 Run 47571607117 CI 5/5 verde: strlen diretto PHP 10410 → 10093 ns, 5783 → 5414 byte; JS 5500 byte identici, tempi variabili. Nuovo incremento: quattro forme esatte di expression PHP (tre str_* a due parametri invertiti, preg_split Unicode a un parametro con costanti). Le prime emettono argomenti nominati needle e haystack, nell'ordine originario dei parametri Mira. Non si riordina la valutazione e il primo errore impedisce la valutazione del secondo argomento. Il pattern split usa flag costante; le funzioni native sono qualificate assolutamente. La prova di emissione e la potatura già esistenti vengono riutilizzate. Test positivi e negativi, section, traccia degli effetti e benchmark controllato con baseline 461b160. Nessuna nuova sintassi, JS non cambia. Nuova CI da verificare.
+
+## N2 — tipo comune numerico (candidato)
+
+`joinResults` distingue il tipo comune dall'identità. Liste, rami if e
+match con tipi primitivi concreti Integer e Number ammettono la miscela
+in entrambi gli ordini e restituiscono Number come tipo comune. Se tutte
+le alternative sono Integer, il risultato resta Integer. Nessun cast o
+helper runtime nuovo. Le altre combinazioni mantengono l'unificazione;
+non si cancellano nominalità o refinement e non si cambia la politica
+per i generici. La raccolta dei tipi precede l'unificazione delle
+alternative: la suite completa deve verificare eventuali regressioni
+dell'inferenza e dell'ordine diagnostico. Append, validate e join
+ricorsivo di contenitori restano fuori da N2.
+
+La politica N3 approvata, non implementata in N2, distingue letterali
+interi e decimali: 2 inferirà Integer se portabile, 2.0 Number. Due
+operandi Integer producono Integer solo con prova di integralità e
+portabilità del risultato; quindi 6 / 2 inferirà Integer, 6 / 2.0 e
+5 / 2 Number. Nessuna nuova sintassi. Test candidati in types.test.mjs,
+parità JS/PHP checked e tree shaking; CI e benchmark da verificare.
