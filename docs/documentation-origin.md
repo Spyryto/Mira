@@ -7,11 +7,11 @@
 
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
-| Generata automaticamente dal tooling | 36.293 | 24,1% | 4 |
-| Redatta con assistenza IA (dichiarata) | 104.780 | 69,6% | 28 |
+| Generata automaticamente dal tooling | 36.359 | 24,1% | 4 |
+| Redatta con assistenza IA (dichiarata) | 104.780 | 69,5% | 28 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9528 | 6,3% | 3 |
-| **Totale** | **150.601** | **100%** | **34** |
+| **Totale** | **150.667** | **100%** | **34** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -41,7 +41,7 @@ arrotondamenti).
 | [`docs/open-questions.md`](../docs/open-questions.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 6376 | — |
 | [`docs/performance.md`](../docs/performance.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1878 | — |
 | [`docs/projection-editor.md`](../docs/projection-editor.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2651 | — |
-| [`docs/reference/api.md`](../docs/reference/api.md) | Intero documento | Generata automaticamente dal tooling | 16.460 | `scripts/generate-reference.mjs` |
+| [`docs/reference/api.md`](../docs/reference/api.md) | Intero documento | Generata automaticamente dal tooling | 16.526 | `scripts/generate-reference.mjs` |
 | [`docs/reference/examples.md`](../docs/reference/examples.md) | Intero documento | Generata automaticamente dal tooling | 12.354 | `scripts/generate-reference.mjs` |
 | [`docs/reference/language.md`](../docs/reference/language.md) | Intero documento | Generata automaticamente dal tooling | 5690 | `scripts/generate-reference.mjs` |
 | [`docs/reference/README.md`](../docs/reference/README.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 254 | — |
@@ -97,5 +97,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **1.106.405 byte UTF-8**,
+Dimensione totale classificata: **1.106.945 byte UTF-8**,
 in **34 documenti** e **35 sezioni attribuite**.

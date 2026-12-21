@@ -3504,7 +3504,7 @@ public static function any():NumericRange return new NumericRange(Math.NEGATIVE_
 public static function arithmetic(op:String,a:NumericRange,b:NumericRange):Null<NumericRange>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L111)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L135)
 
 <a id="api-mira-types-numericrange-arithmeticbounds"></a>
 ### `mira.types.NumericRange.arithmeticBounds`
@@ -3515,7 +3515,7 @@ public static function arithmetic(op:String,a:NumericRange,b:NumericRange):Null<
 public static function arithmeticBounds(op:String,a:NumericRange,b:NumericRange):Null<NumericRange>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L87)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L104)
 
 <a id="api-mira-types-numericrange-comparison"></a>
 ### `mira.types.NumericRange.comparison`
@@ -3548,7 +3548,7 @@ public function empty():Bool return low > high || (low == high && !(lowClosed &&
 public function equal(other:NumericRange):Bool return implies(other) && other.implies(this); public static function ofType(type:Type):Null<NumericRange>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L116)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L140)
 
 <a id="api-mira-types-numericrange-high"></a>
 ### `mira.types.NumericRange.high`
@@ -3583,6 +3583,17 @@ public static function integerType(type:Type):Bool return switch (type)
 
 [Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L29)
 
+<a id="api-mira-types-numericrange-integralliteral"></a>
+### `mira.types.NumericRange.integralLiteral`
+
+**method** · Membro pubblico di mira.types.NumericRange.
+
+```haxe
+public static function integralLiteral(text:String):Bool return ~/^(0|[1-9][0-9]*)(\.0+)?$/.match(text); // Inputs must already be proved integral. public static function integralArithmetic(op:String,a:Null<NumericRange>,b:Null<NumericRange>,result:NumericRange):Bool
+```
+
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L83)
+
 <a id="api-mira-types-numericrange-intersect"></a>
 ### `mira.types.NumericRange.intersect`
 
@@ -3603,7 +3614,7 @@ public function intersect(other:NumericRange):NumericRange
 public static function literal(text:String):Null<NumericRange>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L82)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L99)
 
 <a id="api-mira-types-numericrange-low"></a>
 ### `mira.types.NumericRange.low`
@@ -3658,7 +3669,7 @@ public function portable():Bool return Math.isFinite(low) && Math.isFinite(high)
 public function predicate():String
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L130)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L154)
 
 <a id="api-mira-types-numericrange-schema"></a>
 ### `mira.types.NumericRange.schema`
@@ -3669,7 +3680,7 @@ public function predicate():String
 public function schema():Dynamic return
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L137)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/NumericRange.hx#L161)
 
 <a id="api-mira-types-scalarcomparison"></a>
 ### `mira.types.ScalarComparison`
@@ -4120,7 +4131,7 @@ Variable(id:Int)
 class TypeChecker
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L20)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L32)
 
 <a id="api-mira-types-typechecker-check"></a>
 ### `mira.types.TypeChecker.check`
@@ -4131,7 +4142,7 @@ class TypeChecker
 public function check(program:Array<Definition>):Array<Dynamic>
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L104)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L117)
 
 <a id="api-mira-types-typechecker-inspectsourcetypes"></a>
 ### `mira.types.TypeChecker.inspectSourceTypes`
@@ -4142,7 +4153,7 @@ public function check(program:Array<Definition>):Array<Dynamic>
 public function inspectSourceTypes(program:Array<Definition>):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L138)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L151)
 
 <a id="api-mira-types-typechecker-new"></a>
 ### `mira.types.TypeChecker.new`
@@ -4153,7 +4164,7 @@ public function inspectSourceTypes(program:Array<Definition>):Dynamic
 public function new(origins:ExpressionOrigins,host:HostEnvironment,?guards:haxe.ds.ObjectMap<Dynamic,NumericGuard>,?visibility:TypeVisibility,?comparisons:haxe.ds.ObjectMap<Dynamic,ScalarComparison>,?scalarMatches:haxe.ds.ObjectMap<Dynamic,Array<NativeCase>>,?provenPresence:haxe.ds.ObjectMap<Dynamic,Bool>)
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L69)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L82)
 
 <a id="api-mira-types-typechecker-publicschema"></a>
 ### `mira.types.TypeChecker.publicSchema`
@@ -4164,7 +4175,7 @@ public function new(origins:ExpressionOrigins,host:HostEnvironment,?guards:haxe.
 public function publicSchema(type:Type):Dynamic return describe(visibility.view(type,null,prune)); // Preserve declared slot order, including unused or reordered parameters. public function publicAliasSchema(alias:mira.syntax.AliasTemplate):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L1571)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L2012)
 
 <a id="api-mira-types-typechecker-scopeat"></a>
 ### `mira.types.TypeChecker.scopeAt`
@@ -4175,7 +4186,7 @@ public function publicSchema(type:Type):Dynamic return describe(visibility.view(
 public function scopeAt(program:Array<Definition>,line:Int,column:Int):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L169)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L182)
 
 <a id="api-mira-types-typechecker-specialize"></a>
 ### `mira.types.TypeChecker.specialize`
@@ -4186,7 +4197,7 @@ public function scopeAt(program:Array<Definition>,line:Int,column:Int):Dynamic
 public function specialize(program:Array<Definition>,name:String,args:Array<Type>):Dynamic
 ```
 
-[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L185)
+[Sorgente Haxe](https://github.com/Spyryto/Mira/blob/main/src/mira/types/TypeChecker.hx#L198)
 
 <a id="api-mira-types-typetemplates"></a>
 ### `mira.types.TypeTemplates`
