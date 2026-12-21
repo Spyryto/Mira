@@ -94,7 +94,7 @@ try{
         const failure=reject(compiler,[compilerPath,invalid,'--check-json','--host',host],env);
         const diagnostic=JSON.parse(failure.stdout);
         assert.equal(diagnostic.ok,false);assert.ok(diagnostic.diagnostics.length>0);
-        reject(compiler,[compilerPath,invalid,'js','--checked','--host',host],env);
+        for(const target of ['js','php'])reject(compiler,[compilerPath,invalid,target,'--checked','--host',host],env);
       }
       const failure=reject(compiler,[compilerPath,bad,'--check-json','--host',host],env);
       assert.equal(JSON.parse(failure.stdout).ok,false);

@@ -64,7 +64,10 @@ host per aggirare un errore: i binding nativi restano dichiarazioni fidate.
 Il [manuale SDK](../sdk/README.md) include istruzioni, il quickstart
 numeric.mira e come conservare la versione 0.109 installata.
 
-## Inferenza (esempi storici della 0.39)
+## Inferenza
+
+Gli esempi e i tipi attesi di questa sezione sono storici (0.39); per la
+versione corrente si veda la migrazione 0.110 sopra.
 
 ```mira
 identity: x = x;

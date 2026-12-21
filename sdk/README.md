@@ -186,9 +186,12 @@ compilation must reject the change. These commands do not require a repository
 checkout or an internet connection once the archive is installed.
 
 To keep the previous SDK available, leave its version directory intact and
-select the older version using MIRA_VERSION=0.109 (PowerShell:
-`$env:MIRA_VERSION = '0.109'`; cmd.exe: `set MIRA_VERSION=0.109`).
-Use `info` to confirm the version and cache. No automatic migration or
+select the older version before running the bootstrap. For example, on POSIX
+shells: `MIRA_VERSION=0.109 node mira.js info`; on PowerShell:
+`$env:MIRA_VERSION = '0.109'; node mira.js info`; on cmd.exe:
+`set MIRA_VERSION=0.109` and then `node mira.js info`. Repeat with `php mira.php`
+for the PHP bootstrap. Clear MIRA_VERSION (or explicitly select 0.110) to
+return to the candidate. Use `info` to confirm the version and cache. No automatic migration or
 modification of your source files is performed. See the
 [type-checker migration guide](../docs/type-checker.md#mira-0110-numeric-migration).
 
