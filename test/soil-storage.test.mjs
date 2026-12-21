@@ -69,6 +69,9 @@ test('Mira Docs Soil is indexed and available offline',()=>{
   assert.ok(index.sezioni.some(s=>s.id==='soil'&&s.url==='soil/'));
   const page=read('dist/studio/docs/soil/index.html');
   assert.match(page,/Mira Soil/);assert.match(page,/Storage Safe/);assert.match(page,/43/);
+  assert.match(page,/mira-doc-numeric-review-n3/);
+  assert.match(page,/40 join flessibili/);
+  assert.match(page,/Non promettere simmetria globale/);
   assert.doesNotMatch(page,/compiler\.js/);
   const data=JSON.parse(read('dist/studio/docs/soil/data.json'));
   assert.equal(data.performance,process.env.MIRA_MEASURE_DOCS==='true'?'measured':'not-measured');
