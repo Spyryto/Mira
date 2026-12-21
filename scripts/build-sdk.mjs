@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 const {version}=JSON.parse(fs.readFileSync('package.json','utf8'));
+// Regenerate from this exact checkout; the main bot commit can lag the release.
+execFileSync(process.execPath,['scripts/generate-reference.mjs'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/generate-documentation-origin.mjs'],{stdio:'inherit'});
 const files={};
 function file(source,target){files[target]=fs.readFileSync(source,'utf8');}
 function directory(source,target){for(const entry of fs.readdirSync(source,{withFileTypes:true})){const s=path.join(source,entry.name),t=target+'/'+entry.name;if(entry.isDirectory())directory(s,t);else if(entry.isFile())file(s,t);}}
@@ -13,10 +17,24 @@ for(const name of ['console-host.json','gui-host.json','gui.html','gui-entry.js'
 file('studio/ui-host.js','ui-host.js');
 directory('sdk/quickstart','quickstart');
 file('lib/gui.mira','quickstart/lib/gui.mira');
-file('sdk/README.md','README.md');
+files['README.md']=fs.readFileSync('sdk/README.md','utf8').replaceAll('](../docs/','](docs/');
+// Text-only offline documentation, no interactive Studio or generated benchmark assets.
+function markdown(source,target){for(const entry of fs.readdirSync(source,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){const s=path.join(source,entry.name),t=target+'/'+entry.name;if(entry.isDirectory())markdown(s,t);else if(entry.isFile()&&entry.name.endsWith('.md'))file(s,t);}}
+markdown('docs','docs');
+// Keep relative links to the SDK manual valid in both repo and installed bundle.
+file('sdk/README.md','sdk/README.md');
 fs.mkdirSync('dist/sdk',{recursive:true});
 const data=JSON.stringify({version,files});
 fs.writeFileSync('dist/sdk/mira-sdk.json',data);
 fs.writeFileSync('dist/sdk/mira-sdk.json.sha256',createHash('sha256').update(data).digest('hex')+'\n');
-fs.copyFileSync('sdk/mira.js','dist/sdk/mira.js');
-fs.copyFileSync('sdk/mira.php','dist/sdk/mira.php');
+// The downloadable bootstrap must default to the exact version it ships with.
+// Source bootstraps keep their independently pinned, previously released fallback.
+for (const [name, pattern] of [
+  ['mira.js', /(?<=process\.env\.MIRA_VERSION \|\| ')\d+\.\d+(?:\.\d+)?(?=')/g],
+  ['mira.php', /(?<=getenv\('MIRA_VERSION'\) \?: ')\d+\.\d+(?:\.\d+)?(?=')/g]
+]) {
+  const source=fs.readFileSync('sdk/'+name,'utf8');
+  if ([...source.matchAll(pattern)].length!==1) throw Error('Missing or ambiguous SDK version fallback: '+name);
+  if (!/^\d+\.\d+(?:\.\d+)?$/.test(version)) throw Error('Invalid SDK bundle version');
+  fs.writeFileSync('dist/sdk/'+name,source.replace(pattern,version));
+}

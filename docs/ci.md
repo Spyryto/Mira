@@ -144,8 +144,8 @@ mandatory and is not shortened or skipped.
   continue on every PR. Full-stack retains all integration tests but no
   timing workload. The duplicate inexpensive bootstrap builds remain
   for parallelism; no repeated expensive benchmarks.
-- SDK verification is limited to SDK changes, tags and manual requests;
-  releases are explicitly dispatched on main. The experimental SDK is
+- Historically, SDK verification was limited to SDK changes, tags and manual requests;
+  releases were explicitly dispatched on main. The experimental SDK was
   not deleted. Windows portable is required on main, manual runs and
   PRs outside the conservative compiler/documentation/test-only scope.
   The actual #384 frontend and list library path mix does not need a
@@ -198,3 +198,17 @@ checks/rulesets do not require path-filtered optional workflows before
 merging; repository rules are outside this source review. The previous
 measured reports are available as workflow artifacts, not automatic
 publication on ordinary Pages.
+
+## Intentional SDK publication (2026-12-17, PR #390)
+
+Ordinary main pushes do not build SDK distribution. The permanent `sdk-release`
+branch is a fast-forward-only distribution pointer, not a development branch.
+Advance it to the exact approved main revision after successful push CI. Preflight
+checks ancestry, core, full-stack and Studio workflows plus reference/performance
+when present. Linux and Windows build and test the SDK before publication.
+Manual dispatch on main and tag verification remain available. Existing release
+tags are not republished by the workflow (not a claim of repository-level
+GitHub immutable-release enforcement). See [SDK instructions](../sdk/README.md).
+The [0.109 release run](https://github.com/Spyryto/Mira/actions/runs/50177990681)
+passed preflight, both SDK jobs and publication. Docs packaging is tested on
+SDK builds, not on every documentation-only PR.

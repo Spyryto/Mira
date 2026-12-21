@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, 'catalog/manifest.json'), 'utf8'));
 const notes = JSON.parse(readFileSync(join(root, 'catalog/api-notes.json'), 'utf8'));
+const {version} = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+if (manifest.version !== version) throw new Error('Catalog/version mismatch: '+manifest.version+' != '+version);
 const sourceBase = 'https://github.com/Spyryto/Mira/blob/main/';
 const tick = String.fromCharCode(96);
 
@@ -202,6 +204,15 @@ function languageMarkdown(examples) {
     }
     lines.push('');
   }
+  // Catalogue entries without interactive fixtures still belong in the manual.
+  // Link to their original, maintained Markdown rather than copy their prose.
+  lines.push('## Altre funzionalità documentate', '',
+    'Le capacità seguenti sono documentate nelle guide tematiche; non tutte hanno esempi interattivi nel catalogo.', '',
+    '| Funzionalità | Dalla versione | Guida |', '| --- | --- | --- |');
+  for (const item of (manifest.additionalCapabilities ?? []).slice().sort((a,b) => compareVersions(a.since,b.since))) {
+    lines.push('| ' + item.title.replaceAll('|', '\\|') + ' | ' + item.since + ' | [Dettagli](../' + item.doc.slice('docs/'.length) + ') |');
+  }
+  lines.push('');
   return lines.join('\n') + '\n';
 }
 
