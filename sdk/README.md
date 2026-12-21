@@ -1,12 +1,17 @@
 # Mira SDK — Kaizen 0 (experimental)
 
-## 0.109.1 — documentation consolidation
+## 0.110 — numeric inference and structural joins
 
-This patch packages the offline Markdown reference and manuals, the checked
-native-extern quickstart, and the complete operational guide introduced by
-PR #392. It changes no language semantics or runtime behavior. The versioned
-release assets default to 0.109.1; the source checkout remains pinned to the
-previously published 0.109 unless MIRA_VERSION overrides it.
+This version includes the documentation consolidation prepared in 0.109.1
+(PR #392) and the integrated N2/N3 type-checker changes (PRs #389/#391).
+It is an intentional pre-1.0 change to inferred types, not a fully
+backward-compatible patch. No new syntax, emitter, runtime or dependency.
+The 0.109.1 documentation-only version was prepared but the distribution
+pointer remains on the published SDK 0.109 at the time of this preparation.
+Versioned 0.110 assets default to 0.110; the source checkout remains pinned
+to the previously published 0.109 unless MIRA_VERSION overrides it.
+During review, candidate artifacts are for offline verification; do not activate the distribution
+pointer or create a release until the candidate and exact main CI are approved.
 
 Two bootstrap scripts, same commands; no npm/Composer dependency at runtime.
 The JavaScript host requires Node 22+, the PHP host PHP CLI 8.3+ (proc_open,
@@ -117,6 +122,75 @@ Here COMPILER is one of the two commands above ending in the compiler filename.
 generated locations with emitted code (JSON). `--benchmark FILE.mira js|php
 iterations` runs the compiler benchmark. See the [language reference](../docs/reference/language.md)
 and [native extern guide](../docs/externs.md) for the contract and further examples.
+
+## Migrating checked programs from 0.109
+
+The SDK convenience commands remain unchecked and preserve their existing
+host capabilities. Use the direct checked compiler on the copied workspace,
+including imported modules, host declarations and public types. Inspect the
+JSON type report before and after the upgrade; do not automatically rewrite
+every integer literal to a decimal.
+
+| Source | Inferred type in 0.110 |
+| --- | --- |
+| `2` | `Integer` (portable integer literal) |
+| `2.0` | `Number` |
+| `6 / 2` | `Integer` (when exactness and portability are proved) |
+| `5 / 2`, `6 / 2.0` | `Number` |
+| `[1, 2.5]`, `[2.5, 1]` | `[Number]` |
+
+An all-Integer list remains Integer; no automatic Number-to-Integer
+conversion or nominal rebranding. For checked immutable closed records and
+lists, compatible numeric leaves may join; shared flexible numeric bounds
+are resolved before the ordinary solver commits. Open rows, mixed-variance
+groups, unrelated nominal/refinement types, and arbitrary constraints are
+not a promise of general symmetric inference.
+
+For example, code that used to infer `Option (Number)` from `Some: 2`
+now infers `Option (Integer)`. Set the domain at the producer, before the
+nominal value is built:
+
+```mira
+Option (T) :: Some (T) | None;
+consume: o (Option (Number)) = match: o {some: {x | x}, none: {| 0.0}};
+value (Option (Number)) = Some: 2;
+result = consume: value;
+```
+
+A direct `consume: (Some: 2)` is also checked in its expected context.
+Do not cast or retag an existing Option(Integer). Explicitly declare the
+numeric domain of durable state, record models, View state and module exports
+when those fields must accept fractional numbers. The existing typed RPC
+wire subset accepts Number but not Integer: retain the Number boundary
+(e.g. use 0.0 for a Number-valued discount), not a new protocol conversion.
+Native extern signatures remain trusted declarations; review inferred
+generic arguments and keep explicit Number signatures at boundaries.
+
+### Checked numeric quickstart
+
+The installed `quickstart/numeric.mira` uses the existing
+`extern-host.json` and an explicit trusted native print provider. Run these
+from a writable copy of the quickstart:
+
+    node "/path/to/installed-sdk/compiler/mira.cjs" numeric.mira --check-json --host extern-host.json
+    php "/path/to/installed-sdk/compiler/php/index.php" numeric.mira --check-json --host extern-host.json
+    node "/path/to/installed-sdk/compiler/mira.cjs" numeric.mira js numeric.mjs --checked --host extern-host.json
+    php "/path/to/installed-sdk/compiler/php/index.php" numeric.mira php numeric.php --checked --host extern-host.json
+    node numeric.mjs
+    php numeric.php
+
+Both outputs (one value per line): 2, 3, 2.5, 4, 2.5. Both `left:` and
+`right:` infer `(Integer) -> {a: Integer, b: Number, n: Number}`. Remove the
+annotation on `value` or append `bad = left: 4.5;` in a copy: checked
+compilation must reject the change. These commands do not require a repository
+checkout or an internet connection once the archive is installed.
+
+To keep the previous SDK available, leave its version directory intact and
+select the older version using MIRA_VERSION=0.109 (PowerShell:
+`$env:MIRA_VERSION = '0.109'`; cmd.exe: `set MIRA_VERSION=0.109`).
+Use `info` to confirm the version and cache. No automatic migration or
+modification of your source files is performed. See the
+[type-checker migration guide](../docs/type-checker.md#mira-0110-numeric-migration).
 
 ## Offline documentation
 

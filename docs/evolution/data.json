@@ -2,17 +2,18 @@
   "schemaVersion": 1,
   "lingua": "it",
   "titolo": "Mira — Atlante dell’evoluzione",
-  "periodo": "Dal 22 al 30 novembre 2026 · addendum del 17–18 dicembre 2026",
-  "fotografia": "2026-12-18",
-  "versioneAttuale": "0.109.1",
-  "pullRequestEsaminate": 206,
+  "periodo": "Dal 22 al 30 novembre 2026 · addendum del 17–21 dicembre 2026",
+  "fotografia": "2026-12-21",
+  "versioneAttuale": "0.110",
+  "pullRequestEsaminate": 208,
   "provenienza": "Redazione assistita da IA; trasposizione della ricostruzione nella conversazione Mira del 29 novembre 2026.",
   "introduzione": [
     "Ho ricostruito la storia di Mira incrociando le 176 pull request del repository, la documentazione delle decisioni architetturali, il registro delle questioni aperte e le nostre conversazioni di progettazione.",
     "La storia di Mira è particolarmente interessante perché non segue una roadmap lineare: spesso abbiamo iniziato a sviluppare una funzionalità, incontrato un limite architetturale, approfondito un’altra area del linguaggio e successivamente ripreso il percorso originale.",
     "Consolidamento del 30 novembre: aggiunte le PR 177–203 e i percorsi Knowledge Graph → Core Library → Usage Index → tipi funzione, alias, firme, GUI e vincoli. Le nove ere e le venti roadmap originali restano una fotografia editoriale; nessuna nuova versione è inventata.",
     "Addendum mirato del 17 dicembre: Mira 0.109 integra gli extern nativi generici e tipizzati (PR #388); la PR #390 introduce la pubblicazione SDK intenzionale e automatica, completata con CI verde Linux/Windows. Le PR 204–387 e 389 non sono state ricostruite in questo addendum; le precedenti voci conservano gli stati storici.",
-    "Addendum mirato del 18 dicembre: la PR #392 integra la documentazione consolidata e il pacchetto SDK con manuali offline, quickstart checked e verifiche di coerenza. La versione 0.109.1 prepara la distribuzione di queste modifiche senza cambiare la semantica del linguaggio; la pubblicazione SDK è un passo separato."
+    "Addendum mirato del 18 dicembre: la PR #392 integra la documentazione consolidata e il pacchetto SDK con manuali offline, quickstart checked e verifiche di coerenza. La versione 0.109.1 prepara la distribuzione di queste modifiche senza cambiare la semantica del linguaggio; la pubblicazione SDK è un passo separato.",
+    "Addendum mirato del 21 dicembre: N2 (#389) e N3 (#391) integrati in main dopo CI, benchmark e approvazione. La candidata 0.110 unisce inferenza degli interi, join numerici e strutturali e la documentazione SDK preparata dalla 0.109.1. La pubblicazione SDK è ancora una decisione separata."
   ],
   "legenda": {
     "integrato": "Implementato",
@@ -601,8 +602,8 @@
     {
       "id": "IX",
       "titolo": "L’ecosistema Mira",
-      "date": "27 nov–18 dic",
-      "intervallo": "Post 0.108 · 0.109.1",
+      "date": "27 nov–21 dic",
+      "intervallo": "Post 0.108 · 0.110",
       "versioni": [
         {
           "versione": "0.109",
@@ -611,9 +612,13 @@
         {
           "versione": "0.109.1",
           "innovazione": "Consolidamento documentale, manuali SDK offline e quickstart checked; nessuna modifica semantica"
+        },
+        {
+          "versione": "0.110",
+          "innovazione": "N2/N3: inferenza Integer, tipo comune numerico e join strutturale simmetrico nel perimetro documentato; SDK in preparazione"
         }
       ],
-      "commento": "Lo sviluppo dell’ecosistema prosegue a versione invariata fino alla release 0.109 del 17 dicembre: una firma parametrica Mira, corpi nativi opachi per target, checked e autorizzazione esplicita. Il percorso è distinto dalla proposta storica di rimozione degli stili legacy. La patch 0.109.1 documenta e confeziona il lavoro della PR #392; non introduce nuove funzionalità del linguaggio."
+      "commento": "Lo sviluppo dell’ecosistema prosegue a versione invariata fino alla release 0.109 del 17 dicembre: una firma parametrica Mira, corpi nativi opachi per target, checked e autorizzazione esplicita. Il percorso è distinto dalla proposta storica di rimozione degli stili legacy. La patch 0.109.1 documenta e confeziona il lavoro della PR #392; non introduce nuove funzionalità del linguaggio. N2 e N3 consolidano il sistema di tipi senza nuovi emitter o runtime; la 0.110 prepara una distribuzione con migrazione esplicita, non una patch compatibile per tutte le firme inferite."
     }
   ],
   "mappa": [
@@ -1213,6 +1218,13 @@
       "pr": "392",
       "stato": "integrato",
       "nota": "PR #392 integrata il 18 dicembre. La pubblicazione della nuova versione è distinta dall'integrazione."
+    },
+    {
+      "titolo": "0.110 — inferenza numerica e join strutturali",
+      "descrizione": "N2: tipo comune Integer/Number; N3: inferenza lessicale e dimostrativa, produttori nominali contestuali e limiti condivisi dei generici.",
+      "pr": "389, 391",
+      "stato": "integrato",
+      "nota": "CI e approvazione del 21 dicembre; SDK 0.110 candidato, non ancora distribuito."
     }
   ],
   "alternative": [
@@ -1426,6 +1438,14 @@
     {
       "titolo": "Consolidamento documentale e manuale SDK offline — PR #392",
       "url": "https://github.com/Spyryto/Mira/pull/392"
+    },
+    {
+      "titolo": "N2 — tipo comune numerico",
+      "url": "https://github.com/Spyryto/Mira/pull/389"
+    },
+    {
+      "titolo": "N3 — inferenza numerica e join strutturali",
+      "url": "https://github.com/Spyryto/Mira/pull/391"
     }
   ],
   "limiti": [
@@ -1434,7 +1454,8 @@
     "L'aggiornamento del 30 novembre non pretende di trascrivere ogni turno delle conversazioni. Le proposte non ricevono date inventate; associazione editoriale non significa implementazione.",
     "Addendum 1 dicembre 2026: r21 e ramo-r21 recuperano la decisione checked/unsafe del 27 novembre. La fotografia delle versioni e delle 203 PR esaminate il 30 novembre resta invariata; il nuovo ramo non documenta una release.",
     "Addendum 17 dicembre: le due PR sono un aggiornamento puntuale, non un audit dell'intera storia dopo il 30 novembre; gli stati delle precedenti PR, proposte e questioni restano quelli della fotografia storica.",
-    "Addendum 18 dicembre: aggiunta la PR #392; non si tratta di un audit delle PR intermedie."
+    "Addendum 18 dicembre: aggiunta la PR #392; non si tratta di un audit delle PR intermedie.",
+    "Addendum 21 dicembre: aggiunte solo le PR #389 e #391; i risultati storici restano una fotografia e l'entry 0.110 non attesta la pubblicazione SDK."
   ],
   "conclusione": "La cosa che più emerge da questa storia è che Mira sta evolvendo attraverso cicli di approfondimento e ritorno: partiamo da un’esigenza applicativa, sviluppiamo una soluzione generale nel linguaggio e torniamo all’applicazione con strumenti più potenti. Visualizzare questi cicli ci permetterebbe di conservare la memoria progettuale senza perdere nessuna delle strade già intraprese.",
   "relazioni": [

@@ -15,7 +15,56 @@ Gli errori hanno posizione a livello di dichiarazione, non ancora del
 singolo nodo AST. In Studio il laboratorio dei tipi esegue lo stesso
 checker senza eseguire il programma.
 
-## Inferenza
+<a id="mira-0110-numeric-migration"></a>
+
+## Mira 0.110 — inferenza numerica e migrazione
+
+N2 ([PR #389](https://github.com/Spyryto/Mira/pull/389)) e N3
+([PR #391](https://github.com/Spyryto/Mira/pull/391)) sono integrati
+in main. Il merge N3 c2352a3 ha CI push 5/5 verde e ha pubblicato
+Studio e la documentazione; Soil 7/7 è verificato sulla revisione
+pre-merge, con compilatore Studio identico byte per byte.
+La candidata 0.110 prepara la distribuzione SDK; non implica una
+release pubblicata. Le sezioni storiche sottostanti descrivono le
+regole e gli esiti delle rispettive revisioni, non lo stato corrente.
+
+| Espressione | Tipo 0.110 |
+| --- | --- |
+| 2 | Integer, entro il dominio portabile |
+| 2.0 | Number |
+| 6 / 2 | Integer, se la prova garantisce integralità e portabilità |
+| 5 / 2 oppure 6 / 2.0 | Number |
+| [1, 2.5] oppure [2.5, 1] | [Number] |
+
+N2 separa il join numerico dall'unificazione; N3 estende il percorso
+a forme immutabili chiuse e foglie numeriche condivise nei generici
+nel perimetro verificato. Il piano locale sceglie il candidato prima
+di applicare i vincoli ordinari. Nominalità, refinement e contravarianza
+rimangono vincoli; nessuna conversione Number -> Integer, rebranding,
+sintassi, dipendenza, emitter o runtime nuovo. Non promettiamo
+simmetria globale di righe aperte, tipi invarianti o gruppi a varianza mista.
+
+La migrazione è intenzionalmente incompatibile per alcune firme inferite:
+`Some: 2` non annotato può ora produrre Option(Integer), distinto
+da Option(Number). Dichiarare il dominio al produttore:
+
+```mira
+Option (T) :: Some (T) | None;
+consume: o (Option (Number)) = match: o {some: {x | x}, none: {| 0.0}};
+value (Option (Number)) = Some: 2;
+result = consume: value;
+```
+
+Verificare il report checked, mantenere le annotazioni di dominio nelle
+firme pubbliche e nei modelli persistenti o View che devono accettare
+valori frazionari. Al confine RPC attuale il sottoinsieme wire supporta
+Number, non Integer (usare, ad esempio, 0.0 dove il contratto richiede Number).
+Non mutare i valori nominali già costruiti e non allargare le firme
+host per aggirare un errore: i binding nativi restano dichiarazioni fidate.
+Il [manuale SDK](../sdk/README.md) include istruzioni, il quickstart
+numeric.mira e come conservare la versione 0.109 installata.
+
+## Inferenza (esempi storici della 0.39)
 
 ```mira
 identity: x = x;

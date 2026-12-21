@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "lingua": "it",
-  "fotografia": "2026-12-18",
+  "fotografia": "2026-12-21",
   "titolo": "Mira — Percorsi di sviluppo",
-  "nota": "Ricostruzione della sequenza progettuale dalle discussioni recuperabili, PR e registro storico. Ordine narrativo, non asse temporale; i passi ipotizzati non hanno data. Le PR sono unità di lavoro effettive, non singoli commit Git. Le collocazioni dedotte dal registro sono esplicitamente editoriali. Il ritorno al tronco è narrativo, non un merge Git. Le proposte del registro possono essere parzialmente superate: stato storico, non audit attuale. Aggiornamento PR 177–203: passi ricostruiti da fonti e discussioni recuperabili; l'ordine dei merge può differire dal numero PR. Addendum mirato del 17 dicembre: PR #388 e #390; non pretende di ricostruire tutte le PR intermedie. Addendum 18 dicembre: PR #392 integrata, associata al consolidamento SDK 0.109.1.",
+  "nota": "Ricostruzione della sequenza progettuale dalle discussioni recuperabili, PR e registro storico. Ordine narrativo, non asse temporale; i passi ipotizzati non hanno data. Le PR sono unità di lavoro effettive, non singoli commit Git. Le collocazioni dedotte dal registro sono esplicitamente editoriali. Il ritorno al tronco è narrativo, non un merge Git. Le proposte del registro possono essere parzialmente superate: stato storico, non audit attuale. Aggiornamento PR 177–203: passi ricostruiti da fonti e discussioni recuperabili; l'ordine dei merge può differire dal numero PR. Addendum mirato del 17 dicembre: PR #388 e #390; non pretende di ricostruire tutte le PR intermedie. Addendum 18 dicembre: PR #392 integrata, associata al consolidamento SDK 0.109.1. Addendum 21 dicembre: PR #389 e #391, N2/N3 integrati e associati alla candidata 0.110; restano unità di lavoro distinte.",
   "percorsi": [
     {
       "id": "phx",
