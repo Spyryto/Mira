@@ -2416,7 +2416,7 @@ in alternativa accettare esplicitamente il limite e la migrazione.
 N2 resta immutato. Nessun merge prima di review e approvazione.
 
 
-## N3j — limiti covarianti delle foglie condivise (candidato)
+## N3j — limiti covarianti delle foglie condivise
 
 Il gate precedente 058ffaf è verde su tutte le cinque workflow:
 [compiler](https://github.com/Spyryto/Mira/actions/runs/50898681254),
@@ -2473,3 +2473,93 @@ aggiunge 40 chiamate con ancoraggi condivisi nell'ordine accettato
 anche da N3i; le misure si raccolgono sui bundle CI, non sul prototipo.
 Nessuna nuova dipendenza, sintassi, emitter o runtime.
 CI e preview del candidato da verificare prima della review.
+
+
+### N3j — evidenza della revisione e3f1807
+
+Il [compilatore CI](https://github.com/Spyryto/Mira/actions/runs/50901490551)
+ha superato 393/393 test, inclusa la nuova regressione N3j;
+[full-stack](https://github.com/Spyryto/Mira/actions/runs/50901490535)
+15/15 e [Studio](https://github.com/Spyryto/Mira/actions/runs/50901490539)
+verde (verify-static 324/324, build, browser, documentazione e Windows).
+Completate con successo anche [profiling](https://github.com/Spyryto/Mira/actions/runs/50901490594)
+e [Soil e documentazione misurata](https://github.com/Spyryto/Mira/actions/runs/50901490497).
+Tutte le cinque workflow verdi per questo esatto commit di codice.
+La regressione esegue davvero i programmi JS/PHP checked con e
+senza tree shaking e verifica [4,4,2.5,5,7,2.5,10,2.5].
+I test negativi precedenti rimangono in suite. Sul bundle effettivo
+N3j, ulteriore probe diretto: 216 permutazioni di tre scenari
+(variabile condivisa, alias prima degli ancoraggi, alias dopo gli
+ancoraggi), tutte con la firma attesa. Per ogni scenario sono
+permutati entrambi gli insiemi di tre campi (6 x 6) e l'ordine
+dei due argomenti (2). Non è una prova di completezza generale.
+
+[Anteprima Studio scaricabile della revisione](https://github.com/Spyryto/Mira/actions/runs/50901490539/artifacts/17482000578).
+Il deploy Pages non è stato verificato. Il confronto usa il
+bundle CI N3i 058ffaf artifact 17480531035, identico all'originale
+de506c3, e il bundle N3j e3f180747811829feca505571a77f0940b121d70 artifact 17479929641.
+Scope compiler TypeChecker.hx 2092 -> 2149 righe fisiche;
+nessun codice applicativo, emitter o runtime JS/PHP modificato.
+Aggiunti test e un carico al harness Node di benchmark, oltre a
+documentazione Mira statica. Nessun merge.
+
+### Benchmark diretto N3i -> N3j
+
+Node v24.24.0, due contesti VM, 12 batch alternati, warm-up;
+1200 invocazioni small e 360 per gli altri casi per modalità/build.
+Mediane delle medie dei batch, millisecondi. Bundle
+621260 -> 623048 byte (+0,29%). SHA-256 rispettivamente:
+
+```text
+7d99d4cd2774c14a81e9c63238726d65257465743209e767b221820b722dd7c3
+bf54ed793109800f757a1638dca0c29d90cc571c6a80528f3365cba6f86857a4
+```
+
+```sh
+node scripts/benchmark-checked-ab.mjs n3i/compiler.js n3j/compiler.js > report.json
+```
+
+| Carico | Modalità | N3i ms | N3j ms | Delta |
+| --- | --- | ---: | ---: | ---: |
+| 7 righe | check | 1,514 | 1,519 | +0,3% |
+| 7 righe | js | 1,594 | 1,523 | -4,4% |
+| 7 righe | php | 1,714 | 1,729 | +0,9% |
+| 103 righe | check | 7,368 | 7,261 | -1,5% |
+| 103 righe | js | 9,107 | 8,985 | -1,3% |
+| 103 righe | php | 8,990 | 8,601 | -4,3% |
+| 57 righe | check | 4,823 | 4,612 | -4,4% |
+| 57 righe | js | 5,458 | 5,365 | -1,7% |
+| 57 righe | php | 5,482 | 5,405 | -1,4% |
+| 44 righe / 40 join | check | 5,334 | 5,255 | -1,5% |
+| 44 righe / 40 join | js | 5,470 | 5,620 | +2,8% |
+| 44 righe / 40 join | php | 5,731 | 5,631 | -1,7% |
+| 43 righe / 40 join flessibili | check | 4,143 | 4,361 | +5,3% |
+| 43 righe / 40 join flessibili | js | 4,527 | 4,445 | -1,8% |
+| 43 righe / 40 join flessibili | php | 4,612 | 4,920 | +6,7% |
+| 42 righe / 40 limiti condivisi | check | 5,135 | 5,473 | +6,6% |
+| 42 righe / 40 limiti condivisi | js | 5,899 | 6,365 | +7,9% |
+| 42 righe / 40 limiti condivisi | php | 6,103 | 6,093 | -0,2% |
+
+Il sesto carico usa 40 dichiarazioni contenenti il join di
+due record con una foglia condivisa, nell'ordine già accettato
+da N3i. N3j verifica entrambi gli ordini nei test, ma non si
+confronta temporalmente un sorgente rifiutato dalla base.
+Check del sesto carico +6,6%, emissione checked JS +7,9%, PHP
+-0,2%. Il carico flexible precedente ha check +5,3%; il carico
+shared concreto -1,5%. Le altre variazioni vanno da -4,4% a
++6,7%; una sessione, senza soglie temporali di CI e senza
+misure di heap o tempi di esecuzione dei programmi.
+Tutti i 18 output (sei report di tipi e dodici output JS/PHP)
+identici byte per byte; per il nuovo carico JS 4480, PHP 5848
+byte. La correzione risiede interamente a compile time.
+Non dedurre prestazioni runtime generali da questi risultati.
+
+Review del perimetro: il controesempio N3i con limiti numerici
+condivisi è coperto, inclusi campi scambiati e alias. Le prove
+per nominalità invariante, refinement e contravarianza restano
+obbligatorie. I vincoli misti fra gruppi, le forme aperte e gli
+ancoraggi non numerici distinti non costituiscono un problema
+risolto in generale. Il piano locale sceglie un candidato
+conservativo, non simula un risolutore globale. Non introdurre
+ulteriori raffinamenti senza un caso concreto. Nessun merge
+prima della review e dell'approvazione.
