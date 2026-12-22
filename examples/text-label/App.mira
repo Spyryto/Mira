@@ -1,0 +1,22 @@
+module App;
+interface
+result;
+import Services / Text {
+  join text: with: ; contains: in: ; code points: ; utf8 bytes: ; fits utf8: within: ;
+};
+implementation
+
+# Compose a product label and check a 12-byte storage limit.
+product label: name (Text), origin: country (Text) -> Text =
+  join text: [name, country], with: " - ";
+
+label = product label: "Caffè", origin: "Roma";
+
+# The accented è takes one code point but two UTF-8 bytes.
+result = {
+  text: label,
+  hasOrigin: (contains: "Roma", in: label),
+  points: (code points: label),
+  bytes: (utf8 bytes: label),
+  fits: (fits utf8: label, within: 12)
+};
