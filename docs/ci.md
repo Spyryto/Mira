@@ -232,33 +232,54 @@ then select it from mobile. Install the same runtime versions as CI:
   SQLite packages are available on Ubuntu 24.04). Ensure all tools are on
   PATH in subsequent task shells, not only in the install shell. A successful
   npm install is not evidence that the PHP target or browser is usable.
-- The package scripts `ci:studio-deps` and `ci:ui-comparison-deps` are also
-  used by Studio CI: the pinned CodeMirror, esbuild, Playwright and comparison
-  package versions stay in one place. The existing headless Chromium smoke
-  installs system libraries only if a real browser launch fails.
-  As in CI, these direct package versions are pinned but transitive npm
-  dependencies are not locked; runtime patch versions for Node/PHP follow CI.
+- The package scripts `ci:studio-packages` and `ci:ui-comparison-deps`
+  keep the pinned CodeMirror, esbuild, Playwright and comparison packages
+  shared with Studio CI. `ci:studio-deps` still installs those Studio
+  packages **and** runs the existing pinned headless Chromium installer and
+  real browser launch check; Linux system dependencies are installed if
+  needed. The CI workflow and its required checks are unchanged.
+  These direct package versions are pinned but transitive npm dependencies
+  are not locked; runtime patch versions for Node/PHP follow CI.
   This is a repeatable development setup, not a byte-for-byte hermetic image.
+
+### Three verification levels
+
+Choose the smallest level that exercises the areas changed. These commands
+reuse existing suites; no test is removed from CI.
+
+| Level | Scope | Setup | Verification |
+| --- | --- | --- | --- |
+| 1 — Language | Lexer, parser, types, compiler, Soil, metaprogramming, self-hosting | Provision CI runtimes; no Studio packages or browser required | `npm run codex:core` |
+| 2 — Applications | Compiled JS/PHP, GUI logic, DB/RPC, full-stack sentinel | `npm run codex:setup` and a working system Chromium/Chrome | `npm run codex:smoke` |
+| 3 — Studio/browser | Studio, CodeMirror IDE, responsive UI, interactive Docs, archive and PWA/offline behavior | `npm run codex:setup:browser` | Run applicable Studio browser/static checks from `.github/workflows/studio-pages.yml` |
+
+Level 1 verifies the runtime pins, builds the real compiler, regenerates the
+canonical reference and runs the exact core test list shared with CI.
+Level 2 adds the existing full-stack suite, which uses a real system
+Chromium/Chrome through Chrome DevTools Protocol directly, not Playwright.
+The test auto-detects common browser executables; use `CHROME_BIN` to select
+an installed executable when necessary. Level 2 setup installs the same
+npm package set as CI (including the Playwright **library**, not its browser
+binary). It does not install a system browser; provision one if absent.
+Level 3 adds the pinned Playwright Chromium headless shell, using the same
+installer and real launch assertion as CI. It is not a second test runner.
 
 ### Setup and first verification
 
 In Codex: Work in > Cloud > Create environment > select `Spyryto/Mira`.
-Ask the setup agent to install the above runtimes, then execute
-`npm run codex:setup` on a checkout containing this change. Allow only the
-package-manager, official runtime and GitHub download domains needed for
-installation; no deployment or release secrets, no unrestricted public
-internet requirement, and no new hosted services. Before publishing, run:
+Provision the CI runtimes and run the chosen setup on a checkout containing
+this change. For routine work in the reusable environment:
 
 ```sh
+npm run codex:setup
 npm run codex:smoke
 ```
 
-This checks the toolchain, builds the real compiler, regenerates the canonical
-reference, executes the exact core test list shared with CI and builds Studio
-for the full-stack suite (including the existing PHP/SQLite sentinel). For
-Studio/IDE changes, the existing commands remain applicable:
+For language-only work, `npm run codex:core` suffices for local verification;
+for Studio/browser work, opt in explicitly:
 
 ```sh
+npm run codex:setup:browser
 npm run build:studio
 node scripts/build-ui-comparison.mjs
 node scripts/test-ide-history.mjs
@@ -269,14 +290,32 @@ node scripts/test-studio-desktop.mjs
 node scripts/studio-archives.mjs
 ```
 
-Use the relevant browser and static checks from `.github/workflows/studio-pages.yml`
-as well. The ordinary setup does not run benchmarks, SDK distribution,
-Windows packaging or publishing. The smoke is deliberately not the entire
-merge gate. Run the exact branch's applicable CI and verify the revision of
-the preview. Cached/published environments can preserve dependencies but
-after checkout or refresh repeat the guard/build and the affected tests.
-Republish after installation requirements change; never commit dist or
-node_modules. Use `npm run codex:setup` again if its package requirements change.
+Then run the applicable browser checks from the Studio workflow, including
+the IDE, responsive UI, archives, interactive Docs and offline tests. Run
+applicable SDK/packaging checks when their scope requires them. The setup
+command alone does not run those tests.
+
+**Troubleshooting:** HTTP 403 `Domain forbidden` during Playwright's browser
+download (observed with `cdn.playwright.dev` and
+`playwright.download.prss.microsoft.com`) is a network-policy/download
+failure, not a Mira compiler failure. Grant only the approved download
+domains and any actually required redirect destinations in setup. The npm
+esbuild postinstall warning is a separate issue: verify that esbuild can
+execute. No deployment/release secrets, unrestricted agent Internet or new
+hosted service is required. A working system Chromium may support
+preliminary checks with Playwright's explicit executable path, but it does
+not establish compatibility with the pinned Playwright browser. Do not
+substitute it in CI or disable the launch checks. If the optional download
+is blocked, report the level-3 checks as unavailable in Cloud while using
+levels 1/2 as applicable and the unchanged GitHub CI for authoritative
+browser validation.
+
+Ordinary setup does not run benchmarks, SDK distribution, Windows packaging
+or publishing. Local verification is deliberately not the entire merge gate:
+run the exact branch's applicable CI and verify the revision of the preview.
+Cached/published environments can preserve dependencies but after checkout
+or refresh repeat the guard/build and the affected tests. Republish after
+installation requirements change; never commit dist or node_modules.
 
 ### GitHub handoff (experimental until verified)
 
@@ -289,6 +328,13 @@ out the task's branch. While this change remains unmerged, configure the
 runtimes from main's CI and execute the new npm commands in the selected
 candidate branch, not in an older main checkout. Do not merge to bootstrap
 the experiment.
+
+A manual `@codex review` on PR #397 at revision `0828790` completed
+without findings on 2026-12-21 ([review receipt](https://github.com/Spyryto/Mira/pull/397#issuecomment-7919602524)).
+This establishes review integration, not the ability to delegate arbitrary
+development work. A separate development request had not received a reply
+when checked. Do not infer the environment or execution capability from
+the review alone.
 
 Use a single read-only handoff on a test PR: ask Codex to report the PR's
 head SHA and the documented CI pins, without changing files, branches, PR

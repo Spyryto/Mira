@@ -22,11 +22,14 @@
     "build:ide": "node scripts/build-ide.mjs",
     "studio:desktop": "node scripts/studio-desktop.mjs",
     "ci:core": "node --test test/mira.test.mjs test/catalog.test.mjs test/documentation-origin.test.mjs test/effects.test.mjs test/types.test.mjs test/knowledge-graph.test.mjs test/usage-index.test.mjs test/ci-scope.test.mjs test/codex-environment.test.mjs",
-    "ci:studio-deps": "npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1 codemirror@6.0.2 @codemirror/state@6.7.6 @codemirror/view@6.38.6 @codemirror/commands@6.10.3 @codemirror/language@6.12.3 @codemirror/search@6.6.0 @codemirror/autocomplete@6.18.7 @codemirror/lint@6.8.5 esbuild@0.25.12 && node scripts/ci-install-browser.mjs",
+    "ci:studio-packages": "npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1 codemirror@6.0.2 @codemirror/state@6.7.6 @codemirror/view@6.38.6 @codemirror/commands@6.10.3 @codemirror/language@6.12.3 @codemirror/search@6.6.0 @codemirror/autocomplete@6.18.7 @codemirror/lint@6.8.5 esbuild@0.25.12",
+    "ci:studio-deps": "npm run ci:studio-packages && node scripts/ci-install-browser.mjs",
     "ci:ui-comparison-deps": "npm install --prefix dist/ui-comparison-deps --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @picocss/pico@2.1.1 beercss@5.0.3 bulma@1.0.4",
     "codex:verify": "node scripts/codex-environment.mjs",
-    "codex:setup": "npm run codex:verify && npm run ci:studio-deps && npm run ci:ui-comparison-deps",
-    "codex:smoke": "npm run codex:verify && npm run build && npm run docs && npm run ci:core && npm run test:fullstack"
+    "codex:setup": "npm run codex:verify && npm run ci:studio-packages && npm run ci:ui-comparison-deps",
+    "codex:setup:browser": "npm run codex:setup && node scripts/ci-install-browser.mjs",
+    "codex:core": "npm run codex:verify && npm run build && npm run docs && npm run ci:core",
+    "codex:smoke": "npm run codex:core && npm run test:fullstack"
   },
   "engines": {
     "node": ">=22"

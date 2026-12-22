@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pinnedToolchain,runtimeErrors} from '../scripts/codex-environment.mjs';
@@ -27,4 +28,28 @@ test('Haxe patch is exact; Node major and PHP minor follow CI; SQLite is require
   assert.match(runtimeErrors(expected,{...correct,php:'8.4.0'})[0],/PHP 8.3/);
   assert.match(runtimeErrors(expected,{...correct,sqlite:false})[0],/PDO SQLite/);
   assert.equal(runtimeErrors(expected,{}).length,4);
+});
+
+test('Cloud setup shares CI packages but downloads the pinned browser only on explicit opt-in',()=>{
+  const scripts=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).scripts;
+  const installer='node scripts/ci-install-browser.mjs';
+  const actions=name=>scripts[name].split(' && ').flatMap(command=>{
+    const ref=/^npm run (\S+)$/.exec(command);
+    return ref ? actions(ref[1]) : [command];
+  });
+  const packages=actions('ci:studio-packages');
+  assert.equal(packages.length,1);
+  assert.match(packages[0],/^npm install\b/);
+  assert.match(packages[0],/\bplaywright@\d/);
+  assert.deepEqual(actions('ci:studio-deps'),[...packages,installer]);
+  const setup=actions('codex:setup');
+  assert.deepEqual(setup,[...actions('codex:verify'),...packages,...actions('ci:ui-comparison-deps')]);
+  assert.ok(!setup.includes(installer));
+  assert.deepEqual(actions('codex:setup:browser'),[...setup,installer]);
+});
+
+test('level 1 executes the shared compiler suite; level 2 adds fullstack without browser setup',()=>{
+  const scripts=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).scripts;
+  assert.equal(scripts['codex:core'],'npm run codex:verify && npm run build && npm run docs && npm run ci:core');
+  assert.equal(scripts['codex:smoke'],'npm run codex:core && npm run test:fullstack');
 });
