@@ -1,0 +1,29 @@
+native print (T): value (T) -> T = extern {
+  JS body: """
+    console.log(JSON.stringify(value));
+    return value;
+  """,
+  PHP body: """
+    echo json_encode($value, JSON_THROW_ON_ERROR), PHP_EOL;
+    return $value;
+  """
+};
+
+Option (T) :: Some (T) | None;
+consume: o (Option (Number)) = match: o {some: {x | x}, none: {| 0.0}};
+pick (T): a (T), or: b (T) -> T = a;
+whole = 2;
+decimal = 2.0;
+exact = 6 / 2;
+fraction = 5 / 2;
+mixed = [whole, decimal];
+reverse = [decimal, whole];
+value (Option (Number)) = Some: whole;
+result = consume: value;
+left: x = pick: {a: x, b: x, n: 1}, or: {a: 1, b: 2.5, n: 2.5};
+right: x = pick: {a: 1, b: 2.5, n: 2.5}, or: {a: x, b: x, n: 1};
+native print: result;
+native print: exact;
+native print: fraction;
+native print: ((left: 4) ~ a);
+native print: ((right: 4) ~ b);

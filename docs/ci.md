@@ -205,7 +205,10 @@ Ordinary main pushes do not build SDK distribution. The permanent `sdk-release`
 branch is a fast-forward-only distribution pointer, not a development branch.
 Advance it to the exact approved main revision after successful push CI. Preflight
 checks ancestry, core, full-stack and Studio workflows plus reference/performance
-when present. Linux and Windows build and test the SDK before publication.
+when present. Linux and Windows build and test the SDK before publication. From SDK 0.110,
+the exact Linux artifact intended for publication is also installed and tested on
+Windows using both bootstrap hosts, compiler hosts, target runtimes and browser
+servers. This additional check does not rebuild Haxe or run on ordinary main pushes.
 Manual dispatch on main and tag verification remain available. Existing release
 tags are not republished by the workflow (not a claim of repository-level
 GitHub immutable-release enforcement). See [SDK instructions](../sdk/README.md).

@@ -97,9 +97,46 @@ jobs:
           name: mira-sdk-${{ matrix.os }}
           path: dist/sdk/
           if-no-files-found: error
-  release:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/sdk-release')
+  verify-canonical-windows:
+    name: Verify the publication archive on Windows
     needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Determine affected checks
+        id: scope
+        run: node scripts/ci-scope.mjs
+      - uses: shivammathur/setup-php@v2
+        if: steps.scope.outputs.sdk == 'true'
+        with:
+          php-version: '8.3'
+      - uses: actions/download-artifact@v4
+        if: steps.scope.outputs.sdk == 'true'
+        with:
+          name: mira-sdk-ubuntu-24.04
+          path: dist/sdk
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/test-sdk.mjs
+      - if: steps.scope.outputs.sdk == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-windows2022-playwright-1.56.1-headless-v2
+      - if: steps.scope.outputs.sdk == 'true'
+        run: npm install --no-save --package-lock=false --no-audit --no-fund --prefer-offline playwright@1.56.1
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/ci-install-browser.mjs
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/test-sdk-browser.mjs
+  release:
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify-canonical-windows.result == 'success' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/sdk-release')) }}
+    needs: [verify, verify-canonical-windows]
     concurrency:
       group: mira-sdk-publication
       cancel-in-progress: false

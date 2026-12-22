@@ -1,5 +1,5 @@
 {
-  "version": "0.109.1",
+  "version": "0.110",
   "features": [
     {
       "id": "values",
@@ -2466,6 +2466,12 @@
       "title": "Manuali SDK offline e quickstart checked",
       "since": "0.109.1",
       "doc": "docs/reference/README.md#manuali-offline-nellsdk"
+    },
+    {
+      "id": "numeric-inference-structural-join",
+      "title": "Inferenza Integer e tipi comuni numerici e strutturali",
+      "since": "0.110",
+      "doc": "docs/type-checker.md#mira-0110-numeric-migration"
     }
   ]
 }
