@@ -7,11 +7,11 @@
 
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
-| Generata automaticamente dal tooling | 36.359 | 24,1% | 4 |
-| Redatta con assistenza IA (dichiarata) | 104.780 | 69,5% | 28 |
+| Generata automaticamente dal tooling | 36.387 | 24,1% | 4 |
+| Redatta con assistenza IA (dichiarata) | 105.205 | 69,6% | 28 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9528 | 6,3% | 3 |
-| **Totale** | **150.667** | **100%** | **34** |
+| **Totale** | **151.120** | **100%** | **34** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -24,7 +24,7 @@ arrotondamenti).
 | --- | --- | --- | ---: | --- |
 | [`docs/atlas.md`](../docs/atlas.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1119 | — |
 | [`docs/browser-interop.md`](../docs/browser-interop.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 5567 | — |
-| [`docs/ci.md`](../docs/ci.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2028 | — |
+| [`docs/ci.md`](../docs/ci.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2070 | — |
 | [`docs/consolidation-089.md`](../docs/consolidation-089.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2433 | — |
 | [`docs/core-library.md`](../docs/core-library.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 4921 | — |
 | [`docs/decisions.md`](../docs/decisions.md) | Intero documento | Provenienza non verificata | 1569 | — |
@@ -43,8 +43,8 @@ arrotondamenti).
 | [`docs/projection-editor.md`](../docs/projection-editor.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2651 | — |
 | [`docs/reference/api.md`](../docs/reference/api.md) | Intero documento | Generata automaticamente dal tooling | 16.526 | `scripts/generate-reference.mjs` |
 | [`docs/reference/examples.md`](../docs/reference/examples.md) | Intero documento | Generata automaticamente dal tooling | 12.354 | `scripts/generate-reference.mjs` |
-| [`docs/reference/language.md`](../docs/reference/language.md) | Intero documento | Generata automaticamente dal tooling | 5690 | `scripts/generate-reference.mjs` |
-| [`docs/reference/README.md`](../docs/reference/README.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 254 | — |
+| [`docs/reference/language.md`](../docs/reference/language.md) | Intero documento | Generata automaticamente dal tooling | 5703 | `scripts/generate-reference.mjs` |
+| [`docs/reference/README.md`](../docs/reference/README.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 271 | — |
 | [`docs/structured-data.md`](../docs/structured-data.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1617 | — |
 | [`docs/studio-cozy-roadmap.md`](../docs/studio-cozy-roadmap.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 530 | — |
 | [`docs/studio-ide.md`](../docs/studio-ide.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7141 | — |
@@ -52,11 +52,11 @@ arrotondamenti).
 | [`docs/studio.md`](../docs/studio.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7314 | — |
 | [`docs/syntax.md`](../docs/syntax.md) | Intero documento | Provenienza non verificata | 1838 | — |
 | [`docs/theme.md`](../docs/theme.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2103 | — |
-| [`docs/type-checker.md`](../docs/type-checker.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 19.137 | — |
+| [`docs/type-checker.md`](../docs/type-checker.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 19.503 | — |
 | [`docs/type-representation.md`](../docs/type-representation.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7120 | — |
 | [`docs/usage-index.md`](../docs/usage-index.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 756 | — |
 | [`README.md`](../README.md) | Resto del documento | Redatta con assistenza IA (dichiarata) | 4527 | — |
-| [`README.md`](../README.md) | Sezione generata | Generata automaticamente dal tooling | 1789 | `scripts/generate-reference.mjs` |
+| [`README.md`](../README.md) | Sezione generata | Generata automaticamente dal tooling | 1804 | `scripts/generate-reference.mjs` |
 
 ## Come interpretare le cifre
 
@@ -97,5 +97,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **1.106.945 byte UTF-8**,
+Dimensione totale classificata: **1.110.002 byte UTF-8**,
 in **34 documenti** e **35 sezioni attribuite**.

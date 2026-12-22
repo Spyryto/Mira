@@ -166,6 +166,7 @@ e agli [esempi](docs/reference/examples.md).
 | ✅ | Unificazione dei domini degli stili GUI | `0.108` | [Dettagli](docs/type-representation.md#unified-style-domains-0108) |
 | ✅ | Extern nativi generici e tipizzati | `0.109` | [Dettagli](docs/externs.md#mira-0109-extern-generici) |
 | ✅ | Manuali SDK offline e quickstart checked | `0.109.1` | [Dettagli](docs/reference/README.md#manuali-offline-nellsdk) |
+| ✅ | Inferenza Integer e tipi comuni numerici e strutturali | `0.110` | [Dettagli](docs/type-checker.md#mira-0110-numeric-migration) |
 <!-- END GENERATED FEATURE MATRIX -->
 
 Le funzioni **host** non sono primitive incorporate nel linguaggio:
