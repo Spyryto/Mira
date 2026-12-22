@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "entry": "App.mira",
+  "moduleRoots": [
+    {
+      "root": "../../lib/text",
+      "include": [
+        "Services",
+        "Providers"
+      ]
+    }
+  ],
+  "allowExterns": true,
+  "targets": {
+    "js": {
+      "bindings": [
+        {
+          "Services / Text": {
+            "provider": "Providers / Text Extern"
+          }
+        }
+      ]
+    },
+    "php": {
+      "bindings": [
+        {
+          "Services / Text": {
+            "provider": "Providers / Text Extern"
+          }
+        }
+      ]
+    }
+  },
+  "treeShake": true
+}
