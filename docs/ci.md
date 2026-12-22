@@ -212,3 +212,96 @@ GitHub immutable-release enforcement). See [SDK instructions](../sdk/README.md).
 The [0.109 release run](https://github.com/Spyryto/Mira/actions/runs/50177990681)
 passed preflight, both SDK jobs and publication. Docs packaging is tested on
 SDK builds, not on every documentation-only PR.
+
+## Codex Cloud development environment
+
+The source of truth remains the selected Git revision and its GitHub Actions
+workflows. No independent compiler, generated dependency tree, release process
+or additional CI workflow is introduced. Use a reusable **private** Codex
+Cloud environment named `Mira` for `Spyryto/Mira`. Configure it on web/desktop,
+then select it from mobile. Install the same runtime versions as CI:
+
+- Node.js 22 (major), Haxe 4.3.7 (exact), PHP 8.3 (minor) with PDO SQLite.
+  Check the current pins with `npm run codex:verify -- --pins`; the guard reads
+  the core, full-stack and Studio workflow declarations and rejects drift.
+- Git with the history needed by `scripts/studio-archives.mjs`: the two
+  historical revisions are pinned in that script. A shallow checkout must
+  fetch those objects before building archival editions.
+- For Linux, provision the runtimes in the cloud setup itself (for Haxe use
+  the matching official Haxe release for the architecture; PHP 8.3 CLI and
+  SQLite packages are available on Ubuntu 24.04). Ensure all tools are on
+  PATH in subsequent task shells, not only in the install shell. A successful
+  npm install is not evidence that the PHP target or browser is usable.
+- The package scripts `ci:studio-deps` and `ci:ui-comparison-deps` are also
+  used by Studio CI: the pinned CodeMirror, esbuild, Playwright and comparison
+  package versions stay in one place. The existing headless Chromium smoke
+  installs system libraries only if a real browser launch fails.
+  As in CI, these direct package versions are pinned but transitive npm
+  dependencies are not locked; runtime patch versions for Node/PHP follow CI.
+  This is a repeatable development setup, not a byte-for-byte hermetic image.
+
+### Setup and first verification
+
+In Codex: Work in > Cloud > Create environment > select `Spyryto/Mira`.
+Ask the setup agent to install the above runtimes, then execute
+`npm run codex:setup` on a checkout containing this change. Allow only the
+package-manager, official runtime and GitHub download domains needed for
+installation; no deployment or release secrets, no unrestricted public
+internet requirement, and no new hosted services. Before publishing, run:
+
+```sh
+npm run codex:smoke
+```
+
+This checks the toolchain, builds the real compiler, regenerates the canonical
+reference, executes the exact core test list shared with CI and builds Studio
+for the full-stack suite (including the existing PHP/SQLite sentinel). For
+Studio/IDE changes, the existing commands remain applicable:
+
+```sh
+npm run build:studio
+node scripts/build-ui-comparison.mjs
+node scripts/test-ide-history.mjs
+npm run build:ide
+node scripts/test-ide-fields.mjs
+node scripts/test-ide-workspace.mjs
+node scripts/test-studio-desktop.mjs
+node scripts/studio-archives.mjs
+```
+
+Use the relevant browser and static checks from `.github/workflows/studio-pages.yml`
+as well. The ordinary setup does not run benchmarks, SDK distribution,
+Windows packaging or publishing. The smoke is deliberately not the entire
+merge gate. Run the exact branch's applicable CI and verify the revision of
+the preview. Cached/published environments can preserve dependencies but
+after checkout or refresh repeat the guard/build and the affected tests.
+Republish after installation requirements change; never commit dist or
+node_modules. Use `npm run codex:setup` again if its package requirements change.
+
+### GitHub handoff (experimental until verified)
+
+The current reusable Cloud environment and the GitHub-triggered integration
+may use separate configuration. The latter uses Codex Cloud (Legacy) at the
+time of this note. Enable the GitHub integration only for Mira, select the
+Mira legacy environment if required, and configure the same CI runtime and
+setup commands. Legacy setup may run on the default branch before checking
+out the task's branch. While this change remains unmerged, configure the
+runtimes from main's CI and execute the new npm commands in the selected
+candidate branch, not in an older main checkout. Do not merge to bootstrap
+the experiment.
+
+Use a single read-only handoff on a test PR: ask Codex to report the PR's
+head SHA and the documented CI pins, without changing files, branches, PR
+state, credentials or releases. Check that the reply/task is actually from
+the configured Codex integration and matches the requested revision. If no
+task is created or the integration reports a missing environment, do not
+assume delegation works or repeatedly mention the bot. Use the published
+Cloud environment directly from Codex, give it the PR URL/branch and report
+back through GitHub. Start larger tasks only after reviewing the first
+handoff result. No merge without user approval.
+
+A normal handoff must specify base/branch and exact revision, acceptance
+criteria, existing primitives to preserve, applicable JS/PHP checks, Mira
+Docs changes and stopping criteria. Codex reports observed test results and
+commits/PR links; ChatGPT reviews the diff and CI; Spyryto decides about
+grammar/semantic choices, preview approval and integration.
