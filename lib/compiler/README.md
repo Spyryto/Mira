@@ -236,3 +236,35 @@ anche soglia esatta, errore annidato, cache e confronto bootstrap con
 sorgente oltre budget. Nessuna modifica Haxe/extern; fixture JS debito
 transitorio fino al runner Mira. Legacy, contratti/provider e integrazione
 semantica restano da migrare. CI da verificare; nessun merge.
+
+## C4 — primo progetto nominato verificato (#396)
+
+Da root, con Haxe, Node, PHP e dipendenze Studio già configurate:
+
+```sh
+npm run build && npm run docs && npm run build:studio
+node --test --test-name-pattern='C4/C6.1' test/dogfood.test.mjs
+```
+
+Il caso Root → A usa il lexer fidato di compiler-api. Il consumer
+compiler-module-path riceve token e lunghezze originali. `namedPair`
+esegue Module Graph e Module Frontend su dipendenza e ingresso, passando
+al secondo modulo gli export effettivi del primo. Il perimetro verificato
+è un valore numerico esportato e un riferimento importato, anche con alias,
+in due moduli con interfaccia esplicita, senza annotazioni. Gli altri casi
+restano fuori dal contratto. Nessun recupero tramite il parser Haxe.
+
+Per questo percorso non servono Modules.collect, il parser Haxe delle
+dichiarazioni o quello delle espressioni. Il bootstrap congelato per il
+confronto è `3158fbe1c8492ce7664534bf174e4f21cbe5717c`. La CLI resta
+invariata. Il test confronta risoluzione, diagnostiche e mappe sorgente
+e verifica il codice emesso per JS e PHP eseguendolo su entrambi i target.
+
+Il ponte temporaneo NamedPair.hx ricostruisce Definition, Expr.Name e
+ExpressionOrigins, oggetti Haxe che la API delle espressioni chiuse non
+può ricevere. Accetta solo dati fidati dal frontend Mira. Resta necessario
+fino al passaggio diretto di definizioni Mira al checker. Si mantengono
+lexer, checker ed emitter Haxe e il riferimento completo per gli altri
+programmi. Il trasporto Node/PHP del test resta necessario fino al runner
+differenziale Mira. Nessuna rimozione prima di integrazione, CI, verifica
+delle applicazioni e review della preview.

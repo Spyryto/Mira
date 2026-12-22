@@ -1391,21 +1391,21 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const leaf='module Leaf; interface value; implementation value = 7;';
     const left='module Left; interface export Leaf {value => left;}; implementation';
     const right='module Right; interface right; implementation import Leaf {value;}; right = value;';
-    const root='module Root; interface result; implementation import Left {left;}; import Right {right;}; import Left {left => again;}; result = left + right + again;';
+    const diamondRoot='module Root; interface result; implementation import Left {left;}; import Right {right;}; import Left {left => again;}; result = left + right + again;';
     const bundle=modules=>Object.entries(modules).map(([path,source])=>({path,tokens:tokensOf(source)}));
     const option=value=>value.tag==='Some'?value.value:null;
     const projectEdge=edge=>({from:edge.from??null,to:edge.to,kind:edge.kind,phase:edge.phase,contract:edge.contract??null,wildcard:edge.wildcard??false,names:edge.names??[],line:edge.line,column:edge.column});
     const actualEdge=edge=>({from:option(edge.source),to:edge.target,kind:edge.kind,phase:edge.phase,contract:option(edge.contract),wildcard:edge.wildcard,names:edge.names.map(({name,alias})=>({name,alias})),line:edge.origin.line,column:edge.origin.column});
     for(const modules of [{Left:left,Right:right,Leaf:leaf},{Leaf:leaf,Right:right,Left:left}]){
-      const actual=read(tokensOf(root),bundle(modules),'moduleGraph');
+      const actual=read(tokensOf(diamondRoot),bundle(modules),'moduleGraph');
       assert.equal(actual.tag,'Ok',JSON.stringify(actual));
       assert.deepEqual(actual.value.completed,['Leaf','Left','Right','Root']);
-      const report=bridge.interfaces(root,'{}',JSON.stringify(modules),'{}');
+      const report=bridge.interfaces(diamondRoot,'{}',JSON.stringify(modules),'{}');
       assert.equal(report.ok,true,report.message);
       assert.deepEqual(actual.value.edges.map(actualEdge),JSON.parse(report.output).dependencies.map(projectEdge));
       assert.deepEqual(actual.value.edges.map(e=>[option(e.source),e.target]),[['Root','Left'],['Left','Leaf'],['Root','Right'],['Right','Leaf'],['Root','Left']]);
       for(const edge of actual.value.edges){
-        const source=option(edge.source)==='Root'?root:modules[option(edge.source)];
+        const source=option(edge.source)==='Root'?diamondRoot:modules[option(edge.source)];
         assert.ok(tokensOf(source).some(token=>JSON.stringify(token)===JSON.stringify(edge.origin)));
       }
     }
@@ -1415,6 +1415,79 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     const cycle='module A; interface value; implementation import Root {result;}; value = result;';
     const nestedMissing='module A; interface value; implementation import Missing {value => other;}; value = other;';
     const wrong='module Other; interface value; implementation value = 1;';
+    // #396. Use separate realms: the frontend receives only lexRecords,
+    // the backend receives only resolved data. Neither has a source fallback.
+    const lexer=buildProject(bridge,loadProject(resolve(root,'examples/compiler-api/mira.project.json')));
+    const scanner=runInNewContext(lexer.js+'\n'+name,{MiraStudioCompiler:{lexRecords:bridge.lexRecords}});
+    const abi=join(directory,'named-pair.js');
+    const build=spawnSync('haxe',['-cp','src','-cp','examples/compiler-module-path','-js',abi,
+      '-D','js-es=6','NamedPair'],{cwd:root,encoding:'utf8'});
+    assert.equal(build.status,0,build.stderr);
+    const backend=runInNewContext(readFileSync(abi,'utf8')+'\nNamedPair');
+    const input=source=>{
+      const scan=plain(scanner.scan(source));
+      assert.equal(scan.tag,'Ok');
+      return {source:{tokens:scan.value,size:source.length},anchor:scan.value[0]};
+    };
+    const pair=(source,dependency)=>read(input(source),{path:'A',input:input(dependency)},'namedPair');
+    const dependency=leaf.replace('module Leaf','module A');
+    for(const [source,other,expected] of [
+      [rootA,dependency,7],
+      [rootA,dependency.padEnd(2000000-rootA.length),7],
+      [rootA.replace('{value;}', '{value => price;}').replace('= value;', '= price;'),
+        dependency.replace('value = 7;', '\n  value = 42;'),42]
+    ]){
+      const candidate=pair(source,other);
+      assert.equal(candidate.tag,'Ok',JSON.stringify(candidate));
+      const data=candidate.value;
+      const files=JSON.stringify({A:other});
+      const reference=JSON.parse(bridge.ast(source,'{}',files).output).definitions;
+      assert.deepEqual(data.graph.completed,reference.map(d=>d.module));
+      assert.deepEqual(data.graph.edges.map(actualEdge),
+        JSON.parse(bridge.interfaces(source,'{}',files,'{}').output).dependencies.map(projectEdge));
+      for(const [index,unit] of [data.dependency,data.entry].entries()){
+        const item=unit.parsed.bodies[0], body=item.read.value, origin=item.definition.origin;
+        const ref=reference[index];
+        assert.equal(unit.links.bodyExports[0].canonical,ref.name);
+        assert.deepEqual([origin.line,origin.column],[ref.line,ref.column]);
+        assert.deepEqual(body.expression,{tag:ref.body.kind==='Name'?'AstName':'AstNumeric',value:ref.body.value});
+        const tokens=tokensOf(index===0?other:source);
+        assert.deepEqual(body.provenance[0].anchor,tokens.at(-3));
+        assert.deepEqual([body.provenance[0].first,body.provenance[0].next,body.next],[0,1,1]);
+      }
+      for(const target of ['js','php']){
+        const actual=plain(backend.compile(data,target));
+        const frozen=plain(bridge.compile(source,target,'{}',true,files,true));
+        assert.equal(frozen.ok,true,frozen.message);
+        assert.deepEqual(actual,{ok:true,output:frozen.output,locations:frozen.locations});
+        if(target==='js')assert.equal(runInNewContext(actual.output+'\n'+frozen.resultBinding),expected);
+        else {
+          const run=spawnSync('php',[],{input:actual.output+'\necho json_encode($'+frozen.resultBinding+');',encoding:'utf8'});
+          assert.equal(run.status,0,run.stderr);
+          assert.equal(JSON.parse(run.stdout),expected);
+        }
+      }
+    }
+    for(const [source,other] of [
+      [rootA,wrong],[rootA,cycle],[rootA,nestedMissing],
+      [rootA.replace('value;', 'missing;'),dependency],
+      [rootA.replace('= value;', '= unknown;'),dependency],
+      [rootA,dependency.replace('7;', '\n unknown;')],
+      [rootA,dependency.padEnd(2000001-rootA.length)]
+    ]){
+      const failure=pair(source,other);
+      assert.equal(failure.tag,'Err');
+      const {file,issue}=failure.value;
+      const ref=plain(bridge.compile(source,'js','{}',true,JSON.stringify({A:other}),true));
+      assert.equal(ref.ok,false);
+      assert.deepEqual({code:issue.code,message:issue.message,file:option(file),...issue.locations[0]},ref.diagnostic);
+    }
+    // Valid Haxe input outside this slice must never be compiled by fallback.
+    assert.equal(pair(rootA,dependency.replace('7;', '7 + 1;')).value.issue.code,'unsupported_named_pair');
+    assert.equal(pair(rootA,dependency.replace('value =', 'value (Number) =')).value.issue.code,'unsupported_named_pair');
+    const textPair=pair(rootA,dependency.replace('7;', '"seven";'));
+    assert.equal(textPair.tag,'Ok');
+    assert.equal(backend.compile(textPair.value,'js').diagnostic.code,'unsupported_named_pair');
     const chain=Object.fromEntries(Array.from({length:34},(_,i)=>['N'+i,'module N'+i+'; interface value; implementation '+(i===33?'value = 1;':'import N'+(i+1)+' {value => other;}; value = other;')]));
     const chainRoot=rootA.replace('import A','import N0');
     for(const [source,modules,message] of [
