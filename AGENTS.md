@@ -1,5 +1,14 @@
 # Mira repository instructions
 
+Read the current [architectural principles and pragmatic reuse guidance](docs/design-notes.md#principi--direzione-concordata) before making architectural changes. These are the canonical repository guidance; versioned design notes, roadmaps and CI reports are historical unless explicitly identified as current. Keep the distinction between verified capabilities, agreed direction and proposals.
+
+## Single source of truth and static derivation
+
+- Do not require information already present in source and correctly derivable at compile time a second time from the programmer. Derive manifests, bindings, assembly configuration, RPC contracts/serialization/validation, service registration, and documentation from typed declarations and dependencies where feasible. Generated artifacts must be inspectable and verifiable; replacing handwritten JSON with duplicated Mira records alone does not solve the problem.
+- Keep ambiguous target/provider selection, public-service exposure, permissions (including native extern authorization), secrets, and deployment/application policy explicit. Static derivation must not silently expand privileges, expose private code, or remove boundary validation. Reuse shared adapters and native libraries; do not generate or require bespoke hosting glue per app when a shared verified path suffices.
+- Prefer compile-time resolution and native representations, small composable primitives, canonical semantic AST/IR, and a small runtime. Avoid runtime work or wrappers that can safely be eliminated; prove invariants before dropping guards and measure performance claims. Grammar is an interface to semantics: changing the syntax must not gratuitously change the checker, emitters or runtime.
+- Actively propose syntax/grammar improvements when helpful and explain tradeoffs, but obtain the author's explicit approval before adopting or changing the grammar. Preserve the supported grammar and behavior while experimenting with clearly identified profiles; generated parsers and self-hosting are valid implementation approaches when motivated and tested, not a requirement to duplicate the current implementation.
+
 ## Main is a continuously usable application platform
 
 - Develop Mira as a balanced language **and** ecosystem. Application readiness is the permanent priority, not the last milestone of a compiler or library roadmap. Every merge into main must preserve a documented, tested path to building a complete application with GUI, state/events, persistence (including a database), HTTP/RPC/remoting, error handling, and build/distribution on the declared supported targets. Native libraries and thin trusted adapters are legitimate parts of that path; universal portability is not required.

@@ -2,6 +2,8 @@
 
 Fotografia del 27 novembre 2026, baseline 0.89.3 integrata. Questo registro conserva il lavoro rimasto aperto dall'inizio del progetto, non soltanto la prossima roadmap. Fonti: documentazione storica nel repository, PR, discussioni di progetto recuperabili, principi architetturali e fonte «Riutilizzo pragmatico e portabilità progressiva». La ricostruzione è ampia ma non pretende di recuperare ogni messaggio o esperimento non conservato. Ogni voce ha un identificativo stabile; non rinumerare o cancellare quando risolta: riportare versione, PR, evidenza e nuovo eventuale limite. Non rappresenta una promessa di implementare tutto.
 
+**Come usare il registro oggi (23 dicembre 2026):** le voci iniziali e i riferimenti alle PR sono la fotografia del 27 novembre e gli aggiornamenti successivi sono cronologici; verificare l'ultimo aggiornamento pertinente e il codice corrente prima di aprire un task. Le priorità vincolanti sono i [principi di progetto](design-notes.md#principi--direzione-concordata) e la [roadmap multidimensionale](design-notes.md#roadmap-multidimensionale), non la numerazione delle vecchie roadmap. Non interpretare una voce A storica come prova che la feature manchi ancora.
+
 Legenda: A = aperta, P = implementazione parziale o limite verificato, R = rinviata deliberatamente, V = verifica o misura mancante, S = superata/risolta nel perimetro indicato. Le voci R non sono implicitamente approvate come feature. Priorità: correttezza prima; poi esigenze applicative e strumenti; poi estensioni e ottimizzazioni motivate da dati. Le voci possono dipendere da più aree. I riferimenti di versione indicano l'origine o il punto di consolidamento, non una scadenza.
 
 ## Sintassi e grammatica — SYN
@@ -182,7 +184,7 @@ QA-06 [A, documentazione] — Mantenere indice e stato delle questioni aperte ag
 
 ## Questioni storiche risolte o superate
 
-S-01 [S, 0.1+] — Mira autonomo, compilatore in Haxe, parser manuale modulare e resolver separato, target JS/PHP. Non riaprire come se fossero ancora indecisi.
+S-01 [S, 0.1+] — Mira autonomo, target JS/PHP, bootstrap in Haxe con parser manuale modulare e resolver separato. Autonomia e target sono decisioni consolidate; Haxe e il parser manuale descrivono l'implementazione della fase storica, non vietano generatori o self-hosting. Conservare comportamento e test e approvare le eventuali modifiche di grammatica separatamente.
 
 S-02 [S, 0.2–0.14] — Sezioni, blocchi multi-parametro/nullari, closure, pipeline >>, accesso ~ e precedenza, record/liste, valori locali immutabili e condizioni lazy. La generalizzazione delle sezioni/currying è distinta.
 
@@ -197,6 +199,8 @@ S-06 [S, 0.65–0.82] — Moduli isolati/piatti, export/import/alias, firme pubb
 S-07 [S, 0.83–0.89.3] — Servizi Text/JSON/Result/Date/Storage/HTTP, import app checked e correzioni di troncamento/retry, Chromium reale, uguaglianza numerica portabile e resto frazionario. Vedi consolidation-089.md per versioni, PR, run e limiti.
 
 ## Priorità operative (proposta)
+
+Non usare questa lista come ordine di lavoro odierno: è conservata per tracciare il percorso. Vedi la [roadmap multidimensionale](design-notes.md#roadmap-multidimensionale).
 
 Prima: NUM-01/02 (politica e correttezza), TYPE-10 e HOST-04/06/07 (Option/Result e confini), senza introdurre sintassi o envelope inutili. Poi MOD-06 e TOOL-01 (tooling multifile), codec, GUI checked e updater, effetti tipizzati, workspace/IDE. In parallelo verifiche QA e dogfooding. Le versioni 0.89.4, 0.90–0.94 sono indicative nel rapporto di consolidamento, non assegnare tutto il registro a una release.
 
@@ -354,3 +358,7 @@ COMP-07 [R, esperimenti #334–#336] — Cattura selettiva delle closure e code 
 ### APP-05 — primo audit candidato
 
 Il [rapporto di audit](design-notes.md#audit-iniziale-di-utilizzabilità-7-dicembre-2026) distingue evidenze CI della #339, copertura mancante e priorità applicative. Prima azione: test Chromium del registro locale. Successive: HTTP reale con lifecycle, percorso checked full-stack riusabile con DB e remoting, guida verificata da progetto nuovo. HOST-10 e COMP-07 restano in roadmap, non bloccanti.
+
+## Aggiornamento 23 dicembre 2026 — derivazione statica e immediatezza
+
+MOD-06, HOST-04, HOST-06, HOST-07, TYPE-10 e TOOL-01 hanno già incrementi concreti: configurazione multifile, contratti/provider, Option/Result condivisi, progetto `Project.mira` e profilo SQLite/RPC, workspace IDE. Non ripartire da zero o dedurne copertura generale. Il [principio 13](design-notes.md#13-unica-fonte-di-verità-e-derivazione-statica) richiede di censire duplicazioni residue e derivare le informazioni dai sorgenti quando corretto; autorizzazioni, esposizione remota e scelte non univoche rimangono esplicite. Il Grammar Lab di grammatiche dichiarative di testo esiste, ma non equivale al lavoro SYN-01 sui profili del parser del linguaggio. L'SDK 0.110 è pubblicato; non confondere il percorso di release con il default del bootstrap nel checkout. Nessun nuovo ordine rigido dei filoni e nessuna nuova sintassi implicita.

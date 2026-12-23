@@ -10,6 +10,9 @@ These are one run's wall-clock job durations, not a statistical baseline.
 The [application-readiness principle](design-notes.md#equilibrio-e-utilizzabilita-continua-7-dicembre-2026) adds a review gate, not a new workflow or a claim of existing coverage. For significant merges, report revision-specific CI and verified sentinel paths (local GUI persistence; full-stack browser/DB/RPC; network effects; Studio/Doc), affected documented APIs, supported target/build path, performance evidence when relevant, and remaining gaps. Keep user preview review. Existing green checks are necessary, not sufficient for a scenario they do not exercise. Audit the baseline and automate missing assertions incrementally; do not silently waive a broken established application path or require a complete effect system before shipping other capabilities.
 
 ## Required correctness and publication
+
+The rules below record the initial consolidation; the fourth increment and intentional SDK publication supersede the corresponding Windows, screenshot and SDK scheduling rules. The current workflow YAML and scope scripts are authoritative for actual execution. Do not waive applicable correctness checks or review gates.
+
 - Core compiler, positive/negative tests, JS/PHP checks, documentation and
   full-stack integration still run on every PR and on main. Manual runs remain available.
 - Studio always builds its real PWA, all browser assertions (including responsive
@@ -27,6 +30,8 @@ The [application-readiness principle](design-notes.md#equilibrio-e-utilizzabilit
   The comparison still runs on main or manual runs.
 
 ## Performance
+
+Initial performance policy (historical; see the fourth increment and current operational summary below).
 A separate Mira performance and knowledge profiling workflow runs on relevant
 compiler/library/fixture/benchmark changes, weekly on Monday and on manual
 dispatch. It keeps all original measurement and correctness assertions and the
@@ -215,3 +220,7 @@ GitHub immutable-release enforcement). See [SDK instructions](../sdk/README.md).
 The [0.109 release run](https://github.com/Spyryto/Mira/actions/runs/50177990681)
 passed preflight, both SDK jobs and publication. Docs packaging is tested on
 SDK builds, not on every documentation-only PR.
+
+## Current operational summary (2026-12-23)
+
+The workflow definitions under `.github/workflows/` and `scripts/ci-scope.mjs` determine applicable checks. Core compiler, full-stack, and Studio correctness are preserved on PR/main; routine Studio screenshots and UI timing are manual-dispatch only; functional browser verification remains required. Windows packaging on PRs follows the conservative scope classifier; main/manual runs retain it. The SDK workflow triggers on the declared SDK/build/test/gate paths, `sdk-release` branch pushes, SDK tags and manual dispatch, not ordinary main pushes. Publication requires the existing preflight and test gates. Separate performance workflows are required when relevant or explicitly requested; do not fabricate measurements from ordinary preview builds. Preserve revision-specific evidence, CI and user review before merging. See [SDK 0.110 release](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110), published 22 December 2026. No workflow behavior changes in this documentation update.

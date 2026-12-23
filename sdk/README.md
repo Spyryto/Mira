@@ -6,12 +6,13 @@ This version includes the documentation consolidation prepared in 0.109.1
 (PR #392) and the integrated N2/N3 type-checker changes (PRs #389/#391).
 It is an intentional pre-1.0 change to inferred types, not a fully
 backward-compatible patch. No new syntax, emitter, runtime or dependency.
-The 0.109.1 documentation-only version was prepared but the distribution
-pointer remains on the published SDK 0.109 at the time of this preparation.
-Versioned 0.110 assets default to 0.110; the source checkout remains pinned
-to the previously published 0.109 unless MIRA_VERSION overrides it.
-During review, candidate artifacts are for offline verification; do not activate the distribution
-pointer or create a release until the candidate and exact main CI are approved.
+The [SDK 0.110 release](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110)
+was published on 22 December 2026 through the intentional distribution workflow.
+Versioned 0.110 bootstrap assets default to 0.110. The bootstrap scripts in the
+source checkout are still pinned to 0.109 unless `MIRA_VERSION` overrides it;
+use the versioned release assets or explicitly select 0.110 and verify with `info`.
+For future releases, candidate artifacts are for verification only until exact-main
+CI and user review are complete.
 
 Two bootstrap scripts, same commands; no npm/Composer dependency at runtime.
 The JavaScript host requires Node 22+, the PHP host PHP CLI 8.3+ (proc_open,
@@ -190,8 +191,8 @@ select the older version before running the bootstrap. For example, on POSIX
 shells: `MIRA_VERSION=0.109 node mira.js info`; on PowerShell:
 `$env:MIRA_VERSION = '0.109'; node mira.js info`; on cmd.exe:
 `set MIRA_VERSION=0.109` and then `node mira.js info`. Repeat with `php mira.php`
-for the PHP bootstrap. Clear MIRA_VERSION (or explicitly select 0.110) to
-return to the candidate. Use `info` to confirm the version and cache. No automatic migration or
+for the PHP bootstrap. Select MIRA_VERSION=0.110 explicitly to return to 0.110; clearing it
+returns to the bootstrap's own default (0.110 in versioned release assets, 0.109 in the source checkout). Use `info` to confirm the version and cache. No automatic migration or
 modification of your source files is performed. See the
 [type-checker migration guide](../docs/type-checker.md#mira-0110-numeric-migration).
 

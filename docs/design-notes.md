@@ -4,9 +4,268 @@ Questo quaderno raccoglie decisioni e proposte delle discussioni sul linguaggio.
 
 ## Principi — direzione concordata
 
-Un linguaggio ricco con un runtime povero. Spostare a compile time le decisioni che possono essere prese correttamente, senza aumentare inutilmente la complessità del compilatore. La ricchezza sintattica, la tipizzazione e l'analisi statica non devono obbligare a portare nel programma generato parser, tabelle grammaticali, wrapper nominali o dispatch dinamico evitabile.
+Questa sezione sincronizza le direttive architetturali del progetto Mira (23 dicembre 2026). Sono obiettivi e criteri permanenti, non attestazioni di funzionalità già implementate. Le procedure operative sono in [AGENTS.md](../AGENTS.md); la sezione successiva aggiunge il requisito permanente di utilizzabilità applicativa. Le sezioni per versione più sotto conservano la prospettiva storica della revisione citata, non ridefiniscono queste direttive.
 
-Preferire primitive componibili, rappresentazioni canoniche, API piccole, disaccoppiamento e rappresentazioni native dei target JS/PHP. Eleganza non significa minimalismo assoluto: introdurre complessità quando utile e motivarla. Verificare correttezza e costo con CI e benchmark (compilazione, throughput, esecuzione, dimensioni del codice e del runtime, memoria e DOM). Non promettere costo zero senza misure. Prima della 1.0 documentare eventuali incompatibilità senza sacrificare buone scelte architetturali.
+### 1. Visione fondamentale
+
+Un linguaggio ricco con un runtime povero.
+
+Mira vuole offrire elevata espressività, sicurezza, leggibilità e capacità di astrazione, mantenendo semplice, compatto ed efficiente il codice generato.
+
+La ricchezza del linguaggio non deve necessariamente tradursi in complessità a runtime.
+
+### 2. Compile time first
+
+Ogni decisione che può essere presa correttamente a compile time dovrebbe, per quanto ragionevole, essere presa a compile time.
+
+Il runtime dovrebbe contenere soltanto ciò che dipende realmente dall’esecuzione del programma.
+
+Questo principio riguarda, fra le altre cose:
+
+* Analisi e trasformazioni della grammatica.
+* Precedenza e associatività degli operatori.
+* Risoluzione degli operatori personalizzati.
+* Risoluzione dei riferimenti e delle dipendenze.
+* Inferenza e verifica dei tipi.
+* Dimostrazione delle proprietà dei refinement types.
+* Specializzazione delle funzioni.
+* Analisi delle dipendenze delle view.
+* Generazione degli updater della GUI.
+* Generazione dei contratti di comunicazione e persistenza.
+
+Non introdurre meccanismi dinamici per risolvere problemi già risolvibili staticamente.
+
+### 3. Astrazioni a costo zero
+
+Preferire astrazioni che possano essere eliminate durante la compilazione.
+
+Quando possibile:
+
+* I tipi nominali non richiedono wrapper runtime.
+* Le annotazioni di tipo non generano codice eseguibile.
+* I refinement dimostrati staticamente non richiedono guardie runtime.
+* Gli operatori personalizzati vengono risolti staticamente.
+* Le configurazioni grammaticali non vengono incorporate nei programmi generati.
+* Le astrazioni della GUI producono operazioni specializzate sui nodi effettivi.
+
+Un programma scritto utilizzando le astrazioni di Mira dovrebbe idealmente avere prestazioni e dimensioni comparabili a quelle di un programma equivalente scritto direttamente nel linguaggio di destinazione.
+
+Questo è un obiettivo da verificare empiricamente, non una garanzia da presumere.
+
+### 4. Semplicità architetturale
+
+Mira ricerca l’eleganza, non necessariamente il minimalismo assoluto.
+
+Una funzionalità aggiuntiva è desiderabile quando rende il sistema complessivamente più semplice, espressivo, corretto o efficiente.
+
+Preferire:
+
+* Primitive semplici e componibili.
+* Trasformazioni locali e comprensibili.
+* Componenti disaccoppiati.
+* Rappresentazioni intermedie canoniche.
+* API piccole e coerenti.
+* Riutilizzo delle implementazioni esistenti.
+* Assenza di dipendenze non necessarie.
+
+Evitare la complessità accidentale, le astrazioni premature e i framework introdotti senza un beneficio concreto.
+
+Quando una complessità significativa è necessaria, utile o provvisoria, documentarne le motivazioni.
+
+### 5. Sintassi e semantica
+
+La sintassi è un’interfaccia verso la semantica del linguaggio, non la semantica stessa.
+
+Lexer e parser dovrebbero poter evolvere senza richiedere modifiche indiscriminate al type checker, agli emitter o al runtime.
+
+Favorire una rappresentazione interna canonica, indipendente dalle varianti sintattiche.
+
+Mira predilige una combinazione naturale di:
+
+* Identificatori discorsivi, anche composti da più parole.
+* Selettori ispirati a Smalltalk.
+* Operatori simbolici per operazioni fondamentali.
+* Operatori logici testuali: AND, OR, NOT.
+* Blocchi e funzioni come valori di prima classe.
+* Annotazioni di tipo facoltative.
+
+Le famiglie di precedenza dovrebbero essere poche, coerenti e comprensibili.
+
+Gli operatori personalizzati dovrebbero poter dichiarare staticamente la propria precedenza e associatività, preferibilmente attraverso relazioni con le famiglie esistenti.
+
+Le estensioni sintattiche non devono modificare silenziosamente l’interpretazione del codice di altri moduli.
+
+### 6. Grammar Lab
+
+Mira Studio dovrebbe includere un laboratorio per sperimentare con la grammatica del linguaggio.
+
+Il laboratorio dovrebbe utilizzare il compilatore effettivo, evitando la creazione di un parser parallelo puramente dimostrativo.
+
+Possibili ambiti di sperimentazione:
+
+* Identificatori Unicode.
+* Caratteri ammessi negli identificatori.
+* Keyword e loro localizzazione.
+* Operatori, precedenze e associatività.
+* Delimitatori e regole sintattiche.
+* Profili grammaticali alternativi.
+
+Il laboratorio dovrebbe mostrare le conseguenze delle modifiche attraverso token, AST, diagnostica, codice generato, benchmark e verifica di compatibilità con programmi esistenti.
+
+Distinguere chiaramente la grammatica ufficiale dai profili sperimentali.
+
+### 7. Sistema di tipi
+
+Il sistema di tipi dovrebbe combinare quattro capacità complementari:
+
+* Inferenza: ridurre la necessità di dichiarazioni esplicite.
+* Nominalità: proteggere l’identità semantica dei dati.
+* Strutturalità: favorire il polimorfismo, la composizione e il decoupling.
+* Refinement: esprimere proprietà e invarianti dei valori.
+
+Le dichiarazioni :: introducono identità nominali distinte.
+
+La specializzazione nominale conserva la compatibilità verso il tipo di base, senza rendere automaticamente intercambiabili tipi fratelli.
+
+La proiezione strutturale ~ Tipo consente di ignorare l’identità nominale esterna di un record, ammettendo campi aggiuntivi ma conservando le identità dei tipi contenuti e i vincoli applicabili.
+
+I refinement types utilizzano where per dichiarare proprietà dei valori.
+
+#### Verifica dei refinement
+
+Distinguere tre situazioni:
+
+1. Vincolo dimostrato staticamente: nessun controllo runtime.
+2. Vincolo certamente violato: errore di compilazione.
+3. Vincolo non dimostrabile staticamente: costruzione verificata a runtime oppure validazione esplicitamente fallibile.
+
+Finché un meccanismo di verifica necessario non è implementato, non dichiarare garantita una proprietà che il compilatore non può effettivamente assicurare.
+
+Le eccezioni sono appropriate per violazioni delle invarianti del programma. Gli errori prevedibili dell’applicazione dovrebbero preferibilmente essere rappresentati mediante risultati tipizzati.
+
+### 8. GUI e reattività
+
+La GUI dovrebbe beneficiare degli stessi principi di specializzazione statica.
+
+Quando le dipendenze di una view sono determinabili a compile time, il compilatore dovrebbe poter generare updater specializzati che aggiornano direttamente le parti interessate.
+
+Preferire:
+
+* Aggiornamenti granulari.
+* Identità stabile dei componenti.
+* Riutilizzo dei nodi esistenti.
+* Analisi statica delle dipendenze.
+* Stato immutabile.
+* Separazione fra stato, presentazione ed effetti.
+
+Evitare la ricostruzione sistematica di rappresentazioni intermedie e il lavoro di riconciliazione che può essere eliminato staticamente.
+
+Le strutture realmente dinamiche, come liste, componenti condizionali e operazioni asincrone, possono richiedere meccanismi runtime dedicati.
+
+L’obiettivo non è eliminare il runtime a ogni costo, ma eliminare il lavoro runtime superfluo.
+
+### 9. Interoperabilità e target
+
+Mira dovrebbe integrarsi naturalmente con gli ambienti di destinazione.
+
+Preferire la generazione di codice idiomatico e l’utilizzo delle rappresentazioni native di JavaScript, PHP e degli eventuali target futuri.
+
+Evitare di simulare un intero ecosistema Mira sopra ciascun linguaggio ospite quando non è necessario.
+
+Le differenze semantiche fra target devono essere affrontate esplicitamente, privilegiando la correttezza e la prevedibilità.
+
+### 10. Prestazioni misurabili
+
+Non confondere eleganza teorica ed efficienza effettiva.
+
+Misurare separatamente:
+
+* Tempo di compilazione.
+* Throughput del compilatore.
+* Tempo di esecuzione.
+* Dimensioni del codice generato.
+* Dimensioni del runtime necessario.
+* Allocazioni e consumo di memoria.
+* Prestazioni degli aggiornamenti della GUI.
+* Overhead introdotto dalle singole astrazioni.
+
+Quando possibile, confrontare il codice generato con implementazioni native equivalenti.
+
+Valutare anche dispositivi con risorse limitate, non soltanto computer moderni.
+
+La correttezza ha precedenza sulle ottimizzazioni.
+
+### 11. Sviluppo evolutivo
+
+Procedere attraverso incrementi piccoli, autonomi e verificabili.
+
+Ogni nuova funzionalità dovrebbe:
+
+* Avere una motivazione concreta.
+* Integrarsi coerentemente con le funzionalità esistenti.
+* Essere accompagnata da test positivi e negativi.
+* Essere verificata sui target supportati.
+* Essere documentata in Mira Studio.
+* Essere integrata soltanto dopo il superamento della CI.
+
+Prima della versione 1.0, evitare che la compatibilità retroattiva impedisca miglioramenti architetturali significativi. Documentare comunque le modifiche incompatibili.
+
+Distinguere sempre funzionalità implementate, sperimentali e pianificate.
+
+### 12. Mira Studio come laboratorio permanente
+
+Mira Studio non è soltanto un IDE.
+
+È contemporaneamente:
+
+* Manuale interattivo.
+* Ambiente di programmazione.
+* Laboratorio del sistema di tipi.
+* Laboratorio della grammatica.
+* Esploratore dell’architettura del compilatore.
+* Ambiente di benchmark.
+* Documentazione dell’evoluzione del linguaggio.
+
+Dovrebbe permettere di comprendere non soltanto come utilizzare Mira, ma anche come funziona, perché sono state prese determinate decisioni e quali conseguenze producono.
+
+### 13. Unica fonte di verità e derivazione statica
+
+Ogni informazione già espressa nel sorgente e deducibile correttamente a compile time non dovrebbe essere richiesta una seconda volta al programmatore.
+
+Il compilatore e il tooling devono riutilizzare le informazioni disponibili nel sorgente, nelle firme, nei tipi, nei contratti e nelle dipendenze per generare, quando possibile:
+
+* Manifesti, binding e configurazioni di assemblaggio.
+* Contratti client-server, serializzazione e validazione dei dati.
+* Registrazioni dei servizi e collegamenti agli adapter.
+* Metadati e documentazione derivabili dal codice.
+
+Gli artefatti generati devono essere verificabili e ispezionabili. Evitare di mantenere manualmente informazioni ridondanti, anche quando sono espresse in Mira anziché in JSON o in altri formati.
+
+Rimangono esplicite le scelte non deducibili univocamente, dipendenti dall'ambiente o rilevanti per la sicurezza: selezione del target o del provider quando ambigua, esposizione dei servizi, autorizzazioni, credenziali e politiche applicative. La derivazione statica non deve ampliare implicitamente le capacità o i permessi di un programma.
+
+Preferire librerie e adapter riutilizzabili, affinché la stessa integrazione nativa non debba essere riscritta per ogni applicazione. L'obiettivo è ridurre la complessità accidentale dello sviluppo senza compromettere correttezza, sicurezza e trasparenza.
+
+### Criterio guida
+
+Prima di introdurre una nuova funzionalità, chiedersi:
+
+* Quanto migliora l’espressività?
+* Quanto migliora la correttezza?
+* Quanto aumenta la complessità del compilatore?
+* Quanto aumenta la complessità del runtime?
+* Possiamo risolvere staticamente una parte maggiore del problema?
+* Possiamo ottenere lo stesso risultato componendo primitive già esistenti?
+
+Massimizzare le capacità del linguaggio, minimizzando il lavoro necessario durante l’esecuzione.
+
+### Riutilizzo pragmatico e portabilità progressiva
+
+Mira deve poter utilizzare direttamente le capacità native dei propri target, senza richiedere la reimplementazione delle librerie esistenti.
+Inizialmente può agire come linguaggio di orchestrazione, composizione e glue code.
+Le astrazioni indipendenti dal target devono emergere da esigenze concrete, non da un obbligo preventivo di portabilità.
+Le implementazioni possono essere progressivamente sostituite con codice Mira, librerie native alternative o codice specializzato dal compilatore.
+Quando possibile, la scelta dell'implementazione avviene a compile time, senza introdurre indirezioni o costi runtime superflui.
+
 
 ## Equilibrio e utilizzabilita continua (7 dicembre 2026)
 
@@ -86,7 +345,7 @@ Le forme (+), (*), (AND), (OR), (NOT) sono funzioni di prima classe; le sezioni 
 
 ## Precedenze — implementazione attuale e direzione concordata
 
-In 0.52 accesso ~ e applicazione per giustapposizione precedono gli operatori binari preesistenti; aritmetica, confronti e >> condividono ancora il livello sinistro-associativo. Seguono NOT, AND, OR. Non confondere questa grammatica verificata con la proposta seguente.
+Fotografia storica della 0.52 (non specifica della grammatica attuale): accesso ~ e applicazione per giustapposizione precedono gli operatori binari preesistenti; aritmetica, confronti e >> condividono ancora il livello sinistro-associativo. Seguono NOT, AND, OR. Non confondere questa grammatica verificata con la proposta seguente.
 
 Direzione: poche famiglie, precedenze e associatività configurabili. La configurazione iniziale proposta, dalla precedenza più alta alla più bassa, è accesso ~, aritmetica + - * / %, confronto == != < > <= >=, NOT, AND, OR, pipeline >>. L'aritmetica conserva l'ordine sinistro di Smalltalk (2 + 3 * 4 vale 20). Il posizionamento preciso del pipeline, le interazioni con selettori e il comportamento dei confronti concatenati vanno sperimentati prima di fissarli. Un confronto non associativo potrebbe richiedere parentesi o AND esplicito. Le parentesi conservano sempre la possibilità di disambiguare.
 
@@ -108,7 +367,11 @@ La parte sinistra parentetica distingue le proprietà sintattiche di un operator
 
 Preferire relazioni above, below, same as rispetto a numeri arbitrari. Possibile modello: grafo di precedenze con verifica di cicli; operatori non confrontabili richiedono parentesi, non una scelta arbitraria. Associatività left, right, none. Occorre ancora definire lessico dei simboli, regole di collisione, operatori prefissi/postfissi, scope e import espliciti: una libreria non deve cambiare silenziosamente il parsing del chiamante. Overloading basato sui tipi è un problema separato, da rinviare fino alla stabilizzazione del checker.
 
-## Grammar Lab — direzione concordata, non implementata
+<a id="grammar-lab--direzione-concordata-non-implementata"></a>
+
+## Grammar Lab — direzione concordata, implementazione parziale
+
+Aggiornamento 23 dicembre 2026: il [Grammar Lab esistente](../studio/grammar-lab.js) usa `grammarAnalyze`, `grammarEmit` e `check` del compilatore per grammatiche dichiarative di testo, automi, emissione e refinement. Non è ancora il laboratorio completo di profili del lexer/parser del linguaggio Mira descritto qui; non confondere i due ambiti.
 
 Parametrizzare gradualmente il lexer e parser effettivi, senza scrivere un parser parallelo dimostrativo. Una tabella di operatori e un Pratt parser o precedence climbing sono candidati, non ancora scelte implementate. Profilo grammaticale serializzabile: caratteri degli identificatori, keyword, operatori, precedenze e associatività. L'AST semantico deve essere canonico e indipendente dal profilo.
 
@@ -814,6 +1077,8 @@ Scegliere la semantica Number di % già espressa da JS e riusare PHP fmod. Corre
 
 ## Direzione dopo la 0.89.3
 
+Questa sequenza è la proposta della revisione 0.89.3, non una lista di prerequisiti attuali; per le priorità operative vale la [roadmap multidimensionale](#roadmap-multidimensionale).
+
 La revisione complessiva è in [Consolidamento Mira 0.83–0.89.3](consolidation-089.md), incluso nel quaderno Studio. La 0.89.1–0.89.3 sono integrate con CI verde. Prossima proposta: 0.89.4, coerenza Option/Result senza nuove keyword; decisione separata per divisione per zero, non finiti e overflow. Poi 0.90 tooling multifile, 0.91 codec, 0.92 GUI checked, 0.93 effetti tipizzati, 0.94 workspace. Numerazione indicativa e priorità rivedibili: la 1.0 deve essere uno strumento di lavoro, non una conta di feature.
 
 ## Registro storico delle questioni aperte
@@ -880,6 +1145,8 @@ gli esempi positivi/negativi, i limiti e le prove CI sono nel
 
 
 ## Native extern (sperimentale)
+
+La [guida extern](externs.md) documenta anche la successiva generalizzazione tipizzata della 0.109 e gli incrementi di ottimizzazione; i limiti qui riportati sono quelli del primo incremento.
 
 Una firma tipizzata, implementazioni JS/PHP delimitate come testo nativo, espressioni o corpi multilinea. Checked e permesso esplicito allowExterns; il corpo è fidato, non analizzato. Funzione diretta senza dispatch host, non ancora inline. Vedi [Native extern](externs.md) e la sezione dedicata in Mira Docs.
 
