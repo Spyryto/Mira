@@ -270,6 +270,8 @@ Regola di revisione per introdurre, ampliare o mantenere L3 quando si interviene
 
 Misurare le alternative su uno stesso perimetro funzionale: distinguere sorgente Mira e sorgente nativo scritto a mano (anche inline negli extern), primitive native esposte, configurazioni manuali e logica duplicata tra target; riportare separatamente byte di codice generato, dipendenze runtime, tempi, memoria e verifiche del contratto quando rilevanti. Non introdurre soglie arbitrarie di righe di codice: la necessità di L3 si dimostra con il mancato soddisfacimento di un requisito, non con una percentuale di codice nativo.
 
+Audit applicativo del principio 14: [censimento degli adapter, evidenze e priorità verso Mira 1](native-adapter-audit.md) (fotografia del 23 dicembre 2026; nel quaderno di progettazione di Studio).
+
 ### Criterio guida
 
 Prima di introdurre una nuova funzionalità, chiedersi:
