@@ -69,6 +69,11 @@ try {
   const ok = run([thread, thread, start, answer, answer, comment, {type:'future'}, done, done], 'abc', 'fragment');
   assert.equal(ok.phase, 'completed');
   assert.equal(ok.answer, '🌱');
+  assert.equal(run([start,answer,done], 'abc').error, 'missing_thread');
+  assert.equal(run([thread,start,answer,{...answer,item:{...answer.item,text:'different'}},done]).error, 'conflicting_final');
+  assert.equal(run([thread,start,start,answer,done,{type:'turn.failed'}]).phase, 'completed');
+  for (const type of ['approval.required','user_input.required'])
+    assert.equal(run([thread,start,{type}]).error, type);
   const mismatch = run([thread], 'different');
   assert.equal(mismatch.thread, 'different');
   assert.equal(mismatch.error, 'thread_mismatch');

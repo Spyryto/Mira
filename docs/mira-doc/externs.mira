@@ -20,6 +20,12 @@ document ([Doc Block]) = [
       {label: "Target", detail: "Funzione nativa emessa una volta, senza dispatch nella tabella host."}
     ], note: "L'inlining arbitrario delle espressioni non è implementato; alcuni builtin PHP hanno percorsi specializzati documentati sotto. Non è una promessa di costo zero.", source: "docs/externs.md."}
   ]},
+  Section: {id: "mtr", heading: "Mira Task Runner da terminale", blocks: [
+    Paragraph: "MTR è una CLI sperimentale per Windows e Linux. Il programma checked in tools/mtr-mira/Cli.mira usa Node per avviare Codex senza shell. Mira valida la issue pubblica di Spyryto/Mira, chiede conferma e salva il turno prima di avviare il processo.",
+    Code: "node tools/mtr-mira/build.mjs\nnode tools/mtr-mira/cli.test.mjs",
+    Paragraph: "Con SDK 0.110 installato e Node 22.13 o successivo, questi comandi compilano la CLI e la provano offline con dati simulati. Per configurare MTR_STATE_DIR e MTR_CODEX seguire tools/mtr/README.md. Il programma richiede un terminale locale.",
+    Paragraph: "Start mostra il prompt da approvare. Status legge lo stato locale e result restituisce la risposta del turno completato. Dopo una disconnessione verificare il thread in Cloud. Resume invia un nuovo turno a pagamento e richiede conferma esplicita di inattività."
+  ]},
   Section: {id: "trust", heading: "Confine di fiducia", blocks: [
     Paragraph: "Il corpo nativo è opaco per il compilatore: non viene eseguito durante l'analisi e il tipo dichiarato del risultato è una promessa, non una prova. Il chiamante deve abilitare allowExterns nel manifest host e compilare checked. Non abilitare su sorgenti non fidati.",
     Code: "{\"allowExterns\":true}",

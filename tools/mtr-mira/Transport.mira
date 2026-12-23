@@ -1,0 +1,45 @@
+module Transport;
+interface
+native process start: args: environment: limit: output: errors: seed: callback: :: (Text, [Text], [Text], Number, Text, Text, Task State, (Task State, Process Event) -> Task State) -> Text;
+import TaskRunner / Types { Process Event; Task State; };
+implementation
+native process start: command (Text), args: argv ([Text]), environment: names ([Text]), limit: limit (Number), output: output (Text), errors: errors (Text), seed: seed (Task State), callback: handler ((Task State, Process Event) -> Task State) -> Text = extern {
+  JS body: """
+    let state = seed;
+    const cp = process.getBuiltinModule('node:child_process');
+    const readline = process.getBuiltinModule('node:readline');
+    if (typeof handler !== 'function') throw new Error('process callback must be callable');
+    if (!Array.isArray(argv)) throw new Error('process arguments must be an array');
+    const emit = event => { state = handler(state, event); };
+    let child;
+    try {
+      child = cp.spawn(command, argv, {
+        shell: false,
+        env: Object.fromEntries(names.map(name => [name, process.env[name]])),
+        timeout: limit, killSignal: 'SIGKILL',
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+    } catch (error) {
+      emit({kind:'error', stream:'process', line:'', exit:-1, error:error.message});
+      emit({kind:'exit', stream:'process', line:'', exit:-1, error:''});
+      return '';
+    }
+    const lines = (stream, name, file) => {
+      if (file) stream.on('data', bytes => process.getBuiltinModule('node:fs').appendFileSync(file, bytes, {flush:true}));
+      const reader = readline.createInterface({input: stream, crlfDelay: Infinity});
+      reader.on('line', line => emit({kind: 'line', stream: name, line, exit: -1, error: ''}));
+      reader.on('error', error => emit({kind: 'error', stream: name, line: '', exit: -1, error: String(error.message || error)}));
+    };
+    lines(child.stdout, 'stdout', output);
+    lines(child.stderr, 'stderr', errors);
+    child.on('error', error => emit({kind: 'error', stream: 'process', line: '', exit: -1, error: String(error.message || error)}));
+    child.on('close', (code, signal) => {
+      emit({kind: 'exit', stream: 'process', line: '', exit: code === null ? -1 : code, error: signal || ''});
+    });
+
+    return String(child.pid);
+  """,
+  PHP body: """
+    throw new RuntimeException('Process Probe is JS/Node-only');
+  """
+};

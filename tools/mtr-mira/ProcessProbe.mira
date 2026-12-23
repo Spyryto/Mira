@@ -4,6 +4,7 @@ result;
 implementation
 import TaskRunner { initial: ; observe: event: ; };
 import TaskRunner / Types { Process Event; Task State; };
+import Transport { native process start: args: environment: limit: output: errors: seed: callback: ; };
 fixture arguments: offset (Number) -> [Text] = extern {
   JS expression: "process.argv.slice(offset)",
   PHP body: "throw new RuntimeException('Node only');"
@@ -13,40 +14,10 @@ fixture argument: index (Number) -> Text = extern {
   PHP body: "throw new RuntimeException('Node only');"
 };
 
-native process start: command (Text), args: argv ([Text]), seed: seed (Task State), callback: handler ((Task State, Process Event) -> Task State) -> Text = extern {
-  JS body: """
-    let state = seed;
-    const cp = process.getBuiltinModule('node:child_process');
-    const readline = process.getBuiltinModule('node:readline');
-    if (typeof handler !== 'function') throw new Error('process callback must be callable');
-    if (!Array.isArray(argv)) throw new Error('process arguments must be an array');
-    const child = cp.spawn(command, argv, {
-      shell: false,
-      timeout: 5000, killSignal: 'SIGKILL',
-      stdio: ['ignore', 'pipe', 'pipe']
-    });
-
-    const emit = event => { state = handler(state, event); console.log(JSON.stringify({event, state})); };
-    const lines = (stream, name) => {
-      const reader = readline.createInterface({input: stream, crlfDelay: Infinity});
-      reader.on('line', line => emit({kind: 'line', stream: name, line, exit: -1, error: ''}));
-      reader.on('error', error => emit({kind: 'error', stream: name, line: '', exit: -1, error: String(error.message || error)}));
-    };
-    lines(child.stdout, 'stdout');
-    lines(child.stderr, 'stderr');
-    child.on('error', error => emit({kind: 'error', stream: 'process', line: '', exit: -1, error: String(error.message || error)}));
-    child.on('close', (code, signal) => {
-      emit({kind: 'exit', stream: 'process', line: '', exit: code === null ? -1 : code, error: signal || ''});
-
-    });
-
-    return String(child.pid);
-  """,
-  PHP body: """
-    throw new RuntimeException('Process Probe is JS/Node-only');
-  """
+trace: event (Process Event), state: state (Task State) -> Task State = extern {
+  JS body: "console.log(JSON.stringify({event, state})); return state;",
+  PHP body: "throw new RuntimeException('Node only');"
 };
-
 result = native process start: (fixture argument: 3), args: (fixture arguments: 4),
-  seed: (initial: (fixture argument: 2)),
-  callback: {state, event | observe: state, event: event};
+  environment: ["SystemRoot","PATH"], limit: 5000, output: "", errors: "", seed: (initial: (fixture argument: 2)),
+  callback: {state, event | trace: event, state: (observe: state, event: event)};

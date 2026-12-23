@@ -26,3 +26,5 @@ jobs:
       - run: node mtr-sdk/mira.js install mtr-sdk/mira-sdk.json
       - run: node tools/mtr-mira/check.mjs
       - run: node tools/mtr-mira/process-probe.test.mjs
+      - run: node tools/mtr-mira/build.mjs
+      - run: node tools/mtr-mira/cli.test.mjs
