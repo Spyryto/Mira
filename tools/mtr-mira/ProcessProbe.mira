@@ -1,0 +1,41 @@
+module Process Probe;
+interface
+result;
+implementation
+Process Event := {kind: Text, stream: Text, line: Text, exit: Number, error: Text};
+
+native process start: command (Text), args: argv ([Text]), callback: handler ((Process Event) -> Process Event) -> Text = extern {
+  JS body: """
+    const host = globalThis.__mtrProcessHost ??= {next: 0, jobs: new Map()};
+    const cp = process.getBuiltinModule('node:child_process');
+    const readline = process.getBuiltinModule('node:readline');
+    if (typeof handler !== 'function') throw new Error('process callback must be callable');
+    if (!Array.isArray(argv)) throw new Error('process arguments must be an array');
+    const child = cp.spawn(command, argv, {
+      shell: false,
+      windowsVerbatimArguments: true,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    const id = 'mtr-process-' + (++host.next);
+    const emit = event => { handler(event); };
+    const lines = (stream, name) => {
+      const reader = readline.createInterface({input: stream});
+      reader.on('line', line => emit({kind: 'line', stream: name, line, exit: -1, error: ''}));
+      reader.on('error', error => emit({kind: 'error', stream: name, line: '', exit: -1, error: String(error.message || error)}));
+    };
+    lines(child.stdout, 'stdout');
+    lines(child.stderr, 'stderr');
+    child.on('error', error => emit({kind: 'error', stream: 'process', line: '', exit: -1, error: String(error.message || error)}));
+    child.on('close', (code, signal) => {
+      emit({kind: 'exit', stream: 'process', line: '', exit: code === null ? -1 : code, error: signal || ''});
+      host.jobs.delete(id);
+    });
+    host.jobs.set(id, child);
+    return id;
+  """,
+  PHP body: """
+    throw new RuntimeException('Process Probe is JS/Node-only');
+  """
+};
+
+result = native process start: "node", args: ["-e", "process.stdout.write('alpha\\nbeta\\n'); process.stderr.write('warning\\n');"], callback: {event | log event};

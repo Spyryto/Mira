@@ -1,0 +1,9 @@
+module TaskRunner;
+import Data / Outcome { Option; };
+import TaskRunner / Types { Task Event; Task State; };
+interface
+implementation
+initial: approved = if (approved) then {phase: "submitted", thread: "", answer: "", error: ""} else {phase: "prepared", thread: "", answer: "", error: ""};
+observe: state, event: event = if ((event ~ kind) == "thread.started") then update: state, with: {phase: "running", thread: (event ~ value)} else (if ((event ~ kind) == "item.completed") then update: state, with: {answer: (event ~ value)} else (if ((event ~ kind) == "turn.completed") then update: state, with: {phase: "completed"} else (if ((event ~ kind) == "process.error") then update: state, with: {phase: "failed", error: (event ~ value)} else (if ((event ~ kind) == "process.closed") then update: state, with: {phase: "unknown", error: "missing_terminal_event"} else state))));
+terminal: state = ((state ~ phase) == "completed") OR ((state ~ phase) == "failed") OR ((state ~ phase) == "unknown");
+answer: state = state ~ answer;
