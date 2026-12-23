@@ -1,5 +1,6 @@
 module TaskRunner / Types;
 interface
-Task Event := {kind: Text, value: Text, code: Integer};
-Task State := {phase: Text, thread: Text, answer: Text, error: Text};
+Process Event := {kind: Text, stream: Text, line: Text, exit: Number, error: Text};
+Task Event := {kind: Text, value: Text};
+Task State := {phase: Text, thread: Text, candidate: Text, answer: Text, error: Text};
 implementation

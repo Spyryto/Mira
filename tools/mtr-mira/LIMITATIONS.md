@@ -1,11 +1,24 @@
-# Mira 0.110 boundary and minimal reproducers
+# Checked Node experiment on SDK 0.110
 
-The protocol/state policy is implemented in checked Mira in `TaskRunner.mira`. The issue also requires GitHub HTTPS, durable atomic files, argv, a child process with streaming stdout/stderr, and incremental UTF-8/CRLF JSONL decoding.
+The commands in [the README](../mtr/README.md) check the signatures and run
+the compiled callback. Each probe assumes one already submitted turn.
+Mira validates the consumed fields, binds the thread, stages final text and
+publishes it only on completion. Terminal states absorb later events.
+Unrecognized event tags are ignored. Invalid consumed fields and ambiguous
+loss of transport require reconciliation. Usage and uninterpreted metadata
+are outside this experiment. Cancellation and input tags are synthetic fixtures.
 
-Released 0.110 has no typed process/stream capability or structural JSON value for arbitrary event variants. An extern body cannot solve this without putting lifecycle, parsing, or policy in target code: it is opaque trusted code and only sees declared parameters. That violates L0/L1/L2.
+The identity functions in extern-probes.mira cannot deliver multiple asynchronous
+events. The released host lacks child stream subscriptions. ProcessProbe uses
+L3 for argv, spawn, UTF-8 line framing, timeout, error/close delivery and retaining
+the callback result between events. JSON output traces are test instrumentation.
+TaskRunner uses a trusted JSON field reader for open nested input, returning
+empty text for missing, blank or non-string fields. The checker verifies the
+callback and field signatures. Native behavior requires the real child tests.
+Replace these boundaries when checked host subscriptions and open JSON field
+access cover the same fixtures.
 
-Minimal reproducer: a checked Mira function can declare `read: (Text) -> Text = extern { ... }`, but there is no checked process handle whose stdout chunks and exit event are separately observable. Fixed-schema JSON decoding cannot preserve the required open event set and raw JSONL. The previous `tools/mtr/mtr.mjs` remains a temporary reference only. Completing the remaining surface needs a separate typed process-stream and bounded JSONL capability increment.
-
-`extern-probes.mira` is an executable checked probe. It demonstrates that 0.110 accepts narrow trusted target expressions for JSON round-trip and identity-shaped process/chunk boundaries. The latter two are deliberately not used by the application: their `Text -> Text` signatures cannot represent argv arrays, process lifecycle, stderr, exit status, chunk boundaries, UTF-8 decoder state, or terminal-event validation. A passing checker result therefore does not establish a process or stream contract. This is the observed L3 boundary, not an implementation shortcut.
-
-`ProcessProbe.mira` is the next, callback-based contract. Mira owns the `Process Event` record and the application callback; the Node body only adapts `child_process.spawn`, two `readline.createInterface` instances, and `error`/`close` callbacks. `process-probe.test.mjs` runs the compiled Mira program against a real fake Node child and asserts incremental stdout lines, stderr lines, and exit status. The remaining limitation is lifecycle ownership: 0.110 has no standard cancellation/await effect, so this MVP exposes start plus callback events and leaves cancellation out of scope.
+No durable logs, result commit, replay by item ID, locking, duplicate submission
+guard, GitHub fetch, approval, CLI commands or operator cancellation yet.
+Before dispatch, test recovery including uncertain submissions and resolve a
+verified native executable or Node entrypoint on Windows. Never launch codex.cmd.

@@ -1,9 +1,65 @@
 module TaskRunner;
-import Data / Outcome { Option; };
-import TaskRunner / Types { Task Event; Task State; };
 interface
+initial: :: (Text) -> Task State;
+observe: event: :: (Task State, Process Event) -> Task State;
+transition: decoded: :: (Task State, Task Event) -> Task State;
+import TaskRunner / Types { Task Event; Task State; Process Event; };
 implementation
-initial: approved = if (approved) then {phase: "submitted", thread: "", answer: "", error: ""} else {phase: "prepared", thread: "", answer: "", error: ""};
-observe: state, event: event = if ((event ~ kind) == "thread.started") then update: state, with: {phase: "running", thread: (event ~ value)} else (if ((event ~ kind) == "item.completed") then update: state, with: {answer: (event ~ value)} else (if ((event ~ kind) == "turn.completed") then update: state, with: {phase: "completed"} else (if ((event ~ kind) == "process.error") then update: state, with: {phase: "failed", error: (event ~ value)} else (if ((event ~ kind) == "process.closed") then update: state, with: {phase: "unknown", error: "missing_terminal_event"} else state))));
-terminal: state = ((state ~ phase) == "completed") OR ((state ~ phase) == "failed") OR ((state ~ phase) == "unknown");
-answer: state = state ~ answer;
+json text: source (Text), path: keys ([Text]) -> Text = extern {
+  JS body: """
+    let value;
+    try { value = JSON.parse(source); } catch { return ''; }
+    for (const key of keys) {
+      if (!value || Array.isArray(value) || typeof value !== 'object' || !Object.hasOwn(value, key)) return '';
+      value = value[key];
+    }
+    return typeof value === 'string' && value.trim() ? value : '';
+  """,
+  PHP body: "throw new RuntimeException('Node only');"
+};
+
+initial: expected = {phase: "submitted", thread: expected, candidate: "", answer: "", error: ""};
+invalid = {kind: "invalid", value: ""};
+required: kind, value: value = if (value == "") then invalid else {kind: kind, value: value};
+item event: line, category: category, phase: phase =
+  if (category == "") then invalid else
+  if (category == "agent_message") then
+    (if (phase == "final_answer") then (required: "final", value: (json text: line, path: ["item", "text"])) else
+     if (phase == "commentary") then (required: "commentary", value: (json text: line, path: ["item", "text"])) else invalid)
+  else {kind: "other", value: category};
+decode: line, tag: tag =
+  if (tag == "thread.started") then (required: tag, value: (json text: line, path: ["thread_id"])) else
+  if (tag == "item.completed") then (item event: line, category: (json text: line, path: ["item", "type"]), phase: (json text: line, path: ["item", "phase"])) else
+  (required: "protocol", value: tag);
+
+uncertain: state, reason: reason = update: state, with: {phase: "unknown", error: reason};
+bind thread: state, identity: identity =
+  if (((state ~ thread) == "") OR ((state ~ thread) == identity)) then
+    update: state, with: {thread: identity}
+  else (uncertain: state, reason: "thread_mismatch");
+finish: state =
+  if ((state ~ candidate) == "") then (uncertain: state, reason: "missing_answer")
+  else update: state, with: {phase: "completed", answer: (state ~ candidate)};
+transition: state, decoded: event =
+  if ((event ~ kind) == "invalid") then (uncertain: state, reason: "invalid_event") else
+  if ((event ~ kind) == "thread.started") then (bind thread: state, identity: (event ~ value)) else
+  if ((event ~ kind) == "final") then
+    (if ((state ~ phase) == "running") then update: state, with: {candidate: (event ~ value)}
+     else (uncertain: state, reason: "missing_thread")) else
+  if ((event ~ kind) == "protocol") then (protocol: state, tag: (event ~ value)) else state;
+protocol: state, tag: tag =
+  if (tag == "turn.started") then
+    (if ((state ~ thread) == "") then (uncertain: state, reason: "missing_thread") else update: state, with: {phase: "running"}) else
+  if (tag == "turn.completed") then (finish: state) else
+  if (tag == "turn.failed") then update: state, with: {phase: "failed", error: tag} else
+  if (tag == "turn.cancelled") then update: state, with: {phase: "cancelled", error: tag} else
+  if ((tag == "approval.required") OR (tag == "user_input.required")) then (uncertain: state, reason: tag) else
+  if (tag == "error") then (uncertain: state, reason: tag) else state;
+observe: state, event: event =
+  if (((state ~ phase) == "running") OR ((state ~ phase) == "submitted")) then
+    (if ((event ~ kind) == "exit") then (uncertain: state, reason: "missing_terminal_event") else
+     if ((event ~ kind) == "error") then (uncertain: state, reason: (event ~ error)) else
+     if ((event ~ stream) == "stdout") then
+       (transition: state, decoded: (decode: (event ~ line), tag: (json text: (event ~ line), path: ["type"])))
+     else state)
+  else state;

@@ -1,0 +1,28 @@
+name: MTR released SDK fixtures
+on:
+  pull_request:
+    paths:
+      - 'tools/mtr*/**'
+      - '.github/workflows/mtr.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download released SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download sdk-v0.110 -R Spyryto/Mira -p mira.js -p mira-sdk.json -p mira-sdk.json.sha256 -D mtr-sdk
+      - run: node mtr-sdk/mira.js install mtr-sdk/mira-sdk.json
+      - run: node tools/mtr-mira/check.mjs
+      - run: node tools/mtr-mira/process-probe.test.mjs
