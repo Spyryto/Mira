@@ -7,11 +7,11 @@
 
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
-| Generata automaticamente dal tooling | 36.387 | 24,1% | 4 |
-| Redatta con assistenza IA (dichiarata) | 105.205 | 69,6% | 28 |
+| Generata automaticamente dal tooling | 36.387 | 23,7% | 4 |
+| Redatta con assistenza IA (dichiarata) | 107.215 | 69,9% | 28 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
-| Provenienza non verificata | 9528 | 6,3% | 3 |
-| **Totale** | **151.120** | **100%** | **34** |
+| Provenienza non verificata | 9683 | 6,3% | 3 |
+| **Totale** | **153.285** | **100%** | **34** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -24,12 +24,12 @@ arrotondamenti).
 | --- | --- | --- | ---: | --- |
 | [`docs/atlas.md`](../docs/atlas.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1119 | — |
 | [`docs/browser-interop.md`](../docs/browser-interop.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 5567 | — |
-| [`docs/ci.md`](../docs/ci.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2070 | — |
+| [`docs/ci.md`](../docs/ci.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2268 | — |
 | [`docs/consolidation-089.md`](../docs/consolidation-089.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2433 | — |
 | [`docs/core-library.md`](../docs/core-library.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 4921 | — |
-| [`docs/decisions.md`](../docs/decisions.md) | Intero documento | Provenienza non verificata | 1569 | — |
+| [`docs/decisions.md`](../docs/decisions.md) | Intero documento | Provenienza non verificata | 1724 | — |
 | [`docs/declarative-contracts.md`](../docs/declarative-contracts.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 610 | — |
-| [`docs/design-notes.md`](../docs/design-notes.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 12.034 | — |
+| [`docs/design-notes.md`](../docs/design-notes.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 13.511 | — |
 | [`docs/dogfooding.md`](../docs/dogfooding.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 652 | — |
 | [`docs/externs.md`](../docs/externs.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1299 | — |
 | [`docs/grammar.md`](../docs/grammar.md) | Intero documento | Provenienza non verificata | 6121 | — |
@@ -38,7 +38,7 @@ arrotondamenti).
 | [`docs/knowledge/trajectory.md`](../docs/knowledge/trajectory.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1894 | — |
 | [`docs/mira04.md`](../docs/mira04.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 699 | — |
 | [`docs/module-design.md`](../docs/module-design.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 3113 | — |
-| [`docs/open-questions.md`](../docs/open-questions.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 6376 | — |
+| [`docs/open-questions.md`](../docs/open-questions.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 6625 | — |
 | [`docs/performance.md`](../docs/performance.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1878 | — |
 | [`docs/projection-editor.md`](../docs/projection-editor.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2651 | — |
 | [`docs/reference/api.md`](../docs/reference/api.md) | Intero documento | Generata automaticamente dal tooling | 16.526 | `scripts/generate-reference.mjs` |
@@ -46,13 +46,13 @@ arrotondamenti).
 | [`docs/reference/language.md`](../docs/reference/language.md) | Intero documento | Generata automaticamente dal tooling | 5703 | `scripts/generate-reference.mjs` |
 | [`docs/reference/README.md`](../docs/reference/README.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 271 | — |
 | [`docs/structured-data.md`](../docs/structured-data.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1617 | — |
-| [`docs/studio-cozy-roadmap.md`](../docs/studio-cozy-roadmap.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 530 | — |
+| [`docs/studio-cozy-roadmap.md`](../docs/studio-cozy-roadmap.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 595 | — |
 | [`docs/studio-ide.md`](../docs/studio-ide.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7141 | — |
 | [`docs/studio-previews.md`](../docs/studio-previews.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 681 | — |
 | [`docs/studio.md`](../docs/studio.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7314 | — |
 | [`docs/syntax.md`](../docs/syntax.md) | Intero documento | Provenienza non verificata | 1838 | — |
 | [`docs/theme.md`](../docs/theme.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2103 | — |
-| [`docs/type-checker.md`](../docs/type-checker.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 19.503 | — |
+| [`docs/type-checker.md`](../docs/type-checker.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 19.524 | — |
 | [`docs/type-representation.md`](../docs/type-representation.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7120 | — |
 | [`docs/usage-index.md`](../docs/usage-index.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 756 | — |
 | [`README.md`](../README.md) | Resto del documento | Redatta con assistenza IA (dichiarata) | 4527 | — |
@@ -97,5 +97,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **1.110.002 byte UTF-8**,
+Dimensione totale classificata: **1.127.419 byte UTF-8**,
 in **34 documenti** e **35 sezioni attribuite**.
