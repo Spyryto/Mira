@@ -249,9 +249,14 @@ node --test --test-name-pattern='C4/C6.1' test/dogfood.test.mjs
 Il caso Root → A usa il lexer fidato di compiler-api. Il consumer
 compiler-module-path riceve token e lunghezze originali. `namedPair`
 esegue Module Graph e Module Frontend su dipendenza e ingresso, passando
-al secondo modulo gli export effettivi del primo. Il perimetro verificato
-è un valore numerico esportato e un riferimento importato, anche con alias,
-in due moduli con interfaccia esplicita, senza annotazioni. Gli altri casi
+al secondo modulo gli export effettivi del primo. C4.2 mantiene due moduli con interfaccia esplicita e senza annotazioni.
+A esporta uno o più valori numerici indipendenti. Root calcola un solo
+risultato con riferimenti importati, anche ripetuti o rinominati, parentesi
+e operatori binari `+`, `-`, `*`, `/`. Con `value = 7`, Mira valuta
+`value / 2 + value * 3` da sinistra a destra e produce 31.5. Scrivendo
+`value / 2 + (value * 3)` si ottiene 24.5. Le origini degli operandi
+e degli operatori seguono i percorsi nell'albero, anche quando due
+riferimenti hanno lo stesso nome. Funzioni, confronti e annotazioni
 restano fuori dal contratto. Nessun recupero tramite il parser Haxe.
 
 Per questo percorso non servono Modules.collect, il parser Haxe delle
@@ -260,7 +265,7 @@ confronto è `3158fbe1c8492ce7664534bf174e4f21cbe5717c`. La CLI resta
 invariata. Il test confronta risoluzione, diagnostiche e mappe sorgente
 e verifica il codice emesso per JS e PHP eseguendolo su entrambi i target.
 
-Il ponte temporaneo NamedPair.hx ricostruisce Definition, Expr.Name e
+Il ponte temporaneo NamedPair.hx ricostruisce Definition, Expr.Name, Expr.Binary e
 ExpressionOrigins, oggetti Haxe che la API delle espressioni chiuse non
 può ricevere. Accetta solo dati fidati dal frontend Mira. Resta necessario
 fino al passaggio diretto di definizioni Mira al checker. Si mantengono

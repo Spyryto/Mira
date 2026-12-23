@@ -1431,8 +1431,21 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     };
     const pair=(source,dependency)=>read(input(source),{path:'A',input:input(dependency)},'namedPair');
     const dependency=leaf.replace('module Leaf','module A');
+    const arithmeticAst=node=>node.kind==='Binary'
+      ? {tag:'AstBinary',value:{symbol:node.symbol,left:arithmeticAst(node.left),right:arithmeticAst(node.right)}}
+      : {tag:node.kind==='Name'?'AstName':'AstNumeric',value:node.value};
+    // Mira groups binary sends left to right unless parentheses override it.
+    const totals='module A; interface tax; value; implementation value = 2 + 3 * 4; tax = 6 / 2;';
+    const invoice=rootA.replace('{value;}', '{value => price; tax;}');
     for(const [source,other,expected] of [
       [rootA,dependency,7],
+      [invoice.replace('= value;', '= (price + tax) * 2 - price;'),totals,26],
+      [invoice.replace('= value;', '= price - tax - tax;'),totals,14],
+      [rootA.replace('= value;', '= value / 2 + value * 3;'),dependency,31.5],
+      [rootA.replace('= value;', '= value / 2 + (value * 3);'),dependency,24.5],
+      [rootA,dependency.replace('7;', '7 + 1;'),8],
+      [rootA,totals,20],
+      [invoice.replace('= value;', '= price + (tax * price);'),totals,80],
       [rootA,dependency.padEnd(2000000-rootA.length),7],
       [rootA.replace('{value;}', '{value => price;}').replace('= value;', '= price;'),
         dependency.replace('value = 7;', '\n  value = 42;'),42]
@@ -1442,18 +1455,30 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const data=candidate.value;
       const files=JSON.stringify({A:other});
       const reference=JSON.parse(bridge.ast(source,'{}',files).output).definitions;
-      assert.deepEqual(data.graph.completed,reference.map(d=>d.module));
+      assert.deepEqual(data.graph.completed,[...new Set(reference.map(d=>d.module))]);
       assert.deepEqual(data.graph.edges.map(actualEdge),
         JSON.parse(bridge.interfaces(source,'{}',files,'{}').output).dependencies.map(projectEdge));
-      for(const [index,unit] of [data.dependency,data.entry].entries()){
-        const item=unit.parsed.bodies[0], body=item.read.value, origin=item.definition.origin;
-        const ref=reference[index];
-        assert.equal(unit.links.bodyExports[0].canonical,ref.name);
+      const units=[data.dependency,data.entry];
+      const bodies=units.flatMap(unit=>unit.parsed.bodies);
+      assert.equal(bodies.length,reference.length);
+      for(const [index,item] of bodies.entries()){
+        const body=item.read.value, origin=item.definition.origin, ref=reference[index];
+        const unit=ref.file?data.dependency:data.entry;
+        assert.ok(unit.links.bodyExports.some(e=>e.canonical===ref.name));
         assert.deepEqual([origin.line,origin.column],[ref.line,ref.column]);
-        assert.deepEqual(body.expression,{tag:ref.body.kind==='Name'?'AstName':'AstNumeric',value:ref.body.value});
-        const tokens=tokensOf(index===0?other:source);
-        assert.deepEqual(body.provenance[0].anchor,tokens.at(-3));
-        assert.deepEqual([body.provenance[0].first,body.provenance[0].next,body.next],[0,1,1]);
+        assert.deepEqual(body.expression,arithmeticAst(ref.body));
+        const tokens=item.definition.body.value;
+        assert.equal(body.next,tokens.length);
+        const sites=[...body.provenance,...body.operators];
+        assert.equal(new Set(sites.map(site=>site.path.join('.'))).size,sites.length);
+        for(const site of sites){
+          assert.ok(site.first>=0 && site.first<site.next && site.next<=body.next);
+          assert.ok(tokens.slice(site.first,site.next).some(t=>t.line===site.anchor.line && t.column===site.anchor.column));
+        }
+        if(tokens.length===1){
+          assert.deepEqual(body.provenance[0].anchor,tokensOf(ref.file?other:source).at(-3));
+          assert.deepEqual([body.provenance[0].first,body.provenance[0].next,body.next],[0,1,1]);
+        }
       }
       for(const target of ['js','php']){
         const actual=plain(backend.compile(data,target));
@@ -1470,6 +1495,7 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     }
     for(const [source,other] of [
       [rootA,wrong],[rootA,cycle],[rootA,nestedMissing],
+      [invoice.replace('= value;', '= price + missing;'),totals],
       [rootA.replace('value;', 'missing;'),dependency],
       [rootA.replace('= value;', '= unknown;'),dependency],
       [rootA,dependency.replace('7;', '\n unknown;')],
@@ -1483,11 +1509,16 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       assert.deepEqual({code:issue.code,message:issue.message,file:option(file),...issue.locations[0]},ref.diagnostic);
     }
     // Valid Haxe input outside this slice must never be compiled by fallback.
-    assert.equal(pair(rootA,dependency.replace('7;', '7 + 1;')).value.issue.code,'unsupported_named_pair');
+    assert.equal(pair(rootA,dependency.replace('7;', '7 == 1;')).value.issue.code,'unsupported_named_pair');
     assert.equal(pair(rootA,dependency.replace('value =', 'value (Number) =')).value.issue.code,'unsupported_named_pair');
+    const repeated=pair(rootA.replace('= value;', '= value + value;'),dependency).value;
+    const expression=repeated.entry.parsed.bodies[0].read.value;
+    assert.deepEqual(expression.provenance.map(s=>s.path),[[0],[1]]);
+    assert.notEqual(expression.provenance[0].anchor.column,expression.provenance[1].anchor.column);
+    expression.expression.value.right.value='A / unimported';
+    assert.equal(backend.compile(repeated,'js').diagnostic.code,'unsupported_named_pair');
     const textPair=pair(rootA,dependency.replace('7;', '"seven";'));
-    assert.equal(textPair.tag,'Ok');
-    assert.equal(backend.compile(textPair.value,'js').diagnostic.code,'unsupported_named_pair');
+    assert.equal(textPair.value.issue.code,'unsupported_named_pair');
     const chain=Object.fromEntries(Array.from({length:34},(_,i)=>['N'+i,'module N'+i+'; interface value; implementation '+(i===33?'value = 1;':'import N'+(i+1)+' {value => other;}; value = other;')]));
     const chainRoot=rootA.replace('import A','import N0');
     for(const [source,modules,message] of [

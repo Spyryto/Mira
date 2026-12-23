@@ -13,49 +13,67 @@ import mira.emit.SourceLocations.GeneratedLocation;
 @:expose
 class NamedPair {
     static function unsupported():Dynamic {
-        throw new MiraError("Expected one unannotated exported atom per module",null,"unsupported_named_pair");
+        throw new MiraError("Unsupported named arithmetic expression",null,"unsupported_named_pair");
     }
 
     static function token(t:Dynamic,file:Null<String>):Token {
         return new Token(switch (t.kind) {
             case "Word": Word;
             case "Number": Number;
+            case "Symbol": Symbol;
             default: unsupported();
         },t.value,t.line,t.column,file,t.endLine,t.endColumn);
     }
 
-    static function definition(unit:Dynamic,path:String,file:Null<String>,prior:Null<String>,origins:ExpressionOrigins):Definition {
-        // Mira has already restricted both units to one public atom.
-        final item = unit.parsed.bodies[0];
+    // The operator and operand tables are distinct. Index by AST path,
+    // never by spelling: two reads of the same import have separate origins.
+    static function definition(item:Dynamic,path:String,file:Null<String>,imports:Array<String>,origins:ExpressionOrigins):Definition {
         final d = item.definition;
-        final symbol = unit.links.bodyExports[0];
-        if (symbol.path != path || symbol.canonical != path + " / " + d.header.value.name) unsupported();
         final read = item.read.value;
-        final node = read.expression;
-        final body:mira.syntax.Expr = switch (node.tag) {
-            case "AstNumeric" if (prior == null): ExpressionImport.restore(node,true);
-            case "AstName" if (prior != null && node.value == prior): Name(prior);
-            default: unsupported();
-        };
+        final tokens = [for (t in (cast d.body.value:Array<Dynamic>)) token(t,file)];
+        final sites = new Map<String,Dynamic>();
+        for (table in [read.provenance,read.operators])
+            for (site in (cast table:Array<Dynamic>)) {
+                final key = (cast site.path:Array<Int>).join(".");
+                if (sites.exists(key)) unsupported();
+                sites.set(key,site);
+            }
+        function restore(node:Dynamic,key:String):mira.syntax.Expr {
+            final site = sites.get(key);
+            if (site == null || site.first < 0 || site.next > tokens.length || site.next <= site.first) unsupported();
+            final v:Dynamic = node.value;
+            final body:mira.syntax.Expr = switch (node.tag) {
+                case "AstNumeric": ExpressionImport.restore(node,true);
+                case "AstName" if (imports.contains(v)): Name(v);
+                case "AstBinary" if (v.symbol == site.anchor.value):
+                    final prefix = key == "" ? "" : key + ".";
+                    Binary(v.symbol,restore(v.left,prefix+"0"),restore(v.right,prefix+"1"));
+                default: unsupported();
+            };
+            return origins.rememberRange(body,token(site.anchor,file),tokens[site.first],tokens[(cast site.next:Int)-1]);
+        }
         final origin = token(d.origin,file);
-        final anchor = token(read.provenance[0].anchor,file);
-        final result = new Definition(symbol.canonical,[],[],[anchor],origin);
+        final result = new Definition(d.header.value.name,[],[],tokens,origin);
         result.modulePath = path;
         result.isExported = true;
-        if (prior != null) result.importedGlobals = [prior];
+        result.importedGlobals = imports;
         result.nameTokens = [origin];
-        result.body = origins.remember(body,anchor);
-        return result;
+        result.body = restore(read.expression,"");
+        return result.canonical();
     }
 
     public static function compile(pair:Dynamic,target:String):Dynamic {
         try {
             final paths:Array<String> = pair.graph.completed;
             final origins = new ExpressionOrigins();
-            final leaf = definition(pair.dependency,paths[0],paths[0],null,origins);
-            final root = definition(pair.entry,paths[1],null,leaf.name,origins);
+            final definitions = [for (item in (cast pair.dependency.parsed.bodies:Array<Dynamic>))
+                definition(item,paths[0],paths[0],[],origins)];
+            final exported = [for (leaf in definitions) leaf.name];
+            final imports = [for (g in (cast pair.entry.links.symbols.globals:Array<Dynamic>))
+                if (exported.contains(g.canonical)) (cast g.canonical:String)];
+            definitions.push(definition(pair.entry.parsed.bodies[0],paths[1],null,imports,origins));
             final locations:Array<GeneratedLocation> = [];
-            final output = Compiler.transpileCheckedDefinitions([leaf,root],switch (target) {
+            final output = Compiler.transpileCheckedDefinitions(definitions,switch (target) {
                 case "js": JavaScript;
                 case "php": Php;
                 default: throw new MiraError("Unknown target: " + target,null,"unsupported_target");
