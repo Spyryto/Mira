@@ -3483,6 +3483,10 @@ test('numeric inference N3: lexical intention, portable proofs and immutable ali
     'fraction = 2.5;',
     'quotient = 6 / 2;',
     'mixed = 6 / 2.0;',
+    'decimal left = 6.0 / 2;',
+    'both decimal = 6.0 / 2.0;',
+    'numerator = 6.0;',
+    'decimal via names = numerator / divisor;',
     'inexact = 5 / 2;',
     'via names = whole / divisor;',
     'declared (Number) = 6;',
@@ -3500,11 +3504,11 @@ test('numeric inference N3: lexical intention, portable proofs and immutable ali
     'converted (Integer) = 2.0;',
     'ints = [1, 2, 3];',
     'numbers = [1, 2.0, 3];',
-    'result = [quotient, mixed, inexact, via names, widened, sum, product, remainder, decimal sum, converted];'
+    'result = [quotient, mixed, decimal left, both decimal, inexact, decimal via names, via names, widened, sum, product, remainder, decimal sum, converted];'
   ].join('\n');
   const types=check(source);
   for(const name of ['whole','divisor','quotient','via names','sum','product','remainder','converted'])assert.equal(types[name],'Integer',name);
-  for(const name of ['decimal','fraction','mixed','inexact','declared','widened','decimal sum','rounded decimal','large','overflow'])assert.equal(types[name],'Number',name);
+  for(const name of ['decimal','fraction','mixed','decimal left','both decimal','numerator','decimal via names','inexact','declared','widened','decimal sum','rounded decimal','large','overflow'])assert.equal(types[name],'Number',name);
   assert.equal(types['increment:'],'(Integer) -> Number');
   assert.equal(types['divide:'],'(Integer) -> Integer');
   assert.equal(types['local calculation'],'() -> Integer');
@@ -3529,7 +3533,7 @@ test('numeric inference N3: lexical intention, portable proofs and immutable ali
         writeFileSync(file,out.stdout+(target==='js'?'\nconsole.log(JSON.stringify(result));':'\necho json_encode($result);'));
         const run=spawnSync(target==='js'?'node':'php',[file],{encoding:'utf8'});
         assert.equal(run.status,0,run.stderr);
-        assert.deepEqual(JSON.parse(run.stdout),[3,3,2.5,3,3,5,6,1,5,2]);
+        assert.deepEqual(JSON.parse(run.stdout),[3,3,3,3,2.5,3,3,3,5,6,1,5,2], [target,...flags].join(' '));
       }
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
