@@ -283,9 +283,9 @@ named settings: input (Named Input), prefix: prefix (Text) -> Module Frontend Op
    types: [], bodies: [], visibility: {privateNames: [], opaque: []},
    settings: {keyPrefix: prefix, host: {values: [], callables: [], selectors: []}, priorMaps: []}};
 
-# Use the existing parser's sites. Only numeric atoms, resolved imports
+# Use the existing parser's sites. Only numeric atoms, resolved reads
 # and binary arithmetic may cross this experimental checker boundary.
-arithmetic body: body (Expression Read), imports: imports (Boolean) -> Boolean =
+arithmetic body: body (Expression Read), imports: imports (Boolean), earlier: earlier ([Text]) -> Boolean =
   ((length of: (body ~ provenance)) == ((length of: (body ~ operators)) + 1)) AND
   (all: (body ~ operators), satisfy: {site (Expression Operator Site) | () >> {|
     op = site ~ anchor ~ value;
@@ -293,7 +293,8 @@ arithmetic body: body (Expression Read), imports: imports (Boolean) -> Boolean =
   }}) AND
   (all: (body ~ provenance), satisfy: {site (Expression Source Site) |
     (((site ~ role) == "atom") AND ((site ~ anchor ~ kind) == "Number")) OR
-    (imports AND ((site ~ role) == "globalReference"))
+    (((site ~ role) == "globalReference") AND
+      (imports OR (any: earlier, satisfies: {name (Text) | name == (site ~ anchor ~ value)})))
   });
 
 # Each leaf definition must be public. The entry still has one result.
@@ -301,20 +302,30 @@ public arithmetic: unit (Module Frontend Read), imports: imports (Boolean) -> Bo
   ((length of: (unit ~ links ~ typeExports)) == 0) AND
   ((length of: (unit ~ links ~ bodyExports)) == (length of: (unit ~ parsed ~ bodies))) AND
   ((length of: (unit ~ parsed ~ bodies)) > 0) AND ((imports == false) OR ((length of: (unit ~ parsed ~ bodies)) == 1)) AND
-  (all: (unit ~ parsed ~ bodies), satisfy: {item (Unit Parsed Body) | () >> {|
-    d = item ~ definition;
-    ((length of: (d ~ labels)) == 0) AND ((length of: (d ~ nameTokens)) == 1) AND
-    (match: (d ~ header) {
-      none: {| false},
-      some: {header | ((length of: (header ~ parameters)) == 0) AND
-        ((length of: (header ~ typeParameters)) == 0) AND ((header ~ publicSignature) == false) AND
-        (match: (header ~ result) {none: {| true}, some: {annotation | false}})}
-    }) AND
-    (match: (item ~ read) {
-      none: {| false},
-      some: {body | arithmetic body: body, imports: imports}
-    })
-  }});
+  (ordered arithmetic: (unit ~ parsed ~ bodies), imports: imports);
+
+# The frontend already resolved the names. In A only single-word public
+# values are admitted, in implementation order, irrespective of exports.
+ordered arithmetic: items ([Unit Parsed Body]), imports: imports (Boolean) -> Boolean =
+  () >> {|
+    initial ({valid: Boolean, earlier: [Text]}) = {valid: true, earlier: []};
+    state = fold: items, with: {acc ({valid: Boolean, earlier: [Text]}), item (Unit Parsed Body) | () >> {|
+      d = item ~ definition;
+      valid = (acc ~ valid) AND ((length of: (d ~ labels)) == 0) AND ((length of: (d ~ nameTokens)) == 1) AND
+        (match: (d ~ header) {
+          none: {| false},
+          some: {header | ((length of: (header ~ parameters)) == 0) AND
+            ((length of: (header ~ typeParameters)) == 0) AND ((header ~ publicSignature) == false) AND
+            (match: (header ~ result) {none: {| true}, some: {annotation | false}})}
+        }) AND
+        (match: (item ~ read) {
+          none: {| false},
+          some: {body | arithmetic body: body, imports: imports, earlier: (acc ~ earlier)}
+        });
+      {valid: valid, earlier: (append: (d ~ origin ~ value), to: (acc ~ earlier))}
+    }}, from: initial;
+    state ~ valid
+  };
 
 read named pair: root (Named Input), dependency: leaf (Named Input), path: path (Text) -> Result (Named Pair, Graph Diagnostic) =
   () >> {|

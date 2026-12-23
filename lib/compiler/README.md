@@ -249,8 +249,14 @@ node --test --test-name-pattern='C4/C6.1' test/dogfood.test.mjs
 Il caso Root → A usa il lexer fidato di compiler-api. Il consumer
 compiler-module-path riceve token e lunghezze originali. `namedPair`
 esegue Module Graph e Module Frontend su dipendenza e ingresso, passando
-al secondo modulo gli export effettivi del primo. C4.2 mantiene due moduli con interfaccia esplicita e senza annotazioni.
-A esporta uno o più valori numerici indipendenti. Root calcola un solo
+al secondo modulo gli export effettivi del primo. C4.3 mantiene due moduli
+con interfaccia esplicita e senza annotazioni. In A un valore numerico
+pubblico può leggere più volte altri valori pubblici già definiti, anche
+in catena. Conta l’ordine delle dichiarazioni nell’implementazione.
+Sono esclusi autoriferimenti e riferimenti in avanti. Root vede solo
+i nomi importati e i suoi alias non cambiano la risoluzione in A.
+Il test sopra verifica che entrambe le versioni di `total => amount`
+e `total => price` restituiscano 34 in JS e PHP. Root calcola un solo
 risultato con riferimenti importati, anche ripetuti o rinominati, parentesi
 e operatori binari `+`, `-`, `*`, `/`. Con `value = 7`, Mira valuta
 `value / 2 + value * 3` da sinistra a destra e produce 31.5. Scrivendo

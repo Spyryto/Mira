@@ -1436,9 +1436,19 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       : {tag:node.kind==='Name'?'AstName':'AstNumeric',value:node.value};
     // Mira groups binary sends left to right unless parentheses override it.
     const totals='module A; interface tax; value; implementation value = 2 + 3 * 4; tax = 6 / 2;';
+    const chainValues=[
+      'module A;', 'interface total; price; subtotal;', 'implementation',
+      'price = 7;', 'subtotal = price + price;', 'total = subtotal + 3;'
+    ].join('\n');
+    const amountRoot=[
+      'module Root;', 'interface result;', 'implementation',
+      'import A {total => amount;};', 'result = amount * 2;'
+    ].join('\n');
     const invoice=rootA.replace('{value;}', '{value => price; tax;}');
     for(const [source,other,expected] of [
       [rootA,dependency,7],
+      [amountRoot,chainValues,34],
+      [amountRoot.replaceAll('amount','price'),chainValues,34],
       [invoice.replace('= value;', '= (price + tax) * 2 - price;'),totals,26],
       [invoice.replace('= value;', '= price - tax - tax;'),totals,14],
       [rootA.replace('= value;', '= value / 2 + value * 3;'),dependency,31.5],
@@ -1461,6 +1471,23 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
       const units=[data.dependency,data.entry];
       const bodies=units.flatMap(unit=>unit.parsed.bodies);
       assert.equal(bodies.length,reference.length);
+      if(other===chainValues){
+        const oracle=plain(bridge.parseBodies(other));
+        assert.deepEqual(oracle.errors,[]);
+        const reads=data.dependency.parsed.bodies.flatMap(item=>{
+          const body=item.read.value;
+          return body.provenance.filter(site=>site.role==='globalReference').map(site=>{
+            const {line,column,endLine,endColumn}=site.anchor;
+            const node=site.path.reduce((expr,slot)=>slot===0?expr.value.left:expr.value.right,body.expression);
+            assert.equal(node.tag,'AstName');
+            return {name:node.value,tokens:[{line,column,endLine,endColumn}]};
+          });
+        });
+        assert.deepEqual(reads,oracle.projection.globalReferences);
+        assert.deepEqual(reads.map(r=>r.name),['A / price','A / price','A / subtotal']);
+        assert.deepEqual(reads.slice(0,2).map(r=>r.tokens[0].column),[12,20]);
+        assert.equal(data.entry.parsed.bodies[0].read.value.expression.value.left.value,'A / total');
+      }
       for(const [index,item] of bodies.entries()){
         const body=item.read.value, origin=item.definition.origin, ref=reference[index];
         const unit=ref.file?data.dependency:data.entry;
@@ -1476,7 +1503,11 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
           assert.ok(tokens.slice(site.first,site.next).some(t=>t.line===site.anchor.line && t.column===site.anchor.column));
         }
         if(tokens.length===1){
-          assert.deepEqual(body.provenance[0].anchor,tokensOf(ref.file?other:source).at(-3));
+          const stream=tokensOf(ref.file?other:source);
+          const start=stream.findIndex(t=>t.line===ref.line && t.column===ref.column);
+          assert.ok(start>=0);
+          assert.equal(stream[start+1].value,'=');
+          assert.deepEqual(body.provenance[0].anchor,stream[start+2]);
           assert.deepEqual([body.provenance[0].first,body.provenance[0].next,body.next],[0,1,1]);
         }
       }
@@ -1485,16 +1516,20 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
         const frozen=plain(bridge.compile(source,target,'{}',true,files,true));
         assert.equal(frozen.ok,true,frozen.message);
         assert.deepEqual(actual,{ok:true,output:frozen.output,locations:frozen.locations});
-        if(target==='js')assert.equal(runInNewContext(actual.output+'\n'+frozen.resultBinding),expected);
-        else {
-          const run=spawnSync('php',[],{input:actual.output+'\necho json_encode($'+frozen.resultBinding+');',encoding:'utf8'});
-          assert.equal(run.status,0,run.stderr);
-          assert.equal(JSON.parse(run.stdout),expected);
+        for(const program of [actual,frozen]){
+          if(target==='js')assert.equal(runInNewContext(program.output+'\n'+frozen.resultBinding),expected);
+          else {
+            const run=spawnSync('php',[],{input:program.output+'\necho json_encode($'+frozen.resultBinding+');',encoding:'utf8'});
+            assert.equal(run.status,0,run.stderr);
+            assert.equal(JSON.parse(run.stdout),expected);
+          }
         }
       }
     }
     for(const [source,other] of [
       [rootA,wrong],[rootA,cycle],[rootA,nestedMissing],
+      [amountRoot,chainValues.replace('price + price','price + missing')],
+      [amountRoot.replace('amount * 2','subtotal * 2'),chainValues],
       [invoice.replace('= value;', '= price + missing;'),totals],
       [rootA.replace('value;', 'missing;'),dependency],
       [rootA.replace('= value;', '= unknown;'),dependency],
@@ -1511,6 +1546,27 @@ test('C4/C6.1: module path parser implemented in Mira matches bootstrap syntax a
     // Valid Haxe input outside this slice must never be compiled by fallback.
     assert.equal(pair(rootA,dependency.replace('7;', '7 == 1;')).value.issue.code,'unsupported_named_pair');
     assert.equal(pair(rootA,dependency.replace('value =', 'value (Number) =')).value.issue.code,'unsupported_named_pair');
+    for(const name of ['price','subtotal']){
+      const invalid=pair(amountRoot,chainValues.replace('price = 7;', 'price = '+name+';'));
+      assert.equal(invalid.tag,'Err');
+      assert.equal(invalid.value.issue.code,'unsupported_named_pair');
+    }
+    const injected=pair(amountRoot,chainValues).value;
+    const leafBodies=injected.dependency.parsed.bodies;
+    const injectedRead=leafBodies[1].read.value.expression.value.right;
+    const originalRead=injectedRead.value;
+    for(const forged of ['A / subtotal','A / total','Root / result']){
+      injectedRead.value=forged;
+      assert.equal(backend.compile(injected,'js').diagnostic.code,'unsupported_named_pair');
+    }
+    injectedRead.value=originalRead;
+    // A real earlier value cannot replace the resolved subtotal at this site.
+    const transitive=leafBodies[2].read.value.expression.value.left;
+    transitive.value='A / price';
+    assert.equal(backend.compile(injected,'php').diagnostic.code,'unsupported_named_pair');
+    const hidden=pair(amountRoot,chainValues).value;
+    hidden.entry.parsed.bodies[0].read.value.expression.value.left.value='A / subtotal';
+    assert.equal(backend.compile(hidden,'js').diagnostic.code,'unsupported_named_pair');
     const repeated=pair(rootA.replace('= value;', '= value + value;'),dependency).value;
     const expression=repeated.entry.parsed.bodies[0].read.value;
     assert.deepEqual(expression.provenance.map(s=>s.path),[[0],[1]]);
