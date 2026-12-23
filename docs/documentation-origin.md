@@ -7,11 +7,11 @@
 
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
-| Generata automaticamente dal tooling | 36.387 | 23,7% | 4 |
-| Redatta con assistenza IA (dichiarata) | 107.215 | 69,9% | 28 |
+| Generata automaticamente dal tooling | 36.387 | 23,6% | 4 |
+| Redatta con assistenza IA (dichiarata) | 107.842 | 70,1% | 28 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9683 | 6,3% | 3 |
-| **Totale** | **153.285** | **100%** | **34** |
+| **Totale** | **153.912** | **100%** | **34** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -29,7 +29,7 @@ arrotondamenti).
 | [`docs/core-library.md`](../docs/core-library.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 4921 | — |
 | [`docs/decisions.md`](../docs/decisions.md) | Intero documento | Provenienza non verificata | 1724 | — |
 | [`docs/declarative-contracts.md`](../docs/declarative-contracts.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 610 | — |
-| [`docs/design-notes.md`](../docs/design-notes.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 13.511 | — |
+| [`docs/design-notes.md`](../docs/design-notes.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 14.138 | — |
 | [`docs/dogfooding.md`](../docs/dogfooding.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 652 | — |
 | [`docs/externs.md`](../docs/externs.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1299 | — |
 | [`docs/grammar.md`](../docs/grammar.md) | Intero documento | Provenienza non verificata | 6121 | — |
@@ -97,5 +97,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **1.127.419 byte UTF-8**,
+Dimensione totale classificata: **1.131.966 byte UTF-8**,
 in **34 documenti** e **35 sezioni attribuite**.

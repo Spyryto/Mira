@@ -245,6 +245,31 @@ Rimangono esplicite le scelte non deducibili univocamente, dipendenti dall'ambie
 
 Preferire librerie e adapter riutilizzabili, affinché la stessa integrazione nativa non debba essere riscritta per ogni applicazione. L'obiettivo è ridurre la complessità accidentale dello sviluppo senza compromettere correttezza, sicurezza e trasparenza.
 
+### 14. Interoperabilità nativa: necessità verificabile degli adapter
+
+Mira deve essere la fonte implementativa di tutta la logica di proprietà del progetto. Le funzionalità native devono essere riutilizzate direttamente, preferibilmente attraverso extern tipizzati. Gli adapter devono essere implementati o generati in Mira quando possibile. Un adapter nativo scritto a mano è ammesso soltanto quando una necessità tecnica, di sicurezza o prestazionale è dimostrabile e la sua implementazione è limitata a quella necessità.
+
+Distinguere quattro livelli di interoperabilità:
+
+* L0 — Mira: algoritmi, composizione, orchestrazione, stato, validazione e politiche di proprietà del progetto.
+* L1 — Extern tipizzati: accesso diretto e circoscritto alle primitive e alle librerie native, con il minimo adattamento inevitabile della chiamata o dell'ABI.
+* L2 — Adapter implementato o generato in Mira: coordinamento di operazioni native attraverso contratti espliciti, conversioni, gestione delle risorse e normalizzazione degli esiti quando esprimibili con le capacità disponibili.
+* L3 — Adapter nativo scritto a mano: esclusivamente il residuo non realizzabile adeguatamente ai livelli precedenti, secondo la regola di revisione qui sotto.
+
+Scegliere il livello più basso che soddisfa integralmente il contratto concreto, senza reimplementare funzionalità native esistenti né imporre portabilità preventiva. Il livello è determinato dalla responsabilità e dall'implementazione effettiva, non dall'estensione del file: un corpo JS/PHP scritto a mano dentro un extern è comunque codice nativo. Il codice target generato da Mira non è codice nativo scritto a mano.
+
+Un adapter come responsabilità architetturale è necessario o opportuno quando occorre mediare un entry point di proprietà dell'host, il ciclo di vita di una risorsa o di un handle nativo, un protocollo asincrono (callback, promise, cancellazione), una frontiera di fiducia o un ABI non direttamente rappresentabile dai tipi e dagli extern disponibili. La presenza di uno di questi casi non giustifica automaticamente L3: se il contratto può essere soddisfatto con L1 o L2, usare quel livello. Un semplice inoltro già esprimibile tramite extern non richiede un ulteriore adapter.
+
+Regola di revisione per introdurre, ampliare o mantenere L3 quando si interviene sul relativo confine:
+
+* Identificare il contratto e il requisito concreto che deve essere rispettato, inclusi comportamento, errori, sicurezza, effetti e lifecycle applicabili.
+* Indicare perché un extern diretto oppure una soluzione implementata o generata in Mira non soddisfa quel requisito con le capacità effettivamente disponibili. Fornire una riproduzione, un limite verificabile del compilatore o dell'host, una prova del requisito di sicurezza, oppure un benchmark riproducibile rispetto a un budget prestazionale esplicito e motivato. La sola comodità non è una giustificazione.
+* Limitare L3 alle operazioni che richiedono realmente il codice nativo. Mantenere in Mira la logica di proprietà del progetto, inclusa quella specifica di un target quando esprimibile in Mira. Non confondere il riuso di una libreria esterna con la scrittura di un adapter proprietario.
+* Verificare il contratto con test positivi e negativi, con equivalenza tra i target quando prevista, e conservare la validazione all'ABI e alle frontiere di fiducia. La tipizzazione degli extern verifica il contratto dichiarato, non dimostra il comportamento del corpo nativo né costituisce una sandbox; il sorgente non fidato non deve acquisire accesso nativo arbitrario.
+* Documentare il residuo nativo, l'evidenza e la condizione verificabile per ridurlo o sostituirlo quando il limite viene superato. Per un vincolo host permanente, motivare il mantenimento invece di inventare una scadenza. Gli adapter esistenti non vanno riscritti indiscriminatamente: riesaminare la necessità quando si interviene sul confine e quando diventa disponibile la capacità prima mancante.
+
+Misurare le alternative su uno stesso perimetro funzionale: distinguere sorgente Mira e sorgente nativo scritto a mano (anche inline negli extern), primitive native esposte, configurazioni manuali e logica duplicata tra target; riportare separatamente byte di codice generato, dipendenze runtime, tempi, memoria e verifiche del contratto quando rilevanti. Non introdurre soglie arbitrarie di righe di codice: la necessità di L3 si dimostra con il mancato soddisfacimento di un requisito, non con una percentuale di codice nativo.
+
 ### Criterio guida
 
 Prima di introdurre una nuova funzionalità, chiedersi:
