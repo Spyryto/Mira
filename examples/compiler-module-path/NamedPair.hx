@@ -27,7 +27,7 @@ class NamedPair {
 
     // The operator and operand tables are distinct. Index by AST path,
     // never by spelling: two reads of the same import have separate origins.
-    static function definition(item:Dynamic,path:String,file:Null<String>,imports:Array<String>,origins:ExpressionOrigins):Definition {
+    static function definition(item:Dynamic,path:String,file:Null<String>,imports:Array<String>,origins:ExpressionOrigins,?earlier:Map<String,String>):Definition {
         final d = item.definition;
         final read = item.read.value;
         final tokens = [for (t in (cast d.body.value:Array<Dynamic>)) token(t,file)];
@@ -44,7 +44,8 @@ class NamedPair {
             final v:Dynamic = node.value;
             final body:mira.syntax.Expr = switch (node.tag) {
                 case "AstNumeric": ExpressionImport.restore(node,true);
-                case "AstName" if (imports.contains(v)): Name(v);
+                case "AstName" if (imports.contains(v) ||
+                    (earlier != null && earlier.exists(v) && earlier.get(v) == site.anchor.value)): Name(v);
                 case "AstBinary" if (v.symbol == site.anchor.value):
                     final prefix = key == "" ? "" : key + ".";
                     Binary(v.symbol,restore(v.left,prefix+"0"),restore(v.right,prefix+"1"));
@@ -66,8 +67,15 @@ class NamedPair {
         try {
             final paths:Array<String> = pair.graph.completed;
             final origins = new ExpressionOrigins();
-            final definitions = [for (item in (cast pair.dependency.parsed.bodies:Array<Dynamic>))
-                definition(item,paths[0],paths[0],[],origins)];
+            // Validate Mira's canonical reads against the transferred prefix.
+            // Keep this prefix separate from Root's selected imports.
+            final definitions:Array<Definition> = [];
+            final earlier = new Map<String,String>();
+            for (item in (cast pair.dependency.parsed.bodies:Array<Dynamic>)) {
+                final leaf = definition(item,paths[0],paths[0],[],origins,earlier);
+                definitions.push(leaf);
+                earlier.set(leaf.name,leaf.origin.value);
+            }
             final exported = [for (leaf in definitions) leaf.name];
             final imports = [for (g in (cast pair.entry.links.symbols.globals:Array<Dynamic>))
                 if (exported.contains(g.canonical)) (cast g.canonical:String)];
