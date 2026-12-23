@@ -1,7 +1,8 @@
 // Produces static, cacheable architecture data and precompiled Mira view models.
 // Architecture dependencies are extracted from actual imports, never guessed.
 import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
-import {dirname, join, relative, resolve} from 'node:path';
+import {join, relative} from 'node:path';
+import {sourceImports} from './source-imports.mjs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
@@ -47,36 +48,11 @@ function group(path) {
   if (path.includes('/studio/')) return 'Studio';
   return 'Core';
 }
-const haxeId = path => path.slice('src/'.length, -'.hx'.length).replaceAll('/', '.');
-const idByPath = new Map(sources.map(path => [path, path.endsWith('.hx') ? haxeId(path) : path]));
-const pathById = new Map([...idByPath].map(([p, id]) => [id, p]));
 const modules = [];
 const edges = [];
-for (const path of sources) {
+for (const {path, id, imports: dependencies} of sourceImports(sources, read)) {
   const text = read(path);
-  const imports = new Set();
-  if (path.endsWith('.hx')) {
-    for (const match of text.matchAll(/^\s*import\s+([\w.]+)\s*;/gm)) {
-      // Haxe can import a nested enum or type: resolve its real owning module.
-      let name = match[1];
-      while (name && !pathById.has(name)) name = name.slice(0, name.lastIndexOf('.'));
-      if (name && pathById.has(name) && pathById.get(name) !== path) {
-        imports.add(name);
-      }
-    }
-  } else {
-    for (const match of text.matchAll(/\b(?:from\s+|import\s*)['"](\.[^'"]+)['"]/g)) {
-      const relativeImport = match[1];
-      const file = resolve(root, dirname(path), relativeImport);
-      const targetPath = relative(root, file).replaceAll('\\', '/');
-      if (idByPath.has(targetPath) && targetPath !== path) {
-        imports.add(idByPath.get(targetPath));
-      }
-    }
-  }
-  const id = idByPath.get(path);
   const title = path.split('/').at(-1);
-  const dependencies = [...imports].sort();
   modules.push({
     id, title, path, group: group(path),
     language: path.endsWith('.hx') ? 'Haxe' : 'JavaScript',

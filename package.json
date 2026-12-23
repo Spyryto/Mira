@@ -20,7 +20,8 @@
     "test:fullstack": "npm run build:studio && node --test test/fullstack.test.mjs",
     "build:project": "node scripts/build-project.mjs",
     "build:ide": "node scripts/build-ide.mjs",
-    "studio:desktop": "node scripts/studio-desktop.mjs"
+    "studio:desktop": "node scripts/studio-desktop.mjs",
+    "audit": "node scripts/audit.mjs"
   },
   "engines": {
     "node": ">=22"
