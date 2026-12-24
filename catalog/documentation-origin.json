@@ -66,6 +66,10 @@
       "kind": "ai_assisted",
       "note": "Progetto dei moduli redatto con assistenza IA a partire dal campionario sintattico revisionato dall'autore e dalle sue decisioni esplicite; distingue proposte e stato implementato."
     },
+    "docs/native-adapter-audit.md": {
+      "kind": "ai_assisted",
+      "note": "Audit datato dei sorgenti e dei confini host con evidenze CI, misure di perimetro e priorità di migrazione; redatto con assistenza IA."
+    },
     "docs/open-questions.md": {
       "kind": "ai_assisted",
       "note": "Sintesi editoriale assistita delle decisioni, della documentazione storica e delle discussioni di progetto; distingue stato verificato, limiti e proposte."

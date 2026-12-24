@@ -31,6 +31,7 @@ assert.deepEqual(evidence.pullRequest.slice(176,203).map(p=>p.numero),Array.from
 assert.ok(evidence.pullRequest.slice(176,203).every(p=>p.collocazione==='ecosistema-post-0.108'));
 assert.equal(evidence.pullRequest.find(p=>p.numero===203).stato,'aperta');
 const notebook=readFileSync(join(root,'design-notes.html'),'utf8');
+assert.ok(notebook.includes('native-adapter-audit.md')&&notebook.includes('Audit degli adapter nativi — Mira 0.110'),'Missing native adapter audit in design notebook');
 for(const marker of ['id="notebook-0"','Dal Knowledge Graph alle astrazioni statiche','KG-01','TYPE-12','Core Library','Mira Knowledge Graph','Annotazioni esplicite delle viste GUI'])assert.ok(notebook.includes(marker),marker);
 const graph=JSON.parse(readFileSync(join(root,'docs/evolution/tree.json'),'utf8'));
 assert.equal(graph.nodi.filter(n=>n.tipo==='versione').length,versions.length);

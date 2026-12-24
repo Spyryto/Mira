@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "lingua": "it",
   "titolo": "Mira — Atlante dell’evoluzione",
-  "periodo": "Dal 22 al 30 novembre 2026 · addendum del 17–21 dicembre 2026",
-  "fotografia": "2026-12-21",
-  "versioneAttuale": "0.110",
+  "periodo": "Dal 22 al 30 novembre 2026 · addendum del 17–24 dicembre 2026",
+  "fotografia": "2026-12-24",
+  "versioneAttuale": "0.110.1",
   "pullRequestEsaminate": 208,
   "provenienza": "Redazione assistita da IA; trasposizione della ricostruzione nella conversazione Mira del 29 novembre 2026.",
   "introduzione": [
@@ -13,7 +13,8 @@
     "Consolidamento del 30 novembre: aggiunte le PR 177–203 e i percorsi Knowledge Graph → Core Library → Usage Index → tipi funzione, alias, firme, GUI e vincoli. Le nove ere e le venti roadmap originali restano una fotografia editoriale; nessuna nuova versione è inventata.",
     "Addendum mirato del 17 dicembre: Mira 0.109 integra gli extern nativi generici e tipizzati (PR #388); la PR #390 introduce la pubblicazione SDK intenzionale e automatica, completata con CI verde Linux/Windows. Le PR 204–387 e 389 non sono state ricostruite in questo addendum; le precedenti voci conservano gli stati storici.",
     "Addendum mirato del 18 dicembre: la PR #392 integra la documentazione consolidata e il pacchetto SDK con manuali offline, quickstart checked e verifiche di coerenza. La versione 0.109.1 prepara la distribuzione di queste modifiche senza cambiare la semantica del linguaggio; la pubblicazione SDK è un passo separato.",
-    "Addendum mirato del 21 dicembre: N2 (#389) e N3 (#391) integrati in main dopo CI, benchmark e approvazione. La candidata 0.110 unisce inferenza degli interi, join numerici e strutturali e la documentazione SDK preparata dalla 0.109.1. La pubblicazione SDK è ancora una decisione separata."
+    "Addendum mirato del 21 dicembre: N2 (#389) e N3 (#391) integrati in main dopo CI, benchmark e approvazione. La candidata 0.110 unisce inferenza degli interi, join numerici e strutturali e la documentazione SDK preparata dalla 0.109.1. La pubblicazione SDK è ancora una decisione separata.",
+    "Addendum mirato del 24 dicembre: l’SDK 0.110 è stato pubblicato il 22 dicembre. La candidata 0.110.1 (PR #415) consolida il percorso portabile con CLI checked e distribuzione ZIP per Windows e Linux, senza nuova sintassi. La pubblicazione resta vincolata alla verifica della revisione integrata. Il censimento storico delle PR resta quello precedente."
   ],
   "legenda": {
     "integrato": "Implementato",
@@ -602,8 +603,8 @@
     {
       "id": "IX",
       "titolo": "L’ecosistema Mira",
-      "date": "27 nov–21 dic",
-      "intervallo": "Post 0.108 · 0.110",
+      "date": "27 nov–24 dic",
+      "intervallo": "Post 0.108 · 0.110.1",
       "versioni": [
         {
           "versione": "0.109",
@@ -616,6 +617,10 @@
         {
           "versione": "0.110",
           "innovazione": "N2/N3: inferenza Integer, tipo comune numerico e join strutturale simmetrico nel perimetro documentato; SDK in preparazione"
+        },
+        {
+          "versione": "0.110.1",
+          "innovazione": "SDK portabile e CLI checked (PR #415); stessa sintassi 0.110, distribuzione diretta ZIP"
         }
       ],
       "commento": "Lo sviluppo dell’ecosistema prosegue a versione invariata fino alla release 0.109 del 17 dicembre: una firma parametrica Mira, corpi nativi opachi per target, checked e autorizzazione esplicita. Il percorso è distinto dalla proposta storica di rimozione degli stili legacy. La patch 0.109.1 documenta e confeziona il lavoro della PR #392; non introduce nuove funzionalità del linguaggio. N2 e N3 consolidano il sistema di tipi senza nuovi emitter o runtime; la 0.110 prepara una distribuzione con migrazione esplicita, non una patch compatibile per tutte le firme inferite."

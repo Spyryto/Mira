@@ -1,29 +1,109 @@
-# Mira SDK — Kaizen 0 (experimental)
+# Mira portable SDK — 0.110.1
 
-## 0.110 — numeric inference and structural joins
+Use the same ZIP on Windows and Linux. You need Node 22+ or PHP CLI 8.3+
+with mbstring and proc_open on PATH. The SDK runs directly from its folder.
 
-This version includes the documentation consolidation prepared in 0.109.1
-(PR #392) and the integrated N2/N3 type-checker changes (PRs #389/#391).
-It is an intentional pre-1.0 change to inferred types, not a fully
-backward-compatible patch. No new syntax, emitter, runtime or dependency.
-The 0.109.1 documentation-only version was prepared but the distribution
-pointer remains on the published SDK 0.109 at the time of this preparation.
-Versioned 0.110 assets default to 0.110; the source checkout remains pinned
-to the previously published 0.109 unless MIRA_VERSION overrides it.
-During review, candidate artifacts are for offline verification; do not activate the distribution
-pointer or create a release until the candidate and exact main CI are approved.
+## Extract once
 
-Two bootstrap scripts, same commands; no npm/Composer dependency at runtime.
-The JavaScript host requires Node 22+, the PHP host PHP CLI 8.3+ (proc_open,
-HTTPS streams with OpenSSL enabled for downloads). The Node bootstrap works in CommonJS and ES module projects.
+Download the ZIP and its checksum from [SDK 0.110.1 Releases](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110.1) once published. Before release, use the **Mira SDK portable** run for the reviewed revision in [GitHub Actions](https://github.com/Spyryto/Mira/actions/workflows/sdk.yml).
+Download **mira-sdk-0.110.1.zip** directly and its separate
+**mira-sdk-0.110.1.zip.sha256** checksum. Both are published as individual
+files; the SDK needs only one extraction. Compare
+`sha256sum mira-sdk-0.110.1.zip` or PowerShell `Get-FileHash mira-sdk-0.110.1.zip`
+with the adjacent checksum. Verify the publisher and revision separately.
 
-Set MIRA_VERSION to select a version, MIRA_HOME to choose a cache directory.
-Release assets default to their own version, cached in ~/.mira/versions/<version>.
-Source checkout bootstraps retain a pinned previously released default. No silent update. A release contains
-mira-sdk.json, mira-sdk.json.sha256, mira.js, mira.php. SHA-256 detects
-corruption, not a malicious release publisher. Only use trusted releases.
-Offline: install /path/to/mira-sdk.json with the adjacent .sha256 file.
-The JSON archive avoids platform-specific ZIP extraction dependencies.
+Extract **mira-sdk-0.110.1.zip** to a fresh writable folder. In a separate
+project folder, run `"/home/me/Mira SDK/mira" doctor` on Linux or
+`& "C:\Mira SDK\mira.cmd" doctor` in PowerShell, adjusting the path.
+Expect the SDK version, selected runtime, OK and the extracted path.
+If execute permissions were lost, use `sh "/home/me/Mira SDK/mira" doctor`.
+The included `mira.js` and `mira.php` are local CLI entry points. No installer,
+download, cache, manifest, checkout, Haxe or environment settings are required
+after extraction.
+
+Below, substitute that launcher for `mira`, or optionally add the extracted
+folder to PATH for this shell with `export PATH="/home/me/Mira SDK:$PATH"`
+or `$env:Path = "C:\Mira SDK;" + $env:Path`.
+
+The 0.110.1 SDK uses the 0.110 language syntax. It distributes the versioned ZIP and checksum directly, without an outer archive. The [historical 0.110 bootstrap](#published-sdk-0110) is a separate compatibility path. Skip it when using the portable SDK.
+
+On Windows, mira.cmd also accepts trusted forwarding aliases such as
+`php.bat` and `node.cmd` on PATH. They must forward the fixed probe arguments
+unchanged and print only the runtime's executable path. Mira then invokes
+the executable directly, including for cross-target runs. Aliases requiring
+extra runtime flags or environment setup for every invocation need a working
+direct executable on PATH instead. Quote paths containing spaces or shell
+characters, for example `mira run "My demo & tests.mira" php`.
+
+## First program
+
+```text
+mira help
+mira version
+mira doctor
+mira new hello hello.mira
+mira check hello.mira
+mira run hello.mira
+```
+
+Expect 0.110.1, the selected host and SDK path with OK, then OK and **150**.
+Open hello.mira to change the hours or rate. For a diagnostic, save
+`value (Integer) = "wrong";` as bad.mira. Run `mira build bad.mira js`.
+Expect “Type check: expected Integer, got Text”, nonzero exit and no bad.mjs.
+Success exits zero. Choose a fresh output name if a file exists.
+
+With both runtimes available, try each target explicitly.
+
+```text
+mira run hello.mira js
+mira run hello.mira php
+mira build hello.mira js
+node hello.mjs
+mira build hello.mira php
+php hello.php
+```
+
+Each execution prints 150. An optional output filename follows the build
+target. The launcher prefers compatible Node (default js), then PHP (default
+php). Build either target on either host. Running requires the target runtime.
+If doctor fails, check runtime versions, PHP extensions and extraction.
+To choose the compiler host directly use `node "/path/to/sdk/mira.js" help`
+or `php "/path/to/sdk/mira.php" help` and substitute any command for help.
+
+## Try a GUI
+
+```text
+mira new counter counter.mira
+mira check counter.mira gui
+mira web counter.mira site
+mira serve counter.mira 8765
+```
+
+Visit http://127.0.0.1:8765/ and click +1 twice to go from 0 to 2.
+Stop with Ctrl+C. Use a free port from 1024 through 65535 (default 8765).
+Serve builds a temporary site on loopback. Web writes three static files.
+Templates and site files are never replaced. Legacy lib/ imports prefer
+project files, then use the extracted SDK. Module symlinks are unsupported.
+Use `mira check FILE.mira [console|gui]`. The default `console` matches run
+and build (log only). Select `gui` for web and serve (log, alert and render).
+For example, `alert "hello";` passes the GUI check and fails the console check.
+Neither profile enables arbitrary native externs.
+Only run trusted projects. Checking does not sandbox generated programs.
+For native providers see [checked compilation](#checked-compilation-and-native-externs).
+
+## Published SDK 0.110
+
+These optional instructions apply only to the original 0.110 release.
+
+Download [mira.js](https://github.com/Spyryto/Mira/releases/download/sdk-v0.110/mira.js)
+or [mira.php](https://github.com/Spyryto/Mira/releases/download/sdk-v0.110/mira.php).
+Run **one** matching install command below with HTTPS access (PHP needs OpenSSL).
+It fetches the JSON bundle and checksum. Offline, also download
+[mira-sdk.json](https://github.com/Spyryto/Mira/releases/download/sdk-v0.110/mira-sdk.json)
+and [its checksum](https://github.com/Spyryto/Mira/releases/download/sdk-v0.110/mira-sdk.json.sha256)
+and pass the local JSON path after install. The published scripts can install
+implicitly and their convenience commands compile unchecked. The portable ZIP has
+no install command. The separate legacy CI artifact is for compatibility tests only.
 
     node mira.js install
     php mira.php install
@@ -52,12 +132,7 @@ three static files; publish them on any static web server. The counter uses
 the real existing Mira renderer. No compiler in the browser required.
 serve listens on loopback only. Use trusted sources; this is not a sandbox.
 
-Current scope: log and basic GUI, not general-purpose project manifests,
-filesystem/HTTP capability packaging, checked GUI compilation or Cozy offline.
-The PHP compiler host and both local GUI servers are verified by CI. The release workflow builds and tests on Windows and Linux, then tests the exact Linux publication archive on Windows (both bootstraps, compiler hosts, target runtimes and browser servers) without rebuilding it. Publication requires all these checks and does not overwrite an existing release.
-
-
-## Command reference
+### Legacy command reference
 
 | Command (after `node mira.js` or `php mira.php`) | Purpose |
 | --- | --- |
@@ -83,7 +158,7 @@ toolchain is required to use them.
 
 Copy the entire installed `quickstart` directory to a writable workspace.
 From the copy, replace `/path/to/installed-sdk` with the actual directory printed
-by `info` (quote paths containing spaces). Type-check the portable example:
+by `info` or use the extracted ZIP root (quote paths containing spaces). Type-check the portable example:
 
     node "/path/to/installed-sdk/compiler/mira.cjs" extern.mira --check-json --host extern-host.json
     php "/path/to/installed-sdk/compiler/php/index.php" extern.mira --check-json --host extern-host.json
@@ -123,10 +198,24 @@ generated locations with emitted code (JSON). `--benchmark FILE.mira js|php
 iterations` runs the compiler benchmark. See the [language reference](../docs/reference/language.md)
 and [native extern guide](../docs/externs.md) for the contract and further examples.
 
+## 0.110 — numeric inference and structural joins
+
+This version includes the documentation consolidation prepared in 0.109.1
+(PR #392) and the integrated N2/N3 type-checker changes (PRs #389/#391).
+It is an intentional pre-1.0 change to inferred types, not a fully
+backward-compatible patch. No new syntax, emitter, runtime or dependency.
+The [SDK 0.110 release](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110)
+was published on 22 December 2026 through the intentional distribution workflow.
+Versioned 0.110 bootstrap assets default to 0.110. The bootstrap scripts in the
+source checkout are still pinned to 0.109 unless `MIRA_VERSION` overrides it;
+use the versioned release assets or explicitly select 0.110 and verify with `info`.
+For future releases, candidate artifacts are for verification only until exact-main
+CI and user review are complete.
+
 ## Migrating checked programs from 0.109
 
-The SDK convenience commands remain unchecked and preserve their existing
-host capabilities. Use the direct checked compiler on the copied workspace,
+Only the legacy published 0.110 bootstrap convenience commands are unchecked.
+The portable SDK checks programs with the selected host declarations. Use the direct checked compiler on the copied workspace,
 including imported modules, host declarations and public types. Inspect the
 JSON type report before and after the upgrade; do not automatically rewrite
 every integer literal to a decimal.
@@ -190,8 +279,8 @@ select the older version before running the bootstrap. For example, on POSIX
 shells: `MIRA_VERSION=0.109 node mira.js info`; on PowerShell:
 `$env:MIRA_VERSION = '0.109'; node mira.js info`; on cmd.exe:
 `set MIRA_VERSION=0.109` and then `node mira.js info`. Repeat with `php mira.php`
-for the PHP bootstrap. Clear MIRA_VERSION (or explicitly select 0.110) to
-return to the candidate. Use `info` to confirm the version and cache. No automatic migration or
+for the PHP bootstrap. Select MIRA_VERSION=0.110 explicitly to return to 0.110; clearing it
+returns to the bootstrap's own default (0.110 in versioned release assets, 0.109 in the source checkout). Use `info` to confirm the version and cache. No automatic migration or
 modification of your source files is performed. See the
 [type-checker migration guide](../docs/type-checker.md#mira-0110-numeric-migration).
 
