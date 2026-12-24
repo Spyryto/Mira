@@ -1,0 +1,23 @@
+module Process Probe;
+interface
+result;
+implementation
+import TaskRunner { initial: ; observe: event: ; };
+import TaskRunner / Types { Process Event; Task State; };
+import Transport { native process start: args: environment: limit: output: errors: seed: callback: ; };
+fixture arguments: offset (Number) -> [Text] = extern {
+  JS expression: "process.argv.slice(offset)",
+  PHP body: "throw new RuntimeException('Node only');"
+};
+fixture argument: index (Number) -> Text = extern {
+  JS expression: "process.argv[index]",
+  PHP body: "throw new RuntimeException('Node only');"
+};
+
+trace: event (Process Event), state: state (Task State) -> Task State = extern {
+  JS body: "console.log(JSON.stringify({event, state})); return state;",
+  PHP body: "throw new RuntimeException('Node only');"
+};
+result = native process start: (fixture argument: 3), args: (fixture arguments: 4),
+  environment: ["SystemRoot","PATH"], limit: 5000, output: "", errors: "", seed: (initial: (fixture argument: 2)),
+  callback: {state, event | trace: event, state: (observe: state, event: event)};

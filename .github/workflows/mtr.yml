@@ -1,0 +1,64 @@
+name: MTR released SDK fixtures
+on:
+  pull_request:
+    paths:
+      - 'tools/mtr*/**'
+      - '.github/workflows/mtr.yml'
+permissions:
+  contents: read
+env:
+  MTR_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      MIRA_SDK: ${{ github.workspace }}/mtr-sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Download the official ZIP and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download sdk-v0.110.1 -R Spyryto/Mira -p mira-sdk-0.110.1.zip -p mira-sdk-0.110.1.zip.sha256 -D assets
+      - run: node tools/mtr-mira/extract.mjs assets/mira-sdk-0.110.1.zip mtr-sdk
+      - run: node tools/mtr-mira/check.mjs
+      - run: node tools/mtr-mira/process-probe.test.mjs
+      - run: node tools/mtr-mira/package.mjs "${{ runner.temp }}/MTR candidate"
+      - run: node tools/mtr-mira/package.test.mjs "${{ runner.temp }}/MTR candidate"
+      - run: node tools/mtr-mira/cli.test.mjs "${{ runner.temp }}/MTR candidate"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: mtr-portable
+          path: ${{ runner.temp }}/MTR candidate/
+          if-no-files-found: error
+  portable:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: mtr-portable
+          path: ${{ runner.temp }}/MTR portable Ω
+      - run: node tools/mtr-mira/package.test.mjs "${{ runner.temp }}/MTR portable Ω"
+      - run: node tools/mtr-mira/cli.test.mjs "${{ runner.temp }}/MTR portable Ω"

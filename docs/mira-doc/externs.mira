@@ -20,6 +20,13 @@ document ([Doc Block]) = [
       {label: "Target", detail: "Funzione nativa emessa una volta, senza dispatch nella tabella host."}
     ], note: "L'inlining arbitrario delle espressioni non è implementato; alcuni builtin PHP hanno percorsi specializzati documentati sotto. Non è una promessa di costo zero.", source: "docs/externs.md."}
   ]},
+  Section: {id: "mtr", heading: "Mira Task Runner da terminale", blocks: [
+    Paragraph: "MTR è una CLI sperimentale per Windows e Linux. Il programma checked in tools/mtr-mira/Cli.mira usa Node per avviare Codex senza shell. Mira valida la issue pubblica di Spyryto/Mira, chiede conferma e salva il turno prima di avviare il processo.",
+    Paragraph: "Per il collaudo di MTR 0.1 scarica mtr-portable dalla CI della PR, verifica SHA256SUMS ed estrai una volta. Con Node 22.13+ configura il percorso assoluto di Codex nel file privato ~/.mtr-mira.json. Lo stato locale predefinito è ~/.mtr-mira. Vedi tools/mtr/README.md per Windows e Linux.",
+    Code: "node /path/to/mtr.mjs doctor\nnode /path/to/mtr.mjs status 123",
+    Paragraph: "Doctor controlla versione, help, origin e percorsi locali senza inviare richieste. Verifica a mano accesso, ambiente Cloud e inattività. Il collaudo Cloud reale resta da autorizzare. Solo per sviluppatori, la build usa il compilatore checked dello ZIP ufficiale SDK 0.110.1 con un manifest esplicito e test offline.",
+    Paragraph: "Start mostra il prompt da approvare. Status legge lo stato locale e result restituisce la risposta del turno completato. Dopo una disconnessione verificare il thread in Cloud. Resume invia un nuovo turno a pagamento e richiede conferma esplicita di inattività."
+  ]},
   Section: {id: "trust", heading: "Confine di fiducia", blocks: [
     Paragraph: "Il corpo nativo è opaco per il compilatore: non viene eseguito durante l'analisi e il tipo dichiarato del risultato è una promessa, non una prova. Il chiamante deve abilitare allowExterns nel manifest host e compilare checked. Non abilitare su sorgenti non fidati.",
     Code: "{\"allowExterns\":true}",
