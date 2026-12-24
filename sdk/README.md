@@ -1,19 +1,18 @@
-# Mira portable SDK — Kaizen 1 review candidate
+# Mira portable SDK — 0.110.1
 
 Use the same ZIP on Windows and Linux. You need Node 22+ or PHP CLI 8.3+
 with mbstring and proc_open on PATH. The SDK runs directly from its folder.
 
 ## Extract once
 
-For this review, open the **Mira SDK portable** run for the PR revision in
-[GitHub Actions](https://github.com/Spyryto/Mira/actions/workflows/sdk.yml).
-Download **mira-sdk-0.110.zip** directly and its separate
-**mira-sdk-0.110.zip.sha256** checksum. Both are published as individual
+Download the ZIP and its checksum from [SDK 0.110.1 Releases](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110.1) once published. Before release, use the **Mira SDK portable** run for the reviewed revision in [GitHub Actions](https://github.com/Spyryto/Mira/actions/workflows/sdk.yml).
+Download **mira-sdk-0.110.1.zip** directly and its separate
+**mira-sdk-0.110.1.zip.sha256** checksum. Both are published as individual
 files; the SDK needs only one extraction. Compare
-`sha256sum mira-sdk-0.110.zip` or PowerShell `Get-FileHash mira-sdk-0.110.zip`
+`sha256sum mira-sdk-0.110.1.zip` or PowerShell `Get-FileHash mira-sdk-0.110.1.zip`
 with the adjacent checksum. Verify the publisher and revision separately.
 
-Extract **mira-sdk-0.110.zip** to a fresh writable folder. In a separate
+Extract **mira-sdk-0.110.1.zip** to a fresh writable folder. In a separate
 project folder, run `"/home/me/Mira SDK/mira" doctor` on Linux or
 `& "C:\Mira SDK\mira.cmd" doctor` in PowerShell, adjusting the path.
 Expect the SDK version, selected runtime, OK and the extracted path.
@@ -26,10 +25,7 @@ Below, substitute that launcher for `mira`, or optionally add the extracted
 folder to PATH for this shell with `export PATH="/home/me/Mira SDK:$PATH"`
 or `$env:Path = "C:\Mira SDK;" + $env:Path`.
 
-The portable candidate keeps the 0.110 marker for review. A future release
-will offer its versioned SDK ZIP and checksum directly, just like the review
-artifacts. The [historical 0.110 bootstrap](#published-sdk-0110) is a separate
-compatibility path. Skip it when using the portable SDK.
+The 0.110.1 SDK uses the 0.110 language syntax. It distributes the versioned ZIP and checksum directly, without an outer archive. The [historical 0.110 bootstrap](#published-sdk-0110) is a separate compatibility path. Skip it when using the portable SDK.
 
 On Windows, mira.cmd also accepts trusted forwarding aliases such as
 `php.bat` and `node.cmd` on PATH. They must forward the fixed probe arguments
@@ -50,7 +46,7 @@ mira check hello.mira
 mira run hello.mira
 ```
 
-Expect 0.110, the selected host and SDK path with OK, then OK and **150**.
+Expect 0.110.1, the selected host and SDK path with OK, then OK and **150**.
 Open hello.mira to change the hours or rate. For a diagnostic, save
 `value (Integer) = "wrong";` as bad.mira. Run `mira build bad.mira js`.
 Expect “Type check: expected Integer, got Text”, nonzero exit and no bad.mjs.
@@ -219,7 +215,7 @@ CI and user review are complete.
 ## Migrating checked programs from 0.109
 
 Only the legacy published 0.110 bootstrap convenience commands are unchecked.
-The portable candidate checks programs with the selected host declarations. Use the direct checked compiler on the copied workspace,
+The portable SDK checks programs with the selected host declarations. Use the direct checked compiler on the copied workspace,
 including imported modules, host declarations and public types. Inspect the
 JSON type report before and after the upgrade; do not automatically rewrite
 every integer literal to a decimal.
