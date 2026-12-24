@@ -38,3 +38,33 @@ for (const [name, pattern] of [
   if (!/^\d+\.\d+(?:\.\d+)?$/.test(version)) throw Error('Invalid SDK bundle version');
   fs.writeFileSync('dist/sdk/'+name,source.replace(pattern,version));
 }
+
+// Materialize the same payload without the bootstrap cache or installer.
+const stage=fs.mkdtempSync(path.resolve('dist/portable-'));
+const zip=path.resolve('dist/sdk/mira-sdk-'+version+'.zip');
+try {
+  for(const name of ['mira','mira.cmd','help.txt'])file('sdk/'+name,name);
+  // One signature list drives help and argument bounds on both hosts.
+  const commands={};
+  for(const line of files['help.txt'].split(/\r?\n/)){
+    if(!line.startsWith('mira '))continue;
+    const [,name,...args]=line.split(' ');
+    commands[name]=[args.filter(arg=>!arg.startsWith('[')).length,args.length];
+  }
+  files['commands.json']=JSON.stringify(commands);
+  for(const [name,marker] of [['mira.js','const portable'],['mira.php','$portable']]){
+    const source=fs.readFileSync('sdk/'+name,'utf8');
+    files[name]=source.replace(marker+' = false;',marker+" = '"+version+"';");
+    if(files[name]===source)throw Error('Missing portable version marker: '+name);
+  }
+  delete files['quickstart/lib/gui.mira'];
+  for(const [name,content] of Object.entries(files)){
+    const dest=path.join(stage,name);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    fs.writeFileSync(dest,content,{mode:name==='mira'?0o755:0o644});
+  }
+  fs.rmSync(zip,{force:true});
+  if(process.platform==='win32')execFileSync('7z',['a','-tzip',zip,'.'],{cwd:stage});
+  else execFileSync('zip',['-qr',zip,'.'],{cwd:stage});
+  fs.writeFileSync(zip+'.sha256',createHash('sha256').update(fs.readFileSync(zip)).digest('hex')+'\n');
+} finally { fs.rmSync(stage,{recursive:true,force:true}); }

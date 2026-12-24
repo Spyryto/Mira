@@ -60,6 +60,16 @@ class Main {
                 args.splice(rootFlag,2);
                 rootFlag = args.indexOf("--module-root");
             }
+            // SDK file imports are opt-in. The regular CLI keeps its original
+            // resolution semantics; project-local files take precedence.
+            var sdkRoot:Null<String> = null;
+            final sdkFlag = args.indexOf("--sdk-root");
+            if (sdkFlag >= 0) {
+                if (sdkFlag + 1 >= args.length || !exists(args[sdkFlag+1]) || !isDirectory(args[sdkFlag+1]))
+                    throw new MiraError("--sdk-root requires an existing directory");
+                sdkRoot = realPath(args[sdkFlag+1]);
+                args.splice(sdkFlag,2);
+            }
             final checkedFlag = args.indexOf("--checked");
             if (checkedFlag >= 0) args.splice(checkedFlag,1);
 
@@ -104,6 +114,16 @@ class Main {
                     if (!isFile(actual)) continue;
                     if (found != null) throw new MiraError("Ambiguous module " + name + ": " + found + " and " + actual);
                     found = actual;
+                }
+                // Only explicit legacy lib/ imports may fall back to the SDK;
+                // do not search its examples or implicitly load host providers.
+                if (found == null && legacy && sdkRoot != null && StringTools.startsWith(name,"lib/")) {
+                    final requested = absolutePath(relative,sdkRoot);
+                    if (exists(requested)) {
+                        final actual = realPath(requested);
+                        if (actual != requested) throw new MiraError("Module symlinks are not supported");
+                        if (isFile(actual)) found = actual;
+                    }
                 }
                 return found == null ? null : readText(found);
             };
@@ -167,7 +187,7 @@ class Main {
 
     static function usage():Void {
         writeError(
-            "Usage: node dist/mira.cjs <source.mira> <js|php|--tokens|--check|--check-json|--interfaces|--usages> [output] [--host manifest.json] [--locations] [--checked] [--tree-shake] [--profile] [--bindings bindings.json] [--module-root directory]...\n"
+            "Usage: node dist/mira.cjs <source.mira> <js|php|--tokens|--check|--check-json|--interfaces|--usages> [output] [--host manifest.json] [--locations] [--checked] [--tree-shake] [--profile] [--bindings bindings.json] [--module-root directory]... [--sdk-root directory]\n"
         );
     }
     static function readText(path:String):String {

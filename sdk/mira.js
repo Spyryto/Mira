@@ -5,9 +5,10 @@ const {createRequire} = await import('node:module');
 const require = createRequire(process.cwd() + '/mira-bootstrap.cjs');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const crypto = require('node:crypto'), cp = require('node:child_process');
-const version = process.env.MIRA_VERSION || '0.109';
+const portable = false;
+const version = portable || process.env.MIRA_VERSION || '0.109';
 const home = path.resolve(process.env.MIRA_HOME || path.join(os.homedir(), '.mira'));
-const root = path.join(home, 'versions', version);
+const root = portable ? path.dirname(fs.realpathSync(process.argv[1])) : path.join(home, 'versions', version);
 if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw Error('Invalid MIRA_VERSION');
 const digest = data => crypto.createHash('sha256').update(data).digest('hex');
 function read(p) { return fs.readFileSync(p, 'utf8'); }
@@ -42,16 +43,19 @@ async function install(local) {
   console.log('Installed '+root);
 }
 function compile(source,target,manifest) {
-  return spawn(process.execPath,[path.join(root,'compiler/mira.cjs'),path.resolve(source),target,'--host',path.join(root,manifest)],true);
+  const flags=target==='--check'?[]:['--checked'];
+  if(portable)flags.push('--sdk-root',root);
+  return spawn(process.execPath,[path.join(root,'compiler/mira.cjs'),path.resolve(source),target,...flags,'--host',path.join(root,manifest)],true);
 }
 function build(source,target,out) {
   const code=compile(source,target,'console-host.json');
-  const output=out||source.replace(/\.mira$/i,target==='js'?'.mjs':'.php');
+  const output=out??source.replace(/\.mira$/i,target==='js'?'.mjs':'.php');
   if(path.resolve(output)===path.resolve(source))throw Error('Output would overwrite source');
   const prefix='const __miraHost = {log: value => { console.log(value); return value; }};\n';
   const phpHost='$GLOBALS["__miraHost"] = ["log" => function ($value) { echo is_scalar($value) ? (string)$value : json_encode($value); echo PHP_EOL; return $value; }];\n';
   if(target==='php'&&!code.includes('declare(strict_types=1);'))throw Error('Unexpected PHP output');
-  fs.writeFileSync(output,target==='js'?prefix+code:code.replace('declare(strict_types=1);','declare(strict_types=1);\n'+phpHost));
+  if(portable && fs.existsSync(output))throw Error('Output exists: '+output);
+  fs.writeFileSync(output,target==='js'?prefix+code:code.replace('declare(strict_types=1);','declare(strict_types=1);\n'+phpHost),{flag:portable?'wx':'w'});
   return output;
 }
 function web(source,dir) {
@@ -64,14 +68,42 @@ function web(source,dir) {
 }
 async function main(){
   const [cmd,source,option,out]=process.argv.slice(2);
+  if(portable){
+    const commands=JSON.parse(read(path.join(root,'commands.json')));
+    const count=process.argv.length-3;
+    if(!Object.hasOwn(commands,cmd)||count<commands[cmd][0]||count>commands[cmd][1])throw Error('Usage: mira help');
+    if(cmd==='help')return console.log(read(path.join(root,'help.txt')).trim());
+    if(cmd==='version'||cmd==='--version')return console.log(version);
+    if(cmd==='doctor'){
+      for(const file of ['compiler/mira.cjs','console-host.json','gui-host.json','lib/gui.mira','ui-host.js','gui.html','gui-entry.js'])
+        fs.accessSync(path.join(root,file),fs.constants.R_OK);
+      compile(path.join(root,'quickstart/hello.mira'),'js','console-host.json');
+      return console.log('Mira '+version+' Node '+process.version+' OK '+root);
+    }
+    if(cmd==='new'){
+      if(!['hello','counter'].includes(source)||!option?.endsWith('.mira'))throw Error('Usage: mira new hello|counter FILE.mira');
+      fs.copyFileSync(path.join(root,'quickstart',source+'.mira'),option,fs.constants.COPYFILE_EXCL);
+      return;
+    }
+    if(!source?.endsWith('.mira'))throw Error('Expected FILE.mira');
+    if(cmd==='check'){
+      compile(source,'--check','gui-host.json');
+      return console.log('OK');
+    }
+  }
   if(cmd==='install'){await install(source);return;}
   if(cmd==='info'){console.log(version+' '+root);return;}
   if(!['build','run','web','serve'].includes(cmd)||!source||!source.endsWith('.mira'))throw Error('Usage: node mira.js install [bundle.json] | info | build/run FILE.mira [js|php] [output] | web FILE.mira DIRECTORY | serve FILE.mira [port]');
-  await install();
+  if(!portable){
+    if(!fs.existsSync(root))throw Error('Run install first');
+    console.log('Already installed: '+root);
+  }
   if(cmd==='web'){if(!option)throw Error('Specify output directory');web(source,option);console.log(option);return;}
   if(cmd==='serve'){
-    const port=Number(option||8765);if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid port');
-    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mira-gui-'));web(source,dir);
+    if(option!==undefined&&!/^[1-9][0-9]*$/.test(option))throw Error('Invalid port');
+    const port=Number(option??8765);if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid port');
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mira-gui-'));
+    try{web(source,dir);}catch(error){fs.rmSync(dir,{recursive:true,force:true});throw error;}
     const server=require('node:http').createServer((req,res)=>{
       const names={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/ui-host.js':'ui-host.js'};
       const name=Object.hasOwn(names,req.url)?names[req.url]:null;
@@ -84,7 +116,7 @@ async function main(){
     process.on('SIGINT',()=>server.close(()=>{fs.rmSync(dir,{recursive:true,force:true});}));
     return;
   }
-  const target=option||'js';if(!['js','php'].includes(target))throw Error('Expected js or php');
+  const target=option??'js';if(!['js','php'].includes(target))throw Error('Expected js or php');
   if(cmd==='build'){console.log(build(source,target,out));return;}
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mira-run-'));
   try{const file=build(source,target,path.join(dir,target==='js'?'app.mjs':'app.php'));spawn(target==='js'?process.execPath:'php',[file]);}

@@ -5,6 +5,7 @@ on:
       - 'sdk/**'
       - 'scripts/build-sdk.mjs'
       - 'scripts/test-sdk*.mjs'
+      - 'scripts/sdk-counter.mjs'
       - 'scripts/sdk-release-gate.mjs'
       - '.github/workflows/sdk.yml'
   push:
@@ -91,6 +92,8 @@ jobs:
         run: node scripts/ci-install-browser.mjs
       - if: steps.scope.outputs.sdk == 'true'
         run: node scripts/test-sdk-browser.mjs
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/test-sdk-portable.mjs
       - uses: actions/upload-artifact@v4
         if: steps.scope.outputs.sdk == 'true'
         with:
@@ -134,6 +137,8 @@ jobs:
         run: node scripts/ci-install-browser.mjs
       - if: steps.scope.outputs.sdk == 'true'
         run: node scripts/test-sdk-browser.mjs
+      - if: steps.scope.outputs.sdk == 'true'
+        run: node scripts/test-sdk-portable.mjs
   release:
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify-canonical-windows.result == 'success' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/sdk-release')) }}
     needs: [verify, verify-canonical-windows]

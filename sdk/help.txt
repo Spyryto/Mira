@@ -1,0 +1,11 @@
+mira help
+mira version
+mira --version
+mira doctor
+mira new hello|counter FILE.mira
+mira check FILE.mira
+mira run FILE.mira [js|php]
+mira build FILE.mira [js|php] [output]
+mira web FILE.mira DIRECTORY
+mira serve FILE.mira [port]
+Default target: js on Node, php on PHP. Serve: 127.0.0.1:8765.
