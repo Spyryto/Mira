@@ -139,6 +139,8 @@ jobs:
         with:
           pattern: mira-sdk-*.zip*
           merge-multiple: true
+          # The direct SDK artifact is itself a ZIP; preserve its original bytes.
+          skip-decompress: true
           path: dist/sdk/portable
       - uses: actions/download-artifact@v4
         if: steps.scope.outputs.sdk == 'true'
@@ -181,6 +183,8 @@ jobs:
         with:
           pattern: mira-sdk-*.zip*
           merge-multiple: true
+          # The direct SDK artifact is itself a ZIP; preserve its original bytes.
+          skip-decompress: true
           path: dist/sdk/portable
       - name: Verify tested ZIP and publish only its two assets
         env:
