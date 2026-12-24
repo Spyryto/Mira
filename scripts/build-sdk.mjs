@@ -16,7 +16,10 @@ directory('runtime','runtime');
 for(const name of ['console-host.json','gui-host.json','gui.html','gui-entry.js'])file('sdk/'+name,name);
 file('studio/ui-host.js','ui-host.js');
 directory('sdk/quickstart','quickstart');
-file('lib/gui.mira','quickstart/lib/gui.mira');
+// GuiTypes pins the exact LF descriptor bytes. Undo checkout CRLF only
+// for this shipped library, never for project imports or checker inputs.
+files['lib/gui.mira']=files['lib/gui.mira'].replaceAll('\r\n','\n');
+files['quickstart/lib/gui.mira']=files['lib/gui.mira'];
 files['README.md']=fs.readFileSync('sdk/README.md','utf8').replaceAll('](../docs/','](docs/');
 // Text-only offline documentation, no interactive Studio or generated benchmark assets.
 function markdown(source,target){for(const entry of fs.readdirSync(source,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){const s=path.join(source,entry.name),t=target+'/'+entry.name;if(entry.isDirectory())markdown(s,t);else if(entry.isFile()&&entry.name.endsWith('.md'))file(s,t);}}

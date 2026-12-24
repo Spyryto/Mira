@@ -9,6 +9,8 @@ const bundle=path.resolve('dist/sdk/mira-sdk.json');
 const archive=JSON.parse(fs.readFileSync(bundle,'utf8'));
 const catalog=JSON.parse(fs.readFileSync('catalog/manifest.json','utf8'));
 assert.equal(archive.version,version);
+assert.equal(archive.files['lib/gui.mira'],fs.readFileSync('lib/gui.mira','utf8').replaceAll('\r\n','\n'));
+assert.equal(archive.files['quickstart/lib/gui.mira'],archive.files['lib/gui.mira']);
 assert.equal(catalog.version,version);
 assert.ok(archive.files['docs/reference/language.md'].startsWith('# Guida a Mira '+version+'\n'));
 assert.match(archive.files['docs/reference/language.md'],/Altre funzionalità documentate/);
