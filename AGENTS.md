@@ -2,6 +2,10 @@
 
 Read the current [architectural principles and pragmatic reuse guidance](docs/design-notes.md#principi--direzione-concordata) before making architectural changes. These are the canonical repository guidance; versioned design notes, roadmaps and CI reports are historical unless explicitly identified as current. Keep the distinction between verified capabilities, agreed direction and proposals.
 
+## Usability and progressive discovery
+
+Mira helps people build and understand software. Follow principle 15 in [the canonical design notes](docs/design-notes.md). Test the shortest recommended path with a fresh user workspace and a prebuilt SDK. Keep compiler development separate. Expose deeper details on demand, preserve user choices and make automation inspectable and interruptible. Keep explicit review for sensitive operations and publication.
+
 ## Single source of truth and static derivation
 
 - Do not require information already present in source and correctly derivable at compile time a second time from the programmer. Derive manifests, bindings, assembly configuration, RPC contracts/serialization/validation, service registration, and documentation from typed declarations and dependencies where feasible. Generated artifacts must be inspectable and verifiable; replacing handwritten JSON with duplicated Mira records alone does not solve the problem.

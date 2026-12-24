@@ -8,6 +8,8 @@ Questa sezione sincronizza le direttive architetturali del progetto Mira (23 dic
 
 ### 1. Visione fondamentale
 
+Mira è uno strumento con cui costruire e comprendere il software.
+
 Un linguaggio ricco con un runtime povero.
 
 Mira vuole offrire elevata espressività, sicurezza, leggibilità e capacità di astrazione, mantenendo semplice, compatto ed efficiente il codice generato.
@@ -293,6 +295,29 @@ Le astrazioni indipendenti dal target devono emergere da esigenze concrete, non 
 Le implementazioni possono essere progressivamente sostituite con codice Mira, librerie native alternative o codice specializzato dal compilatore.
 Quando possibile, la scelta dell'implementazione avviene a compile time, senza introdurre indirezioni o costi runtime superflui.
 
+
+### 15. Mira come strumento: utilizzabilità, scoperta progressiva e personalizzazione
+
+Mira è uno strumento con cui costruire e comprendere il software. Non è più un esperimento da esporre come tale: la sperimentazione rimane preziosa, ma deve avere un perimetro riconoscibile e non compromettere il percorso di utilizzo supportato.
+
+Mira deve essere un sistema funzionante, esplorabile e personalizzabile. L'esperienza, dal principiante al programmatore esperto, deve essere un viaggio facile, ispirante e capace di far scoprire progressivamente le possibilità del linguaggio.
+
+* Funzionante: un percorso di utilizzo raccomandato, riproducibile, con installazione, primo programma, librerie, tooling e applicazioni reali. Lo SDK deve consentire di sviluppare senza dover conoscere o ricostruire il compilatore; lo sviluppo del compilatore è un percorso distinto.
+* Esplorabile: in ogni fase presentare soltanto le informazioni, le scelte e i comandi necessari al compito corrente. Rendere raggiungibili, su richiesta, esempi eseguibili, firme e contratti, diagnostica, tipi, AST, codice generato e motivazioni delle decisioni. La profondità deve essere accessibile senza essere obbligatoria. I principianti possono seguire un percorso guidato; gli esperti possono raggiungere direttamente il riferimento.
+* Personalizzabile: offrire composizione, configurazioni esplicite, punti di estensione e accesso agli artefatti reali, senza rendere la personalizzazione un prerequisito. Preferire default sensati, reversibili e ispezionabili; non alterare silenziosamente la semantica, i dati o le autorizzazioni.
+
+Applicazione alla documentazione e al tooling:
+
+* Separare il percorso utente (installazione, primi passi, guida per compito, libreria standard e ricette) dal percorso per contribuire a Mira, dalle note di rilascio, dalla storia e dalla ricerca. Rendere chiaro cosa è disponibile nella versione scelta, cosa richiede un altro ambiente e quali sono le limitazioni effettive.
+* Mostrare prima il risultato utile, poi offrire gli approfondimenti pertinenti. Usare un tono diretto, incoraggiante e preciso, senza gergo interno non necessario, promesse non verificate o duplicazioni informative. Non nascondere i prerequisiti, i rischi e i limiti che incidono sul compito.
+* Usare esempi reali e modificabili, ricavati dove possibile dalle stesse fonti sottoposte a test. Studio e Mira Docs devono essere accessi coerenti al sistema, non implementazioni dimostrative separate. Il feedback contestuale deve essere disponibile sui percorsi di utilizzo e di review previsti, rispettando la privacy e la provenienza della versione.
+* Verificare la distribuzione dal punto di vista dell'utente: installazione pulita senza checkout per i percorsi SDK dichiarati, esecuzione di esempi e applicazioni supportate, diagnostica comprensibile, documentazione corrispondente alla versione. Misurare i passaggi manuali, le scelte e i file/configurazioni richiesti sullo stesso compito; registrare gli ostacoli effettivi e ridurli senza sacrificare correttezza o controllo.
+
+Automazione per ridurre il lavoro accidentale:
+
+* Se un passaggio ripetitivo è deterministico, deducibile o verificabile, preferire una volta un'automazione riutilizzabile al ripeterlo manualmente. Applicare questo sia allo sviluppo con Mira sia allo sviluppo di Mira: installazione, assemblaggio, generazione di documentazione e cataloghi, migrazioni meccaniche, test, audit e raccolta delle evidenze.
+* Riutilizzare i tool esistenti e le fonti canoniche; generare informazioni derivabili e verificare gli artefatti. Preferire algoritmi e script riproducibili alle richieste ripetute a un modello AI. Introdurre una nuova automazione solo quando il costo di realizzazione e manutenzione è giustificato dal lavoro o dagli errori che elimina.
+* Automatizzare l'esecuzione delle decisioni concordate, non la loro assunzione implicita. Conservare scelte esplicite quando semanticamente ambigue o rilevanti per sicurezza, credenziali, costi, modifiche incompatibili, merge e pubblicazione. Conservare i gate di review e la possibilità di ispezionare, interrompere e correggere il processo.
 
 ## Equilibrio e utilizzabilita continua (7 dicembre 2026)
 
