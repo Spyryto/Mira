@@ -215,3 +215,142 @@ GitHub immutable-release enforcement). See [SDK instructions](../sdk/README.md).
 The [0.109 release run](https://github.com/Spyryto/Mira/actions/runs/50177990681)
 passed preflight, both SDK jobs and publication. Docs packaging is tested on
 SDK builds, not on every documentation-only PR.
+
+## Codex Cloud development environment
+
+The source of truth remains the selected Git revision and its GitHub Actions
+workflows. No independent compiler, generated dependency tree, release process
+or additional CI workflow is introduced. Use a reusable **private** Codex
+Cloud environment named `Mira` for `Spyryto/Mira`. Configure it on web/desktop,
+then select it from mobile. Install the same runtime versions as CI:
+
+- Node.js 22 (major), Haxe 4.3.7 (exact), PHP 8.3 (minor) with PDO SQLite.
+  Check the current pins with `npm run codex:verify -- --pins`; the guard reads
+  the core, full-stack and Studio workflow declarations and rejects drift.
+- Git with the history needed by `scripts/studio-archives.mjs`: the two
+  historical revisions are pinned in that script. A shallow checkout must
+  fetch those objects before building archival editions.
+- For Linux, provision the runtimes in the cloud setup itself (for Haxe use
+  the matching official Haxe release for the architecture; PHP 8.3 CLI and
+  SQLite packages are available on Ubuntu 24.04). Ensure all tools are on
+  PATH in subsequent task shells, not only in the install shell. A successful
+  npm install is not evidence that the PHP target or browser is usable.
+- The package scripts `ci:studio-packages` and `ci:ui-comparison-deps`
+  keep the pinned CodeMirror, esbuild, Playwright and comparison packages
+  shared with Studio CI. `ci:studio-deps` still installs those Studio
+  packages **and** runs the existing pinned headless Chromium installer and
+  real browser launch check; Linux system dependencies are installed if
+  needed. The CI workflow and its required checks are unchanged.
+  These direct package versions are pinned but transitive npm dependencies
+  are not locked; runtime patch versions for Node/PHP follow CI.
+  This is a repeatable development setup, not a byte-for-byte hermetic image.
+
+### Three verification levels
+
+Choose the smallest level that exercises the areas changed. These commands
+reuse existing suites; no test is removed from CI.
+
+| Level | Scope | Setup | Verification |
+| --- | --- | --- | --- |
+| 1 — Language | Lexer, parser, types, compiler, Soil, metaprogramming, self-hosting | Provision CI runtimes; no Studio packages or browser required | `npm run codex:core` |
+| 2 — Applications | Compiled JS/PHP, GUI logic, DB/RPC, full-stack sentinel | `npm run codex:setup` and a working system Chromium/Chrome | `npm run codex:smoke` |
+| 3 — Studio/browser | Studio, CodeMirror IDE, responsive UI, interactive Docs, archive and PWA/offline behavior | `npm run codex:setup:browser` | Run applicable Studio browser/static checks from `.github/workflows/studio-pages.yml` |
+
+Level 1 verifies the runtime pins, builds the real compiler, regenerates the
+canonical reference and runs the exact core test list shared with CI.
+Level 2 adds the existing full-stack suite, which uses a real system
+Chromium/Chrome through Chrome DevTools Protocol directly, not Playwright.
+The test auto-detects common browser executables; use `CHROME_BIN` to select
+an installed executable when necessary. Level 2 setup installs the same
+npm package set as CI (including the Playwright **library**, not its browser
+binary). It does not install a system browser; provision one if absent.
+Level 3 adds the pinned Playwright Chromium headless shell, using the same
+installer and real launch assertion as CI. It is not a second test runner.
+
+### Setup and first verification
+
+In Codex: Work in > Cloud > Create environment > select `Spyryto/Mira`.
+Provision the CI runtimes and run the chosen setup on a checkout containing
+this change. For routine work in the reusable environment:
+
+```sh
+npm run codex:setup
+npm run codex:smoke
+```
+
+For language-only work, `npm run codex:core` suffices for local verification;
+for Studio/browser work, opt in explicitly:
+
+```sh
+npm run codex:setup:browser
+npm run build:studio
+node scripts/build-ui-comparison.mjs
+node scripts/test-ide-history.mjs
+npm run build:ide
+node scripts/test-ide-fields.mjs
+node scripts/test-ide-workspace.mjs
+node scripts/test-studio-desktop.mjs
+node scripts/studio-archives.mjs
+```
+
+Then run the applicable browser checks from the Studio workflow, including
+the IDE, responsive UI, archives, interactive Docs and offline tests. Run
+applicable SDK/packaging checks when their scope requires them. The setup
+command alone does not run those tests.
+
+**Troubleshooting:** HTTP 403 `Domain forbidden` during Playwright's browser
+download (observed with `cdn.playwright.dev` and
+`playwright.download.prss.microsoft.com`) is a network-policy/download
+failure, not a Mira compiler failure. Grant only the approved download
+domains and any actually required redirect destinations in setup. The npm
+esbuild postinstall warning is a separate issue: verify that esbuild can
+execute. No deployment/release secrets, unrestricted agent Internet or new
+hosted service is required. A working system Chromium may support
+preliminary checks with Playwright's explicit executable path, but it does
+not establish compatibility with the pinned Playwright browser. Do not
+substitute it in CI or disable the launch checks. If the optional download
+is blocked, report the level-3 checks as unavailable in Cloud while using
+levels 1/2 as applicable and the unchanged GitHub CI for authoritative
+browser validation.
+
+Ordinary setup does not run benchmarks, SDK distribution, Windows packaging
+or publishing. Local verification is deliberately not the entire merge gate:
+run the exact branch's applicable CI and verify the revision of the preview.
+Cached/published environments can preserve dependencies but after checkout
+or refresh repeat the guard/build and the affected tests. Republish after
+installation requirements change; never commit dist or node_modules.
+
+### GitHub handoff (experimental until verified)
+
+The current reusable Cloud environment and the GitHub-triggered integration
+may use separate configuration. The latter uses Codex Cloud (Legacy) at the
+time of this note. Enable the GitHub integration only for Mira, select the
+Mira legacy environment if required, and configure the same CI runtime and
+setup commands. Legacy setup may run on the default branch before checking
+out the task's branch. While this change remains unmerged, configure the
+runtimes from main's CI and execute the new npm commands in the selected
+candidate branch, not in an older main checkout. Do not merge to bootstrap
+the experiment.
+
+A manual `@codex review` on PR #397 at revision `0828790` completed
+without findings on 2026-12-21 ([review receipt](https://github.com/Spyryto/Mira/pull/397#issuecomment-7919602524)).
+This establishes review integration, not the ability to delegate arbitrary
+development work. A separate development request had not received a reply
+when checked. Do not infer the environment or execution capability from
+the review alone.
+
+Use a single read-only handoff on a test PR: ask Codex to report the PR's
+head SHA and the documented CI pins, without changing files, branches, PR
+state, credentials or releases. Check that the reply/task is actually from
+the configured Codex integration and matches the requested revision. If no
+task is created or the integration reports a missing environment, do not
+assume delegation works or repeatedly mention the bot. Use the published
+Cloud environment directly from Codex, give it the PR URL/branch and report
+back through GitHub. Start larger tasks only after reviewing the first
+handoff result. No merge without user approval.
+
+A normal handoff must specify base/branch and exact revision, acceptance
+criteria, existing primitives to preserve, applicable JS/PHP checks, Mira
+Docs changes and stopping criteria. Codex reports observed test results and
+commits/PR links; ChatGPT reviews the diff and CI; Spyryto decides about
+grammar/semantic choices, preview approval and integration.
