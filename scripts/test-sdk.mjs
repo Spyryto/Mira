@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'mira-sdk-test-'));
 const version=JSON.parse(fs.readFileSync('package.json','utf8')).version;
-const bundle=path.resolve('dist/sdk/mira-sdk.json');
+const bundle=path.resolve('dist/sdk/legacy/mira-sdk.json');
 const archive=JSON.parse(fs.readFileSync(bundle,'utf8'));
 const catalog=JSON.parse(fs.readFileSync('catalog/manifest.json','utf8'));
 assert.equal(archive.version,version);
@@ -33,7 +33,7 @@ const reject=(bin,args,env)=>{
 };
 const call=(bin,args,env=process.env)=>{const r=spawnSync(bin,args,{encoding:'utf8',env});assert.equal(r.status,0,r.stderr+'\n'+r.stdout);return r.stdout;};
 try{
-  for(const [bin,script] of [[process.execPath,'dist/sdk/mira.js'],['php','dist/sdk/mira.php']]){
+  for(const [bin,script] of [[process.execPath,'dist/sdk/legacy/mira.js'],['php','dist/sdk/legacy/mira.php']]){
     const home=path.join(tmp,path.basename(script));const env={...process.env,MIRA_HOME:home,MIRA_VERSION:version};
     const defaultEnv={...env}; delete defaultEnv.MIRA_VERSION;
     const info=call(bin,[script,'info'],defaultEnv).trim();

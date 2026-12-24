@@ -8,10 +8,10 @@
 | Categoria | Parole | Quota | Documenti coinvolti |
 | --- | ---: | ---: | ---: |
 | Generata automaticamente dal tooling | 36.387 | 22,8% | 4 |
-| Redatta con assistenza IA (dichiarata) | 113.381 | 71,1% | 29 |
+| Redatta con assistenza IA (dichiarata) | 113.410 | 71,1% | 29 |
 | Redazione umana dichiarata | 0 | 0,0% | 0 |
 | Provenienza non verificata | 9683 | 6,1% | 3 |
-| **Totale** | **159.451** | **100%** | **35** |
+| **Totale** | **159.480** | **100%** | **35** |
 
 I documenti coinvolti **non sono sommabili**: per esempio il README contiene
 una sezione generata dal tooling e altre sezioni editoriali. Le percentuali
@@ -24,7 +24,7 @@ arrotondamenti).
 | --- | --- | --- | ---: | --- |
 | [`docs/atlas.md`](../docs/atlas.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 1119 | — |
 | [`docs/browser-interop.md`](../docs/browser-interop.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 5567 | — |
-| [`docs/ci.md`](../docs/ci.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2268 | — |
+| [`docs/ci.md`](../docs/ci.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2287 | — |
 | [`docs/consolidation-089.md`](../docs/consolidation-089.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 2433 | — |
 | [`docs/core-library.md`](../docs/core-library.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 4921 | — |
 | [`docs/decisions.md`](../docs/decisions.md) | Intero documento | Provenienza non verificata | 1724 | — |
@@ -56,7 +56,7 @@ arrotondamenti).
 | [`docs/type-checker.md`](../docs/type-checker.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 19.524 | — |
 | [`docs/type-representation.md`](../docs/type-representation.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 7120 | — |
 | [`docs/usage-index.md`](../docs/usage-index.md) | Intero documento | Redatta con assistenza IA (dichiarata) | 756 | — |
-| [`README.md`](../README.md) | Resto del documento | Redatta con assistenza IA (dichiarata) | 4553 | — |
+| [`README.md`](../README.md) | Resto del documento | Redatta con assistenza IA (dichiarata) | 4563 | — |
 | [`README.md`](../README.md) | Sezione generata | Generata automaticamente dal tooling | 1804 | `scripts/generate-reference.mjs` |
 
 ## Come interpretare le cifre
@@ -98,5 +98,5 @@ npm run docs
 node scripts/generate-documentation-origin.mjs --check
 ```
 
-Dimensione totale classificata: **1.171.101 byte UTF-8**,
+Dimensione totale classificata: **1.171.312 byte UTF-8**,
 in **35 documenti** e **36 sezioni attribuite**.

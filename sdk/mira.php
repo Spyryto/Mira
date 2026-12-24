@@ -6,12 +6,14 @@ if(PHP_SAPI==='cli-server'){
   http_response_code(404);
   return true;
 }
-// Standalone PHP CLI bootstrap; no Composer. Requires a trusted workspace.
+// PHP CLI. Run in a trusted workspace.
 $portable = false;
-$version = $portable ?: getenv('MIRA_VERSION') ?: '0.109';
+// legacy-only begin
+$version = getenv('MIRA_VERSION') ?: '0.109';
 if (!preg_match('/^\d+\.\d+(\.\d+)?$/D', $version)) { fwrite(STDERR,"Invalid version\n"); exit(1); }
 $home = getenv('MIRA_HOME') ?: ((getenv('USERPROFILE') ?: getenv('HOME') ?: __DIR__) . '/.mira');
-$root = $portable ? __DIR__ : $home . '/versions/' . $version;
+$root = $home . '/versions/' . $version;
+// legacy-only end
 function text(string $p): string { $v=file_get_contents($p); if($v===false)throw new RuntimeException("Cannot read $p"); return $v; }
 function createFile(string $path,string $content): void {
   if(str_contains($path,"://")||!stream_is_local($path))throw new RuntimeException('Local output required');
@@ -24,6 +26,7 @@ function put(string $p,string $v): void { if(file_put_contents($p,$v)===false)th
 function mkdirs(string $p): void { if(!is_dir($p)&&!mkdir($p,0700,true))throw new RuntimeException("Cannot create $p"); }
 function clean(string $p): void { if(!is_dir($p)||is_link($p))return; foreach(scandir($p) as $n){if($n==='.'||$n==='..')continue;$f="$p/$n";if(is_dir($f)&&!is_link($f))clean($f);else unlink($f);}rmdir($p); }
 function tempdir(string $base): string { $p=$base.'/.mira-'.bin2hex(random_bytes(12));mkdirs($p);return $p; }
+// legacy-only begin
 function safeName(string $p): bool { foreach(explode('/',$p) as $s)if(!preg_match('/^[A-Za-z0-9_. -]+$/D',$s)||preg_match('/^\.|[. ]$/D',$s)||preg_match('/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i',$s))return false;return true; }
 function install(?string $local=null): void {
   global $root,$version;
@@ -44,6 +47,7 @@ function install(?string $local=null): void {
   }finally{clean($stage);}
   echo "Installed $root\n";
 }
+// legacy-only end
 function launch(array $command,bool $capture=false): string {
   $proc=proc_open($command,[0=>STDIN,1=>$capture?['pipe','w']:STDOUT,2=>STDERR],$pipes,null,null,['bypass_shell'=>true]);
   if(!is_resource($proc))throw new RuntimeException('Cannot start process');
@@ -100,6 +104,7 @@ try{
       echo "OK\n";exit;
     }
   }
+// legacy-only begin
   if($cmd==='install'){install($source);exit;}
   if($cmd==='info'){echo "$version $root\n";exit;}
   if(!in_array($cmd,['build','run','web','serve'],true)||!is_string($source)||!str_ends_with($source,'.mira'))throw new RuntimeException('Usage: php mira.php install [bundle.json] | info | build/run FILE.mira [js|php] [output] | web FILE.mira DIRECTORY | serve FILE.mira [port]');
@@ -107,6 +112,7 @@ try{
     if(!is_dir($root))throw new RuntimeException('Run install first');
     echo "Already installed: $root\n";
   }
+// legacy-only end
   if($cmd==='web'){if(!$option)throw new RuntimeException('Specify output directory');web($source,$option);echo "$option\n";exit;}
   if($cmd==='serve'){
     if($option!==null&&!preg_match('/^[1-9][0-9]*$/D',$option))throw new RuntimeException('Invalid port');

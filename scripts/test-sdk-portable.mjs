@@ -3,14 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {sdkRevision,verifyPortable} from './sdk-release-gate.mjs';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {chromium} from 'playwright';
 
 const version=JSON.parse(fs.readFileSync('package.json')).version;
-const zip=path.resolve('dist/sdk/mira-sdk-'+version+'.zip');
-const sha=createHash('sha256').update(fs.readFileSync(zip)).digest('hex');
-assert.equal(sha,fs.readFileSync(zip+'.sha256','utf8').trim());
+const {zip,sha}=verifyPortable('dist/sdk/portable',version,sdkRevision());
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'Mira clean '));
 const sdk=path.join(tmp,'Portable SDK');
 const home=path.join(tmp,'User home');
@@ -20,6 +18,16 @@ try {
   fs.mkdirSync(home);
   if(windows)execFileSync('7z',['x',zip,'-o'+sdk]);
   else execFileSync('unzip',['-q',zip,'-d',sdk]);
+  assert.deepEqual(fs.readdirSync(sdk).sort(),[
+    'README.md','commands.json','compiler','console-host.json','docs','gui-entry.js',
+    'gui-host.json','gui.html','help.txt','lib','mira','mira.cmd','mira.js','mira.php',
+    'quickstart','runtime','sdk','sdk-version.json','ui-host.js'
+  ].sort());
+  assert.deepEqual(fs.readdirSync(path.join(sdk,'sdk')),['README.md']);
+  for(const entry of ['mira.js','mira.php']){
+    const cli=fs.readFileSync(path.join(sdk,entry),'utf8');
+    assert.doesNotMatch(cli,/MIRA_HOME|MIRA_VERSION|mira-sdk\.json|\binstall\b|fetch\(|legacy-only|releases\/download/i);
+  }
   const env={...process.env,HOME:home,USERPROFILE:home};
   for(const key of Object.keys(env))if(/^(MIRA_|HAXE)/i.test(key))delete env[key];
   const executables=['node','php'].map(bin=>execFileSync(bin,bin==='node'?['-p','process.execPath']:['-r','echo PHP_BINARY;'],{encoding:'utf8'}).trim());
@@ -64,6 +72,7 @@ try {
       assert.match(invoke(['doctor'],false,{PATH:phpOnly}),/PHP .* OK/);
     }
     reject('install');
+    reject('info');
     reject('run','hello.mira','unknown');
     reject('build');
     run('new','hello','hello.mira');
@@ -131,3 +140,4 @@ try {
   await browser.close();
   fs.rmSync(tmp,{recursive:true,force:true});
 }
+if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'sha256='+sha+'\n');

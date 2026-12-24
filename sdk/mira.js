@@ -1,16 +1,19 @@
 #!/usr/bin/env node
-// Standalone Node bootstrap; no npm packages. Run in a trusted workspace.
+// Node CLI. Run in a trusted workspace.
 (async () => {
 const {createRequire} = await import('node:module');
-const require = createRequire(process.cwd() + '/mira-bootstrap.cjs');
+const require = createRequire(process.argv[1]);
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const crypto = require('node:crypto'), cp = require('node:child_process');
+const cp = require('node:child_process');
 const portable = false;
-const version = portable || process.env.MIRA_VERSION || '0.109';
+// legacy-only begin
+const crypto = require('node:crypto');
+const version = process.env.MIRA_VERSION || '0.109';
 const home = path.resolve(process.env.MIRA_HOME || path.join(os.homedir(), '.mira'));
-const root = portable ? path.dirname(fs.realpathSync(process.argv[1])) : path.join(home, 'versions', version);
+const root = path.join(home, 'versions', version);
 if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw Error('Invalid MIRA_VERSION');
 const digest = data => crypto.createHash('sha256').update(data).digest('hex');
+// legacy-only end
 function read(p) { return fs.readFileSync(p, 'utf8'); }
 function spawn(program, args, capture = false) {
   const r = cp.spawnSync(program, args, {encoding:'utf8',stdio:capture?['ignore','pipe','inherit']:'inherit'});
@@ -18,6 +21,7 @@ function spawn(program, args, capture = false) {
   if (r.status !== 0) throw Error(program+' exited '+r.status);
   return r.stdout;
 }
+// legacy-only begin
 function safeName(p) {
   return typeof p==='string' && p.split('/').every(s=>/^[A-Za-z0-9_. -]+$/.test(s) && !/^\.|[. ]$/.test(s) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(s));
 }
@@ -42,6 +46,7 @@ async function install(local) {
   } finally { fs.rmSync(stage,{recursive:true,force:true}); }
   console.log('Installed '+root);
 }
+// legacy-only end
 function compile(source,target,manifest) {
   const flags=target==='--check'?[]:['--checked'];
   if(portable)flags.push('--sdk-root',root);
@@ -93,6 +98,7 @@ async function main(){
       return console.log('OK');
     }
   }
+// legacy-only begin
   if(cmd==='install'){await install(source);return;}
   if(cmd==='info'){console.log(version+' '+root);return;}
   if(!['build','run','web','serve'].includes(cmd)||!source||!source.endsWith('.mira'))throw Error('Usage: node mira.js install [bundle.json] | info | build/run FILE.mira [js|php] [output] | web FILE.mira DIRECTORY | serve FILE.mira [port]');
@@ -100,6 +106,7 @@ async function main(){
     if(!fs.existsSync(root))throw Error('Run install first');
     console.log('Already installed: '+root);
   }
+// legacy-only end
   if(cmd==='web'){if(!option)throw Error('Specify output directory');web(source,option);console.log(option);return;}
   if(cmd==='serve'){
     if(option!==undefined&&!/^[1-9][0-9]*$/.test(option))throw Error('Invalid port');

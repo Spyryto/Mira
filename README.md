@@ -3,7 +3,7 @@
 Mira helps you build and understand software. Write a console program or an interactive GUI and compile to JavaScript or PHP.
 
 - **Try it in your browser** with [Mira Studio](https://spyryto.github.io/Mira/).
-- **Run locally** with the [published 0.110 bootstrap](sdk/README.md#published-sdk-0110) or review the [portable ZIP candidate](sdk/README.md). The ZIP is available only as a review artifact.
+- **Run locally** with Node 22+ or PHP CLI 8.3+ (mbstring and proc_open). [Download and extract the portable SDK](sdk/README.md#extract-once), then run `mira doctor`. Windows and Linux share one ZIP. This candidate is available for review only.
 - **Explore** the [language guide](docs/reference/language.md), [examples](docs/reference/examples.md), [type checker](docs/type-checker.md) and [roadmap](docs/design-notes.md).
 
 <details>

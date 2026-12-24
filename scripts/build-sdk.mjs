@@ -1,3 +1,4 @@
+import {sdkRevision} from './sdk-release-gate.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -26,11 +27,11 @@ function markdown(source,target){for(const entry of fs.readdirSync(source,{withF
 markdown('docs','docs');
 // Keep relative links to the SDK manual valid in both repo and installed bundle.
 file('sdk/README.md','sdk/README.md');
-fs.mkdirSync('dist/sdk',{recursive:true});
+fs.mkdirSync('dist/sdk/legacy',{recursive:true});
 const data=JSON.stringify({version,files});
-fs.writeFileSync('dist/sdk/mira-sdk.json',data);
-fs.writeFileSync('dist/sdk/mira-sdk.json.sha256',createHash('sha256').update(data).digest('hex')+'\n');
-// The downloadable bootstrap must default to the exact version it ships with.
+fs.writeFileSync('dist/sdk/legacy/mira-sdk.json',data);
+fs.writeFileSync('dist/sdk/legacy/mira-sdk.json.sha256',createHash('sha256').update(data).digest('hex')+'\n');
+// Internal compatibility fixture. The legacy bootstrap must default to the exact version it ships with.
 // Source bootstraps keep their independently pinned, previously released fallback.
 for (const [name, pattern] of [
   ['mira.js', /(?<=process\.env\.MIRA_VERSION \|\| ')\d+\.\d+(?:\.\d+)?(?=')/g],
@@ -39,12 +40,14 @@ for (const [name, pattern] of [
   const source=fs.readFileSync('sdk/'+name,'utf8');
   if ([...source.matchAll(pattern)].length!==1) throw Error('Missing or ambiguous SDK version fallback: '+name);
   if (!/^\d+\.\d+(?:\.\d+)?$/.test(version)) throw Error('Invalid SDK bundle version');
-  fs.writeFileSync('dist/sdk/'+name,source.replace(pattern,version));
+  fs.writeFileSync('dist/sdk/legacy/'+name,source.replace(pattern,version));
 }
 
 // Materialize the same payload without the bootstrap cache or installer.
 const stage=fs.mkdtempSync(path.resolve('dist/portable-'));
-const zip=path.resolve('dist/sdk/mira-sdk-'+version+'.zip');
+fs.mkdirSync('dist/sdk/portable',{recursive:true});
+const zip=path.resolve('dist/sdk/portable/mira-sdk-'+version+'.zip');
+files['sdk-version.json']=JSON.stringify({version,revision:sdkRevision()});
 try {
   for(const name of ['mira','mira.cmd','help.txt'])file('sdk/'+name,name);
   // One signature list drives help and argument bounds on both hosts.
@@ -55,10 +58,21 @@ try {
     commands[name]=[args.filter(arg=>!arg.startsWith('[')).length,args.length];
   }
   files['commands.json']=JSON.stringify(commands);
-  for(const [name,marker] of [['mira.js','const portable'],['mira.php','$portable']]){
+  // The standalone legacy scripts and local CLI share command bodies.
+  // Omit cache configuration, installer functions and legacy dispatch entirely.
+  for(const [name,marker,config] of [
+    ['mira.js','const portable = false;',`const portable = true;
+const version = '${version}';
+const root = path.dirname(fs.realpathSync(process.argv[1]));`],
+    ['mira.php','$portable = false;',`$portable = true;
+$version = '${version}';
+$root = __DIR__;`]
+  ]){
     const source=fs.readFileSync('sdk/'+name,'utf8');
-    files[name]=source.replace(marker+' = false;',marker+" = '"+version+"';");
-    if(files[name]===source)throw Error('Missing portable version marker: '+name);
+    const legacy=/^\/\/ legacy-only begin\r?\n[\s\S]*?^\/\/ legacy-only end\r?\n/gm;
+    if(source.split(marker).length!==2 || source.match(legacy)?.length!==3)
+      throw Error('Unexpected CLI sections: '+name);
+    files[name]=source.replace(legacy,'').replace(marker,()=>config);
   }
   delete files['quickstart/lib/gui.mira'];
   for(const [name,content] of Object.entries(files)){

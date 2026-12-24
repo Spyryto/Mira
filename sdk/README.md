@@ -1,27 +1,34 @@
 # Mira portable SDK — Kaizen 1 review candidate
 
-Run a checked program from your own folder. For the public download today use
-[the 0.110 bootstrap](#published-sdk-0110). The portable ZIP is under review.
+Use the same ZIP on Windows and Linux. You need Node 22+ or PHP CLI 8.3+
+with mbstring and proc_open on PATH. The SDK runs directly from its folder.
 
 ## Extract once
 
-Install Node 22+ or PHP CLI 8.3+ with mbstring and proc_open on PATH.
-In the trusted **Mira SDK bootstrap** Actions run for your review revision,
-download **mira-sdk-ubuntu-24.04** and unpack the CI wrapper. Use
-`mira-sdk-0.110.zip` on both Linux and Windows. Compare
+For this review, open the **Mira SDK portable** run for the PR revision in
+[GitHub Actions](https://github.com/Spyryto/Mira/actions/workflows/sdk.yml).
+Download **mira-sdk-portable**. Unpack the outer Actions ZIP first. It contains
+only `mira-sdk-0.110.zip` and `mira-sdk-0.110.zip.sha256`. Compare
 `sha256sum mira-sdk-0.110.zip` or PowerShell `Get-FileHash mira-sdk-0.110.zip`
-with the adjacent .sha256 before extraction. A checksum detects corruption.
-Verify the publisher and revision separately. This candidate retains the source
-version pending review and is distinct from the immutable 0.110 release.
+with the adjacent checksum. Verify the publisher and revision separately.
 
-Extract to a fresh writable folder. In a separate empty project folder, use
-`"/home/me/Mira SDK/mira" help` on Linux or
-`& "C:\Mira SDK\mira.cmd" help` in PowerShell, adjusting the path.
-If your extractor drops execute permissions use `sh "/home/me/Mira SDK/mira" help`.
+Extract **mira-sdk-0.110.zip** to a fresh writable folder. In a separate
+project folder, run `"/home/me/Mira SDK/mira" doctor` on Linux or
+`& "C:\Mira SDK\mira.cmd" doctor` in PowerShell, adjusting the path.
+Expect the SDK version, selected runtime, OK and the extracted path.
+If execute permissions were lost, use `sh "/home/me/Mira SDK/mira" doctor`.
+The included `mira.js` and `mira.php` are local CLI entry points. No installer,
+download, cache, manifest, checkout, Haxe or environment settings are required
+after extraction.
+
 Below, substitute that launcher for `mira`, or optionally add the extracted
 folder to PATH for this shell with `export PATH="/home/me/Mira SDK:$PATH"`
-or `$env:Path = "C:\Mira SDK;" + $env:Path`. No installer, cache, manifest,
-checkout, Haxe, network or environment settings are required after extraction.
+or `$env:Path = "C:\Mira SDK;" + $env:Path`.
+
+The portable candidate keeps the 0.110 marker for review. A future release
+will offer its versioned SDK ZIP and checksum directly, without the Actions
+wrapper. The [historical 0.110 bootstrap](#published-sdk-0110) is a separate
+compatibility path. Skip it when using the portable SDK.
 
 On Windows, mira.cmd also accepts trusted forwarding aliases such as
 `php.bat` and `node.cmd` on PATH. They must forward the fixed probe arguments
@@ -89,6 +96,8 @@ For native providers see [checked compilation](#checked-compilation-and-native-e
 
 ## Published SDK 0.110
 
+These optional instructions apply only to the original 0.110 release.
+
 Download [mira.js](https://github.com/Spyryto/Mira/releases/download/sdk-v0.110/mira.js)
 or [mira.php](https://github.com/Spyryto/Mira/releases/download/sdk-v0.110/mira.php).
 Run **one** matching install command below with HTTPS access (PHP needs OpenSSL).
@@ -96,8 +105,8 @@ It fetches the JSON bundle and checksum. Offline, also download
 [mira-sdk.json](https://github.com/Spyryto/Mira/releases/download/sdk-v0.110/mira-sdk.json)
 and [its checksum](https://github.com/Spyryto/Mira/releases/download/sdk-v0.110/mira-sdk.json.sha256)
 and pass the local JSON path after install. The published scripts can install
-implicitly and their convenience commands compile unchecked. Candidate standalone
-bootstraps require explicit installation. The portable ZIP has no install command.
+implicitly and their convenience commands compile unchecked. The portable ZIP has
+no install command. The separate legacy CI artifact is for compatibility tests only.
 
     node mira.js install
     php mira.php install

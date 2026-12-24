@@ -1,4 +1,4 @@
-name: Mira SDK bootstrap
+name: Mira SDK portable
 on:
   pull_request:
     paths:
@@ -20,8 +20,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   preflight:
-    # Only an intentional advance of the distribution branch needs this gate.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/sdk-release'
+    # Both publication routes require exact-main push evidence.
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/sdk-release') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -95,13 +95,21 @@ jobs:
       - if: steps.scope.outputs.sdk == 'true'
         run: node scripts/test-sdk-portable.mjs
       - uses: actions/upload-artifact@v4
-        if: steps.scope.outputs.sdk == 'true'
+        if: steps.scope.outputs.sdk == 'true' && runner.os == 'Linux'
         with:
-          name: mira-sdk-${{ matrix.os }}
-          path: dist/sdk/
+          name: mira-sdk-portable
+          path: dist/sdk/portable/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.sdk == 'true' && runner.os == 'Linux'
+        with:
+          name: internal-legacy-bootstrap-tests
+          path: dist/sdk/legacy/
           if-no-files-found: error
   verify-canonical-windows:
     name: Verify the publication archive on Windows
+    outputs:
+      sha256: ${{ steps.portable.outputs.sha256 }}
     needs: verify
     if: ${{ !cancelled() && needs.verify.result == 'success' }}
     runs-on: windows-2022
@@ -122,8 +130,13 @@ jobs:
       - uses: actions/download-artifact@v4
         if: steps.scope.outputs.sdk == 'true'
         with:
-          name: mira-sdk-ubuntu-24.04
-          path: dist/sdk
+          name: mira-sdk-portable
+          path: dist/sdk/portable
+      - uses: actions/download-artifact@v4
+        if: steps.scope.outputs.sdk == 'true'
+        with:
+          name: internal-legacy-bootstrap-tests
+          path: dist/sdk/legacy
       - if: steps.scope.outputs.sdk == 'true'
         run: node scripts/test-sdk.mjs
       - if: steps.scope.outputs.sdk == 'true'
@@ -138,6 +151,7 @@ jobs:
       - if: steps.scope.outputs.sdk == 'true'
         run: node scripts/test-sdk-browser.mjs
       - if: steps.scope.outputs.sdk == 'true'
+        id: portable
         run: node scripts/test-sdk-portable.mjs
   release:
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify-canonical-windows.result == 'success' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/sdk-release')) }}
@@ -149,16 +163,26 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/download-artifact@v4
         with:
-          name: mira-sdk-ubuntu-24.04
-          path: sdk
-      - name: Verify tag matches bundle and publish
+          name: mira-sdk-portable
+          path: dist/sdk/portable
+      - name: Verify tested ZIP and publish only its two assets
         env:
+          TESTED_SHA256: ${{ needs.verify-canonical-windows.outputs.sha256 }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          TAG="sdk-v$(node -p "JSON.parse(require('fs').readFileSync('sdk/mira-sdk.json')).version")"
+          set -euo pipefail
+          VERSION=$(node scripts/sdk-release-gate.mjs --portable "$TESTED_SHA256")
+          TAG="sdk-v$VERSION"
+          ZIP="dist/sdk/portable/mira-sdk-$VERSION.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release already exists; immutable version retained."
             exit 0
@@ -168,4 +192,4 @@ jobs:
           if jq -e --arg ref "refs/tags/$TAG" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
             test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
           fi
-          gh release create "$TAG" sdk/* --target "$GITHUB_SHA" --title "Mira SDK $TAG" --notes "Verified Node/PHP console and browser GUI bootstrap SDK."
+          gh release create "$TAG" "$ZIP" "$ZIP.sha256" --target "$GITHUB_SHA" --title "Mira SDK $TAG" --notes "Portable SDK for Windows and Linux. Extract the ZIP and run mira doctor with Node 22+ or PHP CLI 8.3+ (mbstring and proc_open)."
