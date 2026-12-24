@@ -87,7 +87,9 @@ async function main(){
     }
     if(!source?.endsWith('.mira'))throw Error('Expected FILE.mira');
     if(cmd==='check'){
-      compile(source,'--check','gui-host.json');
+      const profile=option??'console';
+      if(!['console','gui'].includes(profile))throw Error('Expected console or gui');
+      compile(source,'--check',profile+'-host.json');
       return console.log('OK');
     }
   }
@@ -118,8 +120,10 @@ async function main(){
   }
   const target=option??'js';if(!['js','php'].includes(target))throw Error('Expected js or php');
   if(cmd==='build'){console.log(build(source,target,out));return;}
+  const php=portable && process.platform==='win32' ? process.env.MIRA_PHP_EXE??'php' : 'php';
+  if(target==='php' && php==='missing')throw Error('PHP CLI 8.3+ required on PATH to run php');
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mira-run-'));
-  try{const file=build(source,target,path.join(dir,target==='js'?'app.mjs':'app.php'));spawn(target==='js'?process.execPath:'php',[file]);}
+  try{const file=build(source,target,path.join(dir,target==='js'?'app.mjs':'app.php'));spawn(target==='js'?process.execPath:php,[file]);}
   finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
 await main();

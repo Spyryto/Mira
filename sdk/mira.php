@@ -94,7 +94,9 @@ try{
     }
     if(!str_ends_with($source??'','.mira'))throw new RuntimeException('Expected FILE.mira');
     if($cmd==='check'){
-      compileSource($source,'--check','gui-host.json');
+      $profile=$option??'console';
+      if(!in_array($profile,['console','gui'],true))throw new RuntimeException('Expected console or gui');
+      compileSource($source,'--check',$profile.'-host.json');
       echo "OK\n";exit;
     }
   }
@@ -113,5 +115,7 @@ try{
   }
   $target=$option??'php';if(!in_array($target,['js','php'],true))throw new RuntimeException('Expected js or php');
   if($cmd==='build'){echo build($source,$target,$out)."\n";exit;}
-  $dir=tempdir(sys_get_temp_dir());try{$file=build($source,$target,$dir.($target==='js'?'/app.mjs':'/app.php'));launch([$target==='js'?'node':PHP_BINARY,$file]);}finally{clean($dir);}
+  $node=$portable && PHP_OS_FAMILY==='Windows' ? (getenv('MIRA_NODE_EXE') ?: 'node') : 'node';
+  if($target==='js' && $node==='missing')throw new RuntimeException('Node 22+ required on PATH to run js');
+  $dir=tempdir(sys_get_temp_dir());try{$file=build($source,$target,$dir.($target==='js'?'/app.mjs':'/app.php'));launch([$target==='js'?$node:PHP_BINARY,$file]);}finally{clean($dir);}
 }catch(Throwable $e){fwrite(STDERR,$e->getMessage()."\n");exit(1);}

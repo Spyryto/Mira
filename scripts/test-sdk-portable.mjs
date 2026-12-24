@@ -22,7 +22,8 @@ try {
   else execFileSync('unzip',['-q',zip,'-d',sdk]);
   const env={...process.env,HOME:home,USERPROFILE:home};
   for(const key of Object.keys(env))if(/^(MIRA_|HAXE)/i.test(key))delete env[key];
-  const dirs=['node','php'].map(bin=>path.dirname(execFileSync(bin,bin==='node'?['-p','process.execPath']:['-r','echo PHP_BINARY;'],{encoding:'utf8'})));
+  const executables=['node','php'].map(bin=>execFileSync(bin,bin==='node'?['-p','process.execPath']:['-r','echo PHP_BINARY;'],{encoding:'utf8'}).trim());
+  const dirs=executables.map(file=>path.dirname(file));
   // A restricted PATH excludes the checkout, compiler build tools and package managers.
   const bins=path.join(tmp,'bin');
   fs.mkdirSync(bins);
@@ -41,7 +42,7 @@ try {
     fs.mkdirSync(cwd);
     if(runtime==='php')env.MIRA_RUNTIME='php';
     function invoke(args,fail=false,extra={}){
-      const command=windows?[process.env.ComSpec,'/d','/s','/c','""'+sdk+'\\mira.cmd" '+args.join(' ')+'"']:[path.join(sdk,'mira'),...args];
+      const command=windows?[process.env.ComSpec,'/d','/s','/c','""'+sdk+'\\mira.cmd" '+args.map(arg=>'"'+arg+'"').join(' ')+'"']:[path.join(sdk,'mira'),...args];
       const r=spawnSync(command[0],command.slice(1),{cwd,env:{...env,...extra},encoding:'utf8',windowsVerbatimArguments:windows,timeout:30000});
       assert.ifError(r.error);
       assert.equal(r.status,fail?1:0,args.join(' ')+' '+r.stderr+r.stdout);
@@ -51,7 +52,7 @@ try {
     const reject=(...args)=>invoke(args,true);
     const file=name=>path.join(cwd,name);
     assert.equal(run('version'),version);
-    assert.match(run('help'),/mira check/);
+    assert.ok(run('help').includes('mira check FILE.mira [console|gui]'));
     assert.match(run('doctor'),runtime==='auto'?/Node .* OK/:/PHP .* OK/);
     assert.match(invoke(['doctor'],true,{PATH:cwd,MIRA_RUNTIME:'auto'}),/Node 22/);
     if(runtime==='auto'){
@@ -68,8 +69,36 @@ try {
     run('new','hello','hello.mira');
     reject('new','counter','hello.mira');
     assert.equal(run('check','hello.mira'),'OK');
+    assert.equal(run('check','hello.mira','console'),'OK');
+    assert.match(reject('check','hello.mira','../gui'),/Expected console or gui/);
     assert.equal(run('run','hello.mira'),'150');
+    fs.writeFileSync(file('alert.mira'),'alert "hello";');
+    for(const cmd of ['check','run','build']){
+      assert.match(reject(cmd,'alert.mira'),/Unknown identifier.*1:1/);
+    }
+    assert.match(reject('check','alert.mira','console'),/Unknown identifier.*1:1/);
+    assert.equal(run('check','alert.mira','gui'),'OK');
+    run('web','alert.mira','alert-site');
+    if(windows){
+      const aliases=file('Runtime aliases');
+      fs.mkdirSync(aliases);
+      const aliasEnv={PATH:aliases,MIRA_RUNTIME:'auto'};
+      // Only fixed probes may reach batch aliases. No program arguments.
+      fs.writeFileSync(path.join(aliases,'php.bat'),'@echo off\r\nif not "%~1"=="-r" exit /b 9\r\n"'+executables[1]+'" %*\r\n');
+      assert.match(invoke(['doctor'],false,aliasEnv),/PHP .* OK/);
+      const source='My demo & tests.mira';
+      invoke(['new','hello',source],false,aliasEnv);
+      assert.equal(invoke(['run',source],false,aliasEnv),'150');
+      assert.match(invoke(['run',source,'js'],true,aliasEnv),/Node 22/);
+      fs.writeFileSync(path.join(aliases,'node.cmd'),'@echo off\r\nif not "%~1"=="-p" exit /b 9\r\n"'+executables[0]+'" %*\r\n');
+      assert.match(invoke(['doctor'],false,aliasEnv),/Node .* OK/);
+      assert.equal(invoke(['run',source,'php'],false,aliasEnv),'150');
+      assert.equal(invoke(['run',source,'js'],false,{...aliasEnv,MIRA_RUNTIME:'php'}),'150');
+      assert.equal(invoke(['build',source,'js','quoted & output.mjs'],false,aliasEnv),'quoted & output.mjs');
+      assert.ok(fs.existsSync(file('quoted & output.mjs')));
+    }
     fs.writeFileSync(file('bad.mira'),'value (Integer) = "wrong";');
+    assert.match(reject('check','bad.mira','gui'),/expected Integer, got Text/);
     for(const cmd of ['check','run','web','serve'])assert.match(reject(cmd,'bad.mira',...cmd==='web'?['badsite']:[]),/expected Integer, got Text/);
     for(const target of ['js','php']){
       assert.equal(run('run','hello.mira',target),'150');
@@ -81,7 +110,7 @@ try {
       reject('build','hello.mira',target,'hello.mira');
     }
     run('new','counter','counter.mira');
-    run('check','counter.mira');
+    assert.equal(run('check','counter.mira','gui'),'OK');
     run('web','counter.mira','site');
     reject('web','counter.mira','site');
     reject('serve','counter.mira','80');
@@ -89,11 +118,11 @@ try {
     await testCounter(browser,bin,path.join(sdk,script),'counter.mira',env,cwd);
     fs.mkdirSync(file('lib'));
     fs.writeFileSync(file('lib/gui.mira'),'invalid = ;');
-    reject('check','counter.mira');
+    reject('check','counter.mira','gui');
     if(!windows){
       fs.unlinkSync(file('lib/gui.mira'));
       fs.symlinkSync(path.join(sdk,'lib/gui.mira'),file('lib/gui.mira'));
-      assert.match(reject('check','counter.mira'),/symlinks/);
+      assert.match(reject('check','counter.mira','gui'),/symlinks/);
     }
     console.log(sha,runtime,'checked JS/PHP 150, diagnostic, local priority, GUI 0 -> 1 -> 2');
   }

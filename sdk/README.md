@@ -23,6 +23,14 @@ folder to PATH for this shell with `export PATH="/home/me/Mira SDK:$PATH"`
 or `$env:Path = "C:\Mira SDK;" + $env:Path`. No installer, cache, manifest,
 checkout, Haxe, network or environment settings are required after extraction.
 
+On Windows, mira.cmd also accepts trusted forwarding aliases such as
+`php.bat` and `node.cmd` on PATH. They must forward the fixed probe arguments
+unchanged and print only the runtime's executable path. Mira then invokes
+the executable directly, including for cross-target runs. Aliases requiring
+extra runtime flags or environment setup for every invocation need a working
+direct executable on PATH instead. Quote paths containing spaces or shell
+characters, for example `mira run "My demo & tests.mira" php`.
+
 ## First program
 
 ```text
@@ -62,7 +70,7 @@ or `php "/path/to/sdk/mira.php" help` and substitute any command for help.
 
 ```text
 mira new counter counter.mira
-mira check counter.mira
+mira check counter.mira gui
 mira web counter.mira site
 mira serve counter.mira 8765
 ```
@@ -72,8 +80,10 @@ Stop with Ctrl+C. Use a free port from 1024 through 65535 (default 8765).
 Serve builds a temporary site on loopback. Web writes three static files.
 Templates and site files are never replaced. Legacy lib/ imports prefer
 project files, then use the extracted SDK. Module symlinks are unsupported.
-Check uses the GUI declarations including log. Run and build accept console
-log only. Web and serve use the GUI declarations. All use the real checker.
+Use `mira check FILE.mira [console|gui]`. The default `console` matches run
+and build (log only). Select `gui` for web and serve (log, alert and render).
+For example, `alert "hello";` passes the GUI check and fails the console check.
+Neither profile enables arbitrary native externs.
 Only run trusted projects. Checking does not sandbox generated programs.
 For native providers see [checked compilation](#checked-compilation-and-native-externs).
 
@@ -198,8 +208,8 @@ CI and user review are complete.
 
 ## Migrating checked programs from 0.109
 
-The SDK convenience commands remain unchecked and preserve their existing
-host capabilities. Use the direct checked compiler on the copied workspace,
+Only the legacy published 0.110 bootstrap convenience commands are unchecked.
+The portable candidate checks programs with the selected host declarations. Use the direct checked compiler on the copied workspace,
 including imported modules, host declarations and public types. Inspect the
 JSON type report before and after the upgrade; do not automatically rewrite
 every integer literal to a decimal.
