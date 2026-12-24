@@ -54,3 +54,41 @@ are sensitive untrusted text. State files assume a trusted local user.
 
 See [build and reconciliation](../mtr/README.md). Offline tests cannot
 validate CLI login, actual Cloud selection, billing or remote idleness.
+
+## Candidate 0.1 boundaries
+
+The SDK 0.110.1 compiler checks the application, including doctor. The
+private JSON file needs no setup command or mutable configuration service.
+Mira owns key and path validation, precedence, default-root conflict checks,
+the fixed probes, flag checks, diagnostics and the pre-checkpoint limit.
+The existing allowlist is shared with the probes. Raw origin URLs and child
+help text are never echoed. No explicit Cloud selector has been verified.
+Doctor trusts a user-verified Codex program to implement local help.
+It does not test authentication or call GitHub. Verify selection manually
+before each approval. No real Cloud turn has been tested by these fixtures.
+
+L1 exposes Node home, version, path resolution and UTF-16 length. L3 wraps
+filesystem errors and JSON parsing because a missing file, failed read or
+malformed JSON can throw before a typed extern returns. Ownership, file type
+and mode are checked at the native read boundary. Windows ACLs are the
+operator's responsibility. The directory check uses access on the closest
+existing parent without creating a test file. It cannot guarantee a later
+write. No unrelated previous directory can be inferred from a changed file.
+
+The synchronous capture adapter needs child_process.spawnSync to enforce
+shell-free argv, filtered environment, bounded wait and ignored stdin. The
+existing asynchronous event bridge records raw streams and cannot provide
+a read-only synchronous probe. A nonzero exit, timeout or missing binary
+gives no usable output. Replace these wrappers when checked bindings can
+express the same exception handling and child lifecycle. Only version and
+help are probed, after approval for submissions and before the checkpoint.
+The portable conservative ceiling is 16,000 UTF-16 units for prompt, Node
+path and Codex path combined. Even doubling every unit for Windows quoting
+leaves room below 32,767 for switches, separators and the bounded thread ID.
+Other OS limits can still fail after checkpoint. Never retry automatically.
+
+The native developer scripts run before a generated MTR exists. They verify
+ZIP bytes, invoke the pinned compiler and copy/hash the checked output. The
+two launchers only pass argv to Node. CI exercises paths with spaces, Unicode
+and quoted ampersands, missing flags, invalid config, restart and oversized
+prompts. No launcher receives the fetched issue as a shell argument.

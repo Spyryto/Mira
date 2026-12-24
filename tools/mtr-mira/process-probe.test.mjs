@@ -3,12 +3,12 @@ import {mkdtemp,stat,writeFile,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const root=resolve(import.meta.dirname,'../..');
-import {sdk} from "./sdk.mjs";
+import {compiler,common} from "./sdk.mjs";
 import {tmpdir} from "node:os";
 const dir=await mkdtemp(join(tmpdir(),"mtr prova Ω "));
 try {
   const out=join(dir,'probe.mjs');
-  const c=spawnSync(process.execPath,[`${sdk}/compiler/mira.cjs`,resolve(root,'tools/mtr-mira/ProcessProbe.mira'),'js',out,'--checked','--host',resolve(root,'tools/mtr-mira/process-host.json'), '--module-root',resolve(root,'tools/mtr-mira'),'--module-root',resolve(root,'lib/common')],{encoding:'utf8',timeout:30000});
+  const c=spawnSync(process.execPath,[compiler,resolve(root,'tools/mtr-mira/ProcessProbe.mira'),'js',out,'--checked','--host',resolve(root,'tools/mtr-mira/process-host.json'), '--module-root',resolve(root,'tools/mtr-mira'),'--module-root',common],{encoding:'utf8',timeout:30000});
   assert.equal(c.status,0,c.stderr||c.stdout);
   console.log('Generated JS bytes', (await stat(out)).size);
   const script = join(dir, 'child & test.mjs');

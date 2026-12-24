@@ -1,0 +1,19 @@
+MTR 0.1 candidate | Windows and Linux | Node 22.13+ and Git
+Extract this artifact once to a trusted private directory. Verify SHA256SUMS
+against the reviewed CI log. No SDK, npm install or build is required.
+Use node "FULL/PATH/TO/mtr.mjs" from any directory for status and result.
+
+Save UTF-8 JSON (without BOM) in ~/.mtr-mira.json (%USERPROFILE% on Windows).
+Only you should have access. On Linux use chmod 600. No credentials.
+Use your own verified absolute Codex CLI path, for example
+{"codex":"C:/your/path/codex.js"}
+or {"codex":"/your/path/codex"}
+A real codex.exe works too. Never use a .bat or .cmd as the Codex child.
+State defaults to ~/.mtr-mira. For existing records keep the same absolute
+"stateDir". MTR_CODEX and MTR_STATE_DIR override the corresponding settings.
+
+From your trusted Spyryto/Mira checkout run node "FULL/PATH/TO/mtr.mjs" doctor.
+The local help must support --cloud and --json on exec and exec resume.
+Verify login and the published environment manually. No live smoke is approved
+by this package. Never submit #410 again. For usage and recovery see the
+revision-specific guide in build.json. Do not retry an uncertain submission.

@@ -1,86 +1,104 @@
-# Mira Task Runner (experimental)
+# Mira Task Runner 0.1 candidate
 
-MTR runs locally in a trusted Spyryto/Mira checkout on Windows or Linux.
-It submits one approved issue to Codex Cloud and records what the CLI reports.
-The four commands are implemented in [checked Mira](../mtr-mira/Cli.mira).
-The Cloud service can continue working after the local process exits.
+MTR runs locally on Windows and Linux. It can submit one approved public
+Spyryto/Mira issue to Codex Cloud. A remote task can continue after a local
+disconnect. This is a review candidate. **No live smoke is authorized yet.
+Do not start #410 again.**
 
-## Build and verify offline
+## Download and check
 
-Use Node 22.13+ and Git. From the repository root, install the trusted release
-once with GitHub CLI (or download the same three files from
-[sdk-v0.110](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110)).
-Only the download needs network access.
+Use Node 22.13+ (tested target 22.22.0). Download **mtr-portable** from the
+[PR's MTR workflow](https://github.com/Spyryto/Mira/actions/workflows/mtr.yml)
+for the reviewed revision. Extract once to a private folder. Check the head
+in build.json and compare SHA256SUMS with the trusted CI log. The package
+contains the generated mtr.mjs, two launchers, instructions and metadata.
+No Mira SDK, npm install, GitHub CLI, Haxe or build is needed for use.
+Git and an authenticated Cloud-capable Codex CLI are needed for dispatch.
 
-```sh
-gh release download sdk-v0.110 -R Spyryto/Mira -p mira.js -p mira-sdk.json -p mira-sdk.json.sha256 -D mtr-sdk
-node mtr-sdk/mira.js install mtr-sdk/mira-sdk.json
-node tools/mtr-mira/check.mjs
-node tools/mtr-mira/build.mjs
-node tools/mtr-mira/cli.test.mjs
-node tools/mtr-mira/process-probe.test.mjs
+## Configure once
+
+Create a private UTF-8 file without BOM at `%USERPROFILE%\.mtr-mira.json`
+on Windows or `~/.mtr-mira.json` on Linux. Use a user-only Windows ACL or
+`chmod 600 ~/.mtr-mira.json` on Linux. This file is optional for local status.
+It contains paths only. No tokens, flags, credentials or environment IDs.
+
+```json
+{"codex":"C:/your/verified/path/codex.js"}
 ```
 
-The installer verifies the bundle checksum. The build invokes the release
-compiler directly with `Cli.mira js mtr.mjs --checked --host extern-host.json --module-root .`
-in tools/mtr-mira, resolving paths absolutely. Set MIRA_SDK to the installed
-0.110 directory containing compiler/mira.cjs to override the default
-MIRA_HOME/versions/0.110 (MIRA_HOME defaults to ~/.mira). Trust the compiler,
-sources and manifest together. Extern bodies have native privileges.
-No Haxe, npm packages, Codex account or API calls are needed for these tests.
+Replace the example with the verified absolute path of your Node entry point
+(codex.js or codex.mjs), codex.exe on Windows or codex on Linux. Inspect your
+existing codex.bat to locate its actual entry point, including an older Node
+installation if applicable. MTR never searches PATH for Codex or invokes a
+batch wrapper as its child. A path is an explicit trust decision. Inspect its
+contents and permissions before running doctor.
 
-## Windows AME setup and read-only smoke check
+State defaults to `~/.mtr-mira`. If you already have records, add
+`"stateDir":"C:/your/existing/state"` to the same object before first use.
+Use local absolute paths with a drive on Windows. The existing MTR_CODEX and
+MTR_STATE_DIR environment variables override the corresponding settings,
+then defaults apply. MTR displays the effective paths. It refuses to bypass
+a nonempty default or configured directory. It cannot discover an unrelated
+old override or a removed config. Never switch roots to retry an issue.
+No automatic migration or reset occurs.
 
-Use an existing ChatGPT CLI login and a published Codex Cloud environment
-associated with Spyryto/Mira. Run in the checkout with a canonical GitHub
-HTTPS or SSH origin. MTR verifies origin locally. Codex infers the environment
-from it. Check the association manually before approving. MTR cannot verify
-the remote association or account offline.
+## Run locally
 
-For an npm installation, inspect the installed package and use its actual
-Node entrypoint. Adapt the path to your installation. Never point at a
-.cmd or .ps1 shim. Only use files from a trusted Codex installation.
+Replace the example paths. Use your trusted Spyryto/Mira checkout for doctor,
+start and resume. Status and result work from any folder. An absent record
+returns exit 1. In cmd.exe, for example:
+
+```bat
+cd /d C:\projects\Mira\Mira-MTR
+certutil -hashfile "C:\Tools\MTR\mtr.mjs" SHA256
+node "C:\Tools\MTR\mtr.mjs" doctor
+node "C:\Tools\MTR\mtr.mjs" status 123
+```
+
+PowerShell:
 
 ```powershell
-$env:MTR_STATE_DIR = Join-Path $HOME ".mtr-mira"
-$env:MTR_CODEX = (Resolve-Path "$env:APPDATA\npm\node_modules\@openai\codex\bin\codex.js").Path
-git remote get-url origin
-node "$env:MTR_CODEX" --version
-node "$env:MTR_CODEX" exec --help
-node "$env:MTR_CODEX" exec resume --help
-node tools/mtr-mira/mtr.mjs status 410
+Set-Location C:\projects\Mira\Mira-MTR
+Get-FileHash 'C:\Tools\MTR\mtr.mjs' -Algorithm SHA256
+node 'C:\Tools\MTR\mtr.mjs' doctor
+node 'C:\Tools\MTR\mtr.mjs' status 123
 ```
 
-Alternatively use the absolute path of a verified native codex.exe and
-invoke it with PowerShell's call operator for the same version and help
-checks. On Linux use an absolute native codex path or the Node entrypoint.
+Linux:
 
 ```sh
-export MTR_STATE_DIR="$HOME/.mtr-mira"
-export MTR_CODEX="/absolute/path/to/codex"
-"$MTR_CODEX" exec --help
-"$MTR_CODEX" exec resume --help
+(cd "$HOME/tools/MTR" && sha256sum -c SHA256SUMS)
+cd "$HOME/projects/Mira"
+node "$HOME/tools/MTR/mtr.mjs" doctor
+node "$HOME/tools/MTR/mtr.mjs" status 123
 ```
 
-Confirm support for --cloud and --json on both commands before dispatch.
-The syntax follows owner observations with CLI 0.180.0. No automatic login,
-Store, desktop app or browser automation is involved. MTR checks file access
-and the program name. The operator verifies provenance. The child receives
-an allowlist of OS paths, locale and CODEX_HOME, without API keys or GitHub
-tokens. Normal CLI account files must be available. Custom proxy settings
-are not forwarded.
+For daily use put the extracted directory on your own PATH or keep the files
+together in a private PATH subfolder such as C:\symlinks\MTR and add that
+folder to the current session. In cmd use `set "PATH=C:\symlinks\MTR;%PATH%"`,
+in PowerShell `$env:Path="C:\symlinks\MTR;"+$env:Path`. On Linux run
+`chmod +x "$HOME/tools/MTR/mtr"` and `export PATH="$HOME/tools/MTR:$PATH"`.
+Then use `mtr doctor`. The launchers just forward arguments. Use a direct Node
+invocation for complex quoting. Windows cmd expands percent variables and
+shell metacharacters, so quote a simple follow-up with double quotes and
+never paste untrusted content into a shell.
 
-## Commands
+Doctor reads local settings and state access, checks the exact origin,
+and runs only Codex --version, exec --help and exec resume --help.
+It reports support for --cloud and --json on both commands. Failure returns 1.
+Inspect those help pages locally if a flag is missing. Success does not verify
+login, remote availability, environment selection or idleness. Verify all of
+these manually. MTR relies on the CLI's selection for this checkout, passes
+no environment flag and keeps the original thread on resume. Stop if uncertain.
 
-Use the following only for an issue you intend to authorize. Substitute
-the issue number. The first and last commands can incur charges.
+## Only after separate authorization
 
-```sh
-node tools/mtr-mira/mtr.mjs start 410
-node tools/mtr-mira/mtr.mjs status 410
-node tools/mtr-mira/mtr.mjs result 410
-node tools/mtr-mira/mtr.mjs resume 410 "Review the failing fixture and stop for review"
-```
+For a future dedicated read-only smoke issue, verify the published Cloud
+environment and ask for inspection only, with no writes, merge or release.
+Use `mtr start ISSUE` only for that separately approved issue, replacing ISSUE
+with its number. Inspect `mtr status ISSUE` and `mtr result ISSUE`. Verify
+the thread, saved result and absence of remote edits. Never retry a disconnect.
+Use `mtr resume ISSUE "follow-up"` only with separate approval for a new turn.
 
 * Start reads the public GitHub API without a token. Only an open issue with
   a nonblank title and body is eligible. Review the exact JSON snapshot and
@@ -99,7 +117,7 @@ node tools/mtr-mira/mtr.mjs resume 410 "Review the failing fixture and stop for 
 
 ## Recovery
 
-Always use the same private absolute MTR_STATE_DIR on a local disk, outside
+Always use the same private absolute state directory on a local disk, outside
 the checkout or under the ignored tools/mtr-mira/state directory. Protect it
 with user-only permissions. Do not share it between hosts. For each issue
 the directory contains an exclusive lock directory and a current file naming
@@ -123,3 +141,32 @@ after confirming the local process and its child are gone and the remote
 turn is idle may you remove the empty lock directory left by a crash.
 Never edit checkpoints to manufacture success. See
 [limitations and native boundaries](../mtr-mira/LIMITATIONS.md).
+
+## Developer build and offline tests
+
+Download the two official [SDK 0.110.1 assets](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110.1)
+into an assets folder. Keep the .zip.sha256 adjacent. From the repository
+root, start with a new extraction directory and a new package directory.
+The commands below work in cmd, PowerShell and Linux.
+
+```text
+node tools/mtr-mira/extract.mjs assets/mira-sdk-0.110.1.zip mtr-sdk
+node tools/mtr-mira/check.mjs
+node tools/mtr-mira/process-probe.test.mjs
+node tools/mtr-mira/package.mjs dist-mtr
+node tools/mtr-mira/package.test.mjs dist-mtr
+node tools/mtr-mira/cli.test.mjs dist-mtr
+```
+
+Extraction checks the pinned digest and supplied checksum before using unzip
+(Linux) or 7z (Windows). Reuse the extracted folder for subsequent builds.
+MIRA_SDK optionally selects a different verified extraction. Version, release
+revision and doctor are checked before compilation. package.mjs runs build.mjs,
+which invokes the equivalent of this command with absolute paths:
+
+```text
+node mtr-sdk/compiler/mira.cjs tools/mtr-mira/Cli.mira js tools/mtr-mira/mtr.mjs --checked --host tools/mtr-mira/extern-host.json --module-root tools/mtr-mira --module-root mtr-sdk/lib/common
+```
+
+Only authorize externs for trusted source. The offline fixtures use local Git,
+mock GitHub responses and a fake Codex child. They do not prove a live Cloud run.

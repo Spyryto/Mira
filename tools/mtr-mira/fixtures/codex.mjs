@@ -6,6 +6,16 @@ import assert from 'node:assert/strict';
 assert.equal(process.env.OPENAI_API_KEY, undefined);
 assert.equal(process.env.GITHUB_TOKEN, undefined);
 const {root,mode} = JSON.parse(readFileSync('fixture.json','utf8'));
+const args=process.argv.slice(2);
+if (args.join(' ') === '--version') {
+  console.log('codex-cli 0.180.0');
+  process.exit(0);
+}
+if (['exec --help','exec resume --help'].includes(args.join(' '))) {
+  console.log(mode==='no-cloud' ? '--cloudy --json' :
+    mode==='no-json' && args.includes('resume') ? '--cloud --jsonl' : '--cloud  Cloud execution\n  --json  JSONL');
+  process.exit(0);
+}
 const base = join(root, '410');
 const run = join(base, readFileSync(join(base, 'current'), 'utf8'));
 const state = () => JSON.parse(readFileSync(join(run, 'state.json'), 'utf8'));
