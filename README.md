@@ -1,10 +1,13 @@
 # Mira
 
-**Discursive syntax, readable at a glance.**
+Mira helps you build and understand software. Write a console program or an interactive GUI and compile to JavaScript or PHP.
 
-Mira is an evolving, standalone **discursive programming language** with a compiler written in Haxe, JavaScript/PHP targets, an opt-in static type checker, modules and contracts, and a browser GUI library. Its goal is a rich language with a small runtime. It is pre-1.0 and not a replacement for NailLang; implemented capabilities and remaining limitations are distinguished below.
+- **Try it in your browser** with [Mira Studio](https://spyryto.github.io/Mira/).
+- **Run locally** with Node 22+ or PHP CLI 8.3+ (mbstring and proc_open). [Download and extract the portable SDK](sdk/README.md#extract-once), then run `mira doctor`. Windows and Linux share one ZIP. This candidate is available for review only.
+- **Explore** the [language guide](docs/reference/language.md), [examples](docs/reference/examples.md), [type checker](docs/type-checker.md) and [roadmap](docs/design-notes.md).
 
-[Mira Studio](https://spyryto.github.io/Mira/) · [Module Explorer](https://spyryto.github.io/Mira/module-explorer.html) · [Type checker](docs/type-checker.md) · [Roadmap e utilizzabilità di main](docs/design-notes.md#equilibrio-e-utilizzabilita-continua-7-dicembre-2026).
+<details>
+<summary>Design notebook, feature matrix and version status</summary>
 
 ## Quaderno di progettazione
 
@@ -191,6 +194,11 @@ La tabella generata descrive funzionalità implementate entro i limiti documenta
 
 Vedi il [quaderno di progettazione](docs/design-notes.md) e i [limiti dei moduli](docs/module-design.md).
 
+</details>
+
+<details>
+<summary>Contribute to the compiler — checkout, build and test</summary>
+
 ## What this repository contains
 
 The compiler is **written entirely in Haxe** and compiled to JavaScript for the CLI. That CLI generates **both JavaScript and PHP** from Mira source. No Haxe-generated PHP is involved, no runtime VM is required, and the parser never asks a type checker to resolve syntax.
@@ -226,6 +234,11 @@ node dist/mira.cjs examples/arithmetic.mira --tokens
 `build.hxml` compiles Haxe into `dist/mira.cjs` (CommonJS). The directory `dist/` is not committed. CI compiles the frontend and runs the emitted programs on Node and PHP.
 
 The compiler API uses the typed `Target` enum (`JavaScript` or `Php`). Only the CLI converts `js`/`php` strings to these enum values. CI also measures Haxe build duration and warmed-up Mira→JS/PHP transpilation (small and 100-definition fixtures). See [timing methodology](docs/performance.md) and the workflow run summary and `mira-timings` artifacts.
+
+</details>
+
+<details>
+<summary>Examples, release history and project notes</summary>
 
 ## A small executable example
 
@@ -868,3 +881,5 @@ npm run build:project -- examples/lesson-import/mira.project.json dist/lesson-im
 ```
 
 Il manifest descrive i moduli, host, binding e target di un progetto checked; la CLI di progetto e Studio condividono l'assemblatore. Vedi [configurazione dei progetti](docs/module-design.md#090--configurazione-dichiarativa-dei-progetti). La build non include il runtime host o il deploy.
+
+</details>

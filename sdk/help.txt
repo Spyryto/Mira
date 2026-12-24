@@ -1,0 +1,12 @@
+mira help
+mira version
+mira --version
+mira doctor
+mira new hello|counter FILE.mira
+mira check FILE.mira [console|gui]
+mira run FILE.mira [js|php]
+mira build FILE.mira [js|php] [output]
+mira web FILE.mira DIRECTORY
+mira serve FILE.mira [port]
+Default check: console (run/build). Use gui for web/serve.
+Default target: js on Node, php on PHP. Serve: 127.0.0.1:8765.

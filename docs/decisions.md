@@ -1,4 +1,6 @@
-# Design decisions (experimental)
+# Design decisions — historical record and agreed decisions
+
+The early prototype sections below are historical snapshots, not current requirements. For active guidance and workflow gates see [the synchronized project principles](design-notes.md#principi--direzione-concordata), [AGENTS.md](../AGENTS.md) and [application readiness](design-notes.md#equilibrio-e-utilizzabilita-continua-7-dicembre-2026). In particular Haxe and the handwritten parser describe the bootstrap implementation, not a ban on generated parsers or self-hosting.
 
 ## Accepted for the prototype
 
@@ -17,6 +19,8 @@
 
 ## Open questions
 
+These questions are preserved as originally recorded; anonymous blocks, operator sections, records, the independent language and later module/type facilities have since advanced. Use the [backlog](open-questions.md) with its dated updates rather than treating this list as live.
+
 - General anonymous functions, operator sections such as `(_ + 1)`, and implicit omitted-argument syntax such as `join, with " "`.
 - Full currying, partial application and the type discipline of pipelines.
 - Record literals, blocks and DSLs using `{}` without type-directed parsing.
@@ -24,7 +28,7 @@
 - The role of Mira: Nail frontend, reboot, or independent language.
 - User-defined unary/binary `defop` and operator resolution.
 
-No backward-compatibility, shared IR, macro system or full runtime is promised before 1.0.
+At this prototype stage, no backward-compatibility, shared IR, macro system or full runtime was promised before 1.0. Current policy permits intentional pre-1.0 changes with documented migration, not arbitrary compatibility breaks.
 
 ## Direzione applicazioni (0.30)
 
@@ -67,11 +71,11 @@ e questioni aperte. È consultabile anche da Mira Studio.
 Le sezioni storiche precedenti conservano la prospettiva delle versioni
 a cui si riferiscono, non rappresentano tutte lo stato attuale.
 
-Per lo stato corrente e le prossime priorità vedere [Direzione dopo la 0.77](design-notes.md#direzione-dopo-la-077) e [progetto dei moduli](module-design.md).
+La [direzione dopo la 0.77](design-notes.md#direzione-dopo-la-077) e il [progetto dei moduli](module-design.md) documentano quel percorso; per le priorità attuali vedere la [roadmap multidimensionale](design-notes.md#roadmap-multidimensionale).
 
 ## Consolidamento dopo la 0.89.3
 
-[Rapporto di consolidamento](consolidation-089.md): stato verificato, decisioni, limiti, alternative e roadmap aggiornata. Le correzioni 0.89.1–0.89.3 sono integrate; Option/Result comuni e politica dei non finiti restano proposte. La direzione applicativa storica non è cancellata ma le priorità attuali sono quelle di questo rapporto.
+[Rapporto di consolidamento](consolidation-089.md): stato verificato, decisioni, limiti, alternative e roadmap aggiornata. Le correzioni 0.89.1–0.89.3 sono integrate. Al momento del rapporto Option/Result comuni erano una proposta; il vocabolario comune è stato poi introdotto in 0.89.4 e usato nei servizi successivi (`lib/common/Data/Outcome.mira`). La politica completa dei non finiti resta distinta. Il rapporto conserva la direzione applicativa di quella fase; le priorità attuali sono nella [roadmap multidimensionale](design-notes.md#roadmap-multidimensionale).
 
 Il [registro storico delle questioni aperte](open-questions.md) è il backlog trasversale corrente; non confondere le vecchie liste Open questions con lo stato attuale.
 

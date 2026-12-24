@@ -1,4 +1,6 @@
-# Mira Studio · Cozy Functional
+# Mira Studio · Cozy Functional — historical roadmap
+
+This records the initial Cozy/Prisma redesign, not the current default material or CI policy. For subsequent work use [Atelier and component provenance](theme.md#atelier--materiale-nativo-e-provenienza-della-ui), [AGENTS.md](../AGENTS.md), and the [current CI guide](ci.md#current-operational-summary-2026-12-23). Screenshots in the old visual review were evidence from that stage; current routine screenshot generation is manual-dispatch only, while functional browser checks remain mandatory.
 
 First increment of the Studio redesign. The existing compiler, editor, worker,
 and lab routes remain authoritative. No framework or runtime dependency is added.

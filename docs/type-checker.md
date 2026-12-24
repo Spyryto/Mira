@@ -24,8 +24,9 @@ N2 ([PR #389](https://github.com/Spyryto/Mira/pull/389)) e N3
 in main. Il merge N3 c2352a3 ha CI push 5/5 verde e ha pubblicato
 Studio e la documentazione; Soil 7/7 è verificato sulla revisione
 pre-merge, con compilatore Studio identico byte per byte.
-La candidata 0.110 prepara la distribuzione SDK; non implica una
-release pubblicata. Le sezioni storiche sottostanti descrivono le
+L'[SDK 0.110](https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110) è stato
+pubblicato il 22 dicembre 2026; il bootstrap del checkout può rimanere
+pinnato a 0.109 (vedere il manuale SDK). Le sezioni storiche sottostanti descrivono le
 regole e gli esiti delle rispettive revisioni, non lo stato corrente.
 
 | Espressione | Tipo 0.110 |
