@@ -7,8 +7,9 @@ with mbstring and proc_open on PATH. The SDK runs directly from its folder.
 
 For this review, open the **Mira SDK portable** run for the PR revision in
 [GitHub Actions](https://github.com/Spyryto/Mira/actions/workflows/sdk.yml).
-Download **mira-sdk-portable**. Unpack the outer Actions ZIP first. It contains
-only `mira-sdk-0.110.zip` and `mira-sdk-0.110.zip.sha256`. Compare
+Download **mira-sdk-0.110.zip** directly and its separate
+**mira-sdk-0.110.zip.sha256** checksum. Both are published as individual
+files; the SDK needs only one extraction. Compare
 `sha256sum mira-sdk-0.110.zip` or PowerShell `Get-FileHash mira-sdk-0.110.zip`
 with the adjacent checksum. Verify the publisher and revision separately.
 
@@ -26,8 +27,8 @@ folder to PATH for this shell with `export PATH="/home/me/Mira SDK:$PATH"`
 or `$env:Path = "C:\Mira SDK;" + $env:Path`.
 
 The portable candidate keeps the 0.110 marker for review. A future release
-will offer its versioned SDK ZIP and checksum directly, without the Actions
-wrapper. The [historical 0.110 bootstrap](#published-sdk-0110) is a separate
+will offer its versioned SDK ZIP and checksum directly, just like the review
+artifacts. The [historical 0.110 bootstrap](#published-sdk-0110) is a separate
 compatibility path. Skip it when using the portable SDK.
 
 On Windows, mira.cmd also accepts trusted forwarding aliases such as
