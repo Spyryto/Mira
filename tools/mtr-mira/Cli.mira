@@ -285,7 +285,7 @@ append user path: folder (Text) -> Boolean = extern {
     ].join(';');
     return process.getBuiltinModule('node:child_process').spawnSync(exe,
       ['-NoProfile','-NonInteractive','-Command',script],
-      {shell:false,stdio:'ignore',timeout:10000,env:{SystemRoot:system,MTR_USER_BIN:folder}}).status===0;
+      {shell:false,stdio:'ignore',timeout:10000,env:{SystemRoot:system,USERPROFILE:process.env.USERPROFILE,MTR_USER_BIN:folder}}).status===0;
   """,
   PHP body: "throw new RuntimeException('Node only');"
 };
@@ -499,7 +499,7 @@ save settings: plan =
   if ((private file: (plan ~ config)) != (plan ~ source)) then false else
   if ((field: (plan ~ source), key: "codex") != "") then true else
   if (exists: (plan ~ config)) then
-    (replace private: (plan ~ config), data: (encode: {codex: (plan ~ program), stateDir: (plan ~ root)}))
+    (replace private: (plan ~ config), data: (encode: {codex: (plan ~ program), stateDir: (choose: (field: (plan ~ source), key: "stateDir"), fallback: (plan ~ root))}))
   else (create private: (plan ~ config), data: (encode: {codex: (plan ~ program), stateDir: (plan ~ root)}), executable: false);
 apply setup: plan, changePath: changePath =
   if ((supported: (local probes: (plan ~ program))) == false) then (fail: "Codex version or --cloud / --json help failed. Check your installation.") else

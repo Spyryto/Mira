@@ -47,3 +47,8 @@
 
 /* Knowledge graph: a navigable neighborhood, not a full-screen hairball. */
 .kg-category,.kg-node{min-width:0;overflow-wrap:anywhere}.kg-node{padding:.65rem;margin:.5rem 0}.kg-node summary{font-weight:550}.kg-node summary small{font-weight:400}.kg-detail{padding:.5rem .25rem;scroll-margin-top:1rem}.kg-detail ul{padding-left:1.1rem}.kg-detail ul:empty::before{content:"Nessuna";color:var(--muted)}.kg-detail li{margin:.35rem 0}.kg-relation{color:var(--green);font-size:.82rem;font-weight:650;margin-right:.35rem}.kg-detail:target{border-left:3px solid var(--green);padding-left:.65rem}
+
+/* Static terminal examples stay copyable on narrow screens. */
+.terminal-guide{overflow-wrap:anywhere}
+.terminal-guide pre{white-space:pre-wrap;max-width:100%;overflow-x:auto}
+.terminal-guide table{table-layout:fixed}

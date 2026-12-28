@@ -272,7 +272,7 @@ for(const target of ['js','php']){
   const intro='<p class="eyebrow">MIRA / STRUMENTI</p><h1>Mira Task Runner</h1><nav aria-label="Indice">'+nav+'</nav><p>'+
     link(mtrLink,'Scarica mtr-portable dalla CI MTR')+(mtrHead?' · revisione '+esc(mtrHead.slice(0,7)):'')+'</p>';
   const footer='<p>'+link('mtr.mira','Sorgente Mira Doc')+' · '+link('https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110.1','SDK per sviluppatori')+'</p>';
-  writeFileSync(resolve(mtrDir,'index.html'),html(mtrIndex.titolo,intro+report.html+footer,'../style.css',link('../','Documentazione')+' '+link('../externs/','Native extern')));
+  writeFileSync(resolve(mtrDir,'index.html'),html(mtrIndex.titolo,intro+'<div class="terminal-guide">'+report.html+'</div>'+footer,'../style.css',link('../','Documentazione')+' '+link('../externs/','Native extern')));
  }
 }
 writeFileSync(resolve(mtrDir,'mtr.mira'),mtrSource);
