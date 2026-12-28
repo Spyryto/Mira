@@ -5,9 +5,9 @@ document ([Doc Block]) = [
     Paragraph: "Mira Task Runner (MTR) ti permette di leggere una issue di Spyryto/Mira, approvare il lavoro e conservare sul PC la risposta di Codex Cloud. Versione 0.1 in collaudo. Il primo invio reale richiede ancora un’autorizzazione separata. Non rilanciare la issue 410.",
     Paragraph: "Servono Node 22.13 o successivo e Codex CLI già installato. Usa Git per il checkout fidato di Spyryto/Mira. L’installazione funziona anche fuori dal checkout, senza rete.",
     FlowBlock: {caption: "Tre passaggi", steps: [
-      {label: "1 · Scarica", detail: "Apri la CI MTR della revisione indicata, scarica mtr-portable ed estrai lo ZIP una sola volta in una cartella privata."},
-      {label: "2 · Installa", detail: "Avvia install.bat su Windows oppure sh install.sh su Linux. Controlla la proposta e conferma."},
-      {label: "3 · Verifica", detail: "Nel checkout di Mira esegui mtr doctor. Controlla versione, flag, origin e accesso allo stato locale."}
+      {label: "Scarica", detail: "Apri la CI MTR della revisione indicata, scarica mtr-portable ed estrai lo ZIP una sola volta in una cartella privata."},
+      {label: "Installa", detail: "Avvia install.bat su Windows oppure sh install.sh su Linux. Controlla la proposta e conferma."},
+      {label: "Verifica", detail: "Nel checkout di Mira esegui mtr doctor. Controlla versione, flag, origin e accesso allo stato locale."}
     ], note: "Setup e doctor non inviano attività a Codex Cloud.", source: "Pacchetto di review della PR 411."},
     Paragraph: "Prima di eseguire file confronta l’hash dello ZIP con il digest della CI fidata. Durante il setup confronta il digest di SHA256SUMS con Trusted SHA256SUMS digest nel log della build Linux. Le somme interne rilevano alterazioni dei file. Da sole non identificano l’autore.",
     Heading: "Windows",

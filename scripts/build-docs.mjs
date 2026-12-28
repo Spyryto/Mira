@@ -267,9 +267,7 @@ for(const target of ['js','php']){
   const report=runInNewContext(compiled.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
   assert.deepEqual([...report.errors],[]);
   assert.equal(report.islands.length,0);
-  const sections=[...mtrSource.matchAll(/Section: \{id: "([^"]+)", heading: "([^"]+)"/g)];
-  const nav=sections.map(([,id,title])=>link('#mira-doc-'+id,title)).join(' · ');
-  const intro='<p class="eyebrow">MIRA / STRUMENTI</p><h1>Mira Task Runner</h1><nav aria-label="Indice">'+nav+'</nav><p>'+
+  const intro='<p class="eyebrow">MIRA / STRUMENTI</p><h1>Mira Task Runner</h1><h2>Guida al candidate 0.1</h2><p>'+
     link(mtrLink,'Scarica mtr-portable dalla CI MTR')+(mtrHead?' · revisione '+esc(mtrHead.slice(0,7)):'')+'</p>';
   const footer='<p>'+link('mtr.mira','Sorgente Mira Doc')+' · '+link('https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110.1','SDK per sviluppatori')+'</p>';
   writeFileSync(resolve(mtrDir,'index.html'),html(mtrIndex.titolo,intro+'<div class="terminal-guide">'+report.html+'</div>'+footer,'../style.css',link('../','Documentazione')+' '+link('../externs/','Native extern')));

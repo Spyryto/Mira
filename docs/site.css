@@ -50,5 +50,9 @@
 
 /* Static terminal examples stay copyable on narrow screens. */
 .terminal-guide{overflow-wrap:anywhere}
-.terminal-guide pre{white-space:pre-wrap;max-width:100%;overflow-x:auto}
+.terminal-guide .mira-doc-toc,.terminal-guide .flow small{display:block}
+.terminal-guide .flow{padding-left:1.5rem}
+.terminal-guide .flow li{margin-block:.65rem}
+.terminal-guide pre{white-space:pre-wrap;max-width:100%;overflow-x:auto;background:var(--soft);border-radius:.5rem;padding:.75rem}
+.terminal-guide td:first-child{font-family:ui-monospace,monospace}
 .terminal-guide table{table-layout:fixed}

@@ -474,7 +474,7 @@ setup bin = normalized: (file: (home path: ""), name: (if (setup windows) then "
 package hash: name = digest: (file: setup folder, name: name);
 listed: name, sums: sums =
   (matches: (package hash: name), pattern: "^[0-9a-f]{64}$") AND
-  (matches: sums, pattern: (cat: ["(^|\\n)", (package hash: name), "  ", name, "(\\n|$)"]));
+  ((extract match: sums, pattern: (cat: ["^", (package hash: name), "  (.+)$"])) == name);
 intact: sums =
   (listed: "mtr.mjs", sums: sums) AND (listed: "mtr", sums: sums) AND
   (listed: "mtr.cmd", sums: sums) AND (listed: "install.sh", sums: sums) AND
