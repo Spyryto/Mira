@@ -92,3 +92,25 @@ ZIP bytes, invoke the pinned compiler and copy/hash the checked output. The
 two launchers only pass argv to Node. CI exercises paths with spaces, Unicode
 and quoted ampersands, missing flags, invalid config, restart and oversized
 prompts. No launcher receives the fetched issue as a shell argument.
+
+## Offline setup
+
+Mira validates the manifest entries, decides which paths to propose and
+coordinates confirmation, probes and exclusive creation. The file is the
+existing private settings file. A configured Codex entry takes precedence
+over discovery. The operator must trust the proposed target before probing.
+Only a quoted absolute JS path is read from a Windows batch alias. No batch
+wrapper is invoked. Discovery examines at most 128 PATH entries per filename.
+
+L1 exposes digest and path operations. L3 catches filesystem exceptions,
+checks file types, follows native path rules and creates files exclusively.
+A path conflict stops installation. A partial filesystem failure may leave
+identical files for a later setup. No automatic uninstall or migration.
+Windows inherits the private profile ACL. The native registry operation uses
+the system PowerShell with a fixed script, no profile, raw unexpanded HKCU
+Path and its original registry kind. The path travels as environment data.
+Node has no built-in registry API. Replace this boundary when a checked
+binding preserves raw registry values and exclusive file modes. No machine
+PATH, shell startup files, credentials or login settings are modified.
+The portable manifest proves consistency only. Compare against the trusted
+Actions digest before execution. Setup is run from the extracted package.

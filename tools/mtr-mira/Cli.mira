@@ -206,6 +206,101 @@ capture: command (Text), args: args ([Text]), environment: names ([Text]) -> Tex
 absolute: file =
   (native absolute: file) AND ((matches: file, pattern: "[\\x00-\\x1f]") == false) AND
   (((platform: "") != "win32") OR (matches: file, pattern: "^[A-Za-z]:[/\\\\]"));
+package folder: unused (Text) -> Text = extern {
+  JS expression: """process.getBuiltinModule('node:path').dirname(process.argv[1])""",
+  PHP body: "throw new RuntimeException('Node only');"
+};
+digest: path (Text) -> Text = extern {
+  JS body: """
+    const fs = process.getBuiltinModule('node:fs');
+    try {
+      if (!fs.lstatSync(path).isFile()) return '';
+      return process.getBuiltinModule('node:crypto').createHash('sha256').update(fs.readFileSync(path)).digest('hex');
+    } catch { return ''; }
+  """,
+  PHP body: "throw new RuntimeException('Node only');"
+};
+small text: path (Text) -> Text = extern {
+  JS body: """
+    const fs = process.getBuiltinModule('node:fs');
+    try { const s=fs.lstatSync(path); return s.isFile() && s.size<=16384 ? fs.readFileSync(path,'utf8') : ''; }
+    catch { return ''; }
+  """,
+  PHP body: "throw new RuntimeException('Node only');"
+};
+path lookup: name (Text) -> Text = extern {
+  JS body: """
+    const fs=process.getBuiltinModule('node:fs'), path=process.getBuiltinModule('node:path');
+    for (const dir of (process.env.PATH || '').split(path.delimiter).slice(0,128)) {
+      if (!path.isAbsolute(dir)) continue;
+      const item=path.join(dir,name);
+      try { if(fs.statSync(item).isFile()) return fs.realpathSync(item); } catch {}
+    }
+    return '';
+  """,
+  PHP body: "throw new RuntimeException('Node only');"
+};
+on path: folder (Text) -> Boolean = extern {
+  JS expression: """(process.env.PATH || '').split(process.getBuiltinModule('node:path').delimiter).some(p=>p && process.getBuiltinModule('node:path').relative(p,folder)==='')""",
+  PHP body: "throw new RuntimeException('Node only');"
+};
+extract match: source (Text), pattern: pattern (Text) -> Text = extern {
+  JS expression: """new RegExp(pattern,'im').exec(source)?.[1] ?? ''""",
+  PHP body: "throw new RuntimeException('Node only');"
+};
+ensure folder: path (Text) -> Boolean = extern {
+  JS body: """
+    const fs=process.getBuiltinModule('node:fs');
+    try { fs.mkdirSync(path,{recursive:true,mode:0o700}); return fs.lstatSync(path).isDirectory(); }
+    catch { return false; }
+  """,
+  PHP body: "throw new RuntimeException('Node only');"
+};
+create private: path (Text), data: data (Text), executable: executable (Boolean) -> Boolean = extern {
+  JS body: """
+    try {
+      process.getBuiltinModule('node:fs').writeFileSync(path,data,{flag:'wx',flush:true,mode:executable?0o700:0o600});
+      return true;
+    } catch { return false; }
+  """,
+  PHP body: "throw new RuntimeException('Node only');"
+};
+append user path: folder (Text) -> Boolean = extern {
+  JS body: """
+    const path=process.getBuiltinModule('node:path');
+    const system=process.env.SystemRoot;
+    if(!system || !path.isAbsolute(system) || /[;%\r\n]/.test(folder)) return false;
+    const exe=path.join(system,'System32','WindowsPowerShell','v1.0','powershell.exe');
+    const script=[
+      "$ErrorActionPreference='Stop'",
+      "$key=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')",
+      "$raw=[string]$key.GetValue('Path','','DoNotExpandEnvironmentNames')",
+      "$dir=$env:MTR_USER_BIN",
+      "foreach($p in $raw.Split(';')){if([Environment]::ExpandEnvironmentVariables($p).TrimEnd('\\') -eq $dir){exit 0}}",
+      "$kind=if($key.GetValueNames() -contains 'Path'){$key.GetValueKind('Path')}else{'ExpandString'}",
+      "if($kind -notin 'String','ExpandString'){exit 1}",
+      "if($raw -and !$raw.EndsWith(';')){$raw+=';'}",
+      "if(($raw+$dir).Length -ge 32767){exit 1}",
+      "$key.SetValue('Path',($raw+$dir),$kind)"
+    ].join(';');
+    return process.getBuiltinModule('node:child_process').spawnSync(exe,
+      ['-NoProfile','-NonInteractive','-Command',script],
+      {shell:false,stdio:'ignore',timeout:10000,env:{SystemRoot:system,MTR_USER_BIN:folder}}).status===0;
+  """,
+  PHP body: "throw new RuntimeException('Node only');"
+};
+replace private: path (Text), data: data (Text) -> Boolean = extern {
+  JS body: """
+    const fs=process.getBuiltinModule('node:fs'), tmp=path+'.'+crypto.randomUUID();
+    try {
+      fs.writeFileSync(tmp,data,{flag:'wx',flush:true,mode:0o600});
+      fs.renameSync(tmp,path);
+      return true;
+    } catch { return false; }
+  """,
+  PHP body: "throw new RuntimeException('Node only');"
+};
+
 fail: reason = report: reason, code: 1;
 field: source, key: key = json text: source, path: [key];
 file: base, name: name = cat: [base, "/", name];
@@ -364,7 +459,7 @@ main: command, issue: issue, root: root, count: count, program: program =
   else if (((command == "start") AND (count == 2)) OR
     ((command == "resume") AND (count == 3) AND (matches: (argument: 4), pattern: "\\S"))) then
       (mutate: (file: root, name: issue), command: command, issue: issue, program: program)
-  else (fail: "Usage: mtr doctor or mtr start|status|result ISSUE or mtr resume ISSUE FOLLOW-UP");
+  else (fail: "Usage: mtr setup or mtr doctor or mtr start|status|result ISSUE or mtr resume ISSUE FOLLOW-UP");
 choose: override, fallback: fallback = if (override == "") then fallback else override;
 valid config: source, keys: keys =
   ((keys == "[]") OR (keys == "[\"codex\"]") OR (keys == "[\"stateDir\"]") OR (keys == "[\"codex\",\"stateDir\"]")) AND
@@ -372,18 +467,85 @@ valid config: source, keys: keys =
   (((json raw: source, key: "stateDir") == "") OR (absolute: (field: source, key: "stateDir")));
 conflict: previous, root: root =
   ((normalized: previous) != (normalized: root)) AND ((directory entries: previous) != 0);
-configured: config, program: program, root: root, previous: previous, defaultRoot: defaultRoot =
+setup windows = (platform: "") == "win32";
+setup folder = package folder: "";
+setup launcher = if (setup windows) then "mtr.cmd" else "mtr";
+setup bin = normalized: (file: (home path: ""), name: (if (setup windows) then ".mtr-bin" else ".local/bin"));
+package hash: name = digest: (file: setup folder, name: name);
+listed: name, sums: sums =
+  (matches: (package hash: name), pattern: "^[0-9a-f]{64}$") AND
+  (matches: sums, pattern: (cat: ["(^|\\n)", (package hash: name), "  ", name, "(\\n|$)"]));
+intact: sums =
+  (listed: "mtr.mjs", sums: sums) AND (listed: "mtr", sums: sums) AND
+  (listed: "mtr.cmd", sums: sums) AND (listed: "install.sh", sums: sums) AND
+  (listed: "install.bat", sums: sums) AND (listed: "QUICKSTART.txt", sums: sums) AND (listed: "build.json", sums: sums);
+available: name =
+  ((exists: (file: setup bin, name: name)) == false) OR
+  ((digest: (file: setup bin, name: name)) == (package hash: name));
+place: name =
+  if (exists: (file: setup bin, name: name)) then (available: name)
+  else (create private: (file: setup bin, name: name), data: (load: setup folder, name: name), executable: true);
+alias target: source =
+  extract match: source, pattern: "\"([a-z]:[^\"\\r\\n]*[\\\\/]codex[.]m?js)\"";
+candidate: value = if (valid program: value) then value else "";
+discover: configured =
+  if (configured != "") then configured else
+  if (setup windows) then
+    (choose: (candidate: (path lookup: "codex.exe")), fallback:
+      (choose: (candidate: (alias target: (small text: (path lookup: "codex.bat")))), fallback:
+        (candidate: (file: (environment: "APPDATA"), name: "npm/node_modules/@openai/codex/bin/codex.js"))))
+  else (candidate: (path lookup: "codex"));
+save settings: plan =
+  if ((private file: (plan ~ config)) != (plan ~ source)) then false else
+  if ((field: (plan ~ source), key: "codex") != "") then true else
+  if (exists: (plan ~ config)) then
+    (replace private: (plan ~ config), data: (encode: {codex: (plan ~ program), stateDir: (plan ~ root)}))
+  else (create private: (plan ~ config), data: (encode: {codex: (plan ~ program), stateDir: (plan ~ root)}), executable: false);
+apply setup: plan, changePath: changePath =
+  if ((supported: (local probes: (plan ~ program))) == false) then (fail: "Codex version or --cloud / --json help failed. Check your installation.") else
+  if (((ensure folder: setup bin) AND (place: "mtr.mjs") AND (place: setup launcher) AND (save settings: plan)) == false)
+    then (fail: "Cannot write private files or settings changed. Inspect permissions and any files already copied. State is unchanged.") else
+  if (changePath AND ((append user path: setup bin) == false)) then (fail: "Files installed. Could not update user PATH. Use node with mtr.mjs or retry setup.") else
+  (report: (cat: ["Installed. ", (if (changePath) then "Sign out and back in to refresh user PATH. " else
+    (if ((on path: setup bin) OR setup windows) then "" else "Run export PATH=\"$HOME/.local/bin:$PATH\" in this terminal. ")),
+    "Run mtr doctor from your trusted Mira checkout."]), code: 0);
+confirm setup: plan, changePath: changePath =
+  ask: (cat: ["Verify SHA256SUMS digest against the trusted MTR CI log: ", (package hash: "SHA256SUMS"),
+    "\nCheck this Codex program before execution: ", (plan ~ program), "\n",
+    "Copy mtr.mjs and ", setup launcher, " to ", setup bin, " (keep identical files).",
+    "\nPrivate settings: ", (plan ~ config), (if ((field: (plan ~ source), key: "codex") == "") then " (save paths)" else " (keep)"),
+    "\nKeep state at ", (plan ~ root), ". No Cloud requests. ",
+    (if (changePath) then "Append this folder to your user PATH only. Type INSTALL PATH to agree" else "No PATH edits. Type INSTALL to agree"),
+    " or press Enter to cancel > "]),
+    callback: {reply | if (reply == (if (changePath) then "INSTALL PATH" else "INSTALL"))
+      then (apply setup: plan, changePath: changePath) else (fail: "Cancelled. No changes.")};
+setup plan: config, source: source, root: root, program: program =
+  if ((valid program: program) == false) then (fail: "Cancelled or invalid path. Choose a real Codex program, never a batch file.") else
+  (confirm setup: {config: config, source: source, root: root, program: program},
+    changePath: (setup windows AND ((on path: setup bin) == false)));
+setup: config, source: source, root: root, program: program =
+  if ((argument count: 2) != 1) then (fail: "Usage: mtr setup") else
+  if ((intact: (small text: (file: setup folder, name: "SHA256SUMS"))) == false) then (fail: "Package checksum failed. Run the installer in a fresh trusted extraction.") else
+  if (((available: "mtr.mjs") AND (available: setup launcher) AND (directory access: setup bin) AND (directory access: root)) == false)
+    then (fail: "Check access or conflicting files in the destination. Nothing replaced.") else
+  if (program == "") then
+    (ask: "Absolute path of your verified codex.js or Codex executable (Enter cancels) > ",
+      callback: {value | setup plan: config, source: source, root: root, program: value})
+  else (setup plan: config, source: source, root: root, program: program);
+
+configured: config, source: source, program: program, root: root, previous: previous, defaultRoot: defaultRoot =
   if ((report: (cat: ["Config: ", config, (if (exists: config) then " (loaded)" else " (absent)"), "\nCodex: ", (choose: program, fallback: "not configured"), "\nState: ", root,
     "\nPrecedence: MTR_CODEX / MTR_STATE_DIR > config > defaults"]), code: 1) != "") then (fail: "Cannot display settings") else
   if ((absolute: root) == false) then (fail: "Use a private absolute state directory (include drive on Windows).") else
   if ((conflict: defaultRoot, root: root) OR (conflict: previous, root: root)) then
     (fail: "Conflicting state directory. Inspect the default and configured paths before proceeding. No migration.") else
+  if ((argument: 2) == "setup") then (setup: config, source: source, root: root, program: (discover: program)) else
   if (((argument: 2) == "doctor") AND ((argument count: 2) == 1)) then
     (doctor: (local probes: program), checkout: (origin ok: (origin: "origin")), access: (directory access: root))
   else (main: (argument: 2), issue: (argument: 3), root: root, count: (argument count: 2), program: program);
 settings: config, source: source, defaultRoot: defaultRoot =
   if (valid config: source, keys: (object keys: source)) then
-    (configured: config, program: (choose: (environment: "MTR_CODEX"), fallback: (field: source, key: "codex")),
+    (configured: config, source: source, program: (choose: (environment: "MTR_CODEX"), fallback: (field: source, key: "codex")),
      root: (choose: (environment: "MTR_STATE_DIR"), fallback: (choose: (field: source, key: "stateDir"), fallback: defaultRoot)),
      previous: (choose: (field: source, key: "stateDir"), fallback: defaultRoot), defaultRoot: defaultRoot)
   else (fail: (cat: ["Invalid config ", config, ". Use private JSON with only absolute codex and stateDir paths (chmod 600 on Linux)."]));

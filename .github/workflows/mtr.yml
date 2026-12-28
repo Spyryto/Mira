@@ -6,10 +6,14 @@ on:
       - '.github/workflows/mtr.yml'
 permissions:
   contents: read
+  actions: read
 env:
+  MTR_PR_NUMBER: ${{ github.event.number }}
   MTR_PR_HEAD: ${{ github.event.pull_request.head.sha }}
 jobs:
   build:
+    outputs:
+      manifest: ${{ steps.package.outputs.manifest }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,8 +36,18 @@ jobs:
       - run: node tools/mtr-mira/extract.mjs assets/mira-sdk-0.110.1.zip mtr-sdk
       - run: node tools/mtr-mira/check.mjs
       - run: node tools/mtr-mira/process-probe.test.mjs
-      - run: node tools/mtr-mira/package.mjs "${{ runner.temp }}/MTR candidate"
+      - name: Locate Studio preview for this PR revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/studio-pages.yml/runs?head_sha=$MTR_PR_HEAD&event=pull_request" --jq '.workflow_runs[0].id')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          echo "MTR_STUDIO_RUN=$run" >> "$GITHUB_ENV"
+      - id: package
+        run: node tools/mtr-mira/package.mjs "${{ runner.temp }}/MTR candidate"
       - run: node tools/mtr-mira/package.test.mjs "${{ runner.temp }}/MTR candidate"
+      - run: node tools/mtr-mira/setup.test.mjs "${{ runner.temp }}/MTR candidate"
       - run: node tools/mtr-mira/cli.test.mjs "${{ runner.temp }}/MTR candidate"
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
@@ -43,6 +57,8 @@ jobs:
           if-no-files-found: error
   portable:
     needs: build
+    env:
+      MTR_TRUSTED_SUMS: ${{ needs.build.outputs.manifest }}
     strategy:
       fail-fast: false
       matrix:
@@ -61,4 +77,5 @@ jobs:
           name: mtr-portable
           path: ${{ runner.temp }}/MTR portable Ω
       - run: node tools/mtr-mira/package.test.mjs "${{ runner.temp }}/MTR portable Ω"
+      - run: node tools/mtr-mira/setup.test.mjs "${{ runner.temp }}/MTR portable Ω"
       - run: node tools/mtr-mira/cli.test.mjs "${{ runner.temp }}/MTR portable Ω"
