@@ -1,0 +1,10 @@
+MTR 0.1 candidate | Node 22.13+ | Git | Codex CLI
+Extract once to a private folder. Check the Actions ZIP digest against
+the reviewed PR before running anything. Compare the SHA256SUMS digest
+shown by setup with the trusted Linux build log. Never trust a wrapper.
+Windows: run install.bat. Linux: sh install.sh
+Confirm only the real Codex program. Cancel with Enter. Follow the PATH
+message, then run mtr doctor from your trusted Spyryto/Mira checkout.
+Keep the extracted folder for portable use: node mtr.mjs status 123
+No Cloud smoke authorized. Do not retry an uncertain submission.
+Guide: @GUIDE@

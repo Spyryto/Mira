@@ -1,0 +1,17 @@
+module Extern Probes;
+interface
+result;
+implementation
+native json roundtrip: value (Text) -> Text = extern {
+  JS expression: "JSON.stringify(JSON.parse(value))",
+  PHP expression: "json_encode(json_decode($value, true), JSON_THROW_ON_ERROR)"
+};
+native process boundary: command (Text) -> Text = extern {
+  JS expression: "command",
+  PHP expression: "$command"
+};
+native stream boundary: chunk (Text) -> Text = extern {
+  JS expression: "chunk",
+  PHP expression: "$chunk"
+};
+result = {json: (native json roundtrip: "{\"kind\":\"thread.started\"}"), process: (native process boundary: "codex"), stream: (native stream boundary: "partial")};

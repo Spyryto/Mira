@@ -251,6 +251,30 @@ writeFileSync(resolve(soilDir,'soil-measures.mira'),measureSource);
 writeFileSync(resolve(soilDir,'index.html'),html('Mira Soil','<p class="eyebrow">MIRA / DOCUMENTAZIONE / SOIL</p><h1>Mira Soil</h1><h2>La libreria fondamentale</h2>'+soilReport.html+'<p>'+link('soil.mira','Sorgente Mira Doc')+' · '+link('soil-measures.mira','Dati Mira della build')+' · '+link('data.json','Misure JSON')+' · '+link('storage-benchmark.json','Benchmark Storage JSON')+' · '+link('json-validation.json','Benchmark JSON')+' · '+link('json-validator.mjs','Validatore JS generato')+' · '+link('json-validator.php','Validatore PHP generato')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
 writeFileSync(resolve(root,'dist/doc-soil.php'),soilPhp.output);
 
+// Static terminal guide. Compile the same document for both targets.
+const mtrDir=resolve(dest,'mtr');
+mkdirSync(mtrDir,{recursive:true});
+const mtrSource=readFileSync(resolve(root,'docs/mira-doc/mtr.mira'),'utf8');
+const mtrHead=process.env.GITHUB_EVENT_PATH && process.env.GITHUB_EVENT_NAME==='pull_request'
+ ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')).pull_request.head.sha : process.env.GITHUB_SHA;
+const mtrIndex={id:'mtr',titolo:'Strumenti · Mira Task Runner',url:'mtr/',dati:'mtr/data.json',descrizione:'Installa MTR, verifica la CLI e segui un turno di Codex Cloud.'};
+const mtrRuns='https://github.com/Spyryto/Mira/actions/workflows/mtr.yml';
+const mtrLink=/^[0-9]+$/.test(process.env.MTR_RUN_ID||'')?'https://github.com/Spyryto/Mira/actions/runs/'+process.env.MTR_RUN_ID:mtrRuns;
+for(const target of ['js','php']){
+ const compiled=usageContext.MiraStudioCompiler.compile(mtrSource,target,docStaticManifest,false,staticModules,true);
+ if(!compiled.ok)throw Error('MTR document: '+compiled.message);
+ if(target==='js'){
+  const report=runInNewContext(compiled.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
+  assert.deepEqual([...report.errors],[]);
+  assert.equal(report.islands.length,0);
+  const intro='<p class="eyebrow">MIRA / STRUMENTI</p><h1>Mira Task Runner</h1><h2>Guida al candidate 0.1</h2><p>'+
+    link(mtrLink,'Scarica mtr-portable dalla CI MTR')+(mtrHead?' · revisione '+esc(mtrHead.slice(0,7)):'')+'</p>';
+  const footer='<p>'+link('mtr.mira','Sorgente Mira Doc')+' · '+link('https://github.com/Spyryto/Mira/releases/tag/sdk-v0.110.1','SDK per sviluppatori')+'</p>';
+  writeFileSync(resolve(mtrDir,'index.html'),html(mtrIndex.titolo,intro+'<div class="terminal-guide">'+report.html+'</div>'+footer,'../style.css',link('../','Documentazione')+' '+link('../externs/','Native extern')));
+ }
+}
+writeFileSync(resolve(mtrDir,'mtr.mira'),mtrSource);
+writeFileSync(resolve(mtrDir,'data.json'),JSON.stringify({...mtrIndex,head:mtrHead,workflow:mtrLink},null,2)+'\n');
 // Native extern documentation is static: no untrusted native code is run.
 const externDir=resolve(dest,'externs');
 mkdirSync(externDir,{recursive:true});
@@ -293,7 +317,7 @@ for(const target of ['js','php']){
  if(target==='js'){
   const report=runInNewContext(compiled.output+'\nresult',{__miraHost:docStaticHost},{timeout:2000});
   if(typeof report.html!=='string'||report.errors.length||report.islands.length)throw Error('Invalid extern document');
-  writeFileSync(resolve(externDir,'index.html'),html('Mira · Native extern','<p class="eyebrow">MIRA / DOCUMENTAZIONE / COMPILATORE</p><h1>Native extern</h1><h2>Interoperabilità statica</h2>'+report.html+'<p>'+link('externs.mira','Sorgente Mira Doc')+' · '+link('text-comparison.json','Confronto Text: stato e dati della misurazione')+' · '+link('extern-text-measures.mira','Misure in Mira')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
+  writeFileSync(resolve(externDir,'index.html'),html('Mira · Native extern','<p class="eyebrow">MIRA / DOCUMENTAZIONE / COMPILATORE</p><h1>Native extern</h1><p id="mira-doc-mtr">Esempio da terminale con extern Node · '+link('../mtr/','Mira Task Runner')+'</p><h2>Interoperabilità statica</h2>'+report.html+'<p>'+link('externs.mira','Sorgente Mira Doc')+' · '+link('text-comparison.json','Confronto Text: stato e dati della misurazione')+' · '+link('extern-text-measures.mira','Misure in Mira')+'</p>','../style.css',link('../','Documentazione')+' '+link('../../','Mira Studio')));
  }
 }
 writeFileSync(resolve(externDir,'externs.mira'),externSource);
@@ -332,7 +356,7 @@ writeFileSync(resolve(applicationDir,'index.html'),html('Costruire una applicazi
 writeFileSync(resolve(root,'dist/doc-applications.php'),applicationPhp.output);
 
 
-const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[{id:'applications',titolo:'Costruire una applicazione full-stack',url:'applications/',dati:'applications/data.json',descrizione:'Guida progressiva con sette sorgenti reali, GUI checked, RPC, SQLite, transazioni e laboratorio locale.'},{id:'externs',titolo:'Native extern — interoperabilità statica',url:'externs/',dati:'externs/data.json',descrizione:'Firme Mira, espressioni e corpi nativi; confine di fiducia esplicito.'},{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
+const index={schemaVersion:1,lingua:'it',titolo:'Mira · Documentazione centrale',sezioni:[mtrIndex,{id:'applications',titolo:'Costruire una applicazione full-stack',url:'applications/',dati:'applications/data.json',descrizione:'Guida progressiva con sette sorgenti reali, GUI checked, RPC, SQLite, transazioni e laboratorio locale.'},{id:'externs',titolo:'Native extern — interoperabilità statica',url:'externs/',dati:'externs/data.json',descrizione:'Firme Mira, espressioni e corpi nativi; confine di fiducia esplicito.'},{id:'soil',titolo:'Mira Soil — libreria fondamentale',url:'soil/',dati:'soil/data.json',descrizione:'Architettura, Text, Storage, migrazioni e misure dei sorgenti.'},{id:'knowledge',titolo:'Knowledge Graph — esplora le relazioni',url:'knowledge/',dati:'knowledge/graph.json',descrizione:'Grafo tipizzato in Mira: versioni, PR, questioni, ere, diramazioni, roadmap, percorsi, passi, file, simboli, occorrenze e feature.'},{id:'usage',titolo:'Usage Index — utilizzi reali',url:'usage/',dati:'usage/data.json',descrizione:'Riferimenti risolti dal compilatore nel catalogo e nei programmi reali, con posizioni e contesto sorgente.'},{id:'evolution',titolo:'Atlante dell’evoluzione',url:'evolution/',dati:'evolution/data.json',grafo:'evolution/tree.json',descrizione:'Versioni, diramazioni, decisioni e roadmap dal primo commit.'},{id:'journeys',titolo:'Percorsi di sviluppo',url:'journeys/',dati:'journeys/data.json',descrizione:'Storia progettuale a corsie: PR reali, passi ipotizzati senza data e ritorni al tronco.'}]};
 writeFileSync(resolve(dest,'index.json'),JSON.stringify(index,null,2)+'\n');
 writeFileSync(resolve(dest,'index.html'),html(index.titolo,'<p class="eyebrow">MIRA / DOCUMENTAZIONE</p><h1>'+esc(index.titolo)+'</h1><p>Il punto di accesso alla documentazione centrale di Mira, leggibile da persone e programmi.</p>'+index.sezioni.map(s=>'<article class="panel"><h2>'+link(s.url,s.titolo)+'</h2>'+p(s.descrizione)+link(s.dati,'Dati JSON')+'</article>').join('')+'<article class="panel"><h2>'+link('mira-doc/','Mira Doc — sistema documentale a componenti')+'</h2><p>Proposta progettuale, catalogo visuale e prototipo statico/dinamico.</p></article>'+'<article class="panel"><h2>'+link('../design-notes.html#notebook-0','Dal Knowledge Graph alle astrazioni statiche')+'</h2><p>Decisioni, perché, alternative e residui delle discussioni.</p></article><p>'+link('index.json','Indice delle sezioni in JSON')+'</p>','style.css',link('../','Mira Studio')));
 console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.length,0)+' versioni, '+data.roadmap.length+' roadmap; dist/studio/docs');
@@ -341,7 +365,7 @@ console.log('Documentazione centrale: '+data.ere.reduce((n,e)=>n+e.versioni.leng
  // placeholder before packaging, and both forms are valid offline assets.
 writeFileSync(resolve(docSpecimen,'island-benchmark.json'),JSON.stringify({schemaVersion:1,status:'not-measured',reason:'Run scripts/benchmark-doc-islands.mjs after building Studio.'},null,2)+'\n');
 export const docOfflineAssets=[
- 'index.html','index.json','style.css','offline.js','externs/index.html','externs/data.json','externs/externs.mira','externs/text-comparison.json','externs/extern-text-measures.mira','applications/index.html','applications/data.json','applications/application-guide.mira','applications/application-sources.mira',...applicationFiles.map(([name])=>'applications/source/'+name),'soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira','soil/storage-benchmark.json','soil/json-validation.json','soil/json-validator.mjs','soil/json-validator.php',
+ 'index.html','index.json','style.css','offline.js','mtr/index.html','mtr/mtr.mira','mtr/data.json','externs/index.html','externs/data.json','externs/externs.mira','externs/text-comparison.json','externs/extern-text-measures.mira','applications/index.html','applications/data.json','applications/application-guide.mira','applications/application-sources.mira',...applicationFiles.map(([name])=>'applications/source/'+name),'soil/index.html','soil/data.json','soil/soil.mira','soil/soil-measures.mira','soil/storage-benchmark.json','soil/json-validation.json','soil/json-validator.mjs','soil/json-validator.php',
  'evolution/index.html','evolution/data.json','evolution/tree.json','evolution/evidence.json','evolution/app.js',
  'journeys/index.html','journeys/data.json','journeys/app.js',
  'usage/index.html','usage/data.json','knowledge/index.html','knowledge/graph.json',

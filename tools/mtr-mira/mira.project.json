@@ -1,0 +1,1 @@
+{"format":1,"entry":"Cli.mira","moduleRoots":[{"root":".","include":["Cli.mira","Transport.mira","TaskRunner.mira","TaskRunner/Types.mira"]},{"root":"../../lib/common","include":["Data"]}],"targets":{"js":{"bindings":[]}},"hosts":["extern-host.json"],"treeShake":true}

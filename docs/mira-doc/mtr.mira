@@ -1,0 +1,60 @@
+import "lib/doc-static.mira";
+
+document ([Doc Block]) = [
+  Section: {id: "inizio", heading: "Inizia qui", blocks: [
+    Paragraph: "Mira Task Runner (MTR) ti permette di leggere una issue di Spyryto/Mira, approvare il lavoro e conservare sul PC la risposta di Codex Cloud. Versione 0.1 in collaudo. Il primo invio reale richiede ancora un’autorizzazione separata. Non rilanciare la issue 410.",
+    Paragraph: "Servono Node 22.13 o successivo e Codex CLI già installato. Usa Git per il checkout fidato di Spyryto/Mira. L’installazione funziona anche fuori dal checkout, senza rete.",
+    FlowBlock: {caption: "Tre passaggi", steps: [
+      {label: "Scarica", detail: "Apri la CI MTR della revisione indicata, scarica mtr-portable ed estrai lo ZIP una sola volta in una cartella privata."},
+      {label: "Installa", detail: "Avvia install.bat su Windows oppure sh install.sh su Linux. Controlla la proposta e conferma."},
+      {label: "Verifica", detail: "Nel checkout di Mira esegui mtr doctor. Controlla versione, flag, origin e accesso allo stato locale."}
+    ], note: "Setup e doctor non inviano attività a Codex Cloud.", source: "Pacchetto di review della PR 411."},
+    Paragraph: "Prima di eseguire file confronta l’hash dello ZIP con il digest della CI fidata. Durante il setup confronta il digest di SHA256SUMS con Trusted SHA256SUMS digest nel log della build Linux. Le somme interne rilevano alterazioni dei file. Da sole non identificano l’autore.",
+    Heading: "Windows",
+    Paragraph: "Apri install.bat con un doppio clic. Controlla il percorso reale di codex.exe o codex.js. Se manca, inseriscilo senza virgolette. Un alias codex.bat può suggerire un percorso, ma non viene eseguito. INSTALL PATH autorizza l’aggiunta della cartella privata al solo PATH utente. Se è già presente basta INSTALL. Invio senza testo annulla.",
+    Paragraph: "Dopo l’aggiornamento del PATH disconnettiti da Windows e rientra per caricare le impostazioni. Apri il Prompt dei comandi o PowerShell nel checkout di Mira.",
+    Code: "mtr doctor",
+    Heading: "Linux",
+    Paragraph: "Dal terminale nella cartella estratta esegui il primo comando e conferma con INSTALL. Se ~/.local/bin non è sul PATH, usa la seconda riga per la sessione corrente. Nessun profilo di shell viene modificato.",
+    Code: "sh install.sh\nexport PATH=\"$HOME/.local/bin:$PATH\"",
+    Paragraph: "Dal checkout di Mira esegui il controllo locale.",
+    Code: "mtr doctor"
+  ]},
+  Section: {id: "uso", heading: "Usa MTR", blocks: [
+    FlowBlock: {caption: "Un turno alla volta", steps: [
+      {label: "Issue", detail: "MTR legge la issue pubblica aperta e mostra la copia esatta."},
+      {label: "Approvazione", detail: "Verifica testo, costi e ambiente. Conferma solo se autorizzato."},
+      {label: "Codex", detail: "Il programma conserva gli eventi osservati e l’identificativo del thread."},
+      {label: "PR e CI", detail: "Controlla risultato, modifiche e verifiche su GitHub prima della review."}
+    ], note: "Nessun merge, retry o monitoraggio automatico.", source: "Contratto MTR."},
+    TableBlock: {caption: "Comandi da terminale. Sostituisci ISSUE con il numero autorizzato.", headers: ["Comando", "Effetto"], rows: [
+      ["mtr doctor", "Verifica locale. Login e ambiente Cloud restano da controllare a mano."],
+      ["mtr start ISSUE", "SEND autorizza un turno a pagamento. Attendi prima l’autorizzazione al collaudo."],
+      ["mtr status ISSUE", "Mostra soltanto le ultime osservazioni locali."],
+      ["mtr result ISSUE", "Legge la risposta verificata del turno corrente, se completa."],
+      ["mtr resume ISSUE \"seguito\"", "IDLE AND SEND conferma inattività e autorizza un nuovo turno a pagamento sullo stesso thread."]
+    ]},
+    Paragraph: "Puoi provare la lettura locale anche senza checkout. Se la copia non esiste, il comando termina con codice 1.",
+    Code: "mtr status 123"
+  ]},
+  Section: {id: "recupero", heading: "Problemi e recupero", blocks: [
+    Paragraph: "Se mtr non è disponibile, riapri la sessione. Per usare Node dal checkout di Mira indica il percorso completo di mtr.mjs nella cartella estratta. Se un file è diverso, setup si ferma. Verifica prima la versione e le autorizzazioni della cartella. Non sostituire file sconosciuti.",
+    Paragraph: "Per verificare la modalità portabile dalla cartella estratta puoi leggere lo stato locale.",
+    Code: "node mtr.mjs status 123",
+    Paragraph: "Se mancano --cloud o --json, verifica codex exec --help e codex exec resume --help. Controlla il percorso dell’eseguibile, il login e la selezione del progetto. L’origin da solo non prova l’associazione con un ambiente pubblicato.",
+    Paragraph: "Disconnessione o stato unknown? Il lavoro remoto può continuare. Non ripetere start. Ispeziona la sessione senza inviare testo con il comando seguente, usando l’ID salvato. Se manca, riconcilia la cronologia manualmente. Non eliminare un lock finché processo locale e turno remoto non sono inattivi.",
+    Code: "codex resume --cloud THREAD_ID"
+  ]},
+  Section: {id: "avanzato", heading: "Configurazione e dati locali", blocks: [
+    Paragraph: "L’installazione usa ~/.mtr-bin su Windows e ~/.local/bin su Linux. Proteggi cartelle e file con ACL del solo utente su Windows. Su Linux il file privato ~/.mtr-mira.json richiede permessi 600. Contiene solo percorsi assoluti, senza credenziali. Il formato è JSON UTF-8 senza BOM. Esempio per chi usa già un percorso personalizzato.",
+    Code: "{\"codex\":\"C:/Tools/codex.exe\",\"stateDir\":\"C:/Users/Anna/.mtr-mira\"}",
+    Paragraph: "MTR_CODEX e MTR_STATE_DIR prevalgono sui campi codex e stateDir. Nessuna migrazione automatica. Se hai già usato un’altra cartella, mantieni quel percorso. Senza installare puoi eseguire node mtr.mjs dalla cartella estratta.",
+    Paragraph: "Lo stato predefinito è ~/.mtr-mira. Ogni issue ha lock e current. Ogni turno ha una cartella UUID con snapshot.json, prompt.txt, state.json, events.jsonl, stderr.log e, a completamento verificato, result.txt. Non condividere log e prompt sensibili."
+  ]},
+  Section: {id: "sviluppo", heading: "Sviluppo e verifiche offline", blocks: [
+    Paragraph: "Solo per sviluppatori. Scarica ZIP e checksum dello SDK 0.110.1 in assets. Dalla radice del repository usa cartelle nuove. L’estrazione verifica il digest prima di invocare unzip o 7z. Per riusare un’estrazione verificata indica MIRA_SDK e salta il primo comando.",
+    Code: "node tools/mtr-mira/extract.mjs assets/mira-sdk-0.110.1.zip mtr-sdk\nnode tools/mtr-mira/check.mjs\nnode tools/mtr-mira/process-probe.test.mjs\nnode tools/mtr-mira/package.mjs dist-mtr\nnode tools/mtr-mira/package.test.mjs dist-mtr\nnode tools/mtr-mira/setup.test.mjs dist-mtr\nnode tools/mtr-mira/cli.test.mjs dist-mtr",
+    Paragraph: "La build usa compiler/mira.cjs con --checked, extern-host.json autorizzato e radici dei moduli esplicite. Mira decide regole e validazione (L0) e coordina le operazioni (L2). Gli extern tipizzati espongono primitive locali (L1). Gli adapter nativi limitano processi, flussi, file e registro utente alle operazioni richieste (L3). I test usano simulatori offline. Non dimostrano accesso Cloud o inattività."
+  ]}
+];
+result = render checked document: document;

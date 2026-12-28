@@ -15,6 +15,9 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      actions: read
     # Publish a complete candidate early; no browser suite is on this path.
     runs-on: ubuntu-24.04
     outputs:
@@ -37,6 +40,14 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+      - name: Link the matching MTR candidate in the review guide
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$PR_HEAD&event=pull_request" --jq '.workflow_runs[] | select(.path==".github/workflows/mtr.yml") | .id' | head -1)
+          if [[ "$run" =~ ^[0-9]+$ ]]; then echo "MTR_RUN_ID=$run" >> "$GITHUB_ENV"; fi
       - name: Compile Haxe browser frontend and assemble PWA
         run: npm run build:studio
       - name: Cache pinned Playwright browser binaries
