@@ -99,7 +99,7 @@ Mira validates the manifest entries, decides which paths to propose and
 coordinates confirmation, probes and exclusive creation. The file is the
 existing private settings file. A configured Codex entry takes precedence
 over discovery. The operator must trust the proposed target before probing.
-Only a quoted absolute JS path is read from a Windows batch alias. No batch
+Only a literal absolute JS path is read from a Windows batch alias. No batch
 wrapper is invoked. Discovery examines at most 128 PATH entries per filename.
 
 L1 exposes digest and path operations. L3 catches filesystem exceptions,

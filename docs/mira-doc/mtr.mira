@@ -12,9 +12,8 @@ document ([Doc Block]) = [
     Paragraph: "Prima di eseguire file confronta l’hash dello ZIP con il digest della CI fidata. Durante il setup confronta il digest di SHA256SUMS con Trusted SHA256SUMS digest nel log della build Linux. Le somme interne rilevano alterazioni dei file. Da sole non identificano l’autore.",
     Heading: "Windows",
     Paragraph: "Apri install.bat con un doppio clic. Controlla il percorso reale di codex.exe o codex.js. Se manca, inseriscilo senza virgolette. Un alias codex.bat può suggerire un percorso, ma non viene eseguito. INSTALL PATH autorizza l’aggiunta della cartella privata al solo PATH utente. Se è già presente basta INSTALL. Invio senza testo annulla.",
-    Paragraph: "Dopo l’aggiornamento del PATH disconnettiti da Windows e rientra per caricare le impostazioni. Esempio dal Prompt dei comandi e poi da PowerShell, scegli il tuo terminale.",
-    Code: "cd /d C:\\projects\\Mira\\Mira-MTR\nmtr doctor",
-    Code: "Set-Location C:\\projects\\Mira\\Mira-MTR\nmtr doctor",
+    Paragraph: "Dopo l’aggiornamento del PATH disconnettiti da Windows e rientra per caricare le impostazioni. Apri il Prompt dei comandi o PowerShell nel checkout di Mira.",
+    Code: "mtr doctor",
     Heading: "Linux",
     Paragraph: "Dal terminale nella cartella estratta esegui il primo comando e conferma con INSTALL. Se ~/.local/bin non è sul PATH, usa la seconda riga per la sessione corrente. Nessun profilo di shell viene modificato.",
     Code: "sh install.sh\nexport PATH=\"$HOME/.local/bin:$PATH\"",
@@ -39,8 +38,9 @@ document ([Doc Block]) = [
     Code: "mtr status 123"
   ]},
   Section: {id: "recupero", heading: "Problemi e recupero", blocks: [
-    Paragraph: "Se mtr non è disponibile, riapri la sessione o usa direttamente Node nella cartella estratta. Se un file è diverso, setup si ferma. Verifica prima la versione e le autorizzazioni della cartella. Non sostituire file sconosciuti.",
-    Code: "node mtr.mjs doctor",
+    Paragraph: "Se mtr non è disponibile, riapri la sessione. Per usare Node dal checkout di Mira indica il percorso completo di mtr.mjs nella cartella estratta. Se un file è diverso, setup si ferma. Verifica prima la versione e le autorizzazioni della cartella. Non sostituire file sconosciuti.",
+    Paragraph: "Per verificare la modalità portabile dalla cartella estratta puoi leggere lo stato locale.",
+    Code: "node mtr.mjs status 123",
     Paragraph: "Se mancano --cloud o --json, verifica codex exec --help e codex exec resume --help. Controlla il percorso dell’eseguibile, il login e la selezione del progetto. L’origin da solo non prova l’associazione con un ambiente pubblicato.",
     Paragraph: "Disconnessione o stato unknown? Il lavoro remoto può continuare. Non ripetere start. Ispeziona la sessione senza inviare testo con il comando seguente, usando l’ID salvato. Se manca, riconcilia la cronologia manualmente. Non eliminare un lock finché processo locale e turno remoto non sono inattivi.",
     Code: "codex resume --cloud THREAD_ID"

@@ -486,7 +486,8 @@ place: name =
   if (exists: (file: setup bin, name: name)) then (available: name)
   else (create private: (file: setup bin, name: name), data: (load: setup folder, name: name), executable: true);
 alias target: source =
-  extract match: source, pattern: "\"([a-z]:[^\"\\r\\n]*[\\\\/]codex[.]m?js)\"";
+  choose: (extract match: source, pattern: "\"([a-z]:[^\"\\r\\n]*[\\\\/]codex[.]m?js)\""), fallback:
+    (extract match: source, pattern: "(?:^|\\s)([a-z]:[\\\\/][^\\s\\\"]*[\\\\/]codex[.]m?js)(?:\\s|$)");
 candidate: value = if (valid program: value) then value else "";
 discover: configured =
   if (configured != "") then configured else

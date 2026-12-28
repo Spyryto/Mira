@@ -73,21 +73,17 @@ try{
       "const cp=require('node:child_process'),run=cp.spawnSync;",
       "cp.spawnSync=(exe,args,opts)=>{",
       " if(opts?.env?.MTR_USER_BIN){",
-      "   exe=exe.replace(process.env.SystemRoot,process.env.TEST_SYSTEM);opts.env.SystemRoot=process.env.TEST_SYSTEM;",
       "   if(!args[3].includes(\"CreateSubKey('Environment')\"))throw Error('unexpected script');",
       "   args[3]=args[3].replace(\"CreateSubKey('Environment')\",\"CreateSubKey('"+key.replaceAll('\\','\\\\')+"')\");",
       " } return run(exe,args,opts);",
       "};"
     ].join('\n'));
-    // Even without the hook, there is no executable at this path.
-    missing.TEST_SYSTEM=process.env.SystemRoot;
-    for(const k of Object.keys(missing))if(/^systemroot$/i.test(k))delete missing[k];
-    missing.SystemRoot=home;
-    missing.NODE_OPTIONS='--require "'+hook.replaceAll('\\','/')+'"';
-    assert.match(install('INSTALL',1,missing),/Cancelled/);
+    const update=(reply,code)=>invoke(process.execPath,
+      ['--require',hook,join(dir,'mtr.mjs'),'setup'],reply+'\n',code,missing);
+    assert.match(update('INSTALL',1),/Cancelled/);
     try{
       ps("$r.CreateSubKey('"+key+"').SetValue('Path','%USERPROFILE%\\keep;D:\\tools','ExpandString')");
-      for(let i=0;i<2;i++)assert.match(install('INSTALL PATH',0,missing),/refresh user PATH/);
+      for(let i=0;i<2;i++)assert.match(update('INSTALL PATH',0),/refresh user PATH/);
       ps("$k=$r.OpenSubKey('"+key+"');if($k.GetValueKind('Path') -ne 'ExpandString' -or $k.GetValue('Path','','DoNotExpandEnvironmentNames') -cne ('%USERPROFILE%\\keep;D:\\tools;'+$env:MTR_BIN)){exit 1}");
     }finally{ps("$r.DeleteSubKey('"+key+"',$false)")}
   }else assert.match(install('INSTALL',0,missing),/export PATH/);
